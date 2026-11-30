@@ -11,6 +11,7 @@ from .client import AdminTransport, CustdClient, TransportResult, _decode_dto, p
 ROOT = "/api/v1/app/messages"
 MAX_MEDIA_BYTES = 10 * 1024 * 1024
 MAX_CONTEXT_LIMIT = 100
+MAX_PEOPLE_LIMIT = 50
 
 AppMessageSource = Literal["sms", "imessage", "whatsapp"]
 
@@ -112,6 +113,7 @@ AppMessageSearchRequest = TypedDict(
     {
         "query": str,
         "sender": str,
+        "personUuid": str,
         "source": AppMessageSource,
         "threadId": str,
         "from": str,
@@ -155,6 +157,22 @@ class AppMessageAttachmentPageMatch(TypedDict):
     pageNumber: int
 
 
+class AppMessageAuthor(TypedDict):
+    """Who wrote a placed message. displayName is "You" for the owner, then the person's name."""
+
+    actorUuid: str
+    personUuid: NotRequired[str]
+    displayName: str
+    self: bool
+
+
+class AppMessageConversation(TypedDict):
+    """The merged chat a placed message belongs to, whichever address it was seen under."""
+
+    conversationUuid: str
+    displayName: str
+
+
 class AppMessage(TypedDict):
     messageUuid: str
     source: str
@@ -167,6 +185,9 @@ class AppMessage(TypedDict):
     text: str
     media: NotRequired[list[AppMessageMediaMetadata]]
     attachmentPageMatches: NotRequired[list[AppMessageAttachmentPageMatch]]
+    author: NotRequired[AppMessageAuthor]
+    """Absent until the archive places the message."""
+    conversation: NotRequired[AppMessageConversation]
 
 
 class AppMessageSearchResponse(TypedDict):
@@ -216,12 +237,185 @@ class AppMessageMediaRef(TypedDict):
     mediaUuid: str
 
 
-AppMessageImageType = Literal["image/jpeg", "image/png"]
+AppMessageMediaType = Literal["image/jpeg", "image/png", "application/pdf"]
+"""An original attachment is a JPEG, PNG or PDF; a thumbnail is a JPEG or PNG."""
 
 
 class AppMessageMedia(TypedDict):
-    contentType: AppMessageImageType
+    contentType: AppMessageMediaType
     image: bytes
+    """The attachment bytes, whatever their content type."""
+
+
+class AppMessageSourceCoverage(TypedDict):
+    """What one observation source saw: native, wacli, export or apple_reader."""
+
+    source: str
+    messages: int
+    observations: int
+
+
+class AppMessageCoverageSummary(TypedDict):
+    chats: int
+    chatsBehindBestSource: int
+    messages: int
+    unplacedMessages: int
+    oldestMessageAt: NotRequired[str]
+    newestMessageAt: NotRequired[str]
+    openConflicts: int
+
+
+class AppMessageAttachmentExtraction(TypedDict):
+    pending: int
+    ready: int
+    partial: int
+    failed: int
+    skipped: int
+
+
+class AppMessageThumbnailCoverage(TypedDict):
+    notRequested: int
+    pending: int
+    ready: int
+    failed: int
+
+
+class AppMessageAttachmentCoverage(TypedDict):
+    stored: int
+    uploading: int
+    extraction: AppMessageAttachmentExtraction
+    thumbnails: AppMessageThumbnailCoverage
+
+
+class AppMessageConflictCoverage(TypedDict):
+    kind: str
+    open: int
+
+
+class AppMessageChatSources(TypedDict):
+    primarySource: str
+    bestSource: str
+    behindBestSource: int
+    observed: list[AppMessageSourceCoverage]
+
+
+class AppMessageChatCoverage(TypedDict):
+    chatUuid: str
+    source: str
+    kind: str
+    name: NotRequired[str]
+    messages: int
+    oldestMessageAt: str
+    newestMessageAt: str
+    attachmentsStored: int
+    openConflicts: int
+    sources: AppMessageChatSources
+
+
+class AppMessageCoverageReport(TypedDict):
+    """What one owner's archive holds, what is missing and what is still recovering.
+
+    status (complete, partial, stale or unavailable) and reasons are the headline; chats is the
+    per-chat detail, behind their best source first.
+    """
+
+    status: str
+    reasons: list[str]
+    generatedAt: str
+    summary: AppMessageCoverageSummary
+    sources: list[AppMessageSourceCoverage]
+    attachments: AppMessageAttachmentCoverage
+    conflicts: list[AppMessageConflictCoverage]
+    connector: AppMessageConnectorStatus
+    chats: list[AppMessageChatCoverage]
+
+
+class AppMessagePeopleRequest(TypedDict, total=False):
+    """A query keeps people whose name contains it, ignoring case; limit is 1-50 (default 20)."""
+
+    query: str
+    limit: int
+
+
+class AppMessagePerson(TypedDict):
+    personUuid: str
+    displayName: str
+
+
+class AppMessagePeopleResponse(TypedDict):
+    people: list[AppMessagePerson]
+
+
+class AppMessageObservationInput(TypedDict):
+    observationSource: Literal["native", "wacli", "export", "apple_reader"]
+    recordKey: str
+    previousRecordKey: NotRequired[str]
+    chatAddress: str
+    authorAddress: NotRequired[str]
+    """Required for incoming messages."""
+    direction: Literal["incoming", "outgoing"]
+    providerMessageId: NotRequired[str]
+    timestamp: str
+    text: str
+
+
+class AppMessageObservationBatch(TypedDict):
+    """Sightings of messages from one source. The connector and native records name the generation."""
+
+    source: AppMessageSource
+    sourceGeneration: NotRequired[int]
+    observations: list[AppMessageObservationInput]
+
+
+class AppMessageObservationResult(TypedDict):
+    recordKey: str
+    outcome: str
+    messageUuid: NotRequired[str]
+    errorCode: NotRequired[str]
+
+
+class AppMessageObservationBatchResponse(TypedDict):
+    results: list[AppMessageObservationResult]
+
+
+class AppMessageContactInput(TypedDict):
+    address: str
+    nameKind: Literal["address_book", "saved_contact", "business", "push"]
+    name: str
+    observedAt: str
+
+
+class AppMessageChatNameInput(TypedDict):
+    chatAddress: str
+    name: str
+    observedAt: str
+
+
+class AppMessageContactBatch(TypedDict):
+    """Names seen on one source for correspondents and group chats."""
+
+    source: AppMessageSource
+    sourceGeneration: NotRequired[int]
+    contacts: list[AppMessageContactInput]
+    chatNames: list[AppMessageChatNameInput]
+
+
+class AppMessageContactBatchResponse(TypedDict):
+    recordedNames: int
+    linkedPeople: int
+
+
+class AppMessageAliasRequest(TypedDict):
+    """Two addresses on one source account that name the same correspondent or chat."""
+
+    source: AppMessageSource
+    sourceGeneration: NotRequired[int]
+    address: str
+    alias: str
+
+
+class AppMessageAliasResponse(TypedDict):
+    mergedMessages: int
 
 
 _DTO = TypeVar("_DTO")
@@ -280,6 +474,32 @@ class AppMessageClient:
             path += "?" + urlencode(query)
         return self._request(AppMessageContextResponse, "GET", path)
 
+    def coverage(self) -> AppMessageCoverageReport:
+        """Read the archive's coverage, with the owner's token or the owner's connector bearer."""
+        return self._request(AppMessageCoverageReport, "GET", "/coverage")
+
+    def people(self, request: AppMessagePeopleRequest | None = None) -> AppMessagePeopleResponse:
+        """List the owner's people for the search person filter."""
+        request = request or {}
+        limit = request.get("limit")
+        if limit is not None and not 1 <= limit <= MAX_PEOPLE_LIMIT:
+            raise ValueError(f"custd: archive people limit must be 1 to {MAX_PEOPLE_LIMIT}")
+        query = {name: str(value) for name in ("query", "limit") if (value := request.get(name))}
+        path = "/people" + ("?" + urlencode(query) if query else "")
+        return self._request(AppMessagePeopleResponse, "GET", path)
+
+    def observe(self, batch: AppMessageObservationBatch) -> AppMessageObservationBatchResponse:
+        """Record keyed sightings of messages from one source."""
+        return self._request(AppMessageObservationBatchResponse, "POST", "/observations", dict(batch))
+
+    def record_contacts(self, batch: AppMessageContactBatch) -> AppMessageContactBatchResponse:
+        """Record correspondent and group names seen on one source."""
+        return self._request(AppMessageContactBatchResponse, "POST", "/contacts", dict(batch))
+
+    def link_alias(self, request: AppMessageAliasRequest) -> AppMessageAliasResponse:
+        """Record that two addresses on one source name the same correspondent or chat."""
+        return self._request(AppMessageAliasResponse, "POST", "/aliases", dict(request))
+
     def delete_source(self, source: AppMessageSource) -> AppMessageDeleteSourceResponse:
         return self._request(AppMessageDeleteSourceResponse, "DELETE", f"/sources/{quote_path(source)}")
 
@@ -294,13 +514,14 @@ class AppMessageClient:
         return self._request(AppMessageMediaMetadata, "PUT", path, image, generation=generation)
 
     def download_media(self, ref: AppMessageMediaRef) -> AppMessageMedia:
-        return self._download_image(_media_path(ref), "archive image")
+        """Read one original attachment: a JPEG, PNG or PDF, typed by the server's Content-Type."""
+        return self._download(_media_path(ref), "archive attachment", _ORIGINAL_TYPES)
 
     def download_thumbnail(self, ref: AppMessageMediaRef) -> AppMessageMedia:
         """Read the verified thumbnail of one archive image; Custd answers not found until it exists."""
-        return self._download_image(f"{_media_path(ref)}/thumbnail", "archive thumbnail")
+        return self._download(f"{_media_path(ref)}/thumbnail", "archive thumbnail", _THUMBNAIL_TYPES)
 
-    def _download_image(self, path: str, noun: str) -> AppMessageMedia:
+    def _download(self, path: str, noun: str, allowed: dict[str, str]) -> AppMessageMedia:
         result = self._send("GET", path)
         image = result.get("body")
         headers = result.get("headers") or {}
@@ -308,10 +529,10 @@ class AppMessageClient:
         if (
             not isinstance(image, bytes)
             or not 0 < len(image) <= MAX_MEDIA_BYTES
-            or content_type not in ("image/jpeg", "image/png")
+            or content_type not in allowed
         ):
-            raise ValueError(f"custd: {noun} must be JPEG or PNG and contain 1 byte to 10 MiB")
-        return {"contentType": cast(AppMessageImageType, content_type), "image": image}
+            raise ValueError(f"custd: {noun} must be {_allowed_names(allowed)} and contain 1 byte to 10 MiB")
+        return {"contentType": cast(AppMessageMediaType, content_type), "image": image}
 
     def _request(
         self,
@@ -338,6 +559,15 @@ class AppMessageClient:
         if not 200 <= status < 300:
             raise problem_request_error(status, result.get("body"), "message archive")
         return result
+
+
+_THUMBNAIL_TYPES = {"image/jpeg": "JPEG", "image/png": "PNG"}
+_ORIGINAL_TYPES = {**_THUMBNAIL_TYPES, "application/pdf": "PDF"}
+
+
+def _allowed_names(allowed: dict[str, str]) -> str:
+    names = list(allowed.values())
+    return ", ".join(names[:-1]) + " or " + names[-1]
 
 
 def _media_path(ref: AppMessageMediaRef) -> str:

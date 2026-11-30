@@ -583,6 +583,24 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/app/messages/{U}/context",
         lambda c: c.app_messages.context({"messageUuid": U, "limit": 10, "before": "older"}),
     ),
+    "admin-api GET /api/v1/app/messages/coverage": RouteCase(
+        "/api/v1/app/messages/coverage", lambda c: c.app_messages.coverage()
+    ),
+    "admin-api GET /api/v1/app/messages/people": RouteCase(
+        "/api/v1/app/messages/people", lambda c: c.app_messages.people({"query": "ann", "limit": 10})
+    ),
+    "admin-api POST /api/v1/app/messages/observations": RouteCase(
+        "/api/v1/app/messages/observations",
+        lambda c: c.app_messages.observe({"source": "whatsapp", "sourceGeneration": 2, "observations": []}),
+    ),
+    "admin-api POST /api/v1/app/messages/contacts": RouteCase(
+        "/api/v1/app/messages/contacts",
+        lambda c: c.app_messages.record_contacts({"source": "whatsapp", "contacts": [], "chatNames": []}),
+    ),
+    "admin-api POST /api/v1/app/messages/aliases": RouteCase(
+        "/api/v1/app/messages/aliases",
+        lambda c: c.app_messages.link_alias({"source": "whatsapp", "address": "1@s.whatsapp.net", "alias": "2@lid"}),
+    ),
     "admin-api DELETE /api/v1/app/messages/sources/{source}": RouteCase(
         "/api/v1/app/messages/sources/sms", lambda c: c.app_messages.delete_source("sms")
     ),
@@ -2737,6 +2755,9 @@ ROUTES: dict[str, RouteCase] = {
 
 # A JSON null list in the minimal example must come back as []. Operation ID -> path to the list.
 NULL_LISTS: dict[str, tuple[str, ...]] = {
+    "admin-api GET /api/v1/app/messages/coverage": ("chats",),
+    "admin-api GET /api/v1/app/messages/people": ("people",),
+    "admin-api POST /api/v1/app/messages/observations": ("results",),
     "admin-api GET /api/v1/admin/audit/events": ("events",),
     "admin-api GET /api/v1/admin/reporting-packs/audit-events": ("events",),
     "admin-api GET /api/v1/admin/usage/me": ("rows",),

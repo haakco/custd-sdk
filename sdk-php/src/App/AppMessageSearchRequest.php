@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\App;
 
-/** The query holds up to 512 characters: words, a quoted phrase or a whole number. Blank browses. */
+/**
+ * The query holds up to 512 characters: words, a quoted phrase or a whole number. Blank browses.
+ * personUuid keeps only the messages that person wrote, under any of their linked addresses.
+ */
 final readonly class AppMessageSearchRequest
 {
     public function __construct(
@@ -17,6 +20,7 @@ final readonly class AppMessageSearchRequest
         public ?int $limit = null,
         public ?string $cursor = null,
         public ?AppMessageAttachmentFilter $attachment = null,
+        public ?string $personUuid = null,
     ) {
     }
 
@@ -33,6 +37,7 @@ final readonly class AppMessageSearchRequest
             'limit' => $this->limit,
             'cursor' => $this->cursor,
             'attachment' => $this->attachment?->value,
+            'personUuid' => $this->personUuid,
         ], static fn (mixed $value): bool => $value !== null);
     }
 }

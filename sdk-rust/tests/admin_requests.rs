@@ -3,12 +3,12 @@
 mod support;
 
 use custd_sdk::{
-    AppClient, AppItemRunCreateRequest, AuditEventExport, AuditEventQuery, AuditEventsFormat,
-    AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectDesiredState,
-    AuthProjectDirectoryRequest, CustdClient, EmailRelayView, ImageFile, OffboardingDownload,
-    SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
-    get_private_uptime_work, read_auth_domain_monitoring_inventory, read_shared_site_report,
-    redeem_site_ai_owner_handoff,
+    AppClient, AppItemRunCreateRequest, AppMessageMediaRef, AuditEventExport, AuditEventQuery,
+    AuditEventsFormat, AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette,
+    AuthProjectDesiredState, AuthProjectDirectoryRequest, CustdClient, EmailRelayView, ImageFile,
+    OffboardingDownload, SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse,
+    SiteMonitorDestination, get_private_uptime_work, read_auth_domain_monitoring_inventory,
+    read_shared_site_report, redeem_site_ai_owner_handoff,
 };
 use serde_json::json;
 use support::{Answer, FakeServer, answer};
@@ -413,4 +413,28 @@ fn a_site_monitor_sends_only_its_write_token_to_its_report_path() {
         Some(format!("Bearer {}", "w".repeat(64)))
     );
     assert!(refused.is_err());
+}
+
+#[test]
+fn archive_originals_may_be_pdf_but_thumbnails_stay_images() {
+    let pdf = || Answer {
+        status: 200,
+        headers: vec![("Content-Type", "application/pdf")],
+        body: "%PDF-1.7".to_owned(),
+    };
+    let server = FakeServer::start(vec![pdf(), pdf()]);
+    let client = CustdClient::new(&server.base_url, "t");
+    let reference = AppMessageMediaRef {
+        message_uuid: "m-1".to_owned(),
+        media_uuid: "f-1".to_owned(),
+    };
+
+    let original = client.download_app_message_media(&reference).unwrap();
+    let thumbnail = client.download_app_message_thumbnail(&reference);
+
+    assert_eq!(
+        (original.content_type.as_str(), original.image.as_slice()),
+        ("application/pdf", b"%PDF-1.7".as_slice())
+    );
+    assert!(thumbnail.is_err(), "a PDF thumbnail was accepted");
 }

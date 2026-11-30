@@ -1,10 +1,13 @@
 use custd_sdk::{
-    AppMessageBatchRequest, AppMessageBatchResponse, AppMessageConnectorAction,
-    AppMessageConnectorConnection, AppMessageConnectorControl, AppMessageConnectorEnrollment,
-    AppMessageConnectorReport, AppMessageConnectorStatus, AppMessageContextRequest,
-    AppMessageContextResponse, AppMessageDeleteSourceResponse, AppMessageMediaMetadata,
-    AppMessageMediaRef, AppMessageMediaUpload, AppMessageMutationBatch,
-    AppMessageMutationBatchResponse, AppMessageReadResponse, AppMessageSearchRequest,
+    AppMessageAliasRequest, AppMessageAliasResponse, AppMessageBatchRequest,
+    AppMessageBatchResponse, AppMessageConnectorAction, AppMessageConnectorConnection,
+    AppMessageConnectorControl, AppMessageConnectorEnrollment, AppMessageConnectorReport,
+    AppMessageConnectorStatus, AppMessageContactBatch, AppMessageContactBatchResponse,
+    AppMessageContextRequest, AppMessageContextResponse, AppMessageCoverageReport,
+    AppMessageDeleteSourceResponse, AppMessageMediaMetadata, AppMessageMediaRef,
+    AppMessageMediaUpload, AppMessageMutationBatch, AppMessageMutationBatchResponse,
+    AppMessageObservationBatch, AppMessageObservationBatchResponse, AppMessagePeopleRequest,
+    AppMessagePeopleResponse, AppMessageReadResponse, AppMessageSearchRequest,
     AppMessageSearchResponse, AppMessageSession, AppMessageSource,
 };
 
@@ -162,6 +165,64 @@ pub fn rows() -> Vec<Row> {
                 }))
             },
             round_trip::<AppMessageMutationBatchResponse>,
+        ),
+        row(
+            "admin-api GET /api/v1/app/messages/coverage",
+            "/api/v1/app/messages/coverage",
+            |c| drop(c.custd.app_message_coverage()),
+            round_trip::<AppMessageCoverageReport>,
+        ),
+        row(
+            "admin-api GET /api/v1/app/messages/people",
+            "/api/v1/app/messages/people?query=ann&limit=10",
+            |c| {
+                drop(c.custd.app_message_people(&AppMessagePeopleRequest {
+                    query: Some("ann".into()),
+                    limit: Some(10),
+                }))
+            },
+            round_trip::<AppMessagePeopleResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/app/messages/observations",
+            "/api/v1/app/messages/observations",
+            |c| {
+                drop(c.custd.observe_app_messages(&AppMessageObservationBatch {
+                    source: AppMessageSource::WhatsApp,
+                    source_generation: Some(2),
+                    observations: vec![],
+                }))
+            },
+            round_trip::<AppMessageObservationBatchResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/app/messages/contacts",
+            "/api/v1/app/messages/contacts",
+            |c| {
+                drop(
+                    c.custd
+                        .record_app_message_contacts(&AppMessageContactBatch {
+                            source: AppMessageSource::WhatsApp,
+                            source_generation: Some(2),
+                            contacts: vec![],
+                            chat_names: vec![],
+                        }),
+                )
+            },
+            round_trip::<AppMessageContactBatchResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/app/messages/aliases",
+            "/api/v1/app/messages/aliases",
+            |c| {
+                drop(c.custd.link_app_message_alias(&AppMessageAliasRequest {
+                    source: AppMessageSource::WhatsApp,
+                    source_generation: Some(2),
+                    address: "27820000000@s.whatsapp.net".into(),
+                    alias: "1234@lid".into(),
+                }))
+            },
+            round_trip::<AppMessageAliasResponse>,
         ),
     ]
 }

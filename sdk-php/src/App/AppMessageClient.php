@@ -11,6 +11,8 @@ final class AppMessageClient
 {
     private const ROOT = '/api/v1/app/messages';
     private const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
+    private const THUMBNAIL_TYPES = ['image/jpeg', 'image/png'];
+    private const ORIGINAL_TYPES = ['image/jpeg', 'image/png', 'application/pdf'];
 
     private readonly AppHttp $http;
 
@@ -85,6 +87,38 @@ final class AppMessageClient
         );
     }
 
+    /** Read what the archive holds, what is missing and what is recovering. The connector bearer reads the same report. */
+    public function coverage(): AppMessageCoverageReport
+    {
+        return AppMessageCoverageReport::fromPayload($this->object('GET', '/coverage'));
+    }
+
+    /** List the archive owner's people for the person search filter. */
+    public function people(AppMessagePeopleRequest $request = new AppMessagePeopleRequest()): AppMessagePeopleResponse
+    {
+        return AppMessagePeopleResponse::fromPayload(
+            $this->http->object('GET', self::ROOT . '/people', $request->query(), null, ($this->token)(), []),
+        );
+    }
+
+    /** Record keyed sightings of messages from one source, as the owner or with the connector bearer. */
+    public function observe(AppMessageObservationBatch $request): AppMessageObservationBatchResponse
+    {
+        return AppMessageObservationBatchResponse::fromPayload($this->object('POST', '/observations', $request->serialise()));
+    }
+
+    /** Record correspondent and group names seen on one source. */
+    public function recordContacts(AppMessageContactBatch $request): AppMessageContactBatchResponse
+    {
+        return AppMessageContactBatchResponse::fromPayload($this->object('POST', '/contacts', $request->serialise()));
+    }
+
+    /** Record that two addresses on one source name the same correspondent or chat. */
+    public function linkAlias(AppMessageAliasRequest $request): AppMessageAliasResponse
+    {
+        return AppMessageAliasResponse::fromPayload($this->object('POST', '/aliases', $request->serialise()));
+    }
+
     public function deleteSource(AppMessageSource $source): AppMessageDeleteSourceResponse
     {
         return AppMessageDeleteSourceResponse::fromPayload($this->object('DELETE', '/sources/' . $source->value));
@@ -114,15 +148,16 @@ final class AppMessageClient
         return AppMessageMediaMetadata::fromPayload($payload);
     }
 
+    /** Read one original attachment: a JPEG, PNG or PDF, typed by the server's Content-Type. */
     public function downloadMedia(AppMessageMediaRef $reference): AppMessageMedia
     {
-        return $this->downloadImage(self::mediaPath($reference), 'archive image');
+        return $this->download(self::mediaPath($reference), 'archive attachment', self::ORIGINAL_TYPES);
     }
 
     /** Read the verified thumbnail of one archive image; Custd answers not found until it exists. */
     public function downloadThumbnail(AppMessageMediaRef $reference): AppMessageMedia
     {
-        return $this->downloadImage(self::mediaPath($reference) . '/thumbnail', 'archive thumbnail');
+        return $this->download(self::mediaPath($reference) . '/thumbnail', 'archive thumbnail', self::THUMBNAIL_TYPES);
     }
 
     private static function mediaPath(AppMessageMediaRef $reference): string
@@ -130,15 +165,17 @@ final class AppMessageClient
         return self::ROOT . '/' . rawurlencode($reference->messageUuid) . '/media/' . rawurlencode($reference->mediaUuid);
     }
 
-    private function downloadImage(string $path, string $noun): AppMessageMedia
+    /** @param list<string> $types */
+    private function download(string $path, string $noun, array $types): AppMessageMedia
     {
         $response = $this->http->exchange('GET', $path, [], null, ($this->token)(), []);
         $image = Http::successBody($response);
         $headers = array_change_key_case($response['headers'] ?? [], CASE_LOWER);
         $contentType = $headers['content-type'] ?? '';
         if ($image === null || $image === '' || strlen($image) > self::MAX_MEDIA_BYTES
-            || !in_array($contentType, ['image/jpeg', 'image/png'], true)) {
-            throw new \UnexpectedValueException("custd: {$noun} must be JPEG or PNG and contain 1 byte to 10 MiB");
+            || !in_array($contentType, $types, true)) {
+            $kinds = $types === self::ORIGINAL_TYPES ? 'JPEG, PNG or PDF' : 'JPEG or PNG';
+            throw new \UnexpectedValueException("custd: {$noun} must be {$kinds} and contain 1 byte to 10 MiB");
         }
 
         return new AppMessageMedia($contentType, $image);

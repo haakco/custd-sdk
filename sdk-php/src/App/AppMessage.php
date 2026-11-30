@@ -25,6 +25,8 @@ final readonly class AppMessage
         public string $text,
         public ?array $media,
         public ?array $attachmentPageMatches = null,
+        public ?AppMessageAuthor $author = null,
+        public ?AppMessageConversation $conversation = null,
     ) {
     }
 
@@ -44,6 +46,10 @@ final readonly class AppMessage
                 ? null : array_map(AppMessageMediaMetadata::fromPayload(...), $media),
             ($matches = Fields::optionalObjects($payload, 'attachmentPageMatches')) === null
                 ? null : array_map(AppMessageAttachmentPageMatch::fromPayload(...), $matches),
+            ($author = Fields::optionalObject($payload, 'author')) === null
+                ? null : AppMessageAuthor::fromPayload($author),
+            ($conversation = Fields::optionalObject($payload, 'conversation')) === null
+                ? null : AppMessageConversation::fromPayload($conversation),
         );
     }
 }

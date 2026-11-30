@@ -16,8 +16,9 @@ from unittest import mock
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from custd import RequestError
+from custd import CustdClient, RequestError
 from custd.app_items import AppClient, read_app_discovery, unsubscribe_alert_email_by_token
+from custd.app_messages import AppMessageMediaRef
 from custd.app_profile import AppAccountEntryRequest, CurrentAppProfileClient
 from custd.version import IDENTITY
 
@@ -124,6 +125,24 @@ class CurrentAppProfileClientTest(unittest.TestCase):
         with patched(Urlopen(png, {"Content-Type": "image/png"})):
             photo = CurrentAppProfileClient(BASE_URL, "app-token").read_photo()
         self.assertEqual({"contentType": "image/png", "data": png}, photo)
+
+
+
+class AppMessageMediaTest(unittest.TestCase):
+    REF: AppMessageMediaRef = {
+        "messageUuid": "0195f0a0-0000-4000-8000-000000000001",
+        "mediaUuid": "0195f0a0-0000-4000-8000-000000000002",
+    }
+
+    def test_original_pdf_is_read_with_the_server_content_type(self) -> None:
+        pdf = b"%PDF-1.7\n%%EOF"
+        with patched(Urlopen(pdf, {"Content-Type": "application/pdf"})):
+            media = CustdClient(base_url=BASE_URL, token="token").app_messages.download_media(self.REF)
+        self.assertEqual({"contentType": "application/pdf", "image": pdf}, media)
+
+    def test_thumbnail_refuses_a_pdf(self) -> None:
+        with patched(Urlopen(b"%PDF-1.7", {"Content-Type": "application/pdf"})), self.assertRaises(ValueError):
+            CustdClient(base_url=BASE_URL, token="token").app_messages.download_thumbnail(self.REF)
 
 
 ISSUER = "https://auth.canvas.test"

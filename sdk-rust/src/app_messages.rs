@@ -9,10 +9,12 @@ use crate::measurement::null_as_empty;
 use crate::transport::{Method, percent_encode};
 use crate::{Error, Result};
 
-const ROOT: &str = "/api/v1/app/messages";
+pub(crate) const ROOT: &str = "/api/v1/app/messages";
 const SOURCE_GENERATION_HEADER: &str = "X-Custd-Source-Generation";
 const MAX_MEDIA_BYTES: usize = 10 * 1024 * 1024;
 const MAX_CONTEXT_LIMIT: i64 = 100;
+const ORIGINAL_TYPES: &[&str] = &["image/jpeg", "image/png", "application/pdf"];
+const THUMBNAIL_TYPES: &[&str] = &["image/jpeg", "image/png"];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -217,6 +219,9 @@ pub struct AppMessageSearchRequest {
     pub query: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub sender: Option<String>,
+    /// Only messages this person wrote, under any of their linked addresses.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub person_uuid: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<AppMessageSource>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -307,6 +312,33 @@ pub struct AppMessage {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub attachment_page_matches: Vec<AppMessageAttachmentPageMatch>,
+    /// Who wrote the message; absent until the archive places it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author: Option<AppMessageAuthor>,
+    /// The merged conversation holding the message; absent until the archive places it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conversation: Option<AppMessageConversation>,
+}
+
+/// Who wrote a placed message. `display_name` is "You" for the owner, then the linked person's
+/// name, the best recorded name or an address.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageAuthor {
+    pub actor_uuid: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person_uuid: Option<String>,
+    pub display_name: String,
+    #[serde(rename = "self")]
+    pub self_: bool,
+}
+
+/// The merged chat a placed message belongs to, whichever address it was seen under.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageConversation {
+    pub conversation_uuid: String,
+    pub display_name: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -370,6 +402,7 @@ pub struct AppMessageMediaRef {
 
 pub struct AppMessageMedia {
     pub content_type: String,
+    /// The file's bytes; an original may be a PDF despite the field name.
     pub image: Vec<u8>,
 }
 
@@ -543,11 +576,12 @@ impl CustdClient {
         decode(&response.body)
     }
 
+    /// Read one original attachment: a JPEG, PNG or PDF, named by the server's content type.
     pub fn download_app_message_media(
         &self,
         reference: &AppMessageMediaRef,
     ) -> Result<AppMessageMedia> {
-        self.download_archive_image(&media_path(reference), "archive image")
+        self.download_archive_file(&media_path(reference), "archive attachment", ORIGINAL_TYPES)
     }
 
     /// Read the verified thumbnail of one archive image; Custd answers not found until it exists.
@@ -556,16 +590,22 @@ impl CustdClient {
         reference: &AppMessageMediaRef,
     ) -> Result<AppMessageMedia> {
         let path = format!("{}/thumbnail", media_path(reference));
-        self.download_archive_image(&path, "archive thumbnail")
+        self.download_archive_file(&path, "archive thumbnail", THUMBNAIL_TYPES)
     }
 
-    fn download_archive_image(&self, path: &str, noun: &str) -> Result<AppMessageMedia> {
+    fn download_archive_file(
+        &self,
+        path: &str,
+        noun: &str,
+        allowed: &[&str],
+    ) -> Result<AppMessageMedia> {
         let response = self.stream_get(path)?;
         let content_type = match response.header("Content-Type") {
-            Some(content_type @ ("image/jpeg" | "image/png")) => content_type.to_owned(),
+            Some(content_type) if allowed.contains(&content_type) => content_type.to_owned(),
             _ => {
                 return Err(Error::InvalidResponse(format!(
-                    "{noun} must be JPEG or PNG"
+                    "{noun} must be one of {}",
+                    allowed.join(", ")
                 )));
             }
         };

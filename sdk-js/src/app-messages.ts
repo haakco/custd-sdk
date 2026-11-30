@@ -111,6 +111,8 @@ export interface AppMessageSearchRequest {
   limit?: number;
   cursor?: string;
   attachment?: AppMessageAttachmentFilter;
+  /** Only messages this person wrote, under any of their linked addresses. */
+  personUuid?: string;
 }
 
 export type AppMessageThumbnailStatus = "pending" | "ready" | "failed" | "not_applicable";
@@ -141,6 +143,20 @@ export interface AppMessageAttachmentPageMatch {
   pageNumber: number;
 }
 
+/** Who wrote a placed message. displayName is "You" for the owner. */
+export interface AppMessageAuthor {
+  actorUuid: string;
+  personUuid?: string;
+  displayName: string;
+  self: boolean;
+}
+
+/** The merged chat a placed message belongs to, whichever address it was seen under. */
+export interface AppMessageConversation {
+  conversationUuid: string;
+  displayName: string;
+}
+
 export interface AppMessage {
   messageUuid: string;
   source: string;
@@ -153,6 +169,10 @@ export interface AppMessage {
   text: string;
   media?: AppMessageMediaMetadata[];
   attachmentPageMatches?: AppMessageAttachmentPageMatch[];
+  /** Absent until the archive places the message. */
+  author?: AppMessageAuthor;
+  /** Absent until the archive places the message. */
+  conversation?: AppMessageConversation;
 }
 
 export interface AppMessageSearchResponse {
@@ -203,8 +223,179 @@ export interface AppMessageMediaRef {
 }
 
 export interface AppMessageMedia {
-  contentType: "image/jpeg" | "image/png";
+  /** Originals may be PDF; thumbnails are always JPEG or PNG. */
+  contentType: "image/jpeg" | "image/png" | "application/pdf";
   image: Uint8Array;
+}
+
+/** Lists the owner's people for the person filter. A blank query lists everyone. */
+export interface AppMessagePeopleRequest {
+  query?: string;
+  /** 1-50, default 20. */
+  limit?: number;
+}
+
+export interface AppMessagePerson {
+  personUuid: string;
+  displayName: string;
+}
+
+export interface AppMessagePeopleResponse {
+  /** Names starting with the query first, then by name. */
+  people: AppMessagePerson[];
+}
+
+export interface AppMessageObservationInput {
+  observationSource: "native" | "wacli" | "export" | "apple_reader";
+  recordKey: string;
+  /** Earlier record key of the same capture, for re-keying. */
+  previousRecordKey?: string;
+  chatAddress: string;
+  /** Required for incoming messages. */
+  authorAddress?: string;
+  direction: "incoming" | "outgoing";
+  /** Absent for export lines. */
+  providerMessageId?: string;
+  timestamp: string;
+  text: string;
+}
+
+/** Sightings of messages from one source. The connector and native records must name the source generation. */
+export interface AppMessageObservationBatch {
+  source: AppMessageSource;
+  sourceGeneration?: number;
+  observations: AppMessageObservationInput[];
+}
+
+export interface AppMessageObservationResult {
+  recordKey: string;
+  /** created, merged, already_observed, conflict, suppressed or invalid. */
+  outcome: string;
+  messageUuid?: string;
+  errorCode?: string;
+}
+
+export interface AppMessageObservationBatchResponse {
+  results: AppMessageObservationResult[];
+}
+
+export interface AppMessageContactInput {
+  address: string;
+  nameKind: "address_book" | "saved_contact" | "business" | "push";
+  name: string;
+  observedAt: string;
+}
+
+export interface AppMessageChatNameInput {
+  chatAddress: string;
+  name: string;
+  observedAt: string;
+}
+
+/** Names seen on one source for correspondents and group chats. The connector must name the source generation. */
+export interface AppMessageContactBatch {
+  source: AppMessageSource;
+  sourceGeneration?: number;
+  contacts: AppMessageContactInput[];
+  chatNames: AppMessageChatNameInput[];
+}
+
+export interface AppMessageContactBatchResponse {
+  recordedNames: number;
+  linkedPeople: number;
+}
+
+/** Two addresses on one source account that name the same correspondent or chat. */
+export interface AppMessageAliasRequest {
+  source: AppMessageSource;
+  sourceGeneration?: number;
+  address: string;
+  alias: string;
+}
+
+export interface AppMessageAliasResponse {
+  mergedMessages: number;
+}
+
+export interface AppMessageSourceCoverage {
+  /** native, wacli, export or apple_reader. */
+  source: string;
+  messages: number;
+  observations: number;
+}
+
+export interface AppMessageCoverageSummary {
+  chats: number;
+  chatsBehindBestSource: number;
+  messages: number;
+  unplacedMessages: number;
+  oldestMessageAt?: string;
+  newestMessageAt?: string;
+  openConflicts: number;
+}
+
+export interface AppMessageAttachmentExtraction {
+  pending: number;
+  ready: number;
+  partial: number;
+  failed: number;
+  skipped: number;
+}
+
+export interface AppMessageThumbnailCoverage {
+  notRequested: number;
+  pending: number;
+  ready: number;
+  failed: number;
+}
+
+export interface AppMessageAttachmentCoverage {
+  stored: number;
+  uploading: number;
+  extraction: AppMessageAttachmentExtraction;
+  thumbnails: AppMessageThumbnailCoverage;
+}
+
+export interface AppMessageConflictCoverage {
+  /** timestamp_mismatch, direction_mismatch, ambiguous_export_match or unplaced. */
+  kind: string;
+  open: number;
+}
+
+export interface AppMessageChatSources {
+  primarySource: string;
+  bestSource: string;
+  behindBestSource: number;
+  observed: AppMessageSourceCoverage[];
+}
+
+export interface AppMessageChatCoverage {
+  chatUuid: string;
+  source: string;
+  kind: string;
+  name?: string;
+  messages: number;
+  oldestMessageAt: string;
+  newestMessageAt: string;
+  attachmentsStored: number;
+  openConflicts: number;
+  sources: AppMessageChatSources;
+}
+
+/** What the archive holds, what is missing and what is still recovering. */
+export interface AppMessageCoverageReport {
+  /** complete, partial, stale or unavailable. */
+  status: string;
+  /** Why the status is not complete; empty when complete. */
+  reasons: string[];
+  generatedAt: string;
+  summary: AppMessageCoverageSummary;
+  sources: AppMessageSourceCoverage[];
+  attachments: AppMessageAttachmentCoverage;
+  conflicts: AppMessageConflictCoverage[];
+  connector: AppMessageConnectorStatus;
+  /** Chats behind their best source first, then newest first. */
+  chats: AppMessageChatCoverage[];
 }
 
 type Request = (
@@ -219,6 +410,8 @@ type Download = (path: string, options?: RequestOptions) => Promise<Response>;
 const root = "/app/messages";
 const context = "message archive response";
 const maxMediaBytes = 10 * 1024 * 1024;
+const thumbnailTypes = ["image/jpeg", "image/png"] as const;
+const originalTypes = [...thumbnailTypes, "application/pdf"] as const;
 
 function messagePath(messageUuid: string): string {
   return `${root}/${encodeURIComponent(messageUuid)}`;
@@ -324,6 +517,66 @@ export class AppMessageClient {
     return data as unknown as AppMessageContextResponse;
   }
 
+  /** Read archive coverage with the owner's token or the owner's connector bearer. */
+  async coverage(options?: RequestOptions): Promise<AppMessageCoverageReport> {
+    const path = `${root}/coverage`;
+    const response = await this.request("GET", path, undefined, options);
+    const data = requireRecord(emptyAppNullLists("GET", `/api/v1${path}`, response), context);
+    requireString(data, "status", context);
+    requireString(data, "generatedAt", context);
+    requireRecord(data.summary, context);
+    requireRecord(data.attachments, context);
+    connectorStatus(data.connector);
+    requireObjectList(data, "chats", context);
+    return data as unknown as AppMessageCoverageReport;
+  }
+
+  /** List the owner's people for the person search filter. */
+  async people(request: AppMessagePeopleRequest = {}, options?: RequestOptions): Promise<AppMessagePeopleResponse> {
+    if (request.limit !== undefined && (!Number.isInteger(request.limit) || request.limit < 1 || request.limit > 50)) {
+      throw new Error("custd: archive people limit must be 1 to 50");
+    }
+    const params = new URLSearchParams();
+    if (request.query) params.set("query", request.query);
+    if (request.limit !== undefined) params.set("limit", String(request.limit));
+    const path = `${root}/people`;
+    const search = params.toString();
+    const response = await this.request("GET", search ? `${path}?${search}` : path, undefined, options);
+    const data = requireRecord(emptyAppNullLists("GET", `/api/v1${path}`, response), context);
+    requireObjectList(data, "people", context);
+    return data as unknown as AppMessagePeopleResponse;
+  }
+
+  /** Record keyed sightings of messages from one source into the merge model. */
+  async observe(
+    request: AppMessageObservationBatch,
+    options?: RequestOptions,
+  ): Promise<AppMessageObservationBatchResponse> {
+    const path = `${root}/observations`;
+    const response = await this.request("POST", path, request, options);
+    const data = requireRecord(emptyAppNullLists("POST", `/api/v1${path}`, response), context);
+    requireObjectList(data, "results", context);
+    return data as unknown as AppMessageObservationBatchResponse;
+  }
+
+  /** Record correspondent and group chat names seen on one source. */
+  async recordContacts(
+    request: AppMessageContactBatch,
+    options?: RequestOptions,
+  ): Promise<AppMessageContactBatchResponse> {
+    const data = requireRecord(await this.request("POST", `${root}/contacts`, request, options), context);
+    requireInteger(data, "recordedNames", context);
+    requireInteger(data, "linkedPeople", context);
+    return data as unknown as AppMessageContactBatchResponse;
+  }
+
+  /** Record that two addresses on one source account name the same correspondent or chat. */
+  async linkAlias(request: AppMessageAliasRequest, options?: RequestOptions): Promise<AppMessageAliasResponse> {
+    const data = requireRecord(await this.request("POST", `${root}/aliases`, request, options), context);
+    requireInteger(data, "mergedMessages", context);
+    return data as unknown as AppMessageAliasResponse;
+  }
+
   async deleteSource(source: AppMessageSource, options?: RequestOptions): Promise<AppMessageDeleteSourceResponse> {
     const data = requireRecord(
       await this.request("DELETE", `${root}/sources/${encodeURIComponent(source)}`, undefined, options),
@@ -364,24 +617,27 @@ export class AppMessageClient {
     return data as unknown as AppMessageMediaMetadata;
   }
 
+  /** Read one original attachment: a JPEG, PNG or PDF, as the server's content type says. */
   async downloadMedia(ref: AppMessageMediaRef, options?: RequestOptions): Promise<AppMessageMedia> {
-    return this.downloadImage(mediaPath(ref), "archive image", options);
+    return this.downloadFile(mediaPath(ref), "archive attachment", originalTypes, options);
   }
 
   /** Read the verified thumbnail of one archive image; Custd answers not found until it exists. */
   async downloadThumbnail(ref: AppMessageMediaRef, options?: RequestOptions): Promise<AppMessageMedia> {
-    return this.downloadImage(`${mediaPath(ref)}/thumbnail`, "archive thumbnail", options);
+    return this.downloadFile(`${mediaPath(ref)}/thumbnail`, "archive thumbnail", thumbnailTypes, options);
   }
 
-  private async downloadImage(path: string, noun: string, options?: RequestOptions): Promise<AppMessageMedia> {
+  private async downloadFile(
+    path: string,
+    noun: string,
+    allowed: readonly AppMessageMedia["contentType"][],
+    options?: RequestOptions,
+  ): Promise<AppMessageMedia> {
     const response = await this.download(path, options);
-    const contentType = response.headers.get("content-type");
-    if (
-      (contentType !== "image/jpeg" && contentType !== "image/png") ||
-      Number(response.headers.get("content-length")) > maxMediaBytes
-    ) {
+    const contentType = allowed.find((type) => type === response.headers.get("content-type"));
+    if (contentType === undefined || Number(response.headers.get("content-length")) > maxMediaBytes) {
       await response.body?.cancel();
-      throw new Error(`custd: ${noun} must be JPEG or PNG and at most 10 MiB`);
+      throw new Error(`custd: ${noun} must be ${allowed.join(", ")} and at most 10 MiB`);
     }
     const image = new Uint8Array(await response.arrayBuffer());
     if (image.byteLength === 0 || image.byteLength > maxMediaBytes) {

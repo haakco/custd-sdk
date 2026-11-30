@@ -86,6 +86,8 @@ export interface AppMessageSearchRequest {
     limit?: number;
     cursor?: string;
     attachment?: AppMessageAttachmentFilter;
+    /** Only messages this person wrote, under any of their linked addresses. */
+    personUuid?: string;
 }
 export type AppMessageThumbnailStatus = "pending" | "ready" | "failed" | "not_applicable";
 /** Thumbnail state of one attachment. When ready, fetch it with downloadThumbnail; the size reserves layout. */
@@ -111,6 +113,18 @@ export interface AppMessageAttachmentPageMatch {
     mediaUuid: string;
     pageNumber: number;
 }
+/** Who wrote a placed message. displayName is "You" for the owner. */
+export interface AppMessageAuthor {
+    actorUuid: string;
+    personUuid?: string;
+    displayName: string;
+    self: boolean;
+}
+/** The merged chat a placed message belongs to, whichever address it was seen under. */
+export interface AppMessageConversation {
+    conversationUuid: string;
+    displayName: string;
+}
 export interface AppMessage {
     messageUuid: string;
     source: string;
@@ -123,6 +137,10 @@ export interface AppMessage {
     text: string;
     media?: AppMessageMediaMetadata[];
     attachmentPageMatches?: AppMessageAttachmentPageMatch[];
+    /** Absent until the archive places the message. */
+    author?: AppMessageAuthor;
+    /** Absent until the archive places the message. */
+    conversation?: AppMessageConversation;
 }
 export interface AppMessageSearchResponse {
     messages: AppMessage[];
@@ -165,8 +183,157 @@ export interface AppMessageMediaRef {
     mediaUuid: string;
 }
 export interface AppMessageMedia {
-    contentType: "image/jpeg" | "image/png";
+    /** Originals may be PDF; thumbnails are always JPEG or PNG. */
+    contentType: "image/jpeg" | "image/png" | "application/pdf";
     image: Uint8Array;
+}
+/** Lists the owner's people for the person filter. A blank query lists everyone. */
+export interface AppMessagePeopleRequest {
+    query?: string;
+    /** 1-50, default 20. */
+    limit?: number;
+}
+export interface AppMessagePerson {
+    personUuid: string;
+    displayName: string;
+}
+export interface AppMessagePeopleResponse {
+    /** Names starting with the query first, then by name. */
+    people: AppMessagePerson[];
+}
+export interface AppMessageObservationInput {
+    observationSource: "native" | "wacli" | "export" | "apple_reader";
+    recordKey: string;
+    /** Earlier record key of the same capture, for re-keying. */
+    previousRecordKey?: string;
+    chatAddress: string;
+    /** Required for incoming messages. */
+    authorAddress?: string;
+    direction: "incoming" | "outgoing";
+    /** Absent for export lines. */
+    providerMessageId?: string;
+    timestamp: string;
+    text: string;
+}
+/** Sightings of messages from one source. The connector and native records must name the source generation. */
+export interface AppMessageObservationBatch {
+    source: AppMessageSource;
+    sourceGeneration?: number;
+    observations: AppMessageObservationInput[];
+}
+export interface AppMessageObservationResult {
+    recordKey: string;
+    /** created, merged, already_observed, conflict, suppressed or invalid. */
+    outcome: string;
+    messageUuid?: string;
+    errorCode?: string;
+}
+export interface AppMessageObservationBatchResponse {
+    results: AppMessageObservationResult[];
+}
+export interface AppMessageContactInput {
+    address: string;
+    nameKind: "address_book" | "saved_contact" | "business" | "push";
+    name: string;
+    observedAt: string;
+}
+export interface AppMessageChatNameInput {
+    chatAddress: string;
+    name: string;
+    observedAt: string;
+}
+/** Names seen on one source for correspondents and group chats. The connector must name the source generation. */
+export interface AppMessageContactBatch {
+    source: AppMessageSource;
+    sourceGeneration?: number;
+    contacts: AppMessageContactInput[];
+    chatNames: AppMessageChatNameInput[];
+}
+export interface AppMessageContactBatchResponse {
+    recordedNames: number;
+    linkedPeople: number;
+}
+/** Two addresses on one source account that name the same correspondent or chat. */
+export interface AppMessageAliasRequest {
+    source: AppMessageSource;
+    sourceGeneration?: number;
+    address: string;
+    alias: string;
+}
+export interface AppMessageAliasResponse {
+    mergedMessages: number;
+}
+export interface AppMessageSourceCoverage {
+    /** native, wacli, export or apple_reader. */
+    source: string;
+    messages: number;
+    observations: number;
+}
+export interface AppMessageCoverageSummary {
+    chats: number;
+    chatsBehindBestSource: number;
+    messages: number;
+    unplacedMessages: number;
+    oldestMessageAt?: string;
+    newestMessageAt?: string;
+    openConflicts: number;
+}
+export interface AppMessageAttachmentExtraction {
+    pending: number;
+    ready: number;
+    partial: number;
+    failed: number;
+    skipped: number;
+}
+export interface AppMessageThumbnailCoverage {
+    notRequested: number;
+    pending: number;
+    ready: number;
+    failed: number;
+}
+export interface AppMessageAttachmentCoverage {
+    stored: number;
+    uploading: number;
+    extraction: AppMessageAttachmentExtraction;
+    thumbnails: AppMessageThumbnailCoverage;
+}
+export interface AppMessageConflictCoverage {
+    /** timestamp_mismatch, direction_mismatch, ambiguous_export_match or unplaced. */
+    kind: string;
+    open: number;
+}
+export interface AppMessageChatSources {
+    primarySource: string;
+    bestSource: string;
+    behindBestSource: number;
+    observed: AppMessageSourceCoverage[];
+}
+export interface AppMessageChatCoverage {
+    chatUuid: string;
+    source: string;
+    kind: string;
+    name?: string;
+    messages: number;
+    oldestMessageAt: string;
+    newestMessageAt: string;
+    attachmentsStored: number;
+    openConflicts: number;
+    sources: AppMessageChatSources;
+}
+/** What the archive holds, what is missing and what is still recovering. */
+export interface AppMessageCoverageReport {
+    /** complete, partial, stale or unavailable. */
+    status: string;
+    /** Why the status is not complete; empty when complete. */
+    reasons: string[];
+    generatedAt: string;
+    summary: AppMessageCoverageSummary;
+    sources: AppMessageSourceCoverage[];
+    attachments: AppMessageAttachmentCoverage;
+    conflicts: AppMessageConflictCoverage[];
+    connector: AppMessageConnectorStatus;
+    /** Chats behind their best source first, then newest first. */
+    chats: AppMessageChatCoverage[];
 }
 type Request = (method: string, path: string, body?: unknown, options?: RequestOptions, headers?: Record<string, string>) => Promise<unknown>;
 type Download = (path: string, options?: RequestOptions) => Promise<Response>;
@@ -191,11 +358,22 @@ export declare class AppMessageClient {
     get(messageUuid: string, options?: RequestOptions): Promise<AppMessageReadResponse>;
     /** Read the conversation around one archived message, oldest first. */
     context(request: AppMessageContextRequest, options?: RequestOptions): Promise<AppMessageContextResponse>;
+    /** Read archive coverage with the owner's token or the owner's connector bearer. */
+    coverage(options?: RequestOptions): Promise<AppMessageCoverageReport>;
+    /** List the owner's people for the person search filter. */
+    people(request?: AppMessagePeopleRequest, options?: RequestOptions): Promise<AppMessagePeopleResponse>;
+    /** Record keyed sightings of messages from one source into the merge model. */
+    observe(request: AppMessageObservationBatch, options?: RequestOptions): Promise<AppMessageObservationBatchResponse>;
+    /** Record correspondent and group chat names seen on one source. */
+    recordContacts(request: AppMessageContactBatch, options?: RequestOptions): Promise<AppMessageContactBatchResponse>;
+    /** Record that two addresses on one source account name the same correspondent or chat. */
+    linkAlias(request: AppMessageAliasRequest, options?: RequestOptions): Promise<AppMessageAliasResponse>;
     deleteSource(source: AppMessageSource, options?: RequestOptions): Promise<AppMessageDeleteSourceResponse>;
     uploadMedia(upload: AppMessageMediaUpload, options?: RequestOptions): Promise<AppMessageMediaMetadata>;
+    /** Read one original attachment: a JPEG, PNG or PDF, as the server's content type says. */
     downloadMedia(ref: AppMessageMediaRef, options?: RequestOptions): Promise<AppMessageMedia>;
     /** Read the verified thumbnail of one archive image; Custd answers not found until it exists. */
     downloadThumbnail(ref: AppMessageMediaRef, options?: RequestOptions): Promise<AppMessageMedia>;
-    private downloadImage;
+    private downloadFile;
 }
 export {};

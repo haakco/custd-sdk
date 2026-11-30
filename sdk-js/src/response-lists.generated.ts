@@ -1720,6 +1720,8 @@ export const APP_RESPONSE_LISTS: ResponseListTable = {
     "messages[].media",
     "messages[].participants",
   ],
+  "GET /api/v1/app/messages/coverage": ["chats", "chats[].sources.observed", "conflicts", "reasons", "sources"],
+  "GET /api/v1/app/messages/people": ["people"],
   "GET /api/v1/app/models/latest": [
     "boundInputs",
     "information.inputs",
@@ -1964,6 +1966,7 @@ export const APP_RESPONSE_LISTS: ResponseListTable = {
   ],
   "POST /api/v1/app/messages/batch": ["results"],
   "POST /api/v1/app/messages/mutations": ["results"],
+  "POST /api/v1/app/messages/observations": ["results"],
   "POST /api/v1/app/messages/search": [
     "messages",
     "messages[].attachmentPageMatches",

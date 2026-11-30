@@ -3,6 +3,8 @@ import { requireBoolean, requireInteger, requireObjectList, requireRecord, requi
 const root = "/app/messages";
 const context = "message archive response";
 const maxMediaBytes = 10 * 1024 * 1024;
+const thumbnailTypes = ["image/jpeg", "image/png"];
+const originalTypes = [...thumbnailTypes, "application/pdf"];
 function messagePath(messageUuid) {
     return `${root}/${encodeURIComponent(messageUuid)}`;
 }
@@ -91,6 +93,57 @@ export class AppMessageClient {
         requireObjectList(data, "messages", context);
         return data;
     }
+    /** Read archive coverage with the owner's token or the owner's connector bearer. */
+    async coverage(options) {
+        const path = `${root}/coverage`;
+        const response = await this.request("GET", path, undefined, options);
+        const data = requireRecord(emptyAppNullLists("GET", `/api/v1${path}`, response), context);
+        requireString(data, "status", context);
+        requireString(data, "generatedAt", context);
+        requireRecord(data.summary, context);
+        requireRecord(data.attachments, context);
+        connectorStatus(data.connector);
+        requireObjectList(data, "chats", context);
+        return data;
+    }
+    /** List the owner's people for the person search filter. */
+    async people(request = {}, options) {
+        if (request.limit !== undefined && (!Number.isInteger(request.limit) || request.limit < 1 || request.limit > 50)) {
+            throw new Error("custd: archive people limit must be 1 to 50");
+        }
+        const params = new URLSearchParams();
+        if (request.query)
+            params.set("query", request.query);
+        if (request.limit !== undefined)
+            params.set("limit", String(request.limit));
+        const path = `${root}/people`;
+        const search = params.toString();
+        const response = await this.request("GET", search ? `${path}?${search}` : path, undefined, options);
+        const data = requireRecord(emptyAppNullLists("GET", `/api/v1${path}`, response), context);
+        requireObjectList(data, "people", context);
+        return data;
+    }
+    /** Record keyed sightings of messages from one source into the merge model. */
+    async observe(request, options) {
+        const path = `${root}/observations`;
+        const response = await this.request("POST", path, request, options);
+        const data = requireRecord(emptyAppNullLists("POST", `/api/v1${path}`, response), context);
+        requireObjectList(data, "results", context);
+        return data;
+    }
+    /** Record correspondent and group chat names seen on one source. */
+    async recordContacts(request, options) {
+        const data = requireRecord(await this.request("POST", `${root}/contacts`, request, options), context);
+        requireInteger(data, "recordedNames", context);
+        requireInteger(data, "linkedPeople", context);
+        return data;
+    }
+    /** Record that two addresses on one source account name the same correspondent or chat. */
+    async linkAlias(request, options) {
+        const data = requireRecord(await this.request("POST", `${root}/aliases`, request, options), context);
+        requireInteger(data, "mergedMessages", context);
+        return data;
+    }
     async deleteSource(source, options) {
         const data = requireRecord(await this.request("DELETE", `${root}/sources/${encodeURIComponent(source)}`, undefined, options), context);
         requireString(data, "source", context);
@@ -115,20 +168,20 @@ export class AppMessageClient {
         requireString(requireRecord(data.thumbnail, context), "status", context);
         return data;
     }
+    /** Read one original attachment: a JPEG, PNG or PDF, as the server's content type says. */
     async downloadMedia(ref, options) {
-        return this.downloadImage(mediaPath(ref), "archive image", options);
+        return this.downloadFile(mediaPath(ref), "archive attachment", originalTypes, options);
     }
     /** Read the verified thumbnail of one archive image; Custd answers not found until it exists. */
     async downloadThumbnail(ref, options) {
-        return this.downloadImage(`${mediaPath(ref)}/thumbnail`, "archive thumbnail", options);
+        return this.downloadFile(`${mediaPath(ref)}/thumbnail`, "archive thumbnail", thumbnailTypes, options);
     }
-    async downloadImage(path, noun, options) {
+    async downloadFile(path, noun, allowed, options) {
         const response = await this.download(path, options);
-        const contentType = response.headers.get("content-type");
-        if ((contentType !== "image/jpeg" && contentType !== "image/png") ||
-            Number(response.headers.get("content-length")) > maxMediaBytes) {
+        const contentType = allowed.find((type) => type === response.headers.get("content-type"));
+        if (contentType === undefined || Number(response.headers.get("content-length")) > maxMediaBytes) {
             await response.body?.cancel();
-            throw new Error(`custd: ${noun} must be JPEG or PNG and at most 10 MiB`);
+            throw new Error(`custd: ${noun} must be ${allowed.join(", ")} and at most 10 MiB`);
         }
         const image = new Uint8Array(await response.arrayBuffer());
         if (image.byteLength === 0 || image.byteLength > maxMediaBytes) {
