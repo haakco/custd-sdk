@@ -1,5 +1,5 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { CurrentAppProfileClient } from "@haakco/custd-sdk/browser";
+import { CurrentAppProfileClient, readApplicationIdentityClaims, } from "@haakco/custd-sdk/browser";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CustdAccountMenuItem } from "./account-menu-item.js";
@@ -50,6 +50,18 @@ function profileClient(apiBaseUrl, accessToken) {
     if (!URL.canParse(apiBaseUrl) || new URL(apiBaseUrl).protocol !== "https:")
         return null;
     return new CurrentAppProfileClient({ apiBaseUrl, accessToken });
+}
+/** The sign-in email from an ID token, only when Custd marked it verified and the token can be read. */
+function verifiedEmail(idToken) {
+    if (!idToken)
+        return null;
+    try {
+        const claims = readApplicationIdentityClaims(idToken);
+        return claims.email_verified === true && claims.email ? claims.email : null;
+    }
+    catch {
+        return null;
+    }
 }
 /** The uploaded photo as an object URL, released when it changes or the menu unmounts. */
 function useManagedPhotoUrl(client, issuer, identity) {
@@ -110,7 +122,7 @@ function useDismissal(open, close) {
  * and sign out. Import `@haakco/custd-react/account-menu.css` for the default layout, or style the
  * `data-custd-account-*` attributes yourself.
  */
-export function CustdAccountMenu({ issuer, apiBaseUrl, accessToken, returnPath, onSignOut, signInAgainHref, className, }) {
+export function CustdAccountMenu({ issuer, apiBaseUrl, accessToken, returnPath, idToken, onSignOut, signInAgainHref, className, }) {
     const client = useMemo(() => profileClient(apiBaseUrl, accessToken), [apiBaseUrl, accessToken]);
     const profile = useCurrentAppProfile(client, {
         queryKey: [...CUSTD_CURRENT_APP_PROFILE_QUERY_KEY, issuer],
@@ -128,5 +140,6 @@ export function CustdAccountMenu({ issuer, apiBaseUrl, accessToken, returnPath, 
     const panelId = useId();
     const photoSrc = photoFailed ? null : (managedPhotoUrl ?? identity?.pictureUrl ?? null);
     const name = identity?.name ?? null;
-    return (_jsxs("div", { ref: root, className: className, "data-custd-account-menu": "", children: [_jsxs("button", { ref: button, type: "button", "data-custd-account-button": "", "aria-expanded": open, "aria-controls": panelId, onClick: () => setOpen((current) => !current), children: [photoSrc ? (_jsx("img", { "data-custd-account-avatar": "", src: photoSrc, alt: "", referrerPolicy: "no-referrer", onError: () => setPhotoFailed(true) })) : (_jsx("span", { "data-custd-account-avatar": "", "aria-hidden": "true", children: identity?.initials ?? "" })), _jsx("span", { "data-custd-account-label": "", children: name ? `Account: ${name}` : "Account" })] }), _jsxs("div", { id: panelId, "data-custd-account-panel": "", hidden: !open, children: [(name || identity?.email) && (_jsxs("p", { "data-custd-account-who": "", children: [name && _jsx("strong", { children: name }), identity?.email && _jsx("span", { children: identity.email })] })), _jsxs("ul", { children: [_jsx("li", { children: _jsx(CustdAccountMenuItem, { issuer: issuer, accessToken: accessToken, returnPath: returnPath, onError: () => setSettingsFailed(true) }) }), _jsx("li", { children: _jsx("button", { type: "button", onClick: onSignOut, children: "Sign out" }) })] }), settingsFailed && (_jsxs("p", { role: "status", children: ["Account settings could not open.", signInAgainHref && _jsx("a", { href: signInAgainHref, children: " Sign in again" })] }))] })] }));
+    const email = useMemo(() => verifiedEmail(idToken), [idToken]) ?? identity?.email ?? null;
+    return (_jsxs("div", { ref: root, className: className, "data-custd-account-menu": "", children: [_jsxs("button", { ref: button, type: "button", "data-custd-account-button": "", "aria-expanded": open, "aria-controls": panelId, onClick: () => setOpen((current) => !current), children: [photoSrc ? (_jsx("img", { "data-custd-account-avatar": "", src: photoSrc, alt: "", referrerPolicy: "no-referrer", onError: () => setPhotoFailed(true) })) : (_jsx("span", { "data-custd-account-avatar": "", "aria-hidden": "true", children: identity?.initials ?? "" })), _jsx("span", { "data-custd-account-label": "", children: name ? `Account: ${name}` : "Account" })] }), _jsxs("div", { id: panelId, "data-custd-account-panel": "", hidden: !open, children: [(name || email) && (_jsxs("p", { "data-custd-account-who": "", children: [name && _jsx("strong", { children: name }), email && _jsx("span", { children: email })] })), _jsxs("ul", { children: [_jsx("li", { children: _jsx(CustdAccountMenuItem, { issuer: issuer, accessToken: accessToken, returnPath: returnPath, onError: () => setSettingsFailed(true) }) }), _jsx("li", { children: _jsx("button", { type: "button", onClick: onSignOut, children: "Sign out" }) })] }), settingsFailed && (_jsxs("p", { role: "status", children: ["Account settings could not open.", signInAgainHref && _jsx("a", { href: signInAgainHref, children: " Sign in again" })] }))] })] }));
 }

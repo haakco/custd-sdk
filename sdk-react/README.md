@@ -120,12 +120,14 @@ import { CustdAccountMenu } from "@haakco/custd-react";
   apiBaseUrl="https://api.custd.com"
   accessToken={getCurrentAppAccessToken}
   returnPath="/mine"
+  idToken={session.idToken}
   onSignOut={signOut}
   signInAgainHref="/mine?custd_account=sign_in_again"
 />;
 ```
 
-Keep `accessToken` a stable function, such as one from `useCallback`, so the
+Pass the session's `idToken` to show the person's sign-in email; only a verified
+one is shown, ahead of the profile's `contact_email`. Keep `accessToken` a stable function, such as one from `useCallback`, so the
 profile is not read again on every render. `currentAppProfileIdentity(profile)`
 returns the same name, initials, email and photo for an app's own display.
 

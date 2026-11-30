@@ -20,6 +20,8 @@ export type CustdAccountMenuProps = {
     accessToken: () => string | Promise<string>;
     /** The page account settings links back to, such as "/mine". */
     returnPath?: string;
+    /** The session's ID token; its verified `email` is shown ahead of the profile's contact email. */
+    idToken?: string;
     onSignOut: () => void;
     /** Offered beside the notice when account settings cannot open, such as a sign-in-again page. */
     signInAgainHref?: string;
@@ -30,4 +32,4 @@ export type CustdAccountMenuProps = {
  * and sign out. Import `@haakco/custd-react/account-menu.css` for the default layout, or style the
  * `data-custd-account-*` attributes yourself.
  */
-export declare function CustdAccountMenu({ issuer, apiBaseUrl, accessToken, returnPath, onSignOut, signInAgainHref, className, }: CustdAccountMenuProps): import("react").JSX.Element;
+export declare function CustdAccountMenu({ issuer, apiBaseUrl, accessToken, returnPath, idToken, onSignOut, signInAgainHref, className, }: CustdAccountMenuProps): import("react").JSX.Element;

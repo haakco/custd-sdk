@@ -11,6 +11,7 @@ export {
 } from "./app-live.js";
 export * from "./app-meetings.js";
 export * from "./app-models.js";
+export * from "./application-identity-claims.js";
 export { APP_REALTIME_PATH, type AppWebSocket, type AppWebSocketFactory } from "./app-push.js";
 export * from "./browser-tracker.js";
 export {

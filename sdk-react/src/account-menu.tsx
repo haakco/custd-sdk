@@ -1,4 +1,8 @@
-import { type CurrentAppProfile, CurrentAppProfileClient } from "@haakco/custd-sdk/browser";
+import {
+  type CurrentAppProfile,
+  CurrentAppProfileClient,
+  readApplicationIdentityClaims,
+} from "@haakco/custd-sdk/browser";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { CustdAccountMenuItem } from "./account-menu-item.js";
@@ -67,6 +71,8 @@ export type CustdAccountMenuProps = {
   accessToken: () => string | Promise<string>;
   /** The page account settings links back to, such as "/mine". */
   returnPath?: string;
+  /** The session's ID token; its verified `email` is shown ahead of the profile's contact email. */
+  idToken?: string;
   onSignOut: () => void;
   /** Offered beside the notice when account settings cannot open, such as a sign-in-again page. */
   signInAgainHref?: string;
@@ -80,6 +86,17 @@ export type CustdAccountMenuProps = {
 function profileClient(apiBaseUrl: string, accessToken: () => string | Promise<string>) {
   if (!URL.canParse(apiBaseUrl) || new URL(apiBaseUrl).protocol !== "https:") return null;
   return new CurrentAppProfileClient({ apiBaseUrl, accessToken });
+}
+
+/** The sign-in email from an ID token, only when Custd marked it verified and the token can be read. */
+function verifiedEmail(idToken: string | undefined): string | null {
+  if (!idToken) return null;
+  try {
+    const claims = readApplicationIdentityClaims(idToken);
+    return claims.email_verified === true && claims.email ? claims.email : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The uploaded photo as an object URL, released when it changes or the menu unmounts. */
@@ -147,6 +164,7 @@ export function CustdAccountMenu({
   apiBaseUrl,
   accessToken,
   returnPath,
+  idToken,
   onSignOut,
   signInAgainHref,
   className,
@@ -168,6 +186,7 @@ export function CustdAccountMenu({
   const panelId = useId();
   const photoSrc = photoFailed ? null : (managedPhotoUrl ?? identity?.pictureUrl ?? null);
   const name = identity?.name ?? null;
+  const email = useMemo(() => verifiedEmail(idToken), [idToken]) ?? identity?.email ?? null;
   return (
     <div ref={root} className={className} data-custd-account-menu="">
       <button
@@ -194,10 +213,10 @@ export function CustdAccountMenu({
         <span data-custd-account-label="">{name ? `Account: ${name}` : "Account"}</span>
       </button>
       <div id={panelId} data-custd-account-panel="" hidden={!open}>
-        {(name || identity?.email) && (
+        {(name || email) && (
           <p data-custd-account-who="">
             {name && <strong>{name}</strong>}
-            {identity?.email && <span>{identity.email}</span>}
+            {email && <span>{email}</span>}
           </p>
         )}
         <ul>

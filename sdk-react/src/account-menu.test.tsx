@@ -100,4 +100,35 @@ describe("CustdAccountMenu", () => {
     fireEvent.click(screen.getByRole("button", { name: "Account" }));
     expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
   });
+
+  it("shows the verified sign-in email from the ID token, never an unverified one", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(JSON.stringify(profile(field("display_name", "Ada"))), {
+            headers: { "content-type": "application/json" },
+          }),
+      ),
+    );
+    const token = (claims: object) => `e30.${btoa(JSON.stringify({ sub: "s", ...claims })).replace(/=+$/, "")}.sig`;
+    const menu = (idToken: string) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <CustdAccountMenu
+          issuer="https://auth.example.com"
+          apiBaseUrl="https://api.example.com"
+          accessToken={() => "t"}
+          idToken={idToken}
+          onSignOut={() => undefined}
+        />
+      </QueryClientProvider>
+    );
+    const view = render(menu(token({ email: "ada@sign.in", email_verified: true })));
+    fireEvent.click(await screen.findByRole("button", { name: "Account: Ada" }));
+    expect(screen.getByText("ada@sign.in")).toBeTruthy();
+    view.unmount();
+    render(menu(token({ email: "ada@sign.in", email_verified: false })));
+    fireEvent.click(await screen.findByRole("button", { name: "Account: Ada" }));
+    expect(screen.queryByText("ada@sign.in")).toBeNull();
+  });
 });
