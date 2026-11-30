@@ -89,6 +89,14 @@ export interface AppMessageMediaMetadata {
     byteCount: number;
     ocrStatus: string;
     ocrText?: string;
+    imageKind?: string;
+    ocrDecision?: string;
+    textLikelihood?: string;
+}
+/** One attachment page that matched an archive search. */
+export interface AppMessageAttachmentPageMatch {
+    mediaUuid: string;
+    pageNumber: number;
 }
 export interface AppMessage {
     messageUuid: string;
@@ -101,6 +109,7 @@ export interface AppMessage {
     direction: string;
     text: string;
     media?: AppMessageMediaMetadata[];
+    attachmentPageMatches?: AppMessageAttachmentPageMatch[];
 }
 export interface AppMessageSearchResponse {
     messages: AppMessage[];
@@ -151,5 +160,8 @@ export declare class AppMessageClient {
     deleteSource(source: AppMessageSource, options?: RequestOptions): Promise<AppMessageDeleteSourceResponse>;
     uploadMedia(upload: AppMessageMediaUpload, options?: RequestOptions): Promise<AppMessageMediaMetadata>;
     downloadMedia(ref: AppMessageMediaRef, options?: RequestOptions): Promise<AppMessageMedia>;
+    /** Read the verified thumbnail of one archive image; Custd answers not found until it exists. */
+    downloadThumbnail(ref: AppMessageMediaRef, options?: RequestOptions): Promise<AppMessageMedia>;
+    private downloadImage;
 }
 export {};

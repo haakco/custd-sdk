@@ -347,6 +347,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api DELETE /api/v1/app/messages/sources/{source}', 'DELETE', ['source' => 'sms'], fn (CustdClient $c) => $c->appMessages()->deleteSource(App\AppMessageSource::Sms)],
             ['admin-api PUT /api/v1/app/messages/{messageUuid}/media', 'PUT', ['messageUuid' => self::A], fn (CustdClient $c) => $c->appMessages()->uploadMedia(new App\AppMessageMediaUpload(self::A, 'jpeg'))],
             ['admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}', 'GET', ['messageUuid' => self::A, 'mediaUuid' => self::B], fn (CustdClient $c) => $c->appMessages()->downloadMedia(new App\AppMessageMediaRef(self::A, self::B))],
+            ['admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}/thumbnail', 'GET', ['messageUuid' => self::A, 'mediaUuid' => self::B], fn (CustdClient $c) => $c->appMessages()->downloadThumbnail(new App\AppMessageMediaRef(self::A, self::B))],
             ['admin-api GET /api/v1/admin/site-insights/tasks', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->getSiteInsightsTasks()],
             ['admin-api GET /api/v1/site-domains', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->list()],
             ['admin-api GET /api/v1/site-domains/{domainUuid}', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->get(self::A)],

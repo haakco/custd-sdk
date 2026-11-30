@@ -133,12 +133,12 @@ pub use app_meetings::{
     AppMeetingMinutes, AppMeetingMinutesUpdate, AppMeetingSummary, AppPlanMeetingSummary,
 };
 pub use app_messages::{
-    AppMessage, AppMessageBatchRequest, AppMessageBatchResponse, AppMessageConnectorAction,
-    AppMessageConnectorBatch, AppMessageConnectorConnection, AppMessageConnectorControl,
-    AppMessageConnectorEnrollment, AppMessageConnectorReport, AppMessageConnectorState,
-    AppMessageConnectorStatus, AppMessageDeleteSourceResponse, AppMessageImportResult,
-    AppMessageInput, AppMessageMedia, AppMessageMediaMetadata, AppMessageMediaRef,
-    AppMessageMediaUpload, AppMessageMutation, AppMessageMutationBatch,
+    AppMessage, AppMessageAttachmentPageMatch, AppMessageBatchRequest, AppMessageBatchResponse,
+    AppMessageConnectorAction, AppMessageConnectorBatch, AppMessageConnectorConnection,
+    AppMessageConnectorControl, AppMessageConnectorEnrollment, AppMessageConnectorReport,
+    AppMessageConnectorState, AppMessageConnectorStatus, AppMessageDeleteSourceResponse,
+    AppMessageImportResult, AppMessageInput, AppMessageMedia, AppMessageMediaMetadata,
+    AppMessageMediaRef, AppMessageMediaUpload, AppMessageMutation, AppMessageMutationBatch,
     AppMessageMutationBatchResponse, AppMessageMutationKind, AppMessageMutationResult,
     AppMessageReadResponse, AppMessageSearchRequest, AppMessageSearchResponse, AppMessageSession,
     AppMessageSource,

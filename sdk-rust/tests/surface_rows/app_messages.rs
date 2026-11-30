@@ -82,6 +82,16 @@ pub fn rows() -> Vec<Row> {
                 });
             },
         ),
+        bodiless(
+            "admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}/thumbnail",
+            "/api/v1/app/messages/0195f0a0-0000-4000-8000-000000000001/media/0195f0a0-0000-4000-8000-000000000002/thumbnail",
+            |c| {
+                let _ = c.custd.download_app_message_thumbnail(&AppMessageMediaRef {
+                    message_uuid: MESSAGE.into(),
+                    media_uuid: MEDIA.into(),
+                });
+            },
+        ),
         row(
             "admin-api GET /api/v1/app/messages/connector",
             "/api/v1/app/messages/connector",

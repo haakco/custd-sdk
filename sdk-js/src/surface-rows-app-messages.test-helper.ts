@@ -37,6 +37,12 @@ export const appMessageRows: RowArea = {
       call: (c) => c.custd.appMessages.downloadMedia({ messageUuid, mediaUuid }),
       response: () => new Response(image, { headers: { "content-type": "image/jpeg" } }),
     },
+    {
+      id: `admin-api GET ${root}/{messageUuid}/media/{mediaUuid}/thumbnail`,
+      params: { messageUuid, mediaUuid },
+      call: (c) => c.custd.appMessages.downloadThumbnail({ messageUuid, mediaUuid }),
+      response: () => new Response(image, { headers: { "content-type": "image/jpeg" } }),
+    },
     { id: `admin-api GET ${root}/connector`, call: (c) => c.custd.appMessages.getConnector() },
     {
       id: `admin-api POST ${root}/connector/control`,

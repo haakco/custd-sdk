@@ -106,14 +106,29 @@ final class AppMessageClient
 
     public function downloadMedia(AppMessageMediaRef $reference): AppMessageMedia
     {
-        $path = self::ROOT . '/' . rawurlencode($reference->messageUuid) . '/media/' . rawurlencode($reference->mediaUuid);
+        return $this->downloadImage(self::mediaPath($reference), 'archive image');
+    }
+
+    /** Read the verified thumbnail of one archive image; Custd answers not found until it exists. */
+    public function downloadThumbnail(AppMessageMediaRef $reference): AppMessageMedia
+    {
+        return $this->downloadImage(self::mediaPath($reference) . '/thumbnail', 'archive thumbnail');
+    }
+
+    private static function mediaPath(AppMessageMediaRef $reference): string
+    {
+        return self::ROOT . '/' . rawurlencode($reference->messageUuid) . '/media/' . rawurlencode($reference->mediaUuid);
+    }
+
+    private function downloadImage(string $path, string $noun): AppMessageMedia
+    {
         $response = $this->http->exchange('GET', $path, [], null, ($this->token)(), []);
         $image = Http::successBody($response);
         $headers = array_change_key_case($response['headers'] ?? [], CASE_LOWER);
         $contentType = $headers['content-type'] ?? '';
         if ($image === null || $image === '' || strlen($image) > self::MAX_MEDIA_BYTES
             || !in_array($contentType, ['image/jpeg', 'image/png'], true)) {
-            throw new \UnexpectedValueException('custd: archive image must be JPEG or PNG and contain 1 byte to 10 MiB');
+            throw new \UnexpectedValueException("custd: {$noun} must be JPEG or PNG and contain 1 byte to 10 MiB");
         }
 
         return new AppMessageMedia($contentType, $image);

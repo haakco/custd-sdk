@@ -589,6 +589,10 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/app/messages/{U}/media/{U}",
         lambda c: c.app_messages.download_media({"messageUuid": U, "mediaUuid": U}),
     ),
+    "admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}/thumbnail": RouteCase(
+        f"/api/v1/app/messages/{U}/media/{U}/thumbnail",
+        lambda c: c.app_messages.download_thumbnail({"messageUuid": U, "mediaUuid": U}),
+    ),
     "admin-api GET /api/v1/public-status-pages/{key}": RouteCase(
         "/api/v1/public-status-pages/page-key", lambda c: read_public_status_page(BASE_URL, "page-key")
     ),
