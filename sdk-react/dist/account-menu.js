@@ -42,12 +42,25 @@ export function currentAppProfileIdentity(profile) {
         pictureUrl: httpsUrl(fieldValue(profile, IDENTITY_FIELDS.pictureUrl)),
     };
 }
+/**
+ * The profile client, or null when it refuses the API base (such as a plain-HTTP one). The menu then
+ * shows no name or photo, and account settings and sign out still work.
+ */
+function profileClient(apiBaseUrl, accessToken) {
+    if (!URL.canParse(apiBaseUrl) || new URL(apiBaseUrl).protocol !== "https:")
+        return null;
+    return new CurrentAppProfileClient({ apiBaseUrl, accessToken });
+}
 /** The uploaded photo as an object URL, released when it changes or the menu unmounts. */
 function useManagedPhotoUrl(client, issuer, identity) {
     const photo = useQuery({
         queryKey: [...CUSTD_CURRENT_APP_PROFILE_QUERY_KEY, issuer, "photo"],
-        queryFn: () => client.readPhoto(),
-        enabled: identity?.managedPhoto === true,
+        queryFn: () => {
+            if (!client)
+                throw new Error("custd: current app profile client is required");
+            return client.readPhoto();
+        },
+        enabled: client != null && identity?.managedPhoto === true,
         staleTime: PROFILE_STALE_MS,
         gcTime: 0,
     });
@@ -98,7 +111,7 @@ function useDismissal(open, close) {
  * `data-custd-account-*` attributes yourself.
  */
 export function CustdAccountMenu({ issuer, apiBaseUrl, accessToken, returnPath, onSignOut, signInAgainHref, className, }) {
-    const client = useMemo(() => new CurrentAppProfileClient({ apiBaseUrl, accessToken }), [apiBaseUrl, accessToken]);
+    const client = useMemo(() => profileClient(apiBaseUrl, accessToken), [apiBaseUrl, accessToken]);
     const profile = useCurrentAppProfile(client, {
         queryKey: [...CUSTD_CURRENT_APP_PROFILE_QUERY_KEY, issuer],
         staleTime: PROFILE_STALE_MS,

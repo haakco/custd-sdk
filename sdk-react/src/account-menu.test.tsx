@@ -85,4 +85,19 @@ describe("CustdAccountMenu", () => {
     expect(button.getAttribute("aria-expanded")).toBe("false");
     expect(document.activeElement).toBe(button);
   });
+
+  it("still offers settings and sign out when the profile cannot be read from a plain-HTTP API", () => {
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CustdAccountMenu
+          issuer="https://auth.example.com"
+          apiBaseUrl="http://api.example.test"
+          accessToken={() => "t"}
+          onSignOut={() => undefined}
+        />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeTruthy();
+  });
 });

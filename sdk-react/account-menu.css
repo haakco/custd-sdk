@@ -1,4 +1,5 @@
-/* Default layout for CustdAccountMenu. Set these variables at the site or theme root to restyle it. */
+/* Default layout for CustdAccountMenu. Place the menu at the inline end of the header: its panel opens
+   from that edge. Set these variables at the site or theme root to restyle it. */
 :where([data-custd-account-menu]) {
   position: relative;
   display: inline-block;
@@ -46,15 +47,16 @@
   inset-inline-end: 0;
   top: calc(100% + 0.25rem);
   z-index: 10;
+  width: max-content;
   min-width: 14rem;
-  max-width: min(20rem, calc(100vw - 2rem));
+  max-width: min(22rem, calc(100vw - 2rem));
   padding: 0.75rem;
   border: 1px solid var(--custd-account-border, color-mix(in srgb, currentColor 20%, transparent));
   border-radius: var(--custd-account-radius, 0.5rem);
   background: var(--custd-account-surface, Canvas);
   color: var(--custd-account-text, CanvasText);
   box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, CanvasText 15%, transparent);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 :where([data-custd-account-panel][hidden]) {
