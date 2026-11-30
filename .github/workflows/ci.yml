@@ -117,16 +117,22 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
       options: --user root
+    env:
+      # Composer fetches GitHub VCS packages with the job token.
+      COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     strategy:
       fail-fast: false
       matrix:
         php-version: ["8.3.37", "8.4.28", "8.5.13"]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # v2
-        with:
-          php-version: "${{ matrix.php-version }}"
-          tools: composer
+      - name: Select runner-image PHP and Composer for ${{ matrix.php-version }}
+        env:
+          PHP_VERSION: ${{ matrix.php-version }}
+        run: |
+          sudo update-alternatives --set php "/usr/bin/php${PHP_VERSION%.*}"
+          # The image's Composer 2.8.9 rejects the current GITHUB_TOKEN format.
+          sudo composer self-update --no-interaction 2.11.3
       - name: Resolve Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
@@ -166,12 +172,16 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
       options: --user root
+    env:
+      # Composer fetches GitHub VCS packages with the job token.
+      COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # v2
-        with:
-          php-version: "8.4.28"
-          tools: composer
+      - name: Select runner-image PHP and Composer for 8.4.28
+        run: |
+          sudo update-alternatives --set php /usr/bin/php8.4
+          # The image's Composer 2.8.9 rejects the current GITHUB_TOKEN format.
+          sudo composer self-update --no-interaction 2.11.3
       - name: Resolve Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
@@ -199,12 +209,16 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
       options: --user root
+    env:
+      # Composer fetches GitHub VCS packages with the job token.
+      COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # v2
-        with:
-          php-version: "8.4.28"
-          tools: composer
+      - name: Select runner-image PHP and Composer for 8.4.28
+        run: |
+          sudo update-alternatives --set php /usr/bin/php8.4
+          # The image's Composer 2.8.9 rejects the current GITHUB_TOKEN format.
+          sudo composer self-update --no-interaction 2.11.3
       - name: Resolve Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
@@ -230,12 +244,16 @@ jobs:
         username: ${{ github.actor }}
         password: ${{ secrets.GITHUB_TOKEN }}
       options: --user root
+    env:
+      # Composer fetches GitHub VCS packages with the job token.
+      COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # v2
-        with:
-          php-version: "8.4.28"
-          tools: composer
+      - name: Select runner-image PHP and Composer for 8.4.28
+        run: |
+          sudo update-alternatives --set php /usr/bin/php8.4
+          # The image's Composer 2.8.9 rejects the current GITHUB_TOKEN format.
+          sudo composer self-update --no-interaction 2.11.3
       - name: Resolve Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
