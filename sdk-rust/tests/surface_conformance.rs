@@ -596,6 +596,19 @@ fn carried_by_the_link(row: &Row, name: &str) -> bool {
     name == "item" && row.path.starts_with("/api/v1/app/")
 }
 
+/// Declared query parameters a row cannot send together with the others, with the reason.
+const UNSENT_QUERY: &[(&str, &str, &str)] = &[(
+    "admin-api GET /api/v1/app/messages/{messageUuid}/context",
+    "after",
+    "excludes before; app_message_context sends it when the caller pages newer messages",
+)];
+
+fn unsent_by_design(row: &Row, name: &str) -> bool {
+    UNSENT_QUERY
+        .iter()
+        .any(|(id, unsent, _)| *id == row.id && *unsent == name)
+}
+
 /// The query parameter names a request target carries.
 fn query_names(target: &str) -> BTreeSet<String> {
     let query = target.split_once('?').map_or("", |(_, query)| query);
@@ -619,7 +632,8 @@ fn every_row_sends_each_declared_query_parameter() {
         for parameter in operation["query"].as_array().into_iter().flatten() {
             let name = parameter["name"].as_str().unwrap();
             let required = parameter["required"].as_bool().unwrap();
-            if !sent.contains(name) && (required || !carried_by_the_link(&row, name)) {
+            let exempt = carried_by_the_link(&row, name) || unsent_by_design(&row, name);
+            if !sent.contains(name) && (required || !exempt) {
                 let kind = if required { "required" } else { "optional" };
                 failures.push(format!("{} does not send {kind} `{name}`", row.id));
             }

@@ -75,6 +75,16 @@ final class AppMessageClient
         return AppMessageReadResponse::fromPayload($this->object('GET', '/' . rawurlencode($messageUuid)));
     }
 
+    /** Read the conversation around one archived message, oldest first. */
+    public function context(AppMessageContextRequest $request): AppMessageContextResponse
+    {
+        $path = self::ROOT . '/' . rawurlencode($request->messageUuid) . '/context';
+
+        return AppMessageContextResponse::fromPayload(
+            $this->http->object('GET', $path, $request->query(), null, ($this->token)(), []),
+        );
+    }
+
     public function deleteSource(AppMessageSource $source): AppMessageDeleteSourceResponse
     {
         return AppMessageDeleteSourceResponse::fromPayload($this->object('DELETE', '/sources/' . $source->value));

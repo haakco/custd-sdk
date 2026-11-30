@@ -68,6 +68,29 @@ export class AppMessageClient {
         requireRecord(data.message, context);
         return data;
     }
+    /** Read the conversation around one archived message, oldest first. */
+    async context(request, options) {
+        if (request.before && request.after) {
+            throw new Error("custd: archive context takes before or after, not both");
+        }
+        if (request.limit !== undefined && (!Number.isInteger(request.limit) || request.limit < 1 || request.limit > 100)) {
+            throw new Error("custd: archive context limit must be 1 to 100");
+        }
+        const params = new URLSearchParams();
+        if (request.limit !== undefined)
+            params.set("limit", String(request.limit));
+        if (request.before)
+            params.set("before", request.before);
+        if (request.after)
+            params.set("after", request.after);
+        const path = `${messagePath(request.messageUuid)}/context`;
+        const search = params.toString();
+        const response = await this.request("GET", search ? `${path}?${search}` : path, undefined, options);
+        const data = requireRecord(emptyAppNullLists("GET", `/api/v1${path}`, response), context);
+        requireString(data, "anchorMessageUuid", context);
+        requireObjectList(data, "messages", context);
+        return data;
+    }
     async deleteSource(source, options) {
         const data = requireRecord(await this.request("DELETE", `${root}/sources/${encodeURIComponent(source)}`, undefined, options), context);
         requireString(data, "source", context);
@@ -89,6 +112,7 @@ export class AppMessageClient {
         requireString(data, "contentType", context);
         requireInteger(data, "byteCount", context);
         requireString(data, "ocrStatus", context);
+        requireString(requireRecord(data.thumbnail, context), "status", context);
         return data;
     }
     async downloadMedia(ref, options) {

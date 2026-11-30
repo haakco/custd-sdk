@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import json
 from typing import Literal, NotRequired, TypedDict, TypeVar, cast
+from urllib.parse import urlencode
 
 from .client import AdminTransport, CustdClient, TransportResult, _decode_dto, problem_request_error, quote_path
 
 ROOT = "/api/v1/app/messages"
 MAX_MEDIA_BYTES = 10 * 1024 * 1024
+MAX_CONTEXT_LIMIT = 100
 
 AppMessageSource = Literal["sms", "imessage", "whatsapp"]
 
@@ -101,6 +103,10 @@ class AppMessageBatchResponse(TypedDict):
     results: list[AppMessageImportResult]
 
 
+AppMessageAttachmentFilter = Literal["any", "image", "pdf", "photo", "screenshot", "document"]
+"""Keeps messages with at least one current attachment of this kind."""
+
+# query holds up to 512 characters: words, a quoted phrase or a whole number. Blank browses.
 AppMessageSearchRequest = TypedDict(
     "AppMessageSearchRequest",
     {
@@ -112,9 +118,22 @@ AppMessageSearchRequest = TypedDict(
         "to": str,
         "limit": int,
         "cursor": str,
+        "attachment": AppMessageAttachmentFilter,
     },
     total=False,
 )
+
+
+AppMessageThumbnailStatus = Literal["pending", "ready", "failed", "not_applicable"]
+
+
+class AppMessageMediaThumbnail(TypedDict):
+    """Thumbnail state of one attachment. When ready, download_thumbnail reads it."""
+
+    status: AppMessageThumbnailStatus
+    contentType: NotRequired[str]
+    width: NotRequired[int]
+    height: NotRequired[int]
 
 
 class AppMessageMediaMetadata(TypedDict):
@@ -126,6 +145,7 @@ class AppMessageMediaMetadata(TypedDict):
     imageKind: NotRequired[str]
     ocrDecision: NotRequired[str]
     textLikelihood: NotRequired[str]
+    thumbnail: AppMessageMediaThumbnail
 
 
 class AppMessageAttachmentPageMatch(TypedDict):
@@ -156,6 +176,27 @@ class AppMessageSearchResponse(TypedDict):
 
 class AppMessageReadResponse(TypedDict):
     message: AppMessage
+
+
+class AppMessageContextRequest(TypedDict):
+    """The conversation around one message.
+
+    Without a cursor it returns the message and up to limit (1-100, default 20) messages on each
+    side; before or after loads the next page on that side only, and they cannot be combined.
+    """
+
+    messageUuid: str
+    limit: NotRequired[int]
+    before: NotRequired[str]
+    after: NotRequired[str]
+
+
+class AppMessageContextResponse(TypedDict):
+    anchorMessageUuid: str
+    messages: list[AppMessage]
+    """Messages oldest first."""
+    beforeCursor: NotRequired[str]
+    afterCursor: NotRequired[str]
 
 
 class AppMessageDeleteSourceResponse(TypedDict):
@@ -225,6 +266,19 @@ class AppMessageClient:
 
     def get(self, message_uuid: str) -> AppMessageReadResponse:
         return self._request(AppMessageReadResponse, "GET", f"/{quote_path(message_uuid)}")
+
+    def context(self, request: AppMessageContextRequest) -> AppMessageContextResponse:
+        """Read the conversation around one archived message, oldest first."""
+        if request.get("before") and request.get("after"):
+            raise ValueError("custd: archive context takes before or after, not both")
+        limit = request.get("limit")
+        if limit is not None and not 1 <= limit <= MAX_CONTEXT_LIMIT:
+            raise ValueError(f"custd: archive context limit must be 1 to {MAX_CONTEXT_LIMIT}")
+        query = {name: str(value) for name in ("limit", "before", "after") if (value := request.get(name))}
+        path = f"/{quote_path(request['messageUuid'])}/context"
+        if query:
+            path += "?" + urlencode(query)
+        return self._request(AppMessageContextResponse, "GET", path)
 
     def delete_source(self, source: AppMessageSource) -> AppMessageDeleteSourceResponse:
         return self._request(AppMessageDeleteSourceResponse, "DELETE", f"/sources/{quote_path(source)}")

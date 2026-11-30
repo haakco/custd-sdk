@@ -73,7 +73,10 @@ export interface AppMessageImportResult {
 export interface AppMessageBatchResponse {
     results: AppMessageImportResult[];
 }
+/** Keeps messages with at least one current attachment of this kind. */
+export type AppMessageAttachmentFilter = "any" | "image" | "pdf" | "photo" | "screenshot" | "document";
 export interface AppMessageSearchRequest {
+    /** Up to 512 characters: words, a quoted phrase or a whole number. Blank browses. */
     query?: string;
     sender?: string;
     source?: AppMessageSource;
@@ -82,6 +85,15 @@ export interface AppMessageSearchRequest {
     to?: string;
     limit?: number;
     cursor?: string;
+    attachment?: AppMessageAttachmentFilter;
+}
+export type AppMessageThumbnailStatus = "pending" | "ready" | "failed" | "not_applicable";
+/** Thumbnail state of one attachment. When ready, fetch it with downloadThumbnail; the size reserves layout. */
+export interface AppMessageMediaThumbnail {
+    status: AppMessageThumbnailStatus;
+    contentType?: string;
+    width?: number;
+    height?: number;
 }
 export interface AppMessageMediaMetadata {
     mediaUuid: string;
@@ -92,6 +104,7 @@ export interface AppMessageMediaMetadata {
     imageKind?: string;
     ocrDecision?: string;
     textLikelihood?: string;
+    thumbnail: AppMessageMediaThumbnail;
 }
 /** One attachment page that matched an archive search. */
 export interface AppMessageAttachmentPageMatch {
@@ -117,6 +130,25 @@ export interface AppMessageSearchResponse {
 }
 export interface AppMessageReadResponse {
     message: AppMessage;
+}
+/**
+ * Asks for the conversation around one message. Without a cursor it returns the message and up to
+ * limit (1-100, default 20) messages on each side; before or after loads the next page on that side only.
+ */
+export interface AppMessageContextRequest {
+    messageUuid: string;
+    limit?: number;
+    before?: string;
+    after?: string;
+}
+export interface AppMessageContextResponse {
+    anchorMessageUuid: string;
+    /** Messages oldest first. */
+    messages: AppMessage[];
+    /** Pass as before to load older messages. */
+    beforeCursor?: string;
+    /** Pass as after to load newer messages. */
+    afterCursor?: string;
 }
 export interface AppMessageDeleteSourceResponse {
     source: string;
@@ -157,6 +189,8 @@ export declare class AppMessageClient {
     import(request: AppMessageBatchRequest, options?: RequestOptions): Promise<AppMessageBatchResponse>;
     search(request: AppMessageSearchRequest, options?: RequestOptions): Promise<AppMessageSearchResponse>;
     get(messageUuid: string, options?: RequestOptions): Promise<AppMessageReadResponse>;
+    /** Read the conversation around one archived message, oldest first. */
+    context(request: AppMessageContextRequest, options?: RequestOptions): Promise<AppMessageContextResponse>;
     deleteSource(source: AppMessageSource, options?: RequestOptions): Promise<AppMessageDeleteSourceResponse>;
     uploadMedia(upload: AppMessageMediaUpload, options?: RequestOptions): Promise<AppMessageMediaMetadata>;
     downloadMedia(ref: AppMessageMediaRef, options?: RequestOptions): Promise<AppMessageMedia>;

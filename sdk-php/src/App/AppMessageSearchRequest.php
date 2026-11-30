@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\App;
 
+/** The query holds up to 512 characters: words, a quoted phrase or a whole number. Blank browses. */
 final readonly class AppMessageSearchRequest
 {
     public function __construct(
@@ -15,6 +16,7 @@ final readonly class AppMessageSearchRequest
         public ?string $to = null,
         public ?int $limit = null,
         public ?string $cursor = null,
+        public ?AppMessageAttachmentFilter $attachment = null,
     ) {
     }
 
@@ -30,6 +32,7 @@ final readonly class AppMessageSearchRequest
             'to' => $this->to,
             'limit' => $this->limit,
             'cursor' => $this->cursor,
+            'attachment' => $this->attachment?->value,
         ], static fn (mixed $value): bool => $value !== null);
     }
 }

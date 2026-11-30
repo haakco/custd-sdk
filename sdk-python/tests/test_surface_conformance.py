@@ -579,6 +579,10 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/app/messages/{messageUuid}": RouteCase(
         f"/api/v1/app/messages/{U}", lambda c: c.app_messages.get(U)
     ),
+    "admin-api GET /api/v1/app/messages/{messageUuid}/context": RouteCase(
+        f"/api/v1/app/messages/{U}/context",
+        lambda c: c.app_messages.context({"messageUuid": U, "limit": 10, "before": "older"}),
+    ),
     "admin-api DELETE /api/v1/app/messages/sources/{source}": RouteCase(
         "/api/v1/app/messages/sources/sms", lambda c: c.app_messages.delete_source("sms")
     ),
@@ -2905,6 +2909,9 @@ USAGE_WINDOW: Any = {"meterSlug": "events", "start": "2026-11-01T00:00:00Z", "en
 _RESERVATIONS = "/api/v1/data-spaces/{slug}/producer-reservations"
 _SITE_DOMAINS = "/api/v1/site-domains"
 QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
+    "admin-api GET /api/v1/app/messages/{messageUuid}/context": (
+        lambda c: c.app_messages.context({"messageUuid": U, "after": "newer"})
+    ),
     "admin-api GET /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/threshold-events": (
         lambda c: c.admin.predictions.list_threshold_events("acme", U, page_size=10)
     ),

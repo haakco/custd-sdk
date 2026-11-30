@@ -22,6 +22,12 @@ export const appMessageRows: RowArea = {
       call: (c) => c.custd.appMessages.get(messageUuid),
     },
     {
+      id: `admin-api GET ${root}/{messageUuid}/context`,
+      params: { messageUuid },
+      query: { limit: "10", before: "older" },
+      call: (c) => c.custd.appMessages.context({ messageUuid, limit: 10, before: "older" }),
+    },
+    {
       id: `admin-api DELETE ${root}/sources/{source}`,
       params: { source: "sms" },
       call: (c) => c.custd.appMessages.deleteSource("sms"),
@@ -70,6 +76,7 @@ export const appMessageRows: RowArea = {
     `admin-api POST ${root}/batch`,
     `admin-api POST ${root}/search`,
     `admin-api GET ${root}/{messageUuid}`,
+    `admin-api GET ${root}/{messageUuid}/context`,
     `admin-api DELETE ${root}/sources/{source}`,
     `admin-api PUT ${root}/{messageUuid}/media`,
   ],

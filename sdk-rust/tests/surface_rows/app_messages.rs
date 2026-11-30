@@ -1,8 +1,9 @@
 use custd_sdk::{
     AppMessageBatchRequest, AppMessageBatchResponse, AppMessageConnectorAction,
     AppMessageConnectorConnection, AppMessageConnectorControl, AppMessageConnectorEnrollment,
-    AppMessageConnectorReport, AppMessageConnectorStatus, AppMessageDeleteSourceResponse,
-    AppMessageMediaMetadata, AppMessageMediaRef, AppMessageMediaUpload, AppMessageMutationBatch,
+    AppMessageConnectorReport, AppMessageConnectorStatus, AppMessageContextRequest,
+    AppMessageContextResponse, AppMessageDeleteSourceResponse, AppMessageMediaMetadata,
+    AppMessageMediaRef, AppMessageMediaUpload, AppMessageMutationBatch,
     AppMessageMutationBatchResponse, AppMessageReadResponse, AppMessageSearchRequest,
     AppMessageSearchResponse, AppMessageSession, AppMessageSource,
 };
@@ -52,6 +53,19 @@ pub fn rows() -> Vec<Row> {
                 let _ = c.custd.get_app_message(MESSAGE);
             },
             round_trip::<AppMessageReadResponse>,
+        ),
+        row(
+            "admin-api GET /api/v1/app/messages/{messageUuid}/context",
+            "/api/v1/app/messages/0195f0a0-0000-4000-8000-000000000001/context?limit=10&before=older",
+            |c| {
+                let _ = c.custd.app_message_context(&AppMessageContextRequest {
+                    message_uuid: MESSAGE.into(),
+                    limit: Some(10),
+                    before: Some("older".into()),
+                    after: None,
+                });
+            },
+            round_trip::<AppMessageContextResponse>,
         ),
         row(
             "admin-api DELETE /api/v1/app/messages/sources/{source}",

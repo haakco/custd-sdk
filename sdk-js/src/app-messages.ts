@@ -97,7 +97,11 @@ export interface AppMessageBatchResponse {
   results: AppMessageImportResult[];
 }
 
+/** Keeps messages with at least one current attachment of this kind. */
+export type AppMessageAttachmentFilter = "any" | "image" | "pdf" | "photo" | "screenshot" | "document";
+
 export interface AppMessageSearchRequest {
+  /** Up to 512 characters: words, a quoted phrase or a whole number. Blank browses. */
   query?: string;
   sender?: string;
   source?: AppMessageSource;
@@ -106,6 +110,17 @@ export interface AppMessageSearchRequest {
   to?: string;
   limit?: number;
   cursor?: string;
+  attachment?: AppMessageAttachmentFilter;
+}
+
+export type AppMessageThumbnailStatus = "pending" | "ready" | "failed" | "not_applicable";
+
+/** Thumbnail state of one attachment. When ready, fetch it with downloadThumbnail; the size reserves layout. */
+export interface AppMessageMediaThumbnail {
+  status: AppMessageThumbnailStatus;
+  contentType?: string;
+  width?: number;
+  height?: number;
 }
 
 export interface AppMessageMediaMetadata {
@@ -117,6 +132,7 @@ export interface AppMessageMediaMetadata {
   imageKind?: string;
   ocrDecision?: string;
   textLikelihood?: string;
+  thumbnail: AppMessageMediaThumbnail;
 }
 
 /** One attachment page that matched an archive search. */
@@ -146,6 +162,27 @@ export interface AppMessageSearchResponse {
 
 export interface AppMessageReadResponse {
   message: AppMessage;
+}
+
+/**
+ * Asks for the conversation around one message. Without a cursor it returns the message and up to
+ * limit (1-100, default 20) messages on each side; before or after loads the next page on that side only.
+ */
+export interface AppMessageContextRequest {
+  messageUuid: string;
+  limit?: number;
+  before?: string;
+  after?: string;
+}
+
+export interface AppMessageContextResponse {
+  anchorMessageUuid: string;
+  /** Messages oldest first. */
+  messages: AppMessage[];
+  /** Pass as before to load older messages. */
+  beforeCursor?: string;
+  /** Pass as after to load newer messages. */
+  afterCursor?: string;
 }
 
 export interface AppMessageDeleteSourceResponse {
@@ -266,6 +303,27 @@ export class AppMessageClient {
     return data as unknown as AppMessageReadResponse;
   }
 
+  /** Read the conversation around one archived message, oldest first. */
+  async context(request: AppMessageContextRequest, options?: RequestOptions): Promise<AppMessageContextResponse> {
+    if (request.before && request.after) {
+      throw new Error("custd: archive context takes before or after, not both");
+    }
+    if (request.limit !== undefined && (!Number.isInteger(request.limit) || request.limit < 1 || request.limit > 100)) {
+      throw new Error("custd: archive context limit must be 1 to 100");
+    }
+    const params = new URLSearchParams();
+    if (request.limit !== undefined) params.set("limit", String(request.limit));
+    if (request.before) params.set("before", request.before);
+    if (request.after) params.set("after", request.after);
+    const path = `${messagePath(request.messageUuid)}/context`;
+    const search = params.toString();
+    const response = await this.request("GET", search ? `${path}?${search}` : path, undefined, options);
+    const data = requireRecord(emptyAppNullLists("GET", `/api/v1${path}`, response), context);
+    requireString(data, "anchorMessageUuid", context);
+    requireObjectList(data, "messages", context);
+    return data as unknown as AppMessageContextResponse;
+  }
+
   async deleteSource(source: AppMessageSource, options?: RequestOptions): Promise<AppMessageDeleteSourceResponse> {
     const data = requireRecord(
       await this.request("DELETE", `${root}/sources/${encodeURIComponent(source)}`, undefined, options),
@@ -302,6 +360,7 @@ export class AppMessageClient {
     requireString(data, "contentType", context);
     requireInteger(data, "byteCount", context);
     requireString(data, "ocrStatus", context);
+    requireString(requireRecord(data.thumbnail, context), "status", context);
     return data as unknown as AppMessageMediaMetadata;
   }
 

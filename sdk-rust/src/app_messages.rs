@@ -3,7 +3,7 @@ use std::io::Read;
 
 use serde::{Deserialize, Serialize};
 
-use crate::api_path::NO_BODY;
+use crate::api_path::{NO_BODY, api_path};
 use crate::client::{CustdClient, decode};
 use crate::measurement::null_as_empty;
 use crate::transport::{Method, percent_encode};
@@ -12,6 +12,7 @@ use crate::{Error, Result};
 const ROOT: &str = "/api/v1/app/messages";
 const SOURCE_GENERATION_HEADER: &str = "X-Custd-Source-Generation";
 const MAX_MEDIA_BYTES: usize = 10 * 1024 * 1024;
+const MAX_CONTEXT_LIMIT: i64 = 100;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -196,9 +197,22 @@ pub struct AppMessageBatchResponse {
     pub results: Vec<AppMessageImportResult>,
 }
 
+/// Keeps messages with at least one current attachment of this kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum AppMessageAttachmentFilter {
+    Any,
+    Image,
+    Pdf,
+    Photo,
+    Screenshot,
+    Document,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppMessageSearchRequest {
+    /// Up to 512 characters: words, a quoted phrase or a whole number. Blank browses.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -215,6 +229,31 @@ pub struct AppMessageSearchRequest {
     pub limit: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub attachment: Option<AppMessageAttachmentFilter>,
+}
+
+/// What a client shows for an attachment's thumbnail.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AppMessageThumbnailStatus {
+    Pending,
+    Ready,
+    Failed,
+    NotApplicable,
+}
+
+/// Thumbnail state of one attachment. When ready, `download_app_message_thumbnail` reads it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageMediaThumbnail {
+    pub status: AppMessageThumbnailStatus,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub content_type: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub width: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub height: Option<i64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -232,6 +271,7 @@ pub struct AppMessageMediaMetadata {
     pub ocr_decision: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_likelihood: Option<String>,
+    pub thumbnail: AppMessageMediaThumbnail,
 }
 
 /// One attachment page that matched an archive search.
@@ -281,6 +321,32 @@ pub struct AppMessageSearchResponse {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AppMessageReadResponse {
     pub message: AppMessage,
+}
+
+/// The conversation around one message. Without a cursor it returns the message and up to `limit`
+/// (1-100, default 20) messages on each side; `before` or `after` loads the next page on that side
+/// only, and they cannot be combined.
+#[derive(Debug, Clone, Default)]
+pub struct AppMessageContextRequest {
+    pub message_uuid: String,
+    pub limit: Option<i64>,
+    pub before: Option<String>,
+    pub after: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageContextResponse {
+    pub anchor_message_uuid: String,
+    /// Messages oldest first.
+    #[serde(deserialize_with = "null_as_empty")]
+    pub messages: Vec<AppMessage>,
+    /// Pass as `before` to load older messages.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before_cursor: Option<String>,
+    /// Pass as `after` to load newer messages.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after_cursor: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -386,6 +452,37 @@ impl CustdClient {
             &format!("{ROOT}/{}", percent_encode(message_uuid)),
             NO_BODY,
         )
+    }
+
+    /// Read the conversation around one archived message, oldest first.
+    pub fn app_message_context(
+        &self,
+        request: &AppMessageContextRequest,
+    ) -> Result<AppMessageContextResponse> {
+        let filled = |value: &Option<String>| value.as_deref().is_some_and(|v| !v.is_empty());
+        if filled(&request.before) && filled(&request.after) {
+            return Err(Error::InvalidInput(
+                "archive context takes before or after, not both".to_owned(),
+            ));
+        }
+        if request
+            .limit
+            .is_some_and(|limit| !(1..=MAX_CONTEXT_LIMIT).contains(&limit))
+        {
+            return Err(Error::InvalidInput(format!(
+                "archive context limit must be 1 to {MAX_CONTEXT_LIMIT}"
+            )));
+        }
+        let path = api_path(
+            format!("{ROOT}/{}/context", percent_encode(&request.message_uuid)),
+            &[
+                ("limit", request.limit.map(|limit| limit.to_string())),
+                ("before", request.before.clone()),
+                ("after", request.after.clone()),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     pub fn delete_app_message_source(

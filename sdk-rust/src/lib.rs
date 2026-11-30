@@ -133,15 +133,16 @@ pub use app_meetings::{
     AppMeetingMinutes, AppMeetingMinutesUpdate, AppMeetingSummary, AppPlanMeetingSummary,
 };
 pub use app_messages::{
-    AppMessage, AppMessageAttachmentPageMatch, AppMessageBatchRequest, AppMessageBatchResponse,
-    AppMessageConnectorAction, AppMessageConnectorBatch, AppMessageConnectorConnection,
-    AppMessageConnectorControl, AppMessageConnectorEnrollment, AppMessageConnectorReport,
-    AppMessageConnectorState, AppMessageConnectorStatus, AppMessageDeleteSourceResponse,
+    AppMessage, AppMessageAttachmentFilter, AppMessageAttachmentPageMatch, AppMessageBatchRequest,
+    AppMessageBatchResponse, AppMessageConnectorAction, AppMessageConnectorBatch,
+    AppMessageConnectorConnection, AppMessageConnectorControl, AppMessageConnectorEnrollment,
+    AppMessageConnectorReport, AppMessageConnectorState, AppMessageConnectorStatus,
+    AppMessageContextRequest, AppMessageContextResponse, AppMessageDeleteSourceResponse,
     AppMessageImportResult, AppMessageInput, AppMessageMedia, AppMessageMediaMetadata,
-    AppMessageMediaRef, AppMessageMediaUpload, AppMessageMutation, AppMessageMutationBatch,
-    AppMessageMutationBatchResponse, AppMessageMutationKind, AppMessageMutationResult,
-    AppMessageReadResponse, AppMessageSearchRequest, AppMessageSearchResponse, AppMessageSession,
-    AppMessageSource,
+    AppMessageMediaRef, AppMessageMediaThumbnail, AppMessageMediaUpload, AppMessageMutation,
+    AppMessageMutationBatch, AppMessageMutationBatchResponse, AppMessageMutationKind,
+    AppMessageMutationResult, AppMessageReadResponse, AppMessageSearchRequest,
+    AppMessageSearchResponse, AppMessageSession, AppMessageSource, AppMessageThumbnailStatus,
 };
 pub use app_models::{
     AppModelHistogram, AppModelPercentiles, AppModelQuantityError, AppModelQuantityResult,

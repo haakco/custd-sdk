@@ -2406,6 +2406,9 @@ const unsentQueryReasons: Record<string, Record<string, string>> = {
   "admin-api GET /api/v1/admin/data-scope-grants": {
     clientId: "names a machine principal; listGrants sends it for kind machine and userUuid for kind human",
   },
+  "admin-api GET /api/v1/app/messages/{messageUuid}/context": {
+    after: "excludes before; context sends it when the caller pages newer messages",
+  },
 };
 
 function actingCompanyCarries(operation: Operation, name: string): boolean {

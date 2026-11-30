@@ -1705,6 +1705,12 @@ export const APP_RESPONSE_LISTS = {
     "GET /api/v1/app/item/runs": ["runs"],
     "GET /api/v1/app/items": ["items"],
     "GET /api/v1/app/messages/{messageUuid}": ["message.attachmentPageMatches", "message.media", "message.participants"],
+    "GET /api/v1/app/messages/{messageUuid}/context": [
+        "messages",
+        "messages[].attachmentPageMatches",
+        "messages[].media",
+        "messages[].participants",
+    ],
     "GET /api/v1/app/models/latest": [
         "boundInputs",
         "information.inputs",
