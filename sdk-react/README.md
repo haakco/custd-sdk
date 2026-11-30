@@ -105,6 +105,30 @@ function AccountMenu({ issuer }: { issuer: string }) {
 }
 ```
 
+For the whole signed-in menu, `CustdAccountMenu` draws the member's photo or
+initials as one button. It opens a panel with their name and contact email,
+**Account settings** and **Sign out**. It reads the profile itself, closes on
+Escape or a press outside, and works with a keyboard and on a phone. Import the
+default layout, or style the `data-custd-account-*` attributes yourself:
+
+```tsx
+import "@haakco/custd-react/account-menu.css";
+import { CustdAccountMenu } from "@haakco/custd-react";
+
+<CustdAccountMenu
+  issuer={issuer}
+  apiBaseUrl="https://api.custd.com"
+  accessToken={getCurrentAppAccessToken}
+  returnPath="/mine"
+  onSignOut={signOut}
+  signInAgainHref="/mine?custd_account=sign_in_again"
+/>;
+```
+
+Keep `accessToken` a stable function, such as one from `useCallback`, so the
+profile is not read again on every render. `currentAppProfileIdentity(profile)`
+returns the same name, initials, email and photo for an app's own display.
+
 The page's origin must be registered for the application, which a hosted app's
 is. Without React, call `openAppAccountSettings` from `@haakco/custd-sdk/browser`
 with the same options.

@@ -1,6 +1,6 @@
 {
   "name": "@haakco/custd-react",
-  "version": "3.98.0",
+  "version": "3.99.0",
   "type": "module",
   "engines": {
     "node": ">=24 <27"
@@ -17,11 +17,13 @@
       "types": "./dist/testing.d.ts",
       "import": "./dist/testing.js"
     },
-    "./monitoring.css": "./monitoring.css"
+    "./monitoring.css": "./monitoring.css",
+    "./account-menu.css": "./account-menu.css"
   },
   "files": [
     "dist",
-    "monitoring.css"
+    "monitoring.css",
+    "account-menu.css"
   ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",

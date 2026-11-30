@@ -1,0 +1,93 @@
+/* Default layout for CustdAccountMenu. Set these variables at the site or theme root to restyle it. */
+:where([data-custd-account-menu]) {
+  position: relative;
+  display: inline-block;
+}
+
+:where([data-custd-account-button]) {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* The name is read by assistive technology; only the avatar is drawn. */
+:where([data-custd-account-label]) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:where([data-custd-account-avatar]) {
+  display: inline-grid;
+  place-items: center;
+  width: var(--custd-account-avatar-size, 2rem);
+  height: var(--custd-account-avatar-size, 2rem);
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--custd-account-avatar-surface, currentColor);
+  color: var(--custd-account-avatar-text, Canvas);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+:where([data-custd-account-panel]) {
+  position: absolute;
+  inset-inline-end: 0;
+  top: calc(100% + 0.25rem);
+  z-index: 10;
+  min-width: 14rem;
+  max-width: min(20rem, calc(100vw - 2rem));
+  padding: 0.75rem;
+  border: 1px solid var(--custd-account-border, color-mix(in srgb, currentColor 20%, transparent));
+  border-radius: var(--custd-account-radius, 0.5rem);
+  background: var(--custd-account-surface, Canvas);
+  color: var(--custd-account-text, CanvasText);
+  box-shadow: 0 0.5rem 1.5rem color-mix(in srgb, CanvasText 15%, transparent);
+  overflow-wrap: anywhere;
+}
+
+:where([data-custd-account-panel][hidden]) {
+  display: none;
+}
+
+:where([data-custd-account-who]) {
+  display: grid;
+  gap: 0.125rem;
+  margin: 0 0 0.5rem;
+}
+
+:where([data-custd-account-panel] ul) {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+:where([data-custd-account-panel] li > button) {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem;
+  border: 0;
+  border-radius: 0.375rem;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+:where([data-custd-account-panel] li > button:hover) {
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}

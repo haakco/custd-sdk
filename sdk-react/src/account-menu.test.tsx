@@ -1,0 +1,88 @@
+// @vitest-environment jsdom
+import type { CurrentAppProfile, CurrentAppProfileField } from "@haakco/custd-sdk/browser";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { CustdAccountMenu, currentAppProfileIdentity } from "./account-menu.js";
+
+function field(fieldKey: string, value: string | undefined, present = value !== undefined): CurrentAppProfileField {
+  return {
+    fieldKey,
+    present,
+    initialized: present,
+    required: false,
+    editableBy: "user",
+    editable: true,
+    ...(value === undefined ? {} : { value }),
+  };
+}
+
+const profile = (...fields: CurrentAppProfileField[]): CurrentAppProfile => ({ fields, phoneNumberVerified: false });
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("currentAppProfileIdentity", () => {
+  it("prefers the display name, then given and family name, and keeps only present values", () => {
+    expect(
+      currentAppProfileIdentity(profile(field("display_name", " Sam "), field("given_name", "Samantha"))).name,
+    ).toBe("Sam");
+    expect(
+      currentAppProfileIdentity(profile(field("given_name", "Ada"), field("family_name", "Lovelace"))),
+    ).toMatchObject({ name: "Ada Lovelace", initials: "AL" });
+    expect(currentAppProfileIdentity(profile(field("display_name", "Hidden", false)))).toEqual({
+      name: null,
+      initials: null,
+      email: null,
+      managedPhoto: false,
+      pictureUrl: null,
+    });
+  });
+
+  it("keeps a provider photo only when it is HTTPS", () => {
+    expect(currentAppProfileIdentity(profile(field("picture_url", "https://p.example/a.png"))).pictureUrl).toBe(
+      "https://p.example/a.png",
+    );
+    expect(currentAppProfileIdentity(profile(field("picture_url", "javascript:alert(1)"))).pictureUrl).toBeNull();
+  });
+});
+
+describe("CustdAccountMenu", () => {
+  it("opens from the avatar, shows who is signed in, and closes on Escape back to the button", async () => {
+    const body = profile(
+      field("given_name", "Ada"),
+      field("family_name", "Lovelace"),
+      field("contact_email", "ada@example.com"),
+    );
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(body), { headers: { "content-type": "application/json" } })),
+    );
+    const onSignOut = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <CustdAccountMenu
+          issuer="https://auth.example.com"
+          apiBaseUrl="https://api.example.com"
+          accessToken={() => "t"}
+          onSignOut={onSignOut}
+        />
+      </QueryClientProvider>,
+    );
+    const button = await screen.findByRole("button", { name: "Account: Ada Lovelace" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.getByText("AL")).toBeTruthy();
+
+    fireEvent.click(button);
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("ada@example.com")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(onSignOut).toHaveBeenCalledOnce();
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(button);
+  });
+});

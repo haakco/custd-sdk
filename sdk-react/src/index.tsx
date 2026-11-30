@@ -145,6 +145,12 @@ function renderReportingContent<TData extends RenderedWidgetData>(
   return typeof children === "function" ? children(data) : children;
 }
 
+export {
+  type CurrentAppProfileIdentity,
+  CustdAccountMenu,
+  type CustdAccountMenuProps,
+  currentAppProfileIdentity,
+} from "./account-menu.js";
 export { CustdAccountMenuItem, type CustdAccountMenuItemProps } from "./account-menu-item.js";
 export {
   CUSTD_APP_LIVE_IDLE,
