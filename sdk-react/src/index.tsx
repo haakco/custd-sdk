@@ -164,6 +164,11 @@ export {
   type ArrivalHistogramProps,
 } from "./arrival-histogram.js";
 export { ConvergenceStory, type ConvergenceStoryLabels, type ConvergenceStoryProps } from "./convergence-story.js";
+export {
+  CUSTD_CURRENT_APP_PROFILE_QUERY_KEY,
+  type UseCurrentAppProfileOptions,
+  useCurrentAppProfile,
+} from "./current-app-profile.js";
 export { ForecastChart, type ForecastChartLabels, type ForecastChartProps } from "./forecast-chart.js";
 export type {
   ArrivalHistogramBin,

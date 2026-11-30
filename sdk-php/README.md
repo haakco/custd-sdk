@@ -578,6 +578,13 @@ $entry = $client->appProfile($accessToken)->createAccountEntry(new AppAccountEnt
 // Render <form method="post" action="$entry->actionUrl"> with a hidden "ticket" field.
 ```
 
+`appProfile($accessToken)->read()` and `update()` carry the member's
+`ApplicationProfileAddress` and `phoneNumberVerified`. An empty `ProfileValue`
+clears an optional field and an all-empty address clears the address; Custd
+derives `formatted` on read. `ApplicationIdentityClaims::fromPayload()` reads a
+userinfo response or a verified ID token payload into typed standard claims
+(`SCOPE_EMAIL`, `SCOPE_PHONE` and `SCOPE_ADDRESS` name the opt-in scopes).
+
 ## Machine access and request IDs
 
 `adminMachineAccess()` sets what the company's machine credentials may do per feature area.

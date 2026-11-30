@@ -486,7 +486,15 @@ signIn.signOut({ postLogoutRedirectUri: location.origin }); // clears state, the
 
 The discovery `signIn` block holds `issuer`, `authorizationEndpoint`,
 `tokenEndpoint`, `endSessionEndpoint` (optional) and `clientId`. Scopes
-default to `openid profile offline_access`. `startSignIn`, `completeSignIn`
+default to `openid profile email offline_access`; add `phone` or `address`
+only when the app needs them. `email` needs Custd with the OIDC standard claims
+and a reconciled application client, which otherwise refuses it as
+`invalid_scope`. `readApplicationIdentityClaims(session.idToken)` returns the
+typed `ApplicationIdentityClaims` (`name`, `locale`, `zoneinfo`, `email`,
+`email_verified`, `phone_number`, `address`, ...) of a token received from the
+token endpoint; a server must verify the token before trusting it, and
+`parseApplicationIdentityClaims` validates a userinfo body. Key accounts by
+`(iss, sub)`, never by `email`. `startSignIn`, `completeSignIn`
 and `refreshSession` are the lower-level steps when the app owns navigation.
 A redirect whose `state` does not match is refused, and each pending sign-in
 is single-use. Failures throw `SignInError` with a `code` from

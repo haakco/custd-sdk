@@ -54,6 +54,7 @@ export { CustdAccountMenuItem } from "./account-menu-item.js";
 export { CUSTD_APP_LIVE_IDLE, useAppForecast, useAppForecastStory, useAppItem, useAppMeeting, useAppModelRun, } from "./app-items.js";
 export { ArrivalHistogram, } from "./arrival-histogram.js";
 export { ConvergenceStory } from "./convergence-story.js";
+export { CUSTD_CURRENT_APP_PROFILE_QUERY_KEY, useCurrentAppProfile, } from "./current-app-profile.js";
 export { ForecastChart } from "./forecast-chart.js";
 export { CUSTD_HOSTED_APP_LOADING, CustdHostedAppProvider, useCustdHostedApp, } from "./hosted-app.js";
 export { machineAccessQueryKeys, useEffectiveMachineAccess, useMachineAccess, useMachineAccessOverride, useUpdateMachineAccess, useUpdateMachineAccessOverride, } from "./machine-access.js";

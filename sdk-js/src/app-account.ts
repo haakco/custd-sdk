@@ -138,16 +138,35 @@ export type CurrentAppProfileField = {
   editable: boolean;
 };
 
+/**
+ * A postal address on the profile API. `country` is ISO 3166-1 alpha-2. `formatted` is derived by Custd
+ * on read and ignored on write; writing an address whose parts are all empty clears it.
+ */
+export type ApplicationProfileAddress = {
+  streetAddress?: string;
+  locality?: string;
+  region?: string;
+  postalCode?: string;
+  country?: string;
+  formatted?: string;
+};
+
 export type CurrentAppProfile = {
   fields: CurrentAppProfileField[];
+  address?: ApplicationProfileAddress;
+  /** False until Custd can verify a phone number; a stored number is the person's own claim. */
+  phoneNumberVerified: boolean;
   managedPhoto?: boolean;
 };
 
+/** An empty `value` clears an optional field. A given `address` replaces the stored one. */
 export type CurrentAppProfileUpdate = {
-  values: { fieldKey: string; value: string }[];
+  values?: { fieldKey: string; value: string }[];
+  address?: ApplicationProfileAddress;
 };
 
 export type CurrentAppProfileClientConfig = {
+  /** The Custd API base URL; a path prefix, such as a same-origin proxy's, is kept. */
   apiBaseUrl: string;
   /** Returns the current end-user access token with the application's profile scope. */
   accessToken: () => string | Promise<string>;
@@ -167,11 +186,14 @@ const maxPhotoBytes = 256 * 1024;
 const profileContext = "current app profile";
 
 export class CurrentAppProfileClient {
-  private readonly origin: string;
+  private readonly baseUrl: string;
   private readonly fetch: typeof globalThis.fetch;
 
   constructor(private readonly config: CurrentAppProfileClientConfig) {
-    this.origin = appHttpsUrl(config.apiBaseUrl).origin;
+    const base = appHttpsUrl(config.apiBaseUrl);
+    if (base.search || base.hash)
+      throw new TypeError("custd: app profile API base URL must not carry a query or fragment");
+    this.baseUrl = `${base.origin}${base.pathname.replace(/\/+$/, "")}`;
     this.fetch = config.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
@@ -230,7 +252,7 @@ export class CurrentAppProfileClient {
     const response = await requestWithAppGrant(
       this.fetch,
       await this.config.accessToken(),
-      new URL(path, this.origin),
+      new URL(`${this.baseUrl}${path}`),
       init,
     );
     if (!response.ok) throw new CurrentAppProfileError(response.status);
@@ -258,9 +280,26 @@ function validatePhoto(photo: Blob): void {
 
 function decodeProfile(json: unknown): CurrentAppProfile {
   const record = requireRecord(json, profileContext);
-  const fields = requireObjectList(record, "fields", profileContext).map(decodeField);
-  if (record.managedPhoto === undefined) return { fields };
-  return { fields, managedPhoto: requireBoolean(record, "managedPhoto", profileContext) };
+  const profile: CurrentAppProfile = {
+    fields: requireObjectList(record, "fields", profileContext).map(decodeField),
+    phoneNumberVerified:
+      record.phoneNumberVerified === undefined ? false : requireBoolean(record, "phoneNumberVerified", profileContext),
+  };
+  if (record.address !== undefined) profile.address = decodeAddress(record.address);
+  if (record.managedPhoto !== undefined) profile.managedPhoto = requireBoolean(record, "managedPhoto", profileContext);
+  return profile;
+}
+
+const addressParts = ["streetAddress", "locality", "region", "postalCode", "country", "formatted"] as const;
+
+function decodeAddress(json: unknown): ApplicationProfileAddress {
+  const record = requireRecord(json, `${profileContext} address`);
+  const address: ApplicationProfileAddress = {};
+  for (const part of addressParts) {
+    optionalString(record, part, `${profileContext} address`);
+    if (typeof record[part] === "string") address[part] = record[part];
+  }
+  return address;
 }
 
 function decodeField(record: Record<string, unknown>): CurrentAppProfileField {

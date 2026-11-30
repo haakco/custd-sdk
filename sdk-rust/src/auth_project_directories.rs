@@ -7,7 +7,7 @@ use serde_json::Value;
 
 use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
-use crate::app_profile::ApplicationProfileValuesRequest;
+use crate::app_profile::{ApplicationProfileAddress, ApplicationProfileValuesRequest};
 use crate::auth_projects::{
     AuthProjectCreateRequestAudienceEntitlementMode, AuthProjectOperation,
     AuthProjectProfileFieldEditableBy,
@@ -93,6 +93,8 @@ pub struct ApplicationPrincipalExport {
     pub principal_id: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub profile_values: Vec<ApplicationPrincipalProfileValueView>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_address: Option<ApplicationProfileAddress>,
     pub project_id: String,
 }
 
@@ -173,12 +175,17 @@ pub struct ApplicationPrincipalSuspension {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplicationPrincipalProfile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<ApplicationProfileAddress>,
     pub directory_id: String,
     pub environment_id: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub fields: Vec<ApplicationProfileField>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub missing_required: Vec<String>,
+    /// False until Custd can verify a phone number.
+    #[serde(default)]
+    pub phone_number_verified: bool,
     pub principal_id: String,
     pub project_id: String,
 }

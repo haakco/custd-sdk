@@ -91,7 +91,10 @@ const profileContext = "current app profile";
 export class CurrentAppProfileClient {
     constructor(config) {
         this.config = config;
-        this.origin = appHttpsUrl(config.apiBaseUrl).origin;
+        const base = appHttpsUrl(config.apiBaseUrl);
+        if (base.search || base.hash)
+            throw new TypeError("custd: app profile API base URL must not carry a query or fragment");
+        this.baseUrl = `${base.origin}${base.pathname.replace(/\/+$/, "")}`;
         this.fetch = config.fetch ?? globalThis.fetch.bind(globalThis);
     }
     read() {
@@ -136,7 +139,7 @@ export class CurrentAppProfileClient {
         return decodeProfile(await response.json());
     }
     async request(path, init) {
-        const response = await requestWithAppGrant(this.fetch, await this.config.accessToken(), new URL(path, this.origin), init);
+        const response = await requestWithAppGrant(this.fetch, await this.config.accessToken(), new URL(`${this.baseUrl}${path}`), init);
         if (!response.ok)
             throw new CurrentAppProfileError(response.status);
         return response;
@@ -156,10 +159,26 @@ function validatePhoto(photo) {
 }
 function decodeProfile(json) {
     const record = requireRecord(json, profileContext);
-    const fields = requireObjectList(record, "fields", profileContext).map(decodeField);
-    if (record.managedPhoto === undefined)
-        return { fields };
-    return { fields, managedPhoto: requireBoolean(record, "managedPhoto", profileContext) };
+    const profile = {
+        fields: requireObjectList(record, "fields", profileContext).map(decodeField),
+        phoneNumberVerified: record.phoneNumberVerified === undefined ? false : requireBoolean(record, "phoneNumberVerified", profileContext),
+    };
+    if (record.address !== undefined)
+        profile.address = decodeAddress(record.address);
+    if (record.managedPhoto !== undefined)
+        profile.managedPhoto = requireBoolean(record, "managedPhoto", profileContext);
+    return profile;
+}
+const addressParts = ["streetAddress", "locality", "region", "postalCode", "country", "formatted"];
+function decodeAddress(json) {
+    const record = requireRecord(json, `${profileContext} address`);
+    const address = {};
+    for (const part of addressParts) {
+        optionalString(record, part, `${profileContext} address`);
+        if (typeof record[part] === "string")
+            address[part] = record[part];
+    }
+    return address;
 }
 function decodeField(record) {
     const field = {

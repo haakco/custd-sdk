@@ -918,6 +918,13 @@ export {
   type AnalyticsRangeQuerySource,
 } from "./analytics-events.js";
 export {
+  APPLICATION_IDENTITY_SCOPES,
+  type ApplicationIdentityAddressClaim,
+  type ApplicationIdentityClaims,
+  parseApplicationIdentityClaims,
+  readApplicationIdentityClaims,
+} from "./application-identity-claims.js";
+export {
   BackendLifecycleClient,
   type BackendLifecycleDownloader,
   type BackendLifecycleRequester,

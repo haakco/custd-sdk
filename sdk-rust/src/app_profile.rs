@@ -17,7 +17,31 @@ pub struct CurrentApplicationProfile {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub fields: Vec<ApplicationProfileFieldState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<ApplicationProfileAddress>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub managed_photo: Option<bool>,
+    /// False until Custd can verify a phone number.
+    #[serde(default)]
+    pub phone_number_verified: bool,
+}
+
+/// A postal address. `formatted` is derived by Custd on read and ignored on write; an address whose
+/// parts are all empty clears the stored address.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ApplicationProfileAddress {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub country: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub formatted: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locality: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub postal_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub region: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub street_address: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -36,8 +60,16 @@ pub struct ApplicationProfileFieldState {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ApplicationProfileValuesRequest {
-    #[serde(default, deserialize_with = "null_as_empty")]
+    /// An empty value clears an optional field.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub values: Vec<ApplicationProfileValue>,
+    /// Replaces the stored address when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address: Option<ApplicationProfileAddress>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

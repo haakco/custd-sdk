@@ -84,7 +84,7 @@ it("opens settings in the same tab by posting the ticket in a hidden native form
 });
 
 describe("current application profile", () => {
-  it("uses only a fresh scoped bearer token for each typed profile and photo operation", async () => {
+  it("uses only a fresh scoped bearer token for each typed profile and photo operation under the API path", async () => {
     const calls: Request[] = [];
     const profile = {
       fields: [
@@ -98,12 +98,14 @@ describe("current application profile", () => {
           editableBy: "user",
         },
       ],
+      address: { locality: "Cape Town", country: "ZA", formatted: "Cape Town\nZA" },
+      phoneNumberVerified: false,
       managedPhoto: true,
     };
     const photo = new Blob([new Uint8Array([1, 2])], { type: "image/png" });
     let tokenNumber = 0;
     const client = new CurrentAppProfileClient({
-      apiBaseUrl: "https://api.custd.test",
+      apiBaseUrl: "https://app.custd.test/custd-api/",
       accessToken: () => `test-token-${++tokenNumber}`,
       fetch: async (input, init) => {
         const request = new Request(input, init);
@@ -114,18 +116,21 @@ describe("current application profile", () => {
         return Response.json(profile);
       },
     });
-    const update = { values: [{ fieldKey: "display_name", value: "Canvas Member" }] };
+    const update = {
+      values: [{ fieldKey: "locale", value: "" }],
+      address: { streetAddress: "1 Main Rd", locality: "Cape Town", country: "ZA" },
+    };
     expect(await client.read()).toEqual(profile);
     expect(await client.update(update)).toEqual(profile);
     expect(new Uint8Array(await (await client.readPhoto()).arrayBuffer())).toEqual(new Uint8Array([1, 2]));
     expect(await client.uploadPhoto(photo)).toEqual(profile);
     expect(await client.removePhoto()).toEqual(profile);
     expect(calls.map((request) => [request.method, new URL(request.url).pathname])).toEqual([
-      ["GET", "/api/v1/app/profile"],
-      ["PATCH", "/api/v1/app/profile"],
-      ["GET", "/api/v1/app/profile/photo"],
-      ["PUT", "/api/v1/app/profile/photo"],
-      ["DELETE", "/api/v1/app/profile/photo"],
+      ["GET", "/custd-api/api/v1/app/profile"],
+      ["PATCH", "/custd-api/api/v1/app/profile"],
+      ["GET", "/custd-api/api/v1/app/profile/photo"],
+      ["PUT", "/custd-api/api/v1/app/profile/photo"],
+      ["DELETE", "/custd-api/api/v1/app/profile/photo"],
     ]);
     expect(calls.map((request) => request.headers.get("Authorization"))).toEqual([
       "Bearer test-token-1",
@@ -150,6 +155,7 @@ describe("current application profile", () => {
       editable: true,
     };
     const initialized = { ...cleared, fieldKey: "display_name", present: true, value: "Saved name" };
+    // A Custd that predates phone verification omits phoneNumberVerified; it reads as unverified.
     const client = new CurrentAppProfileClient({
       apiBaseUrl: "https://api.custd.test",
       accessToken: () => "test-token",
@@ -161,7 +167,9 @@ describe("current application profile", () => {
     const name = { values: [{ fieldKey: "display_name", value: "Imported name" }] };
     const photo = new Blob([new Uint8Array([1, 2])], { type: "image/png" });
 
-    expect((await client.initialize(name)).fields[0]).toEqual(initialized);
+    const initializedProfile = await client.initialize(name);
+    expect(initializedProfile.fields[0]).toEqual(initialized);
+    expect(initializedProfile.phoneNumberVerified).toBe(false);
     expect((await client.initializePhoto(photo)).fields[1]).toEqual(cleared);
     expect(requests.map((req) => [req.method, new URL(req.url).pathname])).toEqual([
       ["POST", "/api/v1/app/profile"],

@@ -322,8 +322,8 @@ pub use app_item_runs::{
     AppModelInputOverride, AppModelVersionRequest,
 };
 pub use app_profile::{
-    ApplicationProfileFieldState, ApplicationProfileValue, ApplicationProfileValuesRequest,
-    CurrentApplicationProfile,
+    ApplicationProfileAddress, ApplicationProfileFieldState, ApplicationProfileValue,
+    ApplicationProfileValuesRequest, CurrentApplicationProfile,
 };
 pub use audit_accounting::{
     AccountingEvidence, AccountingEvidenceCreateRequest, AccountingEvidenceKind,

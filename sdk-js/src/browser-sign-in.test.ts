@@ -72,7 +72,7 @@ describe("BrowserSignIn", () => {
     expect(url.searchParams.get("response_type")).toBe("code");
     expect(url.searchParams.get("client_id")).toBe("app-client");
     expect(url.searchParams.get("redirect_uri")).toBe(REDIRECT_URI);
-    expect(url.searchParams.get("scope")).toBe("openid profile offline_access");
+    expect(url.searchParams.get("scope")).toBe("openid profile email offline_access");
     expect(url.searchParams.get("code_challenge_method")).toBe("S256");
     expect(url.searchParams.get("state")).toBe(pending.state);
     expect(url.searchParams.get("code_challenge")).toBe(await createSignInCodeChallenge(pending.codeVerifier));

@@ -37,6 +37,7 @@ from .admin_auth_project_hosting import (
     PurchaseHandoffCredential,
     PurchaseHandoffCredentialList,
 )
+from .app_profile import ApplicationProfileAddress
 from .client import AdminClient, AdminRequestOptions
 
 ApplicationMembershipRole = Literal["administrator", "member", "viewer"]
@@ -327,6 +328,7 @@ class ApplicationPrincipalExport(TypedDict):
     identities: list[ApplicationPrincipalIdentityExport] | None
     memberships: list[ApplicationPrincipalMembershipView] | None
     profileValues: list[ApplicationPrincipalProfileValueView] | None
+    profileAddress: NotRequired[ApplicationProfileAddress]
 
 
 class AuthProjectAudienceBinding(TypedDict):
@@ -774,6 +776,8 @@ class ApplicationPrincipalProfile(TypedDict):
     principalId: str
     fields: list[ApplicationProfileField]
     missingRequired: list[str]
+    address: NotRequired[ApplicationProfileAddress]
+    phoneNumberVerified: bool
 
 
 class ApplicationProfileValue(TypedDict):
@@ -783,10 +787,11 @@ class ApplicationProfileValue(TypedDict):
     value: str
 
 
-class ApplicationProfileValuesRequest(TypedDict):
-    """Body of POST .../profile; the boundary comes from the address, not the body."""
+class ApplicationProfileValuesRequest(TypedDict, total=False):
+    """Body of POST .../profile; the boundary comes from the URL. An empty value or all-empty address clears."""
 
     values: list[ApplicationProfileValue]
+    address: ApplicationProfileAddress
 
 
 class ApplicationMembershipChoice(TypedDict):

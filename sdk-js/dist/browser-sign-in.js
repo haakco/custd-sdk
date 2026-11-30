@@ -31,7 +31,11 @@ export class SignInError extends Error {
         this.name = "SignInError";
     }
 }
-export const DEFAULT_SIGN_IN_SCOPES = ["openid", "profile", "offline_access"];
+/**
+ * `email` needs Custd with the OIDC standard claims and a reconciled application client; an older client
+ * refuses it as `invalid_scope`. Add `phone` or `address` only when the application needs them.
+ */
+export const DEFAULT_SIGN_IN_SCOPES = ["openid", "profile", "email", "offline_access"];
 const STORAGE_PREFIX = "custd:sign-in";
 const EXPIRY_SKEW_MS = 30000;
 const RANDOM_BYTES = 32;

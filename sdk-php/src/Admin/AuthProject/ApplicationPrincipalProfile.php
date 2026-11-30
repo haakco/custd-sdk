@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin\AuthProject;
 
+use HaakCo\Custd\App\ApplicationProfileAddress;
 use HaakCo\Custd\Fields;
 
 /**
@@ -24,6 +25,9 @@ final readonly class ApplicationPrincipalProfile
         public string $principalId = '',
         public array $fields = [],
         public array $missingRequired = [],
+        public ?ApplicationProfileAddress $address = null,
+        /** False until Custd can verify a phone number. */
+        public bool $phoneNumberVerified = false,
     ) {
     }
 
@@ -31,6 +35,7 @@ final readonly class ApplicationPrincipalProfile
     {
         $object = Fields::jsonObject($payload, 'application principal profile');
         $fields = [];
+        $address = Fields::optionalObject($object, 'address');
         foreach (Fields::objects($object, 'fields') as $field) {
             $fields[] = ApplicationProfileField::fromPayload($field);
         }
@@ -42,6 +47,8 @@ final readonly class ApplicationPrincipalProfile
             Fields::string($object, 'principalId'),
             $fields,
             Fields::optionalStrings($object, 'missingRequired') ?? [],
+            $address === null ? null : ApplicationProfileAddress::fromPayload($address),
+            Fields::optionalBoolean($object, 'phoneNumberVerified') ?? false,
         );
     }
 }

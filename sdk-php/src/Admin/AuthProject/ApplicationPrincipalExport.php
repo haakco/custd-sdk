@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin\AuthProject;
 
+use HaakCo\Custd\App\ApplicationProfileAddress;
 use HaakCo\Custd\Fields;
 
 /** All public identities and application data; completeness is stated for each identity. */
@@ -24,6 +25,7 @@ final readonly class ApplicationPrincipalExport
         public ?array $identities,
         public ?array $memberships,
         public ?array $profileValues,
+        public ?ApplicationProfileAddress $profileAddress = null,
     ) {
     }
 
@@ -33,6 +35,7 @@ final readonly class ApplicationPrincipalExport
         $identities = Fields::optionalObjects($object, 'identities');
         $memberships = Fields::optionalObjects($object, 'memberships');
         $values = Fields::optionalObjects($object, 'profileValues');
+        $address = Fields::optionalObject($object, 'profileAddress');
 
         return new self(
             Fields::string($object, 'projectId'),
@@ -44,6 +47,7 @@ final readonly class ApplicationPrincipalExport
             $identities === null ? null : array_map(ApplicationPrincipalIdentityExport::fromPayload(...), $identities),
             $memberships === null ? null : array_map(ApplicationPrincipalMembershipView::fromPayload(...), $memberships),
             $values === null ? null : array_map(ApplicationPrincipalProfileValueView::fromPayload(...), $values),
+            $address === null ? null : ApplicationProfileAddress::fromPayload($address),
         );
     }
 }

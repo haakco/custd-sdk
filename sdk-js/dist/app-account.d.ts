@@ -43,17 +43,35 @@ export type CurrentAppProfileField = {
     editableBy: string;
     editable: boolean;
 };
+/**
+ * A postal address on the profile API. `country` is ISO 3166-1 alpha-2. `formatted` is derived by Custd
+ * on read and ignored on write; writing an address whose parts are all empty clears it.
+ */
+export type ApplicationProfileAddress = {
+    streetAddress?: string;
+    locality?: string;
+    region?: string;
+    postalCode?: string;
+    country?: string;
+    formatted?: string;
+};
 export type CurrentAppProfile = {
     fields: CurrentAppProfileField[];
+    address?: ApplicationProfileAddress;
+    /** False until Custd can verify a phone number; a stored number is the person's own claim. */
+    phoneNumberVerified: boolean;
     managedPhoto?: boolean;
 };
+/** An empty `value` clears an optional field. A given `address` replaces the stored one. */
 export type CurrentAppProfileUpdate = {
-    values: {
+    values?: {
         fieldKey: string;
         value: string;
     }[];
+    address?: ApplicationProfileAddress;
 };
 export type CurrentAppProfileClientConfig = {
+    /** The Custd API base URL; a path prefix, such as a same-origin proxy's, is kept. */
     apiBaseUrl: string;
     /** Returns the current end-user access token with the application's profile scope. */
     accessToken: () => string | Promise<string>;
@@ -65,7 +83,7 @@ export declare class CurrentAppProfileError extends Error {
 }
 export declare class CurrentAppProfileClient {
     private readonly config;
-    private readonly origin;
+    private readonly baseUrl;
     private readonly fetch;
     constructor(config: CurrentAppProfileClientConfig);
     read(): Promise<CurrentAppProfile>;

@@ -118,9 +118,20 @@ const profile = new CurrentAppProfileClient({
   apiBaseUrl: "https://api.custd.com",
   accessToken: getCurrentAppAccessToken,
 });
-const { fields, managedPhoto } = await profile.read();
+const { fields, address, phoneNumberVerified, managedPhoto } = await profile.read();
 const photo = managedPhoto ? await profile.readPhoto() : null;
+await profile.update({
+  values: [{ fieldKey: "zoneinfo", value: "Africa/Johannesburg" }, { fieldKey: "locale", value: "" }], // "" clears
+  address: { streetAddress: "1 Main Rd", locality: "Cape Town", postalCode: "8001", country: "ZA" },
+});
 ```
+
+In React, `useCurrentAppProfile(profile)` reads the same profile through React
+Query; pass `null` while signed out and invalidate
+`CUSTD_CURRENT_APP_PROFILE_QUERY_KEY` after an update. `apiBaseUrl` may carry a
+path prefix, such as a same-origin proxy's. `address.formatted` is derived by
+Custd and ignored on write; an address whose parts are all empty clears it.
+`phoneNumberVerified` stays false until Custd verifies phone numbers.
 
 The access token getter returns the signed-in member's current application
 grant with the `profile` scope. On a gateway-owned session, keep the forwarded

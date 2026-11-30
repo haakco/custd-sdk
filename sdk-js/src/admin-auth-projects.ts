@@ -37,6 +37,7 @@ import type {
   AuthProjectDomainImageOverrideRequest,
   AuthProjectDomainMintRequest,
 } from "./admin-auth-project-domain.js";
+import type { ApplicationProfileAddress } from "./app-account.js";
 import type { RequestOptions } from "./index.js";
 
 /** How an environment's identity boundary is shared. Custd owns both values. */
@@ -255,6 +256,7 @@ export type ApplicationPrincipalExport = {
   identities: ApplicationPrincipalIdentityExport[] | null;
   memberships: ApplicationPrincipalMembershipView[] | null;
   profileValues: ApplicationPrincipalProfileValueView[] | null;
+  profileAddress?: ApplicationProfileAddress;
 };
 
 /** Explicit confirmation is mandatory; erasure has no default strongest action. */
@@ -698,13 +700,22 @@ export type ApplicationPrincipalProfile = {
   principalId: string;
   fields: ApplicationProfileField[] | null;
   missingRequired: string[] | null;
+  address?: ApplicationProfileAddress;
+  /** False until Custd can verify a phone number. */
+  phoneNumberVerified: boolean;
 };
 
-/** One field value a caller asks to store. */
+/** One field value a caller asks to store. An empty `value` clears an optional field. */
 export type ApplicationProfileValue = { fieldKey: string; value: string };
 
-/** Body of POST .../profile. The boundary comes from the address, not the body. */
-export type ApplicationProfileValuesRequest = { values: ApplicationProfileValue[] };
+/**
+ * Body of POST .../profile. The boundary comes from the URL, not the body. A given `address` replaces
+ * the stored one; an address whose parts are all empty clears it.
+ */
+export type ApplicationProfileValuesRequest = {
+  values?: ApplicationProfileValue[];
+  address?: ApplicationProfileAddress;
+};
 
 /** One organisation an application principal may act for, with its role there. */
 export type ApplicationMembershipChoice = {

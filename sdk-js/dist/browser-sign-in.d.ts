@@ -104,6 +104,10 @@ export declare class SignInError extends Error {
     /** @param oauthError OAuth `error` value from the authorization server, when it sent one. */
     constructor(code: SignInErrorCode, message: string, oauthError?: string | undefined, status?: number | undefined);
 }
+/**
+ * `email` needs Custd with the OIDC standard claims and a reconciled application client; an older client
+ * refuses it as `invalid_scope`. Add `phone` or `address` only when the application needs them.
+ */
 export declare const DEFAULT_SIGN_IN_SCOPES: readonly string[];
 /** Reads and validates the sign-in endpoints from a discovery document. */
 export declare function signInConfigFromDiscovery(document: CustdDiscoveryDocument, options: SignInDiscoveryOptions): BrowserSignInEndpoints;

@@ -41,8 +41,21 @@ class CurrentAppProfileField(TypedDict):
     value: NotRequired[str]
 
 
+class ApplicationProfileAddress(TypedDict, total=False):
+    """A postal address; ``formatted`` is derived by Custd on read and an all-empty address clears it."""
+
+    streetAddress: str
+    locality: str
+    region: str
+    postalCode: str
+    country: str
+    formatted: str
+
+
 class CurrentAppProfile(TypedDict):
     fields: list[CurrentAppProfileField]
+    address: NotRequired[ApplicationProfileAddress]
+    phoneNumberVerified: bool
     managedPhoto: NotRequired[bool]
 
 
@@ -51,8 +64,11 @@ class CurrentAppProfileValue(TypedDict):
     value: str
 
 
-class CurrentAppProfileUpdate(TypedDict):
+class CurrentAppProfileUpdate(TypedDict, total=False):
+    """An empty value clears an optional field; a given address replaces the stored one."""
+
     values: list[CurrentAppProfileValue]
+    address: ApplicationProfileAddress
 
 
 class CurrentAppProfilePhoto(TypedDict):
@@ -173,6 +189,7 @@ class CurrentAppProfileClient:
         if not isinstance(decoded, dict):
             raise ValueError("custd: current app profile response must be a JSON object")
         decoded["fields"] = decoded.get("fields") or []
+        decoded.setdefault("phoneNumberVerified", False)
         return cast(CurrentAppProfile, decoded)
 
     def _send(
