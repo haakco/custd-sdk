@@ -485,6 +485,9 @@ fn connector_writes_are_bound_to_the_source_generation() {
                 kind: AppMessageMutationKind::Revoke,
                 revision: 1,
                 text: None,
+                provider_message_id: Some("STANZA".to_owned()),
+                chat_address: Some("27820000000@s.whatsapp.net".to_owned()),
+                author_address: None,
             }],
         })
         .unwrap();
@@ -511,7 +514,14 @@ fn connector_writes_are_bound_to_the_source_generation() {
     assert!(refused.is_err(), "a non-positive generation was sent");
     let batch: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
     assert_eq!(batch["sourceGeneration"], json!(7));
-    server.next();
+    let mutation: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
+    assert_eq!(
+        mutation["mutations"][0],
+        json!({
+            "externalId": "wa-1", "operationId": "op-1", "kind": "revoke", "revision": 1,
+            "providerMessageId": "STANZA", "chatAddress": "27820000000@s.whatsapp.net",
+        })
+    );
     let upload = server.next();
     assert_eq!(
         upload.target,

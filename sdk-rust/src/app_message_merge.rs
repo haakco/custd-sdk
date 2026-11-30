@@ -230,23 +230,50 @@ pub struct AppMessageContactBatchResponse {
     pub linked_people: i64,
 }
 
-/// Two addresses on one source account that name the same correspondent or chat, such as a
-/// phone address and its WhatsApp linked ID.
+/// Most address pairs one alias write accepts.
+pub const APP_MESSAGE_MAX_ALIAS_BATCH_ITEMS: usize = 500;
+
+/// `AppMessageAliasResult::status` values.
+pub const APP_MESSAGE_ALIAS_LINKED: &str = "linked";
+pub const APP_MESSAGE_ALIAS_INVALID: &str = "invalid";
+
+/// Pairs of addresses on one source account that name the same correspondent or chat, such
+/// as a phone address and its WhatsApp linked ID.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AppMessageAliasRequest {
+pub struct AppMessageAliasBatch {
     pub source: AppMessageSource,
     /// WhatsApp only; required from the connector.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_generation: Option<i64>,
-    pub address: String,
-    pub alias: String,
+    pub aliases: Vec<AppMessageAlias>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AppMessageAliasResponse {
+pub struct AppMessageAlias {
+    pub address: String,
+    pub alias: String,
+}
+
+/// One result per pair, in request order.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageAliasBatchResponse {
+    #[serde(deserialize_with = "null_as_empty")]
+    pub results: Vec<AppMessageAliasResult>,
+}
+
+/// A pair is linked or invalid; an invalid pair changed nothing and did not block the others.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageAliasResult {
+    pub address: String,
+    pub alias: String,
+    pub status: String,
     pub merged_messages: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_code: Option<String>,
 }
 
 impl CustdClient {
@@ -295,11 +322,11 @@ impl CustdClient {
         self.call(Method::Post, &format!("{ROOT}/contacts"), Some(request))
     }
 
-    /// Record that two addresses name the same correspondent or chat.
-    pub fn link_app_message_alias(
+    /// Record that each pair of addresses names the same correspondent or chat.
+    pub fn link_app_message_aliases(
         &self,
-        request: &AppMessageAliasRequest,
-    ) -> Result<AppMessageAliasResponse> {
+        request: &AppMessageAliasBatch,
+    ) -> Result<AppMessageAliasBatchResponse> {
         self.call(Method::Post, &format!("{ROOT}/aliases"), Some(request))
     }
 }

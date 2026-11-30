@@ -599,7 +599,9 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api POST /api/v1/app/messages/aliases": RouteCase(
         "/api/v1/app/messages/aliases",
-        lambda c: c.app_messages.link_alias({"source": "whatsapp", "address": "1@s.whatsapp.net", "alias": "2@lid"}),
+        lambda c: c.app_messages.link_aliases(
+            {"source": "whatsapp", "aliases": [{"address": "1@s.whatsapp.net", "alias": "2@lid"}]}
+        ),
     ),
     "admin-api DELETE /api/v1/app/messages/sources/{source}": RouteCase(
         "/api/v1/app/messages/sources/sms", lambda c: c.app_messages.delete_source("sms")

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\App;
 
-/** Two addresses on one source account that name the same correspondent or chat. */
-final readonly class AppMessageAliasRequest
+/** Up to 500 address pairs on one source. The connector must name its source generation. */
+final readonly class AppMessageAliasBatch
 {
+    /** @param list<AppMessageAlias> $aliases */
     public function __construct(
         public AppMessageSource $source,
-        public string $address,
-        public string $alias,
+        public array $aliases,
         public ?int $sourceGeneration = null,
     ) {
     }
@@ -18,7 +18,10 @@ final readonly class AppMessageAliasRequest
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        $payload = ['source' => $this->source->value, 'address' => $this->address, 'alias' => $this->alias];
+        $payload = [
+            'source' => $this->source->value,
+            'aliases' => array_map(static fn (AppMessageAlias $item): array => $item->serialise(), $this->aliases),
+        ];
         if ($this->sourceGeneration !== null) {
             $payload['sourceGeneration'] = $this->sourceGeneration;
         }

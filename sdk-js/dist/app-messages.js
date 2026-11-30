@@ -138,10 +138,12 @@ export class AppMessageClient {
         requireInteger(data, "linkedPeople", context);
         return data;
     }
-    /** Record that two addresses on one source account name the same correspondent or chat. */
-    async linkAlias(request, options) {
-        const data = requireRecord(await this.request("POST", `${root}/aliases`, request, options), context);
-        requireInteger(data, "mergedMessages", context);
+    /** Record that each pair of addresses on one source account names the same correspondent or chat. */
+    async linkAliases(request, options) {
+        const path = `${root}/aliases`;
+        const response = await this.request("POST", path, request, options);
+        const data = requireRecord(emptyAppNullLists("POST", `/api/v1${path}`, response), context);
+        requireObjectList(data, "results", context);
         return data;
     }
     async deleteSource(source, options) {

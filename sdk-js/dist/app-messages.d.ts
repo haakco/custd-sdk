@@ -29,12 +29,20 @@ export interface AppMessageConnectorEnrollment {
     status: AppMessageConnectorStatus;
     bearerToken: string;
 }
+/**
+ * One edit or revoke. A revoke may name the message's provider identity (`providerMessageId`
+ * and `chatAddress`, plus `authorAddress` in a group), so it suppresses a later sighting from
+ * any source even before Custd has seen the message.
+ */
 export interface AppMessageMutation {
     externalId: string;
     operationId: string;
     kind: "edit" | "revoke";
     revision: number;
     text?: string;
+    providerMessageId?: string;
+    chatAddress?: string;
+    authorAddress?: string;
 }
 export interface AppMessageMutationBatch {
     source: "whatsapp";
@@ -253,15 +261,26 @@ export interface AppMessageContactBatchResponse {
     recordedNames: number;
     linkedPeople: number;
 }
-/** Two addresses on one source account that name the same correspondent or chat. */
-export interface AppMessageAliasRequest {
+/** Pairs of addresses on one source account that name the same correspondent or chat; up to 500. */
+export interface AppMessageAliasBatch {
     source: AppMessageSource;
     sourceGeneration?: number;
+    aliases: AppMessageAlias[];
+}
+export interface AppMessageAlias {
     address: string;
     alias: string;
 }
-export interface AppMessageAliasResponse {
+/** One result per pair, in request order. An invalid pair changed nothing and did not block the others. */
+export interface AppMessageAliasResult {
+    address: string;
+    alias: string;
+    status: "linked" | "invalid";
     mergedMessages: number;
+    errorCode?: string;
+}
+export interface AppMessageAliasBatchResponse {
+    results: AppMessageAliasResult[];
 }
 export interface AppMessageSourceCoverage {
     /** native, wacli, export or apple_reader. */
@@ -366,8 +385,8 @@ export declare class AppMessageClient {
     observe(request: AppMessageObservationBatch, options?: RequestOptions): Promise<AppMessageObservationBatchResponse>;
     /** Record correspondent and group chat names seen on one source. */
     recordContacts(request: AppMessageContactBatch, options?: RequestOptions): Promise<AppMessageContactBatchResponse>;
-    /** Record that two addresses on one source account name the same correspondent or chat. */
-    linkAlias(request: AppMessageAliasRequest, options?: RequestOptions): Promise<AppMessageAliasResponse>;
+    /** Record that each pair of addresses on one source account names the same correspondent or chat. */
+    linkAliases(request: AppMessageAliasBatch, options?: RequestOptions): Promise<AppMessageAliasBatchResponse>;
     deleteSource(source: AppMessageSource, options?: RequestOptions): Promise<AppMessageDeleteSourceResponse>;
     uploadMedia(upload: AppMessageMediaUpload, options?: RequestOptions): Promise<AppMessageMediaMetadata>;
     /** Read one original attachment: a JPEG, PNG or PDF, as the server's content type says. */

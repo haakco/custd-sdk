@@ -53,11 +53,18 @@ class AppMessageConnectorEnrollment(TypedDict):
 
 
 class AppMessageMutation(TypedDict):
+    """One edit or revoke. A revoke may name the message's provider identity (providerMessageId
+    and chatAddress, plus authorAddress in a group), so it suppresses a later sighting from any
+    source even before Custd has seen the message."""
+
     externalId: str
     operationId: str
     kind: Literal["edit", "revoke"]
     revision: int
     text: NotRequired[str]
+    providerMessageId: NotRequired[str]
+    chatAddress: NotRequired[str]
+    authorAddress: NotRequired[str]
 
 
 class AppMessageMutationBatch(TypedDict):
@@ -405,17 +412,31 @@ class AppMessageContactBatchResponse(TypedDict):
     linkedPeople: int
 
 
-class AppMessageAliasRequest(TypedDict):
-    """Two addresses on one source account that name the same correspondent or chat."""
-
-    source: AppMessageSource
-    sourceGeneration: NotRequired[int]
+class AppMessageAlias(TypedDict):
     address: str
     alias: str
 
 
-class AppMessageAliasResponse(TypedDict):
+class AppMessageAliasBatch(TypedDict):
+    """Pairs of addresses on one source account that name the same correspondent or chat; up to 500."""
+
+    source: AppMessageSource
+    sourceGeneration: NotRequired[int]
+    aliases: list[AppMessageAlias]
+
+
+class AppMessageAliasResult(TypedDict):
+    """One pair's result. An invalid pair changed nothing and did not block the others."""
+
+    address: str
+    alias: str
+    status: Literal["linked", "invalid"]
     mergedMessages: int
+    errorCode: NotRequired[str]
+
+
+class AppMessageAliasBatchResponse(TypedDict):
+    results: list[AppMessageAliasResult]
 
 
 _DTO = TypeVar("_DTO")
@@ -496,9 +517,9 @@ class AppMessageClient:
         """Record correspondent and group names seen on one source."""
         return self._request(AppMessageContactBatchResponse, "POST", "/contacts", dict(batch))
 
-    def link_alias(self, request: AppMessageAliasRequest) -> AppMessageAliasResponse:
-        """Record that two addresses on one source name the same correspondent or chat."""
-        return self._request(AppMessageAliasResponse, "POST", "/aliases", dict(request))
+    def link_aliases(self, batch: AppMessageAliasBatch) -> AppMessageAliasBatchResponse:
+        """Record that each pair of addresses on one source names the same correspondent or chat."""
+        return self._request(AppMessageAliasBatchResponse, "POST", "/aliases", dict(batch))
 
     def delete_source(self, source: AppMessageSource) -> AppMessageDeleteSourceResponse:
         return self._request(AppMessageDeleteSourceResponse, "DELETE", f"/sources/{quote_path(source)}")

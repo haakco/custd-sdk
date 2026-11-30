@@ -353,7 +353,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api GET /api/v1/app/messages/people', 'GET', [], fn (CustdClient $c) => $c->appMessages()->people(new App\AppMessagePeopleRequest('ann', 10))],
             ['admin-api POST /api/v1/app/messages/observations', 'POST', [], fn (CustdClient $c) => $c->appMessages()->observe(new App\AppMessageObservationBatch(App\AppMessageSource::WhatsApp, [], 2))],
             ['admin-api POST /api/v1/app/messages/contacts', 'POST', [], fn (CustdClient $c) => $c->appMessages()->recordContacts(new App\AppMessageContactBatch(App\AppMessageSource::WhatsApp, sourceGeneration: 2))],
-            ['admin-api POST /api/v1/app/messages/aliases', 'POST', [], fn (CustdClient $c) => $c->appMessages()->linkAlias(new App\AppMessageAliasRequest(App\AppMessageSource::WhatsApp, '27820000000@s.whatsapp.net', '1234@lid', 2))],
+            ['admin-api POST /api/v1/app/messages/aliases', 'POST', [], fn (CustdClient $c) => $c->appMessages()->linkAliases(new App\AppMessageAliasBatch(App\AppMessageSource::WhatsApp, [new App\AppMessageAlias('27820000000@s.whatsapp.net', '1234@lid')], 2))],
             ['admin-api GET /api/v1/admin/site-insights/tasks', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->getSiteInsightsTasks()],
             ['admin-api GET /api/v1/site-domains', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->list()],
             ['admin-api GET /api/v1/site-domains/{domainUuid}', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->get(self::A)],

@@ -45,12 +45,20 @@ export interface AppMessageConnectorEnrollment {
   bearerToken: string;
 }
 
+/**
+ * One edit or revoke. A revoke may name the message's provider identity (`providerMessageId`
+ * and `chatAddress`, plus `authorAddress` in a group), so it suppresses a later sighting from
+ * any source even before Custd has seen the message.
+ */
 export interface AppMessageMutation {
   externalId: string;
   operationId: string;
   kind: "edit" | "revoke";
   revision: number;
   text?: string;
+  providerMessageId?: string;
+  chatAddress?: string;
+  authorAddress?: string;
 }
 
 export interface AppMessageMutationBatch {
@@ -305,16 +313,29 @@ export interface AppMessageContactBatchResponse {
   linkedPeople: number;
 }
 
-/** Two addresses on one source account that name the same correspondent or chat. */
-export interface AppMessageAliasRequest {
+/** Pairs of addresses on one source account that name the same correspondent or chat; up to 500. */
+export interface AppMessageAliasBatch {
   source: AppMessageSource;
   sourceGeneration?: number;
+  aliases: AppMessageAlias[];
+}
+
+export interface AppMessageAlias {
   address: string;
   alias: string;
 }
 
-export interface AppMessageAliasResponse {
+/** One result per pair, in request order. An invalid pair changed nothing and did not block the others. */
+export interface AppMessageAliasResult {
+  address: string;
+  alias: string;
+  status: "linked" | "invalid";
   mergedMessages: number;
+  errorCode?: string;
+}
+
+export interface AppMessageAliasBatchResponse {
+  results: AppMessageAliasResult[];
 }
 
 export interface AppMessageSourceCoverage {
@@ -570,11 +591,13 @@ export class AppMessageClient {
     return data as unknown as AppMessageContactBatchResponse;
   }
 
-  /** Record that two addresses on one source account name the same correspondent or chat. */
-  async linkAlias(request: AppMessageAliasRequest, options?: RequestOptions): Promise<AppMessageAliasResponse> {
-    const data = requireRecord(await this.request("POST", `${root}/aliases`, request, options), context);
-    requireInteger(data, "mergedMessages", context);
-    return data as unknown as AppMessageAliasResponse;
+  /** Record that each pair of addresses on one source account names the same correspondent or chat. */
+  async linkAliases(request: AppMessageAliasBatch, options?: RequestOptions): Promise<AppMessageAliasBatchResponse> {
+    const path = `${root}/aliases`;
+    const response = await this.request("POST", path, request, options);
+    const data = requireRecord(emptyAppNullLists("POST", `/api/v1${path}`, response), context);
+    requireObjectList(data, "results", context);
+    return data as unknown as AppMessageAliasBatchResponse;
   }
 
   async deleteSource(source: AppMessageSource, options?: RequestOptions): Promise<AppMessageDeleteSourceResponse> {

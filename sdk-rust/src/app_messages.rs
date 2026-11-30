@@ -156,6 +156,16 @@ pub struct AppMessageMutation {
     pub revision: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text: Option<String>,
+    /// Revoke only: the provider's message ID. With `chat_address` (and `author_address` in a
+    /// group) it suppresses a later sighting from any source, even before Custd saw the message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_message_id: Option<String>,
+    /// Revoke only: the address of the message's chat.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chat_address: Option<String>,
+    /// Revoke only: the message author's address; part of the identity in a group.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_address: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

@@ -1,5 +1,5 @@
 use custd_sdk::{
-    AppMessageAliasRequest, AppMessageAliasResponse, AppMessageBatchRequest,
+    AppMessageAlias, AppMessageAliasBatch, AppMessageAliasBatchResponse, AppMessageBatchRequest,
     AppMessageBatchResponse, AppMessageConnectorAction, AppMessageConnectorConnection,
     AppMessageConnectorControl, AppMessageConnectorEnrollment, AppMessageConnectorReport,
     AppMessageConnectorStatus, AppMessageContactBatch, AppMessageContactBatchResponse,
@@ -215,14 +215,16 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/app/messages/aliases",
             "/api/v1/app/messages/aliases",
             |c| {
-                drop(c.custd.link_app_message_alias(&AppMessageAliasRequest {
+                drop(c.custd.link_app_message_aliases(&AppMessageAliasBatch {
                     source: AppMessageSource::WhatsApp,
                     source_generation: Some(2),
-                    address: "27820000000@s.whatsapp.net".into(),
-                    alias: "1234@lid".into(),
+                    aliases: vec![AppMessageAlias {
+                        address: "27820000000@s.whatsapp.net".into(),
+                        alias: "1234@lid".into(),
+                    }],
                 }))
             },
-            round_trip::<AppMessageAliasResponse>,
+            round_trip::<AppMessageAliasBatchResponse>,
         ),
     ]
 }

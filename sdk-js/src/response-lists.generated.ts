@@ -1964,6 +1964,7 @@ export const APP_RESPONSE_LISTS: ResponseListTable = {
     "item.uncertaintyModel.version.quantities",
     "item.uncertaintyModel.version.quantities[].input.samples",
   ],
+  "POST /api/v1/app/messages/aliases": ["results"],
   "POST /api/v1/app/messages/batch": ["results"],
   "POST /api/v1/app/messages/mutations": ["results"],
   "POST /api/v1/app/messages/observations": ["results"],

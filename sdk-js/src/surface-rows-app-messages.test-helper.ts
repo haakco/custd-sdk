@@ -67,7 +67,11 @@ export const appMessageRows: RowArea = {
     {
       id: `admin-api POST ${root}/aliases`,
       call: (c) =>
-        c.custd.appMessages.linkAlias({ source: "whatsapp", sourceGeneration: 2, address: "a@s", alias: "b@lid" }),
+        c.custd.appMessages.linkAliases({
+          source: "whatsapp",
+          sourceGeneration: 2,
+          aliases: [{ address: "a@s", alias: "b@lid" }],
+        }),
     },
     { id: `admin-api GET ${root}/connector`, call: (c) => c.custd.appMessages.getConnector() },
     {

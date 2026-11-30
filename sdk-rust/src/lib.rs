@@ -134,13 +134,15 @@ pub use app_meetings::{
     AppMeetingMinutes, AppMeetingMinutesUpdate, AppMeetingSummary, AppPlanMeetingSummary,
 };
 pub use app_message_merge::{
-    AppMessageAliasRequest, AppMessageAliasResponse, AppMessageAttachmentCoverage,
-    AppMessageAttachmentExtraction, AppMessageChatCoverage, AppMessageChatName,
-    AppMessageChatSources, AppMessageConflictCoverage, AppMessageContact, AppMessageContactBatch,
-    AppMessageContactBatchResponse, AppMessageCoverageReport, AppMessageCoverageSummary,
-    AppMessageObservation, AppMessageObservationBatch, AppMessageObservationBatchResponse,
-    AppMessageObservationResult, AppMessagePeopleRequest, AppMessagePeopleResponse,
-    AppMessagePerson, AppMessageSourceCoverage, AppMessageThumbnailCoverage,
+    APP_MESSAGE_ALIAS_INVALID, APP_MESSAGE_ALIAS_LINKED, APP_MESSAGE_MAX_ALIAS_BATCH_ITEMS,
+    AppMessageAlias, AppMessageAliasBatch, AppMessageAliasBatchResponse, AppMessageAliasResult,
+    AppMessageAttachmentCoverage, AppMessageAttachmentExtraction, AppMessageChatCoverage,
+    AppMessageChatName, AppMessageChatSources, AppMessageConflictCoverage, AppMessageContact,
+    AppMessageContactBatch, AppMessageContactBatchResponse, AppMessageCoverageReport,
+    AppMessageCoverageSummary, AppMessageObservation, AppMessageObservationBatch,
+    AppMessageObservationBatchResponse, AppMessageObservationResult, AppMessagePeopleRequest,
+    AppMessagePeopleResponse, AppMessagePerson, AppMessageSourceCoverage,
+    AppMessageThumbnailCoverage,
 };
 pub use app_messages::{
     APP_MESSAGE_DIRECTION_INCOMING, APP_MESSAGE_DIRECTION_OUTGOING, APP_MESSAGE_IMPORT_ACCEPTED,

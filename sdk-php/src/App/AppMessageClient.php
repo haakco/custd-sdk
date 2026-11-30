@@ -113,10 +113,10 @@ final class AppMessageClient
         return AppMessageContactBatchResponse::fromPayload($this->object('POST', '/contacts', $request->serialise()));
     }
 
-    /** Record that two addresses on one source name the same correspondent or chat. */
-    public function linkAlias(AppMessageAliasRequest $request): AppMessageAliasResponse
+    /** Record that each address pair on one source names the same correspondent or chat. */
+    public function linkAliases(AppMessageAliasBatch $request): AppMessageAliasBatchResponse
     {
-        return AppMessageAliasResponse::fromPayload($this->object('POST', '/aliases', $request->serialise()));
+        return AppMessageAliasBatchResponse::fromPayload($this->object('POST', '/aliases', $request->serialise()));
     }
 
     public function deleteSource(AppMessageSource $source): AppMessageDeleteSourceResponse
