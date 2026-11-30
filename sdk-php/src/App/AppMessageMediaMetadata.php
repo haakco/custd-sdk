@@ -14,6 +14,9 @@ final readonly class AppMessageMediaMetadata
         public int $byteCount,
         public string $ocrStatus,
         public ?string $ocrText,
+        public ?string $imageKind = null,
+        public ?string $ocrDecision = null,
+        public ?string $textLikelihood = null,
     ) {
     }
 
@@ -25,6 +28,9 @@ final readonly class AppMessageMediaMetadata
             Fields::integer($payload, 'byteCount'),
             Fields::string($payload, 'ocrStatus'),
             Fields::optionalString($payload, 'ocrText'),
+            Fields::optionalString($payload, 'imageKind'),
+            Fields::optionalString($payload, 'ocrDecision'),
+            Fields::optionalString($payload, 'textLikelihood'),
         );
     }
 }

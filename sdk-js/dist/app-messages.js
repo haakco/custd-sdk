@@ -92,19 +92,29 @@ export class AppMessageClient {
         return data;
     }
     async downloadMedia(ref, options) {
-        const response = await this.download(`${messagePath(ref.messageUuid)}/media/${encodeURIComponent(ref.mediaUuid)}`, options);
+        return this.downloadImage(mediaPath(ref), "archive image", options);
+    }
+    /** Read the verified thumbnail of one archive image; Custd answers not found until it exists. */
+    async downloadThumbnail(ref, options) {
+        return this.downloadImage(`${mediaPath(ref)}/thumbnail`, "archive thumbnail", options);
+    }
+    async downloadImage(path, noun, options) {
+        const response = await this.download(path, options);
         const contentType = response.headers.get("content-type");
         if ((contentType !== "image/jpeg" && contentType !== "image/png") ||
             Number(response.headers.get("content-length")) > maxMediaBytes) {
             await response.body?.cancel();
-            throw new Error("custd: archive image must be JPEG or PNG and at most 10 MiB");
+            throw new Error(`custd: ${noun} must be JPEG or PNG and at most 10 MiB`);
         }
         const image = new Uint8Array(await response.arrayBuffer());
         if (image.byteLength === 0 || image.byteLength > maxMediaBytes) {
-            throw new Error("custd: archive image must contain 1 byte to 10 MiB");
+            throw new Error(`custd: ${noun} must contain 1 byte to 10 MiB`);
         }
         return { contentType, image };
     }
+}
+function mediaPath(ref) {
+    return `${messagePath(ref.messageUuid)}/media/${encodeURIComponent(ref.mediaUuid)}`;
 }
 function connectorStatus(value) {
     const data = requireRecord(value, context);

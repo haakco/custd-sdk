@@ -123,6 +123,16 @@ class AppMessageMediaMetadata(TypedDict):
     byteCount: int
     ocrStatus: str
     ocrText: NotRequired[str]
+    imageKind: NotRequired[str]
+    ocrDecision: NotRequired[str]
+    textLikelihood: NotRequired[str]
+
+
+class AppMessageAttachmentPageMatch(TypedDict):
+    """One attachment page that matched an archive search."""
+
+    mediaUuid: str
+    pageNumber: int
 
 
 class AppMessage(TypedDict):
@@ -136,6 +146,7 @@ class AppMessage(TypedDict):
     direction: str
     text: str
     media: NotRequired[list[AppMessageMediaMetadata]]
+    attachmentPageMatches: NotRequired[list[AppMessageAttachmentPageMatch]]
 
 
 class AppMessageSearchResponse(TypedDict):
@@ -229,7 +240,13 @@ class AppMessageClient:
         return self._request(AppMessageMediaMetadata, "PUT", path, image, generation=generation)
 
     def download_media(self, ref: AppMessageMediaRef) -> AppMessageMedia:
-        path = f"/{quote_path(ref['messageUuid'])}/media/{quote_path(ref['mediaUuid'])}"
+        return self._download_image(_media_path(ref), "archive image")
+
+    def download_thumbnail(self, ref: AppMessageMediaRef) -> AppMessageMedia:
+        """Read the verified thumbnail of one archive image; Custd answers not found until it exists."""
+        return self._download_image(f"{_media_path(ref)}/thumbnail", "archive thumbnail")
+
+    def _download_image(self, path: str, noun: str) -> AppMessageMedia:
         result = self._send("GET", path)
         image = result.get("body")
         headers = result.get("headers") or {}
@@ -239,7 +256,7 @@ class AppMessageClient:
             or not 0 < len(image) <= MAX_MEDIA_BYTES
             or content_type not in ("image/jpeg", "image/png")
         ):
-            raise ValueError("custd: archive image must be JPEG or PNG and contain 1 byte to 10 MiB")
+            raise ValueError(f"custd: {noun} must be JPEG or PNG and contain 1 byte to 10 MiB")
         return {"contentType": cast(AppMessageImageType, content_type), "image": image}
 
     def _request(
@@ -267,3 +284,7 @@ class AppMessageClient:
         if not 200 <= status < 300:
             raise problem_request_error(status, result.get("body"), "message archive")
         return result
+
+
+def _media_path(ref: AppMessageMediaRef) -> str:
+    return f"/{quote_path(ref['messageUuid'])}/media/{quote_path(ref['mediaUuid'])}"

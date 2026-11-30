@@ -114,6 +114,15 @@ export interface AppMessageMediaMetadata {
   byteCount: number;
   ocrStatus: string;
   ocrText?: string;
+  imageKind?: string;
+  ocrDecision?: string;
+  textLikelihood?: string;
+}
+
+/** One attachment page that matched an archive search. */
+export interface AppMessageAttachmentPageMatch {
+  mediaUuid: string;
+  pageNumber: number;
 }
 
 export interface AppMessage {
@@ -127,6 +136,7 @@ export interface AppMessage {
   direction: string;
   text: string;
   media?: AppMessageMediaMetadata[];
+  attachmentPageMatches?: AppMessageAttachmentPageMatch[];
 }
 
 export interface AppMessageSearchResponse {
@@ -296,24 +306,34 @@ export class AppMessageClient {
   }
 
   async downloadMedia(ref: AppMessageMediaRef, options?: RequestOptions): Promise<AppMessageMedia> {
-    const response = await this.download(
-      `${messagePath(ref.messageUuid)}/media/${encodeURIComponent(ref.mediaUuid)}`,
-      options,
-    );
+    return this.downloadImage(mediaPath(ref), "archive image", options);
+  }
+
+  /** Read the verified thumbnail of one archive image; Custd answers not found until it exists. */
+  async downloadThumbnail(ref: AppMessageMediaRef, options?: RequestOptions): Promise<AppMessageMedia> {
+    return this.downloadImage(`${mediaPath(ref)}/thumbnail`, "archive thumbnail", options);
+  }
+
+  private async downloadImage(path: string, noun: string, options?: RequestOptions): Promise<AppMessageMedia> {
+    const response = await this.download(path, options);
     const contentType = response.headers.get("content-type");
     if (
       (contentType !== "image/jpeg" && contentType !== "image/png") ||
       Number(response.headers.get("content-length")) > maxMediaBytes
     ) {
       await response.body?.cancel();
-      throw new Error("custd: archive image must be JPEG or PNG and at most 10 MiB");
+      throw new Error(`custd: ${noun} must be JPEG or PNG and at most 10 MiB`);
     }
     const image = new Uint8Array(await response.arrayBuffer());
     if (image.byteLength === 0 || image.byteLength > maxMediaBytes) {
-      throw new Error("custd: archive image must contain 1 byte to 10 MiB");
+      throw new Error(`custd: ${noun} must contain 1 byte to 10 MiB`);
     }
     return { contentType, image };
   }
+}
+
+function mediaPath(ref: AppMessageMediaRef): string {
+  return `${messagePath(ref.messageUuid)}/media/${encodeURIComponent(ref.mediaUuid)}`;
 }
 
 function connectorStatus(value: unknown): AppMessageConnectorStatus {

@@ -226,6 +226,20 @@ pub struct AppMessageMediaMetadata {
     pub ocr_status: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ocr_text: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image_kind: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ocr_decision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub text_likelihood: Option<String>,
+}
+
+/// One attachment page that matched an archive search.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageAttachmentPageMatch {
+    pub media_uuid: String,
+    pub page_number: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -247,6 +261,12 @@ pub struct AppMessage {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub media: Vec<AppMessageMediaMetadata>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub attachment_page_matches: Vec<AppMessageAttachmentPageMatch>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -430,18 +450,26 @@ impl CustdClient {
         &self,
         reference: &AppMessageMediaRef,
     ) -> Result<AppMessageMedia> {
-        let path = format!(
-            "{ROOT}/{}/media/{}",
-            percent_encode(&reference.message_uuid),
-            percent_encode(&reference.media_uuid)
-        );
-        let response = self.stream_get(&path)?;
+        self.download_archive_image(&media_path(reference), "archive image")
+    }
+
+    /// Read the verified thumbnail of one archive image; Custd answers not found until it exists.
+    pub fn download_app_message_thumbnail(
+        &self,
+        reference: &AppMessageMediaRef,
+    ) -> Result<AppMessageMedia> {
+        let path = format!("{}/thumbnail", media_path(reference));
+        self.download_archive_image(&path, "archive thumbnail")
+    }
+
+    fn download_archive_image(&self, path: &str, noun: &str) -> Result<AppMessageMedia> {
+        let response = self.stream_get(path)?;
         let content_type = match response.header("Content-Type") {
             Some(content_type @ ("image/jpeg" | "image/png")) => content_type.to_owned(),
             _ => {
-                return Err(Error::InvalidResponse(
-                    "archive image must be JPEG or PNG".into(),
-                ));
+                return Err(Error::InvalidResponse(format!(
+                    "{noun} must be JPEG or PNG"
+                )));
             }
         };
         let mut image = Vec::new();
@@ -451,13 +479,21 @@ impl CustdClient {
             .read_to_end(&mut image)
             .map_err(|error| Error::Transport(error.to_string()))?;
         if image.is_empty() || image.len() > MAX_MEDIA_BYTES {
-            return Err(Error::InvalidResponse(
-                "archive image must contain 1 byte to 10 MiB".into(),
-            ));
+            return Err(Error::InvalidResponse(format!(
+                "{noun} must contain 1 byte to 10 MiB"
+            )));
         }
         Ok(AppMessageMedia {
             content_type,
             image,
         })
     }
+}
+
+fn media_path(reference: &AppMessageMediaRef) -> String {
+    format!(
+        "{ROOT}/{}/media/{}",
+        percent_encode(&reference.message_uuid),
+        percent_encode(&reference.media_uuid)
+    )
 }

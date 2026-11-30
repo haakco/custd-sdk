@@ -11,6 +11,7 @@ final readonly class AppMessage
     /**
      * @param list<string> $participants
      * @param list<AppMessageMediaMetadata>|null $media
+     * @param list<AppMessageAttachmentPageMatch>|null $attachmentPageMatches
      */
     public function __construct(
         public string $messageUuid,
@@ -23,6 +24,7 @@ final readonly class AppMessage
         public string $direction,
         public string $text,
         public ?array $media,
+        public ?array $attachmentPageMatches = null,
     ) {
     }
 
@@ -40,6 +42,8 @@ final readonly class AppMessage
             Fields::string($payload, 'text'),
             ($media = Fields::optionalObjects($payload, 'media')) === null
                 ? null : array_map(AppMessageMediaMetadata::fromPayload(...), $media),
+            ($matches = Fields::optionalObjects($payload, 'attachmentPageMatches')) === null
+                ? null : array_map(AppMessageAttachmentPageMatch::fromPayload(...), $matches),
         );
     }
 }
