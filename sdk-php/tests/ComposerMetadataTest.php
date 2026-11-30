@@ -44,7 +44,8 @@ final class ComposerMetadataTest extends TestCase
         $this->assertIsString($workflow);
 
         $this->assertStringContainsString('php-version: ["8.3.37", "8.4.28", "8.5.13"]', $workflow);
-        $this->assertStringContainsString('php-version: "${{ matrix.php-version }}"', $workflow);
+        $this->assertStringContainsString('PHP_VERSION: ${{ matrix.php-version }}', $workflow);
+        $this->assertStringContainsString('update-alternatives --set php "/usr/bin/php${PHP_VERSION%.*}"', $workflow);
     }
 
     /**
