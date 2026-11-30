@@ -123,20 +123,10 @@ jobs:
         php-version: ["8.3.37", "8.4.28", "8.5.13"]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # v2
-        with:
-          php-version: "${{ matrix.php-version }}"
-          tools: composer
-      - name: Diagnose setup-php install (temporary)
-        continue-on-error: true
-        run: |
-          sp=$(ls -d /__w/_actions/shivammathur/setup-php/*/src/scripts)
-          sed -i 's#add_php >/dev/null 2>&1#add_php#' "$sp/linux.sh"
-          sed -i 's#^  bash /tmp/install.sh#  bash -x /tmp/install.sh#' "$sp/unix.sh"
-          id; ls -la /tmp | head; env | grep -i -E 'proxy|^HOME=|^USER=' || true
-          bash -x "$sp/run.sh" > /tmp/setup-php-diag.log 2>&1 || true
-          wc -l /tmp/setup-php-diag.log; grep -n -E 'install.sh|curl|get |php-builder|exit' /tmp/setup-php-diag.log | head -60
-          tail -150 /tmp/setup-php-diag.log
+      - name: Select runner-image PHP ${{ matrix.php-version }}
+        env:
+          PHP_VERSION: ${{ matrix.php-version }}
+        run: sudo update-alternatives --set php "/usr/bin/php${PHP_VERSION%.*}"
       - name: Resolve Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
@@ -178,10 +168,8 @@ jobs:
       options: --user root
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # v2
-        with:
-          php-version: "8.4.28"
-          tools: composer
+      - name: Select runner-image PHP 8.4.28
+        run: sudo update-alternatives --set php /usr/bin/php8.4
       - name: Resolve Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
@@ -211,10 +199,8 @@ jobs:
       options: --user root
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # v2
-        with:
-          php-version: "8.4.28"
-          tools: composer
+      - name: Select runner-image PHP 8.4.28
+        run: sudo update-alternatives --set php /usr/bin/php8.4
       - name: Resolve Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
@@ -242,10 +228,8 @@ jobs:
       options: --user root
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - uses: shivammathur/setup-php@7c071dfe9dc99bdf297fa79cb49ea005b9fcadbc # v2
-        with:
-          php-version: "8.4.28"
-          tools: composer
+      - name: Select runner-image PHP 8.4.28
+        run: sudo update-alternatives --set php /usr/bin/php8.4
       - name: Resolve Composer cache directory
         id: composer-cache
         run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
