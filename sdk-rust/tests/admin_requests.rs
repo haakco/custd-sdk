@@ -3,12 +3,15 @@
 mod support;
 
 use custd_sdk::{
-    AppClient, AppItemRunCreateRequest, AppMessageMediaRef, AuditEventExport, AuditEventQuery,
-    AuditEventsFormat, AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette,
-    AuthProjectDesiredState, AuthProjectDirectoryRequest, CustdClient, EmailRelayView, ImageFile,
-    OffboardingDownload, SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse,
-    SiteMonitorDestination, get_private_uptime_work, read_auth_domain_monitoring_inventory,
-    read_shared_site_report, redeem_site_ai_owner_handoff,
+    APP_MESSAGE_DIRECTION_INCOMING, APP_MESSAGE_IMPORT_SUPPRESSED, APP_MESSAGE_MUTATION_SUPERSEDED,
+    AppClient, AppItemRunCreateRequest, AppMessageConnectorBatch, AppMessageInput,
+    AppMessageMediaRef, AppMessageMediaUpload, AppMessageMutation, AppMessageMutationBatch,
+    AppMessageMutationKind, AppMessageSource, AuditEventExport, AuditEventQuery, AuditEventsFormat,
+    AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectDesiredState,
+    AuthProjectDirectoryRequest, CustdClient, EmailRelayView, ImageFile, OffboardingDownload,
+    SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
+    get_private_uptime_work, read_auth_domain_monitoring_inventory, read_shared_site_report,
+    redeem_site_ai_owner_handoff,
 };
 use serde_json::json;
 use support::{Answer, FakeServer, answer};
@@ -437,4 +440,83 @@ fn archive_originals_may_be_pdf_but_thumbnails_stay_images() {
         ("application/pdf", b"%PDF-1.7".as_slice())
     );
     assert!(thumbnail.is_err(), "a PDF thumbnail was accepted");
+}
+
+#[test]
+fn connector_writes_are_bound_to_the_source_generation() {
+    const MESSAGE: &str = "0195f0a0-0000-4000-8000-000000000001";
+    let server = FakeServer::start(vec![
+        answer(
+            200,
+            r#"{"results":[{"externalId":"wa-1","status":"suppressed"}]}"#,
+        ),
+        answer(
+            200,
+            r#"{"results":[{"externalId":"wa-1","operationId":"op-1","status":"superseded"}]}"#,
+        ),
+        answer(
+            201,
+            r#"{"mediaUuid":"0195f0a0-0000-4000-8000-000000000002","contentType":"image/png","byteCount":3,"ocrStatus":"pending","thumbnail":{"status":"pending"}}"#,
+        ),
+    ]);
+    let client = CustdClient::new(&server.base_url, "connector");
+    let imported = client
+        .import_app_connector_messages(&AppMessageConnectorBatch {
+            source: AppMessageSource::WhatsApp,
+            source_generation: 7,
+            messages: vec![AppMessageInput {
+                external_id: "wa-1".to_owned(),
+                thread_id: None,
+                sender: None,
+                participants: vec![],
+                timestamp: "2026-12-01T00:00:00Z".to_owned(),
+                direction: APP_MESSAGE_DIRECTION_INCOMING.to_owned(),
+                text: "hi".to_owned(),
+            }],
+        })
+        .unwrap();
+    let mutated = client
+        .mutate_app_messages(&AppMessageMutationBatch {
+            source: AppMessageSource::WhatsApp,
+            source_generation: 7,
+            mutations: vec![AppMessageMutation {
+                external_id: "wa-1".to_owned(),
+                operation_id: "op-1".to_owned(),
+                kind: AppMessageMutationKind::Revoke,
+                revision: 1,
+                text: None,
+            }],
+        })
+        .unwrap();
+    let media = client
+        .upload_app_connector_media(
+            AppMessageMediaUpload {
+                message_uuid: MESSAGE.to_owned(),
+                image: b"png".to_vec(),
+            },
+            7,
+        )
+        .unwrap();
+    let refused = client.upload_app_connector_media(
+        AppMessageMediaUpload {
+            message_uuid: MESSAGE.to_owned(),
+            image: b"png".to_vec(),
+        },
+        0,
+    );
+
+    assert_eq!(imported.results[0].status, APP_MESSAGE_IMPORT_SUPPRESSED);
+    assert_eq!(mutated.results[0].status, APP_MESSAGE_MUTATION_SUPERSEDED);
+    assert_eq!(media.byte_count, 3);
+    assert!(refused.is_err(), "a non-positive generation was sent");
+    let batch: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
+    assert_eq!(batch["sourceGeneration"], json!(7));
+    server.next();
+    let upload = server.next();
+    assert_eq!(
+        upload.target,
+        format!("/api/v1/app/messages/{MESSAGE}/media")
+    );
+    assert_eq!(upload.header("x-custd-source-generation"), Some("7"));
+    assert_eq!(upload.body, "png");
 }

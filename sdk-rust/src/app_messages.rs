@@ -16,6 +16,27 @@ const MAX_CONTEXT_LIMIT: i64 = 100;
 const ORIGINAL_TYPES: &[&str] = &["image/jpeg", "image/png", "application/pdf"];
 const THUMBNAIL_TYPES: &[&str] = &["image/jpeg", "image/png"];
 
+/// Most messages, mutations, observations or contact addresses one archive write accepts.
+pub const APP_MESSAGE_MAX_BATCH_ITEMS: usize = 100;
+/// Largest JSON body one archive batch, mutation, observation or contact write accepts.
+pub const APP_MESSAGE_MAX_BATCH_BYTES: usize = 2 << 20;
+
+pub const APP_MESSAGE_DIRECTION_INCOMING: &str = "incoming";
+pub const APP_MESSAGE_DIRECTION_OUTGOING: &str = "outgoing";
+
+/// `AppMessageImportResult::status` values.
+pub const APP_MESSAGE_IMPORT_ACCEPTED: &str = "accepted";
+pub const APP_MESSAGE_IMPORT_ALREADY_ACCEPTED: &str = "already_accepted";
+/// An archive mutation superseded the source message; no message UUID is returned.
+pub const APP_MESSAGE_IMPORT_SUPPRESSED: &str = "suppressed";
+pub const APP_MESSAGE_IMPORT_INVALID: &str = "invalid";
+
+/// `AppMessageMutationResult::status` values.
+pub const APP_MESSAGE_MUTATION_APPLIED: &str = "applied";
+pub const APP_MESSAGE_MUTATION_ALREADY_APPLIED: &str = "already_applied";
+pub const APP_MESSAGE_MUTATION_SUPERSEDED: &str = "superseded";
+pub const APP_MESSAGE_MUTATION_INVALID: &str = "invalid";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum AppMessageSource {

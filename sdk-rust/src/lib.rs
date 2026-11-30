@@ -143,6 +143,10 @@ pub use app_message_merge::{
     AppMessagePerson, AppMessageSourceCoverage, AppMessageThumbnailCoverage,
 };
 pub use app_messages::{
+    APP_MESSAGE_DIRECTION_INCOMING, APP_MESSAGE_DIRECTION_OUTGOING, APP_MESSAGE_IMPORT_ACCEPTED,
+    APP_MESSAGE_IMPORT_ALREADY_ACCEPTED, APP_MESSAGE_IMPORT_INVALID, APP_MESSAGE_IMPORT_SUPPRESSED,
+    APP_MESSAGE_MAX_BATCH_BYTES, APP_MESSAGE_MAX_BATCH_ITEMS, APP_MESSAGE_MUTATION_ALREADY_APPLIED,
+    APP_MESSAGE_MUTATION_APPLIED, APP_MESSAGE_MUTATION_INVALID, APP_MESSAGE_MUTATION_SUPERSEDED,
     AppMessage, AppMessageAttachmentFilter, AppMessageAttachmentPageMatch, AppMessageAuthor,
     AppMessageBatchRequest, AppMessageBatchResponse, AppMessageConnectorAction,
     AppMessageConnectorBatch, AppMessageConnectorConnection, AppMessageConnectorControl,
