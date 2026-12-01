@@ -155,6 +155,14 @@ export class AppMessageClient {
         requireInteger(data, "linkedPeople", context);
         return data;
     }
+    /** Import the owner's contact cards as people across every source. */
+    async importAddressBook(request, options) {
+        const data = requireRecord(await this.request("POST", `${root}/people/address-book`, request, options), context);
+        for (const field of ["created", "updated", "merged", "conflicts", "linkedSenders"]) {
+            requireInteger(data, field, context);
+        }
+        return data;
+    }
     /** Record that each pair of addresses on one source account names the same correspondent or chat. */
     async linkAliases(request, options) {
         const path = `${root}/aliases`;

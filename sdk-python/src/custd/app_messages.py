@@ -434,6 +434,30 @@ class AppMessageContactBatchResponse(TypedDict):
     linkedPeople: int
 
 
+class AppMessageAddressBookCard(TypedDict):
+    """One contact card; phones are international format: + and digits, for example +27821234567."""
+
+    displayName: str
+    phones: NotRequired[list[str]]
+    emails: NotRequired[list[str]]
+
+
+class AppMessageAddressBookRequest(TypedDict):
+    """The owner's contact cards, up to 500. Each card becomes one person who owns its phones and emails."""
+
+    cards: list[AppMessageAddressBookCard]
+
+
+class AppMessageAddressBookResponse(TypedDict):
+    """A card touching a person the owner confirmed is counted in conflicts and changes nothing."""
+
+    created: int
+    updated: int
+    merged: int
+    conflicts: int
+    linkedSenders: int
+
+
 class AppMessageAlias(TypedDict):
     address: str
     alias: str
@@ -540,6 +564,10 @@ class AppMessageClient:
     def record_contacts(self, batch: AppMessageContactBatch) -> AppMessageContactBatchResponse:
         """Record correspondent and group names seen on one source."""
         return self._request(AppMessageContactBatchResponse, "POST", "/contacts", dict(batch))
+
+    def import_address_book(self, request: AppMessageAddressBookRequest) -> AppMessageAddressBookResponse:
+        """Import the owner's contact cards as people across every source."""
+        return self._request(AppMessageAddressBookResponse, "POST", "/people/address-book", dict(request))
 
     def link_aliases(self, batch: AppMessageAliasBatch) -> AppMessageAliasBatchResponse:
         """Record that each pair of addresses on one source names the same correspondent or chat."""

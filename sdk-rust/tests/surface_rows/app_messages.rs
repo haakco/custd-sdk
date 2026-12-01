@@ -1,4 +1,5 @@
 use custd_sdk::{
+    AppMessageAddressBookCard, AppMessageAddressBookRequest, AppMessageAddressBookResponse,
     AppMessageAlias, AppMessageAliasBatch, AppMessageAliasBatchResponse, AppMessageBatchRequest,
     AppMessageBatchResponse, AppMessageChatsRequest, AppMessageChatsResponse,
     AppMessageConnectorAction, AppMessageConnectorConnection, AppMessageConnectorControl,
@@ -206,6 +207,23 @@ pub fn rows() -> Vec<Row> {
                 }))
             },
             round_trip::<AppMessageObservationBatchResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/app/messages/people/address-book",
+            "/api/v1/app/messages/people/address-book",
+            |c| {
+                drop(
+                    c.custd
+                        .import_app_message_address_book(&AppMessageAddressBookRequest {
+                            cards: vec![AppMessageAddressBookCard {
+                                display_name: "Ann".into(),
+                                phones: vec!["+27821234567".into()],
+                                emails: vec!["ann@example.com".into()],
+                            }],
+                        }),
+                )
+            },
+            round_trip::<AppMessageAddressBookResponse>,
         ),
         row(
             "admin-api POST /api/v1/app/messages/contacts",

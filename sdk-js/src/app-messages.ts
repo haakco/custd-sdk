@@ -333,6 +333,27 @@ export interface AppMessageContactBatchResponse {
   linkedPeople: number;
 }
 
+/** The owner's contact cards, up to 500. Each card becomes one person who owns its phones and emails across every source. */
+export interface AppMessageAddressBookRequest {
+  cards: AppMessageAddressBookCard[];
+}
+
+export interface AppMessageAddressBookCard {
+  displayName: string;
+  /** International format: + and digits, for example +27821234567. */
+  phones?: string[];
+  emails?: string[];
+}
+
+/** A card touching a person the owner confirmed is counted in `conflicts` and changes nothing. */
+export interface AppMessageAddressBookResponse {
+  created: number;
+  updated: number;
+  merged: number;
+  conflicts: number;
+  linkedSenders: number;
+}
+
 /** Pairs of addresses on one source account that name the same correspondent or chat; up to 500. */
 export interface AppMessageAliasBatch {
   source: AppMessageSource;
@@ -625,6 +646,18 @@ export class AppMessageClient {
     requireInteger(data, "recordedNames", context);
     requireInteger(data, "linkedPeople", context);
     return data as unknown as AppMessageContactBatchResponse;
+  }
+
+  /** Import the owner's contact cards as people across every source. */
+  async importAddressBook(
+    request: AppMessageAddressBookRequest,
+    options?: RequestOptions,
+  ): Promise<AppMessageAddressBookResponse> {
+    const data = requireRecord(await this.request("POST", `${root}/people/address-book`, request, options), context);
+    for (const field of ["created", "updated", "merged", "conflicts", "linkedSenders"]) {
+      requireInteger(data, field, context);
+    }
+    return data as unknown as AppMessageAddressBookResponse;
   }
 
   /** Record that each pair of addresses on one source account names the same correspondent or chat. */

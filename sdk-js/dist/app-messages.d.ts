@@ -277,6 +277,24 @@ export interface AppMessageContactBatchResponse {
     recordedNames: number;
     linkedPeople: number;
 }
+/** The owner's contact cards, up to 500. Each card becomes one person who owns its phones and emails across every source. */
+export interface AppMessageAddressBookRequest {
+    cards: AppMessageAddressBookCard[];
+}
+export interface AppMessageAddressBookCard {
+    displayName: string;
+    /** International format: + and digits, for example +27821234567. */
+    phones?: string[];
+    emails?: string[];
+}
+/** A card touching a person the owner confirmed is counted in `conflicts` and changes nothing. */
+export interface AppMessageAddressBookResponse {
+    created: number;
+    updated: number;
+    merged: number;
+    conflicts: number;
+    linkedSenders: number;
+}
 /** Pairs of addresses on one source account that name the same correspondent or chat; up to 500. */
 export interface AppMessageAliasBatch {
     source: AppMessageSource;
@@ -403,6 +421,8 @@ export declare class AppMessageClient {
     observe(request: AppMessageObservationBatch, options?: RequestOptions): Promise<AppMessageObservationBatchResponse>;
     /** Record correspondent and group chat names seen on one source. */
     recordContacts(request: AppMessageContactBatch, options?: RequestOptions): Promise<AppMessageContactBatchResponse>;
+    /** Import the owner's contact cards as people across every source. */
+    importAddressBook(request: AppMessageAddressBookRequest, options?: RequestOptions): Promise<AppMessageAddressBookResponse>;
     /** Record that each pair of addresses on one source account names the same correspondent or chat. */
     linkAliases(request: AppMessageAliasBatch, options?: RequestOptions): Promise<AppMessageAliasBatchResponse>;
     deleteSource(source: AppMessageSource, options?: RequestOptions): Promise<AppMessageDeleteSourceResponse>;

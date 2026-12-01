@@ -135,6 +135,7 @@ pub use app_meetings::{
 };
 pub use app_message_merge::{
     APP_MESSAGE_ALIAS_INVALID, APP_MESSAGE_ALIAS_LINKED, APP_MESSAGE_MAX_ALIAS_BATCH_ITEMS,
+    AppMessageAddressBookCard, AppMessageAddressBookRequest, AppMessageAddressBookResponse,
     AppMessageAlias, AppMessageAliasBatch, AppMessageAliasBatchResponse, AppMessageAliasResult,
     AppMessageAttachmentCoverage, AppMessageAttachmentExtraction, AppMessageChat,
     AppMessageChatCoverage, AppMessageChatKind, AppMessageChatName, AppMessageChatSources,

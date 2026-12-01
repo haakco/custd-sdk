@@ -121,6 +121,14 @@ final class AppMessageClient
         return AppMessageContactBatchResponse::fromPayload($this->object('POST', '/contacts', $request->serialise()));
     }
 
+    /** Import the owner's contact cards as people across every source. */
+    public function importAddressBook(AppMessageAddressBookRequest $request): AppMessageAddressBookResponse
+    {
+        return AppMessageAddressBookResponse::fromPayload(
+            $this->object('POST', '/people/address-book', $request->serialise()),
+        );
+    }
+
     /** Record that each address pair on one source names the same correspondent or chat. */
     public function linkAliases(AppMessageAliasBatch $request): AppMessageAliasBatchResponse
     {

@@ -262,6 +262,36 @@ pub struct AppMessageContactBatchResponse {
     pub linked_people: i64,
 }
 
+/// The owner's contact cards, up to 500. Each card becomes one person who owns its phones and
+/// emails across every source.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageAddressBookRequest {
+    pub cards: Vec<AppMessageAddressBookCard>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageAddressBookCard {
+    pub display_name: String,
+    /// International format: + and digits, for example +27821234567.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub phones: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub emails: Vec<String>,
+}
+
+/// A card touching a person the owner confirmed is counted in `conflicts` and changes nothing.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageAddressBookResponse {
+    pub created: i64,
+    pub updated: i64,
+    pub merged: i64,
+    pub conflicts: i64,
+    pub linked_senders: i64,
+}
+
 /// Most address pairs one alias write accepts.
 pub const APP_MESSAGE_MAX_ALIAS_BATCH_ITEMS: usize = 500;
 
@@ -346,6 +376,18 @@ impl CustdClient {
         request: &AppMessageContactBatch,
     ) -> Result<AppMessageContactBatchResponse> {
         self.call(Method::Post, &format!("{ROOT}/contacts"), Some(request))
+    }
+
+    /// Import the owner's contact cards as people across every source.
+    pub fn import_app_message_address_book(
+        &self,
+        request: &AppMessageAddressBookRequest,
+    ) -> Result<AppMessageAddressBookResponse> {
+        self.call(
+            Method::Post,
+            &format!("{ROOT}/people/address-book"),
+            Some(request),
+        )
     }
 
     /// Record that each pair of addresses names the same correspondent or chat.

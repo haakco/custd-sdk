@@ -61,6 +61,13 @@ export const appMessageRows: RowArea = {
       call: (c) => c.custd.appMessages.chats({ query: "fam", limit: 10 }),
     },
     {
+      id: `admin-api POST ${root}/people/address-book`,
+      call: (c) =>
+        c.custd.appMessages.importAddressBook({
+          cards: [{ displayName: "Ann", phones: ["+27821234567"], emails: ["ann@example.com"] }],
+        }),
+    },
+    {
       id: `admin-api POST ${root}/observations`,
       call: (c) => c.custd.appMessages.observe({ source: "whatsapp", sourceGeneration: 2, observations: [] }),
     },
@@ -111,6 +118,7 @@ export const appMessageRows: RowArea = {
     `admin-api GET ${root}/coverage`,
     `admin-api GET ${root}/people`,
     `admin-api GET ${root}/chats`,
+    `admin-api POST ${root}/people/address-book`,
     `admin-api POST ${root}/observations`,
     `admin-api POST ${root}/contacts`,
     `admin-api POST ${root}/aliases`,

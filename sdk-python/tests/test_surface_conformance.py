@@ -596,6 +596,12 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/app/messages/observations",
         lambda c: c.app_messages.observe({"source": "whatsapp", "sourceGeneration": 2, "observations": []}),
     ),
+    "admin-api POST /api/v1/app/messages/people/address-book": RouteCase(
+        "/api/v1/app/messages/people/address-book",
+        lambda c: c.app_messages.import_address_book(
+            {"cards": [{"displayName": "Ann", "phones": ["+27821234567"], "emails": ["ann@example.com"]}]}
+        ),
+    ),
     "admin-api POST /api/v1/app/messages/contacts": RouteCase(
         "/api/v1/app/messages/contacts",
         lambda c: c.app_messages.record_contacts({"source": "whatsapp", "contacts": [], "chatNames": []}),
