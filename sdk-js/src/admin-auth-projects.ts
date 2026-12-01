@@ -99,9 +99,19 @@ export type AuthProjectCreation = {
   runtimeReady: boolean;
 };
 
-/** One page of GET /api/v1/admin/auth-projects. */
+/** A project with no environment. Give it one with `createEnvironment` or remove it with `deleteProject`. */
+export type AuthEmptyProject = {
+  projectId: string;
+  slug: string;
+  name: string;
+  /** Persisted company of this project; null means explicitly unbound, never inferred. */
+  companyUuid: string | null;
+};
+
+/** One page of GET /api/v1/admin/auth-projects: an entry per environment, and each project with none. */
 export type AuthProjectListResponse = {
   projects: AuthProjectSummary[];
+  emptyProjects: AuthEmptyProject[];
   /** Cursor for the next page; absent on the last page. */
   nextAfter?: string;
 };

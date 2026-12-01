@@ -13,10 +13,23 @@ use crate::transport::{Method, percent_encode};
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthProjectListResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub empty_projects: Vec<AuthEmptyProject>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_after: Option<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub projects: Vec<AuthProjectSummary>,
+}
+
+/// A project with no environment: give it one or delete the project.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthEmptyProject {
+    #[serde(default)]
+    pub company_uuid: Option<String>,
+    pub name: String,
+    pub project_id: String,
+    pub slug: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -108,7 +108,16 @@ final class AuthProjectClientTest extends TestCase
     public function testListsProjectsWithThePagingCursor(): void
     {
         $calls = [];
-        $client = $this->clientWithResponse(["projects" => [$this->summary()], "nextAfter" => "cursor-2"], $calls);
+        $client = $this->clientWithResponse([
+            "projects" => [$this->summary()],
+            "emptyProjects" => [[
+                "projectId" => "01957abc-0000-7000-8000-0000000000e1",
+                "slug" => "retired-eu",
+                "name" => "Retired",
+                "companyUuid" => self::COMPANY_UUID,
+            ]],
+            "nextAfter" => "cursor-2",
+        ], $calls);
 
         $page = $client->adminAuthProjects()->listProjects(
             "cursor-1",
@@ -122,6 +131,8 @@ final class AuthProjectClientTest extends TestCase
         self::assertInstanceOf(ListResponse::class, $page);
         self::assertSame("hosting-eu", $page->projects[0]->slug);
         self::assertSame(self::COMPANY_UUID, $page->projects[0]->companyUuid);
+        self::assertSame("retired-eu", $page->emptyProjects[0]->slug);
+        self::assertSame(self::COMPANY_UUID, $page->emptyProjects[0]->companyUuid);
         self::assertSame("cursor-2", $page->nextAfter);
     }
 
@@ -383,7 +394,7 @@ final class AuthProjectClientTest extends TestCase
     public function testOmitsTheOwningUserHeaderForAHumanAdministrator(): void
     {
         $calls = [];
-        $client = $this->clientWithResponse(["projects" => []], $calls);
+        $client = $this->clientWithResponse(["projects" => [], "emptyProjects" => []], $calls);
 
         $client->adminAuthProjects()->listProjects();
 

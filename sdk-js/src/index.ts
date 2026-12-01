@@ -284,6 +284,7 @@ export {
   type AuthProjectInvitationListResponse,
   type AuthProjectInvitationRedeliveryRequest,
   type AuthProjectInvitationRevocationRequest,
+  type AuthEmptyProject,
   type AuthProjectListResponse,
   type AuthProjectOperation,
   type AuthProjectPreview,

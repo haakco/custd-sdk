@@ -385,10 +385,10 @@ pub use auth_project_releases::{
 };
 pub use auth_projects::{
     AppItemEnvironmentLink, AppItemEnvironmentLinkKind, AppItemEnvironmentLinkList,
-    AppItemEnvironmentLinkRole, AuthEnvironmentClientCleanup, AuthEnvironmentHostingRemoval,
-    AuthEnvironmentHostingWithdrawal, AuthEnvironmentReleasedResources,
-    AuthEnvironmentRetainedResources, AuthProjectAudienceBinding, AuthProjectBrandMode,
-    AuthProjectBrandPalette, AuthProjectCapability, AuthProjectChange,
+    AppItemEnvironmentLinkRole, AuthEmptyProject, AuthEnvironmentClientCleanup,
+    AuthEnvironmentHostingRemoval, AuthEnvironmentHostingWithdrawal,
+    AuthEnvironmentReleasedResources, AuthEnvironmentRetainedResources, AuthProjectAudienceBinding,
+    AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectCapability, AuthProjectChange,
     AuthProjectClientRegistration, AuthProjectClientRegistrationAction,
     AuthProjectClientRegistrationStatus, AuthProjectClientSyncReport, AuthProjectClientSyncRequest,
     AuthProjectClientSyncStatus, AuthProjectCompanyBinding, AuthProjectCreateRequest,

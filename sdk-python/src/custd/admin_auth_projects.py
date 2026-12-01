@@ -124,10 +124,20 @@ class AuthProjectCreation(TypedDict):
     runtimeReady: bool
 
 
+class AuthEmptyProject(TypedDict):
+    """A project with no environment; give it one or delete the project."""
+
+    projectId: str
+    slug: str
+    name: str
+    companyUuid: str | None
+
+
 class AuthProjectListResponse(TypedDict):
-    """One page of GET /api/v1/admin/auth-projects."""
+    """One page of GET /api/v1/admin/auth-projects: an entry per environment, and each project with none."""
 
     projects: list[AuthProjectSummary]
+    emptyProjects: list[AuthEmptyProject]
     # Cursor for the next page; absent on the last page.
     nextAfter: NotRequired[str]
 
