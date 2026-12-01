@@ -136,8 +136,9 @@ pub use app_meetings::{
 pub use app_message_merge::{
     APP_MESSAGE_ALIAS_INVALID, APP_MESSAGE_ALIAS_LINKED, APP_MESSAGE_MAX_ALIAS_BATCH_ITEMS,
     AppMessageAlias, AppMessageAliasBatch, AppMessageAliasBatchResponse, AppMessageAliasResult,
-    AppMessageAttachmentCoverage, AppMessageAttachmentExtraction, AppMessageChatCoverage,
-    AppMessageChatName, AppMessageChatSources, AppMessageConflictCoverage, AppMessageContact,
+    AppMessageAttachmentCoverage, AppMessageAttachmentExtraction, AppMessageChat,
+    AppMessageChatCoverage, AppMessageChatKind, AppMessageChatName, AppMessageChatSources,
+    AppMessageChatsRequest, AppMessageChatsResponse, AppMessageConflictCoverage, AppMessageContact,
     AppMessageContactBatch, AppMessageContactBatchResponse, AppMessageCoverageReport,
     AppMessageCoverageSummary, AppMessageObservation, AppMessageObservationBatch,
     AppMessageObservationBatchResponse, AppMessageObservationResult, AppMessagePeopleRequest,

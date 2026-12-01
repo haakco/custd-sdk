@@ -25,7 +25,7 @@ describe("archive attachment downloads", () => {
   });
 });
 
-describe("archive people lookup", () => {
+describe("archive people and chats lookups", () => {
   it("refuses an out-of-range limit before sending", async () => {
     let sent = 0;
     const client = new CustdClient({
@@ -37,6 +37,7 @@ describe("archive people lookup", () => {
       },
     });
     await expect(client.appMessages.people({ limit: 51 })).rejects.toThrow("1 to 50");
+    await expect(client.appMessages.chats({ limit: 0 })).rejects.toThrow("1 to 50");
     expect(sent).toBe(0);
   });
 });

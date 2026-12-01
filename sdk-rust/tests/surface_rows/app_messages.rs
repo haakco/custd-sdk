@@ -1,14 +1,15 @@
 use custd_sdk::{
     AppMessageAlias, AppMessageAliasBatch, AppMessageAliasBatchResponse, AppMessageBatchRequest,
-    AppMessageBatchResponse, AppMessageConnectorAction, AppMessageConnectorConnection,
-    AppMessageConnectorControl, AppMessageConnectorEnrollment, AppMessageConnectorReport,
-    AppMessageConnectorStatus, AppMessageContactBatch, AppMessageContactBatchResponse,
-    AppMessageContextRequest, AppMessageContextResponse, AppMessageCoverageReport,
-    AppMessageDeleteSourceResponse, AppMessageMediaMetadata, AppMessageMediaRef,
-    AppMessageMediaUpload, AppMessageMutationBatch, AppMessageMutationBatchResponse,
-    AppMessageObservationBatch, AppMessageObservationBatchResponse, AppMessagePeopleRequest,
-    AppMessagePeopleResponse, AppMessageReadResponse, AppMessageSearchRequest,
-    AppMessageSearchResponse, AppMessageSession, AppMessageSource,
+    AppMessageBatchResponse, AppMessageChatsRequest, AppMessageChatsResponse,
+    AppMessageConnectorAction, AppMessageConnectorConnection, AppMessageConnectorControl,
+    AppMessageConnectorEnrollment, AppMessageConnectorReport, AppMessageConnectorStatus,
+    AppMessageContactBatch, AppMessageContactBatchResponse, AppMessageContextRequest,
+    AppMessageContextResponse, AppMessageCoverageReport, AppMessageDeleteSourceResponse,
+    AppMessageMediaMetadata, AppMessageMediaRef, AppMessageMediaUpload, AppMessageMutationBatch,
+    AppMessageMutationBatchResponse, AppMessageObservationBatch,
+    AppMessageObservationBatchResponse, AppMessagePeopleRequest, AppMessagePeopleResponse,
+    AppMessageReadResponse, AppMessageSearchRequest, AppMessageSearchResponse, AppMessageSession,
+    AppMessageSource,
 };
 
 use super::round_trip;
@@ -182,6 +183,17 @@ pub fn rows() -> Vec<Row> {
                 }))
             },
             round_trip::<AppMessagePeopleResponse>,
+        ),
+        row(
+            "admin-api GET /api/v1/app/messages/chats",
+            "/api/v1/app/messages/chats?query=fam&limit=10",
+            |c| {
+                drop(c.custd.app_message_chats(&AppMessageChatsRequest {
+                    query: Some("fam".into()),
+                    limit: Some(10),
+                }))
+            },
+            round_trip::<AppMessageChatsResponse>,
         ),
         row(
             "admin-api POST /api/v1/app/messages/observations",

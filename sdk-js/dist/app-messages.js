@@ -123,6 +123,23 @@ export class AppMessageClient {
         requireObjectList(data, "people", context);
         return data;
     }
+    /** List the owner's conversations for the conversation search filter. */
+    async chats(request = {}, options) {
+        if (request.limit !== undefined && (!Number.isInteger(request.limit) || request.limit < 1 || request.limit > 50)) {
+            throw new Error("custd: archive chats limit must be 1 to 50");
+        }
+        const params = new URLSearchParams();
+        if (request.query)
+            params.set("query", request.query);
+        if (request.limit !== undefined)
+            params.set("limit", String(request.limit));
+        const path = `${root}/chats`;
+        const search = params.toString();
+        const response = await this.request("GET", search ? `${path}?${search}` : path, undefined, options);
+        const data = requireRecord(emptyAppNullLists("GET", `/api/v1${path}`, response), context);
+        requireObjectList(data, "chats", context);
+        return data;
+    }
     /** Record keyed sightings of messages from one source into the merge model. */
     async observe(request, options) {
         const path = `${root}/observations`;

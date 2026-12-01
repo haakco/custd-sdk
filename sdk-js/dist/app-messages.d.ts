@@ -86,9 +86,7 @@ export type AppMessageAttachmentFilter = "any" | "image" | "pdf" | "photo" | "sc
 export interface AppMessageSearchRequest {
     /** Up to 512 characters: words, a quoted phrase or a whole number. Blank browses. */
     query?: string;
-    sender?: string;
     source?: AppMessageSource;
-    threadId?: string;
     from?: string;
     to?: string;
     limit?: number;
@@ -96,6 +94,8 @@ export interface AppMessageSearchRequest {
     attachment?: AppMessageAttachmentFilter;
     /** Only messages this person wrote, under any of their linked addresses. */
     personUuid?: string;
+    /** Only messages in this merged conversation, from the chats lookup. */
+    conversationUuid?: string;
 }
 export type AppMessageThumbnailStatus = "pending" | "ready" | "failed" | "not_applicable";
 /** Thumbnail state of one attachment. When ready, fetch it with downloadThumbnail; the size reserves layout. */
@@ -208,6 +208,22 @@ export interface AppMessagePerson {
 export interface AppMessagePeopleResponse {
     /** Names starting with the query first, then by name. */
     people: AppMessagePerson[];
+}
+/** Lists the owner's conversations for the conversation filter. A blank query lists all. */
+export interface AppMessageChatsRequest {
+    query?: string;
+    /** 1-50, default 20. */
+    limit?: number;
+}
+export type AppMessageChatKind = "direct" | "group";
+export interface AppMessageChat {
+    conversationUuid: string;
+    displayName: string;
+    kind: AppMessageChatKind;
+}
+export interface AppMessageChatsResponse {
+    /** Names starting with the query first, then the most recently active. */
+    chats: AppMessageChat[];
 }
 export interface AppMessageObservationInput {
     observationSource: "native" | "wacli" | "export" | "apple_reader";
@@ -381,6 +397,8 @@ export declare class AppMessageClient {
     coverage(options?: RequestOptions): Promise<AppMessageCoverageReport>;
     /** List the owner's people for the person search filter. */
     people(request?: AppMessagePeopleRequest, options?: RequestOptions): Promise<AppMessagePeopleResponse>;
+    /** List the owner's conversations for the conversation search filter. */
+    chats(request?: AppMessageChatsRequest, options?: RequestOptions): Promise<AppMessageChatsResponse>;
     /** Record keyed sightings of messages from one source into the merge model. */
     observe(request: AppMessageObservationBatch, options?: RequestOptions): Promise<AppMessageObservationBatchResponse>;
     /** Record correspondent and group chat names seen on one source. */

@@ -248,15 +248,14 @@ pub struct AppMessageSearchRequest {
     /// Up to 512 characters: words, a quoted phrase or a whole number. Blank browses.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub query: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub sender: Option<String>,
     /// Only messages this person wrote, under any of their linked addresses.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub person_uuid: Option<String>,
+    /// Only messages in this merged conversation, from the chats lookup.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub conversation_uuid: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<AppMessageSource>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub thread_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

@@ -589,6 +589,9 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/app/messages/people": RouteCase(
         "/api/v1/app/messages/people", lambda c: c.app_messages.people({"query": "ann", "limit": 10})
     ),
+    "admin-api GET /api/v1/app/messages/chats": RouteCase(
+        "/api/v1/app/messages/chats", lambda c: c.app_messages.chats({"query": "fam", "limit": 10})
+    ),
     "admin-api POST /api/v1/app/messages/observations": RouteCase(
         "/api/v1/app/messages/observations",
         lambda c: c.app_messages.observe({"source": "whatsapp", "sourceGeneration": 2, "observations": []}),
@@ -2759,6 +2762,7 @@ ROUTES: dict[str, RouteCase] = {
 NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/app/messages/coverage": ("chats",),
     "admin-api GET /api/v1/app/messages/people": ("people",),
+    "admin-api GET /api/v1/app/messages/chats": ("chats",),
     "admin-api POST /api/v1/app/messages/observations": ("results",),
     "admin-api GET /api/v1/admin/audit/events": ("events",),
     "admin-api GET /api/v1/admin/reporting-packs/audit-events": ("events",),

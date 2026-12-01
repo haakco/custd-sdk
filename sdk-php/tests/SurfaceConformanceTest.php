@@ -351,6 +351,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}/thumbnail', 'GET', ['messageUuid' => self::A, 'mediaUuid' => self::B], fn (CustdClient $c) => $c->appMessages()->downloadThumbnail(new App\AppMessageMediaRef(self::A, self::B))],
             ['admin-api GET /api/v1/app/messages/coverage', 'GET', [], fn (CustdClient $c) => $c->appMessages()->coverage()],
             ['admin-api GET /api/v1/app/messages/people', 'GET', [], fn (CustdClient $c) => $c->appMessages()->people(new App\AppMessagePeopleRequest('ann', 10))],
+            ['admin-api GET /api/v1/app/messages/chats', 'GET', [], fn (CustdClient $c) => $c->appMessages()->chats(new App\AppMessageChatsRequest('fam', 10))],
             ['admin-api POST /api/v1/app/messages/observations', 'POST', [], fn (CustdClient $c) => $c->appMessages()->observe(new App\AppMessageObservationBatch(App\AppMessageSource::WhatsApp, [], 2))],
             ['admin-api POST /api/v1/app/messages/contacts', 'POST', [], fn (CustdClient $c) => $c->appMessages()->recordContacts(new App\AppMessageContactBatch(App\AppMessageSource::WhatsApp, sourceGeneration: 2))],
             ['admin-api POST /api/v1/app/messages/aliases', 'POST', [], fn (CustdClient $c) => $c->appMessages()->linkAliases(new App\AppMessageAliasBatch(App\AppMessageSource::WhatsApp, [new App\AppMessageAlias('27820000000@s.whatsapp.net', '1234@lid')], 2))],

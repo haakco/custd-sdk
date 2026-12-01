@@ -56,6 +56,11 @@ export const appMessageRows: RowArea = {
       call: (c) => c.custd.appMessages.people({ query: "ann", limit: 10 }),
     },
     {
+      id: `admin-api GET ${root}/chats`,
+      query: { query: "fam", limit: "10" },
+      call: (c) => c.custd.appMessages.chats({ query: "fam", limit: 10 }),
+    },
+    {
       id: `admin-api POST ${root}/observations`,
       call: (c) => c.custd.appMessages.observe({ source: "whatsapp", sourceGeneration: 2, observations: [] }),
     },
@@ -105,6 +110,7 @@ export const appMessageRows: RowArea = {
     `admin-api PUT ${root}/{messageUuid}/media`,
     `admin-api GET ${root}/coverage`,
     `admin-api GET ${root}/people`,
+    `admin-api GET ${root}/chats`,
     `admin-api POST ${root}/observations`,
     `admin-api POST ${root}/contacts`,
     `admin-api POST ${root}/aliases`,

@@ -11,7 +11,7 @@ from .client import AdminTransport, CustdClient, TransportResult, _decode_dto, p
 ROOT = "/api/v1/app/messages"
 MAX_MEDIA_BYTES = 10 * 1024 * 1024
 MAX_CONTEXT_LIMIT = 100
-MAX_PEOPLE_LIMIT = 50
+MAX_LOOKUP_LIMIT = 50
 
 AppMessageSource = Literal["sms", "imessage", "whatsapp"]
 
@@ -115,14 +115,14 @@ AppMessageAttachmentFilter = Literal["any", "image", "pdf", "photo", "screenshot
 """Keeps messages with at least one current attachment of this kind."""
 
 # query holds up to 512 characters: words, a quoted phrase or a whole number. Blank browses.
+# personUuid keeps one person's messages; conversationUuid keeps one merged conversation's messages.
 AppMessageSearchRequest = TypedDict(
     "AppMessageSearchRequest",
     {
         "query": str,
-        "sender": str,
         "personUuid": str,
+        "conversationUuid": str,
         "source": AppMessageSource,
-        "threadId": str,
         "from": str,
         "to": str,
         "limit": int,
@@ -353,6 +353,28 @@ class AppMessagePeopleResponse(TypedDict):
     people: list[AppMessagePerson]
 
 
+class AppMessageChatsRequest(TypedDict, total=False):
+    """A query keeps conversations whose name contains it, ignoring case; limit is 1-50 (default 20)."""
+
+    query: str
+    limit: int
+
+
+AppMessageChatKind = Literal["direct", "group"]
+
+
+class AppMessageChat(TypedDict):
+    conversationUuid: str
+    displayName: str
+    kind: AppMessageChatKind
+
+
+class AppMessageChatsResponse(TypedDict):
+    """Names starting with the query first, then the most recently active."""
+
+    chats: list[AppMessageChat]
+
+
 class AppMessageObservationInput(TypedDict):
     observationSource: Literal["native", "wacli", "export", "apple_reader"]
     recordKey: str
@@ -502,12 +524,14 @@ class AppMessageClient:
     def people(self, request: AppMessagePeopleRequest | None = None) -> AppMessagePeopleResponse:
         """List the owner's people for the search person filter."""
         request = request or {}
-        limit = request.get("limit")
-        if limit is not None and not 1 <= limit <= MAX_PEOPLE_LIMIT:
-            raise ValueError(f"custd: archive people limit must be 1 to {MAX_PEOPLE_LIMIT}")
-        query = {name: str(value) for name in ("query", "limit") if (value := request.get(name))}
-        path = "/people" + ("?" + urlencode(query) if query else "")
+        path = _lookup_path("people", request.get("query"), request.get("limit"))
         return self._request(AppMessagePeopleResponse, "GET", path)
+
+    def chats(self, request: AppMessageChatsRequest | None = None) -> AppMessageChatsResponse:
+        """List the owner's conversations for the search conversation filter."""
+        request = request or {}
+        path = _lookup_path("chats", request.get("query"), request.get("limit"))
+        return self._request(AppMessageChatsResponse, "GET", path)
 
     def observe(self, batch: AppMessageObservationBatch) -> AppMessageObservationBatchResponse:
         """Record keyed sightings of messages from one source."""
@@ -593,3 +617,11 @@ def _allowed_names(allowed: dict[str, str]) -> str:
 
 def _media_path(ref: AppMessageMediaRef) -> str:
     return f"/{quote_path(ref['messageUuid'])}/media/{quote_path(ref['mediaUuid'])}"
+
+
+def _lookup_path(lookup: str, query: str | None, limit: int | None) -> str:
+    """Builds a name lookup path; an omitted limit takes the server default."""
+    if limit is not None and not 1 <= limit <= MAX_LOOKUP_LIMIT:
+        raise ValueError(f"custd: archive {lookup} limit must be 1 to {MAX_LOOKUP_LIMIT}")
+    params = {name: str(value) for name, value in (("query", query), ("limit", limit)) if value}
+    return f"/{lookup}" + ("?" + urlencode(params) if params else "")

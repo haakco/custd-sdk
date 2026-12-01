@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Tests;
 
+use HaakCo\Custd\App\AppMessageChatsRequest;
 use HaakCo\Custd\App\AppMessageClient;
 use HaakCo\Custd\App\AppMessageMediaRef;
 use HaakCo\Custd\App\AppMessagePeopleRequest;
@@ -34,7 +35,13 @@ final class AppMessageClientTest extends TestCase
         new AppMessagePeopleRequest('ann', 51);
     }
 
-    public function test_search_sends_person_and_decodes_author_and_conversation(): void
+    public function test_chats_limit_is_refused_before_sending(): void
+    {
+        $this->expectExceptionMessage('custd: archive chats limit must be 1 to 50');
+        new AppMessageChatsRequest('fam', 0);
+    }
+
+    public function test_search_sends_person_and_conversation_and_decodes_author_and_conversation(): void
     {
         $sent = [];
         $body = '{"messages":[{"messageUuid":"m","source":"whatsapp","externalId":"e","threadId":"t","sender":"s",'
@@ -48,9 +55,9 @@ final class AppMessageClientTest extends TestCase
         };
         $client = new AppMessageClient('https://custd.example', static fn (): string => 'token', $transport);
 
-        $message = $client->search(new AppMessageSearchRequest(personUuid: 'p'))->messages[0];
+        $message = $client->search(new AppMessageSearchRequest(personUuid: 'p', conversationUuid: 'c'))->messages[0];
 
-        self::assertSame(['personUuid' => 'p'], $sent[0]);
+        self::assertSame(['personUuid' => 'p', 'conversationUuid' => 'c'], $sent[0]);
         self::assertSame('Ann', $message->author?->displayName);
         self::assertSame('Family', $message->conversation?->displayName);
     }

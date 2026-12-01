@@ -111,9 +111,7 @@ export type AppMessageAttachmentFilter = "any" | "image" | "pdf" | "photo" | "sc
 export interface AppMessageSearchRequest {
   /** Up to 512 characters: words, a quoted phrase or a whole number. Blank browses. */
   query?: string;
-  sender?: string;
   source?: AppMessageSource;
-  threadId?: string;
   from?: string;
   to?: string;
   limit?: number;
@@ -121,6 +119,8 @@ export interface AppMessageSearchRequest {
   attachment?: AppMessageAttachmentFilter;
   /** Only messages this person wrote, under any of their linked addresses. */
   personUuid?: string;
+  /** Only messages in this merged conversation, from the chats lookup. */
+  conversationUuid?: string;
 }
 
 export type AppMessageThumbnailStatus = "pending" | "ready" | "failed" | "not_applicable";
@@ -251,6 +251,26 @@ export interface AppMessagePerson {
 export interface AppMessagePeopleResponse {
   /** Names starting with the query first, then by name. */
   people: AppMessagePerson[];
+}
+
+/** Lists the owner's conversations for the conversation filter. A blank query lists all. */
+export interface AppMessageChatsRequest {
+  query?: string;
+  /** 1-50, default 20. */
+  limit?: number;
+}
+
+export type AppMessageChatKind = "direct" | "group";
+
+export interface AppMessageChat {
+  conversationUuid: string;
+  displayName: string;
+  kind: AppMessageChatKind;
+}
+
+export interface AppMessageChatsResponse {
+  /** Names starting with the query first, then the most recently active. */
+  chats: AppMessageChat[];
 }
 
 export interface AppMessageObservationInput {
@@ -566,6 +586,22 @@ export class AppMessageClient {
     const data = requireRecord(emptyAppNullLists("GET", `/api/v1${path}`, response), context);
     requireObjectList(data, "people", context);
     return data as unknown as AppMessagePeopleResponse;
+  }
+
+  /** List the owner's conversations for the conversation search filter. */
+  async chats(request: AppMessageChatsRequest = {}, options?: RequestOptions): Promise<AppMessageChatsResponse> {
+    if (request.limit !== undefined && (!Number.isInteger(request.limit) || request.limit < 1 || request.limit > 50)) {
+      throw new Error("custd: archive chats limit must be 1 to 50");
+    }
+    const params = new URLSearchParams();
+    if (request.query) params.set("query", request.query);
+    if (request.limit !== undefined) params.set("limit", String(request.limit));
+    const path = `${root}/chats`;
+    const search = params.toString();
+    const response = await this.request("GET", search ? `${path}?${search}` : path, undefined, options);
+    const data = requireRecord(emptyAppNullLists("GET", `/api/v1${path}`, response), context);
+    requireObjectList(data, "chats", context);
+    return data as unknown as AppMessageChatsResponse;
   }
 
   /** Record keyed sightings of messages from one source into the merge model. */

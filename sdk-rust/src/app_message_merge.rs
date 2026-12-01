@@ -1,4 +1,4 @@
-//! The archive's merge model: coverage, the person lookup, and the keyed observations, names and
+//! The archive's merge model: coverage, the person and conversation lookups, and the keyed observations, names and
 //! aliases that importers and the WhatsApp connector record. The connector calls these with its
 //! scoped bearer and passes its bound `source_generation` on every write.
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ use crate::measurement::null_as_empty;
 use crate::transport::Method;
 use crate::{Error, Result};
 
-const MAX_PEOPLE_LIMIT: i64 = 50;
+const MAX_LOOKUP_LIMIT: i64 = 50;
 
 /// What the archive holds, what is missing and what is still recovering. `status` and
 /// `reasons` are the headline; the rest drills down, with `chats` the per-chat detail.
@@ -139,6 +139,38 @@ pub struct AppMessagePeopleResponse {
     /// Names starting with the query first, then by name.
     #[serde(deserialize_with = "null_as_empty")]
     pub people: Vec<AppMessagePerson>,
+}
+
+/// Lists the owner's conversations for the conversation filter. A query keeps conversations whose
+/// name contains it, ignoring case; `limit` is 1 to 50 (default 20).
+#[derive(Debug, Clone, Default)]
+pub struct AppMessageChatsRequest {
+    pub query: Option<String>,
+    pub limit: Option<i64>,
+}
+
+/// Whether a conversation is with one person or a group.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum AppMessageChatKind {
+    Direct,
+    Group,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageChat {
+    pub conversation_uuid: String,
+    pub display_name: String,
+    pub kind: AppMessageChatKind,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppMessageChatsResponse {
+    /// Names starting with the query first, then the most recently active.
+    #[serde(deserialize_with = "null_as_empty")]
+    pub chats: Vec<AppMessageChat>,
 }
 
 /// Sightings of messages from one source. A WhatsApp batch names the source generation it was
@@ -287,22 +319,16 @@ impl CustdClient {
         &self,
         request: &AppMessagePeopleRequest,
     ) -> Result<AppMessagePeopleResponse> {
-        if request
-            .limit
-            .is_some_and(|limit| !(1..=MAX_PEOPLE_LIMIT).contains(&limit))
-        {
-            return Err(Error::InvalidInput(format!(
-                "archive people limit must be 1 to {MAX_PEOPLE_LIMIT}"
-            )));
-        }
-        let path = api_path(
-            format!("{ROOT}/people"),
-            &[
-                ("query", request.query.clone()),
-                ("limit", request.limit.map(|limit| limit.to_string())),
-            ],
-            None,
-        );
+        let path = lookup_path("people", request.query.clone(), request.limit)?;
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// List the owner's conversations for the search conversation filter.
+    pub fn app_message_chats(
+        &self,
+        request: &AppMessageChatsRequest,
+    ) -> Result<AppMessageChatsResponse> {
+        let path = lookup_path("chats", request.query.clone(), request.limit)?;
         self.call(Method::Get, &path, NO_BODY)
     }
 
@@ -329,4 +355,21 @@ impl CustdClient {
     ) -> Result<AppMessageAliasBatchResponse> {
         self.call(Method::Post, &format!("{ROOT}/aliases"), Some(request))
     }
+}
+
+/// Builds a name lookup path; an omitted limit takes the server default.
+fn lookup_path(lookup: &str, query: Option<String>, limit: Option<i64>) -> Result<String> {
+    if limit.is_some_and(|limit| !(1..=MAX_LOOKUP_LIMIT).contains(&limit)) {
+        return Err(Error::InvalidInput(format!(
+            "archive {lookup} limit must be 1 to {MAX_LOOKUP_LIMIT}"
+        )));
+    }
+    Ok(api_path(
+        format!("{ROOT}/{lookup}"),
+        &[
+            ("query", query),
+            ("limit", limit.map(|limit| limit.to_string())),
+        ],
+        None,
+    ))
 }

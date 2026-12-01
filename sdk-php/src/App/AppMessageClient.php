@@ -101,6 +101,14 @@ final class AppMessageClient
         );
     }
 
+    /** List the archive owner's conversations for the conversation search filter. */
+    public function chats(AppMessageChatsRequest $request = new AppMessageChatsRequest()): AppMessageChatsResponse
+    {
+        return AppMessageChatsResponse::fromPayload(
+            $this->http->object('GET', self::ROOT . '/chats', $request->query(), null, ($this->token)(), []),
+        );
+    }
+
     /** Record keyed sightings of messages from one source, as the owner or with the connector bearer. */
     public function observe(AppMessageObservationBatch $request): AppMessageObservationBatchResponse
     {
