@@ -23,7 +23,8 @@ export type AppHostingSecretEnv = { name: string };
 export type AppHostingSecretValue = { value: string };
 
 /**
- * The app server, built from the selected repository. runCommand starts the server, run in
+ * The app server, built from the selected repository. buildCommand builds the server in
+ * sourceRoot; a compiled runtime's build must write the executable runCommand names. runCommand starts the server, run in
  * sourceRoot, the repository directory the build runs in (omitted for its root). systemPackages are
  * up to 16 unique operating system package names the build installs. secrets name values written
  * with setSecret; the server starts once every one has a value. DATABASE_URL, the S3_* names and
@@ -32,6 +33,7 @@ export type AppHostingSecretValue = { value: string };
 export type AppHostingServer = {
   repositorySelectionUuid: string;
   sourceRoot?: string;
+  buildCommand?: string[];
   runCommand: string[];
   runtime: "dotnet" | "go" | "laravel" | "node" | "python" | "ruby" | "rust";
   runtimeVersion?: string;

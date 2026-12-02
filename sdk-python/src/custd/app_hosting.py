@@ -38,6 +38,9 @@ class AppHostingSecretEnv(TypedDict):
 class AppHostingServer(TypedDict):
     """The app server. runCommand starts it, run in sourceRoot (omitted for the repository root).
 
+    buildCommand builds the server in sourceRoot; a compiled runtime's build must write the
+    executable runCommand names.
+
     systemPackages are up to 16 unique operating system package names the build installs. secrets
     name values written with set_secret; the server starts once every one has a value.
     """
@@ -49,6 +52,7 @@ class AppHostingServer(TypedDict):
     resources: AppHostingServerResources
     port: int
     sourceRoot: NotRequired[str]
+    buildCommand: NotRequired[list[str]]
     runtimeVersion: NotRequired[str]
     systemPackages: NotRequired[list[str]]
     env: NotRequired[list[AppHostingEnvVar]]

@@ -507,6 +507,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/declaration": [
         "declaration.database.extensions",
         "declaration.database.migrationCommand",
+        "declaration.server.buildCommand",
         "declaration.server.env",
         "declaration.server.runCommand",
         "declaration.server.secrets",
@@ -1650,6 +1651,7 @@ export const API_RESPONSE_LISTS = {
     "PUT /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/declaration": [
         "declaration.database.extensions",
         "declaration.database.migrationCommand",
+        "declaration.server.buildCommand",
         "declaration.server.env",
         "declaration.server.runCommand",
         "declaration.server.secrets",

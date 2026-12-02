@@ -28,17 +28,24 @@ pub struct AppHostingDeclaration {
 }
 
 /// The app server. `repository_selection_uuid` comes from `select_app_hosting_repository`.
-/// `run_command` starts the server, run in `source_root`, the repository directory the build runs
-/// in (`None` for its root). `system_packages` are up to 16 unique operating system package names
-/// the build installs. `secrets` name values written with `set_app_hosting_secret`; the server
-/// starts once every one has a value. DATABASE_URL, the S3_* names and CUSTD_* names are reserved
-/// and may not appear in `env` or `secrets`.
+/// `build_command` builds the server in `source_root`; a compiled runtime's build must write the
+/// executable `run_command` names. `run_command` starts the server, run in `source_root`, the
+/// repository directory the build runs in (`None` for its root). `system_packages` are up to 16
+/// unique operating system package names the build installs. `secrets` name values written with
+/// `set_app_hosting_secret`; the server starts once every one has a value. DATABASE_URL, the S3_*
+/// names and CUSTD_* names are reserved and may not appear in `env` or `secrets`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingServer {
     pub repository_selection_uuid: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_root: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub build_command: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub run_command: Vec<String>,
     /// One of dotnet, go, laravel, node, python, ruby or rust.
