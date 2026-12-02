@@ -20,6 +20,12 @@ export const appHostingRows: RowArea = {
           },
         }),
     },
+    {
+      id: "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.appHosting.list("acme"),
+    },
+    { id: `app-delivery GET ${root}/github`, params, call: (c) => c.custd.appHosting.gitHub(env) },
     { id: `app-delivery GET ${root}/declaration`, params, call: (c) => c.custd.appHosting.declaration(env) },
     { id: `app-delivery GET ${root}/github/repository`, params, call: (c) => c.custd.appHosting.repository(env) },
     { id: `app-delivery POST ${root}/deploys`, params, call: (c) => c.custd.appHosting.deploy(env) },

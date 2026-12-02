@@ -136,11 +136,46 @@ export type AppHostingSelectedRepository = {
     repository?: AppHostingGitHubRepositorySelection;
     connected: boolean;
 };
+/** One project environment's app at a glance. */
+export type AppHostingEnvironmentSummary = {
+    observedAt?: string;
+    projectEnvironmentUuid: string;
+    state: AppHostingState;
+    reasonCode?: string;
+    declaredRevision: number;
+    appliedRevision: number;
+    deployPending: boolean;
+    removalRequested: boolean;
+    running: boolean;
+};
+/** The company's server-side apps, ordered by project environment UUID. */
+export type AppHostingEnvironmentList = {
+    environments: AppHostingEnvironmentSummary[];
+};
+export type AppHostingGitHubShownRepository = {
+    fullName: string;
+    id: number;
+};
+export type AppHostingGitHubInstallation = {
+    status: "active" | "suspended" | "removed";
+    accountLogin: string;
+    repositories: AppHostingGitHubShownRepository[];
+    installationId: number;
+};
+/** Whether the Custd GitHub App is configured, and each installation with the repositories its installer was shown. */
+export type AppHostingGitHubConnection = {
+    installations: AppHostingGitHubInstallation[];
+    configured: boolean;
+};
 /** A project environment's server-side app: declaration, deploys, removal, read-back and GitHub. */
 export declare class AppHostingClient {
     private readonly request;
     constructor(request: AppHostingRequester);
     declare(env: AppHostingEnvironment, declaration: AppHostingDeclaration, options?: RequestOptions): Promise<AppHostingDeclarationResponse>;
+    /** The company's server-side apps. */
+    list(companySlug: string, options?: RequestOptions): Promise<AppHostingEnvironmentList>;
+    /** The company's GitHub connection, so a client without a browser callback can select a repository. */
+    gitHub(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingGitHubConnection>;
     /** The latest declared revision. */
     declaration(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingDeclarationResponse>;
     /** Schedules a build of the selected repository's default branch. */

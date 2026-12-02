@@ -1,8 +1,9 @@
 use custd_sdk::{
     AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingEnvironment,
-    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
-    AppHostingGitHubRepositoryRequest, AppHostingGitHubRepositorySelection, AppHostingLogs,
-    AppHostingResourceStatus, AppHostingSelectedRepository, AppHostingStatus,
+    AppHostingEnvironmentList, AppHostingGitHubCallback, AppHostingGitHubCallbackRequest,
+    AppHostingGitHubConnect, AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
+    AppHostingGitHubRepositorySelection, AppHostingLogs, AppHostingResourceStatus,
+    AppHostingSelectedRepository, AppHostingStatus,
 };
 
 use super::round_trip;
@@ -112,6 +113,22 @@ pub fn rows() -> Vec<Row> {
                 let _ = c.custd.app_hosting_repository(&env());
             },
             round_trip::<AppHostingSelectedRepository>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments",
+            "/api/v1/app-hosting/companies/acme/environments",
+            |c| {
+                let _ = c.custd.list_app_hosting_environments("acme");
+            },
+            round_trip::<AppHostingEnvironmentList>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/github",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/github",
+            |c| {
+                let _ = c.custd.app_hosting_github(&env());
+            },
+            round_trip::<AppHostingGitHubConnection>,
         ),
     ]
 }

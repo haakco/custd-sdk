@@ -247,6 +247,60 @@ pub struct AppHostingSelectedRepository {
     pub connected: bool,
 }
 
+/// One company's app hosting environments, each with its one state.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingEnvironmentList {
+    #[serde(deserialize_with = "null_as_empty")]
+    pub environments: Vec<AppHostingEnvironmentSummary>,
+}
+
+/// One environment's app state, as `app_hosting_status` reports it in full.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingEnvironmentSummary {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_at: Option<String>,
+    pub project_environment_uuid: String,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason_code: Option<String>,
+    pub declared_revision: i64,
+    pub applied_revision: i64,
+    pub deploy_pending: bool,
+    pub removal_requested: bool,
+    pub running: bool,
+}
+
+/// The company's Custd GitHub App installations and the repositories each showed it.
+/// `configured` is false when Custd has no GitHub App configured.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingGitHubConnection {
+    #[serde(deserialize_with = "null_as_empty")]
+    pub installations: Vec<AppHostingGitHubInstallation>,
+    pub configured: bool,
+}
+
+/// One installation; `status` is active, suspended or removed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingGitHubInstallation {
+    pub status: String,
+    pub account_login: String,
+    #[serde(deserialize_with = "null_as_empty")]
+    pub repositories: Vec<AppHostingGitHubShownRepository>,
+    pub installation_id: i64,
+}
+
+/// One repository GitHub showed the company when it connected.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingGitHubShownRepository {
+    pub full_name: String,
+    pub id: i64,
+}
+
 /// The environment's route, followed by `suffix`.
 fn app_hosting_path(env: &AppHostingEnvironment, suffix: &str) -> Result<String> {
     let company = env.company_slug.trim();
@@ -356,5 +410,31 @@ impl CustdClient {
             &app_hosting_path(env, "/github/repository")?,
             NO_BODY,
         )
+    }
+
+    /// List the company's app hosting environments with one state each.
+    pub fn list_app_hosting_environments(
+        &self,
+        company_slug: &str,
+    ) -> Result<AppHostingEnvironmentList> {
+        let company = company_slug.trim();
+        if company.is_empty() {
+            return Err(Error::InvalidInput(
+                "app hosting needs a company slug".into(),
+            ));
+        }
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments",
+            percent_encode(company)
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Read the company's GitHub App installations and the repositories they show.
+    pub fn app_hosting_github(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingGitHubConnection> {
+        self.call(Method::Get, &app_hosting_path(env, "/github")?, NO_BODY)
     }
 }

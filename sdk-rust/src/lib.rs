@@ -134,10 +134,11 @@ pub use app_alerts::{
 pub use app_hosting::{
     AppHostingBucket, AppHostingBucketStatus, AppHostingDatabase, AppHostingDatabaseStatus,
     AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingEnvVar, AppHostingEnvironment,
-    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
-    AppHostingGitHubRepository, AppHostingGitHubRepositoryRequest,
-    AppHostingGitHubRepositorySelection, AppHostingLogEntry, AppHostingLogs,
-    AppHostingResourceStatus, AppHostingSelectedRepository, AppHostingServer,
+    AppHostingEnvironmentList, AppHostingEnvironmentSummary, AppHostingGitHubCallback,
+    AppHostingGitHubCallbackRequest, AppHostingGitHubConnect, AppHostingGitHubConnection,
+    AppHostingGitHubInstallation, AppHostingGitHubRepository, AppHostingGitHubRepositoryRequest,
+    AppHostingGitHubRepositorySelection, AppHostingGitHubShownRepository, AppHostingLogEntry,
+    AppHostingLogs, AppHostingResourceStatus, AppHostingSelectedRepository, AppHostingServer,
     AppHostingServerResources, AppHostingStatus,
 };
 pub use app_meetings::{

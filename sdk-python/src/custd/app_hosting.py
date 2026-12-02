@@ -170,6 +170,41 @@ class AppHostingSelectedRepository(TypedDict):
     repository: NotRequired[AppHostingGitHubRepositorySelection]
 
 
+class AppHostingEnvironmentSummary(TypedDict):
+    projectEnvironmentUuid: str
+    state: Literal["provisioning", "applying", "ready", "failed", "removing", "removed"]
+    declaredRevision: int
+    appliedRevision: int
+    deployPending: bool
+    removalRequested: bool
+    running: bool
+    observedAt: NotRequired[str]
+    reasonCode: NotRequired[str]
+
+
+class AppHostingEnvironmentList(TypedDict):
+    environments: list[AppHostingEnvironmentSummary]
+
+
+class AppHostingGitHubShownRepository(TypedDict):
+    fullName: str
+    id: int
+
+
+class AppHostingGitHubInstallation(TypedDict):
+    status: Literal["active", "suspended", "removed"]
+    accountLogin: str
+    repositories: list[AppHostingGitHubShownRepository]
+    installationId: int
+
+
+class AppHostingGitHubConnection(TypedDict):
+    """Whether the Custd GitHub App is configured, and each installation's shown repositories."""
+
+    installations: list[AppHostingGitHubInstallation]
+    configured: bool
+
+
 _DTO = TypeVar("_DTO")
 
 
@@ -182,6 +217,14 @@ class AppHostingClient:
 
     def declare(self, env: AppHostingEnvironment, declaration: AppHostingDeclaration) -> AppHostingDeclarationResponse:
         return self._call(AppHostingDeclarationResponse, "PUT", env, "/declaration", dict(declaration))
+
+    def list(self, company_slug: str) -> AppHostingEnvironmentList:
+        """The company's server-side apps."""
+        return self._send(AppHostingEnvironmentList, "GET", _company_path(company_slug))
+
+    def github(self, env: AppHostingEnvironment) -> AppHostingGitHubConnection:
+        """The company's GitHub connection, so a client without a browser callback can select a repository."""
+        return self._call(AppHostingGitHubConnection, "GET", env, "/github")
 
     def declaration(self, env: AppHostingEnvironment) -> AppHostingDeclarationResponse:
         """The latest declared revision."""
@@ -230,10 +273,13 @@ class AppHostingClient:
         suffix: str,
         payload: dict[str, object] | None = None,
     ) -> _DTO:
-        company, environment = env["companySlug"].strip(), env["projectEnvironmentUuid"].strip()
-        if not company or not environment:
+        environment = env["projectEnvironmentUuid"].strip()
+        if not environment:
             raise ValueError("custd: app hosting needs a company slug and a project environment UUID")
-        path = f"/api/v1/app-hosting/companies/{quote_path(company)}/environments/{quote_path(environment)}{suffix}"
+        path = f"{_company_path(env['companySlug'])}/{quote_path(environment)}{suffix}"
+        return self._send(dto, method, path, payload)
+
+    def _send(self, dto: type[_DTO], method: str, path: str, payload: dict[str, object] | None = None) -> _DTO:
         result = self._transport(
             method, self._client.base_url + path, payload, self._client._headers(), self._client.timeout
         )
@@ -242,3 +288,10 @@ class AppHostingClient:
             raise problem_request_error(status, result.get("body"), "app hosting")
         body = result.get("body")
         return _decode_dto(dto, json.loads(body) if isinstance(body, str) else body)
+
+
+def _company_path(company_slug: str) -> str:
+    company = company_slug.strip()
+    if not company:
+        raise ValueError("custd: app hosting needs a company slug")
+    return f"/api/v1/app-hosting/companies/{quote_path(company)}/environments"

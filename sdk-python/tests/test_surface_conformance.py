@@ -225,6 +225,14 @@ ROUTES: dict[str, RouteCase] = {
             },
         ),
     ),
+    "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments",
+        lambda c: c.app_hosting.list("acme"),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/github": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/github",
+        lambda c: c.app_hosting.github(APP_HOSTING_ENV),
+    ),
     f"app-delivery GET {APP_HOSTING_ROUTE}/declaration": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/declaration",
         lambda c: c.app_hosting.declaration(APP_HOSTING_ENV),

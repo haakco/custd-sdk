@@ -21,6 +21,8 @@ final class AppHostingRows
 
         return [
             [sprintf(self::ROOT, 'PUT', '/declaration'), 'PUT', $values, fn (CustdClient $c) => $c->appHosting()->declare($env, $declaration)],
+            ['app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments', 'GET', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->appHosting()->listEnvironments('acme')],
+            [sprintf(self::ROOT, 'GET', '/github'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->gitHubConnection($env)],
             [sprintf(self::ROOT, 'GET', '/declaration'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->getDeclaration($env)],
             [sprintf(self::ROOT, 'GET', '/github/repository'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->repository($env)],
             [sprintf(self::ROOT, 'POST', '/deploys'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->deploy($env)],

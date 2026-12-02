@@ -6,6 +6,14 @@ export class AppHostingClient {
     declare(env, declaration, options) {
         return this.request("PUT", `${appHostingPath(env)}/declaration`, declaration, options);
     }
+    /** The company's server-side apps. */
+    list(companySlug, options) {
+        return this.request("GET", appHostingCompanyPath(companySlug), undefined, options);
+    }
+    /** The company's GitHub connection, so a client without a browser callback can select a repository. */
+    gitHub(env, options) {
+        return this.request("GET", `${appHostingPath(env)}/github`, undefined, options);
+    }
     /** The latest declared revision. */
     declaration(env, options) {
         return this.request("GET", `${appHostingPath(env)}/declaration`, undefined, options);
@@ -43,11 +51,17 @@ export class AppHostingClient {
         return this.request("POST", `${appHostingPath(env)}/github/repository`, input, options);
     }
 }
+function appHostingCompanyPath(companySlug) {
+    const company = companySlug.trim();
+    if (!company)
+        throw new Error("custd: app hosting needs a company slug");
+    return `/app-hosting/companies/${encodeURIComponent(company)}/environments`;
+}
 function appHostingPath(env) {
     const company = env.companySlug.trim();
     const environment = env.projectEnvironmentUuid.trim();
     if (!company || !environment) {
         throw new Error("custd: app hosting needs a company slug and a project environment UUID");
     }
-    return `/app-hosting/companies/${encodeURIComponent(company)}/environments/${encodeURIComponent(environment)}`;
+    return `${appHostingCompanyPath(company)}/${encodeURIComponent(environment)}`;
 }

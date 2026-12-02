@@ -117,6 +117,34 @@ export type AppHostingGitHubRepositorySelection = {
 /** The environment's repository: connected is false, with no repository, until one is selected. */
 export type AppHostingSelectedRepository = { repository?: AppHostingGitHubRepositorySelection; connected: boolean };
 
+/** One project environment's app at a glance. */
+export type AppHostingEnvironmentSummary = {
+  observedAt?: string;
+  projectEnvironmentUuid: string;
+  state: AppHostingState;
+  reasonCode?: string;
+  declaredRevision: number;
+  appliedRevision: number;
+  deployPending: boolean;
+  removalRequested: boolean;
+  running: boolean;
+};
+
+/** The company's server-side apps, ordered by project environment UUID. */
+export type AppHostingEnvironmentList = { environments: AppHostingEnvironmentSummary[] };
+
+export type AppHostingGitHubShownRepository = { fullName: string; id: number };
+
+export type AppHostingGitHubInstallation = {
+  status: "active" | "suspended" | "removed";
+  accountLogin: string;
+  repositories: AppHostingGitHubShownRepository[];
+  installationId: number;
+};
+
+/** Whether the Custd GitHub App is configured, and each installation with the repositories its installer was shown. */
+export type AppHostingGitHubConnection = { installations: AppHostingGitHubInstallation[]; configured: boolean };
+
 /** A project environment's server-side app: declaration, deploys, removal, read-back and GitHub. */
 export class AppHostingClient {
   constructor(private readonly request: AppHostingRequester) {}
@@ -127,6 +155,16 @@ export class AppHostingClient {
     options?: RequestOptions,
   ): Promise<AppHostingDeclarationResponse> {
     return this.request("PUT", `${appHostingPath(env)}/declaration`, declaration, options);
+  }
+
+  /** The company's server-side apps. */
+  list(companySlug: string, options?: RequestOptions): Promise<AppHostingEnvironmentList> {
+    return this.request("GET", appHostingCompanyPath(companySlug), undefined, options);
+  }
+
+  /** The company's GitHub connection, so a client without a browser callback can select a repository. */
+  gitHub(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingGitHubConnection> {
+    return this.request("GET", `${appHostingPath(env)}/github`, undefined, options);
   }
 
   /** The latest declared revision. */
@@ -184,11 +222,17 @@ export class AppHostingClient {
   }
 }
 
+function appHostingCompanyPath(companySlug: string): string {
+  const company = companySlug.trim();
+  if (!company) throw new Error("custd: app hosting needs a company slug");
+  return `/app-hosting/companies/${encodeURIComponent(company)}/environments`;
+}
+
 function appHostingPath(env: AppHostingEnvironment): string {
   const company = env.companySlug.trim();
   const environment = env.projectEnvironmentUuid.trim();
   if (!company || !environment) {
     throw new Error("custd: app hosting needs a company slug and a project environment UUID");
   }
-  return `/app-hosting/companies/${encodeURIComponent(company)}/environments/${encodeURIComponent(environment)}`;
+  return `${appHostingCompanyPath(company)}/${encodeURIComponent(environment)}`;
 }

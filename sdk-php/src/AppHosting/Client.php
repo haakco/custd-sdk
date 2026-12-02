@@ -20,6 +20,17 @@ final class Client
         $this->http = new ApiHttp($baseUrl, $token, $transport);
     }
 
+    /** List the company's project environments that have an app. */
+    public function listEnvironments(string $companySlug): EnvironmentList
+    {
+        $company = trim($companySlug);
+        if ($company === '') {
+            throw new \InvalidArgumentException('custd: app hosting needs a company slug');
+        }
+
+        return EnvironmentList::fromPayload($this->http->object('GET', '/api/v1/app-hosting/companies/'.rawurlencode($company).'/environments'));
+    }
+
     /** Record the declaration; an identical declaration returns its existing revision. */
     public function declare(Environment $environment, Declaration $declaration): DeclarationResponse
     {
@@ -57,6 +68,12 @@ final class Client
     public function resources(Environment $environment): ResourceStatus
     {
         return ResourceStatus::fromPayload($this->http->object('GET', $environment->path().'/resources'));
+    }
+
+    /** Read the company's GitHub installations and the repositories each showed. */
+    public function gitHubConnection(Environment $environment): GitHubConnection
+    {
+        return GitHubConnection::fromPayload($this->http->object('GET', $environment->path().'/github'));
     }
 
     /** Start connecting GitHub; open the returned install URL in a browser. */
