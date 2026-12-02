@@ -1545,8 +1545,10 @@ class AuthProjectAdminClient:
         options: AdminRequestOptions | None = None,
     ) -> AppReleaseUploadedFile:
         """Store one manifest file; bytes whose size or sha256 differ from the manifest are refused."""
-        path = _release_path(project_id, environment_id, release_id) + "/files?" + urllib.parse.urlencode(
-            {"path": file_path}
+        path = (
+            _release_path(project_id, environment_id, release_id)
+            + "/files?"
+            + urllib.parse.urlencode({"path": file_path})
         )
         return cast(
             AppReleaseUploadedFile,

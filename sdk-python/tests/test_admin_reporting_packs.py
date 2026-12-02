@@ -46,9 +46,7 @@ DEFINITION = {
             "defaultRange": "7d",
             "refreshSeconds": 60,
             "requiredScopes": ["reporting:read"],
-            "widgets": [
-                {"key": "volume", "title": "Log volume", "kind": "time_series", "template": "overview"}
-            ],
+            "widgets": [{"key": "volume", "title": "Log volume", "kind": "time_series", "template": "overview"}],
         }
     ],
     "exportFormats": ["manifest"],
@@ -95,9 +93,7 @@ class ReportingPackSetupTemplateTest(unittest.TestCase):
         transport = Transport({"templates": [template]})
         response = make_client(transport).admin.reporting_packs.list_setup_templates()
 
-        self.assertEqual(
-            transport.calls[0][:2], ("GET", "/api/v1/admin/reporting-packs/setup-templates")
-        )
+        self.assertEqual(transport.calls[0][:2], ("GET", "/api/v1/admin/reporting-packs/setup-templates"))
         self.assertEqual(response["templates"][0]["definition"], DEFINITION)
         self.assertEqual(response["templates"][0]["bindings"][0]["key"], "eventType")
 
@@ -109,18 +105,14 @@ class ReportingPackSetupTemplateTest(unittest.TestCase):
 
         method, url, payload = transport.calls[0]
         self.assertEqual(method, "POST")
-        self.assertEqual(
-            url, "/api/v1/admin/reporting-packs/setup-templates/log_observability/bind"
-        )
+        self.assertEqual(url, "/api/v1/admin/reporting-packs/setup-templates/log_observability/bind")
         self.assertEqual(payload, {"bindings": BINDINGS})
         self.assertEqual(response["definition"], DEFINITION)
 
     def test_unknown_kind_surfaces_a_typed_problem_error(self) -> None:
         transport = Transport({"title": "unknown setup template"}, status=400)
         with self.assertRaises(RequestError) as raised:
-            make_client(transport).admin.reporting_packs.bind_setup_template(
-                "nope", {"bindings": BINDINGS}
-            )
+            make_client(transport).admin.reporting_packs.bind_setup_template("nope", {"bindings": BINDINGS})
         self.assertEqual(raised.exception.status, 400)
 
     def test_existing_crud_routes_unchanged(self) -> None:
@@ -198,12 +190,8 @@ class ReportingPackSetupTemplateTest(unittest.TestCase):
             set(executive),
         )
         accounting = response["definition"]["accounting"]
-        self.assertEqual(
-            {"mode": "half_up", "decimalPlaces": 2}, accounting["schedules"][0]["rounding"]
-        )
-        self.assertEqual(
-            {"mode": "half_even", "decimalPlaces": 4}, accounting["allocations"][0]["rounding"]
-        )
+        self.assertEqual({"mode": "half_up", "decimalPlaces": 2}, accounting["schedules"][0]["rounding"])
+        self.assertEqual({"mode": "half_even", "decimalPlaces": 4}, accounting["allocations"][0]["rounding"])
         self.assertEqual(definition, response["definition"])
 
 

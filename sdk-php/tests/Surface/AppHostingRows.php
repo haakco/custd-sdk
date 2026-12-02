@@ -1,0 +1,36 @@
+<?php
+
+declare(strict_types=1);
+
+namespace HaakCo\Custd\Tests\Surface;
+
+use HaakCo\Custd\AppHosting as AH;
+use HaakCo\Custd\CustdClient;
+
+/** AppHostingRows are the conformance rows of the app hosting client. */
+final class AppHostingRows
+{
+    private const ROOT = 'app-delivery %s /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}%s';
+
+    /** @return list<array{string, string, array<string, string>, \Closure}> */
+    public static function rows(): array
+    {
+        $env = new AH\Environment('acme', 'env-1');
+        $values = ['companySlug' => 'acme', 'projectEnvironmentUuid' => 'env-1'];
+        $declaration = new AH\Declaration(new AH\Server('sel-1', 'node', '/health', 8080, new AH\ServerResources(250, 256)));
+
+        return [
+            [sprintf(self::ROOT, 'PUT', '/declaration'), 'PUT', $values, fn (CustdClient $c) => $c->appHosting()->declare($env, $declaration)],
+            [sprintf(self::ROOT, 'GET', '/declaration'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->getDeclaration($env)],
+            [sprintf(self::ROOT, 'GET', '/github/repository'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->repository($env)],
+            [sprintf(self::ROOT, 'POST', '/deploys'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->deploy($env)],
+            [sprintf(self::ROOT, 'DELETE', ''), 'DELETE', $values, fn (CustdClient $c) => $c->appHosting()->remove($env)],
+            [sprintf(self::ROOT, 'GET', '/status'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->status($env)],
+            [sprintf(self::ROOT, 'GET', '/logs'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->logs($env)],
+            [sprintf(self::ROOT, 'GET', '/resources'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->resources($env)],
+            [sprintf(self::ROOT, 'POST', '/github/connect'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->connectGitHub($env)],
+            [sprintf(self::ROOT, 'POST', '/github/callback'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->completeGitHub($env, new AH\GitHubCallbackRequest('s', 'c', 7))],
+            [sprintf(self::ROOT, 'POST', '/github/repository'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->selectRepository($env, new AH\GitHubRepositoryRequest(7, 9))],
+        ];
+    }
+}

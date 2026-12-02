@@ -1,0 +1,85 @@
+<?php
+
+declare(strict_types=1);
+
+namespace HaakCo\Custd\AppHosting;
+
+use HaakCo\Custd\Admin\ApiHttp;
+
+/**
+ * A project environment's server-side app: its declaration (an app server built from a GitHub repository, with an
+ * optional PostgreSQL database and private bucket), deploys, removal, read-back and the Custd GitHub App connection.
+ */
+final class Client
+{
+    private readonly ApiHttp $http;
+
+    /** @param string|callable():string $token Bearer token, or a provider run per request. */
+    public function __construct(string $baseUrl, string|callable $token, ?callable $transport = null)
+    {
+        $this->http = new ApiHttp($baseUrl, $token, $transport);
+    }
+
+    /** Record the declaration; an identical declaration returns its existing revision. */
+    public function declare(Environment $environment, Declaration $declaration): DeclarationResponse
+    {
+        return DeclarationResponse::fromPayload($this->http->object('PUT', $environment->path().'/declaration', [], $declaration->serialise()));
+    }
+
+    /** Read the environment's latest declaration revision. */
+    public function getDeclaration(Environment $environment): DeclarationResponse
+    {
+        return DeclarationResponse::fromPayload($this->http->object('GET', $environment->path().'/declaration'));
+    }
+
+    /** Schedule a build of the selected repository's default branch. */
+    public function deploy(Environment $environment): Status
+    {
+        return Status::fromPayload($this->http->object('POST', $environment->path().'/deploys'));
+    }
+
+    /** Schedule removal of the app server, database and bucket. */
+    public function remove(Environment $environment): Status
+    {
+        return Status::fromPayload($this->http->object('DELETE', $environment->path()));
+    }
+
+    public function status(Environment $environment): Status
+    {
+        return Status::fromPayload($this->http->object('GET', $environment->path().'/status'));
+    }
+
+    public function logs(Environment $environment): Logs
+    {
+        return Logs::fromPayload($this->http->object('GET', $environment->path().'/logs'));
+    }
+
+    public function resources(Environment $environment): ResourceStatus
+    {
+        return ResourceStatus::fromPayload($this->http->object('GET', $environment->path().'/resources'));
+    }
+
+    /** Start connecting GitHub; open the returned install URL in a browser. */
+    public function connectGitHub(Environment $environment): GitHubConnect
+    {
+        return GitHubConnect::fromPayload($this->http->object('POST', $environment->path().'/github/connect'));
+    }
+
+    /** Finish a connection the same principal started, with what GitHub's redirect gave. */
+    public function completeGitHub(Environment $environment, GitHubCallbackRequest $request): GitHubCallback
+    {
+        return GitHubCallback::fromPayload($this->http->object('POST', $environment->path().'/github/callback', [], $request->serialise()));
+    }
+
+    /** Read the environment's selected repository, if GitHub is connected. */
+    public function repository(Environment $environment): SelectedRepository
+    {
+        return SelectedRepository::fromPayload($this->http->object('GET', $environment->path().'/github/repository'));
+    }
+
+    /** Select the environment's repository; a declaration names it by repositorySelectionUuid. */
+    public function selectRepository(Environment $environment, GitHubRepositoryRequest $request): GitHubRepositorySelection
+    {
+        return GitHubRepositorySelection::fromPayload($this->http->object('POST', $environment->path().'/github/repository', [], $request->serialise()));
+    }
+}

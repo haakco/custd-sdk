@@ -21,9 +21,7 @@ DataScopeStatus = Literal["active", "disabled"]
 
 
 DATA_SCOPE_CODE_PATTERN = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:-]*$")
-DATA_SCOPE_UUID_PATTERN = re.compile(
-    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-)
+DATA_SCOPE_UUID_PATTERN = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 # The closed unions the management contract exposes.
 DATA_SCOPE_STATUSES = ("active", "disabled")
@@ -150,7 +148,7 @@ def _assert_update(body: DataScopeUpdateRequest, label: str) -> None:
     if has_name:
         _assert_name(body["name"], label)
     if has_status and body["status"] not in DATA_SCOPE_STATUSES:
-        raise ValueError(f'custd: {label} status must be one of {", ".join(DATA_SCOPE_STATUSES)}')
+        raise ValueError(f"custd: {label} status must be one of {', '.join(DATA_SCOPE_STATUSES)}")
 
 
 def _assert_principal(principal: DataScopePrincipalRef) -> None:
@@ -193,7 +191,7 @@ def _assert_grant(grant: DataScopeGrant) -> None:
     _assert_principal(grant["principal"])
     _assert_target(grant["target"])
     if grant["action"] not in DATA_SCOPE_ACTIONS:
-        raise ValueError(f'custd: data scope action must be one of {", ".join(DATA_SCOPE_ACTIONS)}')
+        raise ValueError(f"custd: data scope action must be one of {', '.join(DATA_SCOPE_ACTIONS)}")
 
 
 class DataScopeAdminClient:

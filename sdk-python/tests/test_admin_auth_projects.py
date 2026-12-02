@@ -33,9 +33,7 @@ DESIRED_STATE: dict[str, Any] = {
             "allowedOrigins": ["https://app.example.com"],
         }
     ],
-    "profileFields": [
-        {"key": "contact_email", "required": True, "visibleToApplication": True, "editableBy": "user"}
-    ],
+    "profileFields": [{"key": "contact_email", "required": True, "visibleToApplication": True, "editableBy": "user"}],
 }
 
 
@@ -100,9 +98,7 @@ class AuthProjectAdminClientTest(unittest.TestCase):
 
         call = transport.calls[0]
         self.assertEqual("POST", call["method"])
-        self.assertEqual(
-            "http://localhost:8080/api/v1/admin/auth-projects/project-1/company-binding", call["url"]
-        )
+        self.assertEqual("http://localhost:8080/api/v1/admin/auth-projects/project-1/company-binding", call["url"])
         self.assertIsNone(call["payload"], "the service refuses a non-empty binding body")
         self.assertNotIn("idempotency_key", call["headers"])
         self.assertEqual("01957abc-0000-7000-8000-0000000000bb", binding["companyUuid"])
@@ -174,9 +170,7 @@ class AuthProjectAdminClientTest(unittest.TestCase):
         client.admin.auth_projects.list_principals("project-1", "environment-1", {"cursor": " cursor/2?x=+ "})
         client.admin.auth_projects.list_principals("project-1", "environment-1", {"cursor": "   "})
 
-        prefix = (
-            "http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1/principals"
-        )
+        prefix = "http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1/principals"
         self.assertEqual(prefix + "?cursor=%20cursor%2F2%3Fx%3D%2B%20", transport.calls[0]["url"])
         self.assertEqual(prefix + "?cursor=%20%20%20", transport.calls[1]["url"])
 
@@ -373,14 +367,24 @@ class AuthProjectAdminClientTest(unittest.TestCase):
         client, transport = client_with({"id": "op-1", "revision": 7, "replayed": False})
         keeps = {key: DESIRED_STATE[key] for key in ("identityMode", "registrationPolicy", "audiences")}
         clears = {
-            **keeps, "entryPath": "", "brandAccent": "", "brandMode": "shared", "brandPalette": "default",
-            "brandSupportUrl": "", "brandPrivacyUrl": "", "accountReturnUrl": "", "accountReturnLabel": "",
-            "signInMethods": [], "profileFields": [],
+            **keeps,
+            "entryPath": "",
+            "brandAccent": "",
+            "brandMode": "shared",
+            "brandPalette": "default",
+            "brandSupportUrl": "",
+            "brandPrivacyUrl": "",
+            "accountReturnUrl": "",
+            "accountReturnLabel": "",
+            "signInMethods": [],
+            "profileFields": [],
         }
 
         for desired in (keeps, clears):
             client.admin.auth_projects.apply_environment_desired_state(
-                "project-1", "environment-1", {"desiredState": desired, "expectedRevision": 6},
+                "project-1",
+                "environment-1",
+                {"desiredState": desired, "expectedRevision": 6},
                 {"owning_user_uuid": OWNING_USER, "idempotency_key": "idem-apply"},
             )
 
@@ -392,9 +396,7 @@ class AuthProjectAdminClientTest(unittest.TestCase):
                 "projectId": "project-1",
                 "environmentId": "environment-1",
                 "revision": 7,
-                "changes": [
-                    {"field": "desired.audiences", "before": "[]", "after": "[hosting-edge]"}
-                ],
+                "changes": [{"field": "desired.audiences", "before": "[]", "after": "[hosting-edge]"}],
                 "sideEffects": ["client_registration"],
                 "noOp": False,
             }

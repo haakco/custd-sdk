@@ -843,9 +843,7 @@ class SiteDomainAdminClient:
         """Remove a domain and its findings."""
         self._request("DELETE", _domain_path(domain_uuid), {}, company_slug)
 
-    def set_check_mode(
-        self, domain_uuid: str, mode: SiteCheckMode, *, company_slug: str | None = None
-    ) -> SiteDomain:
+    def set_check_mode(self, domain_uuid: str, mode: SiteCheckMode, *, company_slug: str | None = None) -> SiteDomain:
         """Choose how a domain is checked. Works before verification, so a domain can start paused."""
         path = _domain_path(domain_uuid) + "/checks"
         return cast(SiteDomain, self._request("PUT", path, {}, company_slug, {"mode": mode}))
@@ -1014,9 +1012,7 @@ class SiteDomainAdminClient:
         path = _domain_path(domain_uuid) + "/page-facts"
         return cast(SitePageFacts, self._request("GET", path, {"url": url}, company_slug))
 
-    def request_page_recheck(
-        self, domain_uuid: str, url: str, *, company_slug: str | None = None
-    ) -> SitePageRecheck:
+    def request_page_recheck(self, domain_uuid: str, url: str, *, company_slug: str | None = None) -> SitePageRecheck:
         """Queue one page of a verified domain for the scheduler's next tick (202).
 
         A page already queued is returned as it is. Over the hourly allowance the server answers
@@ -1189,9 +1185,7 @@ class SiteDomainAdminClient:
         path = _domain_path(domain_uuid) + "/search/rows"
         return cast(SiteSearchRowPage, self._request("GET", path, query, company_slug))
 
-    def list_search_inspections(
-        self, domain_uuid: str, *, company_slug: str | None = None
-    ) -> SiteSearchInspectionList:
+    def list_search_inspections(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteSearchInspectionList:
         """Return the domain's latest URL inspections and the tenant's daily use."""
         path = _domain_path(domain_uuid) + "/search/inspections"
         return cast(SiteSearchInspectionList, self._request("GET", path, {}, company_slug))
@@ -1227,8 +1221,7 @@ class SiteDomainAdminClient:
             "brandNames": list(request.get("brandNames", [])),
             "competitorDomains": list(request.get("competitorDomains", [])),
             "markets": [
-                {"country": market["country"], "language": market["language"]}
-                for market in request.get("markets", [])
+                {"country": market["country"], "language": market["language"]} for market in request.get("markets", [])
             ],
         }
         if "hackerNewsEnabled" in request:
@@ -1468,9 +1461,7 @@ class SiteDomainAdminClient:
             query["seed"] = seed
         return cast(SiteContentGap, self._request("GET", SITE_CONTENT_GAP_PATH, query, company_slug))
 
-    def list_keyword_lists(
-        self, site_uuid: str | None = None, *, company_slug: str | None = None
-    ) -> SiteKeywordLists:
+    def list_keyword_lists(self, site_uuid: str | None = None, *, company_slug: str | None = None) -> SiteKeywordLists:
         query = _site_query(site_uuid)
         return cast(SiteKeywordLists, self._request("GET", SITE_KEYWORD_LISTS_PATH, query, company_slug))
 
@@ -1490,9 +1481,7 @@ class SiteDomainAdminClient:
         result = self._request("PUT", SITE_KEYWORD_LISTS_PATH, _site_query(site_uuid), company_slug, payload)
         return cast(SiteKeywordList, result)
 
-    def delete_keyword_list(
-        self, name: str, site_uuid: str | None = None, *, company_slug: str | None = None
-    ) -> None:
+    def delete_keyword_list(self, name: str, site_uuid: str | None = None, *, company_slug: str | None = None) -> None:
         """Delete a keyword list; an unknown name answers SITE_KEYWORD_LIST_NOT_FOUND_CODE."""
         query = {**_site_query(site_uuid), "name": name}
         self._request("DELETE", SITE_KEYWORD_LISTS_PATH, query, company_slug)
@@ -1661,9 +1650,7 @@ class SiteDomainAdminClient:
         path = _domain_path(domain_uuid) + "/browser-collector"
         return cast(SiteBrowserCollector, self._request("PUT", path, {}, None, dict(request)))
 
-    def list_finding_dismissals(
-        self, domain_uuid: str, *, company_slug: str | None = None
-    ) -> SiteFindingDismissals:
+    def list_finding_dismissals(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteFindingDismissals:
         result = self._request("GET", _domain_path(domain_uuid) + "/finding-dismissals", {}, company_slug)
         return SiteFindingDismissals(dismissals=result.get("dismissals") or [])
 

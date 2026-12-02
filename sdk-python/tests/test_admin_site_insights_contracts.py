@@ -787,10 +787,17 @@ class DraftToolsTest(unittest.TestCase):
         second = "https://example.com/support"
         domains, transport = site_domains(200, TOOLS["observedWording"])
         observed = domains.compare_page_wording(DOMAIN, first, second, company_slug="acme")
-        self.assertEqual([(
-            "GET", f"{D}/page-wording?firstUrl=https%3A%2F%2Fexample.com%2Fplans"
-            "&secondUrl=https%3A%2F%2Fexample.com%2Fsupport&companySlug=acme", None,
-        )], transport.calls)
+        self.assertEqual(
+            [
+                (
+                    "GET",
+                    f"{D}/page-wording?firstUrl=https%3A%2F%2Fexample.com%2Fplans"
+                    "&secondUrl=https%3A%2F%2Fexample.com%2Fsupport&companySlug=acme",
+                    None,
+                )
+            ],
+            transport.calls,
+        )
         self.assertEqual("2026-11-18T11:00:00Z", observed["first"]["observedAt"])
         self.assertEqual(96, observed["comparison"]["sharedPercent"])
 

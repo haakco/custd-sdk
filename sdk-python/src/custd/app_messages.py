@@ -599,11 +599,7 @@ class AppMessageClient:
         image = result.get("body")
         headers = result.get("headers") or {}
         content_type = next((value for key, value in headers.items() if key.lower() == "content-type"), "")
-        if (
-            not isinstance(image, bytes)
-            or not 0 < len(image) <= MAX_MEDIA_BYTES
-            or content_type not in allowed
-        ):
+        if not isinstance(image, bytes) or not 0 < len(image) <= MAX_MEDIA_BYTES or content_type not in allowed:
             raise ValueError(f"custd: {noun} must be {_allowed_names(allowed)} and contain 1 byte to 10 MiB")
         return {"contentType": cast(AppMessageMediaType, content_type), "image": image}
 

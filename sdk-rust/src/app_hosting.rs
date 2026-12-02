@@ -1,0 +1,360 @@
+//! A project environment's server-side app: its declaration (an app server built from a GitHub
+//! repository, with an optional PostgreSQL database and private bucket), deploys, removal,
+//! read-back, and the Custd GitHub App connection. Served by Custd's app-delivery service.
+use serde::{Deserialize, Serialize};
+
+use crate::api_path::NO_BODY;
+use crate::client::CustdClient;
+use crate::measurement::null_as_empty;
+use crate::transport::{Method, percent_encode};
+use crate::{Error, Result};
+
+/// One company's project environment.
+#[derive(Debug, Clone, Default)]
+pub struct AppHostingEnvironment {
+    pub company_slug: String,
+    pub project_environment_uuid: String,
+}
+
+/// What the environment's server-side app needs. A `None` database or bucket is not provisioned.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingDeclaration {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database: Option<AppHostingDatabase>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bucket: Option<AppHostingBucket>,
+    pub server: AppHostingServer,
+}
+
+/// The app server. `repository_selection_uuid` comes from `select_app_hosting_repository`.
+/// DATABASE_URL, the S3_* names and CUSTD_* names are reserved and may not appear in `env`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingServer {
+    pub repository_selection_uuid: String,
+    /// One of dotnet, go, laravel, node, php, python, ruby or rust.
+    pub runtime: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub runtime_version: Option<String>,
+    pub health_path: String,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub env: Vec<AppHostingEnvVar>,
+    pub resources: AppHostingServerResources,
+    pub port: i64,
+}
+
+/// CPU and memory requests and limits. A zero or absent limit means none.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingServerResources {
+    pub cpu_request_millicores: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu_limit_millicores: Option<i64>,
+    pub memory_request_mib: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_limit_mib: Option<i64>,
+}
+
+/// One public (non-secret) environment value.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingEnvVar {
+    pub name: String,
+    pub value: String,
+}
+
+/// The app's PostgreSQL database. `migration_command` runs once per release before it serves.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingDatabase {
+    pub engine: String,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub extensions: Vec<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub migration_command: Vec<String>,
+}
+
+/// The environment's private bucket, sized in GiB.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingBucket {
+    pub package_gib: i64,
+}
+
+/// The recorded declaration revision.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingDeclarationResponse {
+    pub declaration: AppHostingDeclaration,
+    pub revision: i64,
+}
+
+/// The app's one state (provisioning, applying, ready, failed, removing or removed) with its
+/// reason, and what is declared, applied and deployed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingStatus {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_attempt_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_at: Option<String>,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason_code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason_detail: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_commit_sha: Option<String>,
+    pub declared_revision: i64,
+    pub applied_revision: i64,
+    pub attempts: i64,
+    pub deploy_pending: bool,
+    pub removal_requested: bool,
+    pub running: bool,
+}
+
+/// The app's recent container output. `readable` is false, with `detail`, when it cannot be read yet.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingLogs {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    #[serde(deserialize_with = "null_as_empty")]
+    pub entries: Vec<AppHostingLogEntry>,
+    pub readable: bool,
+}
+
+/// One container's recent lines.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingLogEntry {
+    pub container: String,
+    #[serde(deserialize_with = "null_as_empty")]
+    pub lines: Vec<String>,
+}
+
+/// The environment's database and bucket, without credentials.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingResourceStatus {
+    #[serde(deserialize_with = "null_as_empty")]
+    pub databases: Vec<AppHostingDatabaseStatus>,
+    #[serde(deserialize_with = "null_as_empty")]
+    pub buckets: Vec<AppHostingBucketStatus>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingDatabaseStatus {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retirement_failure: Option<String>,
+    pub name: String,
+    pub engine: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retirement_status: Option<String>,
+    #[serde(deserialize_with = "null_as_empty")]
+    pub extensions: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingBucketStatus {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub used_bytes: Option<i64>,
+    pub name: String,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_message: Option<String>,
+    pub capacity_bytes: i64,
+    pub usage_stale: bool,
+}
+
+/// The Custd GitHub App install URL to open in a browser, and when it expires.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingGitHubConnect {
+    pub expires_at: String,
+    pub install_url: String,
+}
+
+/// What GitHub's redirect gave the callback page.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingGitHubCallbackRequest {
+    pub state: String,
+    pub code: String,
+    pub installation_id: i64,
+}
+
+/// The verified installation and the repositories the company may select.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingGitHubCallback {
+    pub account_login: String,
+    #[serde(deserialize_with = "null_as_empty")]
+    pub repositories: Vec<AppHostingGitHubRepository>,
+    pub installation_id: i64,
+}
+
+/// One repository the installer and the installation can both access.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingGitHubRepository {
+    pub full_name: String,
+    pub default_branch: String,
+    pub id: i64,
+    pub private: bool,
+}
+
+/// Selects one repository of a connected installation.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingGitHubRepositoryRequest {
+    pub installation_id: i64,
+    pub repository_id: i64,
+}
+
+/// The environment's selected repository; `status` is active, suspended or removed.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingGitHubRepositorySelection {
+    pub repository_selection_uuid: String,
+    pub repository_full_name: String,
+    pub status: String,
+    pub installation_id: i64,
+    pub repository_id: i64,
+}
+
+/// The environment's selected repository; `repository` is absent until one is connected.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSelectedRepository {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<AppHostingGitHubRepositorySelection>,
+    pub connected: bool,
+}
+
+/// The environment's route, followed by `suffix`.
+fn app_hosting_path(env: &AppHostingEnvironment, suffix: &str) -> Result<String> {
+    let company = env.company_slug.trim();
+    let environment = env.project_environment_uuid.trim();
+    if company.is_empty() || environment.is_empty() {
+        return Err(Error::InvalidInput(
+            "app hosting needs a company slug and a project environment UUID".into(),
+        ));
+    }
+    Ok(format!(
+        "/api/v1/app-hosting/companies/{}/environments/{}{suffix}",
+        percent_encode(company),
+        percent_encode(environment)
+    ))
+}
+
+impl CustdClient {
+    /// Record the environment's declaration; an identical declaration returns its revision.
+    pub fn declare_app_hosting(
+        &self,
+        env: &AppHostingEnvironment,
+        declaration: &AppHostingDeclaration,
+    ) -> Result<AppHostingDeclarationResponse> {
+        let path = app_hosting_path(env, "/declaration")?;
+        self.call(Method::Put, &path, Some(declaration))
+    }
+
+    /// Schedule a build of the selected repository's default branch.
+    pub fn deploy_app_hosting(&self, env: &AppHostingEnvironment) -> Result<AppHostingStatus> {
+        self.call(Method::Post, &app_hosting_path(env, "/deploys")?, NO_BODY)
+    }
+
+    /// Schedule removal of the app server, database and bucket.
+    pub fn remove_app_hosting(&self, env: &AppHostingEnvironment) -> Result<AppHostingStatus> {
+        self.call(Method::Delete, &app_hosting_path(env, "")?, NO_BODY)
+    }
+
+    /// Read the app's state.
+    pub fn app_hosting_status(&self, env: &AppHostingEnvironment) -> Result<AppHostingStatus> {
+        self.call(Method::Get, &app_hosting_path(env, "/status")?, NO_BODY)
+    }
+
+    /// Read the app's recent container output.
+    pub fn app_hosting_logs(&self, env: &AppHostingEnvironment) -> Result<AppHostingLogs> {
+        self.call(Method::Get, &app_hosting_path(env, "/logs")?, NO_BODY)
+    }
+
+    /// Read the environment's database and bucket.
+    pub fn app_hosting_resources(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingResourceStatus> {
+        self.call(Method::Get, &app_hosting_path(env, "/resources")?, NO_BODY)
+    }
+
+    /// Start connecting GitHub; open the returned install URL in a browser.
+    pub fn connect_app_hosting_github(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingGitHubConnect> {
+        self.call(
+            Method::Post,
+            &app_hosting_path(env, "/github/connect")?,
+            NO_BODY,
+        )
+    }
+
+    /// Finish a connection the same principal started, with what GitHub's redirect gave.
+    pub fn complete_app_hosting_github(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingGitHubCallbackRequest,
+    ) -> Result<AppHostingGitHubCallback> {
+        let path = app_hosting_path(env, "/github/callback")?;
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Select the environment's repository; a declaration names it by its UUID.
+    pub fn select_app_hosting_repository(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingGitHubRepositoryRequest,
+    ) -> Result<AppHostingGitHubRepositorySelection> {
+        let path = app_hosting_path(env, "/github/repository")?;
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Read the environment's current declaration.
+    pub fn app_hosting_declaration(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingDeclarationResponse> {
+        self.call(
+            Method::Get,
+            &app_hosting_path(env, "/declaration")?,
+            NO_BODY,
+        )
+    }
+
+    /// Read the environment's selected repository, if one is connected.
+    pub fn app_hosting_repository(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingSelectedRepository> {
+        self.call(
+            Method::Get,
+            &app_hosting_path(env, "/github/repository")?,
+            NO_BODY,
+        )
+    }
+}

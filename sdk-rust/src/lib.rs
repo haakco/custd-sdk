@@ -28,6 +28,8 @@
 //!   changes their tenant's AI settings.
 //! - [`AppClient`] calls the hosted-app item routes (`/api/v1/app/`) with an app's Site key and a
 //!   link token, the signed-in user's token, or both: items, meetings, alerts and forecasts.
+//! - [`CustdClient`] also manages a project environment's server-side app hosting: its declaration,
+//!   deploys, removal, status, logs and resources, and the Custd GitHub App connection.
 //! - [`read_hosted_app_discovery`] reads a hosted app's `/.well-known/custd.json`.
 //! - [`BrowserLogin`] signs in to a hosted application with a configured loopback callback.
 //! - [`DeviceLogin`] signs a person in with the RFC 8628 device flow, the same way `custdctl` does.
@@ -44,6 +46,7 @@ mod api_path;
 mod app;
 mod app_account_entry;
 mod app_alerts;
+mod app_hosting;
 mod app_item_runs;
 mod app_meetings;
 mod app_message_merge;
@@ -127,6 +130,15 @@ pub use app_alerts::{
     APP_ALERT_RULE_TARGET_REACHED, AppAlertDelivery, AppAlertDeliveryList, AppAlertRule,
     AppAlertRuleSpec, AppAlertSettings, AppAlertSubscription, AppAlertWebhook,
     AppAlertWebhookCreated,
+};
+pub use app_hosting::{
+    AppHostingBucket, AppHostingBucketStatus, AppHostingDatabase, AppHostingDatabaseStatus,
+    AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingEnvVar, AppHostingEnvironment,
+    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
+    AppHostingGitHubRepository, AppHostingGitHubRepositoryRequest,
+    AppHostingGitHubRepositorySelection, AppHostingLogEntry, AppHostingLogs,
+    AppHostingResourceStatus, AppHostingSelectedRepository, AppHostingServer,
+    AppHostingServerResources, AppHostingStatus,
 };
 pub use app_meetings::{
     APP_ITEM_MEETING_STEP_REFUSED, AppMeeting, AppMeetingAction, AppMeetingAdjustment,

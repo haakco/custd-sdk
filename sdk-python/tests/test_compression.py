@@ -93,17 +93,19 @@ class CompressionClientTest(unittest.TestCase):
             retry={"max_attempts": 1},
         )
         big_payload = "x" * 2048
-        client.track({
-            "eventUuid": "evt-1",
-            "eventTypeSlug": "page-view",
-            "schemaVersion": "1.0.0",
-            "timestamp": "2026-01-23T12:00:00.000Z",
-            "sessionId": "s",
-            "anonymousId": "a",
-            "companySlug": "acme",
-            "context": {"device": {"type": "desktop"}},
-            "payload": {"blob": big_payload},
-        })
+        client.track(
+            {
+                "eventUuid": "evt-1",
+                "eventTypeSlug": "page-view",
+                "schemaVersion": "1.0.0",
+                "timestamp": "2026-01-23T12:00:00.000Z",
+                "sessionId": "s",
+                "anonymousId": "a",
+                "companySlug": "acme",
+                "context": {"device": {"type": "desktop"}},
+                "payload": {"blob": big_payload},
+            }
+        )
 
         with mock.patch("custd.client.urllib.request.urlopen", captured.capture):
             client.flush()

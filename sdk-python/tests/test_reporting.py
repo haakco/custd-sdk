@@ -66,6 +66,7 @@ class ReportingClientTest(unittest.TestCase):
             ["/reporting/exports", f"/reporting/exports/{export_id}", f"/reporting/exports/{export_id}/cancel"],
             [call[1].removeprefix("http://localhost:8080/api/v1") for call in transport.calls],
         )
+
     def test_output_selects_canonical_ready_output(self) -> None:
         output_uuid = "33333333-3333-4333-8333-333333333333"
         response = {"outputUuid": output_uuid, "processingState": "ready"}

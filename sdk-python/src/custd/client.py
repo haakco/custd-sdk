@@ -94,9 +94,7 @@ RAW_INGEST_ENDPOINT = "/api/v1/raw"
 DEFAULT_RETRY_STATUSES = (408, 429, 500, 502, 503, 504)
 DEFAULT_COMPRESSION_THRESHOLD_BYTES = 1024
 EVENT_LABEL_KEY_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$")
-RAW_PARSER_UUID_PATTERN = re.compile(
-    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
-)
+RAW_PARSER_UUID_PATTERN = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
 
 EventEnvelope = dict[str, Any]
 # TransportBody is what a transport may be asked to send: a JSON event, or the
@@ -730,8 +728,7 @@ class RawAcceptanceUnknownError(RequestError):
 
     def __init__(self, operation_key: str | None = None) -> None:
         super().__init__(
-            "custd: raw upload acceptance is unknown; the request may or may not have landed "
-            "and must not be replayed",
+            "custd: raw upload acceptance is unknown; the request may or may not have landed and must not be replayed",
             code="raw_acceptance_unknown",
             retryability="none",
             next_action={"action": "escalate"},
@@ -1022,6 +1019,9 @@ class CustdClient:
         from .analytics_events import AnalyticsEventClient
 
         self.analytics = AnalyticsEventClient(self, recorded_admin_transport)
+        from .app_hosting import AppHostingClient
+
+        self.app_hosting = AppHostingClient(self, recorded_admin_transport)
         from .app_messages import AppMessageClient
 
         self.app_messages = AppMessageClient(self, recorded_admin_transport)
@@ -1265,9 +1265,7 @@ def with_acting_company(client: CustdClient, path: str) -> str:
 
 
 class AdminClient:
-    def __init__(
-        self, client: CustdClient, transport: AdminTransport, stream_transport: AdminStreamTransport
-    ) -> None:
+    def __init__(self, client: CustdClient, transport: AdminTransport, stream_transport: AdminStreamTransport) -> None:
         self._client = client
         self._transport = transport
         self._stream_transport = stream_transport
@@ -2422,8 +2420,7 @@ def validate_environment_value(value: str) -> None:
         return
     if value != value.strip() or ENVIRONMENT_VALUE_PATTERN.fullmatch(value) is None:
         raise ValidationError(
-            f"custd: environment {value!r} must be lowercase letters, digits and hyphens, "
-            "at most 32 characters"
+            f"custd: environment {value!r} must be lowercase letters, digits and hyphens, at most 32 characters"
         )
     if value == UNCLASSIFIED_ENVIRONMENT:
         raise ValidationError("custd: environment 'unclassified' is reserved")
@@ -2772,9 +2769,9 @@ def fetch_oauth_token(token_url: str, form: dict[str, Any], timeout: float) -> d
     client_id = str(form.get("client_id", ""))
     client_secret = str(form.get("client_secret", ""))
     basic = base64.b64encode(f"{client_id}:{client_secret}".encode()).decode("ascii")
-    body = urllib.parse.urlencode({
-        key: value for key, value in form.items() if value and key not in {"client_id", "client_secret"}
-    }).encode("utf-8")
+    body = urllib.parse.urlencode(
+        {key: value for key, value in form.items() if value and key not in {"client_id", "client_secret"}}
+    ).encode("utf-8")
     request = urllib.request.Request(
         token_url,
         data=body,
@@ -2870,8 +2867,8 @@ def _send_admin(
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             archive_media = method == "GET" and "/api/v1/app/messages/" in url and "/media/" in url
-            is_binary = archive_media or "/artifacts/" in url or (
-                method == "GET" and url.endswith("/api/v1/app/profile/photo")
+            is_binary = (
+                archive_media or "/artifacts/" in url or (method == "GET" and url.endswith("/api/v1/app/profile/photo"))
             )
             limit = 10 * 1024 * 1024 if archive_media else 64 * 1024 * 1024
             declared = response.headers.get("Content-Length") if is_binary else None

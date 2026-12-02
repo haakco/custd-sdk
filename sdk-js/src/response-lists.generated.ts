@@ -509,6 +509,20 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/workflow-timings/runs/{runUuid}": ["attempts"],
   "GET /api/v1/admin/workflow-timings/runs/{runUuid}/prediction": ["run.warnings", "steps", "steps[].warnings"],
   "GET /api/v1/analytics/dashboard-summary": ["dogfood.metrics", "dogfood.sources", "loadedDays"],
+  "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/declaration": [
+    "declaration.database.extensions",
+    "declaration.database.migrationCommand",
+    "declaration.server.env",
+  ],
+  "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/logs": [
+    "entries",
+    "entries[].lines",
+  ],
+  "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/resources": [
+    "buckets",
+    "databases",
+    "databases[].extensions",
+  ],
   "GET /api/v1/app-hosts/{host}/discovery": ["allowedOrigins", "capabilities"],
   "GET /api/v1/data-spaces": ["dataSpaces"],
   "GET /api/v1/data-spaces/{slug}/producer-reservations": ["reservations"],
@@ -1301,6 +1315,9 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   ],
   "POST /api/v1/analytics/query": ["results", "sources"],
   "POST /api/v1/analytics/query-range": ["buckets", "rows", "sources"],
+  "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/github/callback": [
+    "repositories",
+  ],
   "POST /api/v1/data-spaces/{slug}/sites/{siteUuid}/adopt": ["credentialClientIds"],
   "POST /api/v1/error-issues/{issueUuid}/state": ["environments"],
   "POST /api/v1/measurement/projects/{projectUuid}/decisions/{decisionUuid}/simulation-runs": ["variables", "warnings"],
@@ -1628,6 +1645,11 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "PUT /api/v1/admin/workflow-timings/definitions/{workflowKey}": [
     "definition.currentRevision.dimensions",
     "definition.currentRevision.steps",
+  ],
+  "PUT /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/declaration": [
+    "declaration.database.extensions",
+    "declaration.database.migrationCommand",
+    "declaration.server.env",
   ],
   "PUT /api/v1/producer-provisioning/{clientId}/signing-keys": ["keyFingerprints", "publicKeys"],
   "PUT /api/v1/site-domains/{domainUuid}/indexnow": ["submissions", "submissions[].urls"],

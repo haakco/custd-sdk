@@ -206,7 +206,65 @@ def _track_in_batch() -> object:
     return client.track(dict(EVENT))
 
 
+APP_HOSTING_ROUTE = "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}"
+APP_HOSTING_ENV: Any = {"companySlug": "acme", "projectEnvironmentUuid": "env-1"}
+
 ROUTES: dict[str, RouteCase] = {
+    f"app-delivery PUT {APP_HOSTING_ROUTE}/declaration": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/declaration",
+        lambda c: c.app_hosting.declare(
+            APP_HOSTING_ENV,
+            {
+                "server": {
+                    "repositorySelectionUuid": "sel-1",
+                    "runtime": "node",
+                    "healthPath": "/health",
+                    "resources": {"cpuRequestMillicores": 100, "memoryRequestMib": 128},
+                    "port": 8080,
+                }
+            },
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/declaration": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/declaration",
+        lambda c: c.app_hosting.declaration(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/github/repository": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/github/repository",
+        lambda c: c.app_hosting.repository(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/deploys": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/deploys",
+        lambda c: c.app_hosting.deploy(APP_HOSTING_ENV),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1",
+        lambda c: c.app_hosting.remove(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/status": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/status",
+        lambda c: c.app_hosting.status(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/logs": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/logs",
+        lambda c: c.app_hosting.logs(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/resources": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/resources",
+        lambda c: c.app_hosting.resources(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/github/connect": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/github/connect",
+        lambda c: c.app_hosting.connect_github(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/github/callback": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/github/callback",
+        lambda c: c.app_hosting.complete_github(APP_HOSTING_ENV, {"state": "s", "code": "c", "installationId": 7}),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/github/repository": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/github/repository",
+        lambda c: c.app_hosting.select_repository(APP_HOSTING_ENV, {"installationId": 7, "repositoryId": 9}),
+    ),
     "billing DELETE /api/v1/billing/merchant": RouteCase(
         "/api/v1/billing/merchant",
         lambda c: c.storefronts.revoke_merchant({"expectedRevision": 1}),

@@ -740,13 +740,9 @@ class ReportingPacksAdminClient:
         return cast(ReportingPackDraft, self._admin.request("GET", f"/reporting-packs/drafts/{quote_path(draft_id)}"))
 
     def create_draft(self, request: ReportingPackDraftCreateRequest) -> ReportingPackDraft:
-        return cast(
-            ReportingPackDraft, self._admin.request("POST", "/reporting-packs/drafts", dict(request))
-        )
+        return cast(ReportingPackDraft, self._admin.request("POST", "/reporting-packs/drafts", dict(request)))
 
-    def update_draft(
-        self, draft_id: str, request: ReportingPackDraftUpdateRequest
-    ) -> ReportingPackDraft:
+    def update_draft(self, draft_id: str, request: ReportingPackDraftUpdateRequest) -> ReportingPackDraft:
         return cast(
             ReportingPackDraft,
             self._admin.request("PUT", f"/reporting-packs/drafts/{quote_path(draft_id)}", dict(request)),

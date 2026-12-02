@@ -85,7 +85,6 @@ class WireTest(unittest.TestCase):
                 sent = [headers.get(EFFECTIVE_COMPANY_HEADER) for headers in transport.headers]
                 self.assertEqual([expected] * len(calls) + [None], sent)
 
-
     def test_acting_company_names_the_tenant_on_admin_routes_a_call_leaves_unnamed(self) -> None:
         body = json.dumps({"users": [], "requests": [], "domains": [], "dataSpaces": [], "entitlement": {}})
         transport = RecordingTransport(200, body)

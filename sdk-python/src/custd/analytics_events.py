@@ -294,9 +294,7 @@ def _public_range_query_payload(request: AnalyticsEventRangeQueryRequest) -> dic
         raise ValueError("custd: analytics range query to must not be before from")
     days = (end_day - start_day).days + 1
     if days > ANALYTICS_MAX_RANGE_DAYS:
-        raise ValueError(
-            f"custd: analytics range query spans {days} days, the maximum is {ANALYTICS_MAX_RANGE_DAYS}"
-        )
+        raise ValueError(f"custd: analytics range query spans {days} days, the maximum is {ANALYTICS_MAX_RANGE_DAYS}")
 
     group_by = request.get("groupBy")
     if group_by is not None and group_by != ANALYTICS_RANGE_GROUP_BY:

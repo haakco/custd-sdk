@@ -58,12 +58,16 @@ def download_client(status: int, body: bytes, headers: dict[str, str]) -> tuple[
 
 class OffboardingClientTest(unittest.TestCase):
     def test_download_streams_the_verified_bundle_into_the_writer(self):
-        client, stream = download_client(200, EXPORT_BODY, {
-            "Content-Type": "application/octet-stream",
-            "Content-Length": str(len(EXPORT_BODY)),
-            "X-Checksum-SHA256": CHECKSUM,
-            "X-Request-Id": "req-1",
-        })
+        client, stream = download_client(
+            200,
+            EXPORT_BODY,
+            {
+                "Content-Type": "application/octet-stream",
+                "Content-Length": str(len(EXPORT_BODY)),
+                "X-Checksum-SHA256": CHECKSUM,
+                "X-Request-Id": "req-1",
+            },
+        )
         writer = io.BytesIO()
 
         result = client.admin.offboarding.download(REQUEST_ID, writer)
@@ -71,8 +75,10 @@ class OffboardingClientTest(unittest.TestCase):
         self.assertEqual(EXPORT_BODY, writer.getvalue())
         self.assertEqual(
             {
-                "contentType": "application/octet-stream", "checksumSha256": CHECKSUM,
-                "byteSize": len(EXPORT_BODY), "requestId": "req-1",
+                "contentType": "application/octet-stream",
+                "checksumSha256": CHECKSUM,
+                "byteSize": len(EXPORT_BODY),
+                "requestId": "req-1",
             },
             result,
         )

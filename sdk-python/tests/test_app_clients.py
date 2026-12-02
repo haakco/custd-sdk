@@ -127,7 +127,6 @@ class CurrentAppProfileClientTest(unittest.TestCase):
         self.assertEqual({"contentType": "image/png", "data": png}, photo)
 
 
-
 class AppMessageMediaTest(unittest.TestCase):
     REF: AppMessageMediaRef = {
         "messageUuid": "0195f0a0-0000-4000-8000-000000000001",

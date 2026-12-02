@@ -29,9 +29,7 @@ USAGE_COMPLETENESS_STATES = ("provisional", "final", "corrected", "incomplete")
 # timestamp with the T separator and an explicit Z or numeric offset. Matching it
 # before parsing rejects values Python's parser is lenient about, such as a
 # space-separated timestamp or a date-only string.
-_RFC3339_PATTERN = re.compile(
-    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$"
-)
+_RFC3339_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$")
 
 
 class UsageRow(TypedDict):
@@ -153,7 +151,6 @@ class UsageAdminClient:
         """
         return _validate_usage_report(self._admin.request("GET", "/usage/me" + _usage_query_string(query)))
 
-
     def list_usage(self, query: UsageQuery | None = None, *, company_slug: str | None = None) -> UsageReport:
         """Return attributed usage for any tenant; system administrators only."""
         return _validate_usage_report(self._admin.request("GET", _admin_usage_path("/usage", query, company_slug)))
@@ -179,6 +176,7 @@ def _admin_usage_path(route: str, query: UsageQuery | None, company_slug: str | 
         separator = "&" if "?" in path else "?"
         path += separator + urllib.parse.urlencode({"companySlug": company_slug})
     return path
+
 
 def _validate_usage_report(value: object) -> UsageReport:
     """Validate the named usage response DTO.

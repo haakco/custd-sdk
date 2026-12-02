@@ -7,7 +7,10 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 from custd import ApplicationPrincipalTarget, AudienceGrantRequest, CustdClient, PrincipalAudiences
 
 TARGET: ApplicationPrincipalTarget = {
-    "projectId": "project/1", "environmentId": "env/1", "directoryId": "dir/1", "providerSubject": "provider/subject"
+    "projectId": "project/1",
+    "environmentId": "env/1",
+    "directoryId": "dir/1",
+    "providerSubject": "provider/subject",
 }
 BODY: AudienceGrantRequest = {"directoryId": "dir/1", "audience": "app-web", "organisationId": "org-1"}
 BASE = (
@@ -43,8 +46,11 @@ class PrincipalAudienceTests(unittest.TestCase):
         for action in ("grant", "revoke"):
             with self.subTest(action=action):
                 response = {
-                    "principalId": "principal-1", "organisationId": "org-1", "audience": "app-web",
-                    "granted": action == "grant", "managed": True,
+                    "principalId": "principal-1",
+                    "organisationId": "org-1",
+                    "audience": "app-web",
+                    "granted": action == "grant",
+                    "managed": True,
                 }
                 client, calls = self.setup_client(response)
                 mutate = getattr(client.admin.auth_projects, action + "_principal_audience")

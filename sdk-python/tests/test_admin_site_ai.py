@@ -22,13 +22,16 @@ class SiteAITest(unittest.TestCase):
         self.assertFalse(revoked["keyConfigured"])
         self.assertNotIn("keyRefused", revoked)
         path = API + "/site-domains/ai-settings"
-        self.assertEqual([
-            ("GET", path, None),
-            ("PUT", path, {"aiMode": "own-key", "monthlyCapUsdMicros": 10_000_000, "apiKey": "test-only-key"}),
-            ("PUT", path, {"aiMode": "own-key", "monthlyCapUsdMicros": 10_000_000}),
-            ("PUT", path + "/consent", {"action": "grant", "termsVersion": "terms-v1"}),
-            ("PUT", path + "/consent", {"action": "revoke"}),
-        ], transport.calls)
+        self.assertEqual(
+            [
+                ("GET", path, None),
+                ("PUT", path, {"aiMode": "own-key", "monthlyCapUsdMicros": 10_000_000, "apiKey": "test-only-key"}),
+                ("PUT", path, {"aiMode": "own-key", "monthlyCapUsdMicros": 10_000_000}),
+                ("PUT", path + "/consent", {"action": "grant", "termsVersion": "terms-v1"}),
+                ("PUT", path + "/consent", {"action": "revoke"}),
+            ],
+            transport.calls,
+        )
 
     def test_usage_preserves_billing_window_and_optional_attribution(self) -> None:
         domains, transport = site_domains(200, AI["tenantUsage"])
@@ -40,12 +43,20 @@ class SiteAITest(unittest.TestCase):
         self.assertEqual(10_000_000, platform["samplingMonthlyCapUsdMicros"])
         row = platform["rows"][0]
         self.assertEqual("hosting", row["samplingProduct"])
-        self.assertEqual((13, 27, 61), (
-            row["confirmedCostUsdMicros"], row["estimatedCostUsdMicros"], row["capAccountedUsdMicros"],
-        ))
+        self.assertEqual(
+            (13, 27, 61),
+            (
+                row["confirmedCostUsdMicros"],
+                row["estimatedCostUsdMicros"],
+                row["capAccountedUsdMicros"],
+            ),
+        )
         domains.get_platform_ai_usage()
-        self.assertEqual([
-            ("GET", API + "/site-domains/ai-usage", None),
-            ("GET", API + "/admin/site-insights/ai-usage?period=previous-month", None),
-            ("GET", API + "/admin/site-insights/ai-usage", None),
-        ], transport.calls)
+        self.assertEqual(
+            [
+                ("GET", API + "/site-domains/ai-usage", None),
+                ("GET", API + "/admin/site-insights/ai-usage?period=previous-month", None),
+                ("GET", API + "/admin/site-insights/ai-usage", None),
+            ],
+            transport.calls,
+        )

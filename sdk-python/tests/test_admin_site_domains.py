@@ -295,7 +295,9 @@ class SitePageToolsTest(unittest.TestCase):
         self.assertEqual("en-za", facts["hreflang"][0]["code"])
 
         domains, _ = site_domains(200, PAGE_TOOLS["pageFactsWithoutReadingEase"])
-        self.assertNotIn("fleschReadingEase", domains.get_page_facts(DOMAIN, "https://example.com/af/planne")["readability"])
+        self.assertNotIn(
+            "fleschReadingEase", domains.get_page_facts(DOMAIN, "https://example.com/af/planne")["readability"]
+        )
 
         domains, _ = site_domains(202, PAGE_TOOLS["pageRecheckQueued"])
         queued = domains.request_page_recheck(DOMAIN, "https://example.com/plans")
@@ -350,7 +352,7 @@ class SitePageToolsTest(unittest.TestCase):
         self.assertEqual({"element": ""}, PAGE_TOOLS["remedyUnknownRule"])
         domains, _ = site_domains(200, {"findings": [PAGE_TOOLS["findingWithGeneratedFix"]]})
         finding = domains.list_findings(DOMAIN)["findings"][0]
-        self.assertEqual("<link rel=\"canonical\">", finding["remedy"]["element"])
+        self.assertEqual('<link rel="canonical">', finding["remedy"]["element"])
 
     def test_decodes_robots_tests(self) -> None:
         domains, _ = site_domains(200, PAGE_TOOLS["robotsTest"])
@@ -466,7 +468,6 @@ class SiteProjectContextTest(unittest.TestCase):
         self.assertEqual([], empty["brandNames"])
         self.assertNotIn("updatedAt", empty)
 
-
     def test_hacker_news_option_and_trend_evidence(self) -> None:
         domains, transport = site_domains(200, {**PAGE_TOOLS["projectContext"], "hackerNewsEnabled": True})
         enabled = domains.set_project_context(
@@ -485,9 +486,7 @@ class SiteProjectContextTest(unittest.TestCase):
         self.assertEqual([("GET", f"{BASE}/regional-trends?siteUuid={SITE}&companySlug=acme", None)], transport.calls)
         self.assertEqual("ZA", trends["markets"][0]["country"])
         self.assertEqual("Hacker News", trends["technical"]["source"])
-        self.assertEqual(
-            "https://news.ycombinator.com/item?id=123", trends["technical"]["matches"][0]["discussionUrl"]
-        )
+        self.assertEqual("https://news.ycombinator.com/item?id=123", trends["technical"]["matches"][0]["discussionUrl"])
         domains, _ = site_domains(200, web_data["regionalTrendsWithoutTechnical"])
         self.assertNotIn("technical", domains.get_regional_trends())
 

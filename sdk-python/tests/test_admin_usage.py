@@ -100,9 +100,7 @@ class UsageAdminClientTest(unittest.TestCase):
             {**REPORT, "containsProvisional": "false"},
             {
                 **REPORT,
-                "rows": [
-                    {key: value for key, value in REPORT["rows"][0].items() if key != "quantity"}
-                ],
+                "rows": [{key: value for key, value in REPORT["rows"][0].items() if key != "quantity"}],
             },
             # companySlug is omitted-or-string, never null.
             {**REPORT, "companySlug": None},

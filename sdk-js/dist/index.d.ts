@@ -10,6 +10,7 @@ import { SiteDomainAdminClient } from "./admin-site-domains.js";
 import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
+import { AppHostingClient } from "./app-hosting.js";
 import { AppMessageClient } from "./app-messages.js";
 import { type CustdDownloadStream } from "./download-stream.js";
 import { StorefrontClient } from "./storefront.js";
@@ -1893,6 +1894,7 @@ export declare class LocalStorageQueueStorage implements QueueStorage {
     save(events: EventEnvelope[]): void;
     clear(): void;
 }
+export * from "./app-hosting.js";
 export * from "./app-messages.js";
 export declare class CustdClient {
     readonly admin: AdminNamespace;
@@ -1900,6 +1902,7 @@ export declare class CustdClient {
     readonly reporting: ReportingNamespace;
     readonly schemas: SchemaNamespace;
     readonly analytics: AnalyticsEventClient;
+    readonly appHosting: AppHostingClient;
     readonly appMessages: AppMessageClient;
     readonly parsers: ParserClient;
     readonly measurement: MeasurementClient;

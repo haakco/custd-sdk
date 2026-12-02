@@ -87,10 +87,16 @@ class PrivacyErasureTest(unittest.TestCase):
         self.assertTrue(transport.calls[0]["url"].endswith("?companySlug=other"))
 
     def test_an_unforceable_erasure_returns_the_next_step(self) -> None:
-        client, _ = admin_client({
-            "status": 202,
-            "body": {"request": None, "safe_next_action": "cancel", "safe_next_action_code": "request_not_forceable"},
-        })
+        client, _ = admin_client(
+            {
+                "status": 202,
+                "body": {
+                    "request": None,
+                    "safe_next_action": "cancel",
+                    "safe_next_action_code": "request_not_forceable",
+                },
+            }
+        )
 
         forced = client.admin.privacy_erasures.force(REQUEST_UUID)
 
@@ -100,19 +106,27 @@ class PrivacyErasureTest(unittest.TestCase):
 
 class RetentionTest(unittest.TestCase):
     def test_a_legal_hold_is_kept_through_preview(self) -> None:
-        client, _ = admin_client({
-            "status": 200,
-            "body": {
-                "perStore": [{
-                    "store": "raw", "retentionClass": "raw", "candidateCount": 9, "estimatedAffected": 0,
-                    "sampleSubjects": None, "legalHoldCount": 1,
-                }],
-                "lastResult": "preview",
-                "safeNextAction": "release_legal_hold",
-                "startedAt": "2026-07-31T08:00:00Z",
-                "completedAt": "2026-07-31T08:00:01Z",
-            },
-        })
+        client, _ = admin_client(
+            {
+                "status": 200,
+                "body": {
+                    "perStore": [
+                        {
+                            "store": "raw",
+                            "retentionClass": "raw",
+                            "candidateCount": 9,
+                            "estimatedAffected": 0,
+                            "sampleSubjects": None,
+                            "legalHoldCount": 1,
+                        }
+                    ],
+                    "lastResult": "preview",
+                    "safeNextAction": "release_legal_hold",
+                    "startedAt": "2026-07-31T08:00:00Z",
+                    "completedAt": "2026-07-31T08:00:01Z",
+                },
+            }
+        )
 
         preview = client.admin.retention.preview("acme")
 
@@ -125,13 +139,15 @@ class OffboardingTest(unittest.TestCase):
     def test_workflow_sends_idempotency_once_and_verifies_the_download(self) -> None:
         archive = b"offboarding export archive"
         checksum = hashlib.sha256(archive).hexdigest()
-        transport = CapturingAdminTransport([
-            {
-                "status": 202,
-                "body": {"requestUuid": REQUEST_UUID, "state": "preview", "requestedAt": "2026-07-31T08:00:00Z"},
-            },
-            {"status": 200, "body": RECEIPT},
-        ])
+        transport = CapturingAdminTransport(
+            [
+                {
+                    "status": 202,
+                    "body": {"requestUuid": REQUEST_UUID, "state": "preview", "requestedAt": "2026-07-31T08:00:00Z"},
+                },
+                {"status": 200, "body": RECEIPT},
+            ]
+        )
         headers = {"content-length": str(len(archive)), "x-checksum-sha256": checksum}
         client = CustdClient(
             base_url="http://localhost:8080",
@@ -155,14 +171,16 @@ class OffboardingTest(unittest.TestCase):
         self.assertIsNone(transport.calls[1]["payload"])
 
     def test_confirm_surfaces_the_workflow_conflict(self) -> None:
-        client, _ = admin_client({
-            "status": 409,
-            "body": {
-                "error": "Cannot confirm destructive offboarding while erasure is incomplete",
-                "code": "erasure_incomplete",
-                "safe_next_action": "retry_erasure",
-            },
-        })
+        client, _ = admin_client(
+            {
+                "status": 409,
+                "body": {
+                    "error": "Cannot confirm destructive offboarding while erasure is incomplete",
+                    "code": "erasure_incomplete",
+                    "safe_next_action": "retry_erasure",
+                },
+            }
+        )
 
         with self.assertRaises(RequestError) as raised:
             client.admin.offboarding.confirm_request(REQUEST_UUID)

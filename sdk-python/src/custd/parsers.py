@@ -322,9 +322,7 @@ def _framing_payload(framing: ParserFraming) -> dict[str, Any]:
         raise ValueError(f"custd: parser framing type must be one of {', '.join(PARSER_FRAMING_TYPES)}")
     max_record_bytes = framing.get("maxRecordBytes")
     if max_record_bytes is not None and not (0 <= max_record_bytes <= MAX_PARSER_FRAMING_RECORD_BYTES):
-        raise ValueError(
-            f"custd: parser framing maxRecordBytes must be 0..{MAX_PARSER_FRAMING_RECORD_BYTES}"
-        )
+        raise ValueError(f"custd: parser framing maxRecordBytes must be 0..{MAX_PARSER_FRAMING_RECORD_BYTES}")
     max_lines = framing.get("maxLines")
     if max_lines is not None and not (0 <= max_lines <= MAX_PARSER_FRAMING_LINES):
         raise ValueError(f"custd: parser framing maxLines must be 0..{MAX_PARSER_FRAMING_LINES}")

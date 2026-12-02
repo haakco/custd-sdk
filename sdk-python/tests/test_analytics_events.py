@@ -51,14 +51,26 @@ RANGE_RESPONSE: dict[str, Any] = {
     "rows": [{"eventTypeSlug": "page_view", "payload": {"path": "/"}}],
     "count": 3,
     "buckets": [
-        {"date": "2026-09-14", "count": 1, "source": "duckdb", "complete": True, "queryDurationMs": 4,
-         "parquetUriCount": 2},
+        {
+            "date": "2026-09-14",
+            "count": 1,
+            "source": "duckdb",
+            "complete": True,
+            "queryDurationMs": 4,
+            "parquetUriCount": 2,
+        },
         {"date": "2026-09-15", "count": 2, "source": "duckdb", "complete": True, "queryDurationMs": 5},
     ],
-    "sources": [{"name": "duckdb", "count": 3, "complete": True, "fresh": False, "queryDurationMs": 9,
-                 "freshnessLagMs": 0}],
-    "timing": {"eventLagP50Ms": 10, "eventLagP95Ms": 20, "eventLagMaxMs": 30, "queryDurationMs": 9,
-               "snapshotAgeMs": 100},
+    "sources": [
+        {"name": "duckdb", "count": 3, "complete": True, "fresh": False, "queryDurationMs": 9, "freshnessLagMs": 0}
+    ],
+    "timing": {
+        "eventLagP50Ms": 10,
+        "eventLagP95Ms": 20,
+        "eventLagMaxMs": 30,
+        "queryDurationMs": 9,
+        "snapshotAgeMs": 100,
+    },
 }
 
 
@@ -118,23 +130,15 @@ class AnalyticsEventRangeClientTest(unittest.TestCase):
             {key: value for key, value in RANGE_RESPONSE.items() if key != "timing"},
             {
                 **RANGE_RESPONSE,
-                "timing": {
-                    key: value
-                    for key, value in RANGE_RESPONSE["timing"].items()
-                    if key != "snapshotAgeMs"
-                },
+                "timing": {key: value for key, value in RANGE_RESPONSE["timing"].items() if key != "snapshotAgeMs"},
             },
             {
                 **RANGE_RESPONSE,
-                "buckets": [
-                    {key: value for key, value in RANGE_RESPONSE["buckets"][0].items() if key != "complete"}
-                ],
+                "buckets": [{key: value for key, value in RANGE_RESPONSE["buckets"][0].items() if key != "complete"}],
             },
             {
                 **RANGE_RESPONSE,
-                "sources": [
-                    {key: value for key, value in RANGE_RESPONSE["sources"][0].items() if key != "fresh"}
-                ],
+                "sources": [{key: value for key, value in RANGE_RESPONSE["sources"][0].items() if key != "fresh"}],
             },
             {**RANGE_RESPONSE, "count": "3"},
             # A present optional field must satisfy its declared type; only an absent
@@ -164,9 +168,7 @@ class AnalyticsEventRangeClientTest(unittest.TestCase):
                 transport = FakeTransport(RANGE_RESPONSE)
                 client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
                 with self.assertRaises(ValueError):
-                    client.analytics.query_range(
-                        {"from": "2026-09-14", "to": "2026-09-15", "source": source}
-                    )
+                    client.analytics.query_range({"from": "2026-09-14", "to": "2026-09-15", "source": source})
                 self.assertEqual([], transport.calls)
 
     def test_rejects_invalid_ranges_before_sending(self) -> None:
@@ -233,9 +235,7 @@ class AnalyticsEventClientTest(unittest.TestCase):
         # anonymousId is an internal exact-subject predicate and countOnly is an internal
         # flag. Both are absent from the service's public JSON contract, so a caller must
         # not be able to smuggle them onto the wire by passing extra properties.
-        client.analytics.query(
-            {"date": "2026-09-14", "anonymousId": "subject-1", "countOnly": True}
-        )
+        client.analytics.query({"date": "2026-09-14", "anonymousId": "subject-1", "countOnly": True})
 
         self.assertEqual({"date": "2026-09-14"}, transport.calls[0][2])
 

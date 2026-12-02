@@ -14,6 +14,7 @@ import { SiteDomainAdminClient } from "./admin-site-domains.js";
 import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
+import { AppHostingClient } from "./app-hosting.js";
 import { AppMessageClient } from "./app-messages.js";
 import { type CustdDownloadStream, responseDownloadStream } from "./download-stream.js";
 import { isLocalHostname } from "./secure-url.js";
@@ -3142,6 +3143,7 @@ export class LocalStorageQueueStorage implements QueueStorage {
   }
 }
 
+export * from "./app-hosting.js";
 export * from "./app-messages.js";
 
 export class CustdClient {
@@ -3150,6 +3152,7 @@ export class CustdClient {
   public readonly reporting: ReportingNamespace;
   public readonly schemas: SchemaNamespace;
   public readonly analytics: AnalyticsEventClient;
+  public readonly appHosting: AppHostingClient;
   public readonly appMessages: AppMessageClient;
   public readonly parsers: ParserClient;
   public readonly measurement: MeasurementClient;
@@ -3221,6 +3224,9 @@ export class CustdClient {
     );
     this.schemas = new SchemaNamespace((method, path, body) => this.apiRequest(method, path, body));
     this.analytics = new AnalyticsEventClient((method, path, body, options) =>
+      this.apiRequest(method, path, body, options),
+    );
+    this.appHosting = new AppHostingClient((method, path, body, options) =>
       this.apiRequest(method, path, body, options),
     );
     this.appMessages = new AppMessageClient(

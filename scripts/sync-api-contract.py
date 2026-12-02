@@ -23,9 +23,11 @@ from pathlib import Path
 
 import yaml
 
-SERVICES = ("admin-api", "analytics-api", "billing", "ingest-api", "schema-registry")
+SERVICES = ("admin-api", "analytics-api", "app-delivery", "billing", "ingest-api", "schema-registry")
+# app-delivery serves app hosting; the admin-api document describes its routes.
 OPENAPI = {
     "admin-api": "admin-api.openapi.yaml",
+    "app-delivery": "admin-api.openapi.yaml",
     "analytics-api": "analytics-api.openapi.yaml",
 }
 OPERATIONS = "api-operations.json"
@@ -50,6 +52,8 @@ def exclusion(method: str, path: str, router_mount: bool = False) -> str | None:
         return "identity-provider callback or gateway hook"
     if path.startswith("/.well-known/oauth"):
         return "OAuth discovery protocol"
+    if path == "/api/v1/github/webhooks":
+        return "signed GitHub App webhook delivery; GitHub is its only caller"
     return None
 
 

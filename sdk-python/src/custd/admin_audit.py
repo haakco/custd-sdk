@@ -150,11 +150,7 @@ _AUDIT_QUERY_KEYS = (*_AUDIT_EXPORT_QUERY_KEYS, "limit", "cursor")
 def _query(options: Mapping[str, object] | None, keys: tuple[str, ...] = _AUDIT_QUERY_KEYS) -> str:
     if not options:
         return ""
-    values = [
-        (key, str(options[key]))
-        for key in keys
-        if key in options and options[key] not in (None, "")
-    ]
+    values = [(key, str(options[key])) for key in keys if key in options and options[key] not in (None, "")]
     return "?" + urlencode(values) if values else ""
 
 
@@ -182,8 +178,18 @@ def _safe_event(value: object) -> AuditEvent:
         raise ValueError("custd: audit event response eventId must be a UUID") from None
     event: dict[str, object] = {}
     for key in (
-        "eventId", "tenantSlug", "actorKind", "actorReference", "actorDisplayName", "action", "resourceType",
-        "resourceId", "outcome", "correlationId", "operationId", "createdAt",
+        "eventId",
+        "tenantSlug",
+        "actorKind",
+        "actorReference",
+        "actorDisplayName",
+        "action",
+        "resourceType",
+        "resourceId",
+        "outcome",
+        "correlationId",
+        "operationId",
+        "createdAt",
     ):
         if key in value:
             event[key] = value[key]
@@ -214,7 +220,9 @@ def _safe_event(value: object) -> AuditEvent:
         ip_state = network.get("ipAddressState")
         ua_state = network.get("userAgentState")
         if ip_state in ("available", "redacted", "not_recorded") and ua_state in (
-            "available", "redacted", "not_recorded"
+            "available",
+            "redacted",
+            "not_recorded",
         ):
             safe_network: AuditNetworkDisclosure = {
                 "ipAddressState": cast(AuditDisclosureState, ip_state),
@@ -293,9 +301,7 @@ class AuditAdminClient:
         }
 
     def list_reporting_pack_events(self, pack_key: str) -> ReportingPackAuditListResponse:
-        response = self._admin.request(
-            "GET", "/reporting-packs/audit-events?" + urlencode({"packKey": pack_key})
-        )
+        response = self._admin.request("GET", "/reporting-packs/audit-events?" + urlencode({"packKey": pack_key}))
         # The server encodes an empty list as JSON null.
         events = response.get("events") or []
         if not isinstance(events, list):
@@ -304,7 +310,21 @@ class AuditAdminClient:
         for event in events:
             if not isinstance(event, Mapping):
                 raise ValueError("custd: reporting-pack audit event response must be an object")
-            safe_events.append(cast(ReportingPackAuditEvent, {key: event[key] for key in (
-                "action", "actorReference", "actorDisplayName", "resourceType", "packKey", "createdAt"
-            ) if key in event}))
+            safe_events.append(
+                cast(
+                    ReportingPackAuditEvent,
+                    {
+                        key: event[key]
+                        for key in (
+                            "action",
+                            "actorReference",
+                            "actorDisplayName",
+                            "resourceType",
+                            "packKey",
+                            "createdAt",
+                        )
+                        if key in event
+                    },
+                )
+            )
         return {"events": safe_events}

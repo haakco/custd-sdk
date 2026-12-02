@@ -39,12 +39,14 @@ class CapturingTransport:
         self.calls = []
 
     def __call__(self, url, event, headers, timeout):
-        self.calls.append({
-            "url": url,
-            "event": event,
-            "headers": headers,
-            "timeout": timeout,
-        })
+        self.calls.append(
+            {
+                "url": url,
+                "event": event,
+                "headers": headers,
+                "timeout": timeout,
+            }
+        )
         body = self.bodies.pop(0) if self.bodies is not None else ""
         return {"status": self.statuses.pop(0), "body": body}
 
@@ -150,21 +152,23 @@ class CustdClientTest(unittest.TestCase):
             validate_event({**self.base_event, "resolvedLabels": [], "vocabularyFingerprint": "server"})
 
     def test_create_dogfood_event_builds_canonical_shape(self):
-        event = create_dogfood_event({
-            "eventTypeSlug": "dogfood.producer.metric",
-            "schemaVersion": "1.0.0",
-            "companySlug": "haakco",
-            "sourceSystem": "vorrent",
-            "sourceCompany": "haakco",
-            "environment": "production",
-            "correlationId": "run-123",
-            "payload": {
-                "metric": "media_cache.queue_depth",
-                "value": 7,
-                "token": "secret",
-                "sourceSystem": "wrong",
-            },
-        })
+        event = create_dogfood_event(
+            {
+                "eventTypeSlug": "dogfood.producer.metric",
+                "schemaVersion": "1.0.0",
+                "companySlug": "haakco",
+                "sourceSystem": "vorrent",
+                "sourceCompany": "haakco",
+                "environment": "production",
+                "correlationId": "run-123",
+                "payload": {
+                    "metric": "media_cache.queue_depth",
+                    "value": 7,
+                    "token": "secret",
+                    "sourceSystem": "wrong",
+                },
+            }
+        )
 
         self.assertEqual("haakco", event["companySlug"])
         self.assertEqual("server", event["context"]["device"]["type"])
@@ -291,14 +295,18 @@ class CustdClientTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "events.json"
             poison_uuid = "evt-poison"
-            body = json.dumps({
-                "results": [{
-                    "eventUuid": poison_uuid,
-                    "success": False,
-                    "status": 422,
-                    "error": "invalid payload",
-                }],
-            })
+            body = json.dumps(
+                {
+                    "results": [
+                        {
+                            "eventUuid": poison_uuid,
+                            "success": False,
+                            "status": 422,
+                            "error": "invalid payload",
+                        }
+                    ],
+                }
+            )
             transport = CapturingTransport([202, 202], [body, body])
             client = CustdClient(
                 base_url="http://localhost:8080",
@@ -317,20 +325,22 @@ class CustdClientTest(unittest.TestCase):
 
             queued = FileQueueStorage(path).load()
             self.assertEqual([poison_uuid], [event["eventUuid"] for event in queued])
-            self.assertEqual([poison_uuid, poison_uuid], [
-                call["event"]["events"][0]["eventUuid"] for call in transport.calls
-            ])
+            self.assertEqual(
+                [poison_uuid, poison_uuid], [call["event"]["events"][0]["eventUuid"] for call in transport.calls]
+            )
 
     def test_file_queue_selectively_acknowledges_partial_batch_results(self):
         with tempfile.TemporaryDirectory() as directory:
             path = pathlib.Path(directory) / "events.json"
-            body = json.dumps({
-                "success": False,
-                "results": [
-                    {"eventUuid": "evt-ok", "success": True, "status": 202},
-                    {"eventUuid": "evt-bad", "success": False, "status": 422, "error": "poison"},
-                ],
-            })
+            body = json.dumps(
+                {
+                    "success": False,
+                    "results": [
+                        {"eventUuid": "evt-ok", "success": True, "status": 202},
+                        {"eventUuid": "evt-bad", "success": False, "status": 422, "error": "poison"},
+                    ],
+                }
+            )
             transport = CapturingTransport([202], [body])
             storage = FileQueueStorage(path)
             client = CustdClient(
@@ -491,12 +501,14 @@ class RfcProblemErrorTest(unittest.TestCase):
         )
 
     def test_single_send_surfaces_rfc9457_problem_detail(self):
-        problem = json.dumps({
-            "type": "validation-failed",
-            "title": "Validation Failed",
-            "status": 400,
-            "detail": "schemaVersion is required",
-        })
+        problem = json.dumps(
+            {
+                "type": "validation-failed",
+                "title": "Validation Failed",
+                "status": 400,
+                "detail": "schemaVersion is required",
+            }
+        )
         client = self._client([400], [problem])
 
         with self.assertRaises(RequestError) as ctx:
@@ -521,23 +533,25 @@ class RfcProblemErrorTest(unittest.TestCase):
             client.ingest_event(self.base_event)
 
     def test_batch_surfaces_failed_per_event_result(self):
-        body = json.dumps({
-            "success": True,
-            "results": [
-                {"eventUuid": "evt-ok", "success": True, "status": 202},
-                {
-                    "eventUuid": "evt-bad",
-                    "success": False,
-                    "status": 422,
-                    "error": {
-                        "type": "schema-mismatch",
-                        "title": "Schema Mismatch",
+        body = json.dumps(
+            {
+                "success": True,
+                "results": [
+                    {"eventUuid": "evt-ok", "success": True, "status": 202},
+                    {
+                        "eventUuid": "evt-bad",
+                        "success": False,
                         "status": 422,
-                        "detail": "payload.value must be a number",
+                        "error": {
+                            "type": "schema-mismatch",
+                            "title": "Schema Mismatch",
+                            "status": 422,
+                            "detail": "payload.value must be a number",
+                        },
                     },
-                },
-            ],
-        })
+                ],
+            }
+        )
         client = CustdClient(
             base_url="http://localhost:8080",
             token="token",
@@ -559,11 +573,13 @@ class RfcProblemErrorTest(unittest.TestCase):
         self.assertNotIn("evt-ok", message)
 
     def test_batch_accepts_snake_case_event_uuid(self):
-        body = json.dumps({
-            "results": [
-                {"event_uuid": "evt-bad", "success": False, "status": 400, "error": "boom"},
-            ],
-        })
+        body = json.dumps(
+            {
+                "results": [
+                    {"event_uuid": "evt-bad", "success": False, "status": 400, "error": "boom"},
+                ],
+            }
+        )
         client = CustdClient(
             base_url="http://localhost:8080",
             token="token",
@@ -578,10 +594,12 @@ class RfcProblemErrorTest(unittest.TestCase):
             client.flush()
 
     def test_batch_all_success_does_not_raise(self):
-        body = json.dumps({
-            "success": True,
-            "results": [{"eventUuid": self.base_event["eventUuid"], "success": True, "status": 202}],
-        })
+        body = json.dumps(
+            {
+                "success": True,
+                "results": [{"eventUuid": self.base_event["eventUuid"], "success": True, "status": 202}],
+            }
+        )
         client = CustdClient(
             base_url="http://localhost:8080",
             token="token",
@@ -594,12 +612,14 @@ class RfcProblemErrorTest(unittest.TestCase):
         client.flush()  # must not raise
 
     def test_batch_http_error_surfaces_rfc9457_problem(self):
-        problem = json.dumps({
-            "type": "unauthorized",
-            "title": "Unauthorized",
-            "status": 401,
-            "detail": "token expired",
-        })
+        problem = json.dumps(
+            {
+                "type": "unauthorized",
+                "title": "Unauthorized",
+                "status": 401,
+                "detail": "token expired",
+            }
+        )
         client = CustdClient(
             base_url="http://localhost:8080",
             token="token",

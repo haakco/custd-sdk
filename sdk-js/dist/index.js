@@ -10,6 +10,7 @@ import { SiteDomainAdminClient } from "./admin-site-domains.js";
 import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
+import { AppHostingClient } from "./app-hosting.js";
 import { AppMessageClient } from "./app-messages.js";
 import { responseDownloadStream } from "./download-stream.js";
 import { isLocalHostname } from "./secure-url.js";
@@ -223,6 +224,7 @@ export class LocalStorageQueueStorage {
         localStorage.removeItem(this.key);
     }
 }
+export * from "./app-hosting.js";
 export * from "./app-messages.js";
 export class CustdClient {
     constructor(config) {
@@ -264,6 +266,7 @@ export class CustdClient {
         this.storefronts = new StorefrontClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.schemas = new SchemaNamespace((method, path, body) => this.apiRequest(method, path, body));
         this.analytics = new AnalyticsEventClient((method, path, body, options) => this.apiRequest(method, path, body, options));
+        this.appHosting = new AppHostingClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.appMessages = new AppMessageClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), async (path, options) => {
             const response = await this.apiDownloadResponse(path, options);
             if (options?.metadata)
