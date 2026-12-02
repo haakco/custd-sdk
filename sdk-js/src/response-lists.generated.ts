@@ -10,7 +10,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/audit/events": ["events", "events[].actorRoles", "events[].changes"],
   "GET /api/v1/admin/audit/events/{eventId}": ["actorRoles", "changes"],
   "GET /api/v1/admin/audit/events/export": ["events", "events[].actorRoles", "events[].changes"],
-  "GET /api/v1/admin/auth-projects": ["projects"],
+  "GET /api/v1/admin/auth-projects": ["emptyProjects", "projects"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/app-links": ["links"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/capability": [
     "identityModes",
@@ -1714,6 +1714,15 @@ export const APP_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/app/item/runs": ["runs"],
   "GET /api/v1/app/items": ["items"],
   "GET /api/v1/app/messages/{messageUuid}": ["message.attachmentPageMatches", "message.media", "message.participants"],
+  "GET /api/v1/app/messages/{messageUuid}/context": [
+    "messages",
+    "messages[].attachmentPageMatches",
+    "messages[].media",
+    "messages[].participants",
+  ],
+  "GET /api/v1/app/messages/chats": ["chats"],
+  "GET /api/v1/app/messages/coverage": ["chats", "chats[].sources.observed", "conflicts", "reasons", "sources"],
+  "GET /api/v1/app/messages/people": ["people"],
   "GET /api/v1/app/models/latest": [
     "boundInputs",
     "information.inputs",
@@ -1956,8 +1965,10 @@ export const APP_RESPONSE_LISTS: ResponseListTable = {
     "item.uncertaintyModel.version.quantities",
     "item.uncertaintyModel.version.quantities[].input.samples",
   ],
+  "POST /api/v1/app/messages/aliases": ["results"],
   "POST /api/v1/app/messages/batch": ["results"],
   "POST /api/v1/app/messages/mutations": ["results"],
+  "POST /api/v1/app/messages/observations": ["results"],
   "POST /api/v1/app/messages/search": [
     "messages",
     "messages[].attachmentPageMatches",
