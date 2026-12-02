@@ -29,14 +29,30 @@ class AppHostingEnvVar(TypedDict):
     value: str
 
 
+class AppHostingSecretEnv(TypedDict):
+    """One secret environment value, by name only. Its value is written with set_secret."""
+
+    name: str
+
+
 class AppHostingServer(TypedDict):
+    """The app server. runCommand starts it, run in sourceRoot (omitted for the repository root).
+
+    systemPackages are up to 16 unique operating system package names the build installs. secrets
+    name values written with set_secret; the server starts once every one has a value.
+    """
+
     repositorySelectionUuid: str
-    runtime: Literal["dotnet", "go", "laravel", "node", "php", "python", "ruby", "rust"]
+    runCommand: list[str]
+    runtime: Literal["dotnet", "go", "laravel", "node", "python", "ruby", "rust"]
     healthPath: str
     resources: AppHostingServerResources
     port: int
+    sourceRoot: NotRequired[str]
     runtimeVersion: NotRequired[str]
+    systemPackages: NotRequired[list[str]]
     env: NotRequired[list[AppHostingEnvVar]]
+    secrets: NotRequired[list[AppHostingSecretEnv]]
 
 
 class AppHostingDatabase(TypedDict):
@@ -234,6 +250,17 @@ class AppHostingClient:
         """The environment's selected repository."""
         return self._call(AppHostingSelectedRepository, "GET", env, "/github/repository")
 
+    def set_secret(self, env: AppHostingEnvironment, name: str, value: str) -> None:
+        """Write the value of a secret the latest declaration names; no call returns it."""
+        secret = name.strip()
+        if not secret:
+            raise ValueError("custd: app hosting secret needs a name")
+        self._exchange("PUT", self._path(env, f"/secrets/{quote_path(secret)}"), {"value": value})
+
+    def give_server_credential(self, env: AppHostingEnvironment) -> None:
+        """Give the app's server a new Custd credential in its reserved CUSTD_* secrets; it is never returned."""
+        self._exchange("POST", self._path(env, "/server-credential"))
+
     def deploy(self, env: AppHostingEnvironment) -> AppHostingStatus:
         """Schedule a build of the selected repository's default branch."""
         return self._call(AppHostingStatus, "POST", env, "/deploys")
@@ -273,21 +300,27 @@ class AppHostingClient:
         suffix: str,
         payload: dict[str, object] | None = None,
     ) -> _DTO:
+        return self._send(dto, method, self._path(env, suffix), payload)
+
+    @staticmethod
+    def _path(env: AppHostingEnvironment, suffix: str) -> str:
         environment = env["projectEnvironmentUuid"].strip()
         if not environment:
             raise ValueError("custd: app hosting needs a company slug and a project environment UUID")
-        path = f"{_company_path(env['companySlug'])}/{quote_path(environment)}{suffix}"
-        return self._send(dto, method, path, payload)
+        return f"{_company_path(env['companySlug'])}/{quote_path(environment)}{suffix}"
 
     def _send(self, dto: type[_DTO], method: str, path: str, payload: dict[str, object] | None = None) -> _DTO:
+        body = self._exchange(method, path, payload)
+        return _decode_dto(dto, json.loads(body) if isinstance(body, str) else body)
+
+    def _exchange(self, method: str, path: str, payload: dict[str, object] | None = None) -> object:
         result = self._transport(
             method, self._client.base_url + path, payload, self._client._headers(), self._client.timeout
         )
         status = int(result["status"])
         if not 200 <= status < 300:
             raise problem_request_error(status, result.get("body"), "app hosting")
-        body = result.get("body")
-        return _decode_dto(dto, json.loads(body) if isinstance(body, str) else body)
+        return result.get("body")
 
 
 def _company_path(company_slug: str) -> str:

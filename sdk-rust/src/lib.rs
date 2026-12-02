@@ -138,8 +138,8 @@ pub use app_hosting::{
     AppHostingGitHubCallbackRequest, AppHostingGitHubConnect, AppHostingGitHubConnection,
     AppHostingGitHubInstallation, AppHostingGitHubRepository, AppHostingGitHubRepositoryRequest,
     AppHostingGitHubRepositorySelection, AppHostingGitHubShownRepository, AppHostingLogEntry,
-    AppHostingLogs, AppHostingResourceStatus, AppHostingSelectedRepository, AppHostingServer,
-    AppHostingServerResources, AppHostingStatus,
+    AppHostingLogs, AppHostingResourceStatus, AppHostingSecretEnv, AppHostingSelectedRepository,
+    AppHostingServer, AppHostingServerResources, AppHostingStatus,
 };
 pub use app_meetings::{
     APP_ITEM_MEETING_STEP_REFUSED, AppMeeting, AppMeetingAction, AppMeetingAdjustment,

@@ -28,15 +28,29 @@ pub struct AppHostingDeclaration {
 }
 
 /// The app server. `repository_selection_uuid` comes from `select_app_hosting_repository`.
-/// DATABASE_URL, the S3_* names and CUSTD_* names are reserved and may not appear in `env`.
+/// `run_command` starts the server, run in `source_root`, the repository directory the build runs
+/// in (`None` for its root). `system_packages` are up to 16 unique operating system package names
+/// the build installs. `secrets` name values written with `set_app_hosting_secret`; the server
+/// starts once every one has a value. DATABASE_URL, the S3_* names and CUSTD_* names are reserved
+/// and may not appear in `env` or `secrets`.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingServer {
     pub repository_selection_uuid: String,
-    /// One of dotnet, go, laravel, node, php, python, ruby or rust.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_root: Option<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub run_command: Vec<String>,
+    /// One of dotnet, go, laravel, node, python, ruby or rust.
     pub runtime: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime_version: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub system_packages: Vec<String>,
     pub health_path: String,
     #[serde(
         default,
@@ -44,6 +58,12 @@ pub struct AppHostingServer {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub env: Vec<AppHostingEnvVar>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub secrets: Vec<AppHostingSecretEnv>,
     pub resources: AppHostingServerResources,
     pub port: i64,
 }
@@ -58,6 +78,19 @@ pub struct AppHostingServerResources {
     pub memory_request_mib: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub memory_limit_mib: Option<i64>,
+}
+
+/// One secret environment value, by name only. Its value is written with `set_app_hosting_secret`.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSecretEnv {
+    pub name: String,
+}
+
+/// One declared secret's value. It is written once and never returned.
+#[derive(Serialize)]
+struct AppHostingSecretValue<'a> {
+    value: &'a str,
 }
 
 /// One public (non-secret) environment value.
@@ -326,6 +359,35 @@ impl CustdClient {
     ) -> Result<AppHostingDeclarationResponse> {
         let path = app_hosting_path(env, "/declaration")?;
         self.call(Method::Put, &path, Some(declaration))
+    }
+
+    /// Write the value of a secret the latest declaration names. The value goes to the app's secret
+    /// store and no call returns it. Accepted once the app's status is secrets_required or it runs
+    /// its latest declaration.
+    pub fn set_app_hosting_secret(
+        &self,
+        env: &AppHostingEnvironment,
+        name: &str,
+        value: &str,
+    ) -> Result<()> {
+        let secret = name.trim();
+        if secret.is_empty() {
+            return Err(Error::InvalidInput(
+                "app hosting secret needs a name".into(),
+            ));
+        }
+        let path = app_hosting_path(env, &format!("/secrets/{}", percent_encode(secret)))?;
+        self.call(Method::Put, &path, Some(&AppHostingSecretValue { value }))
+    }
+
+    /// Give the app's server a new Custd credential in its reserved CUSTD_* secrets; it is never
+    /// returned. Calling it again rotates the credential.
+    pub fn give_app_hosting_server_credential(&self, env: &AppHostingEnvironment) -> Result<()> {
+        self.call(
+            Method::Post,
+            &app_hosting_path(env, "/server-credential")?,
+            NO_BODY,
+        )
     }
 
     /// Schedule a build of the selected repository's default branch.

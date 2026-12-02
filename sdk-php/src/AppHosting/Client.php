@@ -43,6 +43,28 @@ final class Client
         return DeclarationResponse::fromPayload($this->http->object('GET', $environment->path().'/declaration'));
     }
 
+    /**
+     * Write the value of a secret the latest declaration names. The value goes to the app's secret store and no call
+     * returns it. Accepted once the app's status is secrets_required or it runs its latest declaration.
+     */
+    public function setSecret(Environment $environment, string $name, string $value): void
+    {
+        $secret = trim($name);
+        if ($secret === '') {
+            throw new \InvalidArgumentException('custd: app hosting secret needs a name');
+        }
+        $this->http->none('PUT', $environment->path().'/secrets/'.rawurlencode($secret), [], ['value' => $value]);
+    }
+
+    /**
+     * Give the app's server a new Custd credential in its reserved CUSTD_* secrets; it is never returned. Calling it
+     * again rotates the credential.
+     */
+    public function giveServerCredential(Environment $environment): void
+    {
+        $this->http->none('POST', $environment->path().'/server-credential');
+    }
+
     /** Schedule a build of the selected repository's default branch. */
     public function deploy(Environment $environment): Status
     {

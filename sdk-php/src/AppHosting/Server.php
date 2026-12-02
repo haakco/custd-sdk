@@ -7,20 +7,32 @@ namespace HaakCo\Custd\AppHosting;
 use HaakCo\Custd\Fields;
 
 /**
- * The app server, built from the selected GitHub repository. runtime is one of dotnet, go, laravel, node, php,
- * python, ruby or rust. DATABASE_URL, the S3_* names and CUSTD_* names are reserved and may not appear in env.
+ * The app server, built from the selected GitHub repository. runtime is one of dotnet, go, laravel, node, python,
+ * ruby or rust. runCommand starts the server, run in sourceRoot, the repository directory the build runs in (null for
+ * its root). systemPackages are up to 16 unique operating system package names the build installs. secrets name
+ * values written with Client::setSecret; the server starts once every one has a value. DATABASE_URL, the S3_* names
+ * and CUSTD_* names are reserved and may not appear in env or secrets.
  */
 final readonly class Server
 {
-    /** @param list<EnvVar> $env */
+    /**
+     * @param list<string> $runCommand
+     * @param list<EnvVar> $env
+     * @param list<SecretEnv> $secrets
+     * @param list<string> $systemPackages
+     */
     public function __construct(
         public string $repositorySelectionUuid,
         public string $runtime,
         public string $healthPath,
         public int $port,
         public ServerResources $resources,
+        public array $runCommand,
         public ?string $runtimeVersion = null,
         public array $env = [],
+        public ?string $sourceRoot = null,
+        public array $secrets = [],
+        public array $systemPackages = [],
     ) {
     }
 
@@ -32,8 +44,12 @@ final readonly class Server
             Fields::string($payload, 'healthPath'),
             Fields::integer($payload, 'port'),
             ServerResources::fromPayload(Fields::object($payload, 'resources')),
+            Fields::optionalStrings($payload, 'runCommand') ?? [],
             Fields::optionalString($payload, 'runtimeVersion'),
             array_map(EnvVar::fromPayload(...), Fields::optionalObjects($payload, 'env') ?? []),
+            Fields::optionalString($payload, 'sourceRoot'),
+            array_map(SecretEnv::fromPayload(...), Fields::optionalObjects($payload, 'secrets') ?? []),
+            Fields::optionalStrings($payload, 'systemPackages') ?? [],
         );
     }
 
@@ -46,12 +62,22 @@ final readonly class Server
             'healthPath' => $this->healthPath,
             'port' => $this->port,
             'resources' => $this->resources->serialise(),
+            'runCommand' => $this->runCommand,
         ];
         if ($this->runtimeVersion !== null) {
             $payload['runtimeVersion'] = $this->runtimeVersion;
         }
+        if ($this->sourceRoot !== null) {
+            $payload['sourceRoot'] = $this->sourceRoot;
+        }
         if ($this->env !== []) {
             $payload['env'] = array_map(static fn (EnvVar $value): array => $value->serialise(), $this->env);
+        }
+        if ($this->secrets !== []) {
+            $payload['secrets'] = array_map(static fn (SecretEnv $secret): array => $secret->serialise(), $this->secrets);
+        }
+        if ($this->systemPackages !== []) {
+            $payload['systemPackages'] = $this->systemPackages;
         }
 
         return $payload;

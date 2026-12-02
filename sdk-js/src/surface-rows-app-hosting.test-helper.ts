@@ -14,6 +14,7 @@ export const appHostingRows: RowArea = {
           server: {
             repositorySelectionUuid: "sel-1",
             runtime: "node",
+            runCommand: ["node", "server.js"],
             healthPath: "/health",
             resources: { cpuRequestMillicores: 100, memoryRequestMib: 128 },
             port: 8080,
@@ -26,6 +27,16 @@ export const appHostingRows: RowArea = {
       call: (c) => c.custd.appHosting.list("acme"),
     },
     { id: `app-delivery GET ${root}/github`, params, call: (c) => c.custd.appHosting.gitHub(env) },
+    {
+      id: `app-delivery PUT ${root}/secrets/{name}`,
+      params: { ...params, name: "API_KEY" },
+      call: (c) => c.custd.appHosting.setSecret(env, "API_KEY", "value"),
+    },
+    {
+      id: `app-delivery POST ${root}/server-credential`,
+      params,
+      call: (c) => c.custd.appHosting.giveServerCredential(env),
+    },
     { id: `app-delivery GET ${root}/declaration`, params, call: (c) => c.custd.appHosting.declaration(env) },
     { id: `app-delivery GET ${root}/github/repository`, params, call: (c) => c.custd.appHosting.repository(env) },
     { id: `app-delivery POST ${root}/deploys`, params, call: (c) => c.custd.appHosting.deploy(env) },

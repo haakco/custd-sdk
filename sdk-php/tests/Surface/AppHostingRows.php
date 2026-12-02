@@ -17,11 +17,13 @@ final class AppHostingRows
     {
         $env = new AH\Environment('acme', 'env-1');
         $values = ['companySlug' => 'acme', 'projectEnvironmentUuid' => 'env-1'];
-        $declaration = new AH\Declaration(new AH\Server('sel-1', 'node', '/health', 8080, new AH\ServerResources(250, 256)));
+        $declaration = new AH\Declaration(new AH\Server('sel-1', 'node', '/health', 8080, new AH\ServerResources(250, 256), ['./server']));
 
         return [
             [sprintf(self::ROOT, 'PUT', '/declaration'), 'PUT', $values, fn (CustdClient $c) => $c->appHosting()->declare($env, $declaration)],
             ['app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments', 'GET', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->appHosting()->listEnvironments('acme')],
+            [sprintf(self::ROOT, 'PUT', '/secrets/{name}'), 'PUT', $values + ['name' => 'API_KEY'], fn (CustdClient $c) => $c->appHosting()->setSecret($env, 'API_KEY', 'value')],
+            [sprintf(self::ROOT, 'POST', '/server-credential'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->giveServerCredential($env)],
             [sprintf(self::ROOT, 'GET', '/github'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->gitHubConnection($env)],
             [sprintf(self::ROOT, 'GET', '/declaration'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->getDeclaration($env)],
             [sprintf(self::ROOT, 'GET', '/github/repository'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->repository($env)],

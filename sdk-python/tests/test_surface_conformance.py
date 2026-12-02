@@ -217,6 +217,7 @@ ROUTES: dict[str, RouteCase] = {
             {
                 "server": {
                     "repositorySelectionUuid": "sel-1",
+                    "runCommand": ["node", "server.js"],
                     "runtime": "node",
                     "healthPath": "/health",
                     "resources": {"cpuRequestMillicores": 100, "memoryRequestMib": 128},
@@ -228,6 +229,14 @@ ROUTES: dict[str, RouteCase] = {
     "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments",
         lambda c: c.app_hosting.list("acme"),
+    ),
+    f"app-delivery PUT {APP_HOSTING_ROUTE}/secrets/{{name}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/secrets/API_KEY",
+        lambda c: c.app_hosting.set_secret(APP_HOSTING_ENV, "API_KEY", "value"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/server-credential": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/server-credential",
+        lambda c: c.app_hosting.give_server_credential(APP_HOSTING_ENV),
     ),
     f"app-delivery GET {APP_HOSTING_ROUTE}/github": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/github",

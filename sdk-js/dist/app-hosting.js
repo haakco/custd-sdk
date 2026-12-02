@@ -18,6 +18,26 @@ export class AppHostingClient {
     declaration(env, options) {
         return this.request("GET", `${appHostingPath(env)}/declaration`, undefined, options);
     }
+    /**
+     * Writes the value of a secret the latest declaration names. The value goes to the app's secret
+     * store and no call returns it. Accepted once the app's status is secrets_required or it runs its
+     * latest declaration.
+     */
+    setSecret(env, name, value, options) {
+        const secret = name.trim();
+        if (!secret)
+            throw new Error("custd: app hosting secret needs a name");
+        const body = { value };
+        return this.request("PUT", `${appHostingPath(env)}/secrets/${encodeURIComponent(secret)}`, body, options);
+    }
+    /**
+     * Issues the app's server a new Custd credential and writes it into the server's reserved CUSTD_*
+     * secrets; it is never returned. Calling it again rotates the credential. A machine credential
+     * names the platform user it acts for with options.owningUserUuid.
+     */
+    giveServerCredential(env, options) {
+        return this.request("POST", `${appHostingPath(env)}/server-credential`, undefined, options);
+    }
     /** Schedules a build of the selected repository's default branch. */
     deploy(env, options) {
         return this.request("POST", `${appHostingPath(env)}/deploys`, undefined, options);

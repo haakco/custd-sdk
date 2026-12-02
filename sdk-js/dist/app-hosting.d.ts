@@ -17,16 +17,31 @@ export type AppHostingEnvVar = {
     name: string;
     value: string;
 };
+/** One secret environment value, by name only. Its value is written with setSecret. */
+export type AppHostingSecretEnv = {
+    name: string;
+};
+/** One declared secret's value. It is written once and never returned. */
+export type AppHostingSecretValue = {
+    value: string;
+};
 /**
- * The app server, built from the selected repository. DATABASE_URL, the S3_* names and CUSTD_*
- * names are reserved and may not appear in env.
+ * The app server, built from the selected repository. runCommand starts the server, run in
+ * sourceRoot, the repository directory the build runs in (omitted for its root). systemPackages are
+ * up to 16 unique operating system package names the build installs. secrets name values written
+ * with setSecret; the server starts once every one has a value. DATABASE_URL, the S3_* names and
+ * CUSTD_* names are reserved and may not appear in env or secrets.
  */
 export type AppHostingServer = {
     repositorySelectionUuid: string;
-    runtime: "dotnet" | "go" | "laravel" | "node" | "php" | "python" | "ruby" | "rust";
+    sourceRoot?: string;
+    runCommand: string[];
+    runtime: "dotnet" | "go" | "laravel" | "node" | "python" | "ruby" | "rust";
     runtimeVersion?: string;
+    systemPackages?: string[];
     healthPath: string;
     env?: AppHostingEnvVar[];
+    secrets?: AppHostingSecretEnv[];
     resources: AppHostingServerResources;
     port: number;
 };
@@ -178,6 +193,18 @@ export declare class AppHostingClient {
     gitHub(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingGitHubConnection>;
     /** The latest declared revision. */
     declaration(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingDeclarationResponse>;
+    /**
+     * Writes the value of a secret the latest declaration names. The value goes to the app's secret
+     * store and no call returns it. Accepted once the app's status is secrets_required or it runs its
+     * latest declaration.
+     */
+    setSecret(env: AppHostingEnvironment, name: string, value: string, options?: RequestOptions): Promise<void>;
+    /**
+     * Issues the app's server a new Custd credential and writes it into the server's reserved CUSTD_*
+     * secrets; it is never returned. Calling it again rotates the credential. A machine credential
+     * names the platform user it acts for with options.owningUserUuid.
+     */
+    giveServerCredential(env: AppHostingEnvironment, options?: RequestOptions): Promise<void>;
     /** Schedules a build of the selected repository's default branch. */
     deploy(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingStatus>;
     /** Schedules removal of the app server, database and bucket. */

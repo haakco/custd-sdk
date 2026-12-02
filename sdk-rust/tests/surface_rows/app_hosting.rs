@@ -7,7 +7,7 @@ use custd_sdk::{
 };
 
 use super::round_trip;
-use crate::{Row, row};
+use crate::{Row, bodiless, row};
 
 fn env() -> AppHostingEnvironment {
     AppHostingEnvironment {
@@ -18,6 +18,16 @@ fn env() -> AppHostingEnvironment {
 
 pub fn rows() -> Vec<Row> {
     vec![
+        bodiless(
+            "app-delivery PUT /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/secrets/{name}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/secrets/API_KEY",
+            |c| drop(c.custd.set_app_hosting_secret(&env(), "API_KEY", "value")),
+        ),
+        bodiless(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/server-credential",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/server-credential",
+            |c| drop(c.custd.give_app_hosting_server_credential(&env())),
+        ),
         row(
             "app-delivery PUT /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/declaration",
             "/api/v1/app-hosting/companies/acme/environments/env-1/declaration",
