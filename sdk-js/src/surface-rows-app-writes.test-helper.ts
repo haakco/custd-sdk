@@ -46,6 +46,15 @@ export const appWriteRows: RowArea = {
           facts: [{ sequence: 1, meter: "cases", unit: "count", quantity: 1, occurredAt }],
         }),
     },
+    {
+      id: "admin-api POST /api/v1/admin/apps/{slug}/principal-authority",
+      params,
+      call: (c) =>
+        c.custd.admin.authProjects.checkAppPrincipalAuthority("slug-1", {
+          organisationId: "org-1",
+          principalId: "principal-1",
+        }),
+    },
   ],
   decoded: [credentials],
 };

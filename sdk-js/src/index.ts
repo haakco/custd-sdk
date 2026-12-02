@@ -185,9 +185,13 @@ export type {
 } from "./admin-app-releases.js";
 export {
   APP_AUDIT_OUTCOMES,
+  APP_PRINCIPAL_AUTHORITY_REASONS,
   type AppAuditEvent,
   type AppAuditEventBatch,
   type AppAuditOutcome,
+  type AppPrincipalAuthorityDecision,
+  type AppPrincipalAuthorityReason,
+  type AppPrincipalAuthorityRequest,
   type AppServerCredential,
   type AppServerCredentialList,
   type AppUsageBatch,

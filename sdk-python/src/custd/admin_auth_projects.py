@@ -22,6 +22,8 @@ from .admin_auth_project_hosting import (
     AppDeployCredentialList,
     AppListResponse,
     AppOverview,
+    AppPrincipalAuthorityDecision,
+    AppPrincipalAuthorityRequest,
     AppRelease,
     AppReleaseCreateRequest,
     AppReleaseList,
@@ -1680,6 +1682,17 @@ class AuthProjectAdminClient:
     def record_app_usage(self, slug: str, batch: AppUsageBatch) -> AppWriteResult:
         """Record the app's usage facts. Call it with the app's server credential."""
         return cast(AppWriteResult, self._admin.request("POST", f"{_app_path(slug)}/usage", dict(batch)))
+
+    def check_app_principal_authority(
+        self, slug: str, request: AppPrincipalAuthorityRequest
+    ) -> AppPrincipalAuthorityDecision:
+        """Ask whether a principal is still an enabled member of the organisation with app access.
+
+        Call it with the app's server credential. An error means Custd could not answer, never a
+        refusal.
+        """
+        path = f"{_app_path(slug)}/principal-authority"
+        return cast(AppPrincipalAuthorityDecision, self._admin.request("POST", path, dict(request)))
 
     def pause_app(self, slug: str, options: AdminRequestOptions | None = None) -> AppSummary:
         return self._app_action(slug, "pause", None, options)

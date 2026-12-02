@@ -382,3 +382,22 @@ class AppWriteResult(TypedDict):
 
     recorded: int
     duplicates: int
+
+
+AppPrincipalAuthorityReason = Literal[
+    "authorized", "not_member", "suspended", "app_access_revoked", "unknown_principal"
+]
+
+
+class AppPrincipalAuthorityRequest(TypedDict):
+    """A principal the app stored, such as a connector grant's owner. It carries no token of theirs."""
+
+    organisationId: str
+    principalId: str
+
+
+class AppPrincipalAuthorityDecision(TypedDict):
+    """Custd's current answer. A refusal has ``authorized`` false and one reason."""
+
+    authorized: bool
+    reason: AppPrincipalAuthorityReason

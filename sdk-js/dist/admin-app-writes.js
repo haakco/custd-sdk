@@ -8,3 +8,11 @@ export const APP_AUDIT_OUTCOMES = {
     failure: "failure",
     denied: "denied",
 };
+/** App principal authority reasons. `authorized` is the only one that admits. */
+export const APP_PRINCIPAL_AUTHORITY_REASONS = {
+    authorized: "authorized",
+    notMember: "not_member",
+    suspended: "suspended",
+    appAccessRevoked: "app_access_revoked",
+    unknownPrincipal: "unknown_principal",
+};

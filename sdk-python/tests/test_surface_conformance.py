@@ -2113,6 +2113,12 @@ ROUTES: dict[str, RouteCase] = {
             },
         ),
     ),
+    "admin-api POST /api/v1/admin/apps/{slug}/principal-authority": RouteCase(
+        "/api/v1/admin/apps/done-when/principal-authority",
+        lambda c: c.admin.auth_projects.check_app_principal_authority(
+            "done-when", {"organisationId": "org-1", "principalId": "principal-1"}
+        ),
+    ),
     "admin-api POST /api/v1/admin/apps/{slug}/pause": RouteCase(
         "/api/v1/admin/apps/done-when/pause", lambda c: c.admin.auth_projects.pause_app("done-when", OPT)
     ),

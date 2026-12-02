@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\App\AppAuditEventBatch;
+use HaakCo\Custd\Admin\App\AppPrincipalAuthorityDecision;
+use HaakCo\Custd\Admin\App\AppPrincipalAuthorityRequest;
 use HaakCo\Custd\Admin\App\AppCreateRequest;
 use HaakCo\Custd\Admin\App\AppCreation;
 use HaakCo\Custd\Admin\App\AppDeployCredentialList;
@@ -113,8 +115,8 @@ final class AppClient
     }
 
     /**
-     * Create a client-credentials OAuth client holding apps.audit.write and apps.usage.write that reaches only this
-     * app's audit and usage writes.
+     * Create a client-credentials OAuth client holding apps.audit.write, apps.usage.write and apps.authority.read that
+     * reaches only this app's audit and usage writes and its principal authority check.
      */
     public function createServerCredential(string $slug): AppServerCredential
     {
@@ -143,6 +145,15 @@ final class AppClient
     public function recordUsage(string $slug, AppUsageBatch $batch): AppWriteResult
     {
         return AppWriteResult::fromPayload($this->http->object('POST', '/api/v1/admin/apps/' . rawurlencode($slug) . '/usage', [], $batch->serialise()));
+    }
+
+    /**
+     * Ask whether a principal is still an enabled member of the organisation with access to the app. Call it with the
+     * app's server credential. An exception means Custd could not answer, never a refusal.
+     */
+    public function checkPrincipalAuthority(string $slug, AppPrincipalAuthorityRequest $request): AppPrincipalAuthorityDecision
+    {
+        return AppPrincipalAuthorityDecision::fromPayload($this->http->object('POST', '/api/v1/admin/apps/' . rawurlencode($slug) . '/principal-authority', [], $request->serialise()));
     }
 
     /**

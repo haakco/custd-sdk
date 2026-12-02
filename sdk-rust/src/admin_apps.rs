@@ -174,6 +174,24 @@ pub struct AppWriteResult {
     pub duplicates: i64,
 }
 
+/// A principal an app stored, such as a connector grant's owner. It carries no
+/// token of theirs.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPrincipalAuthorityRequest {
+    pub organisation_id: String,
+    pub principal_id: String,
+}
+
+/// Custd's current answer. A refusal has `authorized` false and one reason:
+/// `not_member`, `suspended`, `app_access_revoked` or `unknown_principal`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPrincipalAuthorityDecision {
+    pub authorized: bool,
+    pub reason: String,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AppSummaryStatus {
     #[serde(rename = "needs_attention")]
@@ -516,6 +534,25 @@ impl CustdClient {
             None,
         );
         self.call(Method::Post, &path, Some(batch))
+    }
+
+    /// Ask whether a principal is still an enabled member of the organisation
+    /// with access to the app. Call it with the app's server credential. An
+    /// error means Custd could not answer, never a refusal.
+    pub fn check_app_principal_authority(
+        &self,
+        slug: &str,
+        request: &AppPrincipalAuthorityRequest,
+    ) -> Result<AppPrincipalAuthorityDecision> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/apps/{}/principal-authority",
+                percent_encode(slug)
+            ),
+            &[],
+            None,
+        );
+        self.call(Method::Post, &path, Some(request))
     }
 }
 

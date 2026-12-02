@@ -224,8 +224,9 @@ export class AuthProjectAdminClient {
         return { credentials: list.credentials ?? [] };
     }
     /**
-     * Create a client-credentials OAuth client holding `apps.audit.write` and `apps.usage.write`
-     * that reaches only this app's audit and usage writes. Its secret is shown once.
+     * Create a client-credentials OAuth client holding `apps.audit.write`, `apps.usage.write` and
+     * `apps.authority.read` that reaches only this app's audit and usage writes and its principal
+     * authority check. Its secret is shown once.
      */
     createAppServerCredential(slug, options) {
         return this.request("POST", `${appPath(slug)}/server-credentials`, undefined, options);
@@ -242,6 +243,14 @@ export class AuthProjectAdminClient {
     /** Record the app's usage facts. Call it with the app's server credential. */
     recordAppUsage(slug, batch, options) {
         return this.request("POST", `${appPath(slug)}/usage`, batch, options);
+    }
+    /**
+     * Ask whether a principal is still an enabled member of the organisation with access to the app.
+     * Call it with the app's server credential. A rejection means Custd could not answer, never a refusal.
+     */
+    checkAppPrincipalAuthority(slug, request, options) {
+        const path = `${appPath(slug)}/principal-authority`;
+        return this.request("POST", path, request, options);
     }
     /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
     async deletePurchaseHandoffCredential(slug, clientId, options) {

@@ -55,3 +55,22 @@ export type AppWriteResult = {
     recorded: number;
     duplicates: number;
 };
+/** App principal authority reasons. `authorized` is the only one that admits. */
+export declare const APP_PRINCIPAL_AUTHORITY_REASONS: {
+    readonly authorized: "authorized";
+    readonly notMember: "not_member";
+    readonly suspended: "suspended";
+    readonly appAccessRevoked: "app_access_revoked";
+    readonly unknownPrincipal: "unknown_principal";
+};
+export type AppPrincipalAuthorityReason = (typeof APP_PRINCIPAL_AUTHORITY_REASONS)[keyof typeof APP_PRINCIPAL_AUTHORITY_REASONS];
+/** A principal the app stored, such as a connector grant's owner. It carries no token of theirs. */
+export type AppPrincipalAuthorityRequest = {
+    organisationId: string;
+    principalId: string;
+};
+/** Custd's current answer. A refusal has `authorized` false and one reason. */
+export type AppPrincipalAuthorityDecision = {
+    authorized: boolean;
+    reason: AppPrincipalAuthorityReason;
+};

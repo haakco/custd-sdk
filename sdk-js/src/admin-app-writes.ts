@@ -60,3 +60,21 @@ export type AppUsageBatch = { facts: AppUsageFact[] };
 
 /** What one write recorded and what Custd already had. */
 export type AppWriteResult = { recorded: number; duplicates: number };
+
+/** App principal authority reasons. `authorized` is the only one that admits. */
+export const APP_PRINCIPAL_AUTHORITY_REASONS = {
+  authorized: "authorized",
+  notMember: "not_member",
+  suspended: "suspended",
+  appAccessRevoked: "app_access_revoked",
+  unknownPrincipal: "unknown_principal",
+} as const;
+
+export type AppPrincipalAuthorityReason =
+  (typeof APP_PRINCIPAL_AUTHORITY_REASONS)[keyof typeof APP_PRINCIPAL_AUTHORITY_REASONS];
+
+/** A principal the app stored, such as a connector grant's owner. It carries no token of theirs. */
+export type AppPrincipalAuthorityRequest = { organisationId: string; principalId: string };
+
+/** Custd's current answer. A refusal has `authorized` false and one reason. */
+export type AppPrincipalAuthorityDecision = { authorized: boolean; reason: AppPrincipalAuthorityReason };

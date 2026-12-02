@@ -1,7 +1,8 @@
 use custd_sdk::{
     AppAuditEventBatch, AppCreateRequest, AppCreation, AppDeployCredential,
-    AppDeployCredentialList, AppListResponse, AppOverview, AppServerCredential,
-    AppServerCredentialList, AppSignInRequest, AppSummary, AppUsageBatch, AppWriteResult,
+    AppDeployCredentialList, AppListResponse, AppOverview, AppPrincipalAuthorityDecision,
+    AppPrincipalAuthorityRequest, AppServerCredential, AppServerCredentialList, AppSignInRequest,
+    AppSummary, AppUsageBatch, AppWriteResult,
 };
 
 use super::{body, round_trip};
@@ -138,6 +139,19 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<AppWriteResult>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/apps/{slug}/principal-authority",
+            "/api/v1/admin/apps/s-1/principal-authority",
+            |c| {
+                drop(c.custd.check_app_principal_authority(
+                    "s-1",
+                    &body::<AppPrincipalAuthorityRequest>(
+                        r#"{"organisationId":"o-1","principalId":"p-1"}"#,
+                    ),
+                ))
+            },
+            round_trip::<AppPrincipalAuthorityDecision>,
         ),
     ]
 }
