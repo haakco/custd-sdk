@@ -16,6 +16,13 @@ import type {
   AppReleasePromotion,
   AppReleaseUploadedFile,
 } from "./admin-app-releases.js";
+import type {
+  AppAuditEventBatch,
+  AppServerCredential,
+  AppServerCredentialList,
+  AppUsageBatch,
+  AppWriteResult,
+} from "./admin-app-writes.js";
 import {
   type AppCreateRequest,
   type AppCreation,
@@ -1235,6 +1242,37 @@ export class AuthProjectAdminClient {
   async deleteAppDeployCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void> {
     const path = `${appPath(slug)}/deploy-credentials/${encodeURIComponent(clientId)}`;
     await this.request<null>("DELETE", path, undefined, options);
+  }
+
+  /** List the app's server credentials, newest first. */
+  async listAppServerCredentials(slug: string, options?: RequestOptions): Promise<AppServerCredentialList> {
+    const path = `${appPath(slug)}/server-credentials`;
+    const list = await this.request<AppServerCredentialList>("GET", path, undefined, options);
+    return { credentials: list.credentials ?? [] };
+  }
+
+  /**
+   * Create a client-credentials OAuth client holding `apps.audit.write` and `apps.usage.write`
+   * that reaches only this app's audit and usage writes. Its secret is shown once.
+   */
+  createAppServerCredential(slug: string, options?: RequestOptions): Promise<AppServerCredential> {
+    return this.request<AppServerCredential>("POST", `${appPath(slug)}/server-credentials`, undefined, options);
+  }
+
+  /** Remove a server credential. Repeating a delete that failed part-way finishes it. */
+  async deleteAppServerCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void> {
+    const path = `${appPath(slug)}/server-credentials/${encodeURIComponent(clientId)}`;
+    await this.request<null>("DELETE", path, undefined, options);
+  }
+
+  /** Record the app's audit events. Call it with the app's server credential. */
+  recordAppAuditEvents(slug: string, batch: AppAuditEventBatch, options?: RequestOptions): Promise<AppWriteResult> {
+    return this.request<AppWriteResult>("POST", `${appPath(slug)}/audit-events`, batch, options);
+  }
+
+  /** Record the app's usage facts. Call it with the app's server credential. */
+  recordAppUsage(slug: string, batch: AppUsageBatch, options?: RequestOptions): Promise<AppWriteResult> {
+    return this.request<AppWriteResult>("POST", `${appPath(slug)}/usage`, batch, options);
   }
 
   /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */

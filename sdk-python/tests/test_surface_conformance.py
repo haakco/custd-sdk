@@ -2067,6 +2067,52 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/admin/apps/done-when/purchase-handoff-credentials/client-1",
         lambda c: c.admin.auth_projects.delete_purchase_handoff_credential("done-when", "client-1"),
     ),
+    "admin-api GET /api/v1/admin/apps/{slug}/server-credentials": RouteCase(
+        "/api/v1/admin/apps/done-when/server-credentials",
+        lambda c: c.admin.auth_projects.list_app_server_credentials("done-when"),
+    ),
+    "admin-api POST /api/v1/admin/apps/{slug}/server-credentials": RouteCase(
+        "/api/v1/admin/apps/done-when/server-credentials",
+        lambda c: c.admin.auth_projects.create_app_server_credential("done-when"),
+    ),
+    "admin-api DELETE /api/v1/admin/apps/{slug}/server-credentials/{clientId}": RouteCase(
+        "/api/v1/admin/apps/done-when/server-credentials/client-1",
+        lambda c: c.admin.auth_projects.delete_app_server_credential("done-when", "client-1"),
+    ),
+    "admin-api POST /api/v1/admin/apps/{slug}/audit-events": RouteCase(
+        "/api/v1/admin/apps/done-when/audit-events",
+        lambda c: c.admin.auth_projects.record_app_audit_events(
+            "done-when",
+            {
+                "events": [
+                    {
+                        "eventId": U,
+                        "action": "item.created",
+                        "resourceType": "item",
+                        "outcome": "success",
+                        "occurredAt": "2026-12-02T10:00:00Z",
+                    }
+                ]
+            },
+        ),
+    ),
+    "admin-api POST /api/v1/admin/apps/{slug}/usage": RouteCase(
+        "/api/v1/admin/apps/done-when/usage",
+        lambda c: c.admin.auth_projects.record_app_usage(
+            "done-when",
+            {
+                "facts": [
+                    {
+                        "sequence": 1,
+                        "meter": "items.created",
+                        "unit": "count",
+                        "quantity": 1,
+                        "occurredAt": "2026-12-02T10:00:00Z",
+                    }
+                ]
+            },
+        ),
+    ),
     "admin-api POST /api/v1/admin/apps/{slug}/pause": RouteCase(
         "/api/v1/admin/apps/done-when/pause", lambda c: c.admin.auth_projects.pause_app("done-when", OPT)
     ),
@@ -2878,6 +2924,7 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "analytics-api POST /api/v1/app/models/runs": ("boundInputs",),
     "admin-api GET /api/v1/admin/apps": ("apps",),
     "admin-api GET /api/v1/admin/apps/{slug}/deploy-credentials": ("credentials",),
+    "admin-api GET /api/v1/admin/apps/{slug}/server-credentials": ("credentials",),
     "admin-api GET /api/v1/admin/workflow-timings/definitions": ("items",),
     "admin-api GET /api/v1/admin/workflow-timings/definitions/{workflowKey}": ("currentRevision", "dimensions"),
     "admin-api GET /api/v1/admin/workflow-timings/definitions/{workflowKey}/duration-history": ("entries",),

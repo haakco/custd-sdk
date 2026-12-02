@@ -313,10 +313,12 @@ pub use admin_actions::{
     ScheduledTaskSummary,
 };
 pub use admin_apps::{
-    AppCreateRequest, AppCreation, AppDeployCredential, AppDeployCredentialList,
-    AppDeployCredentialSummary, AppListResponse, AppOverview, AppReason, AppReleaseSummary,
-    AppReleaseSummaryState, AppSignInRequest, AppSignInRequestMode, AppSummary, AppSummaryStatus,
-    PurchaseHandoffCredential, PurchaseHandoffCredentialList,
+    AppAuditEvent, AppAuditEventBatch, AppAuditOutcome, AppCreateRequest, AppCreation,
+    AppDeployCredential, AppDeployCredentialList, AppDeployCredentialSummary, AppListResponse,
+    AppOverview, AppReason, AppReleaseSummary, AppReleaseSummaryState, AppServerCredential,
+    AppServerCredentialList, AppSignInRequest, AppSignInRequestMode, AppSummary, AppSummaryStatus,
+    AppUsageBatch, AppUsageFact, AppWriteResult, PurchaseHandoffCredential,
+    PurchaseHandoffCredentialList,
 };
 pub use admin_sites::{
     Site, SiteConfigResponse, SiteCreateRequest, SiteCreateResponse, SiteIdentityMode,

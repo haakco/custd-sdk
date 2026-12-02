@@ -303,3 +303,82 @@ class AppSignInRequest(TypedDict):
 
 PurchaseHandoffCredential = AppDeployCredential
 PurchaseHandoffCredentialList = AppDeployCredentialList
+
+
+# An app's own running server sends Custd its audit events and usage with an app
+# server credential. The app keeps its records; Custd keeps only names, ids,
+# outcomes and quantities, which the tenant reads through the audit events read
+# and the usage report.
+
+AppAuditOutcome = Literal["success", "failure", "denied"]
+APP_AUDIT_OUTCOME_SUCCESS: AppAuditOutcome = "success"
+APP_AUDIT_OUTCOME_FAILURE: AppAuditOutcome = "failure"
+APP_AUDIT_OUTCOME_DENIED: AppAuditOutcome = "denied"
+
+
+class AppServerCredential(TypedDict):
+    """A credential the app's own server uses to record its audit events and usage.
+
+    The secret is in this response only.
+    """
+
+    clientId: str
+    clientSecret: str
+    app: str
+    scope: str
+
+
+class AppServerCredentialList(TypedDict):
+    """The metadata of an app's active server credentials."""
+
+    credentials: list[AppDeployCredentialSummary]
+
+
+class AppAuditEvent(TypedDict):
+    """One finished action the app records.
+
+    ``eventId`` is the app's own UUID for it; sending it again is a duplicate. ``action`` and
+    ``resourceType`` are lowercase dot-separated names, stored as app.<name>. ``resourceId`` is an
+    id, never content or personal data. ``occurredAt`` is RFC 3339.
+    """
+
+    eventId: str
+    action: str
+    resourceType: str
+    resourceId: NotRequired[str]
+    outcome: AppAuditOutcome
+    occurredAt: str
+
+
+class AppAuditEventBatch(TypedDict):
+    """1 to 100 audit events."""
+
+    events: list[AppAuditEvent]
+
+
+class AppUsageFact(TypedDict):
+    """One usage quantity the app measured.
+
+    ``sequence`` is the app's own increasing id for it, such as its outbox row id; sending it again
+    with the same values is a duplicate. The meter is shown as app.<slug>.<meter> and keeps the unit
+    of its first fact. ``occurredAt`` is RFC 3339.
+    """
+
+    sequence: int
+    meter: str
+    unit: str
+    quantity: int
+    occurredAt: str
+
+
+class AppUsageBatch(TypedDict):
+    """1 to 200 usage facts."""
+
+    facts: list[AppUsageFact]
+
+
+class AppWriteResult(TypedDict):
+    """What one write recorded and what Custd already had."""
+
+    recorded: int
+    duplicates: int

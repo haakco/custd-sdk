@@ -4,6 +4,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/admin/apps": ["apps"],
     "GET /api/v1/admin/apps/{slug}/deploy-credentials": ["credentials"],
     "GET /api/v1/admin/apps/{slug}/purchase-handoff-credentials": ["credentials"],
+    "GET /api/v1/admin/apps/{slug}/server-credentials": ["credentials"],
     "GET /api/v1/admin/audit/events": ["events", "events[].actorRoles", "events[].changes"],
     "GET /api/v1/admin/audit/events/{eventId}": ["actorRoles", "changes"],
     "GET /api/v1/admin/audit/events/export": ["events", "events[].actorRoles", "events[].changes"],

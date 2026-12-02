@@ -184,6 +184,17 @@ export type {
   AppReleaseUploadedFile,
 } from "./admin-app-releases.js";
 export {
+  APP_AUDIT_OUTCOMES,
+  type AppAuditEvent,
+  type AppAuditEventBatch,
+  type AppAuditOutcome,
+  type AppServerCredential,
+  type AppServerCredentialList,
+  type AppUsageBatch,
+  type AppUsageFact,
+  type AppWriteResult,
+} from "./admin-app-writes.js";
+export {
   APP_ERROR_CODES,
   APP_REASON_CODES,
   APP_SIGN_IN_MODES,

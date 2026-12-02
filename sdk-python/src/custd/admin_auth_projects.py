@@ -15,6 +15,7 @@ import uuid
 from typing import Any, Literal, NotRequired, TypedDict, cast
 
 from .admin_auth_project_hosting import (
+    AppAuditEventBatch,
     AppCreateRequest,
     AppCreation,
     AppDeployCredential,
@@ -26,8 +27,12 @@ from .admin_auth_project_hosting import (
     AppReleaseList,
     AppReleasePromotion,
     AppReleaseUploadedFile,
+    AppServerCredential,
+    AppServerCredentialList,
     AppSignInRequest,
     AppSummary,
+    AppUsageBatch,
+    AppWriteResult,
     AuthDomainBinding,
     AuthDomainBindRequest,
     AuthDomainImageOverrideRequest,
@@ -1643,6 +1648,38 @@ class AuthProjectAdminClient:
     ) -> None:
         path = f"{_app_path(slug)}/purchase-handoff-credentials/{urllib.parse.quote(client_id, safe='')}"
         self._admin.request("DELETE", path, None, options)
+
+    def list_app_server_credentials(
+        self, slug: str, options: AdminRequestOptions | None = None
+    ) -> AppServerCredentialList:
+        response = self._admin.request("GET", f"{_app_path(slug)}/server-credentials", None, options)
+        return AppServerCredentialList(credentials=response.get("credentials") or [])
+
+    def create_app_server_credential(
+        self, slug: str, options: AdminRequestOptions | None = None
+    ) -> AppServerCredential:
+        """Mint a credential for the app's own server, holding apps.audit.write and apps.usage.write.
+
+        It reaches only this app's audit and usage writes; store its secret now.
+        """
+        return cast(
+            AppServerCredential, self._admin.request("POST", f"{_app_path(slug)}/server-credentials", None, options)
+        )
+
+    def delete_app_server_credential(
+        self, slug: str, client_id: str, options: AdminRequestOptions | None = None
+    ) -> None:
+        """Remove a server credential; repeating a delete that failed part-way finishes it."""
+        path = f"{_app_path(slug)}/server-credentials/{urllib.parse.quote(client_id, safe='')}"
+        self._admin.request("DELETE", path, None, options)
+
+    def record_app_audit_events(self, slug: str, batch: AppAuditEventBatch) -> AppWriteResult:
+        """Record the app's audit events. Call it with the app's server credential."""
+        return cast(AppWriteResult, self._admin.request("POST", f"{_app_path(slug)}/audit-events", dict(batch)))
+
+    def record_app_usage(self, slug: str, batch: AppUsageBatch) -> AppWriteResult:
+        """Record the app's usage facts. Call it with the app's server credential."""
+        return cast(AppWriteResult, self._admin.request("POST", f"{_app_path(slug)}/usage", dict(batch)))
 
     def pause_app(self, slug: str, options: AdminRequestOptions | None = None) -> AppSummary:
         return self._app_action(slug, "pause", None, options)

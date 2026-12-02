@@ -217,6 +217,32 @@ export class AuthProjectAdminClient {
         const path = `${appPath(slug)}/deploy-credentials/${encodeURIComponent(clientId)}`;
         await this.request("DELETE", path, undefined, options);
     }
+    /** List the app's server credentials, newest first. */
+    async listAppServerCredentials(slug, options) {
+        const path = `${appPath(slug)}/server-credentials`;
+        const list = await this.request("GET", path, undefined, options);
+        return { credentials: list.credentials ?? [] };
+    }
+    /**
+     * Create a client-credentials OAuth client holding `apps.audit.write` and `apps.usage.write`
+     * that reaches only this app's audit and usage writes. Its secret is shown once.
+     */
+    createAppServerCredential(slug, options) {
+        return this.request("POST", `${appPath(slug)}/server-credentials`, undefined, options);
+    }
+    /** Remove a server credential. Repeating a delete that failed part-way finishes it. */
+    async deleteAppServerCredential(slug, clientId, options) {
+        const path = `${appPath(slug)}/server-credentials/${encodeURIComponent(clientId)}`;
+        await this.request("DELETE", path, undefined, options);
+    }
+    /** Record the app's audit events. Call it with the app's server credential. */
+    recordAppAuditEvents(slug, batch, options) {
+        return this.request("POST", `${appPath(slug)}/audit-events`, batch, options);
+    }
+    /** Record the app's usage facts. Call it with the app's server credential. */
+    recordAppUsage(slug, batch, options) {
+        return this.request("POST", `${appPath(slug)}/usage`, batch, options);
+    }
     /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
     async deletePurchaseHandoffCredential(slug, clientId, options) {
         const path = `${appPath(slug)}/purchase-handoff-credentials/${encodeURIComponent(clientId)}`;

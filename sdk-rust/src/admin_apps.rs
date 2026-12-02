@@ -1,4 +1,5 @@
-//! Hosted applications (Admin API): create, read, pause, resume, repair, sign-in and deploy credentials.
+//! Hosted applications (Admin API): create, read, pause, resume, repair, sign-in, deploy
+//! credentials, and an app server's own audit events and usage.
 //!
 //! Request and response shapes follow the admin-api OpenAPI document.
 
@@ -119,6 +120,60 @@ pub struct AppDeployCredential {
     pub scope: String,
 }
 
+/// One finished action an app records. `event_id` is the app's own UUID for
+/// it; sending it again is a duplicate. `action` and `resource_type` are
+/// lowercase dot-separated names, stored as `app.<name>`. `resource_id` is an
+/// id, never content or personal data.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAuditEvent {
+    pub event_id: String,
+    pub action: String,
+    pub resource_type: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_id: Option<String>,
+    pub outcome: AppAuditOutcome,
+    /// RFC 3339 time the action finished.
+    pub occurred_at: String,
+}
+
+/// 1 to 100 audit events.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAuditEventBatch {
+    pub events: Vec<AppAuditEvent>,
+}
+
+/// One usage quantity an app measured. `sequence` is the app's own increasing
+/// id for it, such as its outbox row id; sending it again with the same values
+/// is a duplicate. The meter is shown as `app.<slug>.<meter>` and keeps the
+/// unit of its first fact.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUsageFact {
+    pub sequence: i64,
+    pub meter: String,
+    pub unit: String,
+    pub quantity: i64,
+    /// RFC 3339 time the quantity was measured.
+    pub occurred_at: String,
+}
+
+/// 1 to 200 usage facts.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUsageBatch {
+    pub facts: Vec<AppUsageFact>,
+}
+
+/// What one app write recorded and what Custd already had.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppWriteResult {
+    pub recorded: i64,
+    pub duplicates: i64,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AppSummaryStatus {
     #[serde(rename = "needs_attention")]
@@ -184,6 +239,28 @@ impl AppSignInRequestMode {
             Self::Off => "off",
             Self::InviteOnly => "invite_only",
             Self::Open => "open",
+        }
+    }
+}
+
+/// How an app's recorded action finished.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppAuditOutcome {
+    #[serde(rename = "success")]
+    Success,
+    #[serde(rename = "failure")]
+    Failure,
+    #[serde(rename = "denied")]
+    Denied,
+}
+
+impl AppAuditOutcome {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Success => "success",
+            Self::Failure => "failure",
+            Self::Denied => "denied",
         }
     }
 }
@@ -373,7 +450,78 @@ impl CustdClient {
         );
         self.call(Method::Delete, &path, NO_BODY)
     }
+
+    /// List an app's server credentials.
+    pub fn list_app_server_credentials(&self, slug: &str) -> Result<AppServerCredentialList> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/apps/{}/server-credentials",
+                percent_encode(slug)
+            ),
+            &[],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Create a client-credentials OAuth client holding `apps.audit.write` and
+    /// `apps.usage.write` that reaches only this app's audit and usage writes.
+    /// The secret is in this response only.
+    pub fn create_app_server_credential(&self, slug: &str) -> Result<AppServerCredential> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/apps/{}/server-credentials",
+                percent_encode(slug)
+            ),
+            &[],
+            None,
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Delete an app's server credential. Repeating a delete that failed
+    /// part-way finishes it.
+    pub fn delete_app_server_credential(&self, slug: &str, client_id: &str) -> Result<()> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/apps/{}/server-credentials/{}",
+                percent_encode(slug),
+                percent_encode(client_id)
+            ),
+            &[],
+            None,
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+    }
+
+    /// Record the app's audit events. Call it with the app's server credential.
+    pub fn record_app_audit_events(
+        &self,
+        slug: &str,
+        batch: &AppAuditEventBatch,
+    ) -> Result<AppWriteResult> {
+        let path = api_path(
+            format!("/api/v1/admin/apps/{}/audit-events", percent_encode(slug)),
+            &[],
+            None,
+        );
+        self.call(Method::Post, &path, Some(batch))
+    }
+
+    /// Record the app's usage facts. Call it with the app's server credential.
+    pub fn record_app_usage(&self, slug: &str, batch: &AppUsageBatch) -> Result<AppWriteResult> {
+        let path = api_path(
+            format!("/api/v1/admin/apps/{}/usage", percent_encode(slug)),
+            &[],
+            None,
+        );
+        self.call(Method::Post, &path, Some(batch))
+    }
 }
 
 pub type PurchaseHandoffCredential = AppDeployCredential;
 pub type PurchaseHandoffCredentialList = AppDeployCredentialList;
+/// A credential an app's own server uses to record its audit events and usage.
+pub type AppServerCredential = AppDeployCredential;
+/// The metadata of an app's active server credentials.
+pub type AppServerCredentialList = AppDeployCredentialList;

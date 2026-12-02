@@ -4,18 +4,23 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
+use HaakCo\Custd\Admin\App\AppAuditEventBatch;
 use HaakCo\Custd\Admin\App\AppCreateRequest;
 use HaakCo\Custd\Admin\App\AppCreation;
 use HaakCo\Custd\Admin\App\AppDeployCredentialList;
 use HaakCo\Custd\Admin\App\AppListResponse;
 use HaakCo\Custd\Admin\App\AppOverview;
+use HaakCo\Custd\Admin\App\AppServerCredential;
+use HaakCo\Custd\Admin\App\AppServerCredentialList;
 use HaakCo\Custd\Admin\App\AppSignInRequest;
 use HaakCo\Custd\Admin\App\AppSummary;
+use HaakCo\Custd\Admin\App\AppUsageBatch;
+use HaakCo\Custd\Admin\App\AppWriteResult;
 use HaakCo\Custd\Admin\App\DeployCredential;
 
 /**
- * AppClient creates and operates the tenant's hosted applications: their sign-in, deploy credentials and pause
- * state.
+ * AppClient creates and operates the tenant's hosted applications: their sign-in, deploy and server credentials and
+ * pause state. An app's own server also uses it, with an app server credential, to record its audit events and usage.
  */
 final class AppClient
 {
@@ -97,6 +102,47 @@ final class AppClient
     public function deletePurchaseHandoffCredential(string $slug, string $clientId): void
     {
         $this->http->none('DELETE', '/api/v1/admin/apps/' . rawurlencode($slug) . '/purchase-handoff-credentials/' . rawurlencode($clientId), [], null);
+    }
+
+    /**
+     * List an app's server credentials.
+     */
+    public function listServerCredentials(string $slug): AppServerCredentialList
+    {
+        return AppServerCredentialList::fromPayload($this->http->object('GET', '/api/v1/admin/apps/' . rawurlencode($slug) . '/server-credentials', [], null));
+    }
+
+    /**
+     * Create a client-credentials OAuth client holding apps.audit.write and apps.usage.write that reaches only this
+     * app's audit and usage writes.
+     */
+    public function createServerCredential(string $slug): AppServerCredential
+    {
+        return AppServerCredential::fromPayload($this->http->object('POST', '/api/v1/admin/apps/' . rawurlencode($slug) . '/server-credentials', [], null));
+    }
+
+    /**
+     * Delete an app's server credential. Repeating a delete that failed part-way finishes it.
+     */
+    public function deleteServerCredential(string $slug, string $clientId): void
+    {
+        $this->http->none('DELETE', '/api/v1/admin/apps/' . rawurlencode($slug) . '/server-credentials/' . rawurlencode($clientId), [], null);
+    }
+
+    /**
+     * Record the app's audit events. Call it with the app's server credential.
+     */
+    public function recordAuditEvents(string $slug, AppAuditEventBatch $batch): AppWriteResult
+    {
+        return AppWriteResult::fromPayload($this->http->object('POST', '/api/v1/admin/apps/' . rawurlencode($slug) . '/audit-events', [], $batch->serialise()));
+    }
+
+    /**
+     * Record the app's usage facts. Call it with the app's server credential.
+     */
+    public function recordUsage(string $slug, AppUsageBatch $batch): AppWriteResult
+    {
+        return AppWriteResult::fromPayload($this->http->object('POST', '/api/v1/admin/apps/' . rawurlencode($slug) . '/usage', [], $batch->serialise()));
     }
 
     /**

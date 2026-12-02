@@ -1,6 +1,7 @@
 use custd_sdk::{
-    AppCreateRequest, AppCreation, AppDeployCredential, AppDeployCredentialList, AppListResponse,
-    AppOverview, AppSignInRequest, AppSummary,
+    AppAuditEventBatch, AppCreateRequest, AppCreation, AppDeployCredential,
+    AppDeployCredentialList, AppListResponse, AppOverview, AppServerCredential,
+    AppServerCredentialList, AppSignInRequest, AppSummary, AppUsageBatch, AppWriteResult,
 };
 
 use super::{body, round_trip};
@@ -94,6 +95,49 @@ pub fn rows() -> Vec<Row> {
             "admin-api DELETE /api/v1/admin/apps/{slug}/purchase-handoff-credentials/{clientId}",
             "/api/v1/admin/apps/s-1/purchase-handoff-credentials/c-1",
             |c| drop(c.custd.delete_purchase_handoff_credential("s-1", "c-1")),
+        ),
+        row(
+            "admin-api GET /api/v1/admin/apps/{slug}/server-credentials",
+            "/api/v1/admin/apps/s-1/server-credentials",
+            |c| drop(c.custd.list_app_server_credentials("s-1")),
+            round_trip::<AppServerCredentialList>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/apps/{slug}/server-credentials",
+            "/api/v1/admin/apps/s-1/server-credentials",
+            |c| drop(c.custd.create_app_server_credential("s-1")),
+            round_trip::<AppServerCredential>,
+        ),
+        bodiless(
+            "admin-api DELETE /api/v1/admin/apps/{slug}/server-credentials/{clientId}",
+            "/api/v1/admin/apps/s-1/server-credentials/c-1",
+            |c| drop(c.custd.delete_app_server_credential("s-1", "c-1")),
+        ),
+        row(
+            "admin-api POST /api/v1/admin/apps/{slug}/audit-events",
+            "/api/v1/admin/apps/s-1/audit-events",
+            |c| {
+                drop(c.custd.record_app_audit_events(
+                    "s-1",
+                    &body::<AppAuditEventBatch>(
+                        r#"{"events":[{"eventId":"e-1","action":"note.create","resourceType":"note","resourceId":"n-1","outcome":"success","occurredAt":"2026-12-01T00:00:00Z"}]}"#,
+                    ),
+                ))
+            },
+            round_trip::<AppWriteResult>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/apps/{slug}/usage",
+            "/api/v1/admin/apps/s-1/usage",
+            |c| {
+                drop(c.custd.record_app_usage(
+                    "s-1",
+                    &body::<AppUsageBatch>(
+                        r#"{"facts":[{"sequence":1,"meter":"notes","unit":"count","quantity":2,"occurredAt":"2026-12-01T00:00:00Z"}]}"#,
+                    ),
+                ))
+            },
+            round_trip::<AppWriteResult>,
         ),
     ]
 }

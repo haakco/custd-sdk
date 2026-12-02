@@ -18,6 +18,7 @@ import { CustdClient, type SubjectInsightRequest } from "./index";
 import { auditFilter, type Clients, dto, type Row, type RowArea, usageWindow } from "./surface-conformance.test-helper";
 import { appHostingRows } from "./surface-rows-app-hosting.test-helper";
 import { appMessageRows } from "./surface-rows-app-messages.test-helper";
+import { appWriteRows } from "./surface-rows-app-writes.test-helper";
 import { coreRows } from "./surface-rows-core.test-helper";
 import { ingestRows } from "./surface-rows-ingest.test-helper";
 import { measurementRows } from "./surface-rows-measurement.test-helper";
@@ -2339,6 +2340,7 @@ const areas: RowArea[] = [
   { rows: baselineRows, decoded: baselineDecoded },
   coreRows,
   appHostingRows,
+  appWriteRows,
   appMessageRows,
   storefrontRows,
   ingestRows,
