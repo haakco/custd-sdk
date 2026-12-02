@@ -268,6 +268,7 @@ function parseHostedAppDiscovery(body: unknown): HostedAppDiscovery {
   };
   const signIn = parseSignIn(body.signIn);
   if (signIn) discovery.signIn = signIn;
+  if (nonEmptyString(body.appServerUrl)) discovery.appServerUrl = body.appServerUrl as string;
   if (body.identityMode === "cookieless" || body.identityMode === "extended")
     discovery.identityMode = body.identityMode;
   if (Array.isArray(body.allowedOrigins) && body.allowedOrigins.every((origin) => typeof origin === "string")) {

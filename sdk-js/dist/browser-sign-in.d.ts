@@ -14,6 +14,8 @@ export type CustdDiscoverySignIn = {
 /** The parts of `/.well-known/custd.json` that sign-in reads. */
 export type CustdDiscoveryDocument = {
     signIn?: CustdDiscoverySignIn;
+    /** Where the app's own server answers; absent when the app has no server. */
+    appServerUrl?: string;
 };
 /** Minimal storage contract; `sessionStorage` satisfies it. */
 export type SignInStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;

@@ -8,6 +8,15 @@ export const APP_AUDIT_OUTCOMES = {
     failure: "failure",
     denied: "denied",
 };
+/** Problem codes the app write routes answer with (409). */
+export const APP_WRITE_PROBLEM_CODES = {
+    /** A usage batch that would register a meter past the app's 32; nothing in it is stored. */
+    usageMeterLimit: "app_usage_meter_limit",
+    /** A server credential past the app's limit. */
+    serverCredentialLimit: "app_server_credential_limit",
+    /** A replayed audit event id with other content; the batch is rolled back. */
+    auditReplayChanged: "app_audit_replay_changed",
+};
 /** App principal authority reasons. `authorized` is the only one that admits. */
 export const APP_PRINCIPAL_AUTHORITY_REASONS = {
     authorized: "authorized",

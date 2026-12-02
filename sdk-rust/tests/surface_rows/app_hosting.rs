@@ -1,7 +1,9 @@
 use custd_sdk::{
+    AppHostingDatabaseExport, AppHostingDatabaseExportDownload, AppHostingDatabaseExportList,
     AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingEnvironment,
-    AppHostingEnvironmentList, AppHostingGitHubCallback, AppHostingGitHubCallbackRequest,
-    AppHostingGitHubConnect, AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
+    AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList,
+    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
+    AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
     AppHostingGitHubRepositorySelection, AppHostingLogs, AppHostingResourceStatus,
     AppHostingSelectedRepository, AppHostingStatus,
 };
@@ -17,7 +19,8 @@ fn env() -> AppHostingEnvironment {
 }
 
 pub fn rows() -> Vec<Row> {
-    vec![
+    let mut rows = limit_export_rows();
+    rows.extend(vec![
         bodiless(
             "app-delivery PUT /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/secrets/{name}",
             "/api/v1/app-hosting/companies/acme/environments/env-1/secrets/API_KEY",
@@ -48,9 +51,9 @@ pub fn rows() -> Vec<Row> {
         ),
         row(
             "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}",
-            "/api/v1/app-hosting/companies/acme/environments/env-1",
+            "/api/v1/app-hosting/companies/acme/environments/env-1?confirm=env-1",
             |c| {
-                let _ = c.custd.remove_app_hosting(&env());
+                let _ = c.custd.remove_app_hosting(&env(), "env-1");
             },
             round_trip::<AppHostingStatus>,
         ),
@@ -139,6 +142,57 @@ pub fn rows() -> Vec<Row> {
                 let _ = c.custd.app_hosting_github(&env());
             },
             round_trip::<AppHostingGitHubConnection>,
+        ),
+    ]);
+    rows
+}
+
+fn limit_export_rows() -> Vec<Row> {
+    vec![
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environment-limit",
+            "/api/v1/app-hosting/companies/acme/environment-limit",
+            |c| {
+                let _ = c.custd.app_hosting_environment_limit("acme");
+            },
+            round_trip::<AppHostingEnvironmentLimit>,
+        ),
+        row(
+            "app-delivery PUT /api/v1/app-hosting/companies/{companySlug}/environment-limit",
+            "/api/v1/app-hosting/companies/acme/environment-limit",
+            |c| {
+                let _ = c.custd.set_app_hosting_environment_limit(
+                    "acme",
+                    &AppHostingEnvironmentLimitRequest { limit: 3 },
+                );
+            },
+            round_trip::<AppHostingEnvironmentLimit>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-exports",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/database-exports",
+            |c| {
+                let _ = c.custd.request_app_hosting_database_export(&env());
+            },
+            round_trip::<AppHostingDatabaseExport>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-exports",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/database-exports",
+            |c| {
+                let _ = c.custd.app_hosting_database_exports(&env());
+            },
+            round_trip::<AppHostingDatabaseExportList>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-exports/{exportId}/download",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/database-exports/exp-1/download",
+            |c| {
+                let _ = c
+                    .custd
+                    .download_app_hosting_database_export(&env(), "exp-1");
+            },
+            round_trip::<AppHostingDatabaseExportDownload>,
         ),
     ]
 }

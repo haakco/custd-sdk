@@ -2,6 +2,24 @@ import type { RequestOptions } from "./index.js";
 
 type AppHostingRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 
+/** Problem codes app hosting answers with, beyond the generic ones. */
+export const APP_HOSTING_PROBLEM_CODES = {
+  /** A removal whose confirmation does not name the environment it removes; nothing was removed. */
+  removalNotConfirmed: "removal_not_confirmed",
+  /** A first declaration past the company's environment limit. */
+  environmentLimitReached: "environment_limit_reached",
+  /** An environment limit outside 0 to 100. */
+  invalidLimit: "invalid_limit",
+  /** An export of an app that has no database. */
+  noDatabase: "no_database",
+  /** Hosting's refusal of an export or download, in its words. */
+  databaseExportRefused: "database_export_refused",
+  /** A download of an export the app does not have. */
+  databaseExportNotFound: "database_export_not_found",
+} as const;
+
+export type AppHostingProblemCode = (typeof APP_HOSTING_PROBLEM_CODES)[keyof typeof APP_HOSTING_PROBLEM_CODES];
+
 /** One company's project environment, which hosts the server-side app. */
 export type AppHostingEnvironment = { companySlug: string; projectEnvironmentUuid: string };
 
@@ -70,12 +88,73 @@ export type AppHostingStatus = {
   reasonCode?: string;
   reasonDetail?: string;
   sourceCommitSha?: string;
+  /** The removal's receipt, once Hosting has accepted it; absent before then. */
+  removal?: AppHostingRemovalReceipt;
   declaredRevision: number;
   appliedRevision: number;
   attempts: number;
   deployPending: boolean;
   removalRequested: boolean;
   running: boolean;
+};
+
+/**
+ * What a removal's caller keeps: a reference to quote, when deleting the environment was approved,
+ * and until when backups can still restore the data. After dataRecoverableUntil nothing remains.
+ */
+export type AppHostingRemovalReceipt = {
+  deletionApprovedAt?: string;
+  dataRecoverableUntil?: string;
+  reference: string;
+};
+
+/** A platform operator's new limit for a company, 0 to 100. */
+export type AppHostingEnvironmentLimitRequest = { limit: number };
+
+/** One pool budget. A remaining dimension is negative when more is held than the recorded pool. */
+export type AppHostingPoolBudget = { cpuRequestMillicores: number; memoryRequestMib: number; storageLimitMib: number };
+
+/** Custd's Hosting capacity in units and what is left. Each is null when Hosting records no pool. */
+export type AppHostingPool = {
+  units: number | null;
+  total: AppHostingPoolBudget | null;
+  remaining: AppHostingPoolBudget | null;
+};
+
+/**
+ * How many server-side app environments the company may hold and holds. Only a platform operator
+ * sees hostingPool, or hostingPoolDetail when it could not be read.
+ */
+export type AppHostingEnvironmentLimit = {
+  hostingPool?: AppHostingPool;
+  hostingPoolDetail?: string;
+  limit: number;
+  used: number;
+};
+
+/** One export of the app's database: a dump the owner downloads before expiresAt. */
+export type AppHostingDatabaseExport = {
+  requestedAt?: string;
+  completedAt?: string;
+  expiresAt?: string;
+  sizeBytes?: number;
+  failureReason?: string;
+  id: string;
+  status: string;
+  format: string;
+  restoreTool: string;
+  downloadable: boolean;
+};
+
+/** The app's database exports, newest first. */
+export type AppHostingDatabaseExportList = { exports: AppHostingDatabaseExport[] };
+
+/** A short-lived link to one export file. It hands over every row of the database: keep it out of logs. */
+export type AppHostingDatabaseExportDownload = {
+  expiresAt?: string;
+  url: string;
+  fileName: string;
+  restoreTool: string;
 };
 
 export type AppHostingLogEntry = { container: string; lines: string[] };
@@ -213,9 +292,61 @@ export class AppHostingClient {
     return this.request("POST", `${appHostingPath(env)}/deploys`, undefined, options);
   }
 
-  /** Schedules removal of the app server, database and bucket. */
-  remove(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingStatus> {
-    return this.request("DELETE", appHostingPath(env), undefined, options);
+  /**
+   * Schedules removal of the app server, database and bucket. confirm must name the project
+   * environment's UUID again, so a caller names what it removes; any other value is refused with
+   * removal_not_confirmed. The receipt arrives on a later status once Hosting accepts the removal.
+   */
+  remove(env: AppHostingEnvironment, confirm: string, options?: RequestOptions): Promise<AppHostingStatus> {
+    const confirmation = confirm.trim();
+    if (!confirmation)
+      throw new Error("custd: app hosting removal needs the project environment UUID as its confirmation");
+    return this.request(
+      "DELETE",
+      `${appHostingPath(env)}?confirm=${encodeURIComponent(confirmation)}`,
+      undefined,
+      options,
+    );
+  }
+
+  /** How many server-side app environments the company may hold and holds. */
+  environmentLimit(companySlug: string, options?: RequestOptions): Promise<AppHostingEnvironmentLimit> {
+    return this.request("GET", appHostingLimitPath(companySlug), undefined, options);
+  }
+
+  /** Changes the company's limit. Only a Custd platform operator may. */
+  setEnvironmentLimit(
+    companySlug: string,
+    input: AppHostingEnvironmentLimitRequest,
+    options?: RequestOptions,
+  ): Promise<AppHostingEnvironmentLimit> {
+    return this.request("PUT", appHostingLimitPath(companySlug), input, options);
+  }
+
+  /** Asks for an export of the app's live database, as the owner does before removal. */
+  requestDatabaseExport(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingDatabaseExport> {
+    return this.request("POST", `${appHostingPath(env)}/database-exports`, undefined, options);
+  }
+
+  /** The app's database exports, without links. */
+  databaseExports(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingDatabaseExportList> {
+    return this.request("GET", `${appHostingPath(env)}/database-exports`, undefined, options);
+  }
+
+  /** A short-lived link to one finished export. */
+  downloadDatabaseExport(
+    env: AppHostingEnvironment,
+    exportId: string,
+    options?: RequestOptions,
+  ): Promise<AppHostingDatabaseExportDownload> {
+    const id = exportId.trim();
+    if (!id) throw new Error("custd: app hosting export download needs an export id");
+    return this.request(
+      "POST",
+      `${appHostingPath(env)}/database-exports/${encodeURIComponent(id)}/download`,
+      undefined,
+      options,
+    );
   }
 
   status(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingStatus> {
@@ -262,6 +393,12 @@ function appHostingCompanyPath(companySlug: string): string {
   const company = companySlug.trim();
   if (!company) throw new Error("custd: app hosting needs a company slug");
   return `/app-hosting/companies/${encodeURIComponent(company)}/environments`;
+}
+
+function appHostingLimitPath(companySlug: string): string {
+  const company = companySlug.trim();
+  if (!company) throw new Error("custd: app hosting needs a company slug");
+  return `/app-hosting/companies/${encodeURIComponent(company)}/environment-limit`;
 }
 
 function appHostingPath(env: AppHostingEnvironment): string {

@@ -28,13 +28,18 @@ final class AppHostingRows
             [sprintf(self::ROOT, 'GET', '/declaration'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->getDeclaration($env)],
             [sprintf(self::ROOT, 'GET', '/github/repository'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->repository($env)],
             [sprintf(self::ROOT, 'POST', '/deploys'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->deploy($env)],
-            [sprintf(self::ROOT, 'DELETE', ''), 'DELETE', $values, fn (CustdClient $c) => $c->appHosting()->remove($env)],
+            [sprintf(self::ROOT, 'DELETE', ''), 'DELETE', $values, fn (CustdClient $c) => $c->appHosting()->remove($env, 'env-1')],
             [sprintf(self::ROOT, 'GET', '/status'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->status($env)],
             [sprintf(self::ROOT, 'GET', '/logs'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->logs($env)],
             [sprintf(self::ROOT, 'GET', '/resources'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->resources($env)],
             [sprintf(self::ROOT, 'POST', '/github/connect'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->connectGitHub($env)],
             [sprintf(self::ROOT, 'POST', '/github/callback'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->completeGitHub($env, new AH\GitHubCallbackRequest('s', 'c', 7))],
             [sprintf(self::ROOT, 'POST', '/github/repository'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->selectRepository($env, new AH\GitHubRepositoryRequest(7, 9))],
+            ['app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environment-limit', 'GET', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->appHosting()->environmentLimit('acme')],
+            ['app-delivery PUT /api/v1/app-hosting/companies/{companySlug}/environment-limit', 'PUT', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->appHosting()->setEnvironmentLimit('acme', new AH\EnvironmentLimitRequest(3))],
+            [sprintf(self::ROOT, 'POST', '/database-exports'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->requestDatabaseExport($env)],
+            [sprintf(self::ROOT, 'GET', '/database-exports'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->databaseExports($env)],
+            [sprintf(self::ROOT, 'POST', '/database-exports/{exportId}/download'), 'POST', $values + ['exportId' => 'exp-1'], fn (CustdClient $c) => $c->appHosting()->downloadDatabaseExport($env, 'exp-1')],
         ];
     }
 }

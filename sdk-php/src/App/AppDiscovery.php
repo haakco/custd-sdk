@@ -8,7 +8,7 @@ use HaakCo\Custd\Fields;
 
 /**
  * AppDiscovery is a hosted application's public discovery document: its API origin, Site, browser key and
- * sign-in registration.
+ * sign-in registration. appServerUrl is where the app's own server answers; null when it has no server.
  */
 final readonly class AppDiscovery
 {
@@ -27,6 +27,7 @@ final readonly class AppDiscovery
         public array $allowedOrigins,
         public ?AppDiscoverySignIn $signIn = null,
         public ?string $pageViewSchemaVersion = null,
+        public ?string $appServerUrl = null,
     ) {
     }
 
@@ -45,6 +46,7 @@ final readonly class AppDiscovery
             Fields::strings($payload, 'allowedOrigins'),
             $signIn === null ? null : AppDiscoverySignIn::fromPayload($signIn),
             Fields::optionalString($payload, 'pageViewSchemaVersion'),
+            Fields::optionalString($payload, 'appServerUrl'),
         );
     }
 }

@@ -71,10 +71,56 @@ final class Client
         return Status::fromPayload($this->http->object('POST', $environment->path().'/deploys'));
     }
 
-    /** Schedule removal of the app server, database and bucket. */
-    public function remove(Environment $environment): Status
+    /**
+     * Schedule removal of the app server, database and bucket. $confirm must name the project environment's UUID
+     * again, so a caller names what it removes; any other value is refused with removal_not_confirmed. The receipt
+     * arrives on a later status once Hosting accepts the removal.
+     */
+    public function remove(Environment $environment, string $confirm): Status
     {
-        return Status::fromPayload($this->http->object('DELETE', $environment->path()));
+        $confirmation = trim($confirm);
+        if ($confirmation === '') {
+            throw new \InvalidArgumentException('custd: app hosting removal needs the project environment UUID as its confirmation');
+        }
+
+        return Status::fromPayload($this->http->object('DELETE', $environment->path(), ['confirm' => $confirmation]));
+    }
+
+    /** Read how many server-side app environments the company may hold and holds. */
+    public function environmentLimit(string $companySlug): EnvironmentLimit
+    {
+        return EnvironmentLimit::fromPayload($this->http->object('GET', self::limitPath($companySlug)));
+    }
+
+    /** Change the company's limit. Only a Custd platform operator may. */
+    public function setEnvironmentLimit(string $companySlug, EnvironmentLimitRequest $request): EnvironmentLimit
+    {
+        return EnvironmentLimit::fromPayload($this->http->object('PUT', self::limitPath($companySlug), [], $request->serialise()));
+    }
+
+    /** Ask for an export of the app's live database, as the owner does before removal. */
+    public function requestDatabaseExport(Environment $environment): DatabaseExport
+    {
+        return DatabaseExport::fromPayload($this->http->object('POST', $environment->path().'/database-exports'));
+    }
+
+    /** List the app's database exports, without links. */
+    public function databaseExports(Environment $environment): DatabaseExportList
+    {
+        return DatabaseExportList::fromPayload($this->http->object('GET', $environment->path().'/database-exports'));
+    }
+
+    /** Take a short-lived link to one finished export. */
+    public function downloadDatabaseExport(Environment $environment, string $exportId): DatabaseExportDownload
+    {
+        $export = trim($exportId);
+        if ($export === '') {
+            throw new \InvalidArgumentException('custd: app hosting export download needs an export id');
+        }
+
+        return DatabaseExportDownload::fromPayload(
+            $this->http->object('POST', $environment->path().'/database-exports/'.rawurlencode($export).'/download'),
+        );
     }
 
     public function status(Environment $environment): Status
@@ -120,5 +166,15 @@ final class Client
     public function selectRepository(Environment $environment, GitHubRepositoryRequest $request): GitHubRepositorySelection
     {
         return GitHubRepositorySelection::fromPayload($this->http->object('POST', $environment->path().'/github/repository', [], $request->serialise()));
+    }
+
+    private static function limitPath(string $companySlug): string
+    {
+        $company = trim($companySlug);
+        if ($company === '') {
+            throw new \InvalidArgumentException('custd: app hosting needs a company slug');
+        }
+
+        return '/api/v1/app-hosting/companies/'.rawurlencode($company).'/environment-limit';
     }
 }

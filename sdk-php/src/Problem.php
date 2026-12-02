@@ -15,6 +15,24 @@ final class Problem
     public const MACHINE_ACCESS_BLOCKED_CODE = "machine_access_blocked";
     /** The machine access policy could not be read; the gate fails closed and the call may be retried. */
     public const MACHINE_ACCESS_UNAVAILABLE_CODE = "machine_access_unavailable";
+    /** A removal whose confirmation does not name the project environment it removes; nothing was removed. */
+    public const REMOVAL_NOT_CONFIRMED_CODE = "removal_not_confirmed";
+    /** A first app hosting declaration past the company's environment limit. */
+    public const ENVIRONMENT_LIMIT_REACHED_CODE = "environment_limit_reached";
+    /** An app environment limit outside 0 to 100. */
+    public const INVALID_LIMIT_CODE = "invalid_limit";
+    /** An export of an app that has no database. */
+    public const NO_DATABASE_CODE = "no_database";
+    /** Hosting refused a database export or download; the detail says why. */
+    public const DATABASE_EXPORT_REFUSED_CODE = "database_export_refused";
+    /** A download of an export the app does not have. */
+    public const DATABASE_EXPORT_NOT_FOUND_CODE = "database_export_not_found";
+    /** A usage batch that would register a meter past the app's 32; nothing was stored. */
+    public const APP_USAGE_METER_LIMIT_CODE = "app_usage_meter_limit";
+    /** An app server credential past the app's limit. */
+    public const APP_SERVER_CREDENTIAL_LIMIT_CODE = "app_server_credential_limit";
+    /** A replayed app audit event id with other content; the batch was rolled back. */
+    public const APP_AUDIT_REPLAY_CHANGED_CODE = "app_audit_replay_changed";
 
     /**
      * $traceId is the identifier the server logged the request under, and $requestId the flat error

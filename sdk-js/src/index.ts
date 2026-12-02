@@ -186,6 +186,7 @@ export type {
 export {
   APP_AUDIT_OUTCOMES,
   APP_PRINCIPAL_AUTHORITY_REASONS,
+  APP_WRITE_PROBLEM_CODES,
   type AppAuditEvent,
   type AppAuditEventBatch,
   type AppAuditOutcome,
@@ -196,6 +197,7 @@ export {
   type AppServerCredentialList,
   type AppUsageBatch,
   type AppUsageFact,
+  type AppWriteProblemCode,
   type AppWriteResult,
 } from "./admin-app-writes.js";
 export {

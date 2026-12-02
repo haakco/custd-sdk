@@ -530,3 +530,32 @@ fn connector_writes_are_bound_to_the_source_generation() {
     assert_eq!(upload.header("x-custd-source-generation"), Some("7"));
     assert_eq!(upload.body, "png");
 }
+
+#[test]
+fn app_hosting_removal_names_the_environment_and_reads_the_receipt() {
+    let status = r#"{"state":"removing","declaredRevision":1,"appliedRevision":1,"attempts":0,"deployPending":false,"removalRequested":true,"running":false,"removal":{"reference":"ref-1","dataRecoverableUntil":"2027-01-01T00:00:00Z"}}"#;
+    let server = FakeServer::start(vec![answer(202, status)]);
+    let client = CustdClient::new(&server.base_url, "t");
+    let env = custd_sdk::AppHostingEnvironment {
+        company_slug: "acme".into(),
+        project_environment_uuid: "env-1".into(),
+    };
+
+    assert!(client.remove_app_hosting(&env, " ").is_err());
+    let removed = client
+        .remove_app_hosting(&env, "env-1")
+        .expect("removal accepted");
+
+    let received = server.next();
+    assert_eq!(received.method, "DELETE");
+    assert_eq!(
+        received.target,
+        "/api/v1/app-hosting/companies/acme/environments/env-1?confirm=env-1"
+    );
+    let receipt = removed.removal.expect("receipt");
+    assert_eq!(receipt.reference, "ref-1");
+    assert_eq!(
+        receipt.data_recoverable_until.as_deref(),
+        Some("2027-01-01T00:00:00Z")
+    );
+}

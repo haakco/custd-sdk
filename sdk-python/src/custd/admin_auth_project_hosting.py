@@ -315,6 +315,14 @@ APP_AUDIT_OUTCOME_SUCCESS: AppAuditOutcome = "success"
 APP_AUDIT_OUTCOME_FAILURE: AppAuditOutcome = "failure"
 APP_AUDIT_OUTCOME_DENIED: AppAuditOutcome = "denied"
 
+# Problem codes the app write routes answer with (409).
+APP_USAGE_METER_LIMIT_CODE = "app_usage_meter_limit"
+"""A usage batch that would register a meter past the app's 32; nothing in the batch is stored."""
+APP_SERVER_CREDENTIAL_LIMIT_CODE = "app_server_credential_limit"
+"""A server credential past the app's limit."""
+APP_AUDIT_REPLAY_CHANGED_CODE = "app_audit_replay_changed"
+"""A replayed audit event id with other content; the batch is rolled back."""
+
 
 class AppServerCredential(TypedDict):
     """A credential the app's own server uses to record its audit events and usage.

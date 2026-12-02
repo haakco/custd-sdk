@@ -7,6 +7,20 @@ from typing import Literal, NotRequired, TypedDict, TypeVar
 
 from .client import AdminTransport, CustdClient, _decode_dto, problem_request_error, quote_path
 
+# Problem codes app hosting answers with, beyond the generic ones.
+REMOVAL_NOT_CONFIRMED_CODE = "removal_not_confirmed"
+"""A removal whose confirmation does not name the project environment it removes; nothing was removed."""
+ENVIRONMENT_LIMIT_REACHED_CODE = "environment_limit_reached"
+"""A first declaration past the company's limit of server-side app environments."""
+INVALID_LIMIT_CODE = "invalid_limit"
+"""An environment limit outside 0 to 100."""
+NO_DATABASE_CODE = "no_database"
+"""An export of an app that has no database."""
+DATABASE_EXPORT_REFUSED_CODE = "database_export_refused"
+"""Hosting's refusal of an export or download, in its own words."""
+DATABASE_EXPORT_NOT_FOUND_CODE = "database_export_not_found"
+"""A download of an export the app does not have."""
+
 
 class AppHostingEnvironment(TypedDict):
     companySlug: str
@@ -84,6 +98,16 @@ class AppHostingDeclarationResponse(TypedDict):
     revision: int
 
 
+class AppHostingRemovalReceipt(TypedDict):
+    """What a removal's caller keeps: a reference to quote, when deleting the environment was
+    approved, and until when backups can still restore the data. After dataRecoverableUntil nothing
+    of the app's data remains."""
+
+    reference: str
+    deletionApprovedAt: NotRequired[str]
+    dataRecoverableUntil: NotRequired[str]
+
+
 class AppHostingStatus(TypedDict):
     state: Literal["provisioning", "applying", "ready", "failed", "removing", "removed"]
     declaredRevision: int
@@ -111,6 +135,8 @@ class AppHostingStatus(TypedDict):
     ]
     reasonDetail: NotRequired[str]
     sourceCommitSha: NotRequired[str]
+    removal: NotRequired[AppHostingRemovalReceipt]
+    """The removal's receipt, once Hosting has accepted it; absent before then."""
 
 
 class AppHostingLogEntry(TypedDict):
@@ -225,6 +251,70 @@ class AppHostingGitHubConnection(TypedDict):
     configured: bool
 
 
+class AppHostingEnvironmentLimitRequest(TypedDict):
+    """A platform operator's new limit for a company, 0 to 100."""
+
+    limit: int
+
+
+class AppHostingPoolBudget(TypedDict):
+    """One pool budget. A remaining dimension is negative when more is held than the recorded pool."""
+
+    cpuRequestMillicores: int
+    memoryRequestMib: int
+    storageLimitMib: int
+
+
+class AppHostingPool(TypedDict):
+    """Custd's Hosting capacity in units and what is left; each is None when Hosting records no pool."""
+
+    units: int | None
+    total: AppHostingPoolBudget | None
+    remaining: AppHostingPoolBudget | None
+
+
+class AppHostingEnvironmentLimit(TypedDict):
+    """How many server-side app environments the company may hold and holds.
+
+    Only a platform operator sees hostingPool, or hostingPoolDetail when it could not be read.
+    """
+
+    limit: int
+    used: int
+    hostingPool: NotRequired[AppHostingPool]
+    hostingPoolDetail: NotRequired[str]
+
+
+class AppHostingDatabaseExport(TypedDict):
+    """One export of the app's database, downloadable before expiresAt. id is what a download names."""
+
+    id: str
+    status: str
+    format: str
+    restoreTool: str
+    downloadable: bool
+    requestedAt: NotRequired[str]
+    completedAt: NotRequired[str]
+    expiresAt: NotRequired[str]
+    sizeBytes: NotRequired[int]
+    failureReason: NotRequired[str]
+
+
+class AppHostingDatabaseExportList(TypedDict):
+    """The app's exports, newest first."""
+
+    exports: list[AppHostingDatabaseExport]
+
+
+class AppHostingDatabaseExportDownload(TypedDict):
+    """A short-lived link to one export file. It hands over every row of the database: keep it out of logs."""
+
+    url: str
+    fileName: str
+    restoreTool: str
+    expiresAt: NotRequired[str]
+
+
 _DTO = TypeVar("_DTO")
 
 
@@ -269,9 +359,44 @@ class AppHostingClient:
         """Schedule a build of the selected repository's default branch."""
         return self._call(AppHostingStatus, "POST", env, "/deploys")
 
-    def remove(self, env: AppHostingEnvironment) -> AppHostingStatus:
-        """Schedule removal of the app server, database and bucket."""
-        return self._call(AppHostingStatus, "DELETE", env, "")
+    def remove(self, env: AppHostingEnvironment, confirm: str) -> AppHostingStatus:
+        """Schedule removal of the app server, database and bucket.
+
+        confirm must name the project environment's UUID again, so a caller names what it removes;
+        app-delivery refuses any other value with ``removal_not_confirmed``. The receipt arrives on a
+        later status once Hosting accepts the removal.
+        """
+        confirmation = confirm.strip()
+        if not confirmation:
+            raise ValueError("custd: app hosting removal needs the project environment UUID as its confirmation")
+        return self._call(AppHostingStatus, "DELETE", env, f"?confirm={quote_path(confirmation)}")
+
+    def environment_limit(self, company_slug: str) -> AppHostingEnvironmentLimit:
+        """How many server-side app environments the company may hold and holds."""
+        return self._send(AppHostingEnvironmentLimit, "GET", _limit_path(company_slug))
+
+    def set_environment_limit(
+        self, company_slug: str, request: AppHostingEnvironmentLimitRequest
+    ) -> AppHostingEnvironmentLimit:
+        """Change the company's limit. Only a Custd platform operator may."""
+        return self._send(AppHostingEnvironmentLimit, "PUT", _limit_path(company_slug), dict(request))
+
+    def request_database_export(self, env: AppHostingEnvironment) -> AppHostingDatabaseExport:
+        """Ask for an export of the app's live database, as the owner does before removal."""
+        return self._call(AppHostingDatabaseExport, "POST", env, "/database-exports")
+
+    def database_exports(self, env: AppHostingEnvironment) -> AppHostingDatabaseExportList:
+        """The app's database exports, without links."""
+        return self._call(AppHostingDatabaseExportList, "GET", env, "/database-exports")
+
+    def download_database_export(self, env: AppHostingEnvironment, export_id: str) -> AppHostingDatabaseExportDownload:
+        """A short-lived link to one finished export."""
+        export = export_id.strip()
+        if not export:
+            raise ValueError("custd: app hosting export download needs an export id")
+        return self._call(
+            AppHostingDatabaseExportDownload, "POST", env, f"/database-exports/{quote_path(export)}/download"
+        )
 
     def status(self, env: AppHostingEnvironment) -> AppHostingStatus:
         return self._call(AppHostingStatus, "GET", env, "/status")
@@ -332,3 +457,10 @@ def _company_path(company_slug: str) -> str:
     if not company:
         raise ValueError("custd: app hosting needs a company slug")
     return f"/api/v1/app-hosting/companies/{quote_path(company)}/environments"
+
+
+def _limit_path(company_slug: str) -> str:
+    company = company_slug.strip()
+    if not company:
+        raise ValueError("custd: app hosting needs a company slug")
+    return f"/api/v1/app-hosting/companies/{quote_path(company)}/environment-limit"

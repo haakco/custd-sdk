@@ -9,6 +9,19 @@ use crate::measurement::null_as_empty;
 use crate::transport::{Method, percent_encode};
 use crate::{Error, Result};
 
+/// A removal whose confirmation does not name the project environment it removes; nothing was removed.
+pub const APP_HOSTING_REMOVAL_NOT_CONFIRMED_CODE: &str = "removal_not_confirmed";
+/// A first declaration past the company's environment limit.
+pub const APP_HOSTING_ENVIRONMENT_LIMIT_REACHED_CODE: &str = "environment_limit_reached";
+/// An environment limit outside 0 to 100.
+pub const APP_HOSTING_INVALID_LIMIT_CODE: &str = "invalid_limit";
+/// An export of an app that has no database.
+pub const APP_HOSTING_NO_DATABASE_CODE: &str = "no_database";
+/// Hosting refused an export or download, in its own words.
+pub const APP_HOSTING_DATABASE_EXPORT_REFUSED_CODE: &str = "database_export_refused";
+/// A download of an export the app does not have.
+pub const APP_HOSTING_DATABASE_EXPORT_NOT_FOUND_CODE: &str = "database_export_not_found";
+
 /// One company's project environment.
 #[derive(Debug, Clone, Default)]
 pub struct AppHostingEnvironment {
@@ -158,12 +171,112 @@ pub struct AppHostingStatus {
     pub reason_detail: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_commit_sha: Option<String>,
+    /// The removal's receipt, once Hosting has accepted it; `None` before then.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub removal: Option<AppHostingRemovalReceipt>,
     pub declared_revision: i64,
     pub applied_revision: i64,
     pub attempts: i64,
     pub deploy_pending: bool,
     pub removal_requested: bool,
     pub running: bool,
+}
+
+/// What a removal's caller keeps: a reference to quote, when deleting the environment was
+/// approved, and until when backups can still restore the data. After `data_recoverable_until`
+/// nothing of the app's data remains.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingRemovalReceipt {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub deletion_approved_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_recoverable_until: Option<String>,
+    pub reference: String,
+}
+
+/// A platform operator's new environment limit for a company, 0 to 100.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingEnvironmentLimitRequest {
+    pub limit: i64,
+}
+
+/// How many server-side app environments the company may hold and holds. Only a platform
+/// operator sees `hosting_pool`, or `hosting_pool_detail` when it could not be read.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingEnvironmentLimit {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hosting_pool: Option<AppHostingPool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hosting_pool_detail: Option<String>,
+    pub limit: i64,
+    pub used: i64,
+}
+
+/// Custd's Hosting capacity in units and what is left after every live environment's slice.
+/// Each is `None` when Hosting records no pool.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPool {
+    #[serde(default)]
+    pub units: Option<i64>,
+    #[serde(default)]
+    pub total: Option<AppHostingPoolBudget>,
+    #[serde(default)]
+    pub remaining: Option<AppHostingPoolBudget>,
+}
+
+/// One pool budget. A remaining dimension is negative when more is held than the recorded pool.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPoolBudget {
+    pub cpu_request_millicores: i64,
+    pub memory_request_mib: i64,
+    pub storage_limit_mib: i64,
+}
+
+/// One export of the app's database: a dump the owner downloads before `expires_at`. `id` is
+/// what a download names.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingDatabaseExport {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_bytes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_reason: Option<String>,
+    pub id: String,
+    pub status: String,
+    pub format: String,
+    pub restore_tool: String,
+    pub downloadable: bool,
+}
+
+/// The app's exports, newest first.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingDatabaseExportList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub exports: Vec<AppHostingDatabaseExport>,
+}
+
+/// A short-lived link to one export file. The link hands over every row of the database: keep
+/// it out of logs.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingDatabaseExportDownload {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    pub url: String,
+    pub file_name: String,
+    pub restore_tool: String,
 }
 
 /// The app's recent container output. `readable` is false, with `detail`, when it cannot be read yet.
@@ -357,6 +470,20 @@ fn app_hosting_path(env: &AppHostingEnvironment, suffix: &str) -> Result<String>
     ))
 }
 
+/// The company's environment limit route.
+fn app_hosting_limit_path(company_slug: &str) -> Result<String> {
+    let company = company_slug.trim();
+    if company.is_empty() {
+        return Err(Error::InvalidInput(
+            "app hosting needs a company slug".into(),
+        ));
+    }
+    Ok(format!(
+        "/api/v1/app-hosting/companies/{}/environment-limit",
+        percent_encode(company)
+    ))
+}
+
 impl CustdClient {
     /// Record the environment's declaration; an identical declaration returns its revision.
     pub fn declare_app_hosting(
@@ -402,9 +529,87 @@ impl CustdClient {
         self.call(Method::Post, &app_hosting_path(env, "/deploys")?, NO_BODY)
     }
 
-    /// Schedule removal of the app server, database and bucket.
-    pub fn remove_app_hosting(&self, env: &AppHostingEnvironment) -> Result<AppHostingStatus> {
-        self.call(Method::Delete, &app_hosting_path(env, "")?, NO_BODY)
+    /// Schedule removal of the app server, database and bucket. `confirm` must name the project
+    /// environment's UUID again, so a caller names what it removes; app-delivery refuses any other
+    /// value with [`APP_HOSTING_REMOVAL_NOT_CONFIRMED_CODE`]. The receipt arrives on a later status
+    /// once Hosting accepts the removal.
+    pub fn remove_app_hosting(
+        &self,
+        env: &AppHostingEnvironment,
+        confirm: &str,
+    ) -> Result<AppHostingStatus> {
+        let confirmation = confirm.trim();
+        if confirmation.is_empty() {
+            return Err(Error::InvalidInput(
+                "app hosting removal needs the project environment UUID as its confirmation".into(),
+            ));
+        }
+        let path = app_hosting_path(env, &format!("?confirm={}", percent_encode(confirmation)))?;
+        self.call(Method::Delete, &path, NO_BODY)
+    }
+
+    /// Read how many server-side app environments the company may hold and holds.
+    pub fn app_hosting_environment_limit(
+        &self,
+        company_slug: &str,
+    ) -> Result<AppHostingEnvironmentLimit> {
+        self.call(Method::Get, &app_hosting_limit_path(company_slug)?, NO_BODY)
+    }
+
+    /// Change the company's environment limit. Only a Custd platform operator may.
+    pub fn set_app_hosting_environment_limit(
+        &self,
+        company_slug: &str,
+        request: &AppHostingEnvironmentLimitRequest,
+    ) -> Result<AppHostingEnvironmentLimit> {
+        self.call(
+            Method::Put,
+            &app_hosting_limit_path(company_slug)?,
+            Some(request),
+        )
+    }
+
+    /// Ask for an export of the app's live database, as the owner does before removal.
+    pub fn request_app_hosting_database_export(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingDatabaseExport> {
+        self.call(
+            Method::Post,
+            &app_hosting_path(env, "/database-exports")?,
+            NO_BODY,
+        )
+    }
+
+    /// List the app's database exports, without links.
+    pub fn app_hosting_database_exports(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingDatabaseExportList> {
+        self.call(
+            Method::Get,
+            &app_hosting_path(env, "/database-exports")?,
+            NO_BODY,
+        )
+    }
+
+    /// Take a short-lived link to one finished export.
+    pub fn download_app_hosting_database_export(
+        &self,
+        env: &AppHostingEnvironment,
+        export_id: &str,
+    ) -> Result<AppHostingDatabaseExportDownload> {
+        let export = export_id.trim();
+        if export.is_empty() {
+            return Err(Error::InvalidInput(
+                "app hosting export download needs an export id".into(),
+            ));
+        }
+        let path = app_hosting_path(
+            env,
+            &format!("/database-exports/{}/download", percent_encode(export)),
+        )?;
+        self.call(Method::Post, &path, NO_BODY)
     }
 
     /// Read the app's state.

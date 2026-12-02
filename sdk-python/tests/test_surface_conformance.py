@@ -256,7 +256,7 @@ ROUTES: dict[str, RouteCase] = {
     ),
     f"app-delivery DELETE {APP_HOSTING_ROUTE}": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1",
-        lambda c: c.app_hosting.remove(APP_HOSTING_ENV),
+        lambda c: c.app_hosting.remove(APP_HOSTING_ENV, "env-1"),
     ),
     f"app-delivery GET {APP_HOSTING_ROUTE}/status": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/status",
@@ -269,6 +269,26 @@ ROUTES: dict[str, RouteCase] = {
     f"app-delivery GET {APP_HOSTING_ROUTE}/resources": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/resources",
         lambda c: c.app_hosting.resources(APP_HOSTING_ENV),
+    ),
+    "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environment-limit": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environment-limit",
+        lambda c: c.app_hosting.environment_limit("acme"),
+    ),
+    "app-delivery PUT /api/v1/app-hosting/companies/{companySlug}/environment-limit": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environment-limit",
+        lambda c: c.app_hosting.set_environment_limit("acme", {"limit": 3}),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/database-exports": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/database-exports",
+        lambda c: c.app_hosting.request_database_export(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/database-exports": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/database-exports",
+        lambda c: c.app_hosting.database_exports(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/database-exports/{{exportId}}/download": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/database-exports/exp-1/download",
+        lambda c: c.app_hosting.download_database_export(APP_HOSTING_ENV, "exp-1"),
     ),
     f"app-delivery POST {APP_HOSTING_ROUTE}/github/connect": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/github/connect",

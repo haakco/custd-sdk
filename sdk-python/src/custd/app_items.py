@@ -120,6 +120,8 @@ class AppDiscoveryDocument(TypedDict):
     """A hosted app's public discovery document, the source of its ``/.well-known/custd.json``."""
 
     apiBaseUrl: str
+    appServerUrl: NotRequired[str]
+    """Where the app's own server answers; absent when the app has no server."""
     host: str
     siteUuid: str
     browserKey: str

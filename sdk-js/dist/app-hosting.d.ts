@@ -1,5 +1,21 @@
 import type { RequestOptions } from "./index.js";
 type AppHostingRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Problem codes app hosting answers with, beyond the generic ones. */
+export declare const APP_HOSTING_PROBLEM_CODES: {
+    /** A removal whose confirmation does not name the environment it removes; nothing was removed. */
+    readonly removalNotConfirmed: "removal_not_confirmed";
+    /** A first declaration past the company's environment limit. */
+    readonly environmentLimitReached: "environment_limit_reached";
+    /** An environment limit outside 0 to 100. */
+    readonly invalidLimit: "invalid_limit";
+    /** An export of an app that has no database. */
+    readonly noDatabase: "no_database";
+    /** Hosting's refusal of an export or download, in its words. */
+    readonly databaseExportRefused: "database_export_refused";
+    /** A download of an export the app does not have. */
+    readonly databaseExportNotFound: "database_export_not_found";
+};
+export type AppHostingProblemCode = (typeof APP_HOSTING_PROBLEM_CODES)[keyof typeof APP_HOSTING_PROBLEM_CODES];
 /** One company's project environment, which hosts the server-side app. */
 export type AppHostingEnvironment = {
     companySlug: string;
@@ -76,12 +92,73 @@ export type AppHostingStatus = {
     reasonCode?: string;
     reasonDetail?: string;
     sourceCommitSha?: string;
+    /** The removal's receipt, once Hosting has accepted it; absent before then. */
+    removal?: AppHostingRemovalReceipt;
     declaredRevision: number;
     appliedRevision: number;
     attempts: number;
     deployPending: boolean;
     removalRequested: boolean;
     running: boolean;
+};
+/**
+ * What a removal's caller keeps: a reference to quote, when deleting the environment was approved,
+ * and until when backups can still restore the data. After dataRecoverableUntil nothing remains.
+ */
+export type AppHostingRemovalReceipt = {
+    deletionApprovedAt?: string;
+    dataRecoverableUntil?: string;
+    reference: string;
+};
+/** A platform operator's new limit for a company, 0 to 100. */
+export type AppHostingEnvironmentLimitRequest = {
+    limit: number;
+};
+/** One pool budget. A remaining dimension is negative when more is held than the recorded pool. */
+export type AppHostingPoolBudget = {
+    cpuRequestMillicores: number;
+    memoryRequestMib: number;
+    storageLimitMib: number;
+};
+/** Custd's Hosting capacity in units and what is left. Each is null when Hosting records no pool. */
+export type AppHostingPool = {
+    units: number | null;
+    total: AppHostingPoolBudget | null;
+    remaining: AppHostingPoolBudget | null;
+};
+/**
+ * How many server-side app environments the company may hold and holds. Only a platform operator
+ * sees hostingPool, or hostingPoolDetail when it could not be read.
+ */
+export type AppHostingEnvironmentLimit = {
+    hostingPool?: AppHostingPool;
+    hostingPoolDetail?: string;
+    limit: number;
+    used: number;
+};
+/** One export of the app's database: a dump the owner downloads before expiresAt. */
+export type AppHostingDatabaseExport = {
+    requestedAt?: string;
+    completedAt?: string;
+    expiresAt?: string;
+    sizeBytes?: number;
+    failureReason?: string;
+    id: string;
+    status: string;
+    format: string;
+    restoreTool: string;
+    downloadable: boolean;
+};
+/** The app's database exports, newest first. */
+export type AppHostingDatabaseExportList = {
+    exports: AppHostingDatabaseExport[];
+};
+/** A short-lived link to one export file. It hands over every row of the database: keep it out of logs. */
+export type AppHostingDatabaseExportDownload = {
+    expiresAt?: string;
+    url: string;
+    fileName: string;
+    restoreTool: string;
 };
 export type AppHostingLogEntry = {
     container: string;
@@ -209,8 +286,22 @@ export declare class AppHostingClient {
     giveServerCredential(env: AppHostingEnvironment, options?: RequestOptions): Promise<void>;
     /** Schedules a build of the selected repository's default branch. */
     deploy(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingStatus>;
-    /** Schedules removal of the app server, database and bucket. */
-    remove(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingStatus>;
+    /**
+     * Schedules removal of the app server, database and bucket. confirm must name the project
+     * environment's UUID again, so a caller names what it removes; any other value is refused with
+     * removal_not_confirmed. The receipt arrives on a later status once Hosting accepts the removal.
+     */
+    remove(env: AppHostingEnvironment, confirm: string, options?: RequestOptions): Promise<AppHostingStatus>;
+    /** How many server-side app environments the company may hold and holds. */
+    environmentLimit(companySlug: string, options?: RequestOptions): Promise<AppHostingEnvironmentLimit>;
+    /** Changes the company's limit. Only a Custd platform operator may. */
+    setEnvironmentLimit(companySlug: string, input: AppHostingEnvironmentLimitRequest, options?: RequestOptions): Promise<AppHostingEnvironmentLimit>;
+    /** Asks for an export of the app's live database, as the owner does before removal. */
+    requestDatabaseExport(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingDatabaseExport>;
+    /** The app's database exports, without links. */
+    databaseExports(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingDatabaseExportList>;
+    /** A short-lived link to one finished export. */
+    downloadDatabaseExport(env: AppHostingEnvironment, exportId: string, options?: RequestOptions): Promise<AppHostingDatabaseExportDownload>;
     status(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingStatus>;
     logs(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingLogs>;
     resources(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingResourceStatus>;

@@ -504,6 +504,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/admin/workflow-timings/runs/{runUuid}/prediction": ["run.warnings", "steps", "steps[].warnings"],
     "GET /api/v1/analytics/dashboard-summary": ["dogfood.metrics", "dogfood.sources", "loadedDays"],
     "GET /api/v1/app-hosting/companies/{companySlug}/environments": ["environments"],
+    "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-exports": ["exports"],
     "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/declaration": [
         "declaration.database.extensions",
         "declaration.database.migrationCommand",

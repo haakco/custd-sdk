@@ -16,6 +16,9 @@ pub const HOSTED_APP_DISCOVERY_PATH: &str = "/.well-known/custd.json";
 #[serde(rename_all = "camelCase")]
 pub struct HostedAppDiscovery {
     pub api_base_url: String,
+    /// Where the app's own server answers; `None` when the app has no server.
+    #[serde(default)]
+    pub app_server_url: Option<String>,
     pub host: String,
     pub site_uuid: String,
     /// The Site's public browser write key (`site_pk_...`).

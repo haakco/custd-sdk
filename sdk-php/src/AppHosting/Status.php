@@ -8,7 +8,7 @@ use HaakCo\Custd\Fields;
 
 /**
  * The app's one state with its reason, and what is declared, applied and deployed. state is provisioning, applying,
- * ready, failed, removing or removed.
+ * ready, failed, removing or removed. removal is the removal's receipt once Hosting has accepted it.
  */
 final readonly class Status
 {
@@ -25,11 +25,14 @@ final readonly class Status
         public ?string $sourceCommitSha = null,
         public ?string $observedAt = null,
         public ?string $nextAttemptAt = null,
+        public ?RemovalReceipt $removal = null,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
+        $removal = Fields::optionalObject($payload, 'removal');
+
         return new self(
             Fields::string($payload, 'state'),
             Fields::integer($payload, 'declaredRevision'),
@@ -43,6 +46,7 @@ final readonly class Status
             Fields::optionalString($payload, 'sourceCommitSha'),
             Fields::optionalString($payload, 'observedAt'),
             Fields::optionalString($payload, 'nextAttemptAt'),
+            $removal === null ? null : RemovalReceipt::fromPayload($removal),
         );
     }
 }

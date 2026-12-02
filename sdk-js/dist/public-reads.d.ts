@@ -25,6 +25,8 @@ export type AppDiscoverySignIn = {
 /** A hosted app's public /.well-known/custd.json: where its API is, its public Site key and what it can do. */
 export type AppDiscoveryDocument = {
     apiBaseUrl: string;
+    /** Where the app's own server answers; absent when the app has no server. */
+    appServerUrl?: string;
     host: string;
     siteUuid: string;
     browserKey: string;
