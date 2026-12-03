@@ -20,6 +20,7 @@ export type CampaignEmailRenderRequest = {
 };
 export type CampaignEmailRenderResult = {
     companyUuid: string;
+    companySlug: string;
     subject: string;
     html: string;
     text: string;

@@ -15,7 +15,13 @@ export type CampaignEmailRevisionPublishRequest = { revision: string; artifactJs
 
 export type CampaignEmailRenderRequest = { slots: Record<string, string> };
 
-export type CampaignEmailRenderResult = { companyUuid: string; subject: string; html: string; text: string };
+export type CampaignEmailRenderResult = {
+  companyUuid: string;
+  companySlug: string;
+  subject: string;
+  html: string;
+  text: string;
+};
 
 export type CampaignEmailRunScheduleRequest = {
   /** The caller-chosen run UUID, so a retried schedule is the same run. */

@@ -1313,7 +1313,8 @@ export type ProducerProvisionCreate = {
     | "site-insights-read"
     | "site-ai-read"
     | "hosting-email-delivery"
-    | "hosting-panel-read";
+    | "hosting-panel-read"
+    | "hosting-campaign-render";
   /** Restricts the producer to these environments; omitted or empty allows every environment. */
   allowedEnvironments?: string[];
 };

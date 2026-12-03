@@ -79,6 +79,7 @@ class CampaignRenderRequest(TypedDict):
 
 class CampaignRenderResult(TypedDict):
     companyUuid: str
+    companySlug: str
     html: str
     subject: str
     text: str

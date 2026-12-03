@@ -63,6 +63,7 @@ pub struct CampaignRenderRequest {
 #[serde(rename_all = "camelCase")]
 pub struct CampaignRenderResult {
     pub company_uuid: String,
+    pub company_slug: String,
     pub html: String,
     pub subject: String,
     pub text: String,

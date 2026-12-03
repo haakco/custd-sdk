@@ -71,6 +71,7 @@ type CampaignRenderRequest struct {
 
 type CampaignRenderResult struct {
 	CompanyUUID string `json:"companyUuid"`
+	CompanySlug string `json:"companySlug"`
 	HTML        string `json:"html"`
 	Subject     string `json:"subject"`
 	Text        string `json:"text"`

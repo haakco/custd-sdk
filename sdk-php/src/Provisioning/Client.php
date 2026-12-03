@@ -43,6 +43,9 @@ final class Client
     /** The read-only credential a parent's panel reads one data space's reporting and Site Insights with. */
     public const SCOPE_TEMPLATE_HOSTING_PANEL_READ = 'hosting-panel-read';
 
+    /** The renderer credential scoped to campaign.email.render in its owned tenant. */
+    public const SCOPE_TEMPLATE_HOSTING_CAMPAIGN_RENDER = 'hosting-campaign-render';
+
     public function __construct(
         private readonly string $baseUrl,
         private readonly string $token,

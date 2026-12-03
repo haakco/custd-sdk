@@ -1,6 +1,9 @@
 from .client import (
     MACHINE_ACCESS_BLOCKED_CODE,
     MACHINE_ACCESS_UNAVAILABLE_CODE,
+    SCOPE_TEMPLATE_HOSTING_CAMPAIGN_RENDER,
+    SCOPE_TEMPLATE_HOSTING_EMAIL_DELIVERY,
+    SCOPE_TEMPLATE_HOSTING_PANEL_READ,
     AdminRequestOptions,
     BatchRequestError,
     CustdClient,
@@ -167,6 +170,7 @@ __all__ = [
     "SigningRefusalCounts",
     "SCOPE_TEMPLATE_HOSTING_EMAIL_DELIVERY",
     "SCOPE_TEMPLATE_HOSTING_PANEL_READ",
+    "SCOPE_TEMPLATE_HOSTING_CAMPAIGN_RENDER",
     "DataSpaceUsageRow",
     "DataSpaceUsageSummary",
     "ProducerProvisionPublicClient",

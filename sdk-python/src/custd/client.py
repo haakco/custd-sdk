@@ -1784,6 +1784,9 @@ set by ``ProducerProvisioningClient.set_signing_keys``."""
 SCOPE_TEMPLATE_HOSTING_PANEL_READ = "hosting-panel-read"
 """The read-only credential a parent's panel reads one data space's reporting and Site Insights with."""
 
+SCOPE_TEMPLATE_HOSTING_CAMPAIGN_RENDER = "hosting-campaign-render"
+"""A renderer credential scoped to campaign.email.render in its owned tenant."""
+
 DataSpaceErasureStatus = Literal["requested", "erasing", "completed", "failed"]
 
 

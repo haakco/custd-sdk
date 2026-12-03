@@ -13,8 +13,9 @@ final class CampaignEmailRevisionClientTest extends TestCase
     {
         $revision = str_repeat('a', 64);
         $company = '2a849955-e9c2-476f-9cf0-131b9615616d';
+        $companySlug = 'hc-campaign-render';
         $client = new CustdClient('http://localhost:8080', 'render-credential', [
-            'admin_http_client' => function (string $method, string $url, ?array $body, string $token) use ($revision, $company): array {
+            'admin_http_client' => function (string $method, string $url, ?array $body, string $token) use ($revision, $company, $companySlug): array {
                 self::assertSame('POST', $method);
                 self::assertSame('http://localhost:8080/api/v1/admin/campaign-email-revisions/' . $revision . '/render', $url);
                 self::assertSame('render-credential', $token);
@@ -22,6 +23,7 @@ final class CampaignEmailRevisionClientTest extends TestCase
 
                 return ['status' => 200, 'body' => json_encode([
                     'companyUuid' => $company,
+                    'companySlug' => $companySlug,
                     'subject' => 'Welcome',
                     'html' => '<p>Welcome</p>',
                     'text' => 'Welcome',
@@ -32,6 +34,7 @@ final class CampaignEmailRevisionClientTest extends TestCase
         $result = $client->adminCampaignEmailRevisions()->render($revision, []);
 
         self::assertSame($company, $result->companyUuid);
+        self::assertSame($companySlug, $result->companySlug);
         self::assertSame('Welcome', $result->subject);
         self::assertSame('<p>Welcome</p>', $result->html);
         self::assertSame('Welcome', $result->text);
