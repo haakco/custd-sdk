@@ -1,3 +1,12 @@
+[settings]
+# Install updates only the current platform. Refresh all targets explicitly with mise lock.
+lockfile_mode = "merge"
+lockfile_platforms = [
+    "macos-arm64", "macos-x64",
+    "linux-arm64", "linux-x64", "linux-arm64-musl", "linux-x64-musl",
+    "windows-x64",
+]
+
 [tools]
 go = "1.27.4"
 node = "26.13.1"

@@ -6,7 +6,6 @@ import path from "node:path";
 import test from "node:test";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..");
-const wrapper = path.join(repositoryRoot, "scripts/infisical-docker.sh");
 
 function runStatus(authenticated = true) {
   const directory = mkdtempSync(path.join(tmpdir(), "custd-sdk-infisical-"));
@@ -26,14 +25,23 @@ esac
   chmodSync(docker, 0o755);
 
   try {
-    const result = spawnSync("bash", [wrapper, "status"], {
+    // Resolve the fixture directory inside Bash so Git Bash uses its own PATH format.
+    const result = spawnSync("bash", [
+      "-e", "-c",
+      `
+        fixture="$(cd -- "$1" && pwd -P)"
+        export PATH="$fixture:$PATH" DOCKER_LOG="$fixture/docker.log"
+        exec bash scripts/infisical-docker.sh status
+      `,
+      "bash", directory.split(path.sep).join("/"),
+    ], {
+      cwd: repositoryRoot,
       encoding: "utf8",
       env: {
         ...process.env,
+        BASH_ENV: "",
         INFISICAL_TOKEN: "",
-        PATH: `${directory}:${process.env.PATH}`,
         AUTHENTICATED: String(authenticated),
-        DOCKER_LOG: dockerLog,
       },
     });
     return { result, calls: readFileSync(dockerLog, "utf8").trim().split("\n") };

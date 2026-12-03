@@ -12,7 +12,7 @@ sdk-version-identity:
 # Compare each SDK's proven route coverage with the Custd operation snapshot. Pass --complete to fail
 # while any required operation is missing, or --missing <sdk> to list one SDK's gaps.
 surface-check *args:
-  python3 scripts/check-sdk-surface.py {{args}}
+  python scripts/check-sdk-surface.py {{args}}
 
 # Refresh the operation snapshot and generated examples from what Custd publishes. Before a Custd
 # deploy, pass a checkout's packages/frontend/docs-site/static/openapi directory instead.
@@ -52,7 +52,7 @@ test-js:
 test-python:
   cd sdk-python && ruff check
   cd sdk-python && mypy
-  cd sdk-python && python3 -m unittest discover -s tests
+  cd sdk-python && python -m unittest discover -s tests
 
 test-php:
   composer install
