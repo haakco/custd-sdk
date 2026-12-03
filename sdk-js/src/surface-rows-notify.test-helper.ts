@@ -22,6 +22,23 @@ export const notifyRows: RowArea = {
       call: (c) => c.custd.admin.emailRelay.put("acme", dto()),
     },
     {
+      id: "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-drafts/preview",
+      params: { slug: "data-space-1" },
+      call: (c) =>
+        c.custd.provisioning.dataSpaces.previewOwnedCampaignEmailDraft("data-space-1", {
+          ownerSubject: "actor-1",
+          source: {
+            sourceFormat: "mjml",
+            markup: "<mjml/>",
+            subject: "Subject",
+            previewText: "Preview",
+            text: "Text",
+            variables: {},
+          },
+          values: {},
+        }),
+    },
+    {
       id: "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions",
       params: { slug: "data-space-1" },
       call: (c) =>

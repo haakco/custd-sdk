@@ -1,9 +1,10 @@
 use custd_sdk::{
-    CampaignConfirmation, CampaignEmailRevision, CampaignEmailRevisionPublishRequest,
-    CampaignPermission, CampaignRecipient, CampaignRenderRequest, CampaignRenderResult,
-    CampaignRunScheduleRequest, CampaignRunStatus, CampaignWelcomeActivation,
-    CampaignWelcomeDefinition, CampaignWelcomeEnrollment, CampaignWelcomePause,
-    CampaignWelcomeSignup, CampaignWelcomeState, PreviewOwnedCampaignEmailRevisionRequest,
+    CampaignConfirmation, CampaignDraftPreviewResult, CampaignEmailRevision,
+    CampaignEmailRevisionPublishRequest, CampaignPermission, CampaignRecipient,
+    CampaignRenderRequest, CampaignRenderResult, CampaignRunScheduleRequest, CampaignRunStatus,
+    CampaignWelcomeActivation, CampaignWelcomeDefinition, CampaignWelcomeEnrollment,
+    CampaignWelcomePause, CampaignWelcomeSignup, CampaignWelcomeState,
+    PreviewOwnedCampaignEmailDraftRequest, PreviewOwnedCampaignEmailRevisionRequest,
     PublishOwnedCampaignEmailRevisionRequest,
 };
 
@@ -12,6 +13,19 @@ use crate::{Row, row};
 
 pub fn rows() -> Vec<Row> {
     vec![
+        row(
+            "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-drafts/preview",
+            "/api/v1/data-spaces/s-1/campaign-email-drafts/preview",
+            |c| {
+                drop(c.custd.preview_owned_campaign_email_draft(
+                    "s-1",
+                    &body::<PreviewOwnedCampaignEmailDraftRequest>(
+                        r#"{"ownerSubject":"actor","source":{"sourceFormat":"mjml","markup":"<mjml/>","subject":"Subject","previewText":"Preview","text":"Text","variables":{}},"values":{}}"#,
+                    ),
+                ))
+            },
+            round_trip::<CampaignDraftPreviewResult>,
+        ),
         row(
             "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions",
             "/api/v1/data-spaces/s-1/campaign-email-revisions",

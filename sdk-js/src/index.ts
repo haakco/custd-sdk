@@ -109,9 +109,11 @@ export {
 
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import {
+  type CampaignDraftPreviewResult,
   CampaignEmailAdminClient,
   type CampaignEmailRenderResult,
   type CampaignEmailRevision,
+  type PreviewOwnedCampaignEmailDraftRequest,
   type PreviewOwnedCampaignEmailRevisionRequest,
   type PublishOwnedCampaignEmailRevisionRequest,
 } from "./admin-campaign-email.js";
@@ -4510,6 +4512,14 @@ class ProvisioningDataSpaceNamespace {
       `/data-spaces/${encodeURIComponent(slug)}/campaign-email-revisions/${encodeURIComponent(revision)}/preview`,
       body,
     );
+  }
+
+  /** Previews and compiles a new campaign email draft in the named data space without sending. */
+  previewOwnedCampaignEmailDraft(
+    slug: string,
+    body: PreviewOwnedCampaignEmailDraftRequest,
+  ): Promise<CampaignDraftPreviewResult> {
+    return this.request("POST", `/data-spaces/${encodeURIComponent(slug)}/campaign-email-drafts/preview`, body);
   }
 
   /** Creates a data space under the caller's company; a system administrator names the parent tenant. */

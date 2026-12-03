@@ -1514,6 +1514,10 @@ __all__ = [
     "NotificationWebhookSecret",
     "NotificationWebhookSubscription",
     "CampaignEmailAdminClient",
+    "CampaignDraftPreviewContent",
+    "CampaignDraftPreviewResult",
+    "CampaignDraftPublication",
+    "CampaignDraftSource",
     "CampaignEmailConfirmation",
     "CampaignEmailPermission",
     "CampaignEmailRecipient",
@@ -1530,6 +1534,7 @@ __all__ = [
     "CampaignWelcomeSignup",
     "CampaignWelcomeState",
     "PublishCampaignEmailRevisionRequest",
+    "PreviewOwnedCampaignEmailDraftRequest",
     "PreviewOwnedCampaignEmailRevisionRequest",
     "PublishOwnedCampaignEmailRevisionRequest",
     "ReportingPackGenerationAcknowledgement",
@@ -3191,8 +3196,13 @@ from .app_types import (
     ProjectRunCreateRequest,
 )
 from .campaign_email_types import (
+    CampaignDraftPreviewContent,
+    CampaignDraftPreviewResult,
+    CampaignDraftPublication,
+    CampaignDraftSource,
     CampaignEmailRevision,
     CampaignRenderResult,
+    PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest,
     PublishOwnedCampaignEmailRevisionRequest,
 )

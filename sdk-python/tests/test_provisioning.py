@@ -6,6 +6,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import (
     CustdClient,
+    PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest,
     PublishOwnedCampaignEmailRevisionRequest,
 )
@@ -95,6 +96,53 @@ class ProvisioningClientTest(unittest.TestCase):
             (
                 "POST",
                 f"http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions/{revision}/preview",
+            ),
+            (transport.calls[0]["method"], transport.calls[0]["url"]),
+        )
+        self.assertEqual(dict(request), transport.calls[0]["payload"])
+
+    def test_owned_campaign_draft_preview_uses_typed_contract(self):
+        revision = "a" * 64
+        transport = CapturingProvisioningTransport(
+            [
+                {
+                    "status": 200,
+                    "body": {
+                        "preview": {
+                            "html": "<p>Hello Ada</p>",
+                            "subject": "Hello Ada",
+                            "text": "Hello Ada",
+                        },
+                        "publication": {
+                            "artifactJson": '{"subject":"Hello Ada"}',
+                            "revision": revision,
+                        },
+                    },
+                }
+            ]
+        )
+        client = CustdClient(base_url="http://localhost:8080", token="broker-token", admin_transport=transport)
+        request: PreviewOwnedCampaignEmailDraftRequest = {
+            "ownerSubject": "actor-123",
+            "source": {
+                "sourceFormat": "mjml",
+                "markup": "<mjml></mjml>",
+                "subject": "Hello {{name}}",
+                "previewText": "Preview",
+                "text": "Hello {{name}}",
+                "variables": {"name": "string"},
+            },
+            "values": {"name": "Ada"},
+        }
+
+        result = client.provisioning.data_spaces.preview_owned_campaign_email_draft("agency store/001", request)
+
+        self.assertEqual("Hello Ada", result["preview"]["subject"])
+        self.assertEqual(revision, result["publication"]["revision"])
+        self.assertEqual(
+            (
+                "POST",
+                "http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-drafts/preview",
             ),
             (transport.calls[0]["method"], transport.calls[0]["url"]),
         )

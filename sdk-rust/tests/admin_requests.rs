@@ -8,7 +8,8 @@ use custd_sdk::{
     AppMessageMediaRef, AppMessageMediaUpload, AppMessageMutation, AppMessageMutationBatch,
     AppMessageMutationKind, AppMessageSource, AuditEventExport, AuditEventQuery, AuditEventsFormat,
     AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectDesiredState,
-    AuthProjectDirectoryRequest, CustdClient, EmailRelayView, ImageFile, OffboardingDownload,
+    AuthProjectDirectoryRequest, CampaignDraftSource, CustdClient, EmailRelayView, ImageFile,
+    OffboardingDownload, PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
     SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
     get_private_uptime_work, read_auth_domain_monitoring_inventory, read_shared_site_report,
@@ -95,6 +96,67 @@ fn owned_campaign_revision_preview_sends_scoped_actor_and_slots() {
         json!({"ownerSubject": "actor-123", "slots": {"name": "Ada"}})
     );
     assert_eq!(result.company_slug, "agency-store-001");
+}
+
+#[test]
+fn owned_campaign_draft_preview_sends_typed_source_and_values() {
+    let revision_id = "a".repeat(64);
+    let response = json!({
+        "preview": {
+            "html": "<p>Hello Ada</p>",
+            "subject": "Hello Ada",
+            "text": "Hello Ada",
+        },
+        "publication": {
+            "artifactJson": r#"{"subject":"Hello Ada"}"#,
+            "revision": revision_id,
+        },
+    })
+    .to_string();
+    let server = FakeServer::start(vec![answer(200, &response)]);
+    let client = CustdClient::new(&server.base_url, "t");
+
+    let result = client
+        .preview_owned_campaign_email_draft(
+            "agency store/001",
+            &PreviewOwnedCampaignEmailDraftRequest {
+                owner_subject: "actor-123".to_owned(),
+                source: CampaignDraftSource {
+                    source_format: "mjml".to_owned(),
+                    markup: "<mjml></mjml>".to_owned(),
+                    subject: "Hello {{name}}".to_owned(),
+                    preview_text: "Preview".to_owned(),
+                    text: "Hello {{name}}".to_owned(),
+                    variables: [("name".to_owned(), "string".to_owned())].into(),
+                },
+                values: [("name".to_owned(), "Ada".to_owned())].into(),
+            },
+        )
+        .expect("draft previewed");
+
+    let received = server.next();
+    assert_eq!(received.method, "POST");
+    assert_eq!(
+        received.target,
+        "/api/v1/data-spaces/agency%20store%2F001/campaign-email-drafts/preview"
+    );
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&received.body).unwrap(),
+        json!({
+            "ownerSubject": "actor-123",
+            "source": {
+                "sourceFormat": "mjml",
+                "markup": "<mjml></mjml>",
+                "subject": "Hello {{name}}",
+                "previewText": "Preview",
+                "text": "Hello {{name}}",
+                "variables": {"name": "string"},
+            },
+            "values": {"name": "Ada"},
+        })
+    );
+    assert_eq!(result.preview.subject, "Hello Ada");
+    assert_eq!(result.publication.revision, revision_id);
 }
 
 #[test]

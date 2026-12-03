@@ -107,6 +107,20 @@ final class Client
         );
     }
 
+    /** Preview and compile a new campaign email draft in this data space without sending. */
+    public function previewOwnedCampaignEmailDraft(
+        string $slug,
+        PreviewOwnedCampaignEmailDraftRequest $request,
+    ): CampaignDraftPreviewResult {
+        return CampaignDraftPreviewResult::fromPayload(
+            $this->send(
+                "POST",
+                self::dataSpace($slug) . "/campaign-email-drafts/preview",
+                $request->serialise()
+            )
+        );
+    }
+
     public function revokeDataSpace(string $slug, ?string $parentCompanySlug = null): void
     {
         $this->sendNoContent("DELETE", self::withQuery(self::dataSpace($slug), "parentCompanySlug", $parentCompanySlug));

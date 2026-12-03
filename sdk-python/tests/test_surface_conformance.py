@@ -928,6 +928,24 @@ ROUTES: dict[str, RouteCase] = {
             "acme", {"artifactJson": "x", "ownerSubject": "actor", "revision": "a" * 64}
         ),
     ),
+    "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-drafts/preview": RouteCase(
+        "/api/v1/data-spaces/acme/campaign-email-drafts/preview",
+        lambda c: c.provisioning.data_spaces.preview_owned_campaign_email_draft(
+            "acme",
+            {
+                "ownerSubject": "actor",
+                "source": {
+                    "sourceFormat": "mjml",
+                    "markup": "<mjml/>",
+                    "subject": "Subject",
+                    "previewText": "Preview",
+                    "text": "Text",
+                    "variables": {},
+                },
+                "values": {},
+            },
+        ),
+    ),
     "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions/{revision}/preview": RouteCase(
         f"/api/v1/data-spaces/acme/campaign-email-revisions/{'a' * 64}/preview",
         lambda c: c.provisioning.data_spaces.preview_owned_campaign_email_revision(

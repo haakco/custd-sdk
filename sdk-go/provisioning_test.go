@@ -107,6 +107,39 @@ func TestProvisioningPreviewsOwnedCampaignRevision(t *testing.T) {
 	})
 }
 
+func TestProvisioningPreviewsOwnedCampaignDraft(t *testing.T) {
+	revisionID := strings.Repeat("a", 64)
+	doer := newCaptureDoer(http.StatusOK, `{"preview":{"html":"<p>Hello Ada</p>","subject":"Hello Ada","text":"Hello Ada"},"publication":{"artifactJson":"{\"subject\":\"Hello Ada\"}","revision":"`+revisionID+`"}}`)
+	client := newProvisioningTestClient(t, doer)
+
+	result, err := client.Provisioning.DataSpaces.PreviewOwnedCampaignEmailDraft(
+		context.Background(), "agency store/001", PreviewOwnedCampaignEmailDraftRequest{
+			OwnerSubject: "actor-123",
+			Source: CampaignDraftSource{
+				SourceFormat: "mjml", Markup: "<mjml></mjml>", Subject: "Hello {{name}}",
+				PreviewText: "Preview", Text: "Hello {{name}}", Variables: map[string]string{"name": "string"},
+			},
+			Values: map[string]string{"name": "Ada"},
+		},
+	)
+	if err != nil {
+		t.Fatalf("PreviewOwnedCampaignEmailDraft returned error: %v", err)
+	}
+	if result.Preview.Subject != "Hello Ada" || result.Publication.Revision != revisionID {
+		t.Fatalf("result = %+v", result)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(doer.requests[0].Body, &body); err != nil {
+		t.Fatalf("body: %v", err)
+	}
+	if body["ownerSubject"] != "actor-123" || body["source"].(map[string]any)["sourceFormat"] != "mjml" || body["values"].(map[string]any)["name"] != "Ada" {
+		t.Fatalf("body = %+v", body)
+	}
+	assertSiteRequests(t, doer.requests, []string{
+		"POST http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-drafts/preview",
+	})
+}
+
 func TestProvisioningProducersUsePublicAPIAndKeepSecretExplicit(t *testing.T) {
 	doer := newCaptureDoer(http.StatusCreated, `{"baseUrl":"https://api.custd.test","tokenUrl":"https://auth.custd.test/oauth2/token","audience":"custd","companySlug":"agency-store-001","producerSlug":"webhook","clientId":"custd-agency-store-001-webhook","clientSecret":"once","scopes":["events.write"],"environment":"production","allowedEnvironments":["production"]}`)
 	client := newProvisioningTestClient(t, doer)

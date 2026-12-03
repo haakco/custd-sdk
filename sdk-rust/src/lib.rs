@@ -431,12 +431,15 @@ pub use auth_projects::{
     AuthProjectSocialSignInStatus, AuthProjectStatus, AuthProjectSummary,
 };
 pub use campaign_email::{
-    CampaignConfirmation, CampaignEmailRevision, CampaignEmailRevisionPublishRequest,
-    CampaignPermission, CampaignRecipient, CampaignRenderRequest, CampaignRenderResult,
-    CampaignRunRecipientStatus, CampaignRunScheduleRequest, CampaignRunStatus,
-    CampaignTestSelection, CampaignWelcomeActivation, CampaignWelcomeDefinition,
-    CampaignWelcomeEnrollment, CampaignWelcomePause, CampaignWelcomeSignup, CampaignWelcomeState,
-    PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
+    CampaignConfirmation, CampaignDraftPreviewContent, CampaignDraftPreviewResult,
+    CampaignDraftPublication, CampaignDraftSource, CampaignEmailRevision,
+    CampaignEmailRevisionPublishRequest, CampaignPermission, CampaignRecipient,
+    CampaignRenderRequest, CampaignRenderResult, CampaignRunRecipientStatus,
+    CampaignRunScheduleRequest, CampaignRunStatus, CampaignTestSelection,
+    CampaignWelcomeActivation, CampaignWelcomeDefinition, CampaignWelcomeEnrollment,
+    CampaignWelcomePause, CampaignWelcomeSignup, CampaignWelcomeState,
+    PreviewOwnedCampaignEmailDraftRequest, PreviewOwnedCampaignEmailRevisionRequest,
+    PublishOwnedCampaignEmailRevisionRequest,
 };
 pub use client::{ResponseMetadata, record_metadata};
 pub use data_labels::{

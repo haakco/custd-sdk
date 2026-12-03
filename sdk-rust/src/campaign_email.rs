@@ -60,6 +60,49 @@ pub struct PreviewOwnedCampaignEmailRevisionRequest {
     pub slots: BTreeMap<String, String>,
 }
 
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignDraftSource {
+    pub source_format: String,
+    pub markup: String,
+    pub subject: String,
+    pub preview_text: String,
+    pub text: String,
+    #[serde(default)]
+    pub variables: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewOwnedCampaignEmailDraftRequest {
+    pub owner_subject: String,
+    pub source: CampaignDraftSource,
+    #[serde(default)]
+    pub values: BTreeMap<String, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignDraftPreviewContent {
+    pub subject: String,
+    pub html: String,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignDraftPublication {
+    pub revision: String,
+    pub artifact_json: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignDraftPreviewResult {
+    pub preview: CampaignDraftPreviewContent,
+    pub publication: CampaignDraftPublication,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignEmailRevision {
@@ -257,6 +300,19 @@ impl CustdClient {
             "/api/v1/data-spaces/{}/campaign-email-revisions/{}/preview",
             percent_encode(slug),
             percent_encode(revision),
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Preview and compile a new campaign email draft in the named data space without sending.
+    pub fn preview_owned_campaign_email_draft(
+        &self,
+        slug: &str,
+        request: &PreviewOwnedCampaignEmailDraftRequest,
+    ) -> Result<CampaignDraftPreviewResult> {
+        let path = format!(
+            "/api/v1/data-spaces/{}/campaign-email-drafts/preview",
+            percent_encode(slug),
         );
         self.call(Method::Post, &path, Some(request))
     }

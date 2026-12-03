@@ -24,6 +24,37 @@ export type PreviewOwnedCampaignEmailRevisionRequest = {
   slots: Record<string, string>;
 };
 
+export type CampaignDraftSource = {
+  sourceFormat: string;
+  markup: string;
+  subject: string;
+  previewText: string;
+  text: string;
+  variables: Record<string, string>;
+};
+
+export type PreviewOwnedCampaignEmailDraftRequest = {
+  ownerSubject: string;
+  source: CampaignDraftSource;
+  values: Record<string, string>;
+};
+
+export type CampaignDraftPreviewContent = {
+  subject: string;
+  html: string;
+  text: string;
+};
+
+export type CampaignDraftPublication = {
+  revision: string;
+  artifactJson: string;
+};
+
+export type CampaignDraftPreviewResult = {
+  preview: CampaignDraftPreviewContent;
+  publication: CampaignDraftPublication;
+};
+
 export type CampaignEmailRenderRequest = { slots: Record<string, string> };
 
 export type CampaignEmailRenderResult = {

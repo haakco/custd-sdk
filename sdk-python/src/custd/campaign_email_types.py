@@ -20,6 +20,37 @@ class PreviewOwnedCampaignEmailRevisionRequest(TypedDict):
     slots: dict[str, str]
 
 
+class CampaignDraftSource(TypedDict):
+    sourceFormat: str
+    markup: str
+    subject: str
+    previewText: str
+    text: str
+    variables: dict[str, str]
+
+
+class PreviewOwnedCampaignEmailDraftRequest(TypedDict):
+    ownerSubject: str
+    source: CampaignDraftSource
+    values: dict[str, str]
+
+
+class CampaignDraftPreviewContent(TypedDict):
+    subject: str
+    html: str
+    text: str
+
+
+class CampaignDraftPublication(TypedDict):
+    revision: str
+    artifactJson: str
+
+
+class CampaignDraftPreviewResult(TypedDict):
+    preview: CampaignDraftPreviewContent
+    publication: CampaignDraftPublication
+
+
 class CampaignRenderResult(TypedDict):
     companyUuid: str
     companySlug: str

@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\CustdClient;
+use HaakCo\Custd\Provisioning\CampaignDraftSource;
 use HaakCo\Custd\Provisioning\DataSpaceCreateRequest;
+use HaakCo\Custd\Provisioning\PreviewOwnedCampaignEmailDraftRequest;
 use HaakCo\Custd\Provisioning\PreviewOwnedCampaignEmailRevisionRequest;
 use HaakCo\Custd\Provisioning\PublishOwnedCampaignEmailRevisionRequest;
 use HaakCo\Custd\Provisioning\ProducerEnvironmentUpdateRequest;
@@ -98,6 +100,51 @@ final class ProvisioningClientTest extends TestCase
         $this->assertSame(["name" => "Ada"], get_object_vars($calls[0]["body"]["slots"]));
         $this->assertSame(
             "POST http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions/" . $revisionID . "/preview",
+            $calls[0]["method"] . " " . $calls[0]["url"]
+        );
+    }
+
+    public function testOwnedCampaignDraftPreviewUsesTypedRequestAndResponse(): void
+    {
+        $calls = [];
+        $client = self::client($calls, [
+            ["status" => 200, "body" => json_encode([
+                "preview" => [
+                    "html" => "<p>Hello Ada</p>",
+                    "subject" => "Hello Ada",
+                    "text" => "Hello Ada",
+                ],
+                "publication" => [
+                    "artifactJson" => '{"subject":"Hello Ada"}',
+                    "revision" => str_repeat("a", 64),
+                ],
+            ], JSON_THROW_ON_ERROR)],
+        ]);
+
+        $result = $client->provisioning()->previewOwnedCampaignEmailDraft(
+            "agency store/001",
+            new PreviewOwnedCampaignEmailDraftRequest(
+                "actor-123",
+                new CampaignDraftSource(
+                    "mjml",
+                    "<mjml></mjml>",
+                    "Hello {{name}}",
+                    "Preview",
+                    "Hello {{name}}",
+                    ["name" => "string"],
+                ),
+                ["name" => "Ada"],
+            ),
+        );
+
+        $this->assertSame("Hello Ada", $result->preview->subject);
+        $this->assertSame(str_repeat("a", 64), $result->publication->revision);
+        $this->assertSame("actor-123", $calls[0]["body"]["ownerSubject"]);
+        $this->assertSame("mjml", $calls[0]["body"]["source"]["sourceFormat"]);
+        $this->assertSame(["name" => "string"], get_object_vars($calls[0]["body"]["source"]["variables"]));
+        $this->assertSame(["name" => "Ada"], get_object_vars($calls[0]["body"]["values"]));
+        $this->assertSame(
+            "POST http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-drafts/preview",
             $calls[0]["method"] . " " . $calls[0]["url"]
         );
     }

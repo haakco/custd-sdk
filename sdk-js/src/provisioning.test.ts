@@ -174,6 +174,46 @@ describe("CustdClient provisioning", () => {
     });
   });
 
+  it("previews and compiles an owned campaign draft without sending", async () => {
+    const revision = "a".repeat(64);
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          preview: {
+            html: "<p>Hello Ada</p>",
+            subject: "Hello Ada",
+            text: "Hello Ada",
+          },
+          publication: { artifactJson: '{"subject":"Hello Ada"}', revision },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "broker-token" });
+    const request = {
+      ownerSubject: "actor-123",
+      source: {
+        sourceFormat: "mjml",
+        markup: "<mjml></mjml>",
+        subject: "Hello {{name}}",
+        previewText: "Preview",
+        text: "Hello {{name}}",
+        variables: { name: "string" },
+      },
+      values: { name: "Ada" },
+    };
+
+    const result = await client.provisioning.dataSpaces.previewOwnedCampaignEmailDraft("agency store/001", request);
+
+    expect(result.preview.subject).toBe("Hello Ada");
+    expect(result.publication.revision).toBe(revision);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-drafts/preview",
+    );
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual(request);
+  });
+
   it("provisions, lists, rotates, and revokes producers with explicit one-time secrets", async () => {
     const fetchMock = vi
       .fn()

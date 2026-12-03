@@ -126,6 +126,18 @@ func (c *DataSpaceProvisioningClient) PreviewOwnedCampaignEmailRevision(
 	return &result, err
 }
 
+// PreviewOwnedCampaignEmailDraft compiles a new campaign email draft in the named data space without sending.
+func (c *DataSpaceProvisioningClient) PreviewOwnedCampaignEmailDraft(
+	ctx context.Context,
+	slug string,
+	req PreviewOwnedCampaignEmailDraftRequest,
+) (*CampaignDraftPreviewResult, error) {
+	var result CampaignDraftPreviewResult
+	path := "/data-spaces/" + url.PathEscape(slug) + "/campaign-email-drafts/preview"
+	err := c.provisioning.request(ctx, http.MethodPost, path, req, &result)
+	return &result, err
+}
+
 // DataSpaceErasureStatus is where a data space erasure is in its life.
 type DataSpaceErasureStatus string
 

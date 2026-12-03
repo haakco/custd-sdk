@@ -1218,6 +1218,10 @@ class ProvisioningDataSpaceNamespace {
     previewOwnedCampaignEmailRevision(slug, revision, body) {
         return this.request("POST", `/data-spaces/${encodeURIComponent(slug)}/campaign-email-revisions/${encodeURIComponent(revision)}/preview`, body);
     }
+    /** Previews and compiles a new campaign email draft in the named data space without sending. */
+    previewOwnedCampaignEmailDraft(slug, body) {
+        return this.request("POST", `/data-spaces/${encodeURIComponent(slug)}/campaign-email-drafts/preview`, body);
+    }
     /** Creates a data space under the caller's company; a system administrator names the parent tenant. */
     create(dataSpace, parentCompanySlug) {
         return this.request("POST", `/data-spaces${parentQuery(parentCompanySlug)}`, dataSpace);
