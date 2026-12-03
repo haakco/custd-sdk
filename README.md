@@ -867,11 +867,16 @@ request-end durability.
 
 ## Developer secrets and mise
 
-Windows/macOS tool setup (verified on Windows 2026-10-22): run `mise trust`,
-then `mise install`. Go paths use `USERPROFILE` on Windows and `HOME` on Unix;
-mypy uses uv on both platforms. If mise warns that the installed PHP plugin
-source differs from `[plugins]`, run `mise plugins install --force php`, then
-`mise install` again. The pinned HaakCo plugin installs native Windows PHP.
+On macOS, Linux and Windows x64, run `mise trust` and `mise install`.
+On Windows, run the test recipes from Git Bash (included with Git for Windows)
+with native mise on PATH. Rust tests also need the MSVC C++ Build Tools and a
+Windows SDK. Go paths use `USERPROFILE` on Windows and `HOME` on macOS and Linux.
+
+The pinned HaakCo PHP plugin builds PHP on macOS and Linux and downloads the
+official PHP binary on Windows. Use plain `mise install` on Windows because the
+PHP plugin downloads the binary during its post-install hook. If mise warns that
+the installed PHP plugin source differs from `[plugins]`, run
+`mise plugins install --force php`, then `mise install` again.
 
 Verified 2026-09-18: mise loads static `.env` configuration only; it never
 runs an Infisical startup loader or reads a cached Infisical export.
