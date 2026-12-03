@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Provisioning;
 
+use HaakCo\Custd\Admin\CampaignEmail\CampaignEmailRevision;
 use HaakCo\Custd\Admin\Http;
 use HaakCo\Custd\Fields;
 
@@ -73,6 +74,20 @@ final class Client
     {
         return DataSpaceUsage::fromPayload(
             $this->send("GET", self::withQuery("/data-spaces/usage", "parentCompanySlug", $parentCompanySlug))
+        );
+    }
+
+    /** Publish an immutable campaign revision owned by this data space. */
+    public function publishOwnedCampaignEmailRevision(
+        string $slug,
+        PublishOwnedCampaignEmailRevisionRequest $request,
+    ): CampaignEmailRevision {
+        return CampaignEmailRevision::fromPayload(
+            $this->send(
+                "POST",
+                self::dataSpace($slug) . "/campaign-email-revisions",
+                $request->serialise()
+            )
         );
     }
 

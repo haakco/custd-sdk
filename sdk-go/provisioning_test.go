@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -47,6 +48,34 @@ func TestProvisioningDataSpacesUsePublicAPI(t *testing.T) {
 		"POST http://localhost:8080/api/v1/data-spaces",
 		"GET http://localhost:8080/api/v1/data-spaces?parentCompanySlug=agency",
 		"DELETE http://localhost:8080/api/v1/data-spaces/agency%20store%2F001?parentCompanySlug=agency",
+	})
+}
+
+func TestProvisioningPublishesOwnedCampaignRevision(t *testing.T) {
+	revisionID := strings.Repeat("a", 64)
+	doer := newCaptureDoer(http.StatusOK, `{"artifactJson":"{\"subject\":\"Hello\"}","publishedAt":"2026-12-02T10:00:00Z","revision":"`+revisionID+`"}`)
+	client := newProvisioningTestClient(t, doer)
+
+	revision, err := client.Provisioning.DataSpaces.PublishOwnedCampaignEmailRevision(
+		context.Background(), "agency store/001", PublishOwnedCampaignEmailRevisionRequest{
+			ArtifactJSON: `{"subject":"Hello"}`, OwnerSubject: "actor-123", Revision: revisionID,
+		},
+	)
+	if err != nil {
+		t.Fatalf("PublishOwnedCampaignEmailRevision returned error: %v", err)
+	}
+	if revision.Revision != revisionID || revision.ArtifactJSON != `{"subject":"Hello"}` {
+		t.Fatalf("revision = %+v", revision)
+	}
+	var body map[string]string
+	if err := json.Unmarshal(doer.requests[0].Body, &body); err != nil {
+		t.Fatalf("body: %v", err)
+	}
+	if body["artifactJson"] != `{"subject":"Hello"}` || body["ownerSubject"] != "actor-123" || body["revision"] != revisionID {
+		t.Fatalf("body = %+v", body)
+	}
+	assertSiteRequests(t, doer.requests, []string{
+		"POST http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions",
 	})
 }
 

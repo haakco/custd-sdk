@@ -11,13 +11,8 @@ from typing import NotRequired, TypedDict
 
 from ._wire import decode, request
 from .admin_notifications import CampaignTestSelection
+from .campaign_email_types import CampaignEmailRevision
 from .client import AdminClient, quote_path
-
-
-class CampaignEmailRevision(TypedDict):
-    artifactJson: str
-    publishedAt: str
-    revision: str
 
 
 class CampaignRunRecipientStatus(TypedDict):

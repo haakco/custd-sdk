@@ -13,6 +13,12 @@ export type CampaignEmailRevision = { revision: string; artifactJson: string; pu
 
 export type CampaignEmailRevisionPublishRequest = { revision: string; artifactJson: string };
 
+export type PublishOwnedCampaignEmailRevisionRequest = {
+  artifactJson: string;
+  ownerSubject: string;
+  revision: string;
+};
+
 export type CampaignEmailRenderRequest = { slots: Record<string, string> };
 
 export type CampaignEmailRenderResult = {

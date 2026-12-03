@@ -134,6 +134,18 @@ var clientSurfaceRows = []surfaceRow{
 		},
 	},
 	{
+		id:   "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions",
+		path: "/api/v1/data-spaces/a1/campaign-email-revisions",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.Provisioning.DataSpaces.PublishOwnedCampaignEmailRevision(
+				context.Background(), "a1", PublishOwnedCampaignEmailRevisionRequest{
+					ArtifactJSON: "x", OwnerSubject: "actor", Revision: "revision",
+				},
+			)
+			return err
+		},
+	},
+	{
 		id:   "admin-api GET /api/v1/data-spaces",
 		path: "/api/v1/data-spaces",
 		call: func(e *surfaceEnv) error {

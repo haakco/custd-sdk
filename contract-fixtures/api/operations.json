@@ -6995,6 +6995,15 @@
       "example": "examples/createDataSpace.json"
     },
     {
+      "id": "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/data-spaces/{slug}/campaign-email-revisions",
+      "sdk": "required",
+      "operationId": "publishOwnedCampaignEmailRevision",
+      "example": "examples/publishOwnedCampaignEmailRevision.json"
+    },
+    {
       "id": "admin-api POST /api/v1/data-spaces/{slug}/erasure",
       "service": "admin-api",
       "method": "POST",

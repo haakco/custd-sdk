@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, Protocol, TypedDict, TypeVar, cast
 
+from .campaign_email_types import CampaignEmailRevision, PublishOwnedCampaignEmailRevisionRequest
 from .reporting_types import (
     PreparedDataNextAction,
     PreparedDataProvenance,
@@ -1871,6 +1872,14 @@ class DataSpaceProvisioningClient:
     def create(self, data_space: DataSpaceCreateRequest, parent_company_slug: str | None = None) -> DataSpace:
         path = "/data-spaces" + _parent_company_query(parent_company_slug)
         return _decode_dto(DataSpace, self._provisioning.request("POST", path, dict(data_space)))
+
+    def publish_owned_campaign_email_revision(
+        self, slug: str, request: PublishOwnedCampaignEmailRevisionRequest
+    ) -> CampaignEmailRevision:
+        """Publish an immutable campaign revision owned by this data space."""
+        path = f"/data-spaces/{quote_path(slug)}/campaign-email-revisions"
+        response = self._provisioning.request("POST", path, dict(request))
+        return _decode_dto(CampaignEmailRevision, response)
 
     def list(self, parent_company_slug: str | None = None) -> DataSpaceListResponse:
         path = "/data-spaces" + _parent_company_query(parent_company_slug)

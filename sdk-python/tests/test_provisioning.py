@@ -4,7 +4,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from custd import CustdClient
+from custd import CustdClient, PublishOwnedCampaignEmailRevisionRequest
 
 
 class CapturingProvisioningTransport:
@@ -26,6 +26,39 @@ class CapturingProvisioningTransport:
 
 
 class ProvisioningClientTest(unittest.TestCase):
+    def test_owned_campaign_revision_publication_uses_typed_contract(self):
+        revision = "a" * 64
+        transport = CapturingProvisioningTransport(
+            [
+                {
+                    "status": 200,
+                    "body": {
+                        "artifactJson": '{"subject":"Hello"}',
+                        "publishedAt": "2026-12-02T10:00:00Z",
+                        "revision": revision,
+                    },
+                }
+            ]
+        )
+        client = CustdClient(base_url="http://localhost:8080", token="broker-token", admin_transport=transport)
+        request: PublishOwnedCampaignEmailRevisionRequest = {
+            "artifactJson": '{"subject":"Hello"}',
+            "ownerSubject": "actor-123",
+            "revision": revision,
+        }
+
+        result = client.provisioning.data_spaces.publish_owned_campaign_email_revision("agency store/001", request)
+
+        self.assertEqual(revision, result["revision"])
+        self.assertEqual(
+            (
+                "POST",
+                "http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions",
+            ),
+            (transport.calls[0]["method"], transport.calls[0]["url"]),
+        )
+        self.assertEqual(dict(request), transport.calls[0]["payload"])
+
     def test_data_spaces_use_public_api(self):
         transport = CapturingProvisioningTransport(
             [

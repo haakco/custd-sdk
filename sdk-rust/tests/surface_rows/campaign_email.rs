@@ -3,7 +3,7 @@ use custd_sdk::{
     CampaignPermission, CampaignRecipient, CampaignRenderRequest, CampaignRenderResult,
     CampaignRunScheduleRequest, CampaignRunStatus, CampaignWelcomeActivation,
     CampaignWelcomeDefinition, CampaignWelcomeEnrollment, CampaignWelcomePause,
-    CampaignWelcomeSignup, CampaignWelcomeState,
+    CampaignWelcomeSignup, CampaignWelcomeState, PublishOwnedCampaignEmailRevisionRequest,
 };
 
 use super::{body, round_trip};
@@ -11,6 +11,19 @@ use crate::{Row, row};
 
 pub fn rows() -> Vec<Row> {
     vec![
+        row(
+            "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions",
+            "/api/v1/data-spaces/s-1/campaign-email-revisions",
+            |c| {
+                drop(c.custd.publish_owned_campaign_email_revision(
+                    "s-1",
+                    &body::<PublishOwnedCampaignEmailRevisionRequest>(
+                        r#"{"artifactJson":"x","ownerSubject":"actor","revision":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}"#,
+                    ),
+                ))
+            },
+            round_trip::<CampaignEmailRevision>,
+        ),
         row(
             "admin-api POST /api/v1/admin/campaign-email-permissions/check",
             "/api/v1/admin/campaign-email-permissions/check?companySlug=acme",

@@ -922,6 +922,12 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api DELETE /api/v1/data-spaces/{slug}": RouteCase(
         "/api/v1/data-spaces/acme", lambda c: c.provisioning.data_spaces.revoke("acme")
     ),
+    "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions": RouteCase(
+        "/api/v1/data-spaces/acme/campaign-email-revisions",
+        lambda c: c.provisioning.data_spaces.publish_owned_campaign_email_revision(
+            "acme", {"artifactJson": "x", "ownerSubject": "actor", "revision": "a" * 64}
+        ),
+    ),
     "admin-api POST /api/v1/data-spaces/{slug}/erasure": RouteCase(
         "/api/v1/data-spaces/acme/erasure", lambda c: c.provisioning.data_spaces.erase("acme")
     ),

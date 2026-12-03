@@ -22,6 +22,16 @@ export const notifyRows: RowArea = {
       call: (c) => c.custd.admin.emailRelay.put("acme", dto()),
     },
     {
+      id: "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions",
+      params: { slug: "data-space-1" },
+      call: (c) =>
+        c.custd.provisioning.dataSpaces.publishOwnedCampaignEmailRevision("data-space-1", {
+          artifactJson: "x",
+          ownerSubject: "actor-1",
+          revision: "a".repeat(64),
+        }),
+    },
+    {
       id: "admin-api POST /api/v1/admin/email-relay/{tenantSlug}/test-send",
       params: { tenantSlug: "acme" },
       call: (c) => c.custd.admin.emailRelay.testSend("acme", { recipient: "ops@example.com", campaign: selection }),
@@ -229,6 +239,7 @@ export const notifyRows: RowArea = {
     },
   ],
   decoded: [
+    "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions",
     "admin-api GET /api/v1/admin/campaign-email-runs/{runId}",
     "admin-api GET /api/v1/admin/event-categories",
     "admin-api GET /api/v1/admin/event-types",

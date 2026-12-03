@@ -44,6 +44,14 @@ pub struct CampaignEmailRevisionPublishRequest {
     pub revision: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PublishOwnedCampaignEmailRevisionRequest {
+    pub artifact_json: String,
+    pub owner_subject: String,
+    pub revision: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignEmailRevision {
@@ -213,6 +221,19 @@ impl CustdClient {
             "/api/v1/admin/campaign-email-permissions/withdraw".to_owned(),
             &[],
             company_slug,
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Publish an immutable campaign revision owned by the named data space.
+    pub fn publish_owned_campaign_email_revision(
+        &self,
+        slug: &str,
+        request: &PublishOwnedCampaignEmailRevisionRequest,
+    ) -> Result<CampaignEmailRevision> {
+        let path = format!(
+            "/api/v1/data-spaces/{}/campaign-email-revisions",
+            percent_encode(slug)
         );
         self.call(Method::Post, &path, Some(request))
     }

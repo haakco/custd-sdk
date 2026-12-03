@@ -110,6 +110,36 @@ describe("CustdClient provisioning", () => {
     ]);
   });
 
+  it("publishes an immutable campaign revision through its owned data space", async () => {
+    const revision = "a".repeat(64);
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ artifactJson: '{"subject":"Hello"}', publishedAt: "2026-12-02T10:00:00Z", revision }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        ),
+      );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "broker-token" });
+
+    const result = await client.provisioning.dataSpaces.publishOwnedCampaignEmailRevision("agency store/001", {
+      artifactJson: '{"subject":"Hello"}',
+      ownerSubject: "actor-123",
+      revision,
+    });
+
+    expect(result.revision).toBe(revision);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      "http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions",
+    );
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      artifactJson: '{"subject":"Hello"}',
+      ownerSubject: "actor-123",
+      revision,
+    });
+  });
+
   it("provisions, lists, rotates, and revokes producers with explicit one-time secrets", async () => {
     const fetchMock = vi
       .fn()

@@ -9,12 +9,52 @@ use custd_sdk::{
     AppMessageMutationKind, AppMessageSource, AuditEventExport, AuditEventQuery, AuditEventsFormat,
     AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectDesiredState,
     AuthProjectDirectoryRequest, CustdClient, EmailRelayView, ImageFile, OffboardingDownload,
-    SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
-    get_private_uptime_work, read_auth_domain_monitoring_inventory, read_shared_site_report,
-    redeem_site_ai_owner_handoff,
+    PublishOwnedCampaignEmailRevisionRequest, SiteAIConsentAction, SiteAIConsentRequest,
+    SiteAIOwnerHandoffResponse, SiteMonitorDestination, get_private_uptime_work,
+    read_auth_domain_monitoring_inventory, read_shared_site_report, redeem_site_ai_owner_handoff,
 };
 use serde_json::json;
 use support::{Answer, FakeServer, answer};
+
+#[test]
+fn owned_campaign_revision_publication_sends_typed_fields() {
+    let revision_id = "a".repeat(64);
+    let response = json!({
+        "artifactJson": r#"{"subject":"Hello"}"#,
+        "publishedAt": "2026-12-02T10:00:00Z",
+        "revision": revision_id,
+    })
+    .to_string();
+    let server = FakeServer::start(vec![answer(200, &response)]);
+    let client = CustdClient::new(&server.base_url, "t");
+
+    let revision = client
+        .publish_owned_campaign_email_revision(
+            "agency store/001",
+            &PublishOwnedCampaignEmailRevisionRequest {
+                artifact_json: r#"{"subject":"Hello"}"#.to_owned(),
+                owner_subject: "actor-123".to_owned(),
+                revision: revision_id.clone(),
+            },
+        )
+        .expect("revision published");
+
+    let received = server.next();
+    assert_eq!(received.method, "POST");
+    assert_eq!(
+        received.target,
+        "/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions"
+    );
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&received.body).unwrap(),
+        json!({
+            "artifactJson": r#"{"subject":"Hello"}"#,
+            "ownerSubject": "actor-123",
+            "revision": revision_id,
+        })
+    );
+    assert_eq!(revision.revision, revision_id);
+}
 
 #[test]
 fn idempotent_writes_send_the_idempotency_key() {

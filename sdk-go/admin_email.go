@@ -59,6 +59,12 @@ type PublishCampaignEmailRevisionRequest struct {
 	Revision     string `json:"revision"`
 }
 
+type PublishOwnedCampaignEmailRevisionRequest struct {
+	ArtifactJSON string `json:"artifactJson"`
+	OwnerSubject string `json:"ownerSubject"`
+	Revision     string `json:"revision"`
+}
+
 type CampaignEmailRevision struct {
 	ArtifactJSON string    `json:"artifactJson"`
 	PublishedAt  time.Time `json:"publishedAt"`

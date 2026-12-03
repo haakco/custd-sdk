@@ -6,6 +6,7 @@ namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\Provisioning\DataSpaceCreateRequest;
+use HaakCo\Custd\Provisioning\PublishOwnedCampaignEmailRevisionRequest;
 use HaakCo\Custd\Provisioning\ProducerEnvironmentUpdateRequest;
 use HaakCo\Custd\Provisioning\ProducerReservationStatus;
 use HaakCo\Custd\Provisioning\ProvisionProducerRequest;
@@ -39,6 +40,35 @@ final class ProvisioningClientTest extends TestCase
             "GET http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/producer-reservations",
             "DELETE http://localhost:8080/api/v1/data-spaces/agency%20store%2F001?parentCompanySlug=agency",
         ], array_map(static fn (array $call): string => $call["method"] . " " . $call["url"], $calls));
+    }
+
+    public function testOwnedCampaignRevisionPublicationUsesTypedRequestAndResponse(): void
+    {
+        $revisionID = str_repeat("a", 64);
+        $calls = [];
+        $client = self::client($calls, [
+            ["status" => 200, "body" => json_encode([
+                "artifactJson" => '{"subject":"Hello"}',
+                "publishedAt" => "2026-12-02T10:00:00Z",
+                "revision" => $revisionID,
+            ], JSON_THROW_ON_ERROR)],
+        ]);
+
+        $revision = $client->provisioning()->publishOwnedCampaignEmailRevision(
+            "agency store/001",
+            new PublishOwnedCampaignEmailRevisionRequest('{"subject":"Hello"}', "actor-123", $revisionID)
+        );
+
+        $this->assertSame($revisionID, $revision->revision);
+        $this->assertSame('{"subject":"Hello"}', $revision->artifactJson);
+        $this->assertSame(
+            ["artifactJson" => '{"subject":"Hello"}', "ownerSubject" => "actor-123", "revision" => $revisionID],
+            $calls[0]["body"]
+        );
+        $this->assertSame(
+            "POST http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions",
+            $calls[0]["method"] . " " . $calls[0]["url"]
+        );
     }
 
     public function testProducerProvisioningKeepsOneTimeSecretExplicit(): void

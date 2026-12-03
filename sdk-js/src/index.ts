@@ -108,7 +108,11 @@ export {
 } from "./admin-workflow-timings.js";
 
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
-import { CampaignEmailAdminClient } from "./admin-campaign-email.js";
+import {
+  CampaignEmailAdminClient,
+  type CampaignEmailRevision,
+  type PublishOwnedCampaignEmailRevisionRequest,
+} from "./admin-campaign-email.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -4484,6 +4488,14 @@ function reservationsPath(dataSpaceSlug: string, suffix: string, parentCompanySl
 
 class ProvisioningDataSpaceNamespace {
   constructor(private readonly request: APIRequester) {}
+
+  /** Publishes an immutable campaign revision owned by the named data space. */
+  publishOwnedCampaignEmailRevision(
+    slug: string,
+    body: PublishOwnedCampaignEmailRevisionRequest,
+  ): Promise<CampaignEmailRevision> {
+    return this.request("POST", `/data-spaces/${encodeURIComponent(slug)}/campaign-email-revisions`, body);
+  }
 
   /** Creates a data space under the caller's company; a system administrator names the parent tenant. */
   create(dataSpace: DataSpaceCreate, parentCompanySlug?: string): Promise<DataSpace> {
