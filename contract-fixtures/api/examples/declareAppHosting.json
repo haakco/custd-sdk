@@ -1,0 +1,69 @@
+{
+  "maximal": {
+    "declaration": {
+      "bucket": {
+        "packageGib": 1
+      },
+      "database": {
+        "engine": "postgres",
+        "extensions": [
+          "example"
+        ],
+        "migrationCommand": [
+          "example"
+        ]
+      },
+      "server": {
+        "buildCommand": [
+          "example"
+        ],
+        "env": [
+          {
+            "name": "example",
+            "value": "example"
+          }
+        ],
+        "healthPath": "example",
+        "port": 1,
+        "repositorySelectionUuid": "0198a3b2-0000-7000-8000-000000000001",
+        "resources": {
+          "cpuLimitMillicores": 1,
+          "cpuRequestMillicores": 1,
+          "memoryLimitMib": 1,
+          "memoryRequestMib": 1
+        },
+        "runCommand": [
+          "example"
+        ],
+        "runtime": "dotnet",
+        "runtimeVersion": "example",
+        "secrets": [
+          {
+            "name": "example"
+          }
+        ],
+        "sourceRoot": "example",
+        "systemPackages": [
+          "example"
+        ]
+      }
+    },
+    "revision": 1
+  },
+  "minimal": {
+    "declaration": {
+      "server": {
+        "healthPath": "example",
+        "port": 1,
+        "repositorySelectionUuid": "0198a3b2-0000-7000-8000-000000000001",
+        "resources": {
+          "cpuRequestMillicores": 1,
+          "memoryRequestMib": 1
+        },
+        "runCommand": null,
+        "runtime": "dotnet"
+      }
+    },
+    "revision": 1
+  }
+}
