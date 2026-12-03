@@ -13,3 +13,16 @@ class PublishOwnedCampaignEmailRevisionRequest(TypedDict):
     artifactJson: str
     ownerSubject: str
     revision: str
+
+
+class PreviewOwnedCampaignEmailRevisionRequest(TypedDict):
+    ownerSubject: str
+    slots: dict[str, str]
+
+
+class CampaignRenderResult(TypedDict):
+    companyUuid: str
+    companySlug: str
+    html: str
+    subject: str
+    text: str

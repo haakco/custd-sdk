@@ -19,6 +19,11 @@ export type PublishOwnedCampaignEmailRevisionRequest = {
   revision: string;
 };
 
+export type PreviewOwnedCampaignEmailRevisionRequest = {
+  ownerSubject: string;
+  slots: Record<string, string>;
+};
+
 export type CampaignEmailRenderRequest = { slots: Record<string, string> };
 
 export type CampaignEmailRenderResult = {

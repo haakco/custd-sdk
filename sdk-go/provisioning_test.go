@@ -79,6 +79,34 @@ func TestProvisioningPublishesOwnedCampaignRevision(t *testing.T) {
 	})
 }
 
+func TestProvisioningPreviewsOwnedCampaignRevision(t *testing.T) {
+	revisionID := strings.Repeat("a", 64)
+	doer := newCaptureDoer(http.StatusOK, `{"companyUuid":"company-123","companySlug":"agency-store-001","html":"<p>Hello</p>","subject":"Hello","text":"Hello"}`)
+	client := newProvisioningTestClient(t, doer)
+
+	result, err := client.Provisioning.DataSpaces.PreviewOwnedCampaignEmailRevision(
+		context.Background(), "agency store/001", revisionID, PreviewOwnedCampaignEmailRevisionRequest{
+			OwnerSubject: "actor-123", Slots: map[string]string{"name": "Ada"},
+		},
+	)
+	if err != nil {
+		t.Fatalf("PreviewOwnedCampaignEmailRevision returned error: %v", err)
+	}
+	if result.CompanyUUID != "company-123" || result.CompanySlug != "agency-store-001" || result.Subject != "Hello" {
+		t.Fatalf("result = %+v", result)
+	}
+	var body map[string]any
+	if err := json.Unmarshal(doer.requests[0].Body, &body); err != nil {
+		t.Fatalf("body: %v", err)
+	}
+	if body["ownerSubject"] != "actor-123" || body["slots"].(map[string]any)["name"] != "Ada" {
+		t.Fatalf("body = %+v", body)
+	}
+	assertSiteRequests(t, doer.requests, []string{
+		"POST http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions/" + revisionID + "/preview",
+	})
+}
+
 func TestProvisioningProducersUsePublicAPIAndKeepSecretExplicit(t *testing.T) {
 	doer := newCaptureDoer(http.StatusCreated, `{"baseUrl":"https://api.custd.test","tokenUrl":"https://auth.custd.test/oauth2/token","audience":"custd","companySlug":"agency-store-001","producerSlug":"webhook","clientId":"custd-agency-store-001-webhook","clientSecret":"once","scopes":["events.write"],"environment":"production","allowedEnvironments":["production"]}`)
 	client := newProvisioningTestClient(t, doer)

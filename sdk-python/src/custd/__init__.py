@@ -1530,6 +1530,7 @@ __all__ = [
     "CampaignWelcomeSignup",
     "CampaignWelcomeState",
     "PublishCampaignEmailRevisionRequest",
+    "PreviewOwnedCampaignEmailRevisionRequest",
     "PublishOwnedCampaignEmailRevisionRequest",
     "ReportingPackGenerationAcknowledgement",
     "ReportingPackGenerationStatusDetail",
@@ -1928,7 +1929,6 @@ from .admin_campaign_email import (
     CampaignEmailPermission,
     CampaignEmailRecipient,
     CampaignRenderRequest,
-    CampaignRenderResult,
     CampaignRunRecipientStatus,
     CampaignRunScheduleRequest,
     CampaignRunStatus,
@@ -3190,7 +3190,12 @@ from .app_types import (
     ProjectEstimateCreateRequest,
     ProjectRunCreateRequest,
 )
-from .campaign_email_types import CampaignEmailRevision, PublishOwnedCampaignEmailRevisionRequest
+from .campaign_email_types import (
+    CampaignEmailRevision,
+    CampaignRenderResult,
+    PreviewOwnedCampaignEmailRevisionRequest,
+    PublishOwnedCampaignEmailRevisionRequest,
+)
 from .client import (
     DataSpaceEntitlementState,
     DataSpaceEntitlementUpdateRequest,

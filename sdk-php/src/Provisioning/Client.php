@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Provisioning;
 
 use HaakCo\Custd\Admin\CampaignEmail\CampaignEmailRevision;
+use HaakCo\Custd\Admin\CampaignEmailRenderResult;
 use HaakCo\Custd\Admin\Http;
 use HaakCo\Custd\Fields;
 
@@ -86,6 +87,21 @@ final class Client
             $this->send(
                 "POST",
                 self::dataSpace($slug) . "/campaign-email-revisions",
+                $request->serialise()
+            )
+        );
+    }
+
+    /** Preview an exact published campaign revision in this data space without sending. */
+    public function previewOwnedCampaignEmailRevision(
+        string $slug,
+        string $revision,
+        PreviewOwnedCampaignEmailRevisionRequest $request,
+    ): CampaignEmailRenderResult {
+        return CampaignEmailRenderResult::fromPayload(
+            (array) $this->send(
+                "POST",
+                self::dataSpace($slug) . "/campaign-email-revisions/" . rawurlencode($revision) . "/preview",
                 $request->serialise()
             )
         );

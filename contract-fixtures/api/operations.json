@@ -7004,6 +7004,15 @@
       "example": "examples/publishOwnedCampaignEmailRevision.json"
     },
     {
+      "id": "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions/{revision}/preview",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/data-spaces/{slug}/campaign-email-revisions/{revision}/preview",
+      "sdk": "required",
+      "operationId": "previewOwnedCampaignEmailRevision",
+      "example": "examples/previewOwnedCampaignEmailRevision.json"
+    },
+    {
       "id": "admin-api POST /api/v1/data-spaces/{slug}/erasure",
       "service": "admin-api",
       "method": "POST",

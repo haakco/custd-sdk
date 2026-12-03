@@ -32,6 +32,15 @@ export const notifyRows: RowArea = {
         }),
     },
     {
+      id: "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions/{revision}/preview",
+      params: { slug: "data-space-1", revision: "a".repeat(64) },
+      call: (c) =>
+        c.custd.provisioning.dataSpaces.previewOwnedCampaignEmailRevision("data-space-1", "a".repeat(64), {
+          ownerSubject: "actor-1",
+          slots: {},
+        }),
+    },
+    {
       id: "admin-api POST /api/v1/admin/email-relay/{tenantSlug}/test-send",
       params: { tenantSlug: "acme" },
       call: (c) => c.custd.admin.emailRelay.testSend("acme", { recipient: "ops@example.com", campaign: selection }),
@@ -240,6 +249,7 @@ export const notifyRows: RowArea = {
   ],
   decoded: [
     "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions",
+    "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions/{revision}/preview",
     "admin-api GET /api/v1/admin/campaign-email-runs/{runId}",
     "admin-api GET /api/v1/admin/event-categories",
     "admin-api GET /api/v1/admin/event-types",

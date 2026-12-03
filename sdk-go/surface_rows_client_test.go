@@ -146,6 +146,17 @@ var clientSurfaceRows = []surfaceRow{
 		},
 	},
 	{
+		id:   "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions/{revision}/preview",
+		path: "/api/v1/data-spaces/a1/campaign-email-revisions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/preview",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.Provisioning.DataSpaces.PreviewOwnedCampaignEmailRevision(
+				context.Background(), "a1", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+				PreviewOwnedCampaignEmailRevisionRequest{OwnerSubject: "actor", Slots: map[string]string{}},
+			)
+			return err
+		},
+	},
+	{
 		id:   "admin-api GET /api/v1/data-spaces",
 		path: "/api/v1/data-spaces",
 		call: func(e *surfaceEnv) error {

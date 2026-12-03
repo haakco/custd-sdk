@@ -140,6 +140,40 @@ describe("CustdClient provisioning", () => {
     });
   });
 
+  it("previews an exact owned campaign revision without sending", async () => {
+    const revision = "a".repeat(64);
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          companyUuid: "company-123",
+          companySlug: "agency-store-001",
+          html: "<p>Hello Ada</p>",
+          subject: "Hello Ada",
+          text: "Hello Ada",
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "broker-token" });
+
+    const result = await client.provisioning.dataSpaces.previewOwnedCampaignEmailRevision(
+      "agency store/001",
+      revision,
+      { ownerSubject: "actor-123", slots: { name: "Ada" } },
+    );
+
+    expect(result.companyUuid).toBe("company-123");
+    expect(result.companySlug).toBe("agency-store-001");
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(
+      `http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions/${revision}/preview`,
+    );
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({
+      ownerSubject: "actor-123",
+      slots: { name: "Ada" },
+    });
+  });
+
   it("provisions, lists, rotates, and revokes producers with explicit one-time secrets", async () => {
     const fetchMock = vi
       .fn()

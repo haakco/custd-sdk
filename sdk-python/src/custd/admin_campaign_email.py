@@ -11,7 +11,7 @@ from typing import NotRequired, TypedDict
 
 from ._wire import decode, request
 from .admin_notifications import CampaignTestSelection
-from .campaign_email_types import CampaignEmailRevision
+from .campaign_email_types import CampaignEmailRevision, CampaignRenderResult
 from .client import AdminClient, quote_path
 
 
@@ -70,14 +70,6 @@ class PublishCampaignEmailRevisionRequest(TypedDict):
 
 class CampaignRenderRequest(TypedDict):
     slots: dict[str, str]
-
-
-class CampaignRenderResult(TypedDict):
-    companyUuid: str
-    companySlug: str
-    html: str
-    subject: str
-    text: str
 
 
 class CampaignRunScheduleRequest(TypedDict):

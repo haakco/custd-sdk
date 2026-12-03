@@ -18,7 +18,7 @@ export { AUTH_PROJECT_DOMAIN_CONVERGENCES, AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS,
 export { ADMIN_USER_GLOBAL_STATES, ADMIN_USER_MEMBERSHIP_STATES, ADMIN_USER_ROLES, type AdminUser, AdminUserAdminClient, type AdminUserCreateRequest, type AdminUserDisableRequest, type AdminUserEnableRequest, type AdminUserGlobalState, type AdminUserListQuery, type AdminUserListResponse, type AdminUserMembershipCreateRequest, type AdminUserMembershipState, type AdminUserPasswordReset, type AdminUserRemovalRequest, type AdminUserRole, type AdminUserScope, type AdminUserUpdateRequest, } from "./admin-users.js";
 export { WORKFLOW_TIMING_FACT_KINDS, WORKFLOW_TIMING_STATES, WorkflowTimingAdminClient, type WorkflowTimingAttempt, type WorkflowTimingBatchResult, type WorkflowTimingContribution, type WorkflowTimingDeclaration, type WorkflowTimingDefinition, type WorkflowTimingDefinitionList, type WorkflowTimingDimensionDefinition, type WorkflowTimingDurationHistory, type WorkflowTimingDurationHistoryEntry, type WorkflowTimingDurationProjection, type WorkflowTimingEvaluation, type WorkflowTimingEvaluationArtifact, type WorkflowTimingExcludedStep, type WorkflowTimingExpectation, type WorkflowTimingFact, type WorkflowTimingFactKind, type WorkflowTimingObservation, type WorkflowTimingObservationResult, type WorkflowTimingOutcomeCounts, type WorkflowTimingPrediction, type WorkflowTimingProjectionStatus, type WorkflowTimingProvenance, type WorkflowTimingRebuildResult, type WorkflowTimingReconcileResult, type WorkflowTimingRevision, type WorkflowTimingRun, type WorkflowTimingRunDuration, type WorkflowTimingRunFact, type WorkflowTimingRunList, type WorkflowTimingRunListQuery, type WorkflowTimingRunProjection, type WorkflowTimingRunSummary, type WorkflowTimingRunTiming, type WorkflowTimingState, type WorkflowTimingStepDeclaration, type WorkflowTimingStepDefinition, type WorkflowTimingStepDuration, type WorkflowTimingStepFact, } from "./admin-workflow-timings.js";
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
-import { CampaignEmailAdminClient, type CampaignEmailRevision, type PublishOwnedCampaignEmailRevisionRequest } from "./admin-campaign-email.js";
+import { CampaignEmailAdminClient, type CampaignEmailRenderResult, type CampaignEmailRevision, type PreviewOwnedCampaignEmailRevisionRequest, type PublishOwnedCampaignEmailRevisionRequest } from "./admin-campaign-email.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -2149,6 +2149,8 @@ declare class ProvisioningDataSpaceNamespace {
     constructor(request: APIRequester);
     /** Publishes an immutable campaign revision owned by the named data space. */
     publishOwnedCampaignEmailRevision(slug: string, body: PublishOwnedCampaignEmailRevisionRequest): Promise<CampaignEmailRevision>;
+    /** Previews an exact published campaign revision in the named data space without sending. */
+    previewOwnedCampaignEmailRevision(slug: string, revision: string, body: PreviewOwnedCampaignEmailRevisionRequest): Promise<CampaignEmailRenderResult>;
     /** Creates a data space under the caller's company; a system administrator names the parent tenant. */
     create(dataSpace: DataSpaceCreate, parentCompanySlug?: string): Promise<DataSpace>;
     /** Lists the caller's data spaces; a system administrator names the parent tenant. */

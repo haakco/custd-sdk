@@ -9,9 +9,10 @@ use custd_sdk::{
     AppMessageMutationKind, AppMessageSource, AuditEventExport, AuditEventQuery, AuditEventsFormat,
     AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectDesiredState,
     AuthProjectDirectoryRequest, CustdClient, EmailRelayView, ImageFile, OffboardingDownload,
-    PublishOwnedCampaignEmailRevisionRequest, SiteAIConsentAction, SiteAIConsentRequest,
-    SiteAIOwnerHandoffResponse, SiteMonitorDestination, get_private_uptime_work,
-    read_auth_domain_monitoring_inventory, read_shared_site_report, redeem_site_ai_owner_handoff,
+    PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
+    SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
+    get_private_uptime_work, read_auth_domain_monitoring_inventory, read_shared_site_report,
+    redeem_site_ai_owner_handoff,
 };
 use serde_json::json;
 use support::{Answer, FakeServer, answer};
@@ -54,6 +55,46 @@ fn owned_campaign_revision_publication_sends_typed_fields() {
         })
     );
     assert_eq!(revision.revision, revision_id);
+}
+
+#[test]
+fn owned_campaign_revision_preview_sends_scoped_actor_and_slots() {
+    let revision_id = "a".repeat(64);
+    let response = json!({
+        "companyUuid": "company-123",
+        "companySlug": "agency-store-001",
+        "html": "<p>Hello Ada</p>",
+        "subject": "Hello Ada",
+        "text": "Hello Ada",
+    })
+    .to_string();
+    let server = FakeServer::start(vec![answer(200, &response)]);
+    let client = CustdClient::new(&server.base_url, "t");
+
+    let result = client
+        .preview_owned_campaign_email_revision(
+            "agency store/001",
+            &revision_id,
+            &PreviewOwnedCampaignEmailRevisionRequest {
+                owner_subject: "actor-123".to_owned(),
+                slots: [("name".to_owned(), "Ada".to_owned())].into(),
+            },
+        )
+        .expect("revision previewed");
+
+    let received = server.next();
+    assert_eq!(received.method, "POST");
+    assert_eq!(
+        received.target,
+        format!(
+            "/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions/{revision_id}/preview"
+        )
+    );
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&received.body).unwrap(),
+        json!({"ownerSubject": "actor-123", "slots": {"name": "Ada"}})
+    );
+    assert_eq!(result.company_slug, "agency-store-001");
 }
 
 #[test]

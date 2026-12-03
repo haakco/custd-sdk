@@ -52,6 +52,14 @@ pub struct PublishOwnedCampaignEmailRevisionRequest {
     pub revision: String,
 }
 
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewOwnedCampaignEmailRevisionRequest {
+    pub owner_subject: String,
+    #[serde(default)]
+    pub slots: BTreeMap<String, String>,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignEmailRevision {
@@ -234,6 +242,21 @@ impl CustdClient {
         let path = format!(
             "/api/v1/data-spaces/{}/campaign-email-revisions",
             percent_encode(slug)
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Preview an exact published campaign revision in the named data space without sending.
+    pub fn preview_owned_campaign_email_revision(
+        &self,
+        slug: &str,
+        revision: &str,
+        request: &PreviewOwnedCampaignEmailRevisionRequest,
+    ) -> Result<CampaignRenderResult> {
+        let path = format!(
+            "/api/v1/data-spaces/{}/campaign-email-revisions/{}/preview",
+            percent_encode(slug),
+            percent_encode(revision),
         );
         self.call(Method::Post, &path, Some(request))
     }

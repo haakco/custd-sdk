@@ -4,7 +4,11 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from custd import CustdClient, PublishOwnedCampaignEmailRevisionRequest
+from custd import (
+    CustdClient,
+    PreviewOwnedCampaignEmailRevisionRequest,
+    PublishOwnedCampaignEmailRevisionRequest,
+)
 
 
 class CapturingProvisioningTransport:
@@ -54,6 +58,43 @@ class ProvisioningClientTest(unittest.TestCase):
             (
                 "POST",
                 "http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions",
+            ),
+            (transport.calls[0]["method"], transport.calls[0]["url"]),
+        )
+        self.assertEqual(dict(request), transport.calls[0]["payload"])
+
+    def test_owned_campaign_revision_preview_uses_typed_contract(self):
+        revision = "a" * 64
+        transport = CapturingProvisioningTransport(
+            [
+                {
+                    "status": 200,
+                    "body": {
+                        "companyUuid": "company-123",
+                        "companySlug": "agency-store-001",
+                        "html": "<p>Hello Ada</p>",
+                        "subject": "Hello Ada",
+                        "text": "Hello Ada",
+                    },
+                }
+            ]
+        )
+        client = CustdClient(base_url="http://localhost:8080", token="broker-token", admin_transport=transport)
+        request: PreviewOwnedCampaignEmailRevisionRequest = {
+            "ownerSubject": "actor-123",
+            "slots": {"name": "Ada"},
+        }
+
+        result = client.provisioning.data_spaces.preview_owned_campaign_email_revision(
+            "agency store/001", revision, request
+        )
+
+        self.assertEqual("company-123", result["companyUuid"])
+        self.assertEqual("agency-store-001", result["companySlug"])
+        self.assertEqual(
+            (
+                "POST",
+                f"http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions/{revision}/preview",
             ),
             (transport.calls[0]["method"], transport.calls[0]["url"]),
         )

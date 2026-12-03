@@ -19,7 +19,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, Protocol, TypedDict, TypeVar, cast
 
-from .campaign_email_types import CampaignEmailRevision, PublishOwnedCampaignEmailRevisionRequest
+from .campaign_email_types import (
+    CampaignEmailRevision,
+    CampaignRenderResult,
+    PreviewOwnedCampaignEmailRevisionRequest,
+    PublishOwnedCampaignEmailRevisionRequest,
+)
 from .reporting_types import (
     PreparedDataNextAction,
     PreparedDataProvenance,
@@ -1880,6 +1885,14 @@ class DataSpaceProvisioningClient:
         path = f"/data-spaces/{quote_path(slug)}/campaign-email-revisions"
         response = self._provisioning.request("POST", path, dict(request))
         return _decode_dto(CampaignEmailRevision, response)
+
+    def preview_owned_campaign_email_revision(
+        self, slug: str, revision: str, request: PreviewOwnedCampaignEmailRevisionRequest
+    ) -> CampaignRenderResult:
+        """Preview an exact published campaign revision in this data space without sending."""
+        path = f"/data-spaces/{quote_path(slug)}/campaign-email-revisions/{quote_path(revision)}/preview"
+        response = self._provisioning.request("POST", path, dict(request))
+        return _decode_dto(CampaignRenderResult, response)
 
     def list(self, parent_company_slug: str | None = None) -> DataSpaceListResponse:
         path = "/data-spaces" + _parent_company_query(parent_company_slug)

@@ -6,6 +6,7 @@ namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\Provisioning\DataSpaceCreateRequest;
+use HaakCo\Custd\Provisioning\PreviewOwnedCampaignEmailRevisionRequest;
 use HaakCo\Custd\Provisioning\PublishOwnedCampaignEmailRevisionRequest;
 use HaakCo\Custd\Provisioning\ProducerEnvironmentUpdateRequest;
 use HaakCo\Custd\Provisioning\ProducerReservationStatus;
@@ -67,6 +68,36 @@ final class ProvisioningClientTest extends TestCase
         );
         $this->assertSame(
             "POST http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions",
+            $calls[0]["method"] . " " . $calls[0]["url"]
+        );
+    }
+
+    public function testOwnedCampaignRevisionPreviewUsesTypedRequestAndResponse(): void
+    {
+        $revisionID = str_repeat("a", 64);
+        $calls = [];
+        $client = self::client($calls, [
+            ["status" => 200, "body" => json_encode([
+                "companyUuid" => "company-123",
+                "companySlug" => "agency-store-001",
+                "html" => "<p>Hello Ada</p>",
+                "subject" => "Hello Ada",
+                "text" => "Hello Ada",
+            ], JSON_THROW_ON_ERROR)],
+        ]);
+
+        $result = $client->provisioning()->previewOwnedCampaignEmailRevision(
+            "agency store/001",
+            $revisionID,
+            new PreviewOwnedCampaignEmailRevisionRequest("actor-123", ["name" => "Ada"])
+        );
+
+        $this->assertSame("company-123", $result->companyUuid);
+        $this->assertSame("agency-store-001", $result->companySlug);
+        $this->assertSame("actor-123", $calls[0]["body"]["ownerSubject"]);
+        $this->assertSame(["name" => "Ada"], get_object_vars($calls[0]["body"]["slots"]));
+        $this->assertSame(
+            "POST http://localhost:8080/api/v1/data-spaces/agency%20store%2F001/campaign-email-revisions/" . $revisionID . "/preview",
             $calls[0]["method"] . " " . $calls[0]["url"]
         );
     }

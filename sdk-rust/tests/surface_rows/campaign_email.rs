@@ -3,7 +3,8 @@ use custd_sdk::{
     CampaignPermission, CampaignRecipient, CampaignRenderRequest, CampaignRenderResult,
     CampaignRunScheduleRequest, CampaignRunStatus, CampaignWelcomeActivation,
     CampaignWelcomeDefinition, CampaignWelcomeEnrollment, CampaignWelcomePause,
-    CampaignWelcomeSignup, CampaignWelcomeState, PublishOwnedCampaignEmailRevisionRequest,
+    CampaignWelcomeSignup, CampaignWelcomeState, PreviewOwnedCampaignEmailRevisionRequest,
+    PublishOwnedCampaignEmailRevisionRequest,
 };
 
 use super::{body, round_trip};
@@ -23,6 +24,20 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<CampaignEmailRevision>,
+        ),
+        row(
+            "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions/{revision}/preview",
+            "/api/v1/data-spaces/s-1/campaign-email-revisions/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/preview",
+            |c| {
+                drop(c.custd.preview_owned_campaign_email_revision(
+                    "s-1",
+                    &"a".repeat(64),
+                    &body::<PreviewOwnedCampaignEmailRevisionRequest>(
+                        r#"{"ownerSubject":"actor","slots":{}}"#,
+                    ),
+                ))
+            },
+            round_trip::<CampaignRenderResult>,
         ),
         row(
             "admin-api POST /api/v1/admin/campaign-email-permissions/check",
