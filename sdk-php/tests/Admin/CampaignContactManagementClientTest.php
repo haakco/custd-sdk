@@ -22,7 +22,11 @@ final class CampaignContactManagementClientTest extends TestCase
         $calls = [];
         $responses = [
             ['status' => 200, 'body' => '{"imported":1,"refusals":[]}'],
-            ['status' => 422, 'body' => '{"imported":0,"refusals":[{"row":2,"field":"name","reason":"unknown field"}]}'],
+            [
+                'status' => 422,
+                'body' => '{"imported":0,"refusals":[{"row":2,"field":"name","reason":"unknown field"}]}',
+                'headers' => ['X-Request-Id' => 'contact-import-refused'],
+            ],
             ['status' => 200, 'body' => $csv, 'headers' => ['X-Custd-Next-Cursor' => 'page+2/=']],
             ['status' => 200, 'body' => "email,name\r\n"],
         ];
@@ -38,6 +42,7 @@ final class CampaignContactManagementClientTest extends TestCase
             self::fail('Expected the import refusal');
         } catch (CampaignContactCSVImportException $error) {
             self::assertSame(422, $error->getCode());
+            self::assertSame('contact-import-refused', $error->requestId);
             self::assertSame(0, $error->result->imported);
             self::assertSame(2, $error->result->refusals[0]->row);
             self::assertSame('name', $error->result->refusals[0]->field);

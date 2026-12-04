@@ -91,7 +91,10 @@ final class CampaignEmailClient
             $payload = json_decode($response['body']);
             if ($payload instanceof \stdClass && isset($payload->refusals)) {
                 MetadataRecorder::capture($response['headers']);
-                throw new CampaignContactCSVImportException(CampaignContactCSVImport::fromPayload($payload));
+                throw new CampaignContactCSVImportException(
+                    CampaignContactCSVImport::fromPayload($payload),
+                    $response['headers'][MetadataRecorder::REQUEST_ID_HEADER] ?? '',
+                );
             }
         }
 

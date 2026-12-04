@@ -555,7 +555,12 @@ where the route accepts one.
   `adminEnvironmentPolicy()`, `adminPrivacy()`, `adminErrorIssues()`,
   `adminManagedAudit()`, `adminSystemUsage()`.
 - Email and notifications: `adminEmailRelay()`, `adminNotifications()`,
-  `adminCampaignEmail()`.
+  `adminCampaignEmail()`. Import contact fields with `importContactsCSV($company, $csvBytes)`.
+  A refused batch applies no rows and throws `CampaignContactCSVImportException` with typed
+  row refusals and the support request ID. CSV imports leave consent unchanged.
+  `exportContactsCSV($company, $after)` returns the original CSV bytes and a `nextAfter` cursor
+  for the next page, or null at the end. Use `listAudienceSegments($company)` and
+  `createAudienceSegment($company, $draft)` for saved audiences with typed contact predicates.
 - Ingest: `ingestOperations()` (monitoring, diagnostics, cleanup plans and jobs)
   and `collectEvent()` / `collectEvents()` for the public browser collector. A
   system administrator's cleanup jobs act for the `acting_company_slug` client
