@@ -103,6 +103,21 @@ class ReportingClientTest(unittest.TestCase):
                 self.assertEqual("http://localhost:8080/api/v1/reporting/insights/subject", transport.calls[0][1])
                 self.assertEqual(request, transport.calls[0][2])
 
+    def test_subject_insight_keeps_optional_delivery_route(self) -> None:
+        response = fixture("reporting-subject-insight-response.json")
+        receipt = {"recipientId": "recipient", "outcome": "remote_accepted", "occurredAt": "2026-06-01T00:00:00Z"}
+        response["data"]["emailDelivery"] = {
+            "complete": True,
+            "recipients": [receipt, {**receipt, "deliveryRoute": "mailbox"}],
+        }
+        client = CustdClient(
+            base_url="http://localhost:8080", token="token", admin_transport=FakeTransport(response)
+        )
+        result = client.reporting.subject_insight(fixture("reporting-subject-insight-request.json"))
+        recipients = result["data"]["emailDelivery"]["recipients"]
+        self.assertNotIn("deliveryRoute", recipients[0])
+        self.assertEqual("mailbox", recipients[1]["deliveryRoute"])
+
     def test_subject_insight_rejects_missing_subject_and_unknown_fields(self) -> None:
         transport = FakeTransport({})
         client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)

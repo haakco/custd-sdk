@@ -7,12 +7,14 @@ welcome series and the activation and confirmed-signup facts that drive it.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Literal, NotRequired, TypedDict
 
-from ._wire import decode, request
+from ._wire import answer, decode, exchange, request
 from .admin_notifications import CampaignTestSelection
 from .campaign_email_types import CampaignEmailRevision, CampaignRenderResult
-from .client import AdminClient, quote_path
+from .client import AdminClient, RequestError, quote_path
 
 
 class CampaignRunRecipientStatus(TypedDict):
@@ -103,6 +105,49 @@ class CampaignContactValue(TypedDict):
     integer: NotRequired[int]
     boolean: NotRequired[bool]
     date: NotRequired[str]
+
+
+class CampaignAudienceSegmentDraft(TypedDict):
+    name: str
+    audienceListId: str
+    predicates: list[CampaignContactValue]
+
+
+class CampaignAudienceSegment(CampaignAudienceSegmentDraft):
+    uuid: str
+
+
+class CampaignAudienceSegmentList(TypedDict):
+    segments: list[CampaignAudienceSegment]
+
+
+class CampaignContactCSVRefusal(TypedDict):
+    row: int
+    field: NotRequired[str]
+    reason: str
+
+
+class CampaignContactCSVImport(TypedDict):
+    imported: int
+    refusals: list[CampaignContactCSVRefusal]
+
+
+class CampaignContactCSVImportError(RequestError):
+    def __init__(self, result: CampaignContactCSVImport, request_id: str | None) -> None:
+        super().__init__("custd: campaign contact CSV import refused", status=422, request_id=request_id)
+        self.result = result
+
+
+@dataclass(frozen=True)
+class CampaignContactCSVExport:
+    content: bytes
+    next_after: str = ""
+
+
+def _response_header(headers: object, name: str) -> str:
+    if not isinstance(headers, Mapping):
+        return ""
+    return next((value for key, value in headers.items() if str(key).lower() == name and isinstance(value, str)), "")
 
 
 class CampaignContactProfileUpdate(TypedDict):
@@ -220,6 +265,46 @@ class CampaignEmailAdminClient:
                 body=dict(body),
             ),
         )
+
+    def import_contacts_csv(self, company_slug: str, content: bytes) -> CampaignContactCSVImport:
+        """Import one atomic CSV batch without updating consent."""
+        path = f"/api/v1/campaign-email/contacts/{quote_path(company_slug)}/import"
+        raw = exchange(self._admin, "POST", path, body=content, headers={"Content-Type": "text/csv"})
+        status = int(raw["status"])
+        body = raw.get("body")
+        if status == 422:
+            try:
+                payload = answer(200, body, path)
+            except ValueError:
+                payload = None
+            if isinstance(payload, dict) and "refusals" in payload:
+                raise CampaignContactCSVImportError(
+                    decode(CampaignContactCSVImport, payload),
+                    _response_header(raw.get("headers"), "x-request-id") or None,
+                )
+        return decode(CampaignContactCSVImport, answer(status, body, path))
+
+    def export_contacts_csv(self, company_slug: str, after: str = "") -> CampaignContactCSVExport:
+        """Read the unmodified CSV bytes and the opaque cursor for the next page."""
+        path = f"/api/v1/campaign-email/contacts/{quote_path(company_slug)}/export"
+        raw = exchange(self._admin, "GET", path, query={"after": after}, headers={"Accept": "text/csv"})
+        status = int(raw["status"])
+        body = raw.get("body")
+        if status >= 400:
+            answer(status, body, path)
+        if not isinstance(body, bytes):
+            raise ValueError("custd: campaign contact CSV export response must contain bytes")
+        return CampaignContactCSVExport(body, _response_header(raw.get("headers"), "x-custd-next-cursor"))
+
+    def list_audience_segments(self, company_slug: str) -> CampaignAudienceSegmentList:
+        """List saved contact segments for the named company."""
+        path = f"/api/v1/campaign-email/contacts/{quote_path(company_slug)}/segments"
+        return decode(CampaignAudienceSegmentList, request(self._admin, "GET", path))
+
+    def create_audience_segment(self, company_slug: str, body: CampaignAudienceSegmentDraft) -> CampaignAudienceSegment:
+        """Create a company-owned audience segment using typed predicates."""
+        path = f"/api/v1/campaign-email/contacts/{quote_path(company_slug)}/segments"
+        return decode(CampaignAudienceSegment, request(self._admin, "POST", path, body=dict(body)))
 
     def list_contact_fields(self, company_slug: str) -> CampaignContactFieldList:
         """List the named company's campaign contact field definitions."""

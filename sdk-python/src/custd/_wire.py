@@ -17,7 +17,13 @@ import urllib.parse
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, TypeVar, Union, cast
 
-from .client import assert_secure_or_local_http, default_admin_transport, problem_request_error, with_acting_company
+from .client import (
+    TransportResult,
+    assert_secure_or_local_http,
+    default_admin_transport,
+    problem_request_error,
+    with_acting_company,
+)
 
 if TYPE_CHECKING:
     from .client import AdminClient, AdminRequestOptions, AdminTransport
@@ -38,11 +44,25 @@ def request(
     headers: Mapping[str, str] | None = None,
 ) -> object:
     """Send one authenticated request to ``path`` and return the decoded JSON body, or None."""
+    result = exchange(admin, method, path, query=query, body=body, options=options, headers=headers)
+    return answer(int(result["status"]), result.get("body"), path)
+
+
+def exchange(
+    admin: AdminClient,
+    method: str,
+    path: str,
+    *,
+    query: Mapping[str, QueryValue] | None = None,
+    body: dict[str, Any] | bytes | None = None,
+    options: AdminRequestOptions | None = None,
+    headers: Mapping[str, str] | None = None,
+) -> TransportResult:
+    """Send through the authenticated admin transport, preserving the raw status and body."""
     url = admin._client.base_url + with_acting_company(admin._client, path + query_string(query))
     sent = admin._option_headers(options)
     sent.update(headers or {})
-    result = admin._transport(method, url, body, sent, admin._client.timeout)
-    return answer(int(result["status"]), result.get("body"), path)
+    return admin._transport(method, url, body, sent, admin._client.timeout)
 
 
 def public_request(

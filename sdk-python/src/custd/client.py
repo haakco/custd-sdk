@@ -2905,7 +2905,11 @@ def _send_admin(
             is_binary = (
                 archive_media or "/artifacts/" in url or (method == "GET" and url.endswith("/api/v1/app/profile/photo"))
             )
-            limit = 10 * 1024 * 1024 if archive_media else 64 * 1024 * 1024
+            if headers.get("Accept") == "text/csv":
+                is_binary = True
+                limit = 1024 * 1024
+            else:
+                limit = 10 * 1024 * 1024 if archive_media else 64 * 1024 * 1024
             declared = response.headers.get("Content-Length") if is_binary else None
             if declared is not None and declared.isdigit() and int(declared) > limit:
                 raise RequestError(f"custd: binary admin response exceeds {limit} bytes")
@@ -2916,11 +2920,12 @@ def _send_admin(
             response_headers = {str(key): str(value) for key, value in response.headers.items()}
             return {"status": response.status, "body": body, "headers": response_headers}
     except urllib.error.HTTPError as err:
-        return {
-            "status": err.code,
-            "body": err.read().decode("utf-8"),
-            "headers": {str(key): str(value) for key, value in err.headers.items()},
-        }
+        with err:
+            return {
+                "status": err.code,
+                "body": err.read().decode("utf-8"),
+                "headers": {str(key): str(value) for key, value in err.headers.items()},
+            }
     except urllib.error.URLError as err:
         raise RetryableError(f"custd: admin request failed: {err}") from err
 

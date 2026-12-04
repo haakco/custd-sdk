@@ -1,7 +1,9 @@
 """Campaign email SDK calls recorded from the typed API contract."""
 
+import http.server
 import json
 import sys
+import threading
 import unittest
 from pathlib import Path
 from typing import Any
@@ -12,6 +14,8 @@ from custd import (
     CampaignAudienceList,
     CampaignAudienceListCreateRequest,
     CampaignAudienceListResponse,
+    CampaignAudienceSegmentDraft,
+    CampaignContactCSVImportError,
     CampaignContactField,
     CampaignContactProfileUpdate,
     CampaignSignupForm,
@@ -129,5 +133,84 @@ class CampaignContactTest(unittest.TestCase):
                 ("PUT", path, profile, "Bearer tenant-admin"),
                 ("GET", path + "/profiles/" + profile_id, None, "Bearer tenant-admin"),
             ],
+            [(method, url, payload, headers["Authorization"]) for method, url, payload, headers in transport.calls],
+        )
+
+class CampaignContactManagementTest(unittest.TestCase):
+    def test_raw_csv_and_opaque_cursor_through_default_http_transport(self) -> None:
+        csv = b'email,name\r\nexample@example.test,"Doe, Jane"\r\n'
+        calls = []
+        root = "/api/v1/campaign-email/contacts/agency%20store%2F001"
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def log_message(self, format: str, *args: object) -> None:
+                pass
+
+            def do_POST(self) -> None:
+                content = self.rfile.read(int(self.headers["Content-Length"]))
+                calls.append(("POST", self.path, self.headers["Content-Type"], self.headers["Authorization"], content))
+                if len(calls) == 1:
+                    self.send_response(200)
+                    self.end_headers()
+                    self.wfile.write(b'{"imported":1,"refusals":[]}')
+                    return
+                self.send_response(422)
+                self.send_header("X-Request-Id", "csv-refused")
+                self.end_headers()
+                self.wfile.write(b'{"imported":0,"refusals":[{"row":2,"reason":"invalid field"}]}')
+
+            def do_GET(self) -> None:
+                calls.append(("GET", self.path, self.headers["Accept"], self.headers["Authorization"], None))
+                self.send_response(200)
+                self.send_header("x-Custd-Next-Cursor", "next+/=")
+                self.end_headers()
+                self.wfile.write(csv)
+
+        with http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+            worker = threading.Thread(target=server.serve_forever, daemon=True)
+            worker.start()
+            try:
+                client = CustdClient(base_url=f"http://127.0.0.1:{server.server_port}", token="tenant-admin")
+                contacts = client.admin.campaign_email
+                self.assertEqual(
+                    {"imported": 1, "refusals": []},
+                    contacts.import_contacts_csv("agency store/001", csv),
+                )
+                with self.assertRaises(CampaignContactCSVImportError) as caught:
+                    contacts.import_contacts_csv("agency store/001", csv)
+                self.assertEqual("csv-refused", caught.exception.request_id)
+                self.assertEqual({"imported": 0, "refusals": [{"row": 2, "reason": "invalid field"}]},
+                                 caught.exception.result)
+                page = contacts.export_contacts_csv("agency store/001", "page+/=")
+                self.assertEqual((csv, "next+/="), (page.content, page.next_after))
+            finally:
+                server.shutdown()
+                worker.join()
+
+        self.assertEqual(
+            [
+                ("POST", root + "/import", "text/csv", "Bearer tenant-admin", csv),
+                ("POST", root + "/import", "text/csv", "Bearer tenant-admin", csv),
+                ("GET", root + "/export?after=page%2B%2F%3D", "text/csv", "Bearer tenant-admin", None),
+            ],
+            calls,
+        )
+
+    def test_segments_send_the_tenant_path_and_keep_false_and_zero_predicates(self) -> None:
+        draft: CampaignAudienceSegmentDraft = {
+            "name": "Subscribers",
+            "audienceListId": "list",
+            "predicates": [{"key": "score", "integer": 0}, {"key": "paid", "boolean": False}],
+        }
+        segment = {"uuid": "saved", **draft}
+        transport = RecordingTransport({"segments": [segment]})
+        client = CustdClient(base_url="https://custd.example", token="tenant-admin", admin_transport=transport)
+        contacts = client.admin.campaign_email
+        self.assertEqual([segment], contacts.list_audience_segments("agency store/001")["segments"])
+        transport.body = segment
+        self.assertEqual(segment, contacts.create_audience_segment("agency store/001", draft))
+        path = "https://custd.example/api/v1/campaign-email/contacts/agency%20store%2F001/segments"
+        self.assertEqual(
+            [("GET", path, None, "Bearer tenant-admin"), ("POST", path, draft, "Bearer tenant-admin")],
             [(method, url, payload, headers["Authorization"]) for method, url, payload, headers in transport.calls],
         )
