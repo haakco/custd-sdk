@@ -17,6 +17,7 @@ final readonly class CampaignRunScheduleRequest
         public array $recipients,
         public string $scheduledAt,
         public ?string $audienceDigest = null,
+        public ?string $audienceListId = null,
     ) {
     }
 
@@ -31,6 +32,9 @@ final readonly class CampaignRunScheduleRequest
         ];
         if ($this->audienceDigest !== null) {
             $body['audienceDigest'] = $this->audienceDigest;
+        }
+        if ($this->audienceListId !== null) {
+            $body['audienceListId'] = $this->audienceListId;
         }
 
         return $body;

@@ -72,6 +72,21 @@ class CampaignSignupFormRequest(TypedDict):
     enabled: bool
 
 
+class CampaignAudienceList(TypedDict):
+    createdAt: str
+    name: str
+    signupUrl: NotRequired[str]
+    uuid: str
+
+
+class CampaignAudienceListResponse(TypedDict):
+    lists: list[CampaignAudienceList]
+
+
+class CampaignAudienceListCreateRequest(TypedDict):
+    name: str
+
+
 class PublishCampaignEmailRevisionRequest(TypedDict):
     artifactJson: str
     revision: str
@@ -83,6 +98,7 @@ class CampaignRenderRequest(TypedDict):
 
 class CampaignRunScheduleRequest(TypedDict):
     audienceDigest: NotRequired[str]
+    audienceListId: NotRequired[str]
     campaign: CampaignTestSelection
     id: str
     recipients: list[str]
@@ -144,6 +160,31 @@ class CampaignEmailAdminClient:
                 self._admin,
                 "PUT",
                 f"/api/v1/campaign-email/signup-forms/{quote_path(company_slug)}",
+                body=dict(body),
+            ),
+        )
+
+    def list_audience_lists(self, company_slug: str) -> CampaignAudienceListResponse:
+        """List the named campaign audience lists for a tenant."""
+        return decode(
+            CampaignAudienceListResponse,
+            request(
+                self._admin,
+                "GET",
+                f"/api/v1/campaign-email/audience-lists/{quote_path(company_slug)}",
+            ),
+        )
+
+    def create_audience_list(
+        self, company_slug: str, body: CampaignAudienceListCreateRequest
+    ) -> CampaignAudienceList:
+        """Create a named campaign audience list for a tenant."""
+        return decode(
+            CampaignAudienceList,
+            request(
+                self._admin,
+                "POST",
+                f"/api/v1/campaign-email/audience-lists/{quote_path(company_slug)}",
                 body=dict(body),
             ),
         )

@@ -43,3 +43,60 @@ describe("campaign email signup form", () => {
     );
   });
 });
+
+describe("campaign email audience lists", () => {
+  it("lists and creates typed tenant audience lists", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            lists: [
+              {
+                createdAt: "2026-12-02T10:00:00Z",
+                name: "Product News",
+                signupUrl: "https://custd.test/signup/list-1",
+                uuid: "list-1",
+              },
+            ],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        ),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            createdAt: "2026-12-02T10:00:00Z",
+            name: "Product News",
+            uuid: "list-1",
+          }),
+          { status: 201, headers: { "content-type": "application/json" } },
+        ),
+      );
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "campaign-token",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    const lists = await client.admin.campaignEmail.listAudienceLists("agency store/001");
+    const created = await client.admin.campaignEmail.createAudienceList("agency store/001", { name: "Product News" });
+
+    expect(lists.lists[0]?.signupUrl).toBe("https://custd.test/signup/list-1");
+    expect(created).toEqual({
+      createdAt: "2026-12-02T10:00:00Z",
+      name: "Product News",
+      uuid: "list-1",
+    });
+    expect(fetchImpl).toHaveBeenNthCalledWith(
+      1,
+      "http://localhost:8080/api/v1/campaign-email/audience-lists/agency%20store%2F001",
+      expect.objectContaining({ method: "GET" }),
+    );
+    expect(fetchImpl).toHaveBeenNthCalledWith(
+      2,
+      "http://localhost:8080/api/v1/campaign-email/audience-lists/agency%20store%2F001",
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ name: "Product News" }) }),
+    );
+  });
+});

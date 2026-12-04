@@ -118,7 +118,12 @@ import {
   type PublishOwnedCampaignEmailRevisionRequest,
 } from "./admin-campaign-email.js";
 
-export type { CampaignEmailSignupForm } from "./admin-campaign-email.js";
+export type {
+  CampaignAudienceList,
+  CampaignAudienceListCreateRequest,
+  CampaignAudienceListResponse,
+  CampaignEmailSignupForm,
+} from "./admin-campaign-email.js";
 
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";

@@ -16,6 +16,17 @@ export type CampaignEmailRevisionPublishRequest = { revision: string; artifactJs
 
 export type CampaignEmailSignupForm = { enabled: boolean; url?: string };
 
+export type CampaignAudienceList = {
+  uuid: string;
+  name: string;
+  createdAt: string;
+  signupUrl?: string;
+};
+
+export type CampaignAudienceListResponse = { lists: CampaignAudienceList[] };
+
+export type CampaignAudienceListCreateRequest = { name: string };
+
 export type PublishOwnedCampaignEmailRevisionRequest = {
   artifactJson: string;
   ownerSubject: string;
@@ -75,6 +86,7 @@ export type CampaignEmailRunScheduleRequest = {
   recipients: string[];
   scheduledAt: string;
   audienceDigest?: string;
+  audienceListId?: string;
 };
 
 export type CampaignEmailRunRecipientStatus = {
@@ -156,6 +168,14 @@ export class CampaignEmailAdminClient {
 
   setSignupForm(companySlug: string, enabled: boolean): Promise<CampaignEmailSignupForm> {
     return this.apiRequest("PUT", signupFormPath(companySlug), { enabled });
+  }
+
+  listAudienceLists(companySlug: string): Promise<CampaignAudienceListResponse> {
+    return this.apiRequest("GET", audienceListsPath(companySlug));
+  }
+
+  createAudienceList(companySlug: string, body: CampaignAudienceListCreateRequest): Promise<CampaignAudienceList> {
+    return this.apiRequest("POST", audienceListsPath(companySlug), body);
   }
 
   createRevision(body: CampaignEmailRevisionPublishRequest, companySlug?: string): Promise<CampaignEmailRevision> {
@@ -246,6 +266,10 @@ function runPath(runId: string): string {
 
 function signupFormPath(companySlug: string): string {
   return `/campaign-email/signup-forms/${encodeURIComponent(companySlug)}`;
+}
+
+function audienceListsPath(companySlug: string): string {
+  return `/campaign-email/audience-lists/${encodeURIComponent(companySlug)}`;
 }
 
 function scoped(path: string, companySlug?: string): string {

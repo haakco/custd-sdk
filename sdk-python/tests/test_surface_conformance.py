@@ -2856,6 +2856,14 @@ ROUTES: dict[str, RouteCase] = {
     "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}": RouteCase(
         "/api/v1/campaign-email/signup-forms/acme", lambda c: c.admin.campaign_email.get_signup_form("acme")
     ),
+    "notification-api GET /api/v1/campaign-email/audience-lists/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/audience-lists/acme",
+        lambda c: c.admin.campaign_email.list_audience_lists("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/audience-lists/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/audience-lists/acme",
+        lambda c: c.admin.campaign_email.create_audience_list("acme", {"name": "Product News"}),
+    ),
     "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}": RouteCase(
         "/api/v1/campaign-email/signup-forms/acme",
         lambda c: c.admin.campaign_email.set_signup_form("acme", {"enabled": False}),
@@ -2867,7 +2875,10 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/admin/campaign-email-revisions/a1/preview", lambda c: c.admin.campaign_email.preview_revision("a1", {})
     ),
     "admin-api POST /api/v1/admin/campaign-email-runs": RouteCase(
-        "/api/v1/admin/campaign-email-runs", lambda c: c.admin.campaign_email.start_run({})
+        "/api/v1/admin/campaign-email-runs",
+        lambda c: c.admin.campaign_email.start_run(
+            {"audienceListId": "0198a3b2-0000-7000-8000-000000000001"}
+        ),
     ),
     "admin-api POST /api/v1/admin/campaign-email-runs/{runId}/cancel": RouteCase(
         "/api/v1/admin/campaign-email-runs/a1/cancel", lambda c: c.admin.campaign_email.cancel_run("a1")

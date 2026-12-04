@@ -431,6 +431,7 @@ pub use auth_projects::{
     AuthProjectSocialSignInStatus, AuthProjectStatus, AuthProjectSummary,
 };
 pub use campaign_email::{
+    CampaignAudienceList, CampaignAudienceListCreateRequest, CampaignAudienceListResponse,
     CampaignConfirmation, CampaignDraftPreviewContent, CampaignDraftPreviewResult,
     CampaignDraftPublication, CampaignDraftSource, CampaignEmailRevision,
     CampaignEmailRevisionPublishRequest, CampaignPermission, CampaignRecipient,

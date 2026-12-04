@@ -1,11 +1,11 @@
 use custd_sdk::{
-    CampaignConfirmation, CampaignDraftPreviewResult, CampaignEmailRevision,
-    CampaignEmailRevisionPublishRequest, CampaignPermission, CampaignRecipient,
-    CampaignRenderRequest, CampaignRenderResult, CampaignRunScheduleRequest, CampaignRunStatus,
-    CampaignWelcomeActivation, CampaignWelcomeDefinition, CampaignWelcomeEnrollment,
-    CampaignWelcomePause, CampaignWelcomeSignup, CampaignWelcomeState,
-    PreviewOwnedCampaignEmailDraftRequest, PreviewOwnedCampaignEmailRevisionRequest,
-    PublishOwnedCampaignEmailRevisionRequest,
+    CampaignAudienceList, CampaignAudienceListResponse, CampaignConfirmation,
+    CampaignDraftPreviewResult, CampaignEmailRevision, CampaignEmailRevisionPublishRequest,
+    CampaignPermission, CampaignRecipient, CampaignRenderRequest, CampaignRenderResult,
+    CampaignRunScheduleRequest, CampaignRunStatus, CampaignWelcomeActivation,
+    CampaignWelcomeDefinition, CampaignWelcomeEnrollment, CampaignWelcomePause,
+    CampaignWelcomeSignup, CampaignWelcomeState, PreviewOwnedCampaignEmailDraftRequest,
+    PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
 };
 
 use super::{body, round_trip};
@@ -29,6 +29,25 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/campaign-email/signup-forms/acme",
             |c| drop(c.custd.get_campaign_signup_form("acme")),
             round_trip::<custd_sdk::CampaignSignupForm>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/audience-lists/{companySlug}",
+            "/api/v1/campaign-email/audience-lists/acme",
+            |c| drop(c.custd.list_campaign_audience_lists("acme")),
+            round_trip::<CampaignAudienceListResponse>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/audience-lists/{companySlug}",
+            "/api/v1/campaign-email/audience-lists/acme",
+            |c| {
+                drop(c.custd.create_campaign_audience_list(
+                    "acme",
+                    &custd_sdk::CampaignAudienceListCreateRequest {
+                        name: "Product News".to_owned(),
+                    },
+                ))
+            },
+            round_trip::<CampaignAudienceList>,
         ),
         row(
             "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-drafts/preview",
@@ -151,7 +170,7 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/admin/campaign-email-runs",
             "/api/v1/admin/campaign-email-runs?companySlug=acme",
             |c| {
-                drop(c.custd.schedule_campaign_email_run(&body::<CampaignRunScheduleRequest>(r#"{"campaign":{"revision":"x","values":{}},"id":"x","recipients":[],"scheduledAt":"x"}"#), Some("acme")))
+                drop(c.custd.schedule_campaign_email_run(&body::<CampaignRunScheduleRequest>(r#"{"audienceListId":"0198a3b2-0000-7000-8000-000000000001","campaign":{"revision":"x","values":{}},"id":"x","recipients":[],"scheduledAt":"x"}"#), Some("acme")))
             },
             round_trip::<CampaignRunStatus>,
         ),

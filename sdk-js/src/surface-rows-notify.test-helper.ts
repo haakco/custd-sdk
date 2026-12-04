@@ -128,6 +128,16 @@ export const notifyRows: RowArea = {
       call: (c) => c.custd.admin.campaignEmail.getSignupForm("acme"),
     },
     {
+      id: "notification-api GET /api/v1/campaign-email/audience-lists/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.listAudienceLists("acme"),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/audience-lists/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.createAudienceList("acme", { name: "Product News" }),
+    },
+    {
       id: "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}",
       params: { companySlug: "acme" },
       call: (c) => c.custd.admin.campaignEmail.setSignupForm("acme", false),
@@ -156,7 +166,8 @@ export const notifyRows: RowArea = {
     {
       id: "admin-api POST /api/v1/admin/campaign-email-runs",
       query: acme,
-      call: (c) => c.custd.admin.campaignEmail.startRun(dto(), "acme"),
+      call: (c) =>
+        c.custd.admin.campaignEmail.startRun(dto({ audienceListId: "0198a3b2-0000-7000-8000-000000000001" }), "acme"),
     },
     {
       id: "admin-api GET /api/v1/admin/campaign-email-runs/{runId}",

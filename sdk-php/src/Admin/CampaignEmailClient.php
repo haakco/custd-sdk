@@ -6,6 +6,9 @@ namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\CampaignEmail\CampaignEmailRevision;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignEmailSignupForm;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceList;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceListCreateRequest;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceListResponse;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunScheduleRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunStatus;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignWelcomeActivation;
@@ -46,6 +49,24 @@ final class CampaignEmailClient
     {
         return CampaignEmailSignupForm::fromPayload(
             $this->http->object('PUT', self::signupFormPath($companySlug), [], ['enabled' => $enabled])
+        );
+    }
+
+    /** List the tenant's named campaign audience lists. */
+    public function listAudienceLists(string $companySlug): CampaignAudienceListResponse
+    {
+        return CampaignAudienceListResponse::fromPayload(
+            $this->http->object('GET', self::audienceListsPath($companySlug), [], null)
+        );
+    }
+
+    /** Create a named campaign audience list for a tenant. */
+    public function createAudienceList(
+        string $companySlug,
+        CampaignAudienceListCreateRequest $request,
+    ): CampaignAudienceList {
+        return CampaignAudienceList::fromPayload(
+            $this->http->object('POST', self::audienceListsPath($companySlug), [], $request->serialise())
         );
     }
 
@@ -162,5 +183,10 @@ final class CampaignEmailClient
     private static function signupFormPath(string $companySlug): string
     {
         return '/api/v1/campaign-email/signup-forms/' . rawurlencode($companySlug);
+    }
+
+    private static function audienceListsPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/audience-lists/' . rawurlencode($companySlug);
     }
 }

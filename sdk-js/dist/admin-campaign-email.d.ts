@@ -20,6 +20,18 @@ export type CampaignEmailSignupForm = {
     enabled: boolean;
     url?: string;
 };
+export type CampaignAudienceList = {
+    uuid: string;
+    name: string;
+    createdAt: string;
+    signupUrl?: string;
+};
+export type CampaignAudienceListResponse = {
+    lists: CampaignAudienceList[];
+};
+export type CampaignAudienceListCreateRequest = {
+    name: string;
+};
 export type PublishOwnedCampaignEmailRevisionRequest = {
     artifactJson: string;
     ownerSubject: string;
@@ -72,6 +84,7 @@ export type CampaignEmailRunScheduleRequest = {
     recipients: string[];
     scheduledAt: string;
     audienceDigest?: string;
+    audienceListId?: string;
 };
 export type CampaignEmailRunRecipientStatus = {
     position: number;
@@ -145,6 +158,8 @@ export declare class CampaignEmailAdminClient {
     constructor(request: AdminRequester, apiRequest: APIRequester);
     getSignupForm(companySlug: string): Promise<CampaignEmailSignupForm>;
     setSignupForm(companySlug: string, enabled: boolean): Promise<CampaignEmailSignupForm>;
+    listAudienceLists(companySlug: string): Promise<CampaignAudienceListResponse>;
+    createAudienceList(companySlug: string, body: CampaignAudienceListCreateRequest): Promise<CampaignAudienceList>;
     createRevision(body: CampaignEmailRevisionPublishRequest, companySlug?: string): Promise<CampaignEmailRevision>;
     getRevision(revision: string, companySlug?: string): Promise<CampaignEmailRevision>;
     renderRevision(revision: string, body: CampaignEmailRenderRequest): Promise<CampaignEmailRenderResult>;

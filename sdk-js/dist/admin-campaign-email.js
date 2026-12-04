@@ -13,6 +13,12 @@ export class CampaignEmailAdminClient {
     setSignupForm(companySlug, enabled) {
         return this.apiRequest("PUT", signupFormPath(companySlug), { enabled });
     }
+    listAudienceLists(companySlug) {
+        return this.apiRequest("GET", audienceListsPath(companySlug));
+    }
+    createAudienceList(companySlug, body) {
+        return this.apiRequest("POST", audienceListsPath(companySlug), body);
+    }
     createRevision(body, companySlug) {
         return this.request("POST", scoped("/campaign-email-revisions", companySlug), body);
     }
@@ -71,6 +77,9 @@ function runPath(runId) {
 }
 function signupFormPath(companySlug) {
     return `/campaign-email/signup-forms/${encodeURIComponent(companySlug)}`;
+}
+function audienceListsPath(companySlug) {
+    return `/campaign-email/audience-lists/${encodeURIComponent(companySlug)}`;
 }
 function scoped(path, companySlug) {
     return companySlug ? `${path}?companySlug=${encodeURIComponent(companySlug)}` : path;

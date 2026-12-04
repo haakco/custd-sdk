@@ -1514,6 +1514,9 @@ __all__ = [
     "NotificationWebhookSecret",
     "NotificationWebhookSubscription",
     "CampaignEmailAdminClient",
+    "CampaignAudienceList",
+    "CampaignAudienceListCreateRequest",
+    "CampaignAudienceListResponse",
     "CampaignDraftPreviewContent",
     "CampaignDraftPreviewResult",
     "CampaignDraftPublication",
@@ -1931,6 +1934,9 @@ from .admin_auth_projects import (
     PrincipalAudiences,
 )
 from .admin_campaign_email import (
+    CampaignAudienceList,
+    CampaignAudienceListCreateRequest,
+    CampaignAudienceListResponse,
     CampaignEmailAdminClient,
     CampaignEmailConfirmation,
     CampaignEmailPermission,

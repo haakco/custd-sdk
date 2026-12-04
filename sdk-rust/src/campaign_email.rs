@@ -127,6 +127,29 @@ pub struct CampaignSignupFormRequest {
     pub enabled: bool,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignAudienceList {
+    pub created_at: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signup_url: Option<String>,
+    pub uuid: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignAudienceListResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub lists: Vec<CampaignAudienceList>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignAudienceListCreateRequest {
+    pub name: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignRenderRequest {
@@ -149,6 +172,8 @@ pub struct CampaignRenderResult {
 pub struct CampaignRunScheduleRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audience_digest: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audience_list_id: Option<String>,
     pub campaign: CampaignTestSelection,
     pub id: String,
     #[serde(default, deserialize_with = "null_as_empty")]
@@ -270,6 +295,31 @@ impl CustdClient {
             percent_encode(company_slug)
         );
         self.call(Method::Put, &path, Some(request))
+    }
+
+    /// List the tenant's named campaign audience lists.
+    pub fn list_campaign_audience_lists(
+        &self,
+        company_slug: &str,
+    ) -> Result<CampaignAudienceListResponse> {
+        let path = format!(
+            "/api/v1/campaign-email/audience-lists/{}",
+            percent_encode(company_slug)
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Create a named campaign audience list for a tenant.
+    pub fn create_campaign_audience_list(
+        &self,
+        company_slug: &str,
+        request: &CampaignAudienceListCreateRequest,
+    ) -> Result<CampaignAudienceList> {
+        let path = format!(
+            "/api/v1/campaign-email/audience-lists/{}",
+            percent_encode(company_slug)
+        );
+        self.call(Method::Post, &path, Some(request))
     }
 
     /// Check current campaign email permission.

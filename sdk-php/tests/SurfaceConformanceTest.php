@@ -539,6 +539,8 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api DELETE /api/v1/site-domains/keyword-lists', 'DELETE', [], fn (CustdClient $c) => $c->adminSiteDomains()->webData()->deleteKeywordList(self::A)],
             ['admin-api GET /api/v1/site-domains/keyword-clusters', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->webData()->getKeywordClusters(self::A)],
             ['notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}', 'GET', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->getSignupForm('acme')],
+            ['notification-api GET /api/v1/campaign-email/audience-lists/{companySlug}', 'GET', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->listAudienceLists('acme')],
+            ['notification-api POST /api/v1/campaign-email/audience-lists/{companySlug}', 'POST', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->createAudienceList('acme', new \HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceListCreateRequest('Product News'))],
             ['notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}', 'PUT', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->setSignupForm('acme', false)],
             ['admin-api POST /api/v1/admin/campaign-email-revisions/{revision}/render', 'POST', ['revision' => self::DIGEST], fn (CustdClient $c) => $c->adminCampaignEmailRevisions()->render(self::DIGEST, [])],
             ['admin-api POST /api/v1/admin/campaign-email-revisions/{revision}/preview', 'POST', ['revision' => self::DIGEST], fn (CustdClient $c) => $c->adminCampaignEmail()->previewRevision(self::DIGEST, [])],

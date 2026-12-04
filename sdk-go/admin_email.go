@@ -65,6 +65,21 @@ type CampaignSignupFormRequest struct {
 	Enabled bool `json:"enabled"`
 }
 
+type CampaignAudienceList struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Name      string    `json:"name"`
+	SignupURL string    `json:"signupUrl,omitempty"`
+	UUID      string    `json:"uuid"`
+}
+
+type CampaignAudienceListResponse struct {
+	Lists []CampaignAudienceList `json:"lists"`
+}
+
+type CampaignAudienceListCreateRequest struct {
+	Name string `json:"name"`
+}
+
 type PublishCampaignEmailRevisionRequest struct {
 	ArtifactJSON string `json:"artifactJson"`
 	Revision     string `json:"revision"`
@@ -137,6 +152,7 @@ type CampaignTestSelection struct {
 
 type CampaignRunScheduleRequest struct {
 	AudienceDigest string                `json:"audienceDigest,omitempty"`
+	AudienceListID string                `json:"audienceListId,omitempty"`
 	Campaign       CampaignTestSelection `json:"campaign"`
 	ID             string                `json:"id"`
 	Recipients     []string              `json:"recipients"`
@@ -406,6 +422,7 @@ func (c *CampaignEmailAdminClient) WithdrawPermission(ctx context.Context, compa
 }
 
 const campaignSignupFormsPath = "/campaign-email/signup-forms/"
+const campaignAudienceListsPath = "/campaign-email/audience-lists/"
 
 // GetSignupForm reads the named company's signup form using a direct tenant administrator credential.
 func (c *CampaignEmailAdminClient) GetSignupForm(ctx context.Context, companySlug string) (*CampaignSignupForm, error) {
@@ -418,6 +435,18 @@ func (c *CampaignEmailAdminClient) GetSignupForm(ctx context.Context, companySlu
 func (c *CampaignEmailAdminClient) SetSignupForm(ctx context.Context, companySlug string, req CampaignSignupFormRequest) (*CampaignSignupForm, error) {
 	var out CampaignSignupForm
 	err := c.admin.requestNonAdmin(ctx, http.MethodPut, campaignSignupFormsPath+url.PathEscape(companySlug), req, &out)
+	return &out, err
+}
+
+func (c *CampaignEmailAdminClient) ListAudienceLists(ctx context.Context, companySlug string) (*CampaignAudienceListResponse, error) {
+	var out CampaignAudienceListResponse
+	err := c.admin.requestNonAdmin(ctx, http.MethodGet, campaignAudienceListsPath+url.PathEscape(companySlug), nil, &out)
+	return &out, err
+}
+
+func (c *CampaignEmailAdminClient) CreateAudienceList(ctx context.Context, companySlug string, req CampaignAudienceListCreateRequest) (*CampaignAudienceList, error) {
+	var out CampaignAudienceList
+	err := c.admin.requestNonAdmin(ctx, http.MethodPost, campaignAudienceListsPath+url.PathEscape(companySlug), req, &out)
 	return &out, err
 }
 
