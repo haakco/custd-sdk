@@ -94,6 +94,17 @@ impl CustdClient {
         extra: &[(&'static str, &str)],
         content: Option<(&str, Vec<u8>)>,
     ) -> Result<HttpResponse> {
+        checked(self.exchange_bytes(method, path, extra, content)?)
+    }
+
+    /// Exchange bytes while retaining the body for endpoints with typed non-success answers.
+    pub(crate) fn exchange_bytes(
+        &self,
+        method: Method,
+        path: &str,
+        extra: &[(&'static str, &str)],
+        content: Option<(&str, Vec<u8>)>,
+    ) -> Result<HttpResponse> {
         let mut headers = vec![("Authorization", format!("Bearer {}", self.access_token))];
         headers.extend(
             extra
@@ -112,7 +123,9 @@ impl CustdClient {
                 .push(("Content-Type", content_type.to_owned()));
             request.body = Some(bytes);
         }
-        execute(self.transport.as_ref(), &request)
+        self.transport
+            .send(&request)
+            .map_err(|error| Error::Transport(error.message().to_owned()))
     }
 
     /// Sends a bodiless GET and returns a success answer with its body unread. Any other answer
@@ -180,7 +193,12 @@ pub(crate) fn json_request(
     mut headers: Vec<(&'static str, String)>,
     body: Option<&impl Serialize>,
 ) -> Result<HttpRequest> {
-    headers.push(("Accept", "application/json".to_owned()));
+    if !headers
+        .iter()
+        .any(|(name, _)| name.eq_ignore_ascii_case("Accept"))
+    {
+        headers.push(("Accept", "application/json".to_owned()));
+    }
     headers.push(("X-Custd-Sdk", SDK_IDENTITY.to_owned()));
     let body = match body {
         Some(value) => {

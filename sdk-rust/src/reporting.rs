@@ -607,9 +607,19 @@ pub struct ReportingTemporalTrust {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportingEmailDeliveryRecipient {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery_route: Option<ReportingEmailDeliveryRoute>,
     pub occurred_at: String,
     pub outcome: ReportingEmailDeliveryRecipientOutcome,
     pub recipient_id: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum ReportingEmailDeliveryRoute {
+    SharedPool,
+    Dedicated,
+    Mailbox,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

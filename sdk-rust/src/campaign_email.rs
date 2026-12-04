@@ -2,15 +2,15 @@
 //!
 //! Request and response shapes follow the admin-api OpenAPI document.
 
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, fmt};
 
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
-use crate::client::CustdClient;
+use crate::client::{CustdClient, checked, decode};
 use crate::measurement::null_as_empty;
 use crate::transport::{Method, percent_encode};
+use crate::{Error, Result};
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -330,6 +330,86 @@ pub struct CampaignContactProfileDetail {
     pub values: Vec<CampaignContactValue>,
 }
 
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignAudienceSegmentDraft {
+    pub name: String,
+    pub audience_list_id: String,
+    pub predicates: Vec<CampaignContactValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignAudienceSegment {
+    pub uuid: String,
+    pub name: String,
+    pub audience_list_id: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub predicates: Vec<CampaignContactValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampaignAudienceSegmentList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub segments: Vec<CampaignAudienceSegment>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CampaignContactCsvRefusal {
+    pub row: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub field: Option<String>,
+    pub reason: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CampaignContactCsvImport {
+    pub imported: u32,
+    pub refusals: Vec<CampaignContactCsvRefusal>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CampaignContactCsvExport {
+    pub content: Vec<u8>,
+    pub next_after: Option<String>,
+}
+
+/// A refused CSV batch retains row details and the server's support identifier.
+#[derive(Debug)]
+pub enum CampaignContactCsvImportError {
+    Refused {
+        result: CampaignContactCsvImport,
+        request_id: Option<String>,
+    },
+    Request(Error),
+}
+
+impl From<Error> for CampaignContactCsvImportError {
+    fn from(error: Error) -> Self {
+        Self::Request(error)
+    }
+}
+
+impl fmt::Display for CampaignContactCsvImportError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Refused { .. } => {
+                write!(f, "custd: campaign contact CSV import refused (HTTP 422)")
+            }
+            Self::Request(error) => write!(f, "{error}"),
+        }
+    }
+}
+
+impl std::error::Error for CampaignContactCsvImportError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Refused { .. } => None,
+            Self::Request(error) => Some(error),
+        }
+    }
+}
+
 fn contacts_path(company_slug: &str) -> String {
     format!(
         "/api/v1/campaign-email/contacts/{}",
@@ -383,6 +463,70 @@ impl CustdClient {
             percent_encode(company_slug)
         );
         self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Atomically import contact fields without changing campaign consent.
+    pub fn import_campaign_contacts_csv(
+        &self,
+        company_slug: &str,
+        content: Vec<u8>,
+    ) -> std::result::Result<CampaignContactCsvImport, CampaignContactCsvImportError> {
+        let path = format!("{}/import", contacts_path(company_slug));
+        let response =
+            self.exchange_bytes(Method::Post, &path, &[], Some(("text/csv", content)))?;
+        if response.status == 422
+            && let Ok(result) = decode::<CampaignContactCsvImport>(&response.body)
+        {
+            let request_id = match checked(response) {
+                Err(Error::Api(error)) => error.request_id,
+                _ => None,
+            };
+            return Err(CampaignContactCsvImportError::Refused { result, request_id });
+        }
+        Ok(decode(&checked(response)?.body)?)
+    }
+
+    /// Export a CSV page as raw bytes. Pass its next cursor to read the following page.
+    pub fn export_campaign_contacts_csv(
+        &self,
+        company_slug: &str,
+        after: Option<&str>,
+    ) -> Result<CampaignContactCsvExport> {
+        let mut path = format!("{}/export", contacts_path(company_slug));
+        if let Some(cursor) = after.filter(|cursor| !cursor.is_empty()) {
+            path.push_str(&format!("?after={}", percent_encode(cursor)));
+        }
+        let response =
+            self.send_bytes_with_headers(Method::Get, &path, &[("Accept", "text/csv")], None)?;
+        Ok(CampaignContactCsvExport {
+            next_after: response.header("x-custd-next-cursor").map(str::to_owned),
+            content: response.body,
+        })
+    }
+
+    /// List saved audience segments for the named company.
+    pub fn list_campaign_audience_segments(
+        &self,
+        company_slug: &str,
+    ) -> Result<CampaignAudienceSegmentList> {
+        self.call(
+            Method::Get,
+            &format!("{}/segments", contacts_path(company_slug)),
+            NO_BODY,
+        )
+    }
+
+    /// Create a company-owned segment from typed contact predicates.
+    pub fn create_campaign_audience_segment(
+        &self,
+        company_slug: &str,
+        request: &CampaignAudienceSegmentDraft,
+    ) -> Result<CampaignAudienceSegment> {
+        self.call(
+            Method::Post,
+            &format!("{}/segments", contacts_path(company_slug)),
+            Some(request),
+        )
     }
 
     /// List a company's typed contact field definitions.
