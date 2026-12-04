@@ -63,6 +63,15 @@ class CampaignEmailConfirmation(TypedDict):
     source: str
 
 
+class CampaignSignupForm(TypedDict):
+    enabled: bool
+    url: NotRequired[str]
+
+
+class CampaignSignupFormRequest(TypedDict):
+    enabled: bool
+
+
 class PublishCampaignEmailRevisionRequest(TypedDict):
     artifactJson: str
     revision: str
@@ -113,6 +122,31 @@ class CampaignEmailAdminClient:
 
     def __init__(self, admin: AdminClient) -> None:
         self._admin = admin
+
+    def get_signup_form(self, company_slug: str) -> CampaignSignupForm:
+        """Read a tenant's campaign signup form using its administrator credential."""
+        return decode(
+            CampaignSignupForm,
+            request(
+                self._admin,
+                "GET",
+                f"/api/v1/campaign-email/signup-forms/{quote_path(company_slug)}",
+            ),
+        )
+
+    def set_signup_form(
+        self, company_slug: str, body: CampaignSignupFormRequest
+    ) -> CampaignSignupForm:
+        """Enable or disable a tenant's campaign signup form."""
+        return decode(
+            CampaignSignupForm,
+            request(
+                self._admin,
+                "PUT",
+                f"/api/v1/campaign-email/signup-forms/{quote_path(company_slug)}",
+                body=dict(body),
+            ),
+        )
 
     def get_revision(self, revision: str, *, company_slug: str | None = None) -> CampaignEmailRevision:
         """Read an exact email campaign artifact revision."""

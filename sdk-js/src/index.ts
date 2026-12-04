@@ -117,6 +117,9 @@ import {
   type PreviewOwnedCampaignEmailRevisionRequest,
   type PublishOwnedCampaignEmailRevisionRequest,
 } from "./admin-campaign-email.js";
+
+export type { CampaignEmailSignupForm } from "./admin-campaign-email.js";
+
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -539,6 +542,7 @@ export {
   type SiteDomainRequestOptions,
   type SiteDomainVerification,
   type SiteDomainVerifiedBy,
+  type SiteErrorAlertRoute,
   type SiteFinding,
   type SiteFindingDismissal,
   type SiteFindingDismissalRequest,
@@ -4430,7 +4434,7 @@ class AdminNamespace {
     this.webhooks = new NotificationWebhookAdminClient(request);
     this.notificationDestinations = new NotificationDestinationAdminClient(nonAdminRequest);
     this.emailRelay = new EmailRelayAdminClient(request);
-    this.campaignEmail = new CampaignEmailAdminClient(request);
+    this.campaignEmail = new CampaignEmailAdminClient(request, nonAdminRequest);
     this.eventTypes = new EventTypeAdminClient(request);
     this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest);
     this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);

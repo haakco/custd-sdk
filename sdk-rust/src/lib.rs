@@ -251,8 +251,8 @@ pub use site_keywords::{
 };
 pub use site_monitors::{
     SiteAlertDestination, SiteAlertDestinationRequest, SiteDeliveryCache, SiteDeliveryTimings,
-    SiteHeartbeatCreate, SiteHeartbeatCredential, SiteHeartbeatList, SiteHeartbeatMonitor,
-    SiteHeartbeatMonitorStatus, SiteHeartbeatReceipt, SiteHeartbeatReport,
+    SiteErrorAlertRoute, SiteHeartbeatCreate, SiteHeartbeatCredential, SiteHeartbeatList,
+    SiteHeartbeatMonitor, SiteHeartbeatMonitorStatus, SiteHeartbeatReceipt, SiteHeartbeatReport,
     SiteHeartbeatReportOutcome, SiteHeartbeatSchedule, SiteIncidentListResponse,
     SiteMaintenanceWindow, SiteMaintenanceWindowRequest, SiteMaintenanceWindows,
     SitePrivateUptimeCredential, SitePrivateUptimeMonitor, SitePrivateUptimeMonitorCreate,
@@ -435,9 +435,9 @@ pub use campaign_email::{
     CampaignDraftPublication, CampaignDraftSource, CampaignEmailRevision,
     CampaignEmailRevisionPublishRequest, CampaignPermission, CampaignRecipient,
     CampaignRenderRequest, CampaignRenderResult, CampaignRunRecipientStatus,
-    CampaignRunScheduleRequest, CampaignRunStatus, CampaignTestSelection,
-    CampaignWelcomeActivation, CampaignWelcomeDefinition, CampaignWelcomeEnrollment,
-    CampaignWelcomePause, CampaignWelcomeSignup, CampaignWelcomeState,
+    CampaignRunScheduleRequest, CampaignRunStatus, CampaignSignupForm, CampaignSignupFormRequest,
+    CampaignTestSelection, CampaignWelcomeActivation, CampaignWelcomeDefinition,
+    CampaignWelcomeEnrollment, CampaignWelcomePause, CampaignWelcomeSignup, CampaignWelcomeState,
     PreviewOwnedCampaignEmailDraftRequest, PreviewOwnedCampaignEmailRevisionRequest,
     PublishOwnedCampaignEmailRevisionRequest,
 };

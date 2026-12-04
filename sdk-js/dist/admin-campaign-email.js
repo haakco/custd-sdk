@@ -3,8 +3,15 @@
  * the welcome journey (welcome then reminder) driven by confirmed signups and activations.
  */
 export class CampaignEmailAdminClient {
-    constructor(request) {
+    constructor(request, apiRequest) {
         this.request = request;
+        this.apiRequest = apiRequest;
+    }
+    getSignupForm(companySlug) {
+        return this.apiRequest("GET", signupFormPath(companySlug));
+    }
+    setSignupForm(companySlug, enabled) {
+        return this.apiRequest("PUT", signupFormPath(companySlug), { enabled });
     }
     createRevision(body, companySlug) {
         return this.request("POST", scoped("/campaign-email-revisions", companySlug), body);
@@ -61,6 +68,9 @@ function revisionPath(revision) {
 }
 function runPath(runId) {
     return `/campaign-email-runs/${encodeURIComponent(runId)}`;
+}
+function signupFormPath(companySlug) {
+    return `/campaign-email/signup-forms/${encodeURIComponent(companySlug)}`;
 }
 function scoped(path, companySlug) {
     return companySlug ? `${path}?companySlug=${encodeURIComponent(companySlug)}` : path;

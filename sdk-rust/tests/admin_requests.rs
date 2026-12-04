@@ -8,8 +8,8 @@ use custd_sdk::{
     AppMessageMediaRef, AppMessageMediaUpload, AppMessageMutation, AppMessageMutationBatch,
     AppMessageMutationKind, AppMessageSource, AuditEventExport, AuditEventQuery, AuditEventsFormat,
     AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectDesiredState,
-    AuthProjectDirectoryRequest, CampaignDraftSource, CustdClient, EmailRelayView, ImageFile,
-    OffboardingDownload, PreviewOwnedCampaignEmailDraftRequest,
+    AuthProjectDirectoryRequest, CampaignDraftSource, CampaignSignupFormRequest, CustdClient,
+    EmailRelayView, ImageFile, OffboardingDownload, PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
     SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
     get_private_uptime_work, read_auth_domain_monitoring_inventory, read_shared_site_report,
@@ -56,6 +56,54 @@ fn owned_campaign_revision_publication_sends_typed_fields() {
         })
     );
     assert_eq!(revision.revision, revision_id);
+}
+
+#[test]
+fn campaign_signup_form_get_and_set_use_typed_tenant_routes() {
+    let server = FakeServer::start(vec![
+        answer(
+            200,
+            r#"{"enabled":true,"url":"https://custd.example/signup?t=token"}"#,
+        ),
+        answer(200, r#"{"enabled":false}"#),
+    ]);
+    let client = CustdClient::new(&server.base_url, "tenant-admin");
+
+    let form = client
+        .get_campaign_signup_form("agency store/001")
+        .expect("signup form read");
+    assert!(form.enabled);
+    assert_eq!(
+        form.url.as_deref(),
+        Some("https://custd.example/signup?t=token")
+    );
+
+    let disabled = client
+        .set_campaign_signup_form(
+            "agency store/001",
+            &CampaignSignupFormRequest { enabled: false },
+        )
+        .expect("signup form disabled");
+    assert!(!disabled.enabled);
+    assert_eq!(disabled.url, None);
+
+    let get = server.next();
+    assert_eq!(get.method, "GET");
+    assert_eq!(
+        get.target,
+        "/api/v1/campaign-email/signup-forms/agency%20store%2F001"
+    );
+    assert_eq!(get.header("authorization"), Some("Bearer tenant-admin"));
+    assert!(get.body.is_empty());
+
+    let put = server.next();
+    assert_eq!(put.method, "PUT");
+    assert_eq!(put.target, get.target);
+    assert_eq!(put.header("authorization"), Some("Bearer tenant-admin"));
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&put.body).unwrap(),
+        json!({"enabled": false})
+    );
 }
 
 #[test]

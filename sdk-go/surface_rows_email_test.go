@@ -3,6 +3,14 @@ package custd
 import "context"
 
 var emailSurfaceRows = []surfaceRow{
+	{id: "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}", path: "/api/v1/campaign-email/signup-forms/acme", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.SetSignupForm(context.Background(), "acme", CampaignSignupFormRequest{Enabled: false})
+		return err
+	}},
+	{id: "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}", path: "/api/v1/campaign-email/signup-forms/acme", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.GetSignupForm(context.Background(), "acme")
+		return err
+	}},
 	{
 		id:   "admin-api POST /api/v1/admin/campaign-email-permissions/check",
 		path: "/api/v1/admin/campaign-email-permissions/check",

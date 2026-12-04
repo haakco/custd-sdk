@@ -587,6 +587,7 @@ class ErrorIssueFrame(TypedDict):
 
 
 class ErrorIssueException(TypedDict):
+    captureMechanism: NotRequired[str]
     frames: NotRequired[list[ErrorIssueFrame]]
     framesOmitted: NotRequired[int]
     handled: NotRequired[bool]

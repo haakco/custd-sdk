@@ -5,6 +5,7 @@
 import type { CampaignEmailSelection } from "./admin-email-relay.js";
 import type { RequestOptions } from "./index.js";
 type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+type APIRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 /** A published, immutable campaign revision. artifactJson is the campaign artifact as text. */
 export type CampaignEmailRevision = {
     revision: string;
@@ -14,6 +15,10 @@ export type CampaignEmailRevision = {
 export type CampaignEmailRevisionPublishRequest = {
     revision: string;
     artifactJson: string;
+};
+export type CampaignEmailSignupForm = {
+    enabled: boolean;
+    url?: string;
 };
 export type PublishOwnedCampaignEmailRevisionRequest = {
     artifactJson: string;
@@ -136,7 +141,10 @@ export type CampaignWelcomeEnrollment = {
 };
 export declare class CampaignEmailAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
+    private readonly apiRequest;
+    constructor(request: AdminRequester, apiRequest: APIRequester);
+    getSignupForm(companySlug: string): Promise<CampaignEmailSignupForm>;
+    setSignupForm(companySlug: string, enabled: boolean): Promise<CampaignEmailSignupForm>;
     createRevision(body: CampaignEmailRevisionPublishRequest, companySlug?: string): Promise<CampaignEmailRevision>;
     getRevision(revision: string, companySlug?: string): Promise<CampaignEmailRevision>;
     renderRevision(revision: string, body: CampaignEmailRenderRequest): Promise<CampaignEmailRenderResult>;

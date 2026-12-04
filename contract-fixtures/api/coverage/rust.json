@@ -747,6 +747,8 @@
     "ingest-api POST /api/v1/parser-preview",
     "ingest-api POST /api/v1/raw",
     "ingest-api POST /api/v1/reprocess",
+    "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}",
+    "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}",
     "schema-registry DELETE /api/v1/parsers/{uuid}",
     "schema-registry DELETE /api/v1/schemas/{eventType}",
     "schema-registry DELETE /api/v1/schemas/{eventType}/{version}/enabled",

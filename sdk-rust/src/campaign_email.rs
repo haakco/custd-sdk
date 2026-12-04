@@ -111,6 +111,22 @@ pub struct CampaignEmailRevision {
     pub revision: String,
 }
 
+/// A tenant's campaign signup form and its public URL when enabled.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignSignupForm {
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// Enables or disables a tenant's campaign signup form.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CampaignSignupFormRequest {
+    pub enabled: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignRenderRequest {
@@ -234,6 +250,28 @@ pub struct CampaignWelcomeActivation {
 }
 
 impl CustdClient {
+    /// Read a tenant's campaign signup form using its administrator credential.
+    pub fn get_campaign_signup_form(&self, company_slug: &str) -> Result<CampaignSignupForm> {
+        let path = format!(
+            "/api/v1/campaign-email/signup-forms/{}",
+            percent_encode(company_slug)
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Enable or disable a tenant's campaign signup form.
+    pub fn set_campaign_signup_form(
+        &self,
+        company_slug: &str,
+        request: &CampaignSignupFormRequest,
+    ) -> Result<CampaignSignupForm> {
+        let path = format!(
+            "/api/v1/campaign-email/signup-forms/{}",
+            percent_encode(company_slug)
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
     /// Check current campaign email permission.
     pub fn check_campaign_email_permission(
         &self,

@@ -97,6 +97,8 @@ pub struct ErrorIssueEvent {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorIssueException {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capture_mechanism: Option<String>,
     #[serde(
         default,
         deserialize_with = "null_as_empty",

@@ -14,6 +14,23 @@ use crate::{Row, row};
 pub fn rows() -> Vec<Row> {
     vec![
         row(
+            "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}",
+            "/api/v1/campaign-email/signup-forms/acme",
+            |c| {
+                drop(c.custd.set_campaign_signup_form(
+                    "acme",
+                    &custd_sdk::CampaignSignupFormRequest { enabled: false },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignSignupForm>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}",
+            "/api/v1/campaign-email/signup-forms/acme",
+            |c| drop(c.custd.get_campaign_signup_form("acme")),
+            round_trip::<custd_sdk::CampaignSignupForm>,
+        ),
+        row(
             "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-drafts/preview",
             "/api/v1/data-spaces/s-1/campaign-email-drafts/preview",
             |c| {

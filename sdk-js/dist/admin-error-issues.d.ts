@@ -51,6 +51,7 @@ export type ErrorIssueFrame = {
     postContext: string[];
 };
 export type ErrorIssueException = {
+    captureMechanism?: string;
     type: string;
     value?: string;
     module?: string;

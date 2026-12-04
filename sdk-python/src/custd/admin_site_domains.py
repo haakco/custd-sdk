@@ -685,11 +685,18 @@ class SiteFindingList(TypedDict):
     findings: list[SiteFinding]
 
 
+class SiteErrorAlertRoute(TypedDict):
+    source: str
+    channel: NotRequired[str]
+    recipientCount: int
+
+
 class SiteAlertDestination(TypedDict):
     """Where one Site's finding and outage alerts go; no emailRecipient means the tenant's own."""
 
     siteUuid: str
     emailRecipient: NotRequired[str]
+    errorAlerts: NotRequired[SiteErrorAlertRoute]
 
 
 class SiteSearchAccount(TypedDict):

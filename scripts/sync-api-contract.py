@@ -23,11 +23,12 @@ from pathlib import Path
 
 import yaml
 
-SERVICES = ("admin-api", "analytics-api", "app-delivery", "billing", "ingest-api", "schema-registry")
+SERVICES = ("admin-api", "analytics-api", "app-delivery", "billing", "ingest-api", "notification-api", "schema-registry")
 # app-delivery serves app hosting; the admin-api document describes its routes.
 OPENAPI = {
     "admin-api": "admin-api.openapi.yaml",
     "app-delivery": "admin-api.openapi.yaml",
+    "notification-api": "admin-api.openapi.yaml",
     "analytics-api": "analytics-api.openapi.yaml",
 }
 OPERATIONS = "api-operations.json"

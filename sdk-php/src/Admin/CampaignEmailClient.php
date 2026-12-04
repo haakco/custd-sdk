@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\CampaignEmail\CampaignEmailRevision;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignEmailSignupForm;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunScheduleRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunStatus;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignWelcomeActivation;
@@ -30,6 +31,22 @@ final class CampaignEmailClient
     public function __construct(string $baseUrl, string|callable $token, ?callable $transport = null)
     {
         $this->http = new ApiHttp($baseUrl, $token, $transport);
+    }
+
+    /** Read whether campaign signup is enabled for a company and its public form URL. */
+    public function getSignupForm(string $companySlug): CampaignEmailSignupForm
+    {
+        return CampaignEmailSignupForm::fromPayload(
+            $this->http->object('GET', self::signupFormPath($companySlug), [], null)
+        );
+    }
+
+    /** Enable or disable the company's public campaign signup form. */
+    public function setSignupForm(string $companySlug, bool $enabled): CampaignEmailSignupForm
+    {
+        return CampaignEmailSignupForm::fromPayload(
+            $this->http->object('PUT', self::signupFormPath($companySlug), [], ['enabled' => $enabled])
+        );
     }
 
     /**
@@ -140,5 +157,10 @@ final class CampaignEmailClient
     public function getWelcomeEnrollment(string $contactId, ?string $companySlug = null): CampaignWelcomeEnrollment
     {
         return CampaignWelcomeEnrollment::fromPayload($this->http->object('GET', '/api/v1/admin/campaign-email-welcome/contacts/' . rawurlencode($contactId), ['companySlug' => $companySlug], null));
+    }
+
+    private static function signupFormPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/signup-forms/' . rawurlencode($companySlug);
     }
 }

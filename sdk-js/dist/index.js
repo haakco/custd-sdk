@@ -1172,7 +1172,7 @@ class AdminNamespace {
         this.webhooks = new NotificationWebhookAdminClient(request);
         this.notificationDestinations = new NotificationDestinationAdminClient(nonAdminRequest);
         this.emailRelay = new EmailRelayAdminClient(request);
-        this.campaignEmail = new CampaignEmailAdminClient(request);
+        this.campaignEmail = new CampaignEmailAdminClient(request, nonAdminRequest);
         this.eventTypes = new EventTypeAdminClient(request);
         this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest);
         this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);

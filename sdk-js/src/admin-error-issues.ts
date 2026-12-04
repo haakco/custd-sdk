@@ -57,6 +57,7 @@ export type ErrorIssueFrame = {
 };
 
 export type ErrorIssueException = {
+  captureMechanism?: string;
   type: string;
   value?: string;
   module?: string;

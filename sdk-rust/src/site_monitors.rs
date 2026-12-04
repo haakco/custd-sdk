@@ -334,9 +334,20 @@ pub struct SiteUptimeWindow {
     pub up_percent: Option<f64>,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteErrorAlertRoute {
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub channel: Option<String>,
+    pub recipient_count: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAlertDestination {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_alerts: Option<SiteErrorAlertRoute>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email_recipient: Option<String>,
     pub site_uuid: String,

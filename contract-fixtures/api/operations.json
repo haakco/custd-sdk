@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-02",
     "sha256": {
-      "admin-api.openapi.yaml": "515122090429f270c81c569e84df69705724345d6c7e6726275dea7e821c6259",
+      "admin-api.openapi.yaml": "3a4afb43cffc95549257131fb52251818686046ea49930297853dd3bfe7139c2",
       "analytics-api.openapi.yaml": "e521f61d1cffb8c8a9fdd7f4d50e2afbfad93f83e8a295b9dc6398dde3747997",
-      "api-operations.json": "2f9129b223757fc5d46fb05deaacaa062410cf6875ed7ca557f0473968ef7edd"
+      "api-operations.json": "82a6aa087f7be4cbfe111eb034a7193a2ae85e591488edb3a70de87559e6b28b"
     }
   },
   "operations": [
@@ -9928,6 +9928,24 @@
       "method": "POST",
       "path": "/api/v1/reprocess",
       "sdk": "required"
+    },
+    {
+      "id": "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}",
+      "service": "notification-api",
+      "method": "GET",
+      "path": "/api/v1/campaign-email/signup-forms/{companySlug}",
+      "sdk": "required",
+      "operationId": "getCampaignSignupForm",
+      "example": "examples/getCampaignSignupForm.json"
+    },
+    {
+      "id": "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}",
+      "service": "notification-api",
+      "method": "PUT",
+      "path": "/api/v1/campaign-email/signup-forms/{companySlug}",
+      "sdk": "required",
+      "operationId": "setCampaignSignupForm",
+      "example": "examples/setCampaignSignupForm.json"
     },
     {
       "id": "schema-registry ANY /debug/pprof/",

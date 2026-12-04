@@ -2853,6 +2853,13 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/admin/campaign-email-revisions": RouteCase(
         "/api/v1/admin/campaign-email-revisions", lambda c: c.admin.campaign_email.create_revision({})
     ),
+    "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/signup-forms/acme", lambda c: c.admin.campaign_email.get_signup_form("acme")
+    ),
+    "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/signup-forms/acme",
+        lambda c: c.admin.campaign_email.set_signup_form("acme", {"enabled": False}),
+    ),
     "admin-api POST /api/v1/admin/campaign-email-revisions/{revision}/render": RouteCase(
         "/api/v1/admin/campaign-email-revisions/a1/render", lambda c: c.admin.campaign_email.render_revision("a1", {})
     ),

@@ -123,6 +123,16 @@ export const notifyRows: RowArea = {
         c.custd.admin.notificationDestinations.put("site_incident", { channel: "slack", enabled: true }, "acme"),
     },
     {
+      id: "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.getSignupForm("acme"),
+    },
+    {
+      id: "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.setSignupForm("acme", false),
+    },
+    {
       id: "admin-api POST /api/v1/admin/campaign-email-revisions",
       query: acme,
       call: (c) => c.custd.admin.campaignEmail.createRevision(dto(), "acme"),

@@ -383,10 +383,16 @@ export type SiteBrowserCollector = {
     environment?: string;
     allowedOrigin?: string;
 };
+export type SiteErrorAlertRoute = {
+    source: string;
+    channel?: string;
+    recipientCount: number;
+};
 /** Where one Site's alerts go. An absent emailRecipient means the tenant's own alert destinations. */
 export type SiteAlertDestination = {
     siteUuid: string;
     emailRecipient?: string;
+    errorAlerts?: SiteErrorAlertRoute;
 };
 export type SiteAlertDestinationRequest = {
     /** A site-bound credential may omit it for its own Site. */

@@ -54,6 +54,17 @@ type CampaignEmailConfirmation struct {
 	Source      string    `json:"source"`
 }
 
+// CampaignSignupForm is the tenant's signup form and its public URL when enabled.
+type CampaignSignupForm struct {
+	Enabled bool   `json:"enabled"`
+	URL     string `json:"url,omitempty"`
+}
+
+// CampaignSignupFormRequest enables or disables the tenant's signup form.
+type CampaignSignupFormRequest struct {
+	Enabled bool `json:"enabled"`
+}
+
 type PublishCampaignEmailRevisionRequest struct {
 	ArtifactJSON string `json:"artifactJson"`
 	Revision     string `json:"revision"`
@@ -391,6 +402,22 @@ func (c *CampaignEmailAdminClient) ConfirmPermission(ctx context.Context, compan
 func (c *CampaignEmailAdminClient) WithdrawPermission(ctx context.Context, companySlug string, req CampaignEmailRecipient) (*CampaignEmailPermission, error) {
 	var out CampaignEmailPermission
 	err := c.admin.request(ctx, http.MethodPost, siteQueryPath("/campaign-email-permissions/withdraw", url.Values{companySlugQueryParameter: {companySlug}}), req, &out)
+	return &out, err
+}
+
+const campaignSignupFormsPath = "/campaign-email/signup-forms/"
+
+// GetSignupForm reads the named company's signup form using a direct tenant administrator credential.
+func (c *CampaignEmailAdminClient) GetSignupForm(ctx context.Context, companySlug string) (*CampaignSignupForm, error) {
+	var out CampaignSignupForm
+	err := c.admin.requestNonAdmin(ctx, http.MethodGet, campaignSignupFormsPath+url.PathEscape(companySlug), nil, &out)
+	return &out, err
+}
+
+// SetSignupForm updates the named company's signup form using a direct tenant administrator credential.
+func (c *CampaignEmailAdminClient) SetSignupForm(ctx context.Context, companySlug string, req CampaignSignupFormRequest) (*CampaignSignupForm, error) {
+	var out CampaignSignupForm
+	err := c.admin.requestNonAdmin(ctx, http.MethodPut, campaignSignupFormsPath+url.PathEscape(companySlug), req, &out)
 	return &out, err
 }
 

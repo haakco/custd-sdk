@@ -15,11 +15,18 @@ final readonly class SiteAlertDestination
     public function __construct(
         public string $siteUuid,
         public ?string $emailRecipient = null,
+        public ?SiteErrorAlertRoute $errorAlerts = null,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
-        return new self(Fields::string($payload, 'siteUuid'), Fields::optionalString($payload, 'emailRecipient'));
+        $errorAlerts = Fields::optionalObject($payload, 'errorAlerts');
+
+        return new self(
+            Fields::string($payload, 'siteUuid'),
+            Fields::optionalString($payload, 'emailRecipient'),
+            $errorAlerts === null ? null : SiteErrorAlertRoute::fromPayload($errorAlerts),
+        );
     }
 }

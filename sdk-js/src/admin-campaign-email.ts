@@ -7,11 +7,14 @@ import type { CampaignEmailSelection } from "./admin-email-relay.js";
 import type { RequestOptions } from "./index.js";
 
 type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+type APIRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 
 /** A published, immutable campaign revision. artifactJson is the campaign artifact as text. */
 export type CampaignEmailRevision = { revision: string; artifactJson: string; publishedAt: string };
 
 export type CampaignEmailRevisionPublishRequest = { revision: string; artifactJson: string };
+
+export type CampaignEmailSignupForm = { enabled: boolean; url?: string };
 
 export type PublishOwnedCampaignEmailRevisionRequest = {
   artifactJson: string;
@@ -142,7 +145,18 @@ type WireRunStatus = Omit<CampaignEmailRunStatus, "deliveries"> & {
 };
 
 export class CampaignEmailAdminClient {
-  constructor(private readonly request: AdminRequester) {}
+  constructor(
+    private readonly request: AdminRequester,
+    private readonly apiRequest: APIRequester,
+  ) {}
+
+  getSignupForm(companySlug: string): Promise<CampaignEmailSignupForm> {
+    return this.apiRequest("GET", signupFormPath(companySlug));
+  }
+
+  setSignupForm(companySlug: string, enabled: boolean): Promise<CampaignEmailSignupForm> {
+    return this.apiRequest("PUT", signupFormPath(companySlug), { enabled });
+  }
 
   createRevision(body: CampaignEmailRevisionPublishRequest, companySlug?: string): Promise<CampaignEmailRevision> {
     return this.request("POST", scoped("/campaign-email-revisions", companySlug), body);
@@ -228,6 +242,10 @@ function revisionPath(revision: string): string {
 
 function runPath(runId: string): string {
   return `/campaign-email-runs/${encodeURIComponent(runId)}`;
+}
+
+function signupFormPath(companySlug: string): string {
+  return `/campaign-email/signup-forms/${encodeURIComponent(companySlug)}`;
 }
 
 function scoped(path: string, companySlug?: string): string {

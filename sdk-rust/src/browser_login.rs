@@ -180,6 +180,11 @@ fn wait_for_code(
     while Instant::now() < deadline {
         match listener.accept() {
             Ok((mut stream, _)) => {
+                // The listener is polled, but accepted connections use bounded blocking I/O.
+                // Set the mode explicitly on platforms that inherit it from the listener.
+                stream.set_nonblocking(false).map_err(|_| {
+                    Error::Transport("cannot configure the OAuth callback connection".into())
+                })?;
                 let remaining = deadline.saturating_duration_since(Instant::now());
                 if remaining.is_zero() {
                     break;

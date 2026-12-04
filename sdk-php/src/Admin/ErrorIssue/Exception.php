@@ -18,6 +18,7 @@ final readonly class Exception
         public ?bool $handled = null,
         public ?string $module = null,
         public ?string $value = null,
+        public ?string $captureMechanism = null,
     ) {
     }
 
@@ -30,6 +31,7 @@ final readonly class Exception
             Fields::optionalBoolean($payload, 'handled'),
             Fields::optionalString($payload, 'module'),
             Fields::optionalString($payload, 'value'),
+            Fields::optionalString($payload, 'captureMechanism'),
         );
     }
 }
