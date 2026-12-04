@@ -117,6 +117,17 @@ final class ApiHttp
     }
 
     /**
+     * Send a raw body or read an attachment while retaining its status and headers.
+     *
+     * @param array<string, string> $headers
+     * @return array{status:int, body:string, headers:array<string, string>}
+     */
+    public function exchange(string $method, string $path, ?string $body, array $headers): array
+    {
+        return Http::exchange($this->token, $this->transport, $method, rtrim($this->baseUrl, '/') . $path, $body, $headers);
+    }
+
+    /**
      * withQuery encodes the query in order; a list value repeats its name and a boolean is
      * true or false.
      *

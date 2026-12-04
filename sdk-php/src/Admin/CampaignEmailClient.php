@@ -9,6 +9,12 @@ use HaakCo\Custd\Admin\CampaignEmail\CampaignEmailSignupForm;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceList;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceListCreateRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceListResponse;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceSegment;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceSegmentDraft;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceSegmentList;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVExport;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVImport;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVImportException;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactField;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactFieldList;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactProfile;
@@ -26,6 +32,8 @@ use HaakCo\Custd\Admin\CampaignEmail\Confirmation;
 use HaakCo\Custd\Admin\CampaignEmail\Permission;
 use HaakCo\Custd\Admin\CampaignEmail\PublishCampaignEmailRevisionRequest;
 use HaakCo\Custd\Admin\CampaignEmail\Recipient;
+use HaakCo\Custd\Fields;
+use HaakCo\Custd\MetadataRecorder;
 
 /**
  * CampaignEmailClient publishes campaign email revisions, schedules and cancels runs, keeps recipient
@@ -72,6 +80,48 @@ final class CampaignEmailClient
     ): CampaignAudienceList {
         return CampaignAudienceList::fromPayload(
             $this->http->object('POST', self::audienceListsPath($companySlug), [], $request->serialise())
+        );
+    }
+
+    /** Import a CSV atomically without changing campaign email consent. */
+    public function importContactsCSV(string $companySlug, string $content): CampaignContactCSVImport
+    {
+        $response = $this->http->exchange('POST', self::contactsPath($companySlug) . '/import', $content, ['Content-Type' => 'text/csv']);
+        if ($response['status'] === 422) {
+            $payload = json_decode($response['body']);
+            if ($payload instanceof \stdClass && isset($payload->refusals)) {
+                MetadataRecorder::capture($response['headers']);
+                throw new CampaignContactCSVImportException(CampaignContactCSVImport::fromPayload($payload));
+            }
+        }
+
+        return CampaignContactCSVImport::fromPayload(
+            Fields::jsonObject(json_decode(Http::successBody($response) ?? '', flags: JSON_THROW_ON_ERROR), 'campaign contact CSV import'),
+        );
+    }
+
+    /** Read a CSV page. Pass its nextAfter cursor to fetch the next page. */
+    public function exportContactsCSV(string $companySlug, ?string $after = null): CampaignContactCSVExport
+    {
+        $path = ApiHttp::withQuery(self::contactsPath($companySlug) . '/export', ['after' => $after]);
+        $response = $this->http->exchange('GET', $path, null, ['Accept' => 'text/csv']);
+
+        return new CampaignContactCSVExport(Http::successBody($response) ?? '', $response['headers']['x-custd-next-cursor'] ?? null);
+    }
+
+    /** List the company's saved audience segments. */
+    public function listAudienceSegments(string $companySlug): CampaignAudienceSegmentList
+    {
+        return CampaignAudienceSegmentList::fromPayload(
+            $this->http->object('GET', self::contactsPath($companySlug) . '/segments'),
+        );
+    }
+
+    /** Create a segment using typed contact predicates. */
+    public function createAudienceSegment(string $companySlug, CampaignAudienceSegmentDraft $request): CampaignAudienceSegment
+    {
+        return CampaignAudienceSegment::fromPayload(
+            $this->http->object('POST', self::contactsPath($companySlug) . '/segments', [], $request->serialise()),
         );
     }
 

@@ -170,11 +170,47 @@ final class Http
         if ($owningUserUuid !== null && trim($owningUserUuid) !== "") {
             $headers["X-Custd-Owning-User-UUID"] = trim($owningUserUuid);
         }
+        return self::successBody(self::send($token, $transport, $method, $url, $body, $headers));
+    }
+
+    /**
+     * @internal
+     * @param string|callable():string $token
+     * @param array<string, mixed>|string|null $body
+     * @param array<string, string> $headers
+     * @return array{status:int, body:string, headers:array<string, string>}
+     */
+    public static function exchange(
+        string|callable $token,
+        ?callable $transport,
+        string $method,
+        string $url,
+        array|string|null $body,
+        array $headers,
+    ): array {
+        $result = self::send($token, $transport, $method, $url, $body, $headers);
+        $status = self::status($result);
+        /** @var array{status:int, body:string, headers?:mixed} $result */
+        return ['status' => $status, 'body' => $result['body'], 'headers' => self::headers($result)];
+    }
+
+    /**
+     * @param string|callable():string $token
+     * @param array<string, mixed>|string|null $body
+     * @param array<string, string> $headers
+     */
+    private static function send(
+        string|callable $token,
+        ?callable $transport,
+        string $method,
+        string $url,
+        array|string|null $body,
+        array $headers,
+    ): mixed {
         $token = self::resolveToken($token);
-        $result = $transport
+        return $transport
             ? $transport($method, $url, $body, $token, $headers)
             : self::curlRequest($method, $url, $body, $token, $headers);
-        return self::successBody($result);
     }
 
     /**
