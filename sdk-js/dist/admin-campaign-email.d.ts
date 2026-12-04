@@ -32,6 +32,36 @@ export type CampaignAudienceListResponse = {
 export type CampaignAudienceListCreateRequest = {
     name: string;
 };
+export type CampaignContactField = {
+    key: string;
+    label: string;
+    type: "text" | "integer" | "boolean" | "date";
+};
+export type CampaignContactFieldList = {
+    fields: CampaignContactField[];
+};
+export type CampaignContactValue = {
+    key: string;
+} & ({
+    text: string;
+} | {
+    integer: number;
+} | {
+    boolean: boolean;
+} | {
+    date: string;
+});
+export type CampaignContactProfileUpdate = {
+    email: string;
+    values: CampaignContactValue[];
+};
+export type CampaignContactProfile = {
+    uuid: string;
+    email: string;
+};
+export type CampaignContactProfileDetail = CampaignContactProfile & {
+    values: CampaignContactValue[];
+};
 export type PublishOwnedCampaignEmailRevisionRequest = {
     artifactJson: string;
     ownerSubject: string;
@@ -160,6 +190,10 @@ export declare class CampaignEmailAdminClient {
     setSignupForm(companySlug: string, enabled: boolean): Promise<CampaignEmailSignupForm>;
     listAudienceLists(companySlug: string): Promise<CampaignAudienceListResponse>;
     createAudienceList(companySlug: string, body: CampaignAudienceListCreateRequest): Promise<CampaignAudienceList>;
+    listContactFields(companySlug: string): Promise<CampaignContactFieldList>;
+    createContactField(companySlug: string, body: CampaignContactField): Promise<CampaignContactField>;
+    upsertContactProfile(companySlug: string, body: CampaignContactProfileUpdate): Promise<CampaignContactProfile>;
+    getContactProfile(companySlug: string, profileId: string): Promise<CampaignContactProfileDetail>;
     createRevision(body: CampaignEmailRevisionPublishRequest, companySlug?: string): Promise<CampaignEmailRevision>;
     getRevision(revision: string, companySlug?: string): Promise<CampaignEmailRevision>;
     renderRevision(revision: string, body: CampaignEmailRenderRequest): Promise<CampaignEmailRenderResult>;

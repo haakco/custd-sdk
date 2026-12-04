@@ -122,6 +122,12 @@ export type {
   CampaignAudienceList,
   CampaignAudienceListCreateRequest,
   CampaignAudienceListResponse,
+  CampaignContactField,
+  CampaignContactFieldList,
+  CampaignContactProfile,
+  CampaignContactProfileDetail,
+  CampaignContactProfileUpdate,
+  CampaignContactValue,
   CampaignEmailSignupForm,
 } from "./admin-campaign-email.js";
 

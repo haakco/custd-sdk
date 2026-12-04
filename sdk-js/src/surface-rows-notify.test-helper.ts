@@ -123,6 +123,28 @@ export const notifyRows: RowArea = {
         c.custd.admin.notificationDestinations.put("site_incident", { channel: "slack", enabled: true }, "acme"),
     },
     {
+      id: "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.listContactFields("acme"),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/fields",
+      params: { companySlug: "acme" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.createContactField("acme", { key: "score", label: "Score", type: "integer" }),
+    },
+    {
+      id: "notification-api PUT /api/v1/campaign-email/contacts/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.upsertContactProfile("acme", { email: "sample@example.test", values: [] }),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/profiles/{profileID}",
+      params: { companySlug: "acme", profileID: "0193dcde-33e0-710a-a507-55fc9a4c142b" },
+      call: (c) => c.custd.admin.campaignEmail.getContactProfile("acme", "0193dcde-33e0-710a-a507-55fc9a4c142b"),
+    },
+    {
       id: "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}",
       params: { companySlug: "acme" },
       call: (c) => c.custd.admin.campaignEmail.getSignupForm("acme"),

@@ -27,6 +27,25 @@ export type CampaignAudienceListResponse = { lists: CampaignAudienceList[] };
 
 export type CampaignAudienceListCreateRequest = { name: string };
 
+export type CampaignContactField = {
+  key: string;
+  label: string;
+  type: "text" | "integer" | "boolean" | "date";
+};
+
+export type CampaignContactFieldList = { fields: CampaignContactField[] };
+
+export type CampaignContactValue = { key: string } & (
+  | { text: string }
+  | { integer: number }
+  | { boolean: boolean }
+  | { date: string }
+);
+
+export type CampaignContactProfileUpdate = { email: string; values: CampaignContactValue[] };
+export type CampaignContactProfile = { uuid: string; email: string };
+export type CampaignContactProfileDetail = CampaignContactProfile & { values: CampaignContactValue[] };
+
 export type PublishOwnedCampaignEmailRevisionRequest = {
   artifactJson: string;
   ownerSubject: string;
@@ -178,6 +197,22 @@ export class CampaignEmailAdminClient {
     return this.apiRequest("POST", audienceListsPath(companySlug), body);
   }
 
+  listContactFields(companySlug: string): Promise<CampaignContactFieldList> {
+    return this.apiRequest("GET", `${contactsPath(companySlug)}/fields`);
+  }
+
+  createContactField(companySlug: string, body: CampaignContactField): Promise<CampaignContactField> {
+    return this.apiRequest("POST", `${contactsPath(companySlug)}/fields`, body);
+  }
+
+  upsertContactProfile(companySlug: string, body: CampaignContactProfileUpdate): Promise<CampaignContactProfile> {
+    return this.apiRequest("PUT", contactsPath(companySlug), body);
+  }
+
+  getContactProfile(companySlug: string, profileId: string): Promise<CampaignContactProfileDetail> {
+    return this.apiRequest("GET", `${contactsPath(companySlug)}/profiles/${encodeURIComponent(profileId)}`);
+  }
+
   createRevision(body: CampaignEmailRevisionPublishRequest, companySlug?: string): Promise<CampaignEmailRevision> {
     return this.request("POST", scoped("/campaign-email-revisions", companySlug), body);
   }
@@ -274,4 +309,8 @@ function audienceListsPath(companySlug: string): string {
 
 function scoped(path: string, companySlug?: string): string {
   return companySlug ? `${path}?companySlug=${encodeURIComponent(companySlug)}` : path;
+}
+
+function contactsPath(companySlug: string): string {
+  return `/campaign-email/contacts/${encodeURIComponent(companySlug)}`;
 }

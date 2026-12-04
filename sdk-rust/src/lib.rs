@@ -432,7 +432,9 @@ pub use auth_projects::{
 };
 pub use campaign_email::{
     CampaignAudienceList, CampaignAudienceListCreateRequest, CampaignAudienceListResponse,
-    CampaignConfirmation, CampaignDraftPreviewContent, CampaignDraftPreviewResult,
+    CampaignConfirmation, CampaignContactField, CampaignContactFieldList, CampaignContactFieldType,
+    CampaignContactProfile, CampaignContactProfileDetail, CampaignContactProfileUpdate,
+    CampaignContactValue, CampaignDraftPreviewContent, CampaignDraftPreviewResult,
     CampaignDraftPublication, CampaignDraftSource, CampaignEmailRevision,
     CampaignEmailRevisionPublishRequest, CampaignPermission, CampaignRecipient,
     CampaignRenderRequest, CampaignRenderResult, CampaignRunRecipientStatus,

@@ -2853,6 +2853,24 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/admin/campaign-email-revisions": RouteCase(
         "/api/v1/admin/campaign-email-revisions", lambda c: c.admin.campaign_email.create_revision({})
     ),
+    "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields": RouteCase(
+        "/api/v1/campaign-email/contacts/acme/fields",
+        lambda c: c.admin.campaign_email.list_contact_fields("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/fields": RouteCase(
+        "/api/v1/campaign-email/contacts/acme/fields",
+        lambda c: c.admin.campaign_email.create_contact_field(
+            "acme", {"key": "score", "label": "Score", "type": "integer"}
+        ),
+    ),
+    "notification-api PUT /api/v1/campaign-email/contacts/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/contacts/acme",
+        lambda c: c.admin.campaign_email.upsert_contact_profile("acme", {"email": "sample@example.test", "values": []}),
+    ),
+    "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/profiles/{profileID}": RouteCase(
+        "/api/v1/campaign-email/contacts/acme/profiles/0193dcde-33e0-710a-a507-55fc9a4c142b",
+        lambda c: c.admin.campaign_email.get_contact_profile("acme", "0193dcde-33e0-710a-a507-55fc9a4c142b"),
+    ),
     "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}": RouteCase(
         "/api/v1/campaign-email/signup-forms/acme", lambda c: c.admin.campaign_email.get_signup_form("acme")
     ),

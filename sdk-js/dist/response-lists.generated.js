@@ -529,6 +529,8 @@ export const API_RESPONSE_LISTS = {
     ],
     "GET /api/v1/app-hosts/{host}/discovery": ["allowedOrigins", "capabilities"],
     "GET /api/v1/campaign-email/audience-lists/{companySlug}": ["lists"],
+    "GET /api/v1/campaign-email/contacts/{companySlug}/fields": ["fields"],
+    "GET /api/v1/campaign-email/contacts/{companySlug}/profiles/{profileID}": ["values"],
     "GET /api/v1/data-spaces": ["dataSpaces"],
     "GET /api/v1/data-spaces/{slug}/producer-reservations": ["reservations"],
     "GET /api/v1/data-spaces/{slug}/signing-status": ["producers", "producers[].keyFingerprints"],

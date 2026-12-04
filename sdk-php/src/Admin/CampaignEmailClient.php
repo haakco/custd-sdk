@@ -9,6 +9,11 @@ use HaakCo\Custd\Admin\CampaignEmail\CampaignEmailSignupForm;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceList;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceListCreateRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceListResponse;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignContactField;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignContactFieldList;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignContactProfile;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignContactProfileDetail;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignContactProfileUpdate;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunScheduleRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunStatus;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignWelcomeActivation;
@@ -67,6 +72,40 @@ final class CampaignEmailClient
     ): CampaignAudienceList {
         return CampaignAudienceList::fromPayload(
             $this->http->object('POST', self::audienceListsPath($companySlug), [], $request->serialise())
+        );
+    }
+
+    /** List a company's typed contact fields. */
+    public function listContactFields(string $companySlug): CampaignContactFieldList
+    {
+        return CampaignContactFieldList::fromPayload(
+            $this->http->object('GET', self::contactsPath($companySlug) . '/fields', [], null)
+        );
+    }
+
+    /** Create a typed contact field. */
+    public function createContactField(string $companySlug, CampaignContactField $request): CampaignContactField
+    {
+        return CampaignContactField::fromPayload(
+            $this->http->object('POST', self::contactsPath($companySlug) . '/fields', [], $request->serialise())
+        );
+    }
+
+    /** Save supplied contact fields without changing campaign email consent. */
+    public function upsertContactProfile(
+        string $companySlug,
+        CampaignContactProfileUpdate $request,
+    ): CampaignContactProfile {
+        return CampaignContactProfile::fromPayload(
+            $this->http->object('PUT', self::contactsPath($companySlug), [], $request->serialise())
+        );
+    }
+
+    /** Read a company-owned contact profile and its typed values. */
+    public function getContactProfile(string $companySlug, string $profileId): CampaignContactProfileDetail
+    {
+        return CampaignContactProfileDetail::fromPayload(
+            $this->http->object('GET', self::contactsPath($companySlug) . '/profiles/' . rawurlencode($profileId), [], null)
         );
     }
 
@@ -178,6 +217,11 @@ final class CampaignEmailClient
     public function getWelcomeEnrollment(string $contactId, ?string $companySlug = null): CampaignWelcomeEnrollment
     {
         return CampaignWelcomeEnrollment::fromPayload($this->http->object('GET', '/api/v1/admin/campaign-email-welcome/contacts/' . rawurlencode($contactId), ['companySlug' => $companySlug], null));
+    }
+
+    private static function contactsPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/contacts/' . rawurlencode($companySlug);
     }
 
     private static function signupFormPath(string $companySlug): string

@@ -7,7 +7,7 @@ welcome series and the activation and confirmed-signup facts that drive it.
 
 from __future__ import annotations
 
-from typing import NotRequired, TypedDict
+from typing import Literal, NotRequired, TypedDict
 
 from ._wire import decode, request
 from .admin_notifications import CampaignTestSelection
@@ -85,6 +85,38 @@ class CampaignAudienceListResponse(TypedDict):
 
 class CampaignAudienceListCreateRequest(TypedDict):
     name: str
+
+
+class CampaignContactField(TypedDict):
+    key: str
+    label: str
+    type: Literal["text", "integer", "boolean", "date"]
+
+
+class CampaignContactFieldList(TypedDict):
+    fields: list[CampaignContactField]
+
+
+class CampaignContactValue(TypedDict):
+    key: str
+    text: NotRequired[str]
+    integer: NotRequired[int]
+    boolean: NotRequired[bool]
+    date: NotRequired[str]
+
+
+class CampaignContactProfileUpdate(TypedDict):
+    email: str
+    values: list[CampaignContactValue]
+
+
+class CampaignContactProfile(TypedDict):
+    uuid: str
+    email: str
+
+
+class CampaignContactProfileDetail(CampaignContactProfile):
+    values: list[CampaignContactValue]
 
 
 class PublishCampaignEmailRevisionRequest(TypedDict):
@@ -186,6 +218,47 @@ class CampaignEmailAdminClient:
                 "POST",
                 f"/api/v1/campaign-email/audience-lists/{quote_path(company_slug)}",
                 body=dict(body),
+            ),
+        )
+
+    def list_contact_fields(self, company_slug: str) -> CampaignContactFieldList:
+        """List the named company's campaign contact field definitions."""
+        return decode(
+            CampaignContactFieldList,
+            request(self._admin, "GET", f"/api/v1/campaign-email/contacts/{quote_path(company_slug)}/fields"),
+        )
+
+    def create_contact_field(self, company_slug: str, body: CampaignContactField) -> CampaignContactField:
+        """Create a typed field for the named company's campaign contacts."""
+        return decode(
+            CampaignContactField,
+            request(
+                self._admin,
+                "POST",
+                f"/api/v1/campaign-email/contacts/{quote_path(company_slug)}/fields",
+                body=dict(body),
+            ),
+        )
+
+    def upsert_contact_profile(
+        self, company_slug: str, body: CampaignContactProfileUpdate
+    ) -> CampaignContactProfile:
+        """Update supplied profile fields without changing campaign email consent."""
+        return decode(
+            CampaignContactProfile,
+            request(
+                self._admin, "PUT", f"/api/v1/campaign-email/contacts/{quote_path(company_slug)}", body=dict(body)
+            ),
+        )
+
+    def get_contact_profile(self, company_slug: str, profile_id: str) -> CampaignContactProfileDetail:
+        """Read a company-owned contact profile and its typed values."""
+        return decode(
+            CampaignContactProfileDetail,
+            request(
+                self._admin,
+                "GET",
+                f"/api/v1/campaign-email/contacts/{quote_path(company_slug)}/profiles/{quote_path(profile_id)}",
             ),
         )
 

@@ -274,6 +274,69 @@ pub struct CampaignWelcomeActivation {
     pub contact_id: String,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CampaignContactFieldType {
+    Text,
+    Integer,
+    Boolean,
+    Date,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampaignContactField {
+    pub key: String,
+    pub label: String,
+    #[serde(rename = "type")]
+    pub field_type: CampaignContactFieldType,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampaignContactFieldList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub fields: Vec<CampaignContactField>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampaignContactValue {
+    pub key: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub integer: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub boolean: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampaignContactProfileUpdate {
+    pub email: String,
+    pub values: Vec<CampaignContactValue>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampaignContactProfile {
+    pub uuid: String,
+    pub email: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct CampaignContactProfileDetail {
+    pub uuid: String,
+    pub email: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub values: Vec<CampaignContactValue>,
+}
+
+fn contacts_path(company_slug: &str) -> String {
+    format!(
+        "/api/v1/campaign-email/contacts/{}",
+        percent_encode(company_slug)
+    )
+}
+
 impl CustdClient {
     /// Read a tenant's campaign signup form using its administrator credential.
     pub fn get_campaign_signup_form(&self, company_slug: &str) -> Result<CampaignSignupForm> {
@@ -320,6 +383,54 @@ impl CustdClient {
             percent_encode(company_slug)
         );
         self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List a company's typed contact field definitions.
+    pub fn list_campaign_contact_fields(
+        &self,
+        company_slug: &str,
+    ) -> Result<CampaignContactFieldList> {
+        self.call(
+            Method::Get,
+            &format!("{}/fields", contacts_path(company_slug)),
+            NO_BODY,
+        )
+    }
+
+    /// Create a typed field for the named company's contacts.
+    pub fn create_campaign_contact_field(
+        &self,
+        company_slug: &str,
+        request: &CampaignContactField,
+    ) -> Result<CampaignContactField> {
+        self.call(
+            Method::Post,
+            &format!("{}/fields", contacts_path(company_slug)),
+            Some(request),
+        )
+    }
+
+    /// Save supplied profile fields without changing campaign email consent.
+    pub fn upsert_campaign_contact_profile(
+        &self,
+        company_slug: &str,
+        request: &CampaignContactProfileUpdate,
+    ) -> Result<CampaignContactProfile> {
+        self.call(Method::Put, &contacts_path(company_slug), Some(request))
+    }
+
+    /// Read a company-owned contact profile and its typed values.
+    pub fn get_campaign_contact_profile(
+        &self,
+        company_slug: &str,
+        profile_id: &str,
+    ) -> Result<CampaignContactProfileDetail> {
+        let path = format!(
+            "{}/profiles/{}",
+            contacts_path(company_slug),
+            percent_encode(profile_id)
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Check current campaign email permission.

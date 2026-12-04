@@ -12,6 +12,8 @@ from custd import (
     CampaignAudienceList,
     CampaignAudienceListCreateRequest,
     CampaignAudienceListResponse,
+    CampaignContactField,
+    CampaignContactProfileUpdate,
     CampaignSignupForm,
     CampaignSignupFormRequest,
     CustdClient,
@@ -94,6 +96,38 @@ class CampaignAudienceListTest(unittest.TestCase):
             [
                 ("GET", path, None, "Bearer tenant-admin"),
                 ("POST", path, {"name": "Product News"}, "Bearer tenant-admin"),
+            ],
+            [(method, url, payload, headers["Authorization"]) for method, url, payload, headers in transport.calls],
+        )
+
+
+class CampaignContactTest(unittest.TestCase):
+    def test_contact_operations_preserve_company_scope_and_explicit_values(self) -> None:
+        field: CampaignContactField = {"key": "subscribed", "label": "Subscribed", "type": "boolean"}
+        transport = RecordingTransport({"fields": [field]})
+        client = CustdClient(base_url="https://custd.example", token="tenant-admin", admin_transport=transport)
+        contacts = client.admin.campaign_email
+        company = "agency store/001"
+        profile_id = "0193dcde-33e0-710a-a507-55fc9a4c142b"
+        profile: CampaignContactProfileUpdate = {
+            "email": "sample@example.test",
+            "values": [{"key": "subscribed", "boolean": False}, {"key": "score", "integer": 0}],
+        }
+        self.assertEqual([field], contacts.list_contact_fields(company)["fields"])
+        transport.body = dict(field)
+        self.assertEqual(field, contacts.create_contact_field(company, field))
+        transport.body = {"uuid": profile_id, "email": profile["email"]}
+        self.assertEqual(profile_id, contacts.upsert_contact_profile(company, profile)["uuid"])
+        transport.body = {**transport.body, "values": profile["values"]}
+        self.assertEqual(profile["values"], contacts.get_contact_profile(company, profile_id)["values"])
+
+        path = "https://custd.example/api/v1/campaign-email/contacts/agency%20store%2F001"
+        self.assertEqual(
+            [
+                ("GET", path + "/fields", None, "Bearer tenant-admin"),
+                ("POST", path + "/fields", field, "Bearer tenant-admin"),
+                ("PUT", path, profile, "Bearer tenant-admin"),
+                ("GET", path + "/profiles/" + profile_id, None, "Bearer tenant-admin"),
             ],
             [(method, url, payload, headers["Authorization"]) for method, url, payload, headers in transport.calls],
         )

@@ -3,6 +3,22 @@ package custd
 import "context"
 
 var emailSurfaceRows = []surfaceRow{
+	{id: "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields", path: "/api/v1/campaign-email/contacts/acme/fields", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.ListContactFields(context.Background(), "acme")
+		return err
+	}},
+	{id: "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/fields", path: "/api/v1/campaign-email/contacts/acme/fields", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.CreateContactField(context.Background(), "acme", CampaignContactField{Key: "score", Label: "Score", Type: CampaignContactInteger})
+		return err
+	}},
+	{id: "notification-api PUT /api/v1/campaign-email/contacts/{companySlug}", path: "/api/v1/campaign-email/contacts/acme", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.UpsertContactProfile(context.Background(), "acme", CampaignContactProfileUpdate{Email: "sample@example.test", Values: []CampaignContactValue{}})
+		return err
+	}},
+	{id: "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/profiles/{profileID}", path: "/api/v1/campaign-email/contacts/acme/profiles/0193dcde-33e0-710a-a507-55fc9a4c142b", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.GetContactProfile(context.Background(), "acme", "0193dcde-33e0-710a-a507-55fc9a4c142b")
+		return err
+	}},
 	{id: "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}", path: "/api/v1/campaign-email/signup-forms/acme", call: func(e *surfaceEnv) error {
 		_, err := e.client.Admin.CampaignEmail.SetSignupForm(context.Background(), "acme", CampaignSignupFormRequest{Enabled: false})
 		return err

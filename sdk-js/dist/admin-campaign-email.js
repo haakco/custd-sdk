@@ -19,6 +19,18 @@ export class CampaignEmailAdminClient {
     createAudienceList(companySlug, body) {
         return this.apiRequest("POST", audienceListsPath(companySlug), body);
     }
+    listContactFields(companySlug) {
+        return this.apiRequest("GET", `${contactsPath(companySlug)}/fields`);
+    }
+    createContactField(companySlug, body) {
+        return this.apiRequest("POST", `${contactsPath(companySlug)}/fields`, body);
+    }
+    upsertContactProfile(companySlug, body) {
+        return this.apiRequest("PUT", contactsPath(companySlug), body);
+    }
+    getContactProfile(companySlug, profileId) {
+        return this.apiRequest("GET", `${contactsPath(companySlug)}/profiles/${encodeURIComponent(profileId)}`);
+    }
     createRevision(body, companySlug) {
         return this.request("POST", scoped("/campaign-email-revisions", companySlug), body);
     }
@@ -83,4 +95,7 @@ function audienceListsPath(companySlug) {
 }
 function scoped(path, companySlug) {
     return companySlug ? `${path}?companySlug=${encodeURIComponent(companySlug)}` : path;
+}
+function contactsPath(companySlug) {
+    return `/campaign-email/contacts/${encodeURIComponent(companySlug)}`;
 }

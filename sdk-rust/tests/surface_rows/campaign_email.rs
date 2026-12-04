@@ -14,6 +14,51 @@ use crate::{Row, row};
 pub fn rows() -> Vec<Row> {
     vec![
         row(
+            "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields",
+            "/api/v1/campaign-email/contacts/acme/fields",
+            |c| drop(c.custd.list_campaign_contact_fields("acme")),
+            round_trip::<custd_sdk::CampaignContactFieldList>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/fields",
+            "/api/v1/campaign-email/contacts/acme/fields",
+            |c| {
+                drop(c.custd.create_campaign_contact_field(
+                    "acme",
+                    &body::<custd_sdk::CampaignContactField>(
+                        r#"{"key":"score","label":"Score","type":"integer"}"#,
+                    ),
+                ))
+            },
+            round_trip::<custd_sdk::CampaignContactField>,
+        ),
+        row(
+            "notification-api PUT /api/v1/campaign-email/contacts/{companySlug}",
+            "/api/v1/campaign-email/contacts/acme",
+            |c| {
+                drop(c.custd.upsert_campaign_contact_profile(
+                    "acme",
+                    &body::<custd_sdk::CampaignContactProfileUpdate>(
+                        r#"{"email":"sample@example.test","values":[]}"#,
+                    ),
+                ))
+            },
+            round_trip::<custd_sdk::CampaignContactProfile>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/profiles/{profileID}",
+            "/api/v1/campaign-email/contacts/acme/profiles/0193dcde-33e0-710a-a507-55fc9a4c142b",
+            |c| {
+                drop(
+                    c.custd.get_campaign_contact_profile(
+                        "acme",
+                        "0193dcde-33e0-710a-a507-55fc9a4c142b",
+                    ),
+                )
+            },
+            round_trip::<custd_sdk::CampaignContactProfileDetail>,
+        ),
+        row(
             "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}",
             "/api/v1/campaign-email/signup-forms/acme",
             |c| {
