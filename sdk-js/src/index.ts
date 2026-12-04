@@ -109,6 +109,7 @@ export {
 
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import {
+  type CampaignContactCSVRequester,
   type CampaignDraftPreviewResult,
   CampaignEmailAdminClient,
   type CampaignEmailRenderResult,
@@ -122,6 +123,12 @@ export type {
   CampaignAudienceList,
   CampaignAudienceListCreateRequest,
   CampaignAudienceListResponse,
+  CampaignAudienceSegment,
+  CampaignAudienceSegmentDraft,
+  CampaignAudienceSegmentList,
+  CampaignContactCSVExport,
+  CampaignContactCSVImport,
+  CampaignContactCSVRefusal,
   CampaignContactField,
   CampaignContactFieldList,
   CampaignContactProfile,
@@ -130,6 +137,7 @@ export type {
   CampaignContactValue,
   CampaignEmailSignupForm,
 } from "./admin-campaign-email.js";
+export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
 
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
@@ -3070,11 +3078,14 @@ export type ReportingTemporalTrust = {
   warnings?: string[];
 };
 
+export type ReportingEmailDeliveryRoute = "shared_pool" | "dedicated" | "mailbox";
+
 /** The delivery outcome of one email recipient, by opaque recipient id. */
 export type ReportingEmailDeliveryRecipient = {
   recipientId: string;
   outcome: "deferred" | "remote_accepted" | "terminal_failure";
   occurredAt: string;
+  deliveryRoute?: ReportingEmailDeliveryRoute;
 };
 
 export type ReportingEmailDelivery = {
@@ -3252,6 +3263,7 @@ export class CustdClient {
       (method, path, body, options) => this.apiRequest(method, path, body, options),
       (path, options) => this.offboardingDownload(path, options),
       (path, options) => this.auditExportDownload(path, options),
+      (method, path, body) => this.campaignContactCSVResponse(method, path, body),
     );
     this.provisioning = new ProvisioningNamespace((method, path, body, options) =>
       this.apiRequest(method, path, body, options),
@@ -3706,25 +3718,7 @@ export class CustdClient {
     options?: RequestOptions,
     headers?: Record<string, string>,
   ): Promise<T> {
-    const token = await this.getToken(options);
-    let response: Response;
-    try {
-      response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
-        method,
-        headers: {
-          ...requestContentType(body),
-          Authorization: `Bearer ${token}`,
-          ...this.defaultHeaders,
-          ...headers,
-          ...(options?.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
-          ...(options?.owningUserUuid ? { "X-Custd-Owning-User-UUID": options.owningUserUuid } : {}),
-        },
-        body: requestBody(body),
-        signal: options?.signal,
-      });
-    } catch (error) {
-      throw transportRequestError(error);
-    }
+    const response = await this.apiResponse(method, path, body, options, headers);
     const requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
     if (options?.metadata) options.metadata.requestId = requestId;
 
@@ -3775,6 +3769,44 @@ export class CustdClient {
       return undefined as T;
     }
     return emptyApiNullLists(method, `/api/v1${path}`, (await response.json()) as T);
+  }
+
+  private async apiResponse(
+    method: string,
+    path: string,
+    body?: unknown,
+    options?: RequestOptions,
+    headers?: Record<string, string>,
+  ): Promise<Response> {
+    const token = await this.getToken(options);
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
+        method,
+        headers: {
+          ...requestContentType(body),
+          Authorization: `Bearer ${token}`,
+          ...this.defaultHeaders,
+          ...headers,
+          ...(options?.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
+          ...(options?.owningUserUuid ? { "X-Custd-Owning-User-UUID": options.owningUserUuid } : {}),
+        },
+        body: requestBody(body),
+        signal: options?.signal,
+      });
+    } catch (error) {
+      throw transportRequestError(error);
+    }
+    return response;
+  }
+
+  private async campaignContactCSVResponse(method: "GET" | "POST", path: string, body?: Uint8Array): Promise<Response> {
+    const headers: Record<string, string> = method === "POST" ? { "Content-Type": "text/csv" } : { Accept: "text/csv" };
+    const response = await this.apiResponse(method, path, body, undefined, headers);
+    if (!response.ok && !(method === "POST" && response.status === 422)) {
+      throw await responseRequestError(response, "request_failed");
+    }
+    return response;
   }
 
   // publicRead issues a GET that carries none of the client's own credentials.
@@ -4404,6 +4436,7 @@ class AdminNamespace {
     nonAdminRequest: NonAdminRequester,
     offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>,
     auditExportDownload: AdminAuditDownloader,
+    campaignContactCSVRequest?: CampaignContactCSVRequester,
   ) {
     this.dataLabels = new DataLabelAdminClient(request);
     this.dataScopes = new DataScopeAdminClient(request);
@@ -4445,7 +4478,7 @@ class AdminNamespace {
     this.webhooks = new NotificationWebhookAdminClient(request);
     this.notificationDestinations = new NotificationDestinationAdminClient(nonAdminRequest);
     this.emailRelay = new EmailRelayAdminClient(request);
-    this.campaignEmail = new CampaignEmailAdminClient(request, nonAdminRequest);
+    this.campaignEmail = new CampaignEmailAdminClient(request, nonAdminRequest, campaignContactCSVRequest);
     this.eventTypes = new EventTypeAdminClient(request);
     this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest);
     this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);

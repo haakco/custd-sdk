@@ -538,6 +538,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/campaign-email/audience-lists/{companySlug}": ["lists"],
   "GET /api/v1/campaign-email/contacts/{companySlug}/fields": ["fields"],
   "GET /api/v1/campaign-email/contacts/{companySlug}/profiles/{profileID}": ["values"],
+  "GET /api/v1/campaign-email/contacts/{companySlug}/segments": ["segments", "segments[].predicates"],
   "GET /api/v1/data-spaces": ["dataSpaces"],
   "GET /api/v1/data-spaces/{slug}/producer-reservations": ["reservations"],
   "GET /api/v1/data-spaces/{slug}/signing-status": ["producers", "producers[].keyFingerprints"],
@@ -1332,6 +1333,8 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/github/callback": [
     "repositories",
   ],
+  "POST /api/v1/campaign-email/contacts/{companySlug}/import": ["refusals"],
+  "POST /api/v1/campaign-email/contacts/{companySlug}/segments": ["predicates"],
   "POST /api/v1/data-spaces/{slug}/sites/{siteUuid}/adopt": ["credentialClientIds"],
   "POST /api/v1/error-issues/{issueUuid}/state": ["environments"],
   "POST /api/v1/measurement/projects/{projectUuid}/decisions/{decisionUuid}/simulation-runs": ["variables", "warnings"],

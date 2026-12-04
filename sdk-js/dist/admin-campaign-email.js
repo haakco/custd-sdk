@@ -2,10 +2,18 @@
  * Campaign email: published revisions and their rendering, scheduled runs, recipient permission, and
  * the welcome journey (welcome then reminder) driven by confirmed signups and activations.
  */
+export class CampaignContactCSVImportError extends Error {
+    constructor(result) {
+        super("custd: campaign contact CSV import refused");
+        this.result = result;
+        this.name = "CampaignContactCSVImportError";
+    }
+}
 export class CampaignEmailAdminClient {
-    constructor(request, apiRequest) {
+    constructor(request, apiRequest, csvRequest) {
         this.request = request;
         this.apiRequest = apiRequest;
+        this.csvRequest = csvRequest;
     }
     getSignupForm(companySlug) {
         return this.apiRequest("GET", signupFormPath(companySlug));
@@ -19,6 +27,12 @@ export class CampaignEmailAdminClient {
     createAudienceList(companySlug, body) {
         return this.apiRequest("POST", audienceListsPath(companySlug), body);
     }
+    listAudienceSegments(companySlug) {
+        return this.apiRequest("GET", `${contactsPath(companySlug)}/segments`);
+    }
+    createAudienceSegment(companySlug, body) {
+        return this.apiRequest("POST", `${contactsPath(companySlug)}/segments`, body);
+    }
     listContactFields(companySlug) {
         return this.apiRequest("GET", `${contactsPath(companySlug)}/fields`);
     }
@@ -30,6 +44,27 @@ export class CampaignEmailAdminClient {
     }
     getContactProfile(companySlug, profileId) {
         return this.apiRequest("GET", `${contactsPath(companySlug)}/profiles/${encodeURIComponent(profileId)}`);
+    }
+    async importContactsCSV(companySlug, content) {
+        const response = await this.requestCSV("POST", `${contactsPath(companySlug)}/import`, content);
+        const payload = (await response.json());
+        const result = { ...payload, refusals: payload.refusals ?? [] };
+        if (response.status === 422)
+            throw new CampaignContactCSVImportError(result);
+        return result;
+    }
+    async exportContactsCSV(companySlug, after = "") {
+        const suffix = after === "" ? "" : `?after=${encodeURIComponent(after)}`;
+        const response = await this.requestCSV("GET", `${contactsPath(companySlug)}/export${suffix}`);
+        return {
+            content: new Uint8Array(await response.arrayBuffer()),
+            nextAfter: response.headers.get("x-custd-next-cursor") ?? "",
+        };
+    }
+    requestCSV(method, path, body) {
+        if (!this.csvRequest)
+            throw new Error("custd: campaign contact CSV requires the CustdClient transport");
+        return this.csvRequest(method, path, body);
     }
     createRevision(body, companySlug) {
         return this.request("POST", scoped("/campaign-email-revisions", companySlug), body);

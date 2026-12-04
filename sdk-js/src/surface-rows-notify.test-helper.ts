@@ -123,6 +123,31 @@ export const notifyRows: RowArea = {
         c.custd.admin.notificationDestinations.put("site_incident", { channel: "slack", enabled: true }, "acme"),
     },
     {
+      id: "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/export",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.exportContactsCSV("acme", "cursor"),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/segments",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.listAudienceSegments("acme"),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/import",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.importContactsCSV("acme", new TextEncoder().encode("email\n")),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/segments",
+      params: { companySlug: "acme" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.createAudienceSegment("acme", {
+          name: "Subscribers",
+          audienceListId: "0193dcde-33e0-710a-a507-55fc9a4c142b",
+          predicates: [],
+        }),
+    },
+    {
       id: "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields",
       params: { companySlug: "acme" },
       call: (c) => c.custd.admin.campaignEmail.listContactFields("acme"),

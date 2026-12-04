@@ -51,6 +51,41 @@ type CampaignContactProfileDetail struct {
 	Values []CampaignContactValue `json:"values"`
 }
 
+type CampaignAudienceSegmentDraft struct {
+	Name           string                 `json:"name"`
+	AudienceListID string                 `json:"audienceListId"`
+	Predicates     []CampaignContactValue `json:"predicates"`
+}
+
+type CampaignAudienceSegment struct {
+	UUID string `json:"uuid"`
+	CampaignAudienceSegmentDraft
+}
+
+type CampaignAudienceSegmentList struct {
+	Segments []CampaignAudienceSegment `json:"segments"`
+}
+
+// ListAudienceSegments lists saved audience segments for the named company.
+func (c *CampaignEmailAdminClient) ListAudienceSegments(
+	ctx context.Context, companySlug string,
+) (*CampaignAudienceSegmentList, error) {
+	var out CampaignAudienceSegmentList
+	path := campaignContactsPath + url.PathEscape(companySlug) + "/segments"
+	err := c.admin.requestNonAdmin(ctx, http.MethodGet, path, nil, &out)
+	return &out, err
+}
+
+// CreateAudienceSegment saves typed contact predicates for the named company.
+func (c *CampaignEmailAdminClient) CreateAudienceSegment(
+	ctx context.Context, companySlug string, segment CampaignAudienceSegmentDraft,
+) (*CampaignAudienceSegment, error) {
+	var out CampaignAudienceSegment
+	path := campaignContactsPath + url.PathEscape(companySlug) + "/segments"
+	err := c.admin.requestNonAdmin(ctx, http.MethodPost, path, segment, &out)
+	return &out, err
+}
+
 // ListContactFields lists the named company's campaign contact field definitions.
 func (c *CampaignEmailAdminClient) ListContactFields(ctx context.Context, companySlug string) (*CampaignContactFieldList, error) {
 	var out CampaignContactFieldList

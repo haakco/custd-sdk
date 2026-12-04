@@ -100,3 +100,48 @@ describe("campaign email audience lists", () => {
     );
   });
 });
+
+describe("campaign contact CSV", () => {
+  it("keeps row refusals, sends raw CSV and returns the next export cursor", async () => {
+    const content = "email\nmember@example.test\n";
+    const refused = { imported: 0, refusals: [{ row: 2, field: "email", reason: "invalid_email" }] };
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify(refused), { status: 422 }))
+      .mockResolvedValueOnce(new Response(content, { headers: { "X-Custd-Next-Cursor": "next" } }));
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "campaign-token",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+    const contacts = client.admin.campaignEmail;
+    const company = "agency store/001";
+    const bytes = new TextEncoder().encode(content);
+    const path = "http://localhost:8080/api/v1/campaign-email/contacts/agency%20store%2F001";
+
+    await expect(contacts.importContactsCSV(company, bytes)).rejects.toMatchObject({
+      name: "CampaignContactCSVImportError",
+      result: refused,
+    });
+    expect(fetchImpl).toHaveBeenNthCalledWith(
+      1,
+      `${path}/import`,
+      expect.objectContaining({
+        method: "POST",
+        headers: expect.objectContaining({ "Content-Type": "text/csv", Authorization: "Bearer campaign-token" }),
+        body: bytes,
+      }),
+    );
+    await expect(contacts.exportContactsCSV(company, "first/second")).resolves.toEqual({
+      content: bytes,
+      nextAfter: "next",
+    });
+    expect(fetchImpl).toHaveBeenNthCalledWith(
+      2,
+      `${path}/export?after=first%2Fsecond`,
+      expect.objectContaining({
+        method: "GET",
+      }),
+    );
+  });
+});

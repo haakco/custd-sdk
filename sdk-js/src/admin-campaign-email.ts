@@ -42,9 +42,35 @@ export type CampaignContactValue = { key: string } & (
   | { date: string }
 );
 
+export type CampaignAudienceSegmentDraft = {
+  name: string;
+  audienceListId: string;
+  predicates: CampaignContactValue[];
+};
+export type CampaignAudienceSegment = CampaignAudienceSegmentDraft & { uuid: string };
+export type CampaignAudienceSegmentList = { segments: CampaignAudienceSegment[] };
+
 export type CampaignContactProfileUpdate = { email: string; values: CampaignContactValue[] };
 export type CampaignContactProfile = { uuid: string; email: string };
 export type CampaignContactProfileDetail = CampaignContactProfile & { values: CampaignContactValue[] };
+
+export type CampaignContactCSVRefusal = { row: number; field?: string; reason: string };
+export type CampaignContactCSVImport = { imported: number; refusals: CampaignContactCSVRefusal[] };
+export type CampaignContactCSVExport = { content: Uint8Array; nextAfter: string };
+
+export class CampaignContactCSVImportError extends Error {
+  readonly name = "CampaignContactCSVImportError";
+
+  constructor(readonly result: CampaignContactCSVImport) {
+    super("custd: campaign contact CSV import refused");
+  }
+}
+
+export type CampaignContactCSVRequester = (
+  method: "GET" | "POST",
+  path: string,
+  body?: Uint8Array,
+) => Promise<Response>;
 
 export type PublishOwnedCampaignEmailRevisionRequest = {
   artifactJson: string;
@@ -179,6 +205,7 @@ export class CampaignEmailAdminClient {
   constructor(
     private readonly request: AdminRequester,
     private readonly apiRequest: APIRequester,
+    private readonly csvRequest?: CampaignContactCSVRequester,
   ) {}
 
   getSignupForm(companySlug: string): Promise<CampaignEmailSignupForm> {
@@ -197,6 +224,14 @@ export class CampaignEmailAdminClient {
     return this.apiRequest("POST", audienceListsPath(companySlug), body);
   }
 
+  listAudienceSegments(companySlug: string): Promise<CampaignAudienceSegmentList> {
+    return this.apiRequest("GET", `${contactsPath(companySlug)}/segments`);
+  }
+
+  createAudienceSegment(companySlug: string, body: CampaignAudienceSegmentDraft): Promise<CampaignAudienceSegment> {
+    return this.apiRequest("POST", `${contactsPath(companySlug)}/segments`, body);
+  }
+
   listContactFields(companySlug: string): Promise<CampaignContactFieldList> {
     return this.apiRequest("GET", `${contactsPath(companySlug)}/fields`);
   }
@@ -211,6 +246,28 @@ export class CampaignEmailAdminClient {
 
   getContactProfile(companySlug: string, profileId: string): Promise<CampaignContactProfileDetail> {
     return this.apiRequest("GET", `${contactsPath(companySlug)}/profiles/${encodeURIComponent(profileId)}`);
+  }
+
+  async importContactsCSV(companySlug: string, content: Uint8Array): Promise<CampaignContactCSVImport> {
+    const response = await this.requestCSV("POST", `${contactsPath(companySlug)}/import`, content);
+    const payload = (await response.json()) as CampaignContactCSVImport;
+    const result = { ...payload, refusals: payload.refusals ?? [] };
+    if (response.status === 422) throw new CampaignContactCSVImportError(result);
+    return result;
+  }
+
+  async exportContactsCSV(companySlug: string, after = ""): Promise<CampaignContactCSVExport> {
+    const suffix = after === "" ? "" : `?after=${encodeURIComponent(after)}`;
+    const response = await this.requestCSV("GET", `${contactsPath(companySlug)}/export${suffix}`);
+    return {
+      content: new Uint8Array(await response.arrayBuffer()),
+      nextAfter: response.headers.get("x-custd-next-cursor") ?? "",
+    };
+  }
+
+  private requestCSV(method: "GET" | "POST", path: string, body?: Uint8Array): Promise<Response> {
+    if (!this.csvRequest) throw new Error("custd: campaign contact CSV requires the CustdClient transport");
+    return this.csvRequest(method, path, body);
   }
 
   createRevision(body: CampaignEmailRevisionPublishRequest, companySlug?: string): Promise<CampaignEmailRevision> {

@@ -20,6 +20,7 @@ export { ADMIN_USER_GLOBAL_STATES, ADMIN_USER_MEMBERSHIP_STATES, ADMIN_USER_ROLE
 export { WORKFLOW_TIMING_FACT_KINDS, WORKFLOW_TIMING_STATES, WorkflowTimingAdminClient, } from "./admin-workflow-timings.js";
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import { CampaignEmailAdminClient, } from "./admin-campaign-email.js";
+export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -261,7 +262,7 @@ export class CustdClient {
         this.flushOnOnline = config.queue?.flushOnOnline ?? true;
         this.compressionEnabled = config.compression?.enabled ?? true;
         this.compressionThresholdBytes = config.compression?.thresholdBytes ?? 1024;
-        this.admin = new AdminNamespace((method, path, body, options) => this.adminRequest(method, path, body, options), (method, path, body, options) => this.apiRequest(method, path, body, options), (path, options) => this.offboardingDownload(path, options), (path, options) => this.auditExportDownload(path, options));
+        this.admin = new AdminNamespace((method, path, body, options) => this.adminRequest(method, path, body, options), (method, path, body, options) => this.apiRequest(method, path, body, options), (path, options) => this.offboardingDownload(path, options), (path, options) => this.auditExportDownload(path, options), (method, path, body) => this.campaignContactCSVResponse(method, path, body));
         this.provisioning = new ProvisioningNamespace((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.reporting = new ReportingNamespace((method, path, body, options) => this.apiRequest(method, path, body, options), (path, options) => this.apiDownload(path, options));
         this.storefronts = new StorefrontClient((method, path, body, options) => this.apiRequest(method, path, body, options));
@@ -647,26 +648,7 @@ export class CustdClient {
         return responseDownloadStream(await this.adminDownload(path, "audit export", options), "audit export");
     }
     async apiRequest(method, path, body, options, headers) {
-        const token = await this.getToken(options);
-        let response;
-        try {
-            response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
-                method,
-                headers: {
-                    ...requestContentType(body),
-                    Authorization: `Bearer ${token}`,
-                    ...this.defaultHeaders,
-                    ...headers,
-                    ...(options?.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
-                    ...(options?.owningUserUuid ? { "X-Custd-Owning-User-UUID": options.owningUserUuid } : {}),
-                },
-                body: requestBody(body),
-                signal: options?.signal,
-            });
-        }
-        catch (error) {
-            throw transportRequestError(error);
-        }
+        const response = await this.apiResponse(method, path, body, options, headers);
         const requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
         if (options?.metadata)
             options.metadata.requestId = requestId;
@@ -708,6 +690,37 @@ export class CustdClient {
             return undefined;
         }
         return emptyApiNullLists(method, `/api/v1${path}`, (await response.json()));
+    }
+    async apiResponse(method, path, body, options, headers) {
+        const token = await this.getToken(options);
+        let response;
+        try {
+            response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
+                method,
+                headers: {
+                    ...requestContentType(body),
+                    Authorization: `Bearer ${token}`,
+                    ...this.defaultHeaders,
+                    ...headers,
+                    ...(options?.idempotencyKey ? { "Idempotency-Key": options.idempotencyKey } : {}),
+                    ...(options?.owningUserUuid ? { "X-Custd-Owning-User-UUID": options.owningUserUuid } : {}),
+                },
+                body: requestBody(body),
+                signal: options?.signal,
+            });
+        }
+        catch (error) {
+            throw transportRequestError(error);
+        }
+        return response;
+    }
+    async campaignContactCSVResponse(method, path, body) {
+        const headers = method === "POST" ? { "Content-Type": "text/csv" } : { Accept: "text/csv" };
+        const response = await this.apiResponse(method, path, body, undefined, headers);
+        if (!response.ok && !(method === "POST" && response.status === 422)) {
+            throw await responseRequestError(response, "request_failed");
+        }
+        return response;
     }
     // publicRead issues a GET that carries none of the client's own credentials.
     async publicRead(path, headers, options) {
@@ -1131,7 +1144,7 @@ class SchemaNamespace {
     }
 }
 class AdminNamespace {
-    constructor(request, nonAdminRequest, offboardingDownload, auditExportDownload) {
+    constructor(request, nonAdminRequest, offboardingDownload, auditExportDownload, campaignContactCSVRequest) {
         this.dataLabels = new DataLabelAdminClient(request);
         this.dataScopes = new DataScopeAdminClient(request);
         this.tenants = new AdminTenantNamespace(request);
@@ -1172,7 +1185,7 @@ class AdminNamespace {
         this.webhooks = new NotificationWebhookAdminClient(request);
         this.notificationDestinations = new NotificationDestinationAdminClient(nonAdminRequest);
         this.emailRelay = new EmailRelayAdminClient(request);
-        this.campaignEmail = new CampaignEmailAdminClient(request, nonAdminRequest);
+        this.campaignEmail = new CampaignEmailAdminClient(request, nonAdminRequest, campaignContactCSVRequest);
         this.eventTypes = new EventTypeAdminClient(request);
         this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest);
         this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);

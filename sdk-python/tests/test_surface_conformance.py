@@ -2853,6 +2853,24 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/admin/campaign-email-revisions": RouteCase(
         "/api/v1/admin/campaign-email-revisions", lambda c: c.admin.campaign_email.create_revision({})
     ),
+    "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/export": RouteCase(
+        "/api/v1/campaign-email/contacts/acme/export",
+        lambda c: c.admin.campaign_email.export_contacts_csv("acme", "next"),
+    ),
+    "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/segments": RouteCase(
+        "/api/v1/campaign-email/contacts/acme/segments",
+        lambda c: c.admin.campaign_email.list_audience_segments("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/import": RouteCase(
+        "/api/v1/campaign-email/contacts/acme/import",
+        lambda c: c.admin.campaign_email.import_contacts_csv("acme", b"email\n"),
+    ),
+    "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/segments": RouteCase(
+        "/api/v1/campaign-email/contacts/acme/segments",
+        lambda c: c.admin.campaign_email.create_audience_segment(
+            "acme", {"name": "Subscribers", "audienceListId": U, "predicates": []}
+        ),
+    ),
     "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields": RouteCase(
         "/api/v1/campaign-email/contacts/acme/fields",
         lambda c: c.admin.campaign_email.list_contact_fields("acme"),

@@ -9,10 +9,45 @@ use custd_sdk::{
 };
 
 use super::{body, round_trip};
-use crate::{Row, row};
+use crate::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
     vec![
+        bodiless(
+            "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/export",
+            "/api/v1/campaign-email/contacts/acme/export?after=next",
+            |c| drop(c.custd.export_campaign_contacts_csv("acme", Some("next"))),
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/segments",
+            "/api/v1/campaign-email/contacts/acme/segments",
+            |c| drop(c.custd.list_campaign_audience_segments("acme")),
+            round_trip::<custd_sdk::CampaignAudienceSegmentList>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/import",
+            "/api/v1/campaign-email/contacts/acme/import",
+            |c| {
+                drop(
+                    c.custd
+                        .import_campaign_contacts_csv("acme", b"email\n".to_vec()),
+                )
+            },
+            round_trip::<custd_sdk::CampaignContactCsvImport>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/segments",
+            "/api/v1/campaign-email/contacts/acme/segments",
+            |c| {
+                drop(c.custd.create_campaign_audience_segment(
+                    "acme",
+                    &body::<custd_sdk::CampaignAudienceSegmentDraft>(
+                        r#"{"name":"Subscribers","audienceListId":"list","predicates":[]}"#,
+                    ),
+                ))
+            },
+            round_trip::<custd_sdk::CampaignAudienceSegment>,
+        ),
         row(
             "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields",
             "/api/v1/campaign-email/contacts/acme/fields",

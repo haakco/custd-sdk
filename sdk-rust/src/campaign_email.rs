@@ -365,6 +365,7 @@ pub struct CampaignContactCsvRefusal {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CampaignContactCsvImport {
     pub imported: u32,
+    #[serde(deserialize_with = "null_as_empty")]
     pub refusals: Vec<CampaignContactCsvRefusal>,
 }
 
