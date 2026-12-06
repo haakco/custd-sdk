@@ -1,11 +1,13 @@
 {
   "maximal": {
+    "companySlug": "example",
     "companyUuid": "example",
     "html": "example",
     "subject": "example",
     "text": "example"
   },
   "minimal": {
+    "companySlug": "example",
     "companyUuid": "example",
     "html": "example",
     "subject": "example",
