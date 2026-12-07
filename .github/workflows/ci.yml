@@ -126,13 +126,11 @@ jobs:
         php-version: ["8.3.37", "8.4.28", "8.5.13"]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Select runner-image PHP and Composer for ${{ matrix.php-version }}
+      - name: Select runner-image PHP for ${{ matrix.php-version }}
         env:
           PHP_VERSION: ${{ matrix.php-version }}
         run: |
           sudo update-alternatives --set php "/usr/bin/php${PHP_VERSION%.*}"
-          # The image's Composer 2.8.9 rejects the current GITHUB_TOKEN format.
-          sudo composer self-update --no-interaction 2.11.3
       - name: Use this cluster's package cache
         run: bash scripts/use-composer-cache.sh
       - name: Resolve Composer cache directory
@@ -179,11 +177,9 @@ jobs:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Select runner-image PHP and Composer for 8.4.28
+      - name: Select runner-image PHP for 8.4.28
         run: |
           sudo update-alternatives --set php /usr/bin/php8.4
-          # The image's Composer 2.8.9 rejects the current GITHUB_TOKEN format.
-          sudo composer self-update --no-interaction 2.11.3
       - name: Use this cluster's package cache
         run: bash scripts/use-composer-cache.sh
       - name: Resolve Composer cache directory
@@ -218,11 +214,9 @@ jobs:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Select runner-image PHP and Composer for 8.4.28
+      - name: Select runner-image PHP for 8.4.28
         run: |
           sudo update-alternatives --set php /usr/bin/php8.4
-          # The image's Composer 2.8.9 rejects the current GITHUB_TOKEN format.
-          sudo composer self-update --no-interaction 2.11.3
       - name: Use this cluster's package cache
         run: bash scripts/use-composer-cache.sh
       - name: Resolve Composer cache directory
@@ -255,11 +249,9 @@ jobs:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Select runner-image PHP and Composer for 8.4.28
+      - name: Select runner-image PHP for 8.4.28
         run: |
           sudo update-alternatives --set php /usr/bin/php8.4
-          # The image's Composer 2.8.9 rejects the current GITHUB_TOKEN format.
-          sudo composer self-update --no-interaction 2.11.3
       - name: Use this cluster's package cache
         run: bash scripts/use-composer-cache.sh
       - name: Resolve Composer cache directory
