@@ -2773,9 +2773,6 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/admin/campaign-email-runs/{runId}": RouteCase(
         "/api/v1/admin/campaign-email-runs/a1", lambda c: c.admin.campaign_email.get_run("a1")
     ),
-    "admin-api GET /api/v1/admin/campaign-email-welcome/contacts/{contactId}": RouteCase(
-        "/api/v1/admin/campaign-email-welcome/contacts/a1", lambda c: c.admin.campaign_email.get_welcome_contact("a1")
-    ),
     "admin-api GET /api/v1/admin/email-relay/{tenantSlug}": RouteCase(
         "/api/v1/admin/email-relay/a1", lambda c: c.admin.email_relay.get("a1")
     ),
@@ -2964,14 +2961,6 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/admin/campaign-email-runs/{runId}/cancel": RouteCase(
         "/api/v1/admin/campaign-email-runs/a1/cancel", lambda c: c.admin.campaign_email.cancel_run("a1")
     ),
-    "admin-api POST /api/v1/admin/campaign-email-welcome/activation": RouteCase(
-        "/api/v1/admin/campaign-email-welcome/activation",
-        lambda c: c.admin.campaign_email.record_welcome_activation({}),
-    ),
-    "admin-api POST /api/v1/admin/campaign-email-welcome/confirmed-signup": RouteCase(
-        "/api/v1/admin/campaign-email-welcome/confirmed-signup",
-        lambda c: c.admin.campaign_email.record_welcome_confirmed_signup({}),
-    ),
     "admin-api POST /api/v1/admin/email-relay/{tenantSlug}/test-send": RouteCase(
         "/api/v1/admin/email-relay/a1/test-send", lambda c: c.admin.email_relay.test_send("a1", {})
     ),
@@ -3019,12 +3008,6 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api POST /api/v1/managed-audit/provision": RouteCase(
         "/api/v1/managed-audit/provision", lambda c: c.admin.managed_audit.provision_producer()
-    ),
-    "admin-api PUT /api/v1/admin/campaign-email-welcome/definition": RouteCase(
-        "/api/v1/admin/campaign-email-welcome/definition", lambda c: c.admin.campaign_email.put_welcome_definition({})
-    ),
-    "admin-api PUT /api/v1/admin/campaign-email-welcome/pause": RouteCase(
-        "/api/v1/admin/campaign-email-welcome/pause", lambda c: c.admin.campaign_email.set_welcome_paused({})
     ),
     "admin-api PUT /api/v1/admin/email-relay/{tenantSlug}": RouteCase(
         "/api/v1/admin/email-relay/a1", lambda c: c.admin.email_relay.put("a1", {})

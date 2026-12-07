@@ -139,46 +139,6 @@ var emailSurfaceRows = []surfaceRow{
 		},
 	},
 	{
-		id:   "admin-api PUT /api/v1/admin/campaign-email-welcome/definition",
-		path: "/api/v1/admin/campaign-email-welcome/definition",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.CampaignEmail.PutWelcomeDefinition(context.Background(), "", CampaignWelcomeDefinition{})
-			return err
-		},
-	},
-	{
-		id:   "admin-api PUT /api/v1/admin/campaign-email-welcome/pause",
-		path: "/api/v1/admin/campaign-email-welcome/pause",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.CampaignEmail.SetWelcomePaused(context.Background(), "", CampaignWelcomePause{})
-			return err
-		},
-	},
-	{
-		id:   "admin-api POST /api/v1/admin/campaign-email-welcome/activation",
-		path: "/api/v1/admin/campaign-email-welcome/activation",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.CampaignEmail.RecordWelcomeActivation(context.Background(), "", CampaignWelcomeActivation{})
-			return err
-		},
-	},
-	{
-		id:   "admin-api POST /api/v1/admin/campaign-email-welcome/confirmed-signup",
-		path: "/api/v1/admin/campaign-email-welcome/confirmed-signup",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.CampaignEmail.RecordWelcomeConfirmedSignup(context.Background(), "", CampaignWelcomeSignup{})
-			return err
-		},
-	},
-	{
-		id:   "admin-api GET /api/v1/admin/campaign-email-welcome/contacts/{contactId}",
-		path: "/api/v1/admin/campaign-email-welcome/contacts/a1",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.CampaignEmail.GetWelcomeContact(context.Background(), "", "a1")
-			return err
-		},
-	},
-	{
 		id:   "admin-api GET /api/v1/admin/email-relay/{tenantSlug}",
 		path: "/api/v1/admin/email-relay/a1",
 		call: func(e *surfaceEnv) error {

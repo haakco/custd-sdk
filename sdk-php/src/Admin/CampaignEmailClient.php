@@ -15,19 +15,19 @@ use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceSegmentList;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVExport;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVImport;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVImportException;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignContactEvent;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignContactEventReceipt;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactField;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactFieldList;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactProfile;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactProfileDetail;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactProfileUpdate;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignJourney;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignJourneyDraft;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignJourneyList;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignJourneyRunRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunScheduleRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunStatus;
-use HaakCo\Custd\Admin\CampaignEmail\CampaignWelcomeActivation;
-use HaakCo\Custd\Admin\CampaignEmail\CampaignWelcomeDefinition;
-use HaakCo\Custd\Admin\CampaignEmail\CampaignWelcomeEnrollment;
-use HaakCo\Custd\Admin\CampaignEmail\CampaignWelcomePause;
-use HaakCo\Custd\Admin\CampaignEmail\CampaignWelcomeSignup;
-use HaakCo\Custd\Admin\CampaignEmail\CampaignWelcomeState;
 use HaakCo\Custd\Admin\CampaignEmail\Confirmation;
 use HaakCo\Custd\Admin\CampaignEmail\Permission;
 use HaakCo\Custd\Admin\CampaignEmail\PublishCampaignEmailRevisionRequest;
@@ -37,7 +37,7 @@ use HaakCo\Custd\MetadataRecorder;
 
 /**
  * CampaignEmailClient publishes campaign email revisions, schedules and cancels runs, keeps recipient
- * permissions and runs the welcome sequence.
+ * permissions and builds email journeys.
  */
 final class CampaignEmailClient
 {
@@ -232,44 +232,50 @@ final class CampaignEmailClient
         return Permission::fromPayload($this->http->object('POST', '/api/v1/admin/campaign-email-permissions/withdraw', ['companySlug' => $companySlug], $request->serialise()));
     }
 
-    /**
-     * Configure a pinned welcome funnel.
-     */
-    public function configureWelcome(CampaignWelcomeDefinition $request, ?string $companySlug = null): CampaignWelcomeState
+    /** List the company's email journeys and their results. */
+    public function listJourneys(string $companySlug): CampaignJourneyList
     {
-        return CampaignWelcomeState::fromPayload($this->http->object('PUT', '/api/v1/admin/campaign-email-welcome/definition', ['companySlug' => $companySlug], $request->serialise()));
+        return CampaignJourneyList::fromPayload($this->http->object('GET', self::journeysPath($companySlug)));
+    }
+
+    /** Add an email journey. It stays stopped until runJourney starts it. */
+    public function createJourney(string $companySlug, CampaignJourneyDraft $request): CampaignJourney
+    {
+        return CampaignJourney::fromPayload(
+            $this->http->object('POST', self::journeysPath($companySlug), [], $request->serialise()),
+        );
+    }
+
+    /** Give an email journey a new version. */
+    public function saveJourney(string $companySlug, string $journeyId, CampaignJourneyDraft $request): CampaignJourney
+    {
+        return CampaignJourney::fromPayload(
+            $this->http->object('PUT', self::journeysPath($companySlug) . '/' . rawurlencode($journeyId), [], $request->serialise()),
+        );
+    }
+
+    /** Start, resume or pause an email journey. */
+    public function runJourney(string $companySlug, string $journeyId, CampaignJourneyRunRequest $request): CampaignJourney
+    {
+        return CampaignJourney::fromPayload(
+            $this->http->object('PUT', self::journeysPath($companySlug) . '/' . rawurlencode($journeyId) . '/running', [], $request->serialise()),
+        );
     }
 
     /**
-     * Pause or resume welcome funnel submissions.
+     * Report what a contact did in your application. A client using a machine credential with
+     * events.write can call it, and repeating an event ID is safe.
      */
-    public function pauseWelcome(CampaignWelcomePause $request, ?string $companySlug = null): CampaignWelcomeState
+    public function recordContactEvent(string $companySlug, CampaignContactEvent $request): CampaignContactEventReceipt
     {
-        return CampaignWelcomeState::fromPayload($this->http->object('PUT', '/api/v1/admin/campaign-email-welcome/pause', ['companySlug' => $companySlug], $request->serialise()));
+        return CampaignContactEventReceipt::fromPayload(
+            $this->http->object('POST', self::contactsPath($companySlug) . '/events', [], $request->serialise()),
+        );
     }
 
-    /**
-     * Record first-party contact activation and exit the reminder.
-     */
-    public function recordWelcomeActivation(CampaignWelcomeActivation $request, ?string $companySlug = null): CampaignWelcomeEnrollment
+    private static function journeysPath(string $companySlug): string
     {
-        return CampaignWelcomeEnrollment::fromPayload($this->http->object('POST', '/api/v1/admin/campaign-email-welcome/activation', ['companySlug' => $companySlug], $request->serialise()));
-    }
-
-    /**
-     * Enter a contact with recorded opt-in evidence.
-     */
-    public function recordWelcomeSignup(CampaignWelcomeSignup $request, ?string $companySlug = null): CampaignWelcomeEnrollment
-    {
-        return CampaignWelcomeEnrollment::fromPayload($this->http->object('POST', '/api/v1/admin/campaign-email-welcome/confirmed-signup', ['companySlug' => $companySlug], $request->serialise()));
-    }
-
-    /**
-     * Inspect a contact's welcome enrollment and delivery runs.
-     */
-    public function getWelcomeEnrollment(string $contactId, ?string $companySlug = null): CampaignWelcomeEnrollment
-    {
-        return CampaignWelcomeEnrollment::fromPayload($this->http->object('GET', '/api/v1/admin/campaign-email-welcome/contacts/' . rawurlencode($contactId), ['companySlug' => $companySlug], null));
+        return '/api/v1/campaign-email/journeys/' . rawurlencode($companySlug);
     }
 
     private static function contactsPath(string $companySlug): string

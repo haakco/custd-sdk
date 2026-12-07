@@ -16,8 +16,10 @@ from custd import (
     CampaignAudienceListResponse,
     CampaignAudienceSegmentDraft,
     CampaignContactCSVImportError,
+    CampaignContactEvent,
     CampaignContactField,
     CampaignContactProfileUpdate,
+    CampaignJourneyDraft,
     CampaignSignupForm,
     CampaignSignupFormRequest,
     CustdClient,
@@ -213,4 +215,71 @@ class CampaignContactManagementTest(unittest.TestCase):
         self.assertEqual(
             [("GET", path, None, "Bearer tenant-admin"), ("POST", path, draft, "Bearer tenant-admin")],
             [(method, url, payload, headers["Authorization"]) for method, url, payload, headers in transport.calls],
+        )
+
+
+class CampaignJourneyTest(unittest.TestCase):
+    def test_journeys_use_the_company_routes_and_keep_their_steps(self) -> None:
+        draft: CampaignJourneyDraft = {
+            "name": "New customers",
+            "definition": {
+                "entry": {"kind": "signup"},
+                "goal": "purchase.made",
+                "steps": [
+                    {
+                        "id": "hello",
+                        "kind": "send",
+                        "email": {"revision": "rev-a", "values": {}},
+                        "emailB": {"revision": "rev-b", "values": {"name": "Sam"}},
+                    },
+                    {"id": "pause", "kind": "wait", "waitHours": 24},
+                    {"id": "check", "kind": "condition", "event": "trial.started", "otherwise": "done"},
+                    {"id": "done", "kind": "exit"},
+                ],
+            },
+        }
+        journey: dict[str, Any] = {
+            **draft,
+            "uuid": "journey/1",
+            "version": 2,
+            "running": False,
+            "contacts": {"active": 4, "completed": 3, "goal": 2, "withdrawn": 1, "failed": 0},
+            "emails": [{"stepId": "hello", "version": "b", "sent": 5, "goals": 2, "linkQuery": "utm_campaign=hello"}],
+        }
+        transport = RecordingTransport({"journeys": [journey]})
+        client = CustdClient(base_url="https://custd.example", token="tenant-admin", admin_transport=transport)
+        journeys = client.admin.campaign_email
+
+        self.assertEqual({"journeys": [journey]}, journeys.list_journeys("agency store/001"))
+        transport.body = journey
+        self.assertEqual(journey, journeys.create_journey("agency store/001", draft))
+        self.assertEqual(journey, journeys.save_journey("agency store/001", "journey/1", draft))
+        self.assertEqual(journey, journeys.run_journey("agency store/001", "journey/1", {"running": False}))
+
+        path = "https://custd.example/api/v1/campaign-email/journeys/agency%20store%2F001"
+        self.assertEqual(
+            [
+                ("GET", path, None),
+                ("POST", path, draft),
+                ("PUT", f"{path}/journey%2F1", draft),
+                ("PUT", f"{path}/journey%2F1/running", {"running": False}),
+            ],
+            [call[:3] for call in transport.calls],
+        )
+
+    def test_contact_event_sends_its_id_and_reports_a_repeat(self) -> None:
+        event: CampaignContactEvent = {
+            "id": "0193dcde-33e0-710a-a507-55fc9a4c142b",
+            "email": "sample@example.test",
+            "name": "trial.started",
+            "occurredAt": "2026-12-08T10:00:00Z",
+        }
+        transport = RecordingTransport({"recorded": False})
+        client = CustdClient(base_url="https://custd.example", token="app-token", admin_transport=transport)
+
+        receipt = client.admin.campaign_email.record_contact_event("acme", event)
+        self.assertEqual({"recorded": False}, receipt)
+        self.assertEqual(
+            [("POST", "https://custd.example/api/v1/campaign-email/contacts/acme/events", event)],
+            [call[:3] for call in transport.calls],
         )

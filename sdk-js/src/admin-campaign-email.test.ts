@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CustdClient } from "./index";
+import { type CampaignJourney, type CampaignJourneyDraft, CustdClient } from "./index";
 
 describe("campaign email signup form", () => {
   it("gets and updates a company form through the API transport", async () => {
@@ -143,5 +143,82 @@ describe("campaign contact CSV", () => {
         method: "GET",
       }),
     );
+  });
+});
+
+describe("campaign journeys", () => {
+  const company = "agency store/001";
+  const base = "http://localhost:8080/api/v1/campaign-email";
+  const selection = { revision: "rev-a", values: {} };
+  const draft: CampaignJourneyDraft = {
+    name: "New customers",
+    definition: {
+      entry: { kind: "signup" },
+      goal: "purchase.made",
+      steps: [
+        { id: "hello", kind: "send", email: selection, emailB: { revision: "rev-b", values: { name: "Sam" } } },
+        { id: "pause", kind: "wait", waitHours: 24 },
+        { id: "check", kind: "condition", event: "trial.started", otherwise: "done" },
+        { id: "done", kind: "exit" },
+      ],
+    },
+  };
+  const journey: CampaignJourney = {
+    ...draft,
+    uuid: "journey/1",
+    version: 2,
+    running: false,
+    contacts: { active: 4, completed: 3, goal: 2, withdrawn: 1, failed: 0 },
+    emails: [{ stepId: "hello", version: "b", sent: 5, goals: 2, linkQuery: "utm_campaign=hello" }],
+  };
+
+  function clientAnswering(...answers: Array<[number, unknown]>) {
+    const fetchImpl = vi.fn();
+    for (const [status, body] of answers) {
+      fetchImpl.mockResolvedValueOnce(new Response(JSON.stringify(body), { status }));
+    }
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "campaign-token",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+    const sent = () =>
+      fetchImpl.mock.calls.map(([url, init]) => [init.method, url, init.body && JSON.parse(init.body)]);
+    return { campaignEmail: client.admin.campaignEmail, sent };
+  }
+
+  it("lists, creates, saves and pauses on the company's routes", async () => {
+    const { campaignEmail, sent } = clientAnswering(
+      [200, { journeys: [journey] }],
+      [201, journey],
+      [200, journey],
+      [200, journey],
+    );
+
+    expect(await campaignEmail.listJourneys(company)).toEqual({ journeys: [journey] });
+    expect(await campaignEmail.createJourney(company, draft)).toEqual(journey);
+    expect(await campaignEmail.saveJourney(company, journey.uuid, draft)).toEqual(journey);
+    expect(await campaignEmail.runJourney(company, journey.uuid, { running: false })).toEqual(journey);
+
+    const root = `${base}/journeys/agency%20store%2F001`;
+    expect(sent()).toEqual([
+      ["GET", root, undefined],
+      ["POST", root, draft],
+      ["PUT", `${root}/journey%2F1`, draft],
+      ["PUT", `${root}/journey%2F1/running`, { running: false }],
+    ]);
+  });
+
+  it("reports a contact event by its id", async () => {
+    const { campaignEmail, sent } = clientAnswering([200, { recorded: false }]);
+    const event = {
+      id: "0193dcde-33e0-710a-a507-55fc9a4c142b",
+      email: "sample@example.test",
+      name: "trial.started",
+      occurredAt: "2026-12-08T10:00:00Z",
+    };
+
+    expect(await campaignEmail.recordContactEvent(company, event)).toEqual({ recorded: false });
+    expect(sent()).toEqual([["POST", `${base}/contacts/agency%20store%2F001/events`, event]]);
   });
 });

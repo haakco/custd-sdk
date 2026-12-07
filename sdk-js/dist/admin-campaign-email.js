@@ -1,6 +1,6 @@
 /**
  * Campaign email: published revisions and their rendering, scheduled runs, recipient permission, and
- * the welcome journey (welcome then reminder) driven by confirmed signups and activations.
+ * the email journeys that contacts follow.
  */
 export class CampaignContactCSVImportError extends Error {
     constructor(result) {
@@ -96,20 +96,27 @@ export class CampaignEmailAdminClient {
     withdrawPermission(body, companySlug) {
         return this.request("POST", scoped("/campaign-email-permissions/withdraw", companySlug), body);
     }
-    putWelcomeDefinition(body, companySlug) {
-        return this.request("PUT", scoped("/campaign-email-welcome/definition", companySlug), body);
+    listJourneys(companySlug) {
+        return this.apiRequest("GET", journeysPath(companySlug));
     }
-    setWelcomePaused(body, companySlug) {
-        return this.request("PUT", scoped("/campaign-email-welcome/pause", companySlug), body);
+    /** Adds a journey. It stays stopped until runJourney starts it. */
+    createJourney(companySlug, body) {
+        return this.apiRequest("POST", journeysPath(companySlug), body);
     }
-    recordWelcomeConfirmedSignup(body, companySlug) {
-        return this.request("POST", scoped("/campaign-email-welcome/confirmed-signup", companySlug), body);
+    /** Gives a journey a new version. */
+    saveJourney(companySlug, journeyId, body) {
+        return this.apiRequest("PUT", `${journeysPath(companySlug)}/${encodeURIComponent(journeyId)}`, body);
     }
-    recordWelcomeActivation(body, companySlug) {
-        return this.request("POST", scoped("/campaign-email-welcome/activation", companySlug), body);
+    /** Starts, resumes or pauses a journey. */
+    runJourney(companySlug, journeyId, body) {
+        return this.apiRequest("PUT", `${journeysPath(companySlug)}/${encodeURIComponent(journeyId)}/running`, body);
     }
-    getWelcomeContact(contactId, companySlug) {
-        return this.request("GET", scoped(`/campaign-email-welcome/contacts/${encodeURIComponent(contactId)}`, companySlug));
+    /**
+     * Reports what a contact did in your application. A client using a machine credential with
+     * events.write can call it, and repeating an event id is safe.
+     */
+    recordContactEvent(companySlug, body) {
+        return this.apiRequest("POST", `${contactsPath(companySlug)}/events`, body);
     }
     async run(method, path, companySlug, body) {
         const status = await this.request(method, scoped(path, companySlug), body);
@@ -130,6 +137,9 @@ function audienceListsPath(companySlug) {
 }
 function scoped(path, companySlug) {
     return companySlug ? `${path}?companySlug=${encodeURIComponent(companySlug)}` : path;
+}
+function journeysPath(companySlug) {
+    return `/campaign-email/journeys/${encodeURIComponent(companySlug)}`;
 }
 function contactsPath(companySlug) {
     return `/campaign-email/contacts/${encodeURIComponent(companySlug)}`;

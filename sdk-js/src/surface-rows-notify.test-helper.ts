@@ -258,36 +258,6 @@ export const notifyRows: RowArea = {
       call: (c) => c.custd.admin.campaignEmail.withdrawPermission({ email: "a@example.com" }, "acme"),
     },
     {
-      id: "admin-api PUT /api/v1/admin/campaign-email-welcome/definition",
-      query: acme,
-      call: (c) =>
-        c.custd.admin.campaignEmail.putWelcomeDefinition(
-          { version: "v1", welcome: selection, reminder: selection },
-          "acme",
-        ),
-    },
-    {
-      id: "admin-api PUT /api/v1/admin/campaign-email-welcome/pause",
-      query: acme,
-      call: (c) => c.custd.admin.campaignEmail.setWelcomePaused({ paused: true }, "acme"),
-    },
-    {
-      id: "admin-api POST /api/v1/admin/campaign-email-welcome/confirmed-signup",
-      query: acme,
-      call: (c) => c.custd.admin.campaignEmail.recordWelcomeConfirmedSignup(dto(), "acme"),
-    },
-    {
-      id: "admin-api POST /api/v1/admin/campaign-email-welcome/activation",
-      query: acme,
-      call: (c) => c.custd.admin.campaignEmail.recordWelcomeActivation(dto(), "acme"),
-    },
-    {
-      id: "admin-api GET /api/v1/admin/campaign-email-welcome/contacts/{contactId}",
-      params: { contactId: "contactId-1" },
-      query: acme,
-      call: (c) => c.custd.admin.campaignEmail.getWelcomeContact("contactId-1", "acme"),
-    },
-    {
       id: "admin-api GET /api/v1/admin/event-types",
       query: acme,
       call: (c) => c.custd.admin.eventTypes.list("acme"),

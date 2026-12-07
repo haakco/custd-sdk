@@ -1,6 +1,6 @@
 /**
  * Campaign email: published revisions and their rendering, scheduled runs, recipient permission, and
- * the welcome journey (welcome then reminder) driven by confirmed signups and activations.
+ * the email journeys that contacts follow.
  */
 import type { CampaignEmailSelection } from "./admin-email-relay.js";
 import type { RequestOptions } from "./index.js";
@@ -187,37 +187,85 @@ export type CampaignEmailPermission = {
     confirmedAt?: string;
     withdrawnAt?: string;
 };
-export type CampaignWelcomeDefinition = {
-    version: string;
-    welcome: CampaignEmailSelection;
-    reminder: CampaignEmailSelection;
+export type CampaignJourneyEntryKind = "signup" | "event" | "segment";
+/** Which contacts start a journey. */
+export type CampaignJourneyEntry = {
+    kind: CampaignJourneyEntryKind;
+    /** Omit for the default subscription or a segment. */
+    audienceListId?: string;
+    /** Set when kind is `event`. */
+    event?: string;
+    /** Set when kind is `segment`. */
+    segmentId?: string;
 };
-/** Pauses the welcome journey when true and resumes it when false. */
-export type CampaignWelcomePause = {
-    paused: boolean;
+export type CampaignJourneyStepKind = "send" | "wait" | "condition" | "exit";
+/** One step of a journey. Steps run in order. */
+export type CampaignJourneyStep = {
+    id: string;
+    kind: CampaignJourneyStepKind;
+    email?: CampaignEmailSelection;
+    /** A second version to compare. Half the contacts get it. */
+    emailB?: CampaignEmailSelection;
+    /** Hours from when the email before it was sent. */
+    waitHours?: number;
+    /** Meets a condition when the contact has had this event since starting the journey. */
+    event?: string;
+    segmentId?: string;
+    /** The later step to go to when a condition is not met. Omit to end the journey. */
+    otherwise?: string;
 };
-export type CampaignWelcomeState = {
-    version: string;
-    paused: boolean;
+export type CampaignJourneyDefinition = {
+    entry: CampaignJourneyEntry;
+    /** The event that ends the journey as a success. */
+    goal?: string;
+    steps: CampaignJourneyStep[];
 };
-export type CampaignWelcomeSignup = {
-    contactId: string;
+export type CampaignJourneyDraft = {
+    name: string;
+    definition: CampaignJourneyDefinition;
+};
+/** A journey's contact counts. `completed` excludes those who reached the goal. */
+export type CampaignJourneyContacts = {
+    active: number;
+    completed: number;
+    goal: number;
+    withdrawn: number;
+    failed: number;
+};
+/** One email version's results. Add linkQuery to its links so Site Insights counts the visits. */
+export type CampaignJourneyEmail = {
+    stepId: string;
+    version: "a" | "b";
+    sent: number;
+    goals: number;
+    linkQuery: string;
+};
+export type CampaignJourney = CampaignJourneyDraft & {
+    uuid: string;
+    version: number;
+    /** False before the first start and while paused. */
+    running: boolean;
+    startedAt?: string;
+    contacts: CampaignJourneyContacts;
+    emails: CampaignJourneyEmail[];
+};
+export type CampaignJourneyList = {
+    journeys: CampaignJourney[];
+};
+/** Starts or resumes a journey when true and pauses it when false. */
+export type CampaignJourneyRunRequest = {
+    running: boolean;
+};
+/** Something a contact did in your application. id is your UUID for it. */
+export type CampaignContactEvent = {
+    id: string;
     email: string;
-    confirmedAt: string;
-    evidenceRef: string;
-    evidenceSource: string;
+    name: string;
+    occurredAt: string;
 };
-export type CampaignWelcomeActivation = {
-    contactId: string;
-    activatedAt: string;
-};
-export type CampaignWelcomeEnrollment = {
-    contactId: string;
-    version?: string;
-    welcomeRunId?: string;
-    reminderRunId?: string;
-    earliestReminderAt?: string;
-    activatedAt?: string;
+/** recorded is false when the event id was already reported. */
+export type CampaignContactEventReceipt = {
+    recorded: boolean;
 };
 export declare class CampaignEmailAdminClient {
     private readonly request;
@@ -247,11 +295,18 @@ export declare class CampaignEmailAdminClient {
     checkPermission(body: CampaignEmailRecipient, companySlug?: string): Promise<CampaignEmailPermission>;
     confirmPermission(body: CampaignEmailConfirmation, companySlug?: string): Promise<CampaignEmailPermission>;
     withdrawPermission(body: CampaignEmailRecipient, companySlug?: string): Promise<CampaignEmailPermission>;
-    putWelcomeDefinition(body: CampaignWelcomeDefinition, companySlug?: string): Promise<CampaignWelcomeState>;
-    setWelcomePaused(body: CampaignWelcomePause, companySlug?: string): Promise<CampaignWelcomeState>;
-    recordWelcomeConfirmedSignup(body: CampaignWelcomeSignup, companySlug?: string): Promise<CampaignWelcomeEnrollment>;
-    recordWelcomeActivation(body: CampaignWelcomeActivation, companySlug?: string): Promise<CampaignWelcomeEnrollment>;
-    getWelcomeContact(contactId: string, companySlug?: string): Promise<CampaignWelcomeEnrollment>;
+    listJourneys(companySlug: string): Promise<CampaignJourneyList>;
+    /** Adds a journey. It stays stopped until runJourney starts it. */
+    createJourney(companySlug: string, body: CampaignJourneyDraft): Promise<CampaignJourney>;
+    /** Gives a journey a new version. */
+    saveJourney(companySlug: string, journeyId: string, body: CampaignJourneyDraft): Promise<CampaignJourney>;
+    /** Starts, resumes or pauses a journey. */
+    runJourney(companySlug: string, journeyId: string, body: CampaignJourneyRunRequest): Promise<CampaignJourney>;
+    /**
+     * Reports what a contact did in your application. A client using a machine credential with
+     * events.write can call it, and repeating an event id is safe.
+     */
+    recordContactEvent(companySlug: string, body: CampaignContactEvent): Promise<CampaignContactEventReceipt>;
     private run;
 }
 export {};

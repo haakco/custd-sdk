@@ -1,4 +1,4 @@
-//! Campaign email (Admin API): permissions, revisions, runs and the welcome campaign.
+//! Campaign email (Admin API): permissions, revisions and runs.
 //!
 //! Request and response shapes follow the admin-api OpenAPI document.
 
@@ -253,61 +253,6 @@ pub struct CampaignRunRecipientStatus {
     pub state: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CampaignWelcomeDefinition {
-    pub reminder: CampaignTestSelection,
-    pub version: String,
-    pub welcome: CampaignTestSelection,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CampaignWelcomeState {
-    pub paused: bool,
-    pub version: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CampaignWelcomePause {
-    #[serde(default)]
-    pub paused: Option<bool>,
-}
-
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CampaignWelcomeSignup {
-    pub confirmed_at: String,
-    pub contact_id: String,
-    pub email: String,
-    pub evidence_ref: String,
-    pub evidence_source: String,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CampaignWelcomeEnrollment {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub activated_at: Option<String>,
-    pub contact_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub earliest_reminder_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub reminder_run_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub version: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub welcome_run_id: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CampaignWelcomeActivation {
-    pub activated_at: String,
-    pub contact_id: String,
-}
-
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum CampaignContactFieldType {
@@ -445,7 +390,7 @@ impl std::error::Error for CampaignContactCsvImportError {
     }
 }
 
-fn contacts_path(company_slug: &str) -> String {
+pub(crate) fn contacts_path(company_slug: &str) -> String {
     format!(
         "/api/v1/campaign-email/contacts/{}",
         percent_encode(company_slug)
@@ -838,78 +783,5 @@ impl CustdClient {
             company_slug,
         );
         self.call(Method::Post, &path, NO_BODY)
-    }
-
-    /// Configure a pinned welcome funnel.
-    pub fn configure_campaign_welcome(
-        &self,
-        request: &CampaignWelcomeDefinition,
-        company_slug: Option<&str>,
-    ) -> Result<CampaignWelcomeState> {
-        let path = api_path(
-            "/api/v1/admin/campaign-email-welcome/definition".to_owned(),
-            &[],
-            company_slug,
-        );
-        self.call(Method::Put, &path, Some(request))
-    }
-
-    /// Pause or resume welcome funnel submissions.
-    pub fn pause_campaign_welcome(
-        &self,
-        request: &CampaignWelcomePause,
-        company_slug: Option<&str>,
-    ) -> Result<CampaignWelcomeState> {
-        let path = api_path(
-            "/api/v1/admin/campaign-email-welcome/pause".to_owned(),
-            &[],
-            company_slug,
-        );
-        self.call(Method::Put, &path, Some(request))
-    }
-
-    /// Enter a contact with recorded opt-in evidence.
-    pub fn record_campaign_welcome_signup(
-        &self,
-        request: &CampaignWelcomeSignup,
-        company_slug: Option<&str>,
-    ) -> Result<CampaignWelcomeEnrollment> {
-        let path = api_path(
-            "/api/v1/admin/campaign-email-welcome/confirmed-signup".to_owned(),
-            &[],
-            company_slug,
-        );
-        self.call(Method::Post, &path, Some(request))
-    }
-
-    /// Record first-party contact activation and exit the reminder.
-    pub fn record_campaign_welcome_activation(
-        &self,
-        request: &CampaignWelcomeActivation,
-        company_slug: Option<&str>,
-    ) -> Result<CampaignWelcomeEnrollment> {
-        let path = api_path(
-            "/api/v1/admin/campaign-email-welcome/activation".to_owned(),
-            &[],
-            company_slug,
-        );
-        self.call(Method::Post, &path, Some(request))
-    }
-
-    /// Inspect a contact's welcome enrollment and delivery runs.
-    pub fn get_campaign_welcome_enrollment(
-        &self,
-        contact_id: &str,
-        company_slug: Option<&str>,
-    ) -> Result<CampaignWelcomeEnrollment> {
-        let path = api_path(
-            format!(
-                "/api/v1/admin/campaign-email-welcome/contacts/{}",
-                percent_encode(contact_id)
-            ),
-            &[],
-            company_slug,
-        );
-        self.call(Method::Get, &path, NO_BODY)
     }
 }

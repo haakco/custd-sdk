@@ -61,6 +61,7 @@ mod auth_project_releases;
 mod auth_projects;
 mod browser_login;
 mod campaign_email;
+mod campaign_journeys;
 mod client;
 mod data_labels;
 mod data_scopes;
@@ -459,11 +460,15 @@ pub use campaign_email::{
     CampaignDraftSource, CampaignEmailRevision, CampaignEmailRevisionPublishRequest,
     CampaignPermission, CampaignRecipient, CampaignRenderRequest, CampaignRenderResult,
     CampaignRunRecipientStatus, CampaignRunScheduleRequest, CampaignRunStatus, CampaignSignupForm,
-    CampaignSignupFormRequest, CampaignTestSelection, CampaignWelcomeActivation,
-    CampaignWelcomeDefinition, CampaignWelcomeEnrollment, CampaignWelcomePause,
-    CampaignWelcomeSignup, CampaignWelcomeState, PreviewOwnedCampaignEmailDraftRequest,
+    CampaignSignupFormRequest, CampaignTestSelection, PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
     SendingConnectionRequest, SendingStream,
+};
+pub use campaign_journeys::{
+    CampaignContactEvent, CampaignContactEventReceipt, CampaignJourney, CampaignJourneyContacts,
+    CampaignJourneyDefinition, CampaignJourneyDraft, CampaignJourneyEmail, CampaignJourneyEntry,
+    CampaignJourneyEntryKind, CampaignJourneyList, CampaignJourneyRunRequest, CampaignJourneyStep,
+    CampaignJourneyStepKind,
 };
 pub use client::{ResponseMetadata, record_metadata};
 pub use data_labels::{
