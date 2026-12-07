@@ -83,6 +83,25 @@ export const SiteContentGapCoverage = {
 
 export type SiteContentGapCoverage = (typeof SiteContentGapCoverage)[keyof typeof SiteContentGapCoverage];
 
+/** A domain's crawl summed up across its sitemap and Wayback sources. */
+export const SiteInventoryState = {
+  NeverCrawled: "never_crawled",
+  Pending: "pending",
+  Crawled: "crawled",
+  Failed: "failed",
+} as const;
+
+export type SiteInventoryState = (typeof SiteInventoryState)[keyof typeof SiteInventoryState];
+
+/** Why a trend read has nothing to show. */
+export const SiteTrendEmptyCause = {
+  NoMatchingTerms: "no_matching_terms",
+  NoDataYet: "no_data_yet",
+  SourceUnavailable: "source_unavailable",
+} as const;
+
+export type SiteTrendEmptyCause = (typeof SiteTrendEmptyCause)[keyof typeof SiteTrendEmptyCause];
+
 /** One inventoried domain. trancoRank, trancoListDay and inventoryAt are absent until known. */
 export type SiteWebDomain = {
   domain: string;
@@ -100,6 +119,7 @@ export type SiteWebDomain = {
   lastFailure?: string;
   inventoryAt?: string;
   nextInventoryAt: string;
+  inventoryState?: SiteInventoryState;
 };
 
 export type SiteWebDomains = {
@@ -153,6 +173,7 @@ export type SiteTopicTrend = {
 export type SiteTopicTrends = {
   siteUuid: string;
   trends: SiteTopicTrend[];
+  emptyCause?: SiteTrendEmptyCause;
 };
 
 export type SiteContentGapCompetitor = {
@@ -162,6 +183,7 @@ export type SiteContentGapCompetitor = {
   /** A SiteWebInventoryStatus value. */
   waybackStatus: string;
   pageCount: number;
+  inventoryState?: SiteInventoryState;
 };
 
 export type SiteContentGapPage = SiteWebPage & {

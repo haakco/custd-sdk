@@ -119,6 +119,14 @@ export class SiteDomainAdminClient {
     setProbes(domainUuid, probes, options) {
         return this.send("PUT", `${domainPath(domainUuid)}/probes`, {}, { probes }, options);
     }
+    /** Reads the domain's DNS check state and its last completed reading. */
+    getDNSCheck(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/dns-check`, {}, undefined, options);
+    }
+    /** Queues a DNS check (202); read the result with getDNSCheck. */
+    requestDNSCheck(domainUuid, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/dns-check`, {}, undefined, options);
+    }
     /** Claims a host for a Site and returns the verification instructions. */
     create(body, options) {
         return this.send("POST", siteDomainsPath, {}, body, options);
@@ -172,6 +180,10 @@ export class SiteDomainAdminClient {
     /** Reads a Site's alert address. A site-bound credential may omit siteUuid. */
     getAlertDestination(siteUuid, options) {
         return this.send("GET", `${siteDomainsPath}/alert-destination`, { siteUuid }, undefined, options);
+    }
+    /** Lists every Site's alert address and who its error alerts reach. */
+    listAlertDestinations(options) {
+        return this.send("GET", `${siteDomainsPath}/alert-destinations`, {}, undefined, options);
     }
     /** Emails a Site's alerts to emailRecipient, or back to the tenant's destinations when it is empty. */
     setAlertDestination(body, options) {
@@ -228,7 +240,9 @@ export class SiteDomainAdminClient {
     }
     /** Reads a domain's search numbers over the last `days` days (1..90); omitted, the server uses 28. */
     getSearchPerformance(domainUuid, days, options) {
-        return this.send("GET", `${domainPath(domainUuid)}/search`, { days: days?.toString() }, undefined, options);
+        const { includeAllQueries, ...requestOptions } = options ?? {};
+        const query = { days: days?.toString(), includeAllQueries: includeAllQueries?.toString() };
+        return this.send("GET", `${domainPath(domainUuid)}/search`, query, undefined, requestOptions);
     }
     /** Connects a domain to a provider, or replaces its property or key. Refused with SITE_SEARCH_NOT_CONFIGURED_CODE when the deployment lacks the provider. */
     connectSearch(domainUuid, provider, body, options) {
@@ -326,6 +340,7 @@ export class SiteDomainAdminClient {
             days: query.days?.toString(),
             offset: query.offset?.toString(),
             limit: query.limit?.toString(),
+            includeAllQueries: query.includeAllQueries?.toString(),
         };
         return this.send("GET", `${domainPath(domainUuid)}/search/rows`, values, undefined, options);
     }
@@ -339,6 +354,10 @@ export class SiteDomainAdminClient {
      */
     requestSearchInspection(domainUuid, url, options) {
         return this.send("POST", `${domainPath(domainUuid)}/search/inspections`, {}, { url }, options);
+    }
+    /** Queues inspections of the domain's known sitemap URLs (202), up to the tenant's remaining daily allowance. */
+    requestSearchSitemapInspections(domainUuid, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/search/inspections/sitemap`, {}, undefined, options);
     }
     /** Reads a Site's brands, competitors and markets. A site-bound credential may omit siteUuid. */
     getProjectContext(siteUuid, options) {

@@ -12,9 +12,11 @@ use HaakCo\Custd\Admin\SiteDomain\SiteAuditDelta;
 use HaakCo\Custd\Admin\SiteDomain\SiteAuditPageList;
 use HaakCo\Custd\Admin\SiteDomain\SiteLighthousePages;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestination;
+use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestinationList;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollector;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollectorRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteCheckMode;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSCheck;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomain;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainList;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingImpact;
@@ -55,6 +57,7 @@ use HaakCo\Custd\Admin\SiteDomain\SiteSearchDimension;
 use HaakCo\Custd\Admin\SiteDomain\SiteSearchInspection;
 use HaakCo\Custd\Admin\SiteDomain\SiteSearchInspectionList;
 use HaakCo\Custd\Admin\SiteDomain\SiteSearchRowPage;
+use HaakCo\Custd\Admin\SiteDomain\SiteSearchSitemapInspections;
 use HaakCo\Custd\Admin\SiteDomain\SiteSearchValue;
 use HaakCo\Custd\Admin\SiteDomain\SiteObservedWording;
 use HaakCo\Custd\Admin\SiteDomain\SiteWordingCompare;
@@ -330,6 +333,14 @@ final class SiteDomainClient
         );
     }
 
+    /** List every Site's alert address and who its error alerts reach. */
+    public function listAlertDestinations(?string $companySlug = null): SiteAlertDestinationList
+    {
+        return SiteAlertDestinationList::fromPayload(
+            $this->send('GET', self::COLLECTION . '/alert-destinations', [], $companySlug)
+        );
+    }
+
     /**
      * Email a Site's finding and outage alerts to $emailRecipient instead of the tenant's
      * destinations, so a reseller can alert its customer; null sends them back to the tenant's.
@@ -368,6 +379,18 @@ final class SiteDomainClient
     public function requestUptimeCheck(string $domainUuid, ?string $companySlug = null): SiteDomain
     {
         return SiteDomain::fromPayload($this->send('POST', self::item($domainUuid) . '/uptime-check', [], $companySlug));
+    }
+
+    /** Read a domain's DNS check state and its last completed reading. */
+    public function getDNSCheck(string $domainUuid, ?string $companySlug = null): SiteDNSCheck
+    {
+        return SiteDNSCheck::fromPayload($this->send('GET', self::item($domainUuid) . '/dns-check', [], $companySlug));
+    }
+
+    /** Queue a DNS check; the route answers 202. Read the result with getDNSCheck(). */
+    public function requestDNSCheck(string $domainUuid, ?string $companySlug = null): SiteDNSCheck
+    {
+        return SiteDNSCheck::fromPayload($this->send('POST', self::item($domainUuid) . '/dns-check', [], $companySlug));
     }
 
     /** Mark the domain verified on a HaakCo system administrator's confirmation. */
@@ -411,13 +434,20 @@ final class SiteDomainClient
         );
     }
 
-    /** Read a domain's imported search numbers over the last $days days (1..90); null lets the server default to 28. */
+    /**
+     * Read a domain's imported search numbers over the last $days days (1..90); null lets the server
+     * default to 28. $includeAllQueries keeps URL-shaped and brand-navigational queries.
+     */
     public function getSearchPerformance(
         string $domainUuid,
         ?int $days = null,
         ?string $companySlug = null,
+        bool $includeAllQueries = false,
     ): SiteSearchPerformance {
         $query = $days === null ? [] : ['days' => (string) $days];
+        if ($includeAllQueries) {
+            $query['includeAllQueries'] = 'true';
+        }
 
         return SiteSearchPerformance::fromPayload(
             $this->send('GET', self::item($domainUuid) . '/search', $query, $companySlug)
@@ -483,6 +513,7 @@ final class SiteDomainClient
     /**
      * Page through one dimension of a domain's imported search rows. Null arguments let the server
      * default to the query dimension, every provider, 28 days, offset 0 and 100 rows (limit 1..1000).
+     * $includeAllQueries keeps URL-shaped and brand-navigational queries.
      *
      * @param SiteSearchDimension::*|null $dimension
      * @param SiteSearchProvider::*|null $provider
@@ -495,6 +526,7 @@ final class SiteDomainClient
         ?int $offset = null,
         ?int $limit = null,
         ?string $companySlug = null,
+        bool $includeAllQueries = false,
     ): SiteSearchRowPage {
         $query = array_filter([
             'dimension' => $dimension,
@@ -502,6 +534,7 @@ final class SiteDomainClient
             'days' => $days === null ? null : (string) $days,
             'offset' => $offset === null ? null : (string) $offset,
             'limit' => $limit === null ? null : (string) $limit,
+            'includeAllQueries' => $includeAllQueries ? 'true' : null,
         ], static fn (?string $value): bool => $value !== null);
 
         return SiteSearchRowPage::fromPayload(
@@ -526,6 +559,14 @@ final class SiteDomainClient
     {
         return SiteSearchInspection::fromPayload(
             $this->send('POST', self::item($domainUuid) . '/search/inspections', [], $companySlug, ['url' => $url])
+        );
+    }
+
+    /** Queue inspections of the domain's known sitemap URLs, up to the tenant's remaining daily allowance. */
+    public function requestSearchSitemapInspections(string $domainUuid, ?string $companySlug = null): SiteSearchSitemapInspections
+    {
+        return SiteSearchSitemapInspections::fromPayload(
+            $this->send('POST', self::item($domainUuid) . '/search/inspections/sitemap', [], $companySlug)
         );
     }
 

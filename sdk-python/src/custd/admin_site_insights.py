@@ -430,6 +430,7 @@ class SiteSearchRowPage(TypedDict):
     total: int
     rows: list[SiteSearchRow]
     unavailable: list[SiteSearchUnavailable]
+    hiddenQueries: NotRequired[int]
 
 
 class SiteSearchInspection(TypedDict):
@@ -439,6 +440,7 @@ class SiteSearchInspection(TypedDict):
     url: str
     status: SiteSearchInspectionStatus
     requestedAt: str
+    nextRunAt: NotRequired[str]
     inspectedAt: NotRequired[str]
     failure: NotRequired[str]
     verdict: NotRequired[str]
@@ -454,12 +456,41 @@ class SiteSearchInspection(TypedDict):
     resultLink: NotRequired[str]
 
 
+class SiteSearchInspectionSummary(TypedDict):
+    """A domain's distinct URLs by index status; ``inspected`` sums the last four counts."""
+
+    sitemapUrls: int
+    queued: int
+    failed: int
+    inspected: int
+    lastInspectedAt: NotRequired[str]
+    indexed: int
+    crawledNotIndexed: int
+    discoveredNotCrawled: int
+    unknown: int
+
+
+class SiteSearchSitemapInspections(TypedDict):
+    """What a sitemap inspection request queued and skipped."""
+
+    sitemapUrlCount: int
+    queuedCount: int
+    skippedAlreadyQueuedCount: int
+    skippedRecentlyDoneCount: int
+    skippedDailyLimitCount: int
+    dailyLimit: int
+    usedToday: int
+    dailyRemaining: int
+    nextRunAt: NotRequired[str]
+
+
 class SiteSearchInspectionList(TypedDict):
     """A domain's latest inspections and the tenant's use of its daily limit."""
 
     inspections: list[SiteSearchInspection]
     dailyLimit: int
     usedToday: int
+    summary: NotRequired[SiteSearchInspectionSummary]
 
 
 class SiteMarket(TypedDict):
@@ -553,6 +584,41 @@ class SiteLighthouseMetrics(TypedDict, total=False):
     cumulativeLayoutShift: float
 
 
+class SiteLighthouseLCPElement(TypedDict, total=False):
+    """The page's largest contentful paint element."""
+
+    selector: str
+    label: str
+    snippet: str
+    timingMs: int
+
+
+class SiteLighthouseOpportunityItem(TypedDict):
+    url: str
+    totalBytes: NotRequired[int]
+    wastedBytes: NotRequired[int]
+    wastedMs: NotRequired[int]
+
+
+class SiteLighthouseOpportunity(TypedDict):
+    """One speed improvement; ``items`` samples the ``itemCount`` resources behind it."""
+
+    id: str
+    title: str
+    displayValue: NotRequired[str]
+    savingsMs: NotRequired[int]
+    savingsBytes: NotRequired[int]
+    itemCount: NotRequired[int]
+    items: NotRequired[list[SiteLighthouseOpportunityItem]]
+
+
+class SiteLighthouseDiagnostics(TypedDict, total=False):
+    """What made a page slow: up to five opportunities, largest savings first."""
+
+    opportunities: list[SiteLighthouseOpportunity]
+    lcpElement: SiteLighthouseLCPElement
+
+
 class SiteLighthouseRun(TypedDict):
     """One scheduled lab run; a failed run has ``failure`` and empty scores and metrics."""
 
@@ -565,6 +631,7 @@ class SiteLighthouseRun(TypedDict):
     metrics: SiteLighthouseMetrics
     failure: NotRequired[str]
     toolVersion: NotRequired[str]
+    diagnostics: NotRequired[SiteLighthouseDiagnostics]
 
 
 class SiteLighthousePageComparison(TypedDict):

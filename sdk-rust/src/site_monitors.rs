@@ -160,12 +160,6 @@ pub struct SiteProbeListResponse {
 pub struct SiteProbe {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub detail: Option<SiteProbeDetail>,
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub expected_addresses: Vec<String>,
     pub kind: SiteProbeKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_checked_at: Option<String>,
@@ -183,27 +177,14 @@ pub struct SiteProbe {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteProbeDetail {
-    /// Every address a dns probe resolved.
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub addresses: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bytes_read: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cache: Option<SiteDeliveryCache>,
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub missing_addresses: Vec<String>,
     /// http/1.1 or h2.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub negotiated_protocol: Option<String>,
-    /// The address connected to, or the first address resolved.
+    /// The address connected to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolved_ip: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -212,12 +193,6 @@ pub struct SiteProbeDetail {
     pub timings: Option<SiteDeliveryTimings>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tls_version: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub unexpected_addresses: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -260,13 +235,6 @@ pub struct SiteProbesRequest {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteProbeSpec {
-    /// Exact public A and AAAA addresses for a DNS probe.
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub expected_addresses: Vec<String>,
     pub kind: SiteProbeKind,
     /// The port a tcp probe connects to, 1-65535.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -351,6 +319,14 @@ pub struct SiteAlertDestination {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email_recipient: Option<String>,
     pub site_uuid: String,
+}
+
+/// Every Site's alert destination.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteAlertDestinationList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub destinations: Vec<SiteAlertDestination>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -455,8 +431,6 @@ pub enum SiteProbeKind {
     Ping,
     #[serde(rename = "tcp")]
     Tcp,
-    #[serde(rename = "dns")]
-    Dns,
     #[serde(rename = "http-delivery")]
     HttpDelivery,
 }
@@ -467,7 +441,6 @@ impl SiteProbeKind {
         match self {
             Self::Ping => "ping",
             Self::Tcp => "tcp",
-            Self::Dns => "dns",
             Self::HttpDelivery => "http-delivery",
         }
     }
@@ -827,6 +800,19 @@ impl CustdClient {
         let path = api_path(
             format!("{SITE_DOMAINS}/alert-destination"),
             &[("siteUuid", site_uuid.map(str::to_owned))],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// List every Site's alert address and who its error alerts reach.
+    pub fn list_site_alert_destinations(
+        &self,
+        company_slug: Option<&str>,
+    ) -> Result<SiteAlertDestinationList> {
+        let path = api_path(
+            format!("{SITE_DOMAINS}/alert-destinations"),
+            &[],
             company_slug,
         );
         self.call(Method::Get, &path, NO_BODY)

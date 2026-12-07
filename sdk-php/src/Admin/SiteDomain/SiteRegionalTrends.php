@@ -8,13 +8,17 @@ use HaakCo\Custd\Fields;
 
 final readonly class SiteRegionalTrends
 {
-    /** @param list<SiteRegionalTrendMarket> $markets */
+    /**
+     * @param list<SiteRegionalTrendMarket> $markets
+     * @param SiteTrendEmptyCause::*|null $emptyCause
+     */
     public function __construct(
         public string $siteUuid,
         public string $source,
         public bool $hasSavedTerms,
         public array $markets,
         public ?SiteTechnicalTrends $technical = null,
+        public ?string $emptyCause = null,
     ) {
     }
 
@@ -27,6 +31,7 @@ final readonly class SiteRegionalTrends
             Fields::boolean($payload, 'hasSavedTerms'),
             array_map(SiteRegionalTrendMarket::fromPayload(...), Fields::objects($payload, 'markets')),
             $technical === null ? null : SiteTechnicalTrends::fromPayload($technical),
+            Fields::optionalString($payload, 'emptyCause'),
         );
     }
 }

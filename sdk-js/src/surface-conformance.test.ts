@@ -727,6 +727,25 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.siteDomains.getAlertDestination("siteUuid-1", { companySlug: "acme" }),
   },
   {
+    id: "admin-api GET /api/v1/site-domains/alert-destinations",
+    call: (c) => c.custd.admin.siteDomains.listAlertDestinations({ companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/dns-check",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getDNSCheck("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/dns-check",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.requestDNSCheck("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.requestSearchSitemapInspections("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
     id: "admin-api GET /api/v1/site-domains/content-gap",
     call: (c) => c.custd.admin.siteDomains.getContentGap("siteUuid-1", "seed-1", { companySlug: "acme" }),
   },
@@ -928,7 +947,11 @@ const baselineRows: Row[] = [
   {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/search",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.getSearchPerformance("domainUuid-1", 7, { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.getSearchPerformance("domainUuid-1", 7, {
+        companySlug: "acme",
+        includeAllQueries: true,
+      }),
   },
   {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/search-value",
@@ -946,7 +969,7 @@ const baselineRows: Row[] = [
     call: (c) =>
       c.custd.admin.siteDomains.listSearchRows(
         "domainUuid-1",
-        { dimension: "page", provider: "google", days: 7, offset: 5, limit: 10 },
+        { dimension: "page", provider: "google", days: 7, offset: 5, limit: 10, includeAllQueries: true },
         { companySlug: "acme" },
       ),
   },

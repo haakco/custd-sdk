@@ -24,6 +24,7 @@ final readonly class SiteSearchPerformance
         public array $topPages = [],
         public array $topQueries = [],
         public array $strikingDistance = [],
+        public ?int $hiddenQueries = null,
     ) {
     }
 
@@ -37,6 +38,7 @@ final readonly class SiteSearchPerformance
             self::rows($payload, 'topPages'),
             self::rows($payload, 'topQueries'),
             array_map(SiteSearchRow::fromPayload(...), Fields::optionalObjects($payload, 'strikingDistance') ?? []),
+            Fields::optionalInteger($payload, 'hiddenQueries'),
         );
     }
 

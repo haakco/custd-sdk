@@ -26,18 +26,18 @@ final class SiteDomainClientTest extends TestCase
 {
     private const BASE = "http://localhost:8080/api/v1/site-domains";
 
-    public function testNetworkProbeSettingsAndDnsMismatch(): void
+    public function testNetworkProbeSettingsResultsAndClear(): void
     {
         $calls = [];
         $address = '192.0.2.1';
-        $dns = new SiteProbeSpec(SiteProbeKind::DNS, expectedAddresses: [$address]);
+        $tcp = new SiteProbeSpec(SiteProbeKind::TCP, 443);
         $transport = static function (string $method, string $url, ?array $request) use (&$calls, $address): array {
             $calls[] = [$method, $url, $request];
             $probes = $request === ['probes' => []] ? [] : [[
-                'kind' => 'dns',
-                'expectedAddresses' => [$address],
+                'kind' => 'tcp',
+                'port' => 443,
                 'status' => 'down',
-                'detail' => ['missingAddresses' => [$address], 'unexpectedAddresses' => ['192.0.2.2']],
+                'detail' => ['resolvedIp' => $address],
             ]];
 
             return ['status' => 200, 'body' => json_encode(['probes' => $probes], JSON_THROW_ON_ERROR)];
@@ -46,14 +46,14 @@ final class SiteDomainClientTest extends TestCase
             ->adminSiteDomains();
         $url = self::BASE . '/d-1/probes?companySlug=acme';
 
-        $domains->setProbes('d-1', [$dns], 'acme');
+        $domains->setProbes('d-1', [$tcp], 'acme');
         $result = $domains->listProbes('d-1', 'acme')->probes[0];
         self::assertNotNull($result->detail);
-        self::assertSame([$address], $result->detail->missingAddresses);
-        self::assertSame(['192.0.2.2'], $result->detail->unexpectedAddresses);
+        self::assertSame(443, $result->port);
+        self::assertSame($address, $result->detail->resolvedIp);
         self::assertSame([], $domains->setProbes('d-1', [], 'acme')->probes);
         self::assertSame([
-            ['PUT', $url, ['probes' => [['kind' => 'dns', 'expectedAddresses' => [$address]]]]],
+            ['PUT', $url, ['probes' => [['kind' => 'tcp', 'port' => 443]]]],
             ['GET', $url, null],
             ['PUT', $url, ['probes' => []]],
         ], $calls);

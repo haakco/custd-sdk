@@ -8,16 +8,8 @@ use HaakCo\Custd\Fields;
 
 final readonly class SiteProbeDetail
 {
-    /**
-     * @param list<string>|null $addresses
-     * @param list<string>|null $missingAddresses
-     * @param list<string>|null $unexpectedAddresses
-     */
     public function __construct(
         public ?string $resolvedIp,
-        public ?array $addresses,
-        public ?array $missingAddresses,
-        public ?array $unexpectedAddresses,
         public ?int $statusCode,
         public ?string $negotiatedProtocol,
         public ?string $tlsVersion,
@@ -34,9 +26,6 @@ final readonly class SiteProbeDetail
 
         return new self(
             Fields::optionalString($payload, 'resolvedIp'),
-            Fields::optionalStrings($payload, 'addresses'),
-            Fields::optionalStrings($payload, 'missingAddresses'),
-            Fields::optionalStrings($payload, 'unexpectedAddresses'),
             Fields::optionalInteger($payload, 'statusCode'),
             Fields::optionalString($payload, 'negotiatedProtocol'),
             Fields::optionalString($payload, 'tlsVersion'),

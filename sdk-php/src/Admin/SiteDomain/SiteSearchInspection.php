@@ -34,6 +34,7 @@ final readonly class SiteSearchInspection
         public ?string $crawledAs = null,
         public ?string $mobileUsabilityVerdict = null,
         public ?string $resultLink = null,
+        public ?string $nextRunAt = null,
     ) {
     }
 
@@ -57,6 +58,7 @@ final readonly class SiteSearchInspection
             Fields::optionalString($payload, 'crawledAs'),
             Fields::optionalString($payload, 'mobileUsabilityVerdict'),
             Fields::optionalString($payload, 'resultLink'),
+            Fields::optionalString($payload, 'nextRunAt'),
         );
     }
 }

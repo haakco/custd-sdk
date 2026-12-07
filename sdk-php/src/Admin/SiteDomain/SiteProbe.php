@@ -9,7 +9,6 @@ use HaakCo\Custd\Fields;
 final readonly class SiteProbe
 {
     /**
-     * @param list<string>|null $expectedAddresses
      * @param SiteProbeKind::* $kind
      * @param SiteProbeProtocol::*|null $protocol
      * @param SiteProbeStatus::* $status
@@ -17,7 +16,6 @@ final readonly class SiteProbe
     public function __construct(
         public string $kind,
         public ?int $port,
-        public ?array $expectedAddresses,
         public ?string $protocol,
         public string $status,
         public ?string $lastCheckedAt,
@@ -34,7 +32,6 @@ final readonly class SiteProbe
         return new self(
             Fields::string($payload, 'kind'),
             Fields::optionalInteger($payload, 'port'),
-            Fields::optionalStrings($payload, 'expectedAddresses'),
             Fields::optionalString($payload, 'protocol'),
             Fields::string($payload, 'status'),
             Fields::optionalString($payload, 'lastCheckedAt'),

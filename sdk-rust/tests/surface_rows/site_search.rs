@@ -4,7 +4,7 @@ use custd_sdk::{
     SiteSearchInspectionList, SiteSearchInspectionRequest, SiteSearchMetricExportPage,
     SiteSearchPerformance, SiteSearchPoolQueryPage, SiteSearchPoolSetting,
     SiteSearchPoolSettingRequest, SiteSearchProvider, SiteSearchRowPage, SiteSearchRowsDimension,
-    SiteSearchRowsQuery, SiteSearchValue,
+    SiteSearchRowsQuery, SiteSearchSitemapInspections, SiteSearchValue,
 };
 
 use super::{body, round_trip};
@@ -20,11 +20,11 @@ pub fn rows() -> Vec<Row> {
         ),
         row(
             "admin-api GET /api/v1/site-domains/{domainUuid}/search",
-            "/api/v1/site-domains/d-1/search?days=7&companySlug=acme",
+            "/api/v1/site-domains/d-1/search?days=7&includeAllQueries=true&companySlug=acme",
             |c| {
                 drop(
                     c.custd
-                        .get_site_search_performance("d-1", Some(7), Some("acme")),
+                        .get_site_search_performance("d-1", Some(7), Some(true), Some("acme")),
                 )
             },
             round_trip::<SiteSearchPerformance>,
@@ -67,7 +67,7 @@ pub fn rows() -> Vec<Row> {
         ),
         row(
             "admin-api GET /api/v1/site-domains/{domainUuid}/search/rows",
-            "/api/v1/site-domains/d-1/search/rows?dimension=page&provider=google&days=7&offset=7&limit=7&companySlug=acme",
+            "/api/v1/site-domains/d-1/search/rows?dimension=page&provider=google&days=7&offset=7&limit=7&includeAllQueries=true&companySlug=acme",
             |c| {
                 drop(c.custd.list_site_search_rows(
                     "d-1",
@@ -77,6 +77,7 @@ pub fn rows() -> Vec<Row> {
                         days: Some(7),
                         offset: Some(7),
                         limit: Some(7),
+                        include_all_queries: Some(true),
                     },
                     Some("acme"),
                 ))
@@ -100,6 +101,17 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<SiteSearchInspection>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap",
+            "/api/v1/site-domains/d-1/search/inspections/sitemap?companySlug=acme",
+            |c| {
+                drop(
+                    c.custd
+                        .request_site_search_sitemap_inspections("d-1", Some("acme")),
+                )
+            },
+            round_trip::<SiteSearchSitemapInspections>,
         ),
         row(
             "admin-api GET /api/v1/site-domains/search-pool",

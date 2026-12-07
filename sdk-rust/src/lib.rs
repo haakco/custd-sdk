@@ -90,6 +90,7 @@ mod schema_registry;
 mod site_ai_owner;
 mod site_analytics;
 mod site_collector;
+mod site_dns;
 mod site_domains;
 mod site_findings;
 mod site_insights_admin;
@@ -222,6 +223,10 @@ pub use site_analytics::{
     SiteTrafficCrawlerIdentity, SiteTrafficDay, SiteTrafficDayCoverage, SiteTrafficReferrer,
     SiteTrafficReferrerClass, SiteTrafficSlowPath, SiteTrafficTotals,
 };
+pub use site_dns::{
+    SiteDnsAnswer, SiteDnsAnswerStatus, SiteDnsCheck, SiteDnsCheckState, SiteDnsLookup,
+    SiteDnsOutcome, SiteDnsPurpose, SiteDnsRecord, SiteDnsRecordType, SiteDnsSnapshot,
+};
 pub use site_domains::{
     SiteBrowserCollector, SiteBrowserCollectorRequest, SiteBrowserCollectorRequestMode,
     SiteCheckSettingsRequest, SiteChromeUX, SiteChromeUXObservation, SiteDomain,
@@ -250,29 +255,32 @@ pub use site_keywords::{
     SiteTrackedKeywordRequest, SiteTrackedKeywordStatus, SiteTrackedKeywordUpdate,
 };
 pub use site_monitors::{
-    SiteAlertDestination, SiteAlertDestinationRequest, SiteDeliveryCache, SiteDeliveryTimings,
-    SiteErrorAlertRoute, SiteHeartbeatCreate, SiteHeartbeatCredential, SiteHeartbeatList,
-    SiteHeartbeatMonitor, SiteHeartbeatMonitorStatus, SiteHeartbeatReceipt, SiteHeartbeatReport,
-    SiteHeartbeatReportOutcome, SiteHeartbeatSchedule, SiteIncidentListResponse,
-    SiteMaintenanceWindow, SiteMaintenanceWindowRequest, SiteMaintenanceWindows,
-    SitePrivateUptimeCredential, SitePrivateUptimeMonitor, SitePrivateUptimeMonitorCreate,
-    SitePrivateUptimeMonitorStatus, SitePrivateUptimeReport, SitePrivateUptimeReportFailure,
-    SitePrivateUptimeWork, SiteProbe, SiteProbeDetail, SiteProbeKind, SiteProbeListResponse,
-    SiteProbeProtocol, SiteProbeSpec, SiteProbeStatus, SiteProbesRequest, SiteResponseHour,
-    SiteUptimeDay, SiteUptimeHistory, SiteUptimeWindow, SiteUptimeWindows,
+    SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest, SiteDeliveryCache,
+    SiteDeliveryTimings, SiteErrorAlertRoute, SiteHeartbeatCreate, SiteHeartbeatCredential,
+    SiteHeartbeatList, SiteHeartbeatMonitor, SiteHeartbeatMonitorStatus, SiteHeartbeatReceipt,
+    SiteHeartbeatReport, SiteHeartbeatReportOutcome, SiteHeartbeatSchedule,
+    SiteIncidentListResponse, SiteMaintenanceWindow, SiteMaintenanceWindowRequest,
+    SiteMaintenanceWindows, SitePrivateUptimeCredential, SitePrivateUptimeMonitor,
+    SitePrivateUptimeMonitorCreate, SitePrivateUptimeMonitorStatus, SitePrivateUptimeReport,
+    SitePrivateUptimeReportFailure, SitePrivateUptimeWork, SiteProbe, SiteProbeDetail,
+    SiteProbeKind, SiteProbeListResponse, SiteProbeProtocol, SiteProbeSpec, SiteProbeStatus,
+    SiteProbesRequest, SiteResponseHour, SiteUptimeDay, SiteUptimeHistory, SiteUptimeWindow,
+    SiteUptimeWindows,
 };
 pub use site_pages::{
-    SiteHreflangLink, SiteLighthouseHistory, SiteLighthouseMetrics, SiteLighthousePageComparison,
-    SiteLighthousePageComparisonProfile, SiteLighthousePages, SiteLighthousePagesRequest,
-    SiteLighthouseRun, SiteLighthouseRunOutcome, SiteLighthouseScores, SiteLinkSource,
-    SiteLinkSourceWhere, SiteObservedWording, SitePageCheckFinding, SitePageCheckRequest,
-    SitePageCheckRequestScope, SitePageCheckResponse, SitePageFacts, SitePageHeading,
-    SitePageOpenGraph, SitePageQuery, SitePageQueryWindow, SitePageReadability, SitePageRecheck,
-    SitePageRecheckList, SitePageRecheckRequest, SitePageRecheckState, SitePageRobots,
-    SitePageSearchQueries, SitePageSearchQueriesState, SitePageTwitter, SitePhraseUse,
-    SiteRobotsRule, SiteRobotsRuleDirective, SiteRobotsTestRequest, SiteRobotsTestResponse,
-    SiteRobotsTestResponseSource, SiteTitleOption, SiteTitleOptionTemplate, SiteWordingCompare,
-    SiteWordingCompareRequest, SiteWordingObservation, SiteWordingObservationState,
+    SiteHreflangLink, SiteLighthouseDiagnostics, SiteLighthouseHistory, SiteLighthouseLcpElement,
+    SiteLighthouseMetrics, SiteLighthouseOpportunity, SiteLighthouseOpportunityItem,
+    SiteLighthousePageComparison, SiteLighthousePageComparisonProfile, SiteLighthousePages,
+    SiteLighthousePagesRequest, SiteLighthouseRun, SiteLighthouseRunOutcome, SiteLighthouseScores,
+    SiteLinkSource, SiteLinkSourceWhere, SiteObservedWording, SitePageCheckFinding,
+    SitePageCheckRequest, SitePageCheckRequestScope, SitePageCheckResponse, SitePageFacts,
+    SitePageHeading, SitePageOpenGraph, SitePageQuery, SitePageQueryWindow, SitePageReadability,
+    SitePageRecheck, SitePageRecheckList, SitePageRecheckRequest, SitePageRecheckState,
+    SitePageRobots, SitePageSearchQueries, SitePageSearchQueriesState, SitePageTwitter,
+    SitePhraseUse, SiteRobotsRule, SiteRobotsRuleDirective, SiteRobotsTestRequest,
+    SiteRobotsTestResponse, SiteRobotsTestResponseSource, SiteTitleOption, SiteTitleOptionTemplate,
+    SiteWordingCompare, SiteWordingCompareRequest, SiteWordingObservation,
+    SiteWordingObservationState,
 };
 pub use site_reports::{
     SavedSiteReport, SavedSiteReportListResponse, SavedSiteReportRequest, SavedSiteReportSummary,
@@ -289,13 +297,14 @@ pub use site_search::{
     SiteIndexNowSubmission, SiteIndexNowSubmissionRequest, SiteIndexNowSubmissionStatus,
     SiteSearchAccount, SiteSearchConnection, SiteSearchConnectionRequest, SiteSearchDay,
     SiteSearchImpactPeriod, SiteSearchImpactWindow, SiteSearchInspection, SiteSearchInspectionList,
-    SiteSearchInspectionRequest, SiteSearchInspectionStatus, SiteSearchMetricDay,
-    SiteSearchMetricDayDimension, SiteSearchMetricExportPage, SiteSearchPerformance,
-    SiteSearchPoolPositions, SiteSearchPoolQuery, SiteSearchPoolQueryDemandBand,
-    SiteSearchPoolQueryPage, SiteSearchPoolSetting, SiteSearchPoolSettingRequest,
-    SiteSearchProvider, SiteSearchRow, SiteSearchRowPage, SiteSearchRowsDimension,
-    SiteSearchRowsQuery, SiteSearchSource, SiteSearchTotals, SiteSearchUnavailable,
-    SiteSearchValue, SiteSearchValueGoalStatus, SiteSearchValuePage,
+    SiteSearchInspectionRequest, SiteSearchInspectionStatus, SiteSearchInspectionSummary,
+    SiteSearchMetricDay, SiteSearchMetricDayDimension, SiteSearchMetricExportPage,
+    SiteSearchPerformance, SiteSearchPoolPositions, SiteSearchPoolQuery,
+    SiteSearchPoolQueryDemandBand, SiteSearchPoolQueryPage, SiteSearchPoolSetting,
+    SiteSearchPoolSettingRequest, SiteSearchProvider, SiteSearchQueryKind, SiteSearchRow,
+    SiteSearchRowPage, SiteSearchRowsDimension, SiteSearchRowsQuery, SiteSearchSitemapInspections,
+    SiteSearchSource, SiteSearchTotals, SiteSearchUnavailable, SiteSearchValue,
+    SiteSearchValueGoalStatus, SiteSearchValuePage,
 };
 pub use site_status_page::{
     SiteStatusComponent, SiteStatusComponentStatus, SiteStatusDraft, SiteStatusPage,
@@ -303,13 +312,14 @@ pub use site_status_page::{
     SiteStatusUpdateHistory, SiteStatusUpdateRequest,
 };
 pub use site_web_data::{
-    SiteDomainAuthority, SiteLinkSourceTotal, SiteLinkSourceTotalSource, SiteLinkSourceTotalStatus,
-    SiteLostLinks, SiteLostLinksStatus, SiteLostReferringDomain, SiteMarket, SiteProjectContext,
-    SiteProjectContextRequest, SiteReferringDomain, SiteReferringDomains, SiteRegionalTrendMarket,
-    SiteRegionalTrendMatch, SiteRegionalTrends, SiteTechnicalTrends, SiteTopicTrend,
-    SiteTopicTrendSource, SiteTopicTrendStatus, SiteTopicTrends, SiteTrendMonth, SiteWebDomain,
-    SiteWebDomainRole, SiteWebDomainSitemapStatus, SiteWebDomainTrancoBand, SiteWebDomains,
-    SiteWebPage, SiteWebPages, SiteWebPagesQuery,
+    SiteDomainAuthority, SiteInventoryState, SiteLinkSourceTotal, SiteLinkSourceTotalSource,
+    SiteLinkSourceTotalStatus, SiteLostLinks, SiteLostLinksStatus, SiteLostReferringDomain,
+    SiteMarket, SiteProjectContext, SiteProjectContextRequest, SiteReferringDomain,
+    SiteReferringDomains, SiteRegionalTrendMarket, SiteRegionalTrendMatch, SiteRegionalTrends,
+    SiteTechnicalTrends, SiteTopicTrend, SiteTopicTrendSource, SiteTopicTrendStatus,
+    SiteTopicTrends, SiteTrendEmptyCause, SiteTrendMonth, SiteWebDomain, SiteWebDomainRole,
+    SiteWebDomainSitemapStatus, SiteWebDomainTrancoBand, SiteWebDomains, SiteWebPage, SiteWebPages,
+    SiteWebPagesQuery,
 };
 
 pub use admin_actions::{

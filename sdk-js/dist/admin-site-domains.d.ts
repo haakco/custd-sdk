@@ -3,7 +3,7 @@ import type { SiteAnalyticsConnection, SiteAnalyticsConnectionRequest, SiteAnaly
 import type { SiteAuditDelta, SiteAuditPageList, SiteLighthousePages, SiteLighthouseRequestOptions } from "./admin-site-audit-pages.js";
 import type { SiteCampaignLink, SiteCampaignLinkList, SiteCampaignLinkRequest } from "./admin-site-campaign-links.js";
 import type { SiteInsightsExport, SiteSearchMetricPage, SiteSearchMetricsQuery } from "./admin-site-export.js";
-import type { IndexNowState, IndexNowSubmission, IndexNowSubmissionRequest, SiteLighthouseHistory, SiteObservedWording, SitePageCheckRequest, SitePageCheckResponse, SitePageFacts, SitePageRecheck, SitePageRecheckList, SitePageWordingQuery, SiteProjectContext, SiteProjectContextRequest, SiteRemedy, SiteReport, SiteReportShareCreated, SiteReportShareList, SiteReportShareRequest, SiteRobotsTestRequest, SiteRobotsTestResponse, SiteSearchInspection, SiteSearchInspectionList, SiteSearchRowPage, SiteSearchRowsQuery, SiteUptimeHistory, SiteWordingCompare, SiteWordingCompareRequest } from "./admin-site-insights.js";
+import type { IndexNowState, IndexNowSubmission, IndexNowSubmissionRequest, SiteLighthouseHistory, SiteObservedWording, SitePageCheckRequest, SitePageCheckResponse, SitePageFacts, SitePageRecheck, SitePageRecheckList, SitePageWordingQuery, SiteProjectContext, SiteProjectContextRequest, SiteRemedy, SiteReport, SiteReportShareCreated, SiteReportShareList, SiteReportShareRequest, SiteRobotsTestRequest, SiteRobotsTestResponse, SiteSearchInspection, SiteSearchInspectionList, SiteSearchRowPage, SiteSearchRowsQuery, SiteSearchSitemapInspections, SiteUptimeHistory, SiteWordingCompare, SiteWordingCompareRequest } from "./admin-site-insights.js";
 import type { SiteReferringDomains } from "./admin-site-links.js";
 import type { PrivateUptimeCredential, PrivateUptimeMonitor, PrivateUptimeWork, SiteHeartbeatCreateRequest, SiteHeartbeatCredential, SiteHeartbeatList, SiteMaintenanceWindow, SiteMaintenanceWindowRequest, SiteMaintenanceWindows } from "./admin-site-monitors.js";
 import type { SiteNextActions, SitePortfolioSummary } from "./admin-site-next-actions.js";
@@ -178,17 +178,11 @@ export type SiteProbeSpec = {
     kind: "tcp";
     port: number;
 } | {
-    kind: "dns";
-    expectedAddresses?: string[];
-} | {
     kind: "http-delivery";
     protocol?: "http1.1" | "http2";
 };
 export type SiteProbeDetail = {
     resolvedIp?: string;
-    addresses?: string[];
-    missingAddresses?: string[];
-    unexpectedAddresses?: string[];
     statusCode?: number;
     negotiatedProtocol?: string;
     tlsVersion?: string;
@@ -217,6 +211,45 @@ export type SiteProbe = SiteProbeSpec & {
 };
 export type SiteProbeList = {
     probes: SiteProbe[];
+};
+export type SiteDNSCheckState = "queued" | "running" | "completed" | "failed";
+export type SiteDNSPurpose = "delegation" | "website" | "mail" | "spf" | "dmarc" | "dkim";
+export type SiteDNSRecordType = "A" | "AAAA" | "CNAME" | "MX" | "NS" | "SOA" | "TXT";
+/** unknown means no server gave an answer; never read it as missing. */
+export type SiteDNSOutcome = "found" | "missing" | "unknown";
+export type SiteDNSAnswerStatus = "answer" | "no_such_name" | "no_records" | "server_failure" | "timeout";
+export type SiteDNSRecord = {
+    recordType: SiteDNSRecordType;
+    content: string;
+    ttlSeconds: number;
+};
+/** What one DNS server, named by source, returned. */
+export type SiteDNSAnswer = {
+    source: string;
+    authoritative: boolean;
+    status: SiteDNSAnswerStatus;
+    records: SiteDNSRecord[];
+};
+/** One name and record type. agreed is false when the servers that answered gave different records. */
+export type SiteDNSLookup = {
+    purpose: SiteDNSPurpose;
+    host: string;
+    recordType: SiteDNSRecordType;
+    outcome: SiteDNSOutcome;
+    records: SiteDNSRecord[];
+    agreed: boolean;
+    answers: SiteDNSAnswer[];
+};
+export type SiteDNSSnapshot = {
+    checkedAt: string;
+    lookups: SiteDNSLookup[];
+};
+/** A domain's DNS check. snapshot is the last completed reading, absent before the first. */
+export type SiteDNSCheck = {
+    domainUuid: string;
+    state: SiteDNSCheckState;
+    lastFailure?: string;
+    snapshot?: SiteDNSSnapshot;
 };
 export type SiteUptime = {
     status: SiteUptimeStatus;
@@ -394,6 +427,9 @@ export type SiteAlertDestination = {
     emailRecipient?: string;
     errorAlerts?: SiteErrorAlertRoute;
 };
+export type SiteAlertDestinationList = {
+    destinations: SiteAlertDestination[];
+};
 export type SiteAlertDestinationRequest = {
     /** A site-bound credential may omit it for its own Site. */
     siteUuid?: string;
@@ -424,6 +460,8 @@ export type SiteSearchConnection = {
     importedThrough?: string;
     lastImportedAt?: string;
     lastFailure?: string;
+    /** Advice about the connected property. */
+    warning?: string;
 };
 /** Summed search numbers. ctr is 0..1; position is absent when unknown. */
 export type SiteSearchTotals = {
@@ -452,11 +490,14 @@ export type SiteSearchSource = {
     /** Each imported day's totals, oldest first; Bing's are week buckets. */
     daily: SiteSearchDay[];
 };
+export type SiteSearchQueryKind = "search" | "url" | "brand_navigational";
 /** One page URL or query text and its totals. */
 export type SiteSearchRow = {
     provider: SiteSearchProvider;
     key: string;
     totals: SiteSearchTotals;
+    /** Absent on dimensions other than query. */
+    queryKind?: SiteSearchQueryKind;
 };
 export type SiteSearchPerformance = {
     domainUuid: string;
@@ -466,6 +507,12 @@ export type SiteSearchPerformance = {
     topPages: SiteSearchRow[];
     topQueries: SiteSearchRow[];
     strikingDistance: SiteSearchRow[];
+    /** URL-shaped and brand-navigational queries left out by default. */
+    hiddenQueries?: number;
+};
+export type SiteSearchPerformanceOptions = SiteDomainRequestOptions & {
+    /** Keeps URL-shaped and brand-navigational queries. */
+    includeAllQueries?: boolean;
 };
 type NonAdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 export declare class SiteDomainAdminClient {
@@ -475,6 +522,10 @@ export declare class SiteDomainAdminClient {
     listProbes(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteProbeList>;
     /** Replaces the domain's network checks. Pass an empty array to disable them. */
     setProbes(domainUuid: string, probes: readonly SiteProbeSpec[], options?: SiteDomainRequestOptions): Promise<SiteProbeList>;
+    /** Reads the domain's DNS check state and its last completed reading. */
+    getDNSCheck(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSCheck>;
+    /** Queues a DNS check (202); read the result with getDNSCheck. */
+    requestDNSCheck(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSCheck>;
     /** Claims a host for a Site and returns the verification instructions. */
     create(body: SiteDomainCreateRequest, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
     /** Lists one Site's domains. A site-bound credential may omit siteUuid for its own Site. */
@@ -505,6 +556,8 @@ export declare class SiteDomainAdminClient {
     listIncidents(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteIncidentList>;
     /** Reads a Site's alert address. A site-bound credential may omit siteUuid. */
     getAlertDestination(siteUuid?: string, options?: SiteDomainRequestOptions): Promise<SiteAlertDestination>;
+    /** Lists every Site's alert address and who its error alerts reach. */
+    listAlertDestinations(options?: SiteDomainRequestOptions): Promise<SiteAlertDestinationList>;
     /** Emails a Site's alerts to emailRecipient, or back to the tenant's destinations when it is empty. */
     setAlertDestination(body: SiteAlertDestinationRequest, options?: SiteDomainRequestOptions): Promise<SiteAlertDestination>;
     /** Reads which search providers this Custd deployment can import from. */
@@ -533,7 +586,7 @@ export declare class SiteDomainAdminClient {
      */
     listSearchPoolQueries(search?: string, limit?: number, options?: SiteDomainRequestOptions): Promise<SearchPoolQueryPage>;
     /** Reads a domain's search numbers over the last `days` days (1..90); omitted, the server uses 28. */
-    getSearchPerformance(domainUuid: string, days?: number, options?: SiteDomainRequestOptions): Promise<SiteSearchPerformance>;
+    getSearchPerformance(domainUuid: string, days?: number, options?: SiteSearchPerformanceOptions): Promise<SiteSearchPerformance>;
     /** Connects a domain to a provider, or replaces its property or key. Refused with SITE_SEARCH_NOT_CONFIGURED_CODE when the deployment lacks the provider. */
     connectSearch(domainUuid: string, provider: SiteSearchProvider, body: SiteSearchConnectionRequest, options?: SiteDomainRequestOptions): Promise<SiteSearchConnection>;
     /** Removes a provider connection and the numbers imported through it. */
@@ -581,6 +634,8 @@ export declare class SiteDomainAdminClient {
      * SITE_SEARCH_INSPECTION_NOT_CONNECTED_CODE or SITE_SEARCH_INSPECTION_LIMIT_CODE.
      */
     requestSearchInspection(domainUuid: string, url: string, options?: SiteDomainRequestOptions): Promise<SiteSearchInspection>;
+    /** Queues inspections of the domain's known sitemap URLs (202), up to the tenant's remaining daily allowance. */
+    requestSearchSitemapInspections(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteSearchSitemapInspections>;
     /** Reads a Site's brands, competitors and markets. A site-bound credential may omit siteUuid. */
     getProjectContext(siteUuid?: string, options?: SiteDomainRequestOptions): Promise<SiteProjectContext>;
     /** Replaces a Site's project context; an omitted list is sent empty and clears it. */

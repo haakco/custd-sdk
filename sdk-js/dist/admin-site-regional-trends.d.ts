@@ -1,3 +1,4 @@
+import type { SiteTrendEmptyCause } from "./admin-site-web-data.js";
 /** Public feed evidence that matched a saved Site term. */
 export type SiteRegionalTrendMatch = {
     topic: string;
@@ -13,6 +14,7 @@ export type SiteRegionalTrendMarket = {
     checkedAt?: string;
     stale: boolean;
     matches: SiteRegionalTrendMatch[];
+    emptyCause?: SiteTrendEmptyCause;
 };
 /** Global technical discussion evidence for a Site that opted in. */
 export type SiteTechnicalTrends = {
@@ -20,6 +22,7 @@ export type SiteTechnicalTrends = {
     checkedAt?: string;
     stale: boolean;
     matches: SiteRegionalTrendMatch[];
+    emptyCause?: SiteTrendEmptyCause;
 };
 export type SiteRegionalTrends = {
     siteUuid: string;
@@ -27,4 +30,5 @@ export type SiteRegionalTrends = {
     hasSavedTerms: boolean;
     markets: SiteRegionalTrendMarket[];
     technical?: SiteTechnicalTrends;
+    emptyCause?: SiteTrendEmptyCause;
 };

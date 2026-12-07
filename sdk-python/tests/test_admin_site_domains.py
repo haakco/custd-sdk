@@ -73,13 +73,13 @@ def site_domains(status: int, body: Any) -> tuple[Any, RecordingTransport]:
 
 
 class SiteDomainRoutesTest(unittest.TestCase):
-    def test_probe_configuration_and_dns_mismatch(self) -> None:
-        spec = {"kind": "dns", "expectedAddresses": ["192.0.2.1"]}
-        detail = {"missingAddresses": ["192.0.2.1"], "unexpectedAddresses": ["192.0.2.2"]}
+    def test_probe_configuration_results_and_clear(self) -> None:
+        spec = {"kind": "tcp", "port": 443}
+        detail = {"resolvedIp": "192.0.2.1"}
         domains, transport = site_domains(200, {"probes": [{**spec, "status": "down", "detail": detail}]})
         url = f"{BASE}/{DOMAIN}/probes?companySlug=acme"
 
-        domains.set_probes(DOMAIN, [{"kind": "dns", "expectedAddresses": ["192.0.2.1"]}], company_slug="acme")
+        domains.set_probes(DOMAIN, [{"kind": "tcp", "port": 443}], company_slug="acme")
         self.assertEqual(domains.list_probes(DOMAIN, company_slug="acme")["probes"][0]["detail"], detail)
         transport.body = {"probes": []}
         self.assertEqual(domains.set_probes(DOMAIN, [], company_slug="acme"), {"probes": []})

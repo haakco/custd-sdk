@@ -29,6 +29,7 @@ final readonly class SiteSearchRowPage
         public array $rows,
         public array $unavailable,
         public ?string $provider = null,
+        public ?int $hiddenQueries = null,
     ) {
     }
 
@@ -46,6 +47,7 @@ final readonly class SiteSearchRowPage
             array_map(SiteSearchRow::fromPayload(...), Fields::objects($payload, 'rows')),
             array_map(SiteSearchUnavailable::fromPayload(...), Fields::objects($payload, 'unavailable')),
             $provider === null || $provider === '' ? null : $provider,
+            Fields::optionalInteger($payload, 'hiddenQueries'),
         );
     }
 }

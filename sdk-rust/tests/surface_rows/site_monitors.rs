@@ -1,7 +1,7 @@
 use custd_sdk::{
-    SiteAlertDestination, SiteAlertDestinationRequest, SiteDomainWithUptimePath,
-    SiteHeartbeatCreate, SiteHeartbeatCredential, SiteHeartbeatList, SiteIncident,
-    SiteIncidentListResponse, SiteMaintenanceWindow, SiteMaintenanceWindowRequest,
+    SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest, SiteDnsCheck,
+    SiteDomainWithUptimePath, SiteHeartbeatCreate, SiteHeartbeatCredential, SiteHeartbeatList,
+    SiteIncident, SiteIncidentListResponse, SiteMaintenanceWindow, SiteMaintenanceWindowRequest,
     SiteMaintenanceWindows, SitePrivateUptimeCredential, SitePrivateUptimeMonitor,
     SitePrivateUptimeMonitorCreate, SitePrivateUptimeWork, SiteProbeListResponse,
     SiteProbesRequest, SiteUptimeHistory,
@@ -166,6 +166,24 @@ pub fn rows() -> Vec<Row> {
                 )
             },
             round_trip::<SiteAlertDestination>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/alert-destinations",
+            "/api/v1/site-domains/alert-destinations?companySlug=acme",
+            |c| drop(c.custd.list_site_alert_destinations(Some("acme"))),
+            round_trip::<SiteAlertDestinationList>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/{domainUuid}/dns-check",
+            "/api/v1/site-domains/d-1/dns-check?companySlug=acme",
+            |c| drop(c.custd.get_site_dns_check("d-1", Some("acme"))),
+            round_trip::<SiteDnsCheck>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/{domainUuid}/dns-check",
+            "/api/v1/site-domains/d-1/dns-check?companySlug=acme",
+            |c| drop(c.custd.request_site_dns_check("d-1", Some("acme"))),
+            round_trip::<SiteDnsCheck>,
         ),
         row(
             "admin-api PUT /api/v1/site-domains/alert-destination",

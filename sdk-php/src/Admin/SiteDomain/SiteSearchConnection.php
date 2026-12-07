@@ -23,6 +23,7 @@ final readonly class SiteSearchConnection
         public ?string $importedThrough = null,
         public ?string $lastImportedAt = null,
         public ?string $lastFailure = null,
+        public ?string $warning = null,
     ) {
     }
 
@@ -35,6 +36,7 @@ final readonly class SiteSearchConnection
             Fields::optionalString($payload, 'importedThrough'),
             Fields::optionalString($payload, 'lastImportedAt'),
             Fields::optionalString($payload, 'lastFailure'),
+            Fields::optionalString($payload, 'warning'),
         );
     }
 }

@@ -22,11 +22,14 @@ final readonly class SiteLighthouseRun
         public SiteLighthouseMetrics $metrics,
         public ?string $failure = null,
         public ?string $toolVersion = null,
+        public ?SiteLighthouseDiagnostics $diagnostics = null,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
+        $diagnostics = Fields::optionalObject($payload, 'diagnostics');
+
         return new self(
             Fields::string($payload, 'profile'),
             Fields::string($payload, 'observedAt'),
@@ -37,6 +40,7 @@ final readonly class SiteLighthouseRun
             SiteLighthouseMetrics::fromPayload(Fields::object($payload, 'metrics')),
             Fields::optionalString($payload, 'failure'),
             Fields::optionalString($payload, 'toolVersion'),
+            $diagnostics === null ? null : SiteLighthouseDiagnostics::fromPayload($diagnostics),
         );
     }
 }

@@ -10,6 +10,8 @@ from __future__ import annotations
 from typing import Literal, NotRequired, TypedDict
 
 SiteContentGapCoverage = Literal["available", "unavailable"]
+SiteInventoryState = Literal["never_crawled", "pending", "crawled", "failed"]
+SiteTrendEmptyCause = Literal["no_matching_terms", "no_data_yet", "source_unavailable"]
 SiteKeywordDemandState = Literal["available", "no_market", "no_bing"]
 SiteTopicTrendSource = Literal["brand", "seed"]
 SiteTopicTrendStatus = Literal["pending", "found", "no_article", "failed"]
@@ -79,6 +81,7 @@ class SiteWebDomain(TypedDict):
     trancoListDay: NotRequired[str]
     lastFailure: NotRequired[str]
     inventoryAt: NotRequired[str]
+    inventoryState: NotRequired[SiteInventoryState]
 
 
 class SiteWebDomains(TypedDict):
@@ -125,6 +128,7 @@ class SiteTopicTrend(TypedDict):
 class SiteTopicTrends(TypedDict):
     siteUuid: str
     trends: list[SiteTopicTrend]
+    emptyCause: NotRequired[SiteTrendEmptyCause]
 
 
 class SiteGapPage(TypedDict):
@@ -150,6 +154,7 @@ class SiteGapCompetitor(TypedDict):
     sitemapStatus: str
     waybackStatus: str
     pageCount: int
+    inventoryState: NotRequired[SiteInventoryState]
 
 
 class SiteContentGap(TypedDict):
@@ -304,6 +309,7 @@ class SiteRegionalTrendMarket(TypedDict):
     checkedAt: NotRequired[str]
     stale: bool
     matches: list[SiteRegionalTrendMatch]
+    emptyCause: NotRequired[SiteTrendEmptyCause]
 
 
 class SiteTechnicalTrends(TypedDict):
@@ -313,6 +319,7 @@ class SiteTechnicalTrends(TypedDict):
     checkedAt: NotRequired[str]
     stale: bool
     matches: list[SiteRegionalTrendMatch]
+    emptyCause: NotRequired[SiteTrendEmptyCause]
 
 
 class SiteRegionalTrends(TypedDict):
@@ -321,3 +328,4 @@ class SiteRegionalTrends(TypedDict):
     hasSavedTerms: bool
     markets: list[SiteRegionalTrendMarket]
     technical: NotRequired[SiteTechnicalTrends]
+    emptyCause: NotRequired[SiteTrendEmptyCause]

@@ -8,13 +8,17 @@ use HaakCo\Custd\Fields;
 
 final readonly class SiteRegionalTrendMarket
 {
-    /** @param list<SiteRegionalTrendMatch> $matches */
+    /**
+     * @param list<SiteRegionalTrendMatch> $matches
+     * @param SiteTrendEmptyCause::*|null $emptyCause
+     */
     public function __construct(
         public bool $supported,
         public string $country,
         public bool $stale,
         public array $matches,
         public ?string $checkedAt = null,
+        public ?string $emptyCause = null,
     ) {
     }
 
@@ -26,6 +30,7 @@ final readonly class SiteRegionalTrendMarket
             Fields::boolean($payload, 'stale'),
             array_map(SiteRegionalTrendMatch::fromPayload(...), Fields::objects($payload, 'matches')),
             Fields::optionalString($payload, 'checkedAt'),
+            Fields::optionalString($payload, 'emptyCause'),
         );
     }
 }

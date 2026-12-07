@@ -28,6 +28,9 @@ pub struct SiteSearchPerformance {
     pub connections: Vec<SiteSearchConnection>,
     pub days: i64,
     pub domain_uuid: String,
+    /// URL-shaped and brand-navigational queries left out by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden_queries: Option<i64>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub sources: Vec<SiteSearchSource>,
     #[serde(default, deserialize_with = "null_as_empty")]
@@ -51,6 +54,9 @@ pub struct SiteSearchConnection {
     pub property: String,
     pub provider: SiteSearchProvider,
     pub status: SiteAnalyticsConnectionStatus,
+    /// Advice about the connected property.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub warning: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -81,7 +87,32 @@ pub struct SiteSearchSource {
 pub struct SiteSearchRow {
     pub key: String,
     pub provider: SiteSearchProvider,
+    /// Absent on dimensions other than query.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub query_kind: Option<SiteSearchQueryKind>,
     pub totals: SiteSearchTotals,
+}
+
+/// The class of a search query.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteSearchQueryKind {
+    #[serde(rename = "search")]
+    Search,
+    #[serde(rename = "url")]
+    Url,
+    #[serde(rename = "brand_navigational")]
+    BrandNavigational,
+}
+
+impl SiteSearchQueryKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Search => "search",
+            Self::Url => "url",
+            Self::BrandNavigational => "brand_navigational",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -116,6 +147,9 @@ pub struct SiteSearchRowPage {
     pub days: i64,
     pub dimension: SiteSearchRowsDimension,
     pub domain_uuid: String,
+    /// URL-shaped and brand-navigational queries left out by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hidden_queries: Option<i64>,
     pub limit: i64,
     pub offset: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -142,8 +176,42 @@ pub struct SiteSearchInspectionList {
     pub daily_limit: i64,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub inspections: Vec<SiteSearchInspection>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub summary: Option<SiteSearchInspectionSummary>,
     /// Inspections the tenant requested in the last 24 hours.
     pub used_today: i64,
+}
+
+/// A domain's distinct URLs by index status; `inspected` sums the last four counts.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteSearchInspectionSummary {
+    pub sitemap_urls: i64,
+    pub queued: i64,
+    pub failed: i64,
+    pub inspected: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_inspected_at: Option<String>,
+    pub indexed: i64,
+    pub crawled_not_indexed: i64,
+    pub discovered_not_crawled: i64,
+    pub unknown: i64,
+}
+
+/// What a sitemap inspection request queued and skipped.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteSearchSitemapInspections {
+    pub sitemap_url_count: i64,
+    pub queued_count: i64,
+    pub skipped_already_queued_count: i64,
+    pub skipped_recently_done_count: i64,
+    pub skipped_daily_limit_count: i64,
+    pub daily_limit: i64,
+    pub used_today: i64,
+    pub daily_remaining: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_run_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -171,6 +239,9 @@ pub struct SiteSearchInspection {
     /// Absent when Google no longer reports mobile usability.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mobile_usability_verdict: Option<String>,
+    /// When a queued inspection is next due to run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_run_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_fetch_state: Option<String>,
     pub requested_at: String,
@@ -647,6 +718,8 @@ pub struct SiteSearchRowsQuery {
     pub offset: Option<i64>,
     /// Rows to return; default 100.
     pub limit: Option<i64>,
+    /// Keep URL-shaped and brand-navigational queries; default false.
+    pub include_all_queries: Option<bool>,
 }
 
 impl CustdClient {
@@ -657,15 +730,24 @@ impl CustdClient {
     }
 
     /// Get a domain's search clicks, impressions and positions with their source and coverage.
+    ///
+    /// `include_all_queries` keeps URL-shaped and brand-navigational queries; default false.
     pub fn get_site_search_performance(
         &self,
         domain_uuid: &str,
         days: Option<i64>,
+        include_all_queries: Option<bool>,
         company_slug: Option<&str>,
     ) -> Result<SiteSearchPerformance> {
         let path = api_path(
             format!("{SITE_DOMAINS}/{}/search", percent_encode(domain_uuid)),
-            &[("days", days.map(|v| v.to_string()))],
+            &[
+                ("days", days.map(|v| v.to_string())),
+                (
+                    "includeAllQueries",
+                    include_all_queries.map(|v| v.to_string()),
+                ),
+            ],
             company_slug,
         );
         self.call(Method::Get, &path, NO_BODY)
@@ -744,6 +826,10 @@ impl CustdClient {
                 ("days", query.days.map(|v| v.to_string())),
                 ("offset", query.offset.map(|v| v.to_string())),
                 ("limit", query.limit.map(|v| v.to_string())),
+                (
+                    "includeAllQueries",
+                    query.include_all_queries.map(|v| v.to_string()),
+                ),
             ],
             company_slug,
         );
@@ -783,6 +869,23 @@ impl CustdClient {
             company_slug,
         );
         self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Queue inspections of a domain's known sitemap URLs inside the daily limit.
+    pub fn request_site_search_sitemap_inspections(
+        &self,
+        domain_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<SiteSearchSitemapInspections> {
+        let path = api_path(
+            format!(
+                "{SITE_DOMAINS}/{}/search/inspections/sitemap",
+                percent_encode(domain_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Post, &path, NO_BODY)
     }
 
     /// Get whether the tenant has joined the shared search pool.

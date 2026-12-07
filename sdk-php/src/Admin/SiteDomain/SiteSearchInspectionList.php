@@ -14,15 +14,19 @@ final readonly class SiteSearchInspectionList
         public array $inspections,
         public int $dailyLimit,
         public int $usedToday,
+        public ?SiteSearchInspectionSummary $summary = null,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
+        $summary = Fields::optionalObject($payload, 'summary');
+
         return new self(
             array_map(SiteSearchInspection::fromPayload(...), Fields::objects($payload, 'inspections')),
             Fields::integer($payload, 'dailyLimit'),
             Fields::integer($payload, 'usedToday'),
+            $summary === null ? null : SiteSearchInspectionSummary::fromPayload($summary),
         );
     }
 }

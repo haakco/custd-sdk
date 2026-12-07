@@ -10,6 +10,7 @@ use crate::api_path::{NO_BODY, SITE_DOMAINS, api_path};
 use crate::client::CustdClient;
 use crate::measurement::null_as_empty;
 use crate::site_search::{SiteSearchPoolPositions, SiteSearchPoolQueryDemandBand};
+use crate::site_web_data::SiteInventoryState;
 use crate::transport::{Method, percent_encode};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -277,6 +278,8 @@ pub struct SiteContentGap {
 #[serde(rename_all = "camelCase")]
 pub struct SiteGapCompetitor {
     pub domain: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inventory_state: Option<SiteInventoryState>,
     pub page_count: i64,
     pub sitemap_status: String,
     pub wayback_status: String,

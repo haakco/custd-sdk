@@ -18,6 +18,7 @@ final readonly class SiteWebDomain
      * @param SiteWebInventoryStatus::* $sitemapStatus
      * @param SiteWebInventoryStatus::* $waybackStatus
      * @param SiteTrancoBand::* $trancoBand
+     * @param SiteInventoryState::*|null $inventoryState
      */
     public function __construct(
         public string $domain,
@@ -31,6 +32,7 @@ final readonly class SiteWebDomain
         public ?string $trancoListDay = null,
         public ?string $lastFailure = null,
         public ?string $inventoryAt = null,
+        public ?string $inventoryState = null,
     ) {
     }
 
@@ -48,6 +50,7 @@ final readonly class SiteWebDomain
             Fields::optionalString($payload, 'trancoListDay'),
             Fields::optionalString($payload, 'lastFailure'),
             Fields::optionalString($payload, 'inventoryAt'),
+            Fields::optionalString($payload, 'inventoryState'),
         );
     }
 }

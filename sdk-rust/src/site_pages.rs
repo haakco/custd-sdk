@@ -383,6 +383,9 @@ pub struct SiteLighthousePageComparison {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteLighthouseRun {
+    /// Set on the latest successful run only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub diagnostics: Option<SiteLighthouseDiagnostics>,
     pub duration_ms: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure: Option<String>,
@@ -394,6 +397,69 @@ pub struct SiteLighthouseRun {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tool_version: Option<String>,
     pub url: String,
+}
+
+/// What made a page slow: up to five opportunities, largest savings first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteLighthouseDiagnostics {
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub opportunities: Vec<SiteLighthouseOpportunity>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lcp_element: Option<SiteLighthouseLcpElement>,
+}
+
+/// The page's largest contentful paint element.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteLighthouseLcpElement {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub selector: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snippet: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timing_ms: Option<i64>,
+}
+
+/// One speed improvement; `items` samples the `item_count` resources behind it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteLighthouseOpportunity {
+    pub id: String,
+    pub title: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_value: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub savings_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub savings_bytes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item_count: Option<i64>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub items: Vec<SiteLighthouseOpportunityItem>,
+}
+
+/// One resource behind an opportunity.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteLighthouseOpportunityItem {
+    pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub total_bytes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wasted_bytes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wasted_ms: Option<i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

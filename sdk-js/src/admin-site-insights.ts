@@ -292,6 +292,8 @@ export type SiteSearchRowsQuery = {
   offset?: number;
   /** 1..1000; the server defaults to 100. */
   limit?: number;
+  /** Keeps URL-shaped and brand-navigational queries. */
+  includeAllQueries?: boolean;
 };
 
 /** A provider that cannot report the dimension: no data, not zero traffic. */
@@ -312,6 +314,8 @@ export type SiteSearchRowPage = {
   total: number;
   rows: SiteSearchRow[];
   unavailable: SiteSearchUnavailable[];
+  /** URL-shaped and brand-navigational queries left out by default. */
+  hiddenQueries?: number;
 };
 
 export type SiteSearchInspectionStatus = "queued" | "done" | "failed";
@@ -322,6 +326,8 @@ export type SiteSearchInspection = {
   url: string;
   status: SiteSearchInspectionStatus;
   requestedAt: string;
+  /** When a queued inspection is next due to run. */
+  nextRunAt?: string;
   inspectedAt?: string;
   failure?: string;
   /** PASS, PARTIAL, FAIL or NEUTRAL. */
@@ -344,6 +350,33 @@ export type SiteSearchInspectionList = {
   dailyLimit: number;
   /** Inspections the tenant requested in the last 24 hours. */
   usedToday: number;
+  summary?: SiteSearchInspectionSummary;
+};
+
+/** A domain's distinct URLs by index status; inspected is the sum of the last four counts. */
+export type SiteSearchInspectionSummary = {
+  sitemapUrls: number;
+  queued: number;
+  failed: number;
+  inspected: number;
+  lastInspectedAt?: string;
+  indexed: number;
+  crawledNotIndexed: number;
+  discoveredNotCrawled: number;
+  unknown: number;
+};
+
+/** What a sitemap inspection request queued and skipped. */
+export type SiteSearchSitemapInspections = {
+  sitemapUrlCount: number;
+  queuedCount: number;
+  skippedAlreadyQueuedCount: number;
+  skippedRecentlyDoneCount: number;
+  skippedDailyLimitCount: number;
+  dailyLimit: number;
+  usedToday: number;
+  dailyRemaining: number;
+  nextRunAt?: string;
 };
 
 export type SiteMarket = {
@@ -439,6 +472,40 @@ export type SiteLighthouseRun = {
   toolVersion?: string;
   scores: SiteLighthouseScores;
   metrics: SiteLighthouseMetrics;
+  /** Set on the latest successful run only. */
+  diagnostics?: SiteLighthouseDiagnostics;
+};
+
+/** What made a page slow: up to five opportunities, largest savings first. */
+export type SiteLighthouseDiagnostics = {
+  opportunities?: SiteLighthouseOpportunity[];
+  lcpElement?: SiteLighthouseLCPElement;
+};
+
+/** The page's largest contentful paint element. */
+export type SiteLighthouseLCPElement = {
+  selector?: string;
+  label?: string;
+  snippet?: string;
+  timingMs?: number;
+};
+
+/** One speed improvement; items are a sample of the itemCount resources behind it. */
+export type SiteLighthouseOpportunity = {
+  id: string;
+  title: string;
+  displayValue?: string;
+  savingsMs?: number;
+  savingsBytes?: number;
+  itemCount?: number;
+  items?: SiteLighthouseOpportunityItem[];
+};
+
+export type SiteLighthouseOpportunityItem = {
+  url: string;
+  totalBytes?: number;
+  wastedBytes?: number;
+  wastedMs?: number;
 };
 
 /** The latest two successful runs of one measured page in one profile; previous* is absent after one run. */

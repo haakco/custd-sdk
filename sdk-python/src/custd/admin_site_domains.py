@@ -27,6 +27,7 @@ from .admin_site_ai import (
 )
 from .admin_site_analytics import SiteAnalyticsConnection, SiteAnalyticsReport
 from .admin_site_campaign_links import SiteCampaignLink, SiteCampaignLinkList, SiteCampaignLinkRequest
+from .admin_site_dns import SiteDNSCheck
 from .admin_site_export import SiteInsightsExport, SiteSearchMetricPage
 from .admin_site_insights import (
     SavedSiteReport,
@@ -57,6 +58,7 @@ from .admin_site_insights import (
     SiteSearchInspection,
     SiteSearchInspectionList,
     SiteSearchRowPage,
+    SiteSearchSitemapInspections,
     SiteUptimeHistory,
     SiteWordingCompare,
 )
@@ -105,8 +107,9 @@ from .admin_site_web_data import (
 )
 from .client import AdminClient, problem_request_error, quote_path, with_acting_company
 
-SiteProbeKind = Literal["ping", "tcp", "dns", "http-delivery"]
+SiteProbeKind = Literal["ping", "tcp", "http-delivery"]
 SiteProbeProtocol = Literal["http1.1", "http2"]
+SiteSearchQueryKind = Literal["search", "url", "brand_navigational"]
 SiteProbeStatus = Literal["unknown", "up", "down", "paused"]
 
 
@@ -476,7 +479,6 @@ class SiteDomainAudit(TypedDict, total=False):
 class SiteProbeSpec(TypedDict):
     kind: SiteProbeKind
     port: NotRequired[int]
-    expectedAddresses: NotRequired[list[str]]
     protocol: NotRequired[SiteProbeProtocol]
 
 
@@ -498,9 +500,6 @@ class SiteProbeCache(TypedDict, total=False):
 
 class SiteProbeDetail(TypedDict, total=False):
     resolvedIp: str
-    addresses: list[str]
-    missingAddresses: list[str]
-    unexpectedAddresses: list[str]
     statusCode: int
     negotiatedProtocol: str
     tlsVersion: str
@@ -699,6 +698,12 @@ class SiteAlertDestination(TypedDict):
     errorAlerts: NotRequired[SiteErrorAlertRoute]
 
 
+class SiteAlertDestinationList(TypedDict):
+    """Every Site's alert destination."""
+
+    destinations: list[SiteAlertDestination]
+
+
 class SiteSearchAccount(TypedDict):
     """Which providers this deployment can import from, and the Google account to add as a user."""
 
@@ -727,6 +732,7 @@ class SiteSearchConnection(TypedDict):
     importedThrough: NotRequired[str]
     lastImportedAt: NotRequired[str]
     lastFailure: NotRequired[str]
+    warning: NotRequired[str]
 
 
 class SiteSearchTotals(TypedDict):
@@ -770,11 +776,12 @@ class SiteSearchSource(_SiteSearchSourceWindow):
 
 
 class SiteSearchRow(TypedDict):
-    """One page URL or query text and its totals."""
+    """One page URL or query text and its totals; only query rows have a ``queryKind``."""
 
     provider: SiteSearchProvider
     key: str
     totals: SiteSearchTotals
+    queryKind: NotRequired[SiteSearchQueryKind]
 
 
 class SiteSearchPerformance(TypedDict):
@@ -787,6 +794,7 @@ class SiteSearchPerformance(TypedDict):
     topPages: list[SiteSearchRow]
     topQueries: list[SiteSearchRow]
     strikingDistance: list[SiteSearchRow]
+    hiddenQueries: NotRequired[int]
 
 
 class SiteDomainAdminClient:
@@ -867,6 +875,11 @@ class SiteDomainAdminClient:
         query = {"siteUuid": site_uuid} if site_uuid else {}
         return cast(SiteAlertDestination, self._request("GET", SITE_ALERT_DESTINATION_PATH, query, company_slug))
 
+    def list_alert_destinations(self, *, company_slug: str | None = None) -> SiteAlertDestinationList:
+        """Return every Site's alert address and who its error alerts reach."""
+        path = SITE_DOMAINS_PATH + "/alert-destinations"
+        return cast(SiteAlertDestinationList, self._request("GET", path, {}, company_slug))
+
     def set_alert_destination(
         self, email_recipient: str, site_uuid: str | None = None, *, company_slug: str | None = None
     ) -> SiteAlertDestination:
@@ -918,10 +931,20 @@ class SiteDomainAdminClient:
         return cast(SearchPoolQueryPage, self._request("GET", path, query, company_slug))
 
     def get_search_performance(
-        self, domain_uuid: str, days: int | None = None, *, company_slug: str | None = None
+        self,
+        domain_uuid: str,
+        days: int | None = None,
+        *,
+        include_all_queries: bool = False,
+        company_slug: str | None = None,
     ) -> SiteSearchPerformance:
-        """Return a domain's search numbers over the last ``days`` days (1..90); omitted, 28."""
+        """Return a domain's search numbers over the last ``days`` days (1..90); omitted, 28.
+
+        ``include_all_queries`` keeps URL-shaped and brand-navigational queries.
+        """
         query = {"days": str(days)} if days else {}
+        if include_all_queries:
+            query["includeAllQueries"] = "true"
         path = _domain_path(domain_uuid) + "/search"
         return cast(SiteSearchPerformance, self._request("GET", path, query, company_slug))
 
@@ -1174,14 +1197,18 @@ class SiteDomainAdminClient:
         days: int | None = None,
         offset: int | None = None,
         limit: int | None = None,
+        include_all_queries: bool = False,
         company_slug: str | None = None,
     ) -> SiteSearchRowPage:
         """Page through one dimension of the domain's search rows.
 
         The server defaults to the query dimension, every provider, 28 days, offset 0 and 100
         rows (at most 1000). ``unavailable`` names providers that cannot report the dimension.
+        ``include_all_queries`` keeps URL-shaped and brand-navigational queries.
         """
         query: dict[str, str] = {}
+        if include_all_queries:
+            query["includeAllQueries"] = "true"
         if dimension:
             query["dimension"] = dimension
         if provider:
@@ -1207,6 +1234,13 @@ class SiteDomainAdminClient:
         """
         path = _domain_path(domain_uuid) + "/search/inspections"
         return cast(SiteSearchInspection, self._request("POST", path, {}, company_slug, {"url": url}))
+
+    def request_search_sitemap_inspections(
+        self, domain_uuid: str, *, company_slug: str | None = None
+    ) -> SiteSearchSitemapInspections:
+        """Queue inspections of the domain's known sitemap URLs (202), up to the remaining daily allowance."""
+        path = _domain_path(domain_uuid) + "/search/inspections/sitemap"
+        return cast(SiteSearchSitemapInspections, self._request("POST", path, {}, company_slug))
 
     def get_project_context(
         self, site_uuid: str | None = None, *, company_slug: str | None = None
@@ -1328,6 +1362,16 @@ class SiteDomainAdminClient:
         """Replace the network probes. An empty sequence disables them."""
         path = _domain_path(domain_uuid) + "/probes"
         return cast(SiteProbeList, self._request("PUT", path, {}, company_slug, {"probes": list(probes)}))
+
+    def get_dns_check(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDNSCheck:
+        """Return the domain's DNS check state and its last completed reading."""
+        path = _domain_path(domain_uuid) + "/dns-check"
+        return cast(SiteDNSCheck, self._request("GET", path, {}, company_slug))
+
+    def request_dns_check(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDNSCheck:
+        """Queue a DNS check (202); read the result with get_dns_check."""
+        path = _domain_path(domain_uuid) + "/dns-check"
+        return cast(SiteDNSCheck, self._request("POST", path, {}, company_slug))
 
     def get_uptime_history(
         self, domain_uuid: str, response_days: int | None = None, *, company_slug: str | None = None

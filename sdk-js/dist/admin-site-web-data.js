@@ -58,3 +58,16 @@ export const SiteContentGapCoverage = {
     Available: "available",
     Unavailable: "unavailable",
 };
+/** A domain's crawl summed up across its sitemap and Wayback sources. */
+export const SiteInventoryState = {
+    NeverCrawled: "never_crawled",
+    Pending: "pending",
+    Crawled: "crawled",
+    Failed: "failed",
+};
+/** Why a trend read has nothing to show. */
+export const SiteTrendEmptyCause = {
+    NoMatchingTerms: "no_matching_terms",
+    NoDataYet: "no_data_yet",
+    SourceUnavailable: "source_unavailable",
+};

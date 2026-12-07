@@ -1194,6 +1194,19 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/site-domains/alert-destination": RouteCase(
         "/api/v1/site-domains/alert-destination", lambda c: c.admin.site_domains.get_alert_destination()
     ),
+    "admin-api GET /api/v1/site-domains/alert-destinations": RouteCase(
+        "/api/v1/site-domains/alert-destinations", lambda c: c.admin.site_domains.list_alert_destinations()
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/dns-check": RouteCase(
+        f"/api/v1/site-domains/{U}/dns-check", lambda c: c.admin.site_domains.get_dns_check(U)
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/dns-check": RouteCase(
+        f"/api/v1/site-domains/{U}/dns-check", lambda c: c.admin.site_domains.request_dns_check(U)
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap": RouteCase(
+        f"/api/v1/site-domains/{U}/search/inspections/sitemap",
+        lambda c: c.admin.site_domains.request_search_sitemap_inspections(U),
+    ),
     "admin-api GET /api/v1/site-domains/content-gap": RouteCase(
         "/api/v1/site-domains/content-gap", lambda c: c.admin.site_domains.get_content_gap()
     ),
@@ -3302,9 +3315,13 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
         lambda c: c.admin.site_domains.get_search_value(U, ["signup"], 7)
     ),
     f"admin-api GET {_SITE_DOMAINS}/{{domainUuid}}/search/rows": (
-        lambda c: c.admin.site_domains.list_search_rows(U, "query", provider="google", days=7, offset=1, limit=1)
+        lambda c: c.admin.site_domains.list_search_rows(
+            U, "query", provider="google", days=7, offset=1, limit=1, include_all_queries=True
+        )
     ),
-    f"admin-api GET {_SITE_DOMAINS}/{{domainUuid}}/search": lambda c: c.admin.site_domains.get_search_performance(U, 7),
+    f"admin-api GET {_SITE_DOMAINS}/{{domainUuid}}/search": (
+        lambda c: c.admin.site_domains.get_search_performance(U, 7, include_all_queries=True)
+    ),
     f"admin-api GET {_SITE_DOMAINS}/{{domainUuid}}/export/search-metrics": (
         lambda c: c.admin.site_domains.export_search_metrics(U, 1, 1)
     ),

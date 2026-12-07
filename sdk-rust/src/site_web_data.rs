@@ -14,6 +14,9 @@ use crate::transport::Method;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteTopicTrends {
+    /// Why there is nothing to show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_cause: Option<SiteTrendEmptyCause>,
     pub site_uuid: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub trends: Vec<SiteTopicTrend>,
@@ -59,6 +62,8 @@ pub struct SiteWebDomain {
     /// When the last full inventory pass finished.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub inventory_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inventory_state: Option<SiteInventoryState>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_failure: Option<String>,
     pub next_inventory_at: String,
@@ -215,6 +220,9 @@ pub struct SiteLostReferringDomain {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteRegionalTrends {
+    /// Why there is nothing to show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_cause: Option<SiteTrendEmptyCause>,
     pub has_saved_terms: bool,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub markets: Vec<SiteRegionalTrendMarket>,
@@ -227,6 +235,9 @@ pub struct SiteRegionalTrends {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteRegionalTrendMarket {
+    /// Why there is nothing to show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_cause: Option<SiteTrendEmptyCause>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<String>,
     pub country: String,
@@ -239,6 +250,9 @@ pub struct SiteRegionalTrendMarket {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteTechnicalTrends {
+    /// Why there is nothing to show.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub empty_cause: Option<SiteTrendEmptyCause>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub checked_at: Option<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
@@ -495,6 +509,53 @@ pub struct SiteWebPagesQuery {
     /// The next value of the previous page; omit for the first page.
     pub after: Option<String>,
     pub limit: Option<i64>,
+}
+
+/// A domain's crawl summed up across its sitemap and Wayback sources.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteInventoryState {
+    #[serde(rename = "never_crawled")]
+    NeverCrawled,
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "crawled")]
+    Crawled,
+    #[serde(rename = "failed")]
+    Failed,
+}
+
+impl SiteInventoryState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NeverCrawled => "never_crawled",
+            Self::Pending => "pending",
+            Self::Crawled => "crawled",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// Why a trend read has nothing to show.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteTrendEmptyCause {
+    #[serde(rename = "no_matching_terms")]
+    NoMatchingTerms,
+    #[serde(rename = "no_data_yet")]
+    NoDataYet,
+    #[serde(rename = "source_unavailable")]
+    SourceUnavailable,
+}
+
+impl SiteTrendEmptyCause {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::NoMatchingTerms => "no_matching_terms",
+            Self::NoDataYet => "no_data_yet",
+            Self::SourceUnavailable => "source_unavailable",
+        }
+    }
 }
 
 impl CustdClient {
