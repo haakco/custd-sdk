@@ -332,7 +332,7 @@ final class SiteDomainClientTest extends TestCase
     public function testSiteRuleNamesEveryCatalogueRuleAndTheFixtureFindings(): void
     {
         $rules = (new \ReflectionClass(SiteRule::class))->getConstants();
-        self::assertCount(77, $rules);
+        self::assertCount(78, $rules);
         $fixture = json_decode(
             (string) file_get_contents(__DIR__ . "/../../contract-fixtures/site-insights.json"),
             true,

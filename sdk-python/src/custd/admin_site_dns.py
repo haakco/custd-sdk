@@ -16,6 +16,11 @@ SiteDNSExpectationRecordType = Literal["A", "AAAA", "CNAME", "MX", "NS", "TXT"]
 SiteDNSMatch = Literal["exact", "spf", "dmarc"]
 # unknown means no server gave an answer; never read it as missing.
 SiteDNSExpectationResult = Literal["pending", "matched", "different", "missing", "unknown"]
+# SPF and DMARC are their TXT policies, followed apart from a name's other TXT records.
+SiteDNSRecordKind = Literal["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SPF", "DMARC"]
+# steady is every server giving the same answer; mixed is servers disagreeing, with everything they
+# gave in contents; rotating is an address changing inside the pool in contents.
+SiteDNSAnswerState = Literal["steady", "mixed", "rotating"]
 
 
 class SiteDNSRecord(TypedDict):
@@ -89,3 +94,27 @@ class SiteDNSExpectationsRequest(TypedDict):
 
 class SiteDNSExpectationList(TypedDict):
     expectations: list[SiteDNSExpectation]
+
+
+class SiteDNSPeriod(TypedDict):
+    """A stretch of time during which one record's answer stayed the same.
+
+    ``contents`` is empty while there was no record. ``fromStart`` marks the answer when watching
+    began, which may be older than ``startedAt``. ``confirmedAt`` is the last check that saw the
+    answer, and ``endedAt`` is absent while it is the current one.
+    """
+
+    host: str
+    recordKind: SiteDNSRecordKind
+    contents: list[str]
+    state: SiteDNSAnswerState
+    fromStart: bool
+    startedAt: str
+    confirmedAt: str
+    endedAt: NotRequired[str]
+
+
+class SiteDNSHistory(TypedDict):
+    """A domain's record history, newest first."""
+
+    periods: list[SiteDNSPeriod]

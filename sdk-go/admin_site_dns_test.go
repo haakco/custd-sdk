@@ -51,3 +51,23 @@ func TestSiteDomainWatchIsSentAndReturned(t *testing.T) {
 	}
 	assertSiteBody(t, doer.requests[0], `{"host":"mail.example.com","watch":"records"}`)
 }
+
+func TestSiteDNSHistoryReadsCurrentAndEndedPeriods(t *testing.T) {
+	doer := newCaptureDoer(http.StatusOK, `{"periods":[
+		{"host":"example.com","recordKind":"SPF","contents":null,"state":"steady","fromStart":false,
+		 "startedAt":"2026-12-07T08:00:00Z","confirmedAt":"2026-12-07T09:00:00Z"},
+		{"host":"example.com","recordKind":"SPF","contents":["v=spf1 -all"],"state":"mixed","fromStart":true,
+		 "startedAt":"2026-12-06T08:00:00Z","confirmedAt":"2026-12-07T07:00:00Z","endedAt":"2026-12-07T08:00:00Z"}]}`)
+	domains := newAdminTestClient(t, doer, "http://localhost:8080").Admin.SiteDomains
+	history, err := domains.DNSHistory(context.Background(), "d-1")
+	if err != nil || len(history.Periods) != 2 {
+		t.Fatalf("history = %+v, %v", history, err)
+	}
+	if current := history.Periods[0]; current.EndedAt != nil || len(current.Contents) != 0 || current.RecordKind != AdminDNSRecordKindSPF {
+		t.Fatalf("current = %+v", current)
+	}
+	if ended := history.Periods[1]; ended.EndedAt == nil || ended.State != AdminDNSAnswerStateMixed || !ended.FromStart {
+		t.Fatalf("ended = %+v", ended)
+	}
+	assertSiteRequests(t, doer.requests, []string{"GET " + siteTestBase + "/dns-history"})
+}

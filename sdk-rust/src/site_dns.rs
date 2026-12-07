@@ -110,6 +110,33 @@ pub struct SiteDnsExpectationList {
     pub expectations: Vec<SiteDnsExpectation>,
 }
 
+/// A domain's record history, newest first.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SiteDnsHistory {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub periods: Vec<SiteDnsPeriod>,
+}
+
+/// A stretch of time during which one record's answer stayed the same.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteDnsPeriod {
+    pub host: String,
+    pub record_kind: SiteDnsRecordKind,
+    /// Empty while there was no record.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub contents: Vec<String>,
+    pub state: SiteDnsAnswerState,
+    /// True for the answer when watching began, which may be older than `started_at`.
+    pub from_start: bool,
+    pub started_at: String,
+    /// The last check that saw this answer.
+    pub confirmed_at: String,
+    /// Absent while it is the current answer.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<String>,
+}
+
 /// Where a domain's DNS check stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteDnsCheckState {
@@ -305,6 +332,68 @@ impl SiteDnsExpectationResult {
     }
 }
 
+/// The kind of record a history period follows; SPF and DMARC are their TXT policies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDnsRecordKind {
+    #[serde(rename = "A")]
+    A,
+    #[serde(rename = "AAAA")]
+    Aaaa,
+    #[serde(rename = "CNAME")]
+    Cname,
+    #[serde(rename = "MX")]
+    Mx,
+    #[serde(rename = "NS")]
+    Ns,
+    #[serde(rename = "TXT")]
+    Txt,
+    #[serde(rename = "SPF")]
+    Spf,
+    #[serde(rename = "DMARC")]
+    Dmarc,
+}
+
+impl SiteDnsRecordKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::A => "A",
+            Self::Aaaa => "AAAA",
+            Self::Cname => "CNAME",
+            Self::Mx => "MX",
+            Self::Ns => "NS",
+            Self::Txt => "TXT",
+            Self::Spf => "SPF",
+            Self::Dmarc => "DMARC",
+        }
+    }
+}
+
+/// How a record's servers answered during a period.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDnsAnswerState {
+    /// Every server gave the same answer.
+    #[serde(rename = "steady")]
+    Steady,
+    /// Servers disagreed; `contents` is everything they gave.
+    #[serde(rename = "mixed")]
+    Mixed,
+    /// An address kept changing inside one pool; `contents` is the pool.
+    #[serde(rename = "rotating")]
+    Rotating,
+}
+
+impl SiteDnsAnswerState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Steady => "steady",
+            Self::Mixed => "mixed",
+            Self::Rotating => "rotating",
+        }
+    }
+}
+
 impl CustdClient {
     /// Get a domain's DNS check state and its last completed reading.
     pub fn get_site_dns_check(
@@ -353,6 +442,20 @@ impl CustdClient {
     ) -> Result<SiteDnsExpectationList> {
         let path = dns_expectations_path(domain_uuid, company_slug);
         self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Get how a domain's records have changed, newest first.
+    pub fn list_site_dns_history(
+        &self,
+        domain_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<SiteDnsHistory> {
+        let path = api_path(
+            format!("{SITE_DOMAINS}/{}/dns-history", percent_encode(domain_uuid)),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 }
 

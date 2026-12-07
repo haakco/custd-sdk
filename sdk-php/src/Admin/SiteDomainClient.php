@@ -19,6 +19,7 @@ use HaakCo\Custd\Admin\SiteDomain\SiteCheckMode;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSCheck;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationList;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationsRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSHistory;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomain;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainList;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingImpact;
@@ -412,6 +413,12 @@ final class SiteDomainClient
         return SiteDNSExpectationList::fromPayload(
             $this->send('PUT', self::item($domainUuid) . '/dns-expectations', [], $companySlug, $request->toPayload())
         );
+    }
+
+    /** Read how the domain's records have changed, newest first. */
+    public function listDNSHistory(string $domainUuid, ?string $companySlug = null): SiteDNSHistory
+    {
+        return SiteDNSHistory::fromPayload($this->send('GET', self::item($domainUuid) . '/dns-history', [], $companySlug));
     }
 
     /** Mark the domain verified on a HaakCo system administrator's confirmation. */

@@ -1,6 +1,6 @@
 use custd_sdk::{
     SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest, SiteDnsCheck,
-    SiteDnsExpectationList, SiteDnsExpectationsRequest, SiteDomainWithUptimePath,
+    SiteDnsExpectationList, SiteDnsExpectationsRequest, SiteDnsHistory, SiteDomainWithUptimePath,
     SiteHeartbeatCreate, SiteHeartbeatCredential, SiteHeartbeatList, SiteIncident,
     SiteIncidentListResponse, SiteMaintenanceWindow, SiteMaintenanceWindowRequest,
     SiteMaintenanceWindows, SitePrivateUptimeCredential, SitePrivateUptimeMonitor,
@@ -203,6 +203,12 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<SiteDnsExpectationList>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/{domainUuid}/dns-history",
+            "/api/v1/site-domains/d-1/dns-history?companySlug=acme",
+            |c| drop(c.custd.list_site_dns_history("d-1", Some("acme"))),
+            round_trip::<SiteDnsHistory>,
         ),
         row(
             "admin-api PUT /api/v1/site-domains/alert-destination",

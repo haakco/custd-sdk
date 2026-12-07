@@ -94,6 +94,35 @@ const (
 	AdminDNSExpectationUnknown AdminDNSExpectationResult = "unknown"
 )
 
+// AdminDNSRecordKind is the kind of record a history period follows. SPF and DMARC are their TXT
+// policies, followed apart from a name's other TXT records.
+type AdminDNSRecordKind string
+
+// The values of AdminDNSPeriod.RecordKind.
+const (
+	AdminDNSRecordKindA     AdminDNSRecordKind = "A"
+	AdminDNSRecordKindAAAA  AdminDNSRecordKind = "AAAA"
+	AdminDNSRecordKindCNAME AdminDNSRecordKind = "CNAME"
+	AdminDNSRecordKindMX    AdminDNSRecordKind = "MX"
+	AdminDNSRecordKindNS    AdminDNSRecordKind = "NS"
+	AdminDNSRecordKindTXT   AdminDNSRecordKind = "TXT"
+	AdminDNSRecordKindSPF   AdminDNSRecordKind = "SPF"
+	AdminDNSRecordKindDMARC AdminDNSRecordKind = "DMARC"
+)
+
+// AdminDNSAnswerState is how a record's servers answered during a period.
+type AdminDNSAnswerState string
+
+// The values of AdminDNSPeriod.State.
+const (
+	// AdminDNSAnswerStateSteady is every server giving the same answer.
+	AdminDNSAnswerStateSteady AdminDNSAnswerState = "steady"
+	// AdminDNSAnswerStateMixed is servers disagreeing; Contents is everything they gave.
+	AdminDNSAnswerStateMixed AdminDNSAnswerState = "mixed"
+	// AdminDNSAnswerStateRotating is an address changing inside one pool; Contents is the pool.
+	AdminDNSAnswerStateRotating AdminDNSAnswerState = "rotating"
+)
+
 // AdminSiteDNSCheck is a domain's DNS check. Snapshot is the last completed reading, nil before
 // the first; LastFailure says why the latest check failed.
 type AdminSiteDNSCheck struct {
@@ -166,6 +195,27 @@ type AdminSiteDNSExpectationList struct {
 	Expectations []AdminSiteDNSExpectation `json:"expectations"`
 }
 
+// AdminDNSPeriod is a stretch of time during which one record's answer stayed the same.
+type AdminDNSPeriod struct {
+	Host       string             `json:"host"`
+	RecordKind AdminDNSRecordKind `json:"recordKind"`
+	// Contents is empty while there was no record.
+	Contents []string            `json:"contents"`
+	State    AdminDNSAnswerState `json:"state"`
+	// FromStart marks the answer when watching began, which may be older than StartedAt.
+	FromStart bool      `json:"fromStart"`
+	StartedAt time.Time `json:"startedAt"`
+	// ConfirmedAt is the last check that saw this answer.
+	ConfirmedAt time.Time `json:"confirmedAt"`
+	// EndedAt is nil while this is the current answer.
+	EndedAt *time.Time `json:"endedAt,omitempty"`
+}
+
+// AdminSiteDNSHistory is a domain's record history, newest first.
+type AdminSiteDNSHistory struct {
+	Periods []AdminDNSPeriod `json:"periods"`
+}
+
 // DNSCheck returns the domain's DNS check state and its last completed reading.
 func (c *SiteDomainAdminClient) DNSCheck(ctx context.Context, domainUUID string) (*AdminSiteDNSCheck, error) {
 	var check AdminSiteDNSCheck
@@ -199,4 +249,11 @@ func (c *SiteDomainAdminClient) SetDNSExpectations(
 	var list AdminSiteDNSExpectationList
 	err := c.request(ctx, http.MethodPut, siteDomainPath(domainUUID)+"/dns-expectations", body, &list)
 	return &list, err
+}
+
+// DNSHistory returns how the domain's records have changed, newest first.
+func (c *SiteDomainAdminClient) DNSHistory(ctx context.Context, domainUUID string) (*AdminSiteDNSHistory, error) {
+	var history AdminSiteDNSHistory
+	err := c.request(ctx, http.MethodGet, siteDomainPath(domainUUID)+"/dns-history", nil, &history)
+	return &history, err
 }

@@ -637,6 +637,7 @@ export const API_RESPONSE_LISTS = {
         "expectations[].observed",
         "expectations[].values",
     ],
+    "GET /api/v1/site-domains/{domainUuid}/dns-history": ["periods", "periods[].contents"],
     "GET /api/v1/site-domains/{domainUuid}/export": [
         "monitoring.findings.findings",
         "monitoring.incidents.incidents",

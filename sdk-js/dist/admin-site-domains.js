@@ -87,6 +87,7 @@ export const SiteRule = {
     TLSExpiring: "tls.expiring",
     TLSExpiringSoon: "tls.expiring-soon",
     RegistrationExpiring: "registration.expiring",
+    DNSUnexpected: "dns.unexpected-record",
     LighthouseDesktopDrop: "lighthouse.desktop-score-drop",
     LighthouseMobileDrop: "lighthouse.mobile-score-drop",
     SearchLowCTR: "search.low-ctr",
@@ -134,6 +135,10 @@ export class SiteDomainAdminClient {
     /** Replaces the records the domain should publish. An empty list removes them all. */
     setDNSExpectations(domainUuid, body, options) {
         return this.send("PUT", `${domainPath(domainUuid)}/dns-expectations`, {}, body, options);
+    }
+    /** Reads how the domain's records have changed, newest first. */
+    listDNSHistory(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/dns-history`, {}, undefined, options);
     }
     /** Claims a host for a Site and returns the verification instructions. */
     create(body, options) {

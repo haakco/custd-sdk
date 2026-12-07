@@ -224,10 +224,11 @@ pub use site_analytics::{
     SiteTrafficReferrerClass, SiteTrafficSlowPath, SiteTrafficTotals,
 };
 pub use site_dns::{
-    DnsExpectation, SiteDnsAnswer, SiteDnsAnswerStatus, SiteDnsCheck, SiteDnsCheckState,
-    SiteDnsExpectation, SiteDnsExpectationList, SiteDnsExpectationResult,
-    SiteDnsExpectationsRequest, SiteDnsLookup, SiteDnsMatch, SiteDnsOutcome, SiteDnsPurpose,
-    SiteDnsRecord, SiteDnsRecordType, SiteDnsSnapshot,
+    DnsExpectation, SiteDnsAnswer, SiteDnsAnswerState, SiteDnsAnswerStatus, SiteDnsCheck,
+    SiteDnsCheckState, SiteDnsExpectation, SiteDnsExpectationList, SiteDnsExpectationResult,
+    SiteDnsExpectationsRequest, SiteDnsHistory, SiteDnsLookup, SiteDnsMatch, SiteDnsOutcome,
+    SiteDnsPeriod, SiteDnsPurpose, SiteDnsRecord, SiteDnsRecordKind, SiteDnsRecordType,
+    SiteDnsSnapshot,
 };
 pub use site_domains::{
     SiteBrowserCollector, SiteBrowserCollectorRequest, SiteBrowserCollectorRequestMode,

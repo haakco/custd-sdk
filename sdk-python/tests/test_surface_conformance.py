@@ -1210,6 +1210,9 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/site-domains/{U}/dns-expectations",
         lambda c: c.admin.site_domains.set_dns_expectations(U, {"expectations": []}),
     ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/dns-history": RouteCase(
+        f"/api/v1/site-domains/{U}/dns-history", lambda c: c.admin.site_domains.list_dns_history(U)
+    ),
     "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap": RouteCase(
         f"/api/v1/site-domains/{U}/search/inspections/sitemap",
         lambda c: c.admin.site_domains.request_search_sitemap_inspections(U),

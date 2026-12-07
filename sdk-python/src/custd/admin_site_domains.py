@@ -27,7 +27,7 @@ from .admin_site_ai import (
 )
 from .admin_site_analytics import SiteAnalyticsConnection, SiteAnalyticsReport
 from .admin_site_campaign_links import SiteCampaignLink, SiteCampaignLinkList, SiteCampaignLinkRequest
-from .admin_site_dns import SiteDNSCheck, SiteDNSExpectationList, SiteDNSExpectationsRequest
+from .admin_site_dns import SiteDNSCheck, SiteDNSExpectationList, SiteDNSExpectationsRequest, SiteDNSHistory
 from .admin_site_export import SiteInsightsExport, SiteSearchMetricPage
 from .admin_site_insights import (
     SavedSiteReport,
@@ -312,6 +312,7 @@ SITE_RULE_TLS_INVALID: SiteFindingRule = "tls.invalid"
 SITE_RULE_TLS_EXPIRING: SiteFindingRule = "tls.expiring"
 SITE_RULE_TLS_EXPIRING_SOON: SiteFindingRule = "tls.expiring-soon"
 SITE_RULE_REGISTRATION_EXPIRING: SiteFindingRule = "registration.expiring"
+SITE_RULE_DNS_UNEXPECTED: SiteFindingRule = "dns.unexpected-record"
 SITE_RULE_SEARCH_LOW_CTR: SiteFindingRule = "search.low-ctr"
 SITE_RULE_SEARCH_POSITION_DROP: SiteFindingRule = "search.position-drop"
 SITE_RULE_LIGHTHOUSE_DESKTOP_DROP: SiteFindingRule = "lighthouse.desktop-score-drop"
@@ -391,6 +392,7 @@ SITE_RULE_IDS: tuple[str, ...] = (
     SITE_RULE_TLS_EXPIRING,
     SITE_RULE_TLS_EXPIRING_SOON,
     SITE_RULE_REGISTRATION_EXPIRING,
+    SITE_RULE_DNS_UNEXPECTED,
     SITE_RULE_SEARCH_LOW_CTR,
     SITE_RULE_SEARCH_POSITION_DROP,
     SITE_RULE_LIGHTHOUSE_DESKTOP_DROP,
@@ -408,6 +410,7 @@ SITE_CHECK_RULE_IDS: tuple[str, ...] = (
     SITE_RULE_TLS_EXPIRING,
     SITE_RULE_TLS_EXPIRING_SOON,
     SITE_RULE_REGISTRATION_EXPIRING,
+    SITE_RULE_DNS_UNEXPECTED,
 )
 
 
@@ -1392,6 +1395,11 @@ class SiteDomainAdminClient:
         """Replace the records the domain should publish. An empty list removes them all."""
         path = _domain_path(domain_uuid) + "/dns-expectations"
         return cast(SiteDNSExpectationList, self._request("PUT", path, {}, company_slug, dict(request)))
+
+    def list_dns_history(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDNSHistory:
+        """Return how the domain's records have changed, newest first."""
+        path = _domain_path(domain_uuid) + "/dns-history"
+        return cast(SiteDNSHistory, self._request("GET", path, {}, company_slug))
 
     def get_uptime_history(
         self, domain_uuid: str, response_days: int | None = None, *, company_slug: str | None = None

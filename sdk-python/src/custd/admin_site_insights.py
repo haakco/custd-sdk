@@ -97,6 +97,7 @@ SiteFindingRule = Literal[
     "tls.expiring",
     "tls.expiring-soon",
     "registration.expiring",
+    "dns.unexpected-record",
     "logs.crawler-not-found",
     "lighthouse.desktop-score-drop",
     "lighthouse.mobile-score-drop",

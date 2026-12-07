@@ -83,6 +83,7 @@ final class SiteRule
     public const TLS_EXPIRING = 'tls.expiring';
     public const TLS_EXPIRING_SOON = 'tls.expiring-soon';
     public const REGISTRATION_EXPIRING = 'registration.expiring';
+    public const DNS_UNEXPECTED_RECORD = 'dns.unexpected-record';
     public const LOGS_CRAWLER_NOT_FOUND = 'logs.crawler-not-found';
     public const LIGHTHOUSE_DESKTOP_SCORE_DROP = 'lighthouse.desktop-score-drop';
     public const LIGHTHOUSE_MOBILE_SCORE_DROP = 'lighthouse.mobile-score-drop';

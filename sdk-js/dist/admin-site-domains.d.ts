@@ -101,6 +101,7 @@ export declare const SiteRule: {
     readonly TLSExpiring: "tls.expiring";
     readonly TLSExpiringSoon: "tls.expiring-soon";
     readonly RegistrationExpiring: "registration.expiring";
+    readonly DNSUnexpected: "dns.unexpected-record";
     readonly LighthouseDesktopDrop: "lighthouse.desktop-score-drop";
     readonly LighthouseMobileDrop: "lighthouse.mobile-score-drop";
     readonly SearchLowCTR: "search.low-ctr";
@@ -282,6 +283,32 @@ export type SiteDNSExpectationsRequest = {
 };
 export type SiteDNSExpectationList = {
     expectations: SiteDNSExpectation[];
+};
+/** SPF and DMARC are their TXT policies, followed apart from a name's other TXT records. */
+export type SiteDNSRecordKind = "A" | "AAAA" | "CNAME" | "MX" | "NS" | "TXT" | "SPF" | "DMARC";
+/**
+ * steady is every server giving the same answer; mixed is servers disagreeing, with everything they
+ * gave in contents; rotating is an address changing inside the pool in contents.
+ */
+export type SiteDNSAnswerState = "steady" | "mixed" | "rotating";
+/** A stretch of time during which one record's answer stayed the same. */
+export type SiteDNSPeriod = {
+    host: string;
+    recordKind: SiteDNSRecordKind;
+    /** Empty while there was no record. */
+    contents: string[];
+    state: SiteDNSAnswerState;
+    /** True for the answer when watching began, which may be older than startedAt. */
+    fromStart: boolean;
+    startedAt: string;
+    /** The last check that saw this answer. */
+    confirmedAt: string;
+    /** Absent while it is the current answer. */
+    endedAt?: string;
+};
+/** A domain's record history, newest first. */
+export type SiteDNSHistory = {
+    periods: SiteDNSPeriod[];
 };
 export type SiteUptime = {
     status: SiteUptimeStatus;
@@ -564,6 +591,8 @@ export declare class SiteDomainAdminClient {
     listDNSExpectations(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSExpectationList>;
     /** Replaces the records the domain should publish. An empty list removes them all. */
     setDNSExpectations(domainUuid: string, body: SiteDNSExpectationsRequest, options?: SiteDomainRequestOptions): Promise<SiteDNSExpectationList>;
+    /** Reads how the domain's records have changed, newest first. */
+    listDNSHistory(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSHistory>;
     /** Claims a host for a Site and returns the verification instructions. */
     create(body: SiteDomainCreateRequest, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
     /** Lists one Site's domains. A site-bound credential may omit siteUuid for its own Site. */

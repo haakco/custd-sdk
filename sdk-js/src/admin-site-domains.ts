@@ -191,6 +191,7 @@ export const SiteRule = {
   TLSExpiring: "tls.expiring",
   TLSExpiringSoon: "tls.expiring-soon",
   RegistrationExpiring: "registration.expiring",
+  DNSUnexpected: "dns.unexpected-record",
   LighthouseDesktopDrop: "lighthouse.desktop-score-drop",
   LighthouseMobileDrop: "lighthouse.mobile-score-drop",
   SearchLowCTR: "search.low-ctr",
@@ -392,6 +393,34 @@ export type SiteDNSExpectation = DNSExpectation & {
 export type SiteDNSExpectationsRequest = { expectations: readonly DNSExpectation[] };
 
 export type SiteDNSExpectationList = { expectations: SiteDNSExpectation[] };
+
+/** SPF and DMARC are their TXT policies, followed apart from a name's other TXT records. */
+export type SiteDNSRecordKind = "A" | "AAAA" | "CNAME" | "MX" | "NS" | "TXT" | "SPF" | "DMARC";
+
+/**
+ * steady is every server giving the same answer; mixed is servers disagreeing, with everything they
+ * gave in contents; rotating is an address changing inside the pool in contents.
+ */
+export type SiteDNSAnswerState = "steady" | "mixed" | "rotating";
+
+/** A stretch of time during which one record's answer stayed the same. */
+export type SiteDNSPeriod = {
+  host: string;
+  recordKind: SiteDNSRecordKind;
+  /** Empty while there was no record. */
+  contents: string[];
+  state: SiteDNSAnswerState;
+  /** True for the answer when watching began, which may be older than startedAt. */
+  fromStart: boolean;
+  startedAt: string;
+  /** The last check that saw this answer. */
+  confirmedAt: string;
+  /** Absent while it is the current answer. */
+  endedAt?: string;
+};
+
+/** A domain's record history, newest first. */
+export type SiteDNSHistory = { periods: SiteDNSPeriod[] };
 
 export type SiteUptime = {
   status: SiteUptimeStatus;
@@ -746,6 +775,11 @@ export class SiteDomainAdminClient {
     options?: SiteDomainRequestOptions,
   ): Promise<SiteDNSExpectationList> {
     return this.send("PUT", `${domainPath(domainUuid)}/dns-expectations`, {}, body, options);
+  }
+
+  /** Reads how the domain's records have changed, newest first. */
+  listDNSHistory(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSHistory> {
+    return this.send("GET", `${domainPath(domainUuid)}/dns-history`, {}, undefined, options);
   }
 
   /** Claims a host for a Site and returns the verification instructions. */

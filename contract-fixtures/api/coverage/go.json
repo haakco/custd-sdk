@@ -246,6 +246,7 @@
     "admin-api GET /api/v1/site-domains/{domainUuid}/campaign-links",
     "admin-api GET /api/v1/site-domains/{domainUuid}/dns-check",
     "admin-api GET /api/v1/site-domains/{domainUuid}/dns-expectations",
+    "admin-api GET /api/v1/site-domains/{domainUuid}/dns-history",
     "admin-api GET /api/v1/site-domains/{domainUuid}/export",
     "admin-api GET /api/v1/site-domains/{domainUuid}/export/search-metrics",
     "admin-api GET /api/v1/site-domains/{domainUuid}/finding-dismissals",

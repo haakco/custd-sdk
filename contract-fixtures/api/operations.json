@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-06",
     "sha256": {
-      "admin-api.openapi.yaml": "bac6bba22c9bacd49a571185a1a339a72805f464efd3af2d15a0155ccb1ab7e6",
+      "admin-api.openapi.yaml": "e4d73af4d0e8faef1391c270c1e481d13c6a39463df6fc0c508736b1b969ccb1",
       "analytics-api.openapi.yaml": "46551da9cadd1b9055aed601437e0d34732be9960efe9f9644510bd6afdbb3af",
-      "api-operations.json": "89fd55c74bb9a91d302b7cb4ed7a0cb27c06d56dfe1292d130888d870a4f878c"
+      "api-operations.json": "97b61aaa87be8035a209cf5305c43a574bfaf43e4821551a4e7023a518925983"
     }
   },
   "operations": [
@@ -3655,6 +3655,21 @@
         }
       ],
       "example": "examples/listSiteDNSExpectations.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/dns-history",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/dns-history",
+      "sdk": "required",
+      "operationId": "listSiteDNSHistory",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/listSiteDNSHistory.json"
     },
     {
       "id": "admin-api GET /api/v1/site-domains/{domainUuid}/export",
