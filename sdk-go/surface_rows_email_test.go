@@ -19,6 +19,26 @@ var emailSurfaceRows = []surfaceRow{
 		_, err := e.client.Admin.CampaignEmail.CreateAudienceSegment(context.Background(), "acme", CampaignAudienceSegmentDraft{Name: "Subscribers", AudienceListID: "0193dcde-33e0-710a-a507-55fc9a4c142b", Predicates: []CampaignContactValue{}})
 		return err
 	}},
+	{id: "notification-api GET /api/v1/campaign-email/journeys/{companySlug}", path: "/api/v1/campaign-email/journeys/acme", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.ListJourneys(context.Background(), "acme")
+		return err
+	}},
+	{id: "notification-api POST /api/v1/campaign-email/journeys/{companySlug}", path: "/api/v1/campaign-email/journeys/acme", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.CreateJourney(context.Background(), "acme", CampaignJourneyDraft{})
+		return err
+	}},
+	{id: "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}", path: "/api/v1/campaign-email/journeys/acme/j1", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.SaveJourney(context.Background(), "acme", "j1", CampaignJourneyDraft{})
+		return err
+	}},
+	{id: "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}/running", path: "/api/v1/campaign-email/journeys/acme/j1/running", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.RunJourney(context.Background(), "acme", "j1", CampaignJourneyRunRequest{})
+		return err
+	}},
+	{id: "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/events", path: "/api/v1/campaign-email/contacts/acme/events", call: func(e *surfaceEnv) error {
+		_, err := e.client.Admin.CampaignEmail.RecordContactEvent(context.Background(), "acme", CampaignContactEvent{})
+		return err
+	}},
 	{id: "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields", path: "/api/v1/campaign-email/contacts/acme/fields", call: func(e *surfaceEnv) error {
 		_, err := e.client.Admin.CampaignEmail.ListContactFields(context.Background(), "acme")
 		return err

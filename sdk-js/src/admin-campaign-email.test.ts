@@ -209,6 +209,16 @@ describe("campaign journeys", () => {
     ]);
   });
 
+  it("reads null lists as empty", async () => {
+    const bare = { ...journey, definition: { ...draft.definition, steps: null }, emails: null };
+    const { campaignEmail } = clientAnswering([200, { journeys: null }], [200, { journeys: [bare] }], [200, bare]);
+    const emptied = { ...journey, definition: { ...draft.definition, steps: [] }, emails: [] };
+
+    expect(await campaignEmail.listJourneys(company)).toEqual({ journeys: [] });
+    expect(await campaignEmail.listJourneys(company)).toEqual({ journeys: [emptied] });
+    expect(await campaignEmail.saveJourney(company, journey.uuid, draft)).toEqual(emptied);
+  });
+
   it("reports a contact event by its id", async () => {
     const { campaignEmail, sent } = clientAnswering([200, { recorded: false }]);
     const event = {

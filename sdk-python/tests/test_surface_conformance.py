@@ -2903,6 +2903,26 @@ ROUTES: dict[str, RouteCase] = {
             "acme", {"name": "Subscribers", "audienceListId": U, "predicates": []}
         ),
     ),
+    "notification-api GET /api/v1/campaign-email/journeys/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/journeys/acme",
+        lambda c: c.admin.campaign_email.list_journeys("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/journeys/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/journeys/acme",
+        lambda c: c.admin.campaign_email.create_journey("acme", {}),
+    ),
+    "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}": RouteCase(
+        "/api/v1/campaign-email/journeys/acme/j1",
+        lambda c: c.admin.campaign_email.save_journey("acme", "j1", {}),
+    ),
+    "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}/running": RouteCase(
+        "/api/v1/campaign-email/journeys/acme/j1/running",
+        lambda c: c.admin.campaign_email.run_journey("acme", "j1", {"running": True}),
+    ),
+    "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/events": RouteCase(
+        "/api/v1/campaign-email/contacts/acme/events",
+        lambda c: c.admin.campaign_email.record_contact_event("acme", {}),
+    ),
     "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields": RouteCase(
         "/api/v1/campaign-email/contacts/acme/fields",
         lambda c: c.admin.campaign_email.list_contact_fields("acme"),

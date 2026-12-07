@@ -148,6 +148,31 @@ export const notifyRows: RowArea = {
         }),
     },
     {
+      id: "notification-api GET /api/v1/campaign-email/journeys/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.listJourneys("acme"),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/journeys/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.createJourney("acme", dto()),
+    },
+    {
+      id: "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}",
+      params: { companySlug: "acme", journeyId: "j1" },
+      call: (c) => c.custd.admin.campaignEmail.saveJourney("acme", "j1", dto()),
+    },
+    {
+      id: "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}/running",
+      params: { companySlug: "acme", journeyId: "j1" },
+      call: (c) => c.custd.admin.campaignEmail.runJourney("acme", "j1", { running: true }),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/events",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.recordContactEvent("acme", dto()),
+    },
+    {
       id: "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields",
       params: { companySlug: "acme" },
       call: (c) => c.custd.admin.campaignEmail.listContactFields("acme"),

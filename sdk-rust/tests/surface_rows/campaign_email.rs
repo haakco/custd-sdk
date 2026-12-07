@@ -47,6 +47,64 @@ pub fn rows() -> Vec<Row> {
             round_trip::<custd_sdk::CampaignAudienceSegment>,
         ),
         row(
+            "notification-api GET /api/v1/campaign-email/journeys/{companySlug}",
+            "/api/v1/campaign-email/journeys/acme",
+            |c| drop(c.custd.list_campaign_journeys("acme")),
+            round_trip::<custd_sdk::CampaignJourneyList>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/journeys/{companySlug}",
+            "/api/v1/campaign-email/journeys/acme",
+            |c| {
+                drop(c.custd.create_campaign_journey(
+                    "acme",
+                    &body::<custd_sdk::CampaignJourneyDraft>(
+                        r#"{"name":"x","definition":{"entry":{"kind":"signup"},"steps":[]}}"#,
+                    ),
+                ))
+            },
+            round_trip::<custd_sdk::CampaignJourney>,
+        ),
+        row(
+            "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}",
+            "/api/v1/campaign-email/journeys/acme/j1",
+            |c| {
+                drop(c.custd.save_campaign_journey(
+                    "acme",
+                    "j1",
+                    &body::<custd_sdk::CampaignJourneyDraft>(
+                        r#"{"name":"x","definition":{"entry":{"kind":"signup"},"steps":[]}}"#,
+                    ),
+                ))
+            },
+            round_trip::<custd_sdk::CampaignJourney>,
+        ),
+        row(
+            "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}/running",
+            "/api/v1/campaign-email/journeys/acme/j1/running",
+            |c| {
+                drop(c.custd.run_campaign_journey(
+                    "acme",
+                    "j1",
+                    &custd_sdk::CampaignJourneyRunRequest { running: true },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignJourney>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/events",
+            "/api/v1/campaign-email/contacts/acme/events",
+            |c| {
+                drop(c.custd.record_campaign_contact_event(
+                    "acme",
+                    &body::<custd_sdk::CampaignContactEvent>(
+                        r#"{"id":"x","email":"x","name":"x","occurredAt":"x"}"#,
+                    ),
+                ))
+            },
+            round_trip::<custd_sdk::CampaignContactEventReceipt>,
+        ),
+        row(
             "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields",
             "/api/v1/campaign-email/contacts/acme/fields",
             |c| drop(c.custd.list_campaign_contact_fields("acme")),
