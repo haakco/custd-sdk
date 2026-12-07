@@ -95,5 +95,6 @@ fn contact_event_sends_its_id_and_reports_a_repeat() {
     let sent = server.next();
     assert_eq!(sent.method, "POST");
     assert_eq!(sent.target, "/api/v1/campaign-email/contacts/acme/events");
+    assert_eq!(sent.header("authorization"), Some("Bearer app-token"));
     assert_eq!(serde_json::from_str::<Value>(&sent.body).unwrap(), event);
 }
