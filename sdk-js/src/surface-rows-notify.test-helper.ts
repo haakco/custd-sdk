@@ -170,6 +170,20 @@ export const notifyRows: RowArea = {
       call: (c) => c.custd.admin.campaignEmail.getContactProfile("acme", "0193dcde-33e0-710a-a507-55fc9a4c142b"),
     },
     {
+      id: "notification-api PUT /api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
+      params: { companySlug: "acme", stream: "campaign" },
+      call: (c) =>
+        c.custd.provisioning.dataSpaces.setSendingConnection("acme", "campaign", {
+          from: "news@example.invalid",
+          token: "send-only",
+        }),
+    },
+    {
+      id: "notification-api DELETE /api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
+      params: { companySlug: "acme", stream: "transactional" },
+      call: (c) => c.custd.provisioning.dataSpaces.removeSendingConnection("acme", "transactional"),
+    },
+    {
       id: "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}",
       params: { companySlug: "acme" },
       call: (c) => c.custd.admin.campaignEmail.getSignupForm("acme"),

@@ -117,6 +117,8 @@ import {
   type PreviewOwnedCampaignEmailDraftRequest,
   type PreviewOwnedCampaignEmailRevisionRequest,
   type PublishOwnedCampaignEmailRevisionRequest,
+  type SendingConnectionRequest,
+  type SendingStream,
 } from "./admin-campaign-email.js";
 
 export type {
@@ -136,6 +138,8 @@ export type {
   CampaignContactProfileUpdate,
   CampaignContactValue,
   CampaignEmailSignupForm,
+  SendingConnectionRequest,
+  SendingStream,
 } from "./admin-campaign-email.js";
 export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
 
@@ -4538,6 +4542,10 @@ function reservationsPath(dataSpaceSlug: string, suffix: string, parentCompanySl
   return `/data-spaces/${encodeURIComponent(dataSpaceSlug)}/producer-reservations${suffix}${parentQuery(parentCompanySlug)}`;
 }
 
+function sendingConnectionPath(slug: string, stream: SendingStream): string {
+  return `/campaign-email/sending-connections/${encodeURIComponent(slug)}/${encodeURIComponent(stream)}`;
+}
+
 class ProvisioningDataSpaceNamespace {
   constructor(private readonly request: APIRequester) {}
 
@@ -4568,6 +4576,16 @@ class ProvisioningDataSpaceNamespace {
     body: PreviewOwnedCampaignEmailDraftRequest,
   ): Promise<CampaignDraftPreviewResult> {
     return this.request("POST", `/data-spaces/${encodeURIComponent(slug)}/campaign-email-drafts/preview`, body);
+  }
+
+  /** Connects the named data space to its email sending, replacing any earlier connection. */
+  setSendingConnection(slug: string, stream: SendingStream, body: SendingConnectionRequest): Promise<void> {
+    return this.request("PUT", sendingConnectionPath(slug, stream), body);
+  }
+
+  /** Stops new sends for the named data space and stream. Repeating it is safe. */
+  removeSendingConnection(slug: string, stream: SendingStream): Promise<void> {
+    return this.request("DELETE", sendingConnectionPath(slug, stream));
   }
 
   /** Creates a data space under the caller's company; a system administrator names the parent tenant. */

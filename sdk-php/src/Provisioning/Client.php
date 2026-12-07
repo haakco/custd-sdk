@@ -121,6 +121,23 @@ final class Client
         );
     }
 
+    /** Connect this data space to its email sending, replacing any earlier connection. */
+    public function setSendingConnection(string $slug, SendingStream $stream, SendingConnectionRequest $request): void
+    {
+        $this->sendNoContent("PUT", self::sendingConnection($slug, $stream), $request->serialise());
+    }
+
+    /** Stop new sends for this data space and stream. Repeating it is safe. */
+    public function removeSendingConnection(string $slug, SendingStream $stream): void
+    {
+        $this->sendNoContent("DELETE", self::sendingConnection($slug, $stream));
+    }
+
+    private static function sendingConnection(string $slug, SendingStream $stream): string
+    {
+        return "/campaign-email/sending-connections/" . rawurlencode($slug) . "/" . $stream->value;
+    }
+
     public function revokeDataSpace(string $slug, ?string $parentCompanySlug = null): void
     {
         $this->sendNoContent("DELETE", self::withQuery(self::dataSpace($slug), "parentCompanySlug", $parentCompanySlug));
@@ -282,8 +299,9 @@ final class Client
         );
     }
 
-    private function sendNoContent(string $method, string $path): void
+    /** @param array<string, mixed>|null $body */
+    private function sendNoContent(string $method, string $path, ?array $body = null): void
     {
-        Http::request($this->baseUrl, $this->token, $this->transport, $method, $path, null, self::PREFIX);
+        Http::request($this->baseUrl, $this->token, $this->transport, $method, $path, $body, self::PREFIX);
     }
 }

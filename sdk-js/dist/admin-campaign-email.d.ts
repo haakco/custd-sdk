@@ -109,6 +109,13 @@ export type CampaignDraftSource = {
     text: string;
     variables: Record<string, string>;
 };
+/** The mail one sending connection carries: newsletters (a bulk key) or receipts. */
+export type SendingStream = "campaign" | "transactional";
+/** The sender and send-only key for one stream. Custd stores the token encrypted and never returns it. */
+export type SendingConnectionRequest = {
+    from: string;
+    token: string;
+};
 export type PreviewOwnedCampaignEmailDraftRequest = {
     ownerSubject: string;
     source: CampaignDraftSource;

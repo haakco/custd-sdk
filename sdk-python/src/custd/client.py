@@ -26,6 +26,8 @@ from .campaign_email_types import (
     PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest,
     PublishOwnedCampaignEmailRevisionRequest,
+    SendingConnectionRequest,
+    SendingStream,
 )
 from .reporting_types import (
     PreparedDataNextAction,
@@ -1903,6 +1905,16 @@ class DataSpaceProvisioningClient:
         path = f"/data-spaces/{quote_path(slug)}/campaign-email-drafts/preview"
         response = self._provisioning.request("POST", path, dict(request))
         return _decode_dto(CampaignDraftPreviewResult, response)
+
+    def set_sending_connection(self, slug: str, stream: SendingStream, request: SendingConnectionRequest) -> None:
+        """Connect this data space to its email sending, replacing any earlier connection."""
+        path = f"/campaign-email/sending-connections/{quote_path(slug)}/{quote_path(stream)}"
+        self._provisioning.request("PUT", path, dict(request))
+
+    def remove_sending_connection(self, slug: str, stream: SendingStream) -> None:
+        """Stop new sends for this data space and stream. Repeating it is safe."""
+        path = f"/campaign-email/sending-connections/{quote_path(slug)}/{quote_path(stream)}"
+        self._provisioning.request("DELETE", path)
 
     def list(self, parent_company_slug: str | None = None) -> DataSpaceListResponse:
         path = "/data-spaces" + _parent_company_query(parent_company_slug)

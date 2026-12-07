@@ -72,6 +72,40 @@ pub struct CampaignDraftSource {
     pub variables: BTreeMap<String, String>,
 }
 
+/// The mail one sending connection carries.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SendingStream {
+    /// Newsletters; needs a bulk sending key.
+    Campaign,
+    /// Receipts.
+    Transactional,
+}
+
+impl SendingStream {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Campaign => "campaign",
+            Self::Transactional => "transactional",
+        }
+    }
+}
+
+/// The sender and send-only key for one stream. Custd stores the token encrypted and never returns it.
+#[derive(Clone, PartialEq, Eq, Serialize)]
+pub struct SendingConnectionRequest {
+    pub from: String,
+    pub token: String,
+}
+
+impl fmt::Debug for SendingConnectionRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SendingConnectionRequest")
+            .field("from", &self.from)
+            .field("token", &"<redacted>")
+            .finish()
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PreviewOwnedCampaignEmailDraftRequest {
@@ -418,6 +452,14 @@ fn contacts_path(company_slug: &str) -> String {
     )
 }
 
+fn sending_connection_path(slug: &str, stream: SendingStream) -> String {
+    format!(
+        "/api/v1/campaign-email/sending-connections/{}/{}",
+        percent_encode(slug),
+        stream.as_str()
+    )
+}
+
 impl CustdClient {
     /// Read a tenant's campaign signup form using its administrator credential.
     pub fn get_campaign_signup_form(&self, company_slug: &str) -> Result<CampaignSignupForm> {
@@ -659,6 +701,29 @@ impl CustdClient {
             percent_encode(slug),
         );
         self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Connect the named data space to its email sending, replacing any earlier connection.
+    pub fn set_sending_connection(
+        &self,
+        slug: &str,
+        stream: SendingStream,
+        request: &SendingConnectionRequest,
+    ) -> Result<()> {
+        self.call(
+            Method::Put,
+            &sending_connection_path(slug, stream),
+            Some(request),
+        )
+    }
+
+    /// Stop new sends for the named data space and stream. Repeating it is safe.
+    pub fn remove_sending_connection(&self, slug: &str, stream: SendingStream) -> Result<()> {
+        self.call(
+            Method::Delete,
+            &sending_connection_path(slug, stream),
+            NO_BODY,
+        )
     }
 
     /// Publish a trusted-build email campaign artifact.

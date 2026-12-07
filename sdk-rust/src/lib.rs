@@ -445,6 +445,7 @@ pub use campaign_email::{
     CampaignWelcomeDefinition, CampaignWelcomeEnrollment, CampaignWelcomePause,
     CampaignWelcomeSignup, CampaignWelcomeState, PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
+    SendingConnectionRequest, SendingStream,
 };
 pub use client::{ResponseMetadata, record_metadata};
 pub use data_labels::{

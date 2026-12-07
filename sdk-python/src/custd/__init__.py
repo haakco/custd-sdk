@@ -1555,6 +1555,8 @@ __all__ = [
     "PreviewOwnedCampaignEmailDraftRequest",
     "PreviewOwnedCampaignEmailRevisionRequest",
     "PublishOwnedCampaignEmailRevisionRequest",
+    "SendingConnectionRequest",
+    "SendingStream",
     "ReportingPackGenerationAcknowledgement",
     "ReportingPackGenerationStatusDetail",
     "ReportingPackGenerationStatusResponse",
@@ -3242,6 +3244,8 @@ from .campaign_email_types import (
     PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest,
     PublishOwnedCampaignEmailRevisionRequest,
+    SendingConnectionRequest,
+    SendingStream,
 )
 from .client import (
     DataSpaceEntitlementState,

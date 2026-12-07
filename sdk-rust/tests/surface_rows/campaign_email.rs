@@ -110,6 +110,30 @@ pub fn rows() -> Vec<Row> {
             |c| drop(c.custd.get_campaign_signup_form("acme")),
             round_trip::<custd_sdk::CampaignSignupForm>,
         ),
+        bodiless(
+            "notification-api PUT /api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
+            "/api/v1/campaign-email/sending-connections/acme/campaign",
+            |c| {
+                drop(c.custd.set_sending_connection(
+                    "acme",
+                    custd_sdk::SendingStream::Campaign,
+                    &custd_sdk::SendingConnectionRequest {
+                        from: "news@example.invalid".to_owned(),
+                        token: "send-only".to_owned(),
+                    },
+                ))
+            },
+        ),
+        bodiless(
+            "notification-api DELETE /api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
+            "/api/v1/campaign-email/sending-connections/acme/transactional",
+            |c| {
+                drop(
+                    c.custd
+                        .remove_sending_connection("acme", custd_sdk::SendingStream::Transactional),
+                )
+            },
+        ),
         row(
             "notification-api GET /api/v1/campaign-email/audience-lists/{companySlug}",
             "/api/v1/campaign-email/audience-lists/acme",

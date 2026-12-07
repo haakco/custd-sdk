@@ -1219,6 +1219,9 @@ class ProvisioningReservationsNamespace {
 function reservationsPath(dataSpaceSlug, suffix, parentCompanySlug) {
     return `/data-spaces/${encodeURIComponent(dataSpaceSlug)}/producer-reservations${suffix}${parentQuery(parentCompanySlug)}`;
 }
+function sendingConnectionPath(slug, stream) {
+    return `/campaign-email/sending-connections/${encodeURIComponent(slug)}/${encodeURIComponent(stream)}`;
+}
 class ProvisioningDataSpaceNamespace {
     constructor(request) {
         this.request = request;
@@ -1234,6 +1237,14 @@ class ProvisioningDataSpaceNamespace {
     /** Previews and compiles a new campaign email draft in the named data space without sending. */
     previewOwnedCampaignEmailDraft(slug, body) {
         return this.request("POST", `/data-spaces/${encodeURIComponent(slug)}/campaign-email-drafts/preview`, body);
+    }
+    /** Connects the named data space to its email sending, replacing any earlier connection. */
+    setSendingConnection(slug, stream, body) {
+        return this.request("PUT", sendingConnectionPath(slug, stream), body);
+    }
+    /** Stops new sends for the named data space and stream. Repeating it is safe. */
+    removeSendingConnection(slug, stream) {
+        return this.request("DELETE", sendingConnectionPath(slug, stream));
     }
     /** Creates a data space under the caller's company; a system administrator names the parent tenant. */
     create(dataSpace, parentCompanySlug) {

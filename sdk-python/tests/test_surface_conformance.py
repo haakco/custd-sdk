@@ -2889,6 +2889,16 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/campaign-email/contacts/acme/profiles/0193dcde-33e0-710a-a507-55fc9a4c142b",
         lambda c: c.admin.campaign_email.get_contact_profile("acme", "0193dcde-33e0-710a-a507-55fc9a4c142b"),
     ),
+    "notification-api PUT /api/v1/campaign-email/sending-connections/{companySlug}/{stream}": RouteCase(
+        "/api/v1/campaign-email/sending-connections/acme/campaign",
+        lambda c: c.provisioning.data_spaces.set_sending_connection(
+            "acme", "campaign", {"from": "news@example.invalid", "token": "send-only"}
+        ),
+    ),
+    "notification-api DELETE /api/v1/campaign-email/sending-connections/{companySlug}/{stream}": RouteCase(
+        "/api/v1/campaign-email/sending-connections/acme/transactional",
+        lambda c: c.provisioning.data_spaces.remove_sending_connection("acme", "transactional"),
+    ),
     "notification-api GET /api/v1/campaign-email/signup-forms/{companySlug}": RouteCase(
         "/api/v1/campaign-email/signup-forms/acme", lambda c: c.admin.campaign_email.get_signup_form("acme")
     ),
