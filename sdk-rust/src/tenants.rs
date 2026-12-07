@@ -27,6 +27,12 @@ pub struct Tenant {
     pub company_name: String,
     pub company_uuid: String,
     pub enabled: bool,
+    /// The emails of the people who own the company.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub owners: Vec<String>,
+    /// The company that controls this one, when it is a data space.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_slug: Option<String>,
     pub purpose: TenantPurpose,
     pub slug: String,
 }
@@ -35,6 +41,9 @@ pub struct Tenant {
 #[serde(rename_all = "camelCase")]
 pub struct TenantCreateRequest {
     pub company_name: String,
+    /// The first owner, who is invited if they have no Custd sign-in yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_email: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purpose: Option<TenantPurpose>,
     pub slug: String,

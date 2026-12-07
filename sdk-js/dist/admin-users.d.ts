@@ -6,6 +6,7 @@
 import type { RequestOptions } from "./index.js";
 /** The roles a tenant membership can carry. */
 export declare const ADMIN_USER_ROLES: {
+    readonly tenantOwner: "tenant_owner";
     readonly tenantAdmin: "tenant_admin";
     readonly tenantIngestManager: "tenant_ingest_manager";
     readonly tenantAnalyst: "tenant_analyst";

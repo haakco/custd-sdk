@@ -2101,6 +2101,8 @@ class Tenant(TypedDict):
     purpose: TenantPurpose
     enabled: bool
     autoCreateEnvironments: bool
+    owners: list[str]
+    parentSlug: NotRequired[str]
 
 
 class TenantListResponse(TypedDict):
@@ -2111,6 +2113,7 @@ class TenantCreateRequest(TypedDict):
     slug: str
     companyName: str
     purpose: NotRequired[TenantPurpose]
+    ownerEmail: NotRequired[str]
 
 
 class TenantAdminClient:

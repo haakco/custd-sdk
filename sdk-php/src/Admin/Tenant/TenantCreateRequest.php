@@ -13,6 +13,7 @@ final readonly class TenantCreateRequest
         public string $companyName,
         public string $slug,
         public ?string $purpose = null,
+        public ?string $ownerEmail = null,
     ) {
     }
 
@@ -25,6 +26,9 @@ final readonly class TenantCreateRequest
         ];
         if ($this->purpose !== null) {
             $body['purpose'] = $this->purpose;
+        }
+        if ($this->ownerEmail !== null) {
+            $body['ownerEmail'] = $this->ownerEmail;
         }
 
         return $body;

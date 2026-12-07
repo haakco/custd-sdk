@@ -564,6 +564,8 @@ export type AdminTenantCreate = {
     slug: string;
     companyName: string;
     purpose?: AdminTenantPurpose;
+    /** The first owner, who is invited if they have no Custd sign-in yet. */
+    ownerEmail?: string;
 };
 export type AdminTenant = {
     slug: string;
@@ -573,6 +575,10 @@ export type AdminTenant = {
     enabled: boolean;
     purpose: AdminTenantPurpose;
     autoCreateEnvironments: boolean;
+    /** The emails of the people who own the company. */
+    owners: string[];
+    /** The company that controls this one, when it is a data space. */
+    parentSlug?: string;
 };
 export type AdminTenantListResponse = {
     tenants: AdminTenant[];

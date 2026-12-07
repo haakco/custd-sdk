@@ -16,9 +16,10 @@ if TYPE_CHECKING:
 
 AdminUserGlobalState = Literal["enabled", "suspended"]
 AdminUserMembershipState = Literal["active", "ended"]
-AdminUserRoleSlug = Literal["tenant_admin", "tenant_ingest_manager", "tenant_analyst"]
+AdminUserRoleSlug = Literal["tenant_owner", "tenant_admin", "tenant_ingest_manager", "tenant_analyst"]
 
 
+ADMIN_USER_ROLE_TENANT_OWNER: AdminUserRoleSlug = "tenant_owner"
 ADMIN_USER_ROLE_TENANT_ADMIN: AdminUserRoleSlug = "tenant_admin"
 ADMIN_USER_ROLE_TENANT_INGEST_MANAGER: AdminUserRoleSlug = "tenant_ingest_manager"
 ADMIN_USER_ROLE_TENANT_ANALYST: AdminUserRoleSlug = "tenant_analyst"

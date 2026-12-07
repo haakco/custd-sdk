@@ -143,6 +143,8 @@ impl AdminUserMembershipState {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum TenantRole {
+    #[serde(rename = "tenant_owner")]
+    TenantOwner,
     #[serde(rename = "tenant_admin")]
     TenantAdmin,
     #[serde(rename = "tenant_ingest_manager")]
@@ -155,6 +157,7 @@ impl TenantRole {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
         match self {
+            Self::TenantOwner => "tenant_owner",
             Self::TenantAdmin => "tenant_admin",
             Self::TenantIngestManager => "tenant_ingest_manager",
             Self::TenantAnalyst => "tenant_analyst",

@@ -10,6 +10,7 @@ final readonly class Tenant
 {
     /**
      * @param TenantPurpose::* $purpose
+     * @param list<string> $owners the emails of the people who own the company
      */
     public function __construct(
         public bool $autoCreateEnvironments,
@@ -19,6 +20,8 @@ final readonly class Tenant
         public bool $enabled,
         public string $purpose,
         public string $slug,
+        public array $owners = [],
+        public ?string $parentSlug = null,
     ) {
     }
 
@@ -32,6 +35,8 @@ final readonly class Tenant
             Fields::boolean($payload, 'enabled'),
             Fields::string($payload, 'purpose'),
             Fields::string($payload, 'slug'),
+            Fields::optionalStrings($payload, 'owners') ?? [],
+            Fields::optionalString($payload, 'parentSlug'),
         );
     }
 }

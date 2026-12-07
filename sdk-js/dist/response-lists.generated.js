@@ -430,7 +430,8 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/admin/support-access": ["grants"],
     "GET /api/v1/admin/system/status": ["stages", "topTenants"],
     "GET /api/v1/admin/tenant-manifest/{tenantSlug}/readiness": ["operation.pending.lastFailure.resources", "resources"],
-    "GET /api/v1/admin/tenants": ["tenants"],
+    "GET /api/v1/admin/tenants": ["tenants", "tenants[].owners"],
+    "GET /api/v1/admin/tenants/{slug}": ["owners"],
     "GET /api/v1/admin/time-plans": [
         "plans",
         "plans[].definition.annotationSchema.allowedTypes",
@@ -1292,6 +1293,7 @@ export const API_RESPONSE_LISTS = {
     "POST /api/v1/admin/subject-exports": ["perStoreProgress"],
     "POST /api/v1/admin/subject-exports/{requestId}/cancel": ["perStoreProgress"],
     "POST /api/v1/admin/subject-exports/{requestId}/force": ["perStoreProgress"],
+    "POST /api/v1/admin/tenants": ["owners"],
     "POST /api/v1/admin/tenants/{slug}/historical-cleanup": ["per_store"],
     "POST /api/v1/admin/time-plans": [
         "definition.annotationSchema.allowedTypes",

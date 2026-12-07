@@ -5,6 +5,7 @@
  */
 /** The roles a tenant membership can carry. */
 export const ADMIN_USER_ROLES = {
+    tenantOwner: "tenant_owner",
     tenantAdmin: "tenant_admin",
     tenantIngestManager: "tenant_ingest_manager",
     tenantAnalyst: "tenant_analyst",

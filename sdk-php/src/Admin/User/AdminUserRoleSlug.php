@@ -12,6 +12,7 @@ namespace HaakCo\Custd\Admin\User;
  */
 final class AdminUserRoleSlug
 {
+    public const TENANT_OWNER = 'tenant_owner';
     public const TENANT_ADMIN = 'tenant_admin';
     public const TENANT_INGEST_MANAGER = 'tenant_ingest_manager';
     public const TENANT_ANALYST = 'tenant_analyst';
