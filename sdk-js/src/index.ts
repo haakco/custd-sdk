@@ -739,6 +739,16 @@ export {
   type SiteReferringDomain,
   type SiteReferringDomains,
 } from "./admin-site-links.js";
+export type {
+  MailCheck,
+  SiteMailCheck,
+  SiteMailCheckKind,
+  SiteMailCheckResult,
+  SiteMailSender,
+  SiteMailSendersRequest,
+  SiteMailSnapshot,
+  SiteMailSubject,
+} from "./admin-site-mail.js";
 export {
   PRIVATE_UPTIME_FAILURES,
   PRIVATE_UPTIME_STATUSES,

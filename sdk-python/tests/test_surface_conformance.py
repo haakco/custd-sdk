@@ -1213,6 +1213,18 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/site-domains/{domainUuid}/dns-history": RouteCase(
         f"/api/v1/site-domains/{U}/dns-history", lambda c: c.admin.site_domains.list_dns_history(U)
     ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/mail-check": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-check",
+        lambda c: c.admin.site_domains.get_mail_check(U),
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/mail-check": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-check",
+        lambda c: c.admin.site_domains.request_mail_check(U),
+    ),
+    "admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-senders",
+        lambda c: c.admin.site_domains.set_mail_senders(U, {"senders": []}),
+    ),
     "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap": RouteCase(
         f"/api/v1/site-domains/{U}/search/inspections/sitemap",
         lambda c: c.admin.site_domains.request_search_sitemap_inspections(U),

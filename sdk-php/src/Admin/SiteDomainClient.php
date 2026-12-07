@@ -11,6 +11,8 @@ use HaakCo\Custd\Admin\SiteDomain\SavedSiteReportRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAuditDelta;
 use HaakCo\Custd\Admin\SiteDomain\SiteAuditPageList;
 use HaakCo\Custd\Admin\SiteDomain\SiteLighthousePages;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailCheck;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailSendersRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestination;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestinationList;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollector;
@@ -419,6 +421,29 @@ final class SiteDomainClient
     public function listDNSHistory(string $domainUuid, ?string $companySlug = null): SiteDNSHistory
     {
         return SiteDNSHistory::fromPayload($this->send('GET', self::item($domainUuid) . '/dns-history', [], $companySlug));
+    }
+
+    /** Read the domain's sending addresses and the latest check of them and its mail servers. */
+    public function getMailCheck(string $domainUuid, ?string $companySlug = null): SiteMailCheck
+    {
+        return SiteMailCheck::fromPayload($this->send('GET', self::item($domainUuid) . '/mail-check', [], $companySlug));
+    }
+
+    /** Queue a mail check; the route answers 202. Read the result with getMailCheck(). No mail is sent. */
+    public function requestMailCheck(string $domainUuid, ?string $companySlug = null): SiteMailCheck
+    {
+        return SiteMailCheck::fromPayload($this->send('POST', self::item($domainUuid) . '/mail-check', [], $companySlug));
+    }
+
+    /** Replace the addresses the domain sends mail from and queue a check. An empty list removes them all. */
+    public function setMailSenders(
+        string $domainUuid,
+        SiteMailSendersRequest $request,
+        ?string $companySlug = null,
+    ): SiteMailCheck {
+        return SiteMailCheck::fromPayload(
+            $this->send('PUT', self::item($domainUuid) . '/mail-senders', [], $companySlug, $request->toPayload())
+        );
     }
 
     /** Mark the domain verified on a HaakCo system administrator's confirmation. */

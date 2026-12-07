@@ -41,6 +41,7 @@ from custd import (
     CustdClient,
     DNSExpectation,
     RequestError,
+    SiteMailSender,
 )
 
 CONTRACT_FIXTURES = Path(__file__).resolve().parents[2] / "contract-fixtures"
@@ -107,6 +108,30 @@ class SiteDomainRoutesTest(unittest.TestCase):
         self.assertEqual(
             transport.calls,
             [("PUT", url, {"expectations": [declared]}), ("GET", url, None), ("PUT", url, {"expectations": []})],
+        )
+
+    def test_mail_senders_set_check_and_clear(self) -> None:
+        sender: SiteMailSender = {"address": "192.0.2.1", "name": "mail1.example.com"}
+        check = {"kind": "blocklist-psbl", "result": "unknown", "detail": "No answer", "lastResult": "passed"}
+        subject = {"host": "mail1.example.com", "address": "192.0.2.1", "checks": [check]}
+        snapshot = {"checkedAt": "2026-12-08T09:00:00Z", "subjects": [subject]}
+        body = {"domainUuid": DOMAIN, "state": "completed", "senders": [sender], "snapshot": snapshot}
+        domains, transport = site_domains(200, body)
+        check_url = f"{BASE}/{DOMAIN}/mail-check?companySlug=acme"
+        senders_url = f"{BASE}/{DOMAIN}/mail-senders?companySlug=acme"
+
+        domains.set_mail_senders(DOMAIN, {"senders": [sender]}, company_slug="acme")
+        self.assertEqual(domains.get_mail_check(DOMAIN, company_slug="acme"), body)
+        domains.set_mail_senders(DOMAIN, {"senders": []}, company_slug="acme")
+        domains.request_mail_check(DOMAIN, company_slug="acme")
+        self.assertEqual(
+            transport.calls,
+            [
+                ("PUT", senders_url, {"senders": [sender]}),
+                ("GET", check_url, None),
+                ("PUT", senders_url, {"senders": []}),
+                ("POST", check_url, None),
+            ],
         )
 
     def test_watch_is_sent_and_returned(self) -> None:
@@ -647,7 +672,7 @@ class SiteIndexNowTest(unittest.TestCase):
 
 class SiteRuleIdsTest(unittest.TestCase):
     def test_rule_ids_are_unique_and_cover_check_rules(self) -> None:
-        self.assertEqual(78, len(SITE_RULE_IDS))
+        self.assertEqual(84, len(SITE_RULE_IDS))
         self.assertEqual(len(SITE_RULE_IDS), len(set(SITE_RULE_IDS)))
         self.assertIn("tls.expiring-soon", SITE_RULE_IDS)
         self.assertIn("lighthouse.mobile-score-drop", SITE_RULE_IDS)

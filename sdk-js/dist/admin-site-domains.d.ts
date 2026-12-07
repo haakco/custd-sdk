@@ -5,6 +5,7 @@ import type { SiteCampaignLink, SiteCampaignLinkList, SiteCampaignLinkRequest } 
 import type { SiteInsightsExport, SiteSearchMetricPage, SiteSearchMetricsQuery } from "./admin-site-export.js";
 import type { IndexNowState, IndexNowSubmission, IndexNowSubmissionRequest, SiteLighthouseHistory, SiteObservedWording, SitePageCheckRequest, SitePageCheckResponse, SitePageFacts, SitePageRecheck, SitePageRecheckList, SitePageWordingQuery, SiteProjectContext, SiteProjectContextRequest, SiteRemedy, SiteReport, SiteReportShareCreated, SiteReportShareList, SiteReportShareRequest, SiteRobotsTestRequest, SiteRobotsTestResponse, SiteSearchInspection, SiteSearchInspectionList, SiteSearchRowPage, SiteSearchRowsQuery, SiteSearchSitemapInspections, SiteUptimeHistory, SiteWordingCompare, SiteWordingCompareRequest } from "./admin-site-insights.js";
 import type { SiteReferringDomains } from "./admin-site-links.js";
+import type { SiteMailCheck, SiteMailSendersRequest } from "./admin-site-mail.js";
 import type { PrivateUptimeCredential, PrivateUptimeMonitor, PrivateUptimeWork, SiteHeartbeatCreateRequest, SiteHeartbeatCredential, SiteHeartbeatList, SiteMaintenanceWindow, SiteMaintenanceWindowRequest, SiteMaintenanceWindows } from "./admin-site-monitors.js";
 import type { SiteNextActions, SitePortfolioSummary } from "./admin-site-next-actions.js";
 import type { SitePageSearchQueries } from "./admin-site-page-queries.js";
@@ -102,6 +103,12 @@ export declare const SiteRule: {
     readonly TLSExpiringSoon: "tls.expiring-soon";
     readonly RegistrationExpiring: "registration.expiring";
     readonly DNSUnexpected: "dns.unexpected-record";
+    readonly MailAddress: "mail.address";
+    readonly MailEncryption: "mail.encryption";
+    readonly MailReverseDNS: "mail.reverse-dns";
+    readonly MailForwardDNS: "mail.forward-dns";
+    readonly MailBlocklistNordSpam: "mail.blocklist-nordspam";
+    readonly MailBlocklistPSBL: "mail.blocklist-psbl";
     readonly LighthouseDesktopDrop: "lighthouse.desktop-score-drop";
     readonly LighthouseMobileDrop: "lighthouse.mobile-score-drop";
     readonly SearchLowCTR: "search.low-ctr";
@@ -593,6 +600,12 @@ export declare class SiteDomainAdminClient {
     setDNSExpectations(domainUuid: string, body: SiteDNSExpectationsRequest, options?: SiteDomainRequestOptions): Promise<SiteDNSExpectationList>;
     /** Reads how the domain's records have changed, newest first. */
     listDNSHistory(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSHistory>;
+    /** Reads the domain's sending addresses and the latest check of them and its mail servers. */
+    getMailCheck(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteMailCheck>;
+    /** Queues a mail check (202); read the result with getMailCheck. No mail is sent. */
+    requestMailCheck(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteMailCheck>;
+    /** Replaces the addresses the domain sends mail from and queues a check. An empty list removes them all. */
+    setMailSenders(domainUuid: string, body: SiteMailSendersRequest, options?: SiteDomainRequestOptions): Promise<SiteMailCheck>;
     /** Claims a host for a Site and returns the verification instructions. */
     create(body: SiteDomainCreateRequest, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
     /** Lists one Site's domains. A site-bound credential may omit siteUuid for its own Site. */

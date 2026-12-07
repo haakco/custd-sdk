@@ -2,10 +2,10 @@ use custd_sdk::{
     SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest, SiteDnsCheck,
     SiteDnsExpectationList, SiteDnsExpectationsRequest, SiteDnsHistory, SiteDomainWithUptimePath,
     SiteHeartbeatCreate, SiteHeartbeatCredential, SiteHeartbeatList, SiteIncident,
-    SiteIncidentListResponse, SiteMaintenanceWindow, SiteMaintenanceWindowRequest,
-    SiteMaintenanceWindows, SitePrivateUptimeCredential, SitePrivateUptimeMonitor,
-    SitePrivateUptimeMonitorCreate, SitePrivateUptimeWork, SiteProbeListResponse,
-    SiteProbesRequest, SiteUptimeHistory,
+    SiteIncidentListResponse, SiteMailCheck, SiteMailSendersRequest, SiteMaintenanceWindow,
+    SiteMaintenanceWindowRequest, SiteMaintenanceWindows, SitePrivateUptimeCredential,
+    SitePrivateUptimeMonitor, SitePrivateUptimeMonitorCreate, SitePrivateUptimeWork,
+    SiteProbeListResponse, SiteProbesRequest, SiteUptimeHistory,
 };
 
 use super::{body, round_trip};
@@ -209,6 +209,30 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/site-domains/d-1/dns-history?companySlug=acme",
             |c| drop(c.custd.list_site_dns_history("d-1", Some("acme"))),
             round_trip::<SiteDnsHistory>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/{domainUuid}/mail-check",
+            "/api/v1/site-domains/d-1/mail-check?companySlug=acme",
+            |c| drop(c.custd.get_site_mail_check("d-1", Some("acme"))),
+            round_trip::<SiteMailCheck>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/{domainUuid}/mail-check",
+            "/api/v1/site-domains/d-1/mail-check?companySlug=acme",
+            |c| drop(c.custd.request_site_mail_check("d-1", Some("acme"))),
+            round_trip::<SiteMailCheck>,
+        ),
+        row(
+            "admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders",
+            "/api/v1/site-domains/d-1/mail-senders?companySlug=acme",
+            |c| {
+                drop(c.custd.set_site_mail_senders(
+                    "d-1",
+                    &body::<SiteMailSendersRequest>(r#"{"senders":[]}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<SiteMailCheck>,
         ),
         row(
             "admin-api PUT /api/v1/site-domains/alert-destination",

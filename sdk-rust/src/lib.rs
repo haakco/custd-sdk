@@ -95,6 +95,7 @@ mod site_domains;
 mod site_findings;
 mod site_insights_admin;
 mod site_keywords;
+mod site_mail;
 mod site_monitor_reports;
 mod site_monitors;
 mod site_pages;
@@ -256,6 +257,10 @@ pub use site_keywords::{
     SiteRankObservationState, SiteRankings, SiteRankingsPool, SiteRankingsSource,
     SiteRelatedKeyword, SiteRelatedKeywords, SiteSearchPoolBand, SiteTrackedKeyword,
     SiteTrackedKeywordRequest, SiteTrackedKeywordStatus, SiteTrackedKeywordUpdate,
+};
+pub use site_mail::{
+    MailCheck, SiteMailCheck, SiteMailCheckKind, SiteMailCheckResult, SiteMailSender,
+    SiteMailSendersRequest, SiteMailSnapshot, SiteMailSubject,
 };
 pub use site_monitors::{
     SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest, SiteDeliveryCache,

@@ -84,6 +84,12 @@ final class SiteRule
     public const TLS_EXPIRING_SOON = 'tls.expiring-soon';
     public const REGISTRATION_EXPIRING = 'registration.expiring';
     public const DNS_UNEXPECTED_RECORD = 'dns.unexpected-record';
+    public const MAIL_ADDRESS = 'mail.address';
+    public const MAIL_ENCRYPTION = 'mail.encryption';
+    public const MAIL_REVERSE_DNS = 'mail.reverse-dns';
+    public const MAIL_FORWARD_DNS = 'mail.forward-dns';
+    public const MAIL_BLOCKLIST_NORDSPAM = 'mail.blocklist-nordspam';
+    public const MAIL_BLOCKLIST_PSBL = 'mail.blocklist-psbl';
     public const LOGS_CRAWLER_NOT_FOUND = 'logs.crawler-not-found';
     public const LIGHTHOUSE_DESKTOP_SCORE_DROP = 'lighthouse.desktop-score-drop';
     public const LIGHTHOUSE_MOBILE_SCORE_DROP = 'lighthouse.mobile-score-drop';

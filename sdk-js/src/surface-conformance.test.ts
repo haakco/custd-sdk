@@ -756,6 +756,21 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.siteDomains.listDNSHistory("domainUuid-1", { companySlug: "acme" }),
   },
   {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/mail-check",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getMailCheck("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/mail-check",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.requestMailCheck("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.setMailSenders("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.requestSearchSitemapInspections("domainUuid-1", { companySlug: "acme" }),

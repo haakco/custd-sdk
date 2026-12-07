@@ -88,6 +88,12 @@ export const SiteRule = {
     TLSExpiringSoon: "tls.expiring-soon",
     RegistrationExpiring: "registration.expiring",
     DNSUnexpected: "dns.unexpected-record",
+    MailAddress: "mail.address",
+    MailEncryption: "mail.encryption",
+    MailReverseDNS: "mail.reverse-dns",
+    MailForwardDNS: "mail.forward-dns",
+    MailBlocklistNordSpam: "mail.blocklist-nordspam",
+    MailBlocklistPSBL: "mail.blocklist-psbl",
     LighthouseDesktopDrop: "lighthouse.desktop-score-drop",
     LighthouseMobileDrop: "lighthouse.mobile-score-drop",
     SearchLowCTR: "search.low-ctr",
@@ -139,6 +145,18 @@ export class SiteDomainAdminClient {
     /** Reads how the domain's records have changed, newest first. */
     listDNSHistory(domainUuid, options) {
         return this.send("GET", `${domainPath(domainUuid)}/dns-history`, {}, undefined, options);
+    }
+    /** Reads the domain's sending addresses and the latest check of them and its mail servers. */
+    getMailCheck(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/mail-check`, {}, undefined, options);
+    }
+    /** Queues a mail check (202); read the result with getMailCheck. No mail is sent. */
+    requestMailCheck(domainUuid, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/mail-check`, {}, undefined, options);
+    }
+    /** Replaces the addresses the domain sends mail from and queues a check. An empty list removes them all. */
+    setMailSenders(domainUuid, body, options) {
+        return this.send("PUT", `${domainPath(domainUuid)}/mail-senders`, {}, body, options);
     }
     /** Claims a host for a Site and returns the verification instructions. */
     create(body, options) {

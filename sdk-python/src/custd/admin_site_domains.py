@@ -63,6 +63,7 @@ from .admin_site_insights import (
     SiteWordingCompare,
 )
 from .admin_site_links import SiteReferringDomains
+from .admin_site_mail import SiteMailCheck, SiteMailSendersRequest
 from .admin_site_monitoring import (
     PrivateUptimeCreateRequest,
     PrivateUptimeCredential,
@@ -313,6 +314,12 @@ SITE_RULE_TLS_EXPIRING: SiteFindingRule = "tls.expiring"
 SITE_RULE_TLS_EXPIRING_SOON: SiteFindingRule = "tls.expiring-soon"
 SITE_RULE_REGISTRATION_EXPIRING: SiteFindingRule = "registration.expiring"
 SITE_RULE_DNS_UNEXPECTED: SiteFindingRule = "dns.unexpected-record"
+SITE_RULE_MAIL_ADDRESS: SiteFindingRule = "mail.address"
+SITE_RULE_MAIL_ENCRYPTION: SiteFindingRule = "mail.encryption"
+SITE_RULE_MAIL_REVERSE_DNS: SiteFindingRule = "mail.reverse-dns"
+SITE_RULE_MAIL_FORWARD_DNS: SiteFindingRule = "mail.forward-dns"
+SITE_RULE_MAIL_BLOCKLIST_NORDSPAM: SiteFindingRule = "mail.blocklist-nordspam"
+SITE_RULE_MAIL_BLOCKLIST_PSBL: SiteFindingRule = "mail.blocklist-psbl"
 SITE_RULE_SEARCH_LOW_CTR: SiteFindingRule = "search.low-ctr"
 SITE_RULE_SEARCH_POSITION_DROP: SiteFindingRule = "search.position-drop"
 SITE_RULE_LIGHTHOUSE_DESKTOP_DROP: SiteFindingRule = "lighthouse.desktop-score-drop"
@@ -393,6 +400,12 @@ SITE_RULE_IDS: tuple[str, ...] = (
     SITE_RULE_TLS_EXPIRING_SOON,
     SITE_RULE_REGISTRATION_EXPIRING,
     SITE_RULE_DNS_UNEXPECTED,
+    SITE_RULE_MAIL_ADDRESS,
+    SITE_RULE_MAIL_ENCRYPTION,
+    SITE_RULE_MAIL_REVERSE_DNS,
+    SITE_RULE_MAIL_FORWARD_DNS,
+    SITE_RULE_MAIL_BLOCKLIST_NORDSPAM,
+    SITE_RULE_MAIL_BLOCKLIST_PSBL,
     SITE_RULE_SEARCH_LOW_CTR,
     SITE_RULE_SEARCH_POSITION_DROP,
     SITE_RULE_LIGHTHOUSE_DESKTOP_DROP,
@@ -411,6 +424,12 @@ SITE_CHECK_RULE_IDS: tuple[str, ...] = (
     SITE_RULE_TLS_EXPIRING_SOON,
     SITE_RULE_REGISTRATION_EXPIRING,
     SITE_RULE_DNS_UNEXPECTED,
+    SITE_RULE_MAIL_ADDRESS,
+    SITE_RULE_MAIL_ENCRYPTION,
+    SITE_RULE_MAIL_REVERSE_DNS,
+    SITE_RULE_MAIL_FORWARD_DNS,
+    SITE_RULE_MAIL_BLOCKLIST_NORDSPAM,
+    SITE_RULE_MAIL_BLOCKLIST_PSBL,
 )
 
 
@@ -1400,6 +1419,23 @@ class SiteDomainAdminClient:
         """Return how the domain's records have changed, newest first."""
         path = _domain_path(domain_uuid) + "/dns-history"
         return cast(SiteDNSHistory, self._request("GET", path, {}, company_slug))
+
+    def get_mail_check(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteMailCheck:
+        """Return the domain's sending addresses and the latest check of them and its mail servers."""
+        path = _domain_path(domain_uuid) + "/mail-check"
+        return cast(SiteMailCheck, self._request("GET", path, {}, company_slug))
+
+    def request_mail_check(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteMailCheck:
+        """Queue a mail check (202); read the result with get_mail_check. No mail is sent."""
+        path = _domain_path(domain_uuid) + "/mail-check"
+        return cast(SiteMailCheck, self._request("POST", path, {}, company_slug))
+
+    def set_mail_senders(
+        self, domain_uuid: str, request: SiteMailSendersRequest, *, company_slug: str | None = None
+    ) -> SiteMailCheck:
+        """Replace the addresses the domain sends mail from and queue a check. An empty list removes them all."""
+        path = _domain_path(domain_uuid) + "/mail-senders"
+        return cast(SiteMailCheck, self._request("PUT", path, {}, company_slug, dict(request)))
 
     def get_uptime_history(
         self, domain_uuid: str, response_days: int | None = None, *, company_slug: str | None = None

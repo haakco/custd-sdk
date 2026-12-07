@@ -18,6 +18,10 @@ use HaakCo\Custd\Admin\SiteDomain\SiteDomainWatch;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainChecks;
 use HaakCo\Custd\Admin\SiteDomain\SiteChromeUx;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingState;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailCheckKind;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailCheckResult;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailSender;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailSendersRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteProbeSpec;
 use HaakCo\Custd\Admin\SiteDomain\SiteRule;
 use HaakCo\Custd\Admin\SiteDomain\SiteSearchConnectionStatus;
@@ -59,6 +63,52 @@ final class SiteDomainClientTest extends TestCase
             ['PUT', $url, ['expectations' => [$declared]]],
             ['GET', $url, null],
             ['PUT', $url, ['expectations' => []]],
+        ], $calls);
+    }
+
+    public function testMailSendersSetCheckAndClear(): void
+    {
+        $calls = [];
+        $transport = static function (string $method, string $url, ?array $request) use (&$calls): array {
+            $calls[] = [$method, $url, $request];
+            $checks = [['kind' => 'blocklist-psbl', 'result' => 'unknown', 'detail' => 'No answer', 'lastResult' => 'passed']];
+            $body = $method === 'GET' ? [
+                'domainUuid' => 'd-1',
+                'state' => 'completed',
+                'senders' => [['address' => '192.0.2.1', 'name' => 'mail1.example.com']],
+                'snapshot' => ['checkedAt' => '2026-12-08T09:00:00Z', 'subjects' => [
+                    ['host' => 'mx.example.com', 'checks' => null],
+                    ['host' => 'mail1.example.com', 'address' => '192.0.2.1', 'checks' => $checks],
+                ]],
+            ] : ['domainUuid' => 'd-1', 'state' => 'queued', 'senders' => null];
+
+            return ['status' => $method === 'POST' ? 202 : 200, 'body' => json_encode($body, JSON_THROW_ON_ERROR)];
+        };
+        $domains = (new CustdClient('http://localhost:8080', 'token', ['admin_http_client' => $transport]))
+            ->adminSiteDomains();
+        $sender = new SiteMailSender('192.0.2.1', 'mail1.example.com');
+
+        $queued = $domains->setMailSenders('d-1', new SiteMailSendersRequest([$sender]), 'acme');
+        self::assertSame([], $queued->senders);
+        self::assertNull($queued->snapshot);
+        $read = $domains->getMailCheck('d-1', 'acme');
+        self::assertEquals([$sender], $read->senders);
+        self::assertNotNull($read->snapshot);
+        [$server, $address] = $read->snapshot->subjects;
+        self::assertNull($server->address);
+        self::assertSame('192.0.2.1', $address->address);
+        self::assertSame(SiteMailCheckKind::BLOCKLIST_PSBL, $address->checks[0]->kind);
+        self::assertSame(SiteMailCheckResult::UNKNOWN, $address->checks[0]->result);
+        self::assertSame(SiteMailCheckResult::PASSED, $address->checks[0]->lastResult);
+        $domains->setMailSenders('d-1', new SiteMailSendersRequest([]), 'acme');
+        $domains->requestMailCheck('d-1', 'acme');
+        $check = self::BASE . '/d-1/mail-check?companySlug=acme';
+        $senders = self::BASE . '/d-1/mail-senders?companySlug=acme';
+        self::assertSame([
+            ['PUT', $senders, ['senders' => [['address' => '192.0.2.1', 'name' => 'mail1.example.com']]]],
+            ['GET', $check, null],
+            ['PUT', $senders, ['senders' => []]],
+            ['POST', $check, null],
         ], $calls);
     }
 
@@ -332,7 +382,7 @@ final class SiteDomainClientTest extends TestCase
     public function testSiteRuleNamesEveryCatalogueRuleAndTheFixtureFindings(): void
     {
         $rules = (new \ReflectionClass(SiteRule::class))->getConstants();
-        self::assertCount(78, $rules);
+        self::assertCount(84, $rules);
         $fixture = json_decode(
             (string) file_get_contents(__DIR__ . "/../../contract-fixtures/site-insights.json"),
             true,

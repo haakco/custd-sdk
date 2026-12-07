@@ -698,6 +698,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "runs[].diagnostics.opportunities[].items",
   ],
   "GET /api/v1/site-domains/{domainUuid}/lighthouse/pages": ["urls"],
+  "GET /api/v1/site-domains/{domainUuid}/mail-check": ["senders", "snapshot.subjects", "snapshot.subjects[].checks"],
   "GET /api/v1/site-domains/{domainUuid}/maintenance": ["windows"],
   "GET /api/v1/site-domains/{domainUuid}/next-actions": ["actions", "notChecked"],
   "GET /api/v1/site-domains/{domainUuid}/page-facts": ["headings", "hreflang"],
@@ -1585,6 +1586,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   ],
   "POST /api/v1/site-domains/{domainUuid}/indexnow/submissions": ["urls"],
   "POST /api/v1/site-domains/{domainUuid}/indexnow/verify": ["submissions", "submissions[].urls"],
+  "POST /api/v1/site-domains/{domainUuid}/mail-check": ["senders", "snapshot.subjects", "snapshot.subjects[].checks"],
   "POST /api/v1/site-domains/{domainUuid}/page-check": ["checkedRules", "findings", "page.headings", "page.hreflang"],
   "POST /api/v1/site-domains/{domainUuid}/page-rechecks": ["fixedRules", "openRules"],
   "POST /api/v1/site-domains/{domainUuid}/rankings/keywords": ["observations"],
@@ -1700,6 +1702,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   ],
   "PUT /api/v1/site-domains/{domainUuid}/indexnow": ["submissions", "submissions[].urls"],
   "PUT /api/v1/site-domains/{domainUuid}/lighthouse/pages": ["urls"],
+  "PUT /api/v1/site-domains/{domainUuid}/mail-senders": ["senders", "snapshot.subjects", "snapshot.subjects[].checks"],
   "PUT /api/v1/site-domains/{domainUuid}/probes": ["probes"],
   "PUT /api/v1/site-domains/{domainUuid}/rankings/keywords/{keywordUuid}": ["observations"],
   "PUT /api/v1/site-domains/{domainUuid}/saved-reports/{reportUuid}": [

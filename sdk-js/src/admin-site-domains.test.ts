@@ -79,6 +79,33 @@ describe("site domain admin client", () => {
     expect(sent(fetchImpl, 2)).toEqual({ url, method: "PUT", body: { expectations: [] } });
   });
 
+  it("sets, checks and clears mail senders", async () => {
+    const sender = { address: "192.0.2.1", name: "mail1.example.com" };
+    const unknown = { kind: "blocklist-psbl", result: "unknown", detail: "No answer", lastResult: "passed" };
+    const subjects = [{ host: sender.name, address: sender.address, checks: [unknown] }];
+    const result = { domainUuid, state: "completed", senders: [sender], snapshot: { checkedAt: "x", subjects } };
+    const queued = { domainUuid, state: "queued", senders: [] };
+    const { client, fetchImpl } = newClient(
+      respond(200, result),
+      respond(200, result),
+      respond(200, queued),
+      respond(202, queued),
+    );
+    const domains = client.admin.siteDomains;
+    const options = { companySlug: "acme" };
+    const check = `${base}/site-domains/${domainUuid}/mail-check?companySlug=acme`;
+    const senders = `${base}/site-domains/${domainUuid}/mail-senders?companySlug=acme`;
+
+    await domains.setMailSenders(domainUuid, { senders: [sender] }, options);
+    expect((await domains.getMailCheck(domainUuid, options)).snapshot?.subjects).toEqual(subjects);
+    expect(await domains.setMailSenders(domainUuid, { senders: [] }, options)).toEqual(queued);
+    expect(await domains.requestMailCheck(domainUuid, options)).toEqual(queued);
+    expect(sent(fetchImpl, 0)).toEqual({ url: senders, method: "PUT", body: { senders: [sender] } });
+    expect(sent(fetchImpl, 1)).toEqual({ url: check, method: "GET", body: undefined });
+    expect(sent(fetchImpl, 2)).toEqual({ url: senders, method: "PUT", body: { senders: [] } });
+    expect(sent(fetchImpl, 3)).toEqual({ url: check, method: "POST", body: undefined });
+  });
+
   it("sends and returns what a domain is watched for", async () => {
     const { client, fetchImpl } = newClient(respond(201, { ...recorded.domain, watch: "records" }));
     const domain = await client.admin.siteDomains.create({ host: "mail.example.com", watch: "records" });
