@@ -224,17 +224,19 @@ pub use site_analytics::{
     SiteTrafficReferrerClass, SiteTrafficSlowPath, SiteTrafficTotals,
 };
 pub use site_dns::{
-    SiteDnsAnswer, SiteDnsAnswerStatus, SiteDnsCheck, SiteDnsCheckState, SiteDnsLookup,
-    SiteDnsOutcome, SiteDnsPurpose, SiteDnsRecord, SiteDnsRecordType, SiteDnsSnapshot,
+    DnsExpectation, SiteDnsAnswer, SiteDnsAnswerStatus, SiteDnsCheck, SiteDnsCheckState,
+    SiteDnsExpectation, SiteDnsExpectationList, SiteDnsExpectationResult,
+    SiteDnsExpectationsRequest, SiteDnsLookup, SiteDnsMatch, SiteDnsOutcome, SiteDnsPurpose,
+    SiteDnsRecord, SiteDnsRecordType, SiteDnsSnapshot,
 };
 pub use site_domains::{
     SiteBrowserCollector, SiteBrowserCollectorRequest, SiteBrowserCollectorRequestMode,
     SiteCheckSettingsRequest, SiteChromeUX, SiteChromeUXObservation, SiteDomain,
     SiteDomainAttestation, SiteDomainAudit, SiteDomainChecks, SiteDomainChecksMode,
     SiteDomainCreateRequest, SiteDomainListResponse, SiteDomainListWithUptimePaths,
-    SiteDomainOwnership, SiteDomainVerification, SiteDomainWithUptimePath, SiteFindingCounts,
-    SiteHTTPExpectations, SiteHTTPJSONExpectation, SiteHTTPPathExpectations, SiteIncident,
-    SiteNextAction, SiteNextActionSeverity, SiteNextActionTarget, SiteNextActions,
+    SiteDomainOwnership, SiteDomainVerification, SiteDomainWatch, SiteDomainWithUptimePath,
+    SiteFindingCounts, SiteHTTPExpectations, SiteHTTPJSONExpectation, SiteHTTPPathExpectations,
+    SiteIncident, SiteNextAction, SiteNextActionSeverity, SiteNextActionTarget, SiteNextActions,
     SitePortfolioDomain, SitePortfolioSummary, SiteRegistrationExpiry, SiteSummary, SiteTLS,
     SiteUptime, SiteUptimeStatus, SiteWarming,
 };

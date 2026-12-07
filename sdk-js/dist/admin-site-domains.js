@@ -127,6 +127,14 @@ export class SiteDomainAdminClient {
     requestDNSCheck(domainUuid, options) {
         return this.send("POST", `${domainPath(domainUuid)}/dns-check`, {}, undefined, options);
     }
+    /** Reads the records the domain should publish and whether each does. */
+    listDNSExpectations(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/dns-expectations`, {}, undefined, options);
+    }
+    /** Replaces the records the domain should publish. An empty list removes them all. */
+    setDNSExpectations(domainUuid, body, options) {
+        return this.send("PUT", `${domainPath(domainUuid)}/dns-expectations`, {}, body, options);
+    }
     /** Claims a host for a Site and returns the verification instructions. */
     create(body, options) {
         return this.send("POST", siteDomainsPath, {}, body, options);

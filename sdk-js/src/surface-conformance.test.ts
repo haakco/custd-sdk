@@ -741,6 +741,16 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.siteDomains.requestDNSCheck("domainUuid-1", { companySlug: "acme" }),
   },
   {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/dns-expectations",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.listDNSExpectations("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api PUT /api/v1/site-domains/{domainUuid}/dns-expectations",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.setDNSExpectations("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.requestSearchSitemapInspections("domainUuid-1", { companySlug: "acme" }),

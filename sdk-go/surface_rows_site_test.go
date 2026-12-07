@@ -296,6 +296,22 @@ var siteDomainSurfaceRows = []surfaceRow{
 		},
 	},
 	{
+		id:   "admin-api GET /api/v1/site-domains/{domainUuid}/dns-expectations",
+		path: "/api/v1/site-domains/a1/dns-expectations",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.Admin.SiteDomains.DNSExpectations(context.Background(), "a1")
+			return err
+		},
+	},
+	{
+		id:   "admin-api PUT /api/v1/site-domains/{domainUuid}/dns-expectations",
+		path: "/api/v1/site-domains/a1/dns-expectations",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.Admin.SiteDomains.SetDNSExpectations(context.Background(), "a1", AdminSiteDNSExpectationsRequest{})
+			return err
+		},
+	},
+	{
 		id:   "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap",
 		path: "/api/v1/site-domains/a1/search/inspections/sitemap",
 		call: func(e *surfaceEnv) error {

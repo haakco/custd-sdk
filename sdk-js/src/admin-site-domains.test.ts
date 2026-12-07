@@ -52,6 +52,40 @@ describe("site domain admin client", () => {
     expect(sent(fetchImpl, 2)).toEqual({ url, method: "PUT", body: { probes: [] } });
   });
 
+  it("replaces, reads and clears DNS expectations", async () => {
+    const declared = {
+      host: "example.com",
+      recordType: "MX" as const,
+      match: "exact" as const,
+      values: ["10 mx.example.net"],
+    };
+    const result = { expectations: [{ ...declared, result: "pending", observed: null }] };
+    const { client, fetchImpl } = newClient(
+      respond(200, result),
+      respond(200, result),
+      respond(200, { expectations: null }),
+    );
+    const domains = client.admin.siteDomains;
+    const options = { companySlug: "acme" };
+    const url = `${base}/site-domains/${domainUuid}/dns-expectations?companySlug=acme`;
+
+    await domains.setDNSExpectations(domainUuid, { expectations: [declared] }, options);
+    expect((await domains.listDNSExpectations(domainUuid, options)).expectations).toEqual([
+      { ...declared, result: "pending", observed: [] },
+    ]);
+    expect(await domains.setDNSExpectations(domainUuid, { expectations: [] }, options)).toEqual({ expectations: [] });
+    expect(sent(fetchImpl, 0)).toEqual({ url, method: "PUT", body: { expectations: [declared] } });
+    expect(sent(fetchImpl, 1)).toEqual({ url, method: "GET", body: undefined });
+    expect(sent(fetchImpl, 2)).toEqual({ url, method: "PUT", body: { expectations: [] } });
+  });
+
+  it("sends and returns what a domain is watched for", async () => {
+    const { client, fetchImpl } = newClient(respond(201, { ...recorded.domain, watch: "records" }));
+    const domain = await client.admin.siteDomains.create({ host: "mail.example.com", watch: "records" });
+    expect(domain.watch).toBe("records");
+    expect(sent(fetchImpl, 0).body).toEqual({ host: "mail.example.com", watch: "records" });
+  });
+
   it("sends every operation to its admin-api route and returns the recorded response", async () => {
     const sites = (...responses: Response[]) => {
       const pair = newClient(...responses);

@@ -632,6 +632,11 @@ export const API_RESPONSE_LISTS = {
         "snapshot.lookups[].answers[].records",
         "snapshot.lookups[].records",
     ],
+    "GET /api/v1/site-domains/{domainUuid}/dns-expectations": [
+        "expectations",
+        "expectations[].observed",
+        "expectations[].values",
+    ],
     "GET /api/v1/site-domains/{domainUuid}/export": [
         "monitoring.findings.findings",
         "monitoring.incidents.incidents",
@@ -1679,6 +1684,11 @@ export const API_RESPONSE_LISTS = {
         "declaration.server.systemPackages",
     ],
     "PUT /api/v1/producer-provisioning/{clientId}/signing-keys": ["keyFingerprints", "publicKeys"],
+    "PUT /api/v1/site-domains/{domainUuid}/dns-expectations": [
+        "expectations",
+        "expectations[].observed",
+        "expectations[].values",
+    ],
     "PUT /api/v1/site-domains/{domainUuid}/indexnow": ["submissions", "submissions[].urls"],
     "PUT /api/v1/site-domains/{domainUuid}/lighthouse/pages": ["urls"],
     "PUT /api/v1/site-domains/{domainUuid}/probes": ["probes"],

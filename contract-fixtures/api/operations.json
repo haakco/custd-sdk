@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-06",
     "sha256": {
-      "admin-api.openapi.yaml": "ee8a024e6e47eff6f7db0aa5369cc0aba4f863a30dfd60486550160ba5984b0d",
+      "admin-api.openapi.yaml": "bac6bba22c9bacd49a571185a1a339a72805f464efd3af2d15a0155ccb1ab7e6",
       "analytics-api.openapi.yaml": "46551da9cadd1b9055aed601437e0d34732be9960efe9f9644510bd6afdbb3af",
-      "api-operations.json": "72ab2161fe6798993593410008ded7e218924c1faaef6c5b6b26b450d0d7fb0d"
+      "api-operations.json": "89fd55c74bb9a91d302b7cb4ed7a0cb27c06d56dfe1292d130888d870a4f878c"
     }
   },
   "operations": [
@@ -3640,6 +3640,21 @@
         }
       ],
       "example": "examples/getSiteDNSCheck.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/dns-expectations",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/dns-expectations",
+      "sdk": "required",
+      "operationId": "listSiteDNSExpectations",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/listSiteDNSExpectations.json"
     },
     {
       "id": "admin-api GET /api/v1/site-domains/{domainUuid}/export",
@@ -8334,6 +8349,21 @@
         }
       ],
       "example": "examples/setSiteCheckMode.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/dns-expectations",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/site-domains/{domainUuid}/dns-expectations",
+      "sdk": "required",
+      "operationId": "setSiteDNSExpectations",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/setSiteDNSExpectations.json"
     },
     {
       "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/indexnow",

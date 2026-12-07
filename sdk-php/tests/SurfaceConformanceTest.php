@@ -369,6 +369,8 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api GET /api/v1/site-domains/alert-destinations', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->listAlertDestinations()],
             ['admin-api GET /api/v1/site-domains/{domainUuid}/dns-check', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->getDNSCheck(self::A)],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/dns-check', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->requestDNSCheck(self::A)],
+            ['admin-api GET /api/v1/site-domains/{domainUuid}/dns-expectations', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->listDNSExpectations(self::A)],
+            ['admin-api PUT /api/v1/site-domains/{domainUuid}/dns-expectations', 'PUT', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->setDNSExpectations(self::A, new SD\SiteDNSExpectationsRequest([]))],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->requestSearchSitemapInspections(self::A)],
             ['admin-api PUT /api/v1/site-domains/alert-destination', 'PUT', [], fn (CustdClient $c) => $c->adminSiteDomains()->setAlertDestination(null, null)],
             ['admin-api GET /api/v1/site-domains/{domainUuid}/incidents', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->listIncidents(self::A)],

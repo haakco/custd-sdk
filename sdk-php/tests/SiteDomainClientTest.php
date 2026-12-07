@@ -6,9 +6,15 @@ namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\Admin\AdminProblemException;
 use HaakCo\Custd\Admin\SiteDomain\CreateSiteDomainRequest;
+use HaakCo\Custd\Admin\SiteDomain\DNSExpectation;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollectorMode;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollectorRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteCheckMode;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationResult;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationsRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSMatch;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSRecordType;
+use HaakCo\Custd\Admin\SiteDomain\SiteDomainWatch;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainChecks;
 use HaakCo\Custd\Admin\SiteDomain\SiteChromeUx;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingState;
@@ -25,6 +31,48 @@ use HaakCo\Custd\Admin\SiteDomain\SiteProbeKind;
 final class SiteDomainClientTest extends TestCase
 {
     private const BASE = "http://localhost:8080/api/v1/site-domains";
+
+    public function testDNSExpectationsSetReadAndClear(): void
+    {
+        $calls = [];
+        $declared = ['host' => 'example.com', 'recordType' => 'MX', 'match' => 'exact', 'values' => ['10 mx.example.net']];
+        $transport = static function (string $method, string $url, ?array $request) use (&$calls, $declared): array {
+            $calls[] = [$method, $url, $request];
+            $list = $request === ['expectations' => []] ? null : [[...$declared, 'result' => 'pending', 'observed' => null]];
+
+            return ['status' => 200, 'body' => json_encode(['expectations' => $list], JSON_THROW_ON_ERROR)];
+        };
+        $domains = (new CustdClient('http://localhost:8080', 'token', ['admin_http_client' => $transport]))
+            ->adminSiteDomains();
+        $url = self::BASE . '/d-1/dns-expectations?companySlug=acme';
+        $mx = new DNSExpectation('example.com', SiteDNSRecordType::MX, SiteDNSMatch::EXACT, ['10 mx.example.net']);
+
+        $domains->setDNSExpectations('d-1', new SiteDNSExpectationsRequest([$mx]), 'acme');
+        $result = $domains->listDNSExpectations('d-1', 'acme')->expectations[0];
+        self::assertSame(SiteDNSExpectationResult::PENDING, $result->result);
+        self::assertSame(['10 mx.example.net'], $result->values);
+        self::assertSame([], $result->observed);
+        self::assertNull($result->since);
+        $cleared = $domains->setDNSExpectations('d-1', new SiteDNSExpectationsRequest([]), 'acme');
+        self::assertSame([], $cleared->expectations);
+        self::assertSame([
+            ['PUT', $url, ['expectations' => [$declared]]],
+            ['GET', $url, null],
+            ['PUT', $url, ['expectations' => []]],
+        ], $calls);
+    }
+
+    public function testWatchIsSentOnlyWhenNamed(): void
+    {
+        self::assertSame(
+            ['host' => 'mail.example.com', 'watch' => 'records'],
+            CreateSiteDomainRequest::forOwnSite('mail.example.com', SiteDomainWatch::RECORDS)->serialise(),
+        );
+        self::assertSame(
+            ['siteUuid' => 's-1', 'host' => 'example.com'],
+            (new CreateSiteDomainRequest('s-1', 'example.com'))->serialise(),
+        );
+    }
 
     public function testNetworkProbeSettingsResultsAndClear(): void
     {

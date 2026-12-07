@@ -205,6 +205,9 @@ export type SiteRuleId = (typeof SiteRule)[keyof typeof SiteRule];
 /** Per-call options. `companySlug` names the tenant when a system administrator acts for one. */
 export type SiteDomainRequestOptions = RequestOptions & { companySlug?: string };
 
+/** records reads DNS only, for a domain with no website. */
+export type SiteDomainWatch = "website" | "records";
+
 export type SiteDomainCreateRequest = {
   /**
    * The Site the host belongs to. Omitted, a site-bound credential gets its own Site and anyone
@@ -214,6 +217,8 @@ export type SiteDomainCreateRequest = {
    */
   siteUuid?: string;
   host: string;
+  /** Omitted, the server watches the domain as a website. */
+  watch?: SiteDomainWatch;
 };
 
 /** How to prove control: publish either the DNS TXT record or the well-known file. */
@@ -358,6 +363,36 @@ export type SiteDNSCheck = {
   snapshot?: SiteDNSSnapshot;
 };
 
+/**
+ * exact wants exactly the declared values and no others of that type; spf wants one policy that
+ * lets every declared sender through; dmarc wants one valid policy with every declared tag.
+ */
+export type SiteDNSMatch = "exact" | "spf" | "dmarc";
+
+/** unknown means no server gave an answer; never read it as missing. */
+export type SiteDNSExpectationResult = "pending" | "matched" | "different" | "missing" | "unknown";
+
+/** One record set the domain should publish. host is the domain or a name beneath it. */
+export type DNSExpectation = {
+  host: string;
+  recordType: Exclude<SiteDNSRecordType, "SOA">;
+  match: SiteDNSMatch;
+  /** exact: record contents. spf: senders, as include:x or ip4:x. dmarc: tags, as rua=mailto:x, or none. */
+  values: string[];
+};
+
+/** A declared record and its result. observed and since describe the last definite result. */
+export type SiteDNSExpectation = DNSExpectation & {
+  result: SiteDNSExpectationResult;
+  observed: string[];
+  since?: string;
+  checkedAt?: string;
+};
+
+export type SiteDNSExpectationsRequest = { expectations: readonly DNSExpectation[] };
+
+export type SiteDNSExpectationList = { expectations: SiteDNSExpectation[] };
+
 export type SiteUptime = {
   status: SiteUptimeStatus;
   lastCheckedAt?: string;
@@ -446,6 +481,8 @@ export type SiteDomain = {
   domainUuid: string;
   siteUuid: string;
   host: string;
+  /** Absent from a server older than the field. */
+  watch?: SiteDomainWatch;
   ownership: SiteDomainOwnership;
   audit: SiteDomainAudit;
   checks: SiteDomainChecks;
@@ -695,6 +732,20 @@ export class SiteDomainAdminClient {
   /** Queues a DNS check (202); read the result with getDNSCheck. */
   requestDNSCheck(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSCheck> {
     return this.send("POST", `${domainPath(domainUuid)}/dns-check`, {}, undefined, options);
+  }
+
+  /** Reads the records the domain should publish and whether each does. */
+  listDNSExpectations(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSExpectationList> {
+    return this.send("GET", `${domainPath(domainUuid)}/dns-expectations`, {}, undefined, options);
+  }
+
+  /** Replaces the records the domain should publish. An empty list removes them all. */
+  setDNSExpectations(
+    domainUuid: string,
+    body: SiteDNSExpectationsRequest,
+    options?: SiteDomainRequestOptions,
+  ): Promise<SiteDNSExpectationList> {
+    return this.send("PUT", `${domainPath(domainUuid)}/dns-expectations`, {}, body, options);
   }
 
   /** Claims a host for a Site and returns the verification instructions. */

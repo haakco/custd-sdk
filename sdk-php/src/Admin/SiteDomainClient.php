@@ -17,6 +17,8 @@ use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollector;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollectorRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteCheckMode;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSCheck;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationList;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomain;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainList;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingImpact;
@@ -391,6 +393,25 @@ final class SiteDomainClient
     public function requestDNSCheck(string $domainUuid, ?string $companySlug = null): SiteDNSCheck
     {
         return SiteDNSCheck::fromPayload($this->send('POST', self::item($domainUuid) . '/dns-check', [], $companySlug));
+    }
+
+    /** Read the records the domain should publish and whether each does. */
+    public function listDNSExpectations(string $domainUuid, ?string $companySlug = null): SiteDNSExpectationList
+    {
+        return SiteDNSExpectationList::fromPayload(
+            $this->send('GET', self::item($domainUuid) . '/dns-expectations', [], $companySlug)
+        );
+    }
+
+    /** Replace the records the domain should publish. An empty list removes them all. */
+    public function setDNSExpectations(
+        string $domainUuid,
+        SiteDNSExpectationsRequest $request,
+        ?string $companySlug = null,
+    ): SiteDNSExpectationList {
+        return SiteDNSExpectationList::fromPayload(
+            $this->send('PUT', self::item($domainUuid) . '/dns-expectations', [], $companySlug, $request->toPayload())
+        );
     }
 
     /** Mark the domain verified on a HaakCo system administrator's confirmation. */

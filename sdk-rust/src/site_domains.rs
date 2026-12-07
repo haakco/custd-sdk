@@ -30,6 +30,9 @@ pub struct SiteDomainRecord<C> {
     pub host: String,
     pub ownership: SiteDomainOwnership,
     pub site_uuid: String,
+    /// Absent from a server older than the field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch: Option<SiteDomainWatch>,
 }
 
 pub type SiteDomainListResponse = SiteDomainList<SiteDomain>;
@@ -238,6 +241,29 @@ pub struct SiteDomainCreateRequest {
     /// The Site the host belongs to; omit it to have Custd place the host.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_uuid: Option<String>,
+    /// Omitted, the server watches the domain as a website.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch: Option<SiteDomainWatch>,
+}
+
+/// What Custd checks about a domain.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDomainWatch {
+    #[serde(rename = "website")]
+    Website,
+    /// DNS only, for a domain with no website.
+    #[serde(rename = "records")]
+    Records,
+}
+
+impl SiteDomainWatch {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Website => "website",
+            Self::Records => "records",
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

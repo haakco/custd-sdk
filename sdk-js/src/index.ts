@@ -539,6 +539,7 @@ export {
   type SiteCampaignLinkRequest,
 } from "./admin-site-campaign-links.js";
 export {
+  type DNSExpectation,
   SITE_BROWSER_COLLECTOR_MODES,
   SITE_DOMAIN_NOT_VERIFIED_CODE,
   SITE_FINDING_DISMISSAL_SCOPES,
@@ -559,7 +560,12 @@ export {
   type SiteDNSAnswerStatus,
   type SiteDNSCheck,
   type SiteDNSCheckState,
+  type SiteDNSExpectation,
+  type SiteDNSExpectationList,
+  type SiteDNSExpectationResult,
+  type SiteDNSExpectationsRequest,
   type SiteDNSLookup,
+  type SiteDNSMatch,
   type SiteDNSOutcome,
   type SiteDNSPurpose,
   type SiteDNSRecord,
@@ -576,6 +582,7 @@ export {
   type SiteDomainRequestOptions,
   type SiteDomainVerification,
   type SiteDomainVerifiedBy,
+  type SiteDomainWatch,
   type SiteErrorAlertRoute,
   type SiteFinding,
   type SiteFindingDismissal,

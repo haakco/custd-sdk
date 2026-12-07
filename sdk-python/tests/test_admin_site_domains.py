@@ -39,6 +39,7 @@ from custd import (
     SITE_SEARCH_INSPECTION_NOT_CONNECTED_CODE,
     SITE_SEARCH_INSPECTION_URL_INVALID_CODE,
     CustdClient,
+    DNSExpectation,
     RequestError,
 )
 
@@ -87,6 +88,34 @@ class SiteDomainRoutesTest(unittest.TestCase):
             transport.calls,
             [("PUT", url, {"probes": [spec]}), ("GET", url, None), ("PUT", url, {"probes": []})],
         )
+
+    def test_dns_expectations_set_read_and_clear(self) -> None:
+        declared: DNSExpectation = {
+            "host": "example.com",
+            "recordType": "MX",
+            "match": "exact",
+            "values": ["10 mx.example.net"],
+        }
+        result = {**declared, "result": "pending", "observed": []}
+        domains, transport = site_domains(200, {"expectations": [result]})
+        url = f"{BASE}/{DOMAIN}/dns-expectations?companySlug=acme"
+
+        domains.set_dns_expectations(DOMAIN, {"expectations": [declared]}, company_slug="acme")
+        self.assertEqual(domains.list_dns_expectations(DOMAIN, company_slug="acme")["expectations"], [result])
+        transport.body = {"expectations": []}
+        domains.set_dns_expectations(DOMAIN, {"expectations": []}, company_slug="acme")
+        self.assertEqual(
+            transport.calls,
+            [("PUT", url, {"expectations": [declared]}), ("GET", url, None), ("PUT", url, {"expectations": []})],
+        )
+
+    def test_watch_is_sent_and_returned(self) -> None:
+        domains, transport = site_domains(201, {**FIXTURES["domain"], "watch": "records"})
+
+        domain = domains.create({"host": "mail.example.com", "watch": "records"})
+
+        self.assertEqual(domain.get("watch"), "records")
+        self.assertEqual(transport.calls, [("POST", BASE, {"host": "mail.example.com", "watch": "records"})])
 
     def test_domain_operations_send_their_routes_and_acting_company(self) -> None:
         domains, transport = site_domains(200, FIXTURES["domain"])

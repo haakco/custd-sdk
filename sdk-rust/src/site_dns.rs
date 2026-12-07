@@ -67,6 +67,49 @@ pub struct SiteDnsRecord {
     pub ttl_seconds: u32,
 }
 
+/// One record set the domain should publish; `host` is the domain or a name beneath it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DnsExpectation {
+    pub host: String,
+    pub record_type: SiteDnsRecordType,
+    #[serde(rename = "match")]
+    pub match_kind: SiteDnsMatch,
+    /// exact: record contents. spf: senders, as include:x or ip4:x. dmarc: tags, as rua=mailto:x,
+    /// or none.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub values: Vec<String>,
+}
+
+/// A declared record; `observed` and `since` describe its last definite result.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteDnsExpectation {
+    #[serde(flatten)]
+    pub expectation: DnsExpectation,
+    pub result: SiteDnsExpectationResult,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub observed: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub since: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub checked_at: Option<String>,
+}
+
+/// Replaces a domain's declared records; an empty list removes them all.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SiteDnsExpectationsRequest {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub expectations: Vec<DnsExpectation>,
+}
+
+/// A domain's declared records and their results.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SiteDnsExpectationList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub expectations: Vec<SiteDnsExpectation>,
+}
+
 /// Where a domain's DNS check stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteDnsCheckState {
@@ -123,7 +166,7 @@ impl SiteDnsPurpose {
     }
 }
 
-/// A DNS record type; `CNAME` is only ever returned, never looked up.
+/// A DNS record type; `SOA` cannot be declared as expected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteDnsRecordType {
     #[serde(rename = "A")]
@@ -208,6 +251,60 @@ impl SiteDnsAnswerStatus {
     }
 }
 
+/// How a declared record is compared with what is published.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDnsMatch {
+    /// Exactly the declared values and no others of that type.
+    #[serde(rename = "exact")]
+    Exact,
+    /// One SPF policy that lets every declared sender through.
+    #[serde(rename = "spf")]
+    Spf,
+    /// One valid DMARC policy that carries every declared tag.
+    #[serde(rename = "dmarc")]
+    Dmarc,
+}
+
+impl SiteDnsMatch {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Exact => "exact",
+            Self::Spf => "spf",
+            Self::Dmarc => "dmarc",
+        }
+    }
+}
+
+/// What the checks say about a declared record.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDnsExpectationResult {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "matched")]
+    Matched,
+    #[serde(rename = "different")]
+    Different,
+    #[serde(rename = "missing")]
+    Missing,
+    /// No server gave an answer; never read it as missing.
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+impl SiteDnsExpectationResult {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Matched => "matched",
+            Self::Different => "different",
+            Self::Missing => "missing",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
 impl CustdClient {
     /// Get a domain's DNS check state and its last completed reading.
     pub fn get_site_dns_check(
@@ -235,5 +332,59 @@ impl CustdClient {
             company_slug,
         );
         self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Get the records a domain should publish and whether each does.
+    pub fn list_site_dns_expectations(
+        &self,
+        domain_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<SiteDnsExpectationList> {
+        let path = dns_expectations_path(domain_uuid, company_slug);
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Replace the records a domain should publish; an empty list removes them all.
+    pub fn set_site_dns_expectations(
+        &self,
+        domain_uuid: &str,
+        request: &SiteDnsExpectationsRequest,
+        company_slug: Option<&str>,
+    ) -> Result<SiteDnsExpectationList> {
+        let path = dns_expectations_path(domain_uuid, company_slug);
+        self.call(Method::Put, &path, Some(request))
+    }
+}
+
+fn dns_expectations_path(domain_uuid: &str, company_slug: Option<&str>) -> String {
+    api_path(
+        format!(
+            "{SITE_DOMAINS}/{}/dns-expectations",
+            percent_encode(domain_uuid)
+        ),
+        &[],
+        company_slug,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn dns_expectations_tolerate_null_lists_and_clear_with_an_empty_one() {
+        let list: SiteDnsExpectationList = serde_json::from_str(
+            r#"{"expectations":[{"host":"example.com","recordType":"MX","match":"exact",
+                "values":null,"result":"pending","observed":null}]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            list.expectations[0].result,
+            SiteDnsExpectationResult::Pending
+        );
+        assert!(list.expectations[0].observed.is_empty());
+
+        let clear = serde_json::to_string(&SiteDnsExpectationsRequest::default()).unwrap();
+        assert_eq!(clear, r#"{"expectations":[]}"#);
     }
 }

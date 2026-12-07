@@ -13,25 +13,29 @@ namespace HaakCo\Custd\Admin\SiteDomain;
  */
 final readonly class CreateSiteDomainRequest
 {
+    /** @param SiteDomainWatch::*|null $watch null watches the domain as a website */
     public function __construct(
         public ?string $siteUuid,
         public string $host,
+        public ?string $watch = null,
     ) {
     }
 
-    /** Claim a host without naming its Site: a site-bound credential's own, or the Site Custd places it on. */
-    public static function forOwnSite(string $host): self
+    /**
+     * Claim a host without naming its Site: a site-bound credential's own, or the Site Custd places it on.
+     *
+     * @param SiteDomainWatch::*|null $watch
+     */
+    public static function forOwnSite(string $host, ?string $watch = null): self
     {
-        return new self(null, $host);
+        return new self(null, $host, $watch);
     }
 
     /** @return array<string, string> */
     public function serialise(): array
     {
-        if ($this->siteUuid === null || $this->siteUuid === '') {
-            return ['host' => $this->host];
-        }
+        $payload = ['siteUuid' => $this->siteUuid, 'host' => $this->host, 'watch' => $this->watch];
 
-        return ['siteUuid' => $this->siteUuid, 'host' => $this->host];
+        return array_filter($payload, static fn (?string $value): bool => $value !== null && $value !== '');
     }
 }

@@ -27,7 +27,7 @@ from .admin_site_ai import (
 )
 from .admin_site_analytics import SiteAnalyticsConnection, SiteAnalyticsReport
 from .admin_site_campaign_links import SiteCampaignLink, SiteCampaignLinkList, SiteCampaignLinkRequest
-from .admin_site_dns import SiteDNSCheck
+from .admin_site_dns import SiteDNSCheck, SiteDNSExpectationList, SiteDNSExpectationsRequest
 from .admin_site_export import SiteInsightsExport, SiteSearchMetricPage
 from .admin_site_insights import (
     SavedSiteReport,
@@ -223,6 +223,9 @@ SiteUptimeStatus = Literal["unknown", "up", "failing", "down", "paused"]
 # SiteDomainVerifiedBy is how a domain's control was proven; parent means a verified parent
 # domain covers it (ownership.verifiedViaDomainUuid names it).
 SiteDomainVerifiedBy = Literal["dns", "file", "attested", "parent", "operator"]
+
+# SiteDomainWatch is what Custd checks; records reads DNS only, for a domain with no website.
+SiteDomainWatch = Literal["website", "records"]
 
 # SiteSearchProvider is a search engine Custd imports a domain's search numbers from. Google
 # imports through Custd's service account, which the client adds as a (Restricted) user on its
@@ -420,6 +423,7 @@ class SiteDomainCreateRequest(TypedDict):
 
     host: str
     siteUuid: NotRequired[str]
+    watch: NotRequired[SiteDomainWatch]
 
 
 class SiteDomainVerification(TypedDict):
@@ -630,6 +634,8 @@ class SiteDomain(TypedDict):
     audit: SiteDomainAudit
     checks: SiteDomainChecks
     createdAt: str
+    # Absent from a server older than the field.
+    watch: NotRequired[SiteDomainWatch]
 
 
 class SiteDomainList(TypedDict):
@@ -808,6 +814,8 @@ class SiteDomainAdminClient:
         payload: dict[str, Any] = {"host": request["host"]}
         if request.get("siteUuid"):
             payload = {"siteUuid": request["siteUuid"], **payload}
+        if request.get("watch"):
+            payload["watch"] = request["watch"]
         return cast(SiteDomain, self._request("POST", SITE_DOMAINS_PATH, {}, company_slug, payload))
 
     def list(self, site_uuid: str | None = None, *, company_slug: str | None = None) -> SiteDomainList:
@@ -1372,6 +1380,18 @@ class SiteDomainAdminClient:
         """Queue a DNS check (202); read the result with get_dns_check."""
         path = _domain_path(domain_uuid) + "/dns-check"
         return cast(SiteDNSCheck, self._request("POST", path, {}, company_slug))
+
+    def list_dns_expectations(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDNSExpectationList:
+        """Return the records the domain should publish and whether each does."""
+        path = _domain_path(domain_uuid) + "/dns-expectations"
+        return cast(SiteDNSExpectationList, self._request("GET", path, {}, company_slug))
+
+    def set_dns_expectations(
+        self, domain_uuid: str, request: SiteDNSExpectationsRequest, *, company_slug: str | None = None
+    ) -> SiteDNSExpectationList:
+        """Replace the records the domain should publish. An empty list removes them all."""
+        path = _domain_path(domain_uuid) + "/dns-expectations"
+        return cast(SiteDNSExpectationList, self._request("PUT", path, {}, company_slug, dict(request)))
 
     def get_uptime_history(
         self, domain_uuid: str, response_days: int | None = None, *, company_slug: str | None = None
