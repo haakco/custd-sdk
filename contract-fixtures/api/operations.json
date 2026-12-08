@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-06",
     "sha256": {
-      "admin-api.openapi.yaml": "67231e091780713f69517f2ce5b71f63ab197b27a2c412fc58fb2c751516a7ca",
+      "admin-api.openapi.yaml": "66604d7769e7933f238ba0064e6ae51d875a802e811381878d1f1a6e3edc49b9",
       "analytics-api.openapi.yaml": "46551da9cadd1b9055aed601437e0d34732be9960efe9f9644510bd6afdbb3af",
-      "api-operations.json": "549e54adc1d0f6f2483641cf70242df1b1fe8ffb7def1226861b9168d1fe296d"
+      "api-operations.json": "23aca4d942bcc7f11561c26b172625c79194ec87f3293835fe8523a1be6f6b22"
     }
   },
   "operations": [
@@ -2107,21 +2107,6 @@
       "example": "examples/downloadSubjectExport.json"
     },
     {
-      "id": "admin-api GET /api/v1/admin/support-access",
-      "service": "admin-api",
-      "method": "GET",
-      "path": "/api/v1/admin/support-access",
-      "sdk": "required",
-      "operationId": "listSupportAccessGrants",
-      "query": [
-        {
-          "name": "companySlug",
-          "required": false
-        }
-      ],
-      "example": "examples/listSupportAccessGrants.json"
-    },
-    {
       "id": "admin-api GET /api/v1/admin/system/status",
       "service": "admin-api",
       "method": "GET",
@@ -3627,6 +3612,51 @@
       "example": "examples/listSiteCampaignLinks.json"
     },
     {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/dns-check",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/dns-check",
+      "sdk": "required",
+      "operationId": "getSiteDNSCheck",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getSiteDNSCheck.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/dns-expectations",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/dns-expectations",
+      "sdk": "required",
+      "operationId": "listSiteDNSExpectations",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/listSiteDNSExpectations.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/dns-history",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/dns-history",
+      "sdk": "required",
+      "operationId": "listSiteDNSHistory",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/listSiteDNSHistory.json"
+    },
+    {
       "id": "admin-api GET /api/v1/site-domains/{domainUuid}/export",
       "service": "admin-api",
       "method": "GET",
@@ -3799,6 +3829,21 @@
         }
       ],
       "example": "examples/getSiteLighthousePages.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/mail-check",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/mail-check",
+      "sdk": "required",
+      "operationId": "getSiteMailCheck",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getSiteMailCheck.json"
     },
     {
       "id": "admin-api GET /api/v1/site-domains/{domainUuid}/maintenance",
@@ -4057,6 +4102,10 @@
         {
           "name": "days",
           "required": false
+        },
+        {
+          "name": "includeAllQueries",
+          "required": false
         }
       ],
       "example": "examples/getSiteSearchPerformance.json"
@@ -4129,6 +4178,10 @@
         },
         {
           "name": "limit",
+          "required": false
+        },
+        {
+          "name": "includeAllQueries",
           "required": false
         }
       ],
@@ -6148,23 +6201,6 @@
       "example": "examples/forceSubjectExport.json"
     },
     {
-      "id": "admin-api POST /api/v1/admin/support-access",
-      "service": "admin-api",
-      "method": "POST",
-      "path": "/api/v1/admin/support-access",
-      "sdk": "required",
-      "operationId": "createSupportAccessGrant",
-      "example": "examples/createSupportAccessGrant.json"
-    },
-    {
-      "id": "admin-api POST /api/v1/admin/support-access/{supportAccessGrantUuid}/revoke",
-      "service": "admin-api",
-      "method": "POST",
-      "path": "/api/v1/admin/support-access/{supportAccessGrantUuid}/revoke",
-      "sdk": "required",
-      "operationId": "revokeSupportAccessGrant"
-    },
-    {
       "id": "admin-api POST /api/v1/admin/tenants",
       "service": "admin-api",
       "method": "POST",
@@ -7265,6 +7301,21 @@
       "example": "examples/archiveSiteCampaignLink.json"
     },
     {
+      "id": "admin-api POST /api/v1/site-domains/{domainUuid}/dns-check",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/site-domains/{domainUuid}/dns-check",
+      "sdk": "required",
+      "operationId": "requestSiteDNSCheck",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/requestSiteDNSCheck.json"
+    },
+    {
       "id": "admin-api POST /api/v1/site-domains/{domainUuid}/finding-dismissals",
       "service": "admin-api",
       "method": "POST",
@@ -7353,6 +7404,21 @@
         }
       ],
       "example": "examples/verifySiteIndexNowKey.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/site-domains/{domainUuid}/mail-check",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/site-domains/{domainUuid}/mail-check",
+      "sdk": "required",
+      "operationId": "requestSiteMailCheck",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/requestSiteMailCheck.json"
     },
     {
       "id": "admin-api POST /api/v1/site-domains/{domainUuid}/maintenance",
@@ -7518,6 +7584,21 @@
         }
       ],
       "example": "examples/requestSiteSearchInspection.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/site-domains/{domainUuid}/search/inspections/sitemap",
+      "sdk": "required",
+      "operationId": "requestSiteSearchSitemapInspections",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/requestSiteSearchSitemapInspections.json"
     },
     {
       "id": "admin-api POST /api/v1/site-domains/{domainUuid}/search/{provider}/retry",
@@ -8283,6 +8364,21 @@
       "example": "examples/setSiteCheckMode.json"
     },
     {
+      "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/dns-expectations",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/site-domains/{domainUuid}/dns-expectations",
+      "sdk": "required",
+      "operationId": "setSiteDNSExpectations",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/setSiteDNSExpectations.json"
+    },
+    {
       "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/indexnow",
       "service": "admin-api",
       "method": "PUT",
@@ -8311,6 +8407,21 @@
         }
       ],
       "example": "examples/setSiteLighthousePages.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/site-domains/{domainUuid}/mail-senders",
+      "sdk": "required",
+      "operationId": "setSiteMailSenders",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/setSiteMailSenders.json"
     },
     {
       "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/probes",
@@ -9953,6 +10064,14 @@
       "sdk": "required"
     },
     {
+      "id": "notification-api DELETE /api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
+      "service": "notification-api",
+      "method": "DELETE",
+      "path": "/api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
+      "sdk": "required",
+      "operationId": "removeOwnedSendingConnection"
+    },
+    {
       "id": "notification-api GET /api/v1/campaign-email/audience-lists/{companySlug}",
       "service": "notification-api",
       "method": "GET",
@@ -10054,6 +10173,14 @@
       "sdk": "required",
       "operationId": "upsertCampaignEmailContactProfile",
       "example": "examples/upsertCampaignEmailContactProfile.json"
+    },
+    {
+      "id": "notification-api PUT /api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
+      "service": "notification-api",
+      "method": "PUT",
+      "path": "/api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
+      "sdk": "required",
+      "operationId": "setOwnedSendingConnection"
     },
     {
       "id": "notification-api PUT /api/v1/campaign-email/signup-forms/{companySlug}",

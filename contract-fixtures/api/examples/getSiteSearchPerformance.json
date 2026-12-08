@@ -13,6 +13,7 @@
     ],
     "days": 1,
     "domainUuid": "example",
+    "hiddenQueries": 1,
     "sources": [
       {
         "daily": [
@@ -47,6 +48,7 @@
       {
         "key": "example",
         "provider": "google",
+        "queryKind": "search",
         "totals": {
           "clicks": 1,
           "ctr": 1.5,
@@ -59,6 +61,7 @@
       {
         "key": "example",
         "provider": "google",
+        "queryKind": "search",
         "totals": {
           "clicks": 1,
           "ctr": 1.5,
@@ -71,6 +74,7 @@
       {
         "key": "example",
         "provider": "google",
+        "queryKind": "search",
         "totals": {
           "clicks": 1,
           "ctr": 1.5,

@@ -23,6 +23,17 @@
         "verdict": "example"
       }
     ],
+    "summary": {
+      "crawledNotIndexed": 1,
+      "discoveredNotCrawled": 1,
+      "failed": 1,
+      "indexed": 1,
+      "inspected": 1,
+      "lastInspectedAt": "2026-11-20T06:00:00Z",
+      "queued": 1,
+      "sitemapUrls": 1,
+      "unknown": 1
+    },
     "usedToday": 1
   },
   "minimal": {
