@@ -627,6 +627,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/site-domains/{domainUuid}/audit-delta": ["fixed", "new", "reopened"],
     "GET /api/v1/site-domains/{domainUuid}/audit-pages": ["pages"],
     "GET /api/v1/site-domains/{domainUuid}/campaign-links": ["links", "suggestedMediums", "suggestedSources"],
+    "GET /api/v1/site-domains/{domainUuid}/dmarc-reports": ["days", "sources"],
     "GET /api/v1/site-domains/{domainUuid}/dns-check": [
         "snapshot.lookups",
         "snapshot.lookups[].answers",
@@ -1573,6 +1574,7 @@ export const API_RESPONSE_LISTS = {
         "visual.quantiles[].value.trust.warnings",
         "warnings",
     ],
+    "POST /api/v1/site-domains/{domainUuid}/dmarc-reports": ["days", "sources"],
     "POST /api/v1/site-domains/{domainUuid}/dns-check": [
         "snapshot.lookups",
         "snapshot.lookups[].answers",

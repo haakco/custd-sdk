@@ -1,11 +1,12 @@
 use custd_sdk::{
-    SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest, SiteDnsCheck,
-    SiteDnsExpectationList, SiteDnsExpectationsRequest, SiteDnsHistory, SiteDomainWithUptimePath,
-    SiteHeartbeatCreate, SiteHeartbeatCredential, SiteHeartbeatList, SiteIncident,
-    SiteIncidentListResponse, SiteMailCheck, SiteMailSendersRequest, SiteMaintenanceWindow,
-    SiteMaintenanceWindowRequest, SiteMaintenanceWindows, SitePrivateUptimeCredential,
-    SitePrivateUptimeMonitor, SitePrivateUptimeMonitorCreate, SitePrivateUptimeWork,
-    SiteProbeListResponse, SiteProbesRequest, SiteUptimeHistory,
+    SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest,
+    SiteDmarcReportRequest, SiteDmarcReports, SiteDnsCheck, SiteDnsExpectationList,
+    SiteDnsExpectationsRequest, SiteDnsHistory, SiteDomainWithUptimePath, SiteHeartbeatCreate,
+    SiteHeartbeatCredential, SiteHeartbeatList, SiteIncident, SiteIncidentListResponse,
+    SiteMailCheck, SiteMailSendersRequest, SiteMaintenanceWindow, SiteMaintenanceWindowRequest,
+    SiteMaintenanceWindows, SitePrivateUptimeCredential, SitePrivateUptimeMonitor,
+    SitePrivateUptimeMonitorCreate, SitePrivateUptimeWork, SiteProbeListResponse,
+    SiteProbesRequest, SiteUptimeHistory,
 };
 
 use super::{body, round_trip};
@@ -209,6 +210,26 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/site-domains/d-1/dns-history?companySlug=acme",
             |c| drop(c.custd.list_site_dns_history("d-1", Some("acme"))),
             round_trip::<SiteDnsHistory>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/{domainUuid}/dmarc-reports",
+            "/api/v1/site-domains/d-1/dmarc-reports?companySlug=acme",
+            |c| drop(c.custd.get_site_dmarc_reports("d-1", Some("acme"))),
+            round_trip::<SiteDmarcReports>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/{domainUuid}/dmarc-reports",
+            "/api/v1/site-domains/d-1/dmarc-reports?companySlug=acme",
+            |c| {
+                drop(c.custd.add_site_dmarc_report(
+                    "d-1",
+                    &body::<SiteDmarcReportRequest>(
+                        r#"{"reportKey":"k","policyDomain":"example.com","reporter":"google.com","periodStart":"2026-12-07T00:00:00Z","periodEnd":"2026-12-08T00:00:00Z","sources":[{"address":"192.0.2.1","messages":5,"disposition":"none","dkimAligned":false,"spfAligned":true}]}"#,
+                    ),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<SiteDmarcReports>,
         ),
         row(
             "admin-api GET /api/v1/site-domains/{domainUuid}/mail-check",

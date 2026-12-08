@@ -464,6 +464,13 @@ __all__ = [
     "SiteDNSRecordKind",
     "SiteDNSRecordType",
     "SiteDNSSnapshot",
+    "DMARCDay",
+    "DMARCDisposition",
+    "DMARCSource",
+    "DMARCSourceTotals",
+    "DMARCTotals",
+    "SiteDMARCReportRequest",
+    "SiteDMARCReports",
     "MailCheck",
     "SiteMailCheck",
     "SiteMailCheckKind",
@@ -2405,6 +2412,15 @@ from .admin_site_campaign_links import (
     SiteCampaignLink,
     SiteCampaignLinkList,
     SiteCampaignLinkRequest,
+)
+from .admin_site_dmarc import (
+    DMARCDay,
+    DMARCDisposition,
+    DMARCSource,
+    DMARCSourceTotals,
+    DMARCTotals,
+    SiteDMARCReportRequest,
+    SiteDMARCReports,
 )
 from .admin_site_dns import (
     DNSExpectation,

@@ -23,7 +23,7 @@ from urllib.parse import parse_qsl, urlsplit
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from custd import CustdClient, RequestError
+from custd import CustdClient, RequestError, SiteDMARCReportRequest
 from custd.admin_site_status_page import (
     confirm_public_status_page_subscription,
     read_public_status_page,
@@ -208,6 +208,15 @@ def _track_in_batch() -> object:
 
 APP_HOSTING_ROUTE = "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}"
 APP_HOSTING_ENV: Any = {"companySlug": "acme", "projectEnvironmentUuid": "env-1"}
+
+DMARC_REPORT: SiteDMARCReportRequest = {
+    "reportKey": "google-1",
+    "policyDomain": "example.com",
+    "reporter": "google.com",
+    "periodStart": "2026-12-07T00:00:00Z",
+    "periodEnd": "2026-12-08T00:00:00Z",
+    "sources": [],
+}
 
 ROUTES: dict[str, RouteCase] = {
     f"app-delivery PUT {APP_HOSTING_ROUTE}/declaration": RouteCase(
@@ -1212,6 +1221,14 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api GET /api/v1/site-domains/{domainUuid}/dns-history": RouteCase(
         f"/api/v1/site-domains/{U}/dns-history", lambda c: c.admin.site_domains.list_dns_history(U)
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/dmarc-reports": RouteCase(
+        f"/api/v1/site-domains/{U}/dmarc-reports",
+        lambda c: c.admin.site_domains.get_dmarc_reports(U),
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/dmarc-reports": RouteCase(
+        f"/api/v1/site-domains/{U}/dmarc-reports",
+        lambda c: c.admin.site_domains.add_dmarc_report(U, DMARC_REPORT),
     ),
     "admin-api GET /api/v1/site-domains/{domainUuid}/mail-check": RouteCase(
         f"/api/v1/site-domains/{U}/mail-check",

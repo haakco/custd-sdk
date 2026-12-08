@@ -24,6 +24,7 @@ import type {
   SiteLighthouseRequestOptions,
 } from "./admin-site-audit-pages.js";
 import type { SiteCampaignLink, SiteCampaignLinkList, SiteCampaignLinkRequest } from "./admin-site-campaign-links.js";
+import type { SiteDMARCReportRequest, SiteDMARCReports } from "./admin-site-dmarc.js";
 import type { SiteInsightsExport, SiteSearchMetricPage, SiteSearchMetricsQuery } from "./admin-site-export.js";
 import type {
   IndexNowState,
@@ -787,6 +788,20 @@ export class SiteDomainAdminClient {
   /** Reads how the domain's records have changed, newest first. */
   listDNSHistory(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSHistory> {
     return this.send("GET", `${domainPath(domainUuid)}/dns-history`, {}, undefined, options);
+  }
+
+  /** Reads what receivers reported about mail sent as the domain. */
+  getDMARCReports(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDMARCReports> {
+    return this.send("GET", `${domainPath(domainUuid)}/dmarc-reports`, {}, undefined, options);
+  }
+
+  /** Keeps one report. The same one again changes nothing; a different one under its key is refused (409). */
+  addDMARCReport(
+    domainUuid: string,
+    body: SiteDMARCReportRequest,
+    options?: SiteDomainRequestOptions,
+  ): Promise<SiteDMARCReports> {
+    return this.send("POST", `${domainPath(domainUuid)}/dmarc-reports`, {}, body, options);
   }
 
   /** Reads the domain's sending addresses and the latest check of them and its mail servers. */

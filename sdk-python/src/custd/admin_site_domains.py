@@ -27,6 +27,7 @@ from .admin_site_ai import (
 )
 from .admin_site_analytics import SiteAnalyticsConnection, SiteAnalyticsReport
 from .admin_site_campaign_links import SiteCampaignLink, SiteCampaignLinkList, SiteCampaignLinkRequest
+from .admin_site_dmarc import SiteDMARCReportRequest, SiteDMARCReports
 from .admin_site_dns import SiteDNSCheck, SiteDNSExpectationList, SiteDNSExpectationsRequest, SiteDNSHistory
 from .admin_site_export import SiteInsightsExport, SiteSearchMetricPage
 from .admin_site_insights import (
@@ -1419,6 +1420,18 @@ class SiteDomainAdminClient:
         """Return how the domain's records have changed, newest first."""
         path = _domain_path(domain_uuid) + "/dns-history"
         return cast(SiteDNSHistory, self._request("GET", path, {}, company_slug))
+
+    def get_dmarc_reports(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDMARCReports:
+        """Return what receivers reported about mail sent as the domain."""
+        path = _domain_path(domain_uuid) + "/dmarc-reports"
+        return cast(SiteDMARCReports, self._request("GET", path, {}, company_slug))
+
+    def add_dmarc_report(
+        self, domain_uuid: str, request: SiteDMARCReportRequest, *, company_slug: str | None = None
+    ) -> SiteDMARCReports:
+        """Keep one report. The same one again changes nothing; a different one under its key is refused (409)."""
+        path = _domain_path(domain_uuid) + "/dmarc-reports"
+        return cast(SiteDMARCReports, self._request("POST", path, {}, company_slug, dict(request)))
 
     def get_mail_check(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteMailCheck:
         """Return the domain's sending addresses and the latest check of them and its mail servers."""

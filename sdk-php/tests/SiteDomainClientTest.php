@@ -18,6 +18,9 @@ use HaakCo\Custd\Admin\SiteDomain\SiteDomainWatch;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainChecks;
 use HaakCo\Custd\Admin\SiteDomain\SiteChromeUx;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingState;
+use HaakCo\Custd\Admin\SiteDomain\DMARCDisposition;
+use HaakCo\Custd\Admin\SiteDomain\DMARCSource;
+use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReportRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailCheckKind;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailCheckResult;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailSender;
@@ -109,6 +112,49 @@ final class SiteDomainClientTest extends TestCase
             ['GET', $check, null],
             ['PUT', $senders, ['senders' => []]],
             ['POST', $check, null],
+        ], $calls);
+    }
+
+    public function testDMARCReportsAddAndRead(): void
+    {
+        $calls = [];
+        $transport = static function (string $method, string $url, ?array $request) use (&$calls): array {
+            $calls[] = [$method, $url, $request];
+            $totals = ['messages' => 5, 'passed' => 4, 'quarantined' => 0, 'rejected' => 1];
+
+            return ['status' => 200, 'body' => json_encode([
+                'domainUuid' => 'd-1',
+                'days' => [['date' => '2026-12-07', 'reports' => 1] + $totals],
+                'sources' => [['address' => '192.0.2.1'] + $totals],
+            ], JSON_THROW_ON_ERROR)];
+        };
+        $domains = (new CustdClient('http://localhost:8080', 'token', ['admin_http_client' => $transport]))
+            ->adminSiteDomains();
+        $source = new DMARCSource('192.0.2.1', 5, DMARCDisposition::NONE, false, true);
+        $period = ['2026-12-07T00:00:00Z', '2026-12-08T00:00:00Z'];
+
+        $report = new SiteDMARCReportRequest('google-1', 'example.com', 'google.com', $period[0], $period[1], [$source]);
+        $domains->addDMARCReport('d-1', $report, 'acme');
+        $read = $domains->getDMARCReports('d-1', 'acme');
+        self::assertNull($read->lastReceivedAt);
+        self::assertSame([1, 4], [$read->days[0]->rejected, $read->sources[0]->passed]);
+        $url = self::BASE . '/d-1/dmarc-reports?companySlug=acme';
+        self::assertSame([
+            ['POST', $url, [
+                'reportKey' => 'google-1',
+                'policyDomain' => 'example.com',
+                'reporter' => 'google.com',
+                'periodStart' => $period[0],
+                'periodEnd' => $period[1],
+                'sources' => [[
+                    'address' => '192.0.2.1',
+                    'messages' => 5,
+                    'disposition' => 'none',
+                    'dkimAligned' => false,
+                    'spfAligned' => true,
+                ]],
+            ]],
+            ['GET', $url, null],
         ], $calls);
     }
 

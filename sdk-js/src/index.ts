@@ -537,6 +537,15 @@ export {
   type SiteCampaignLinkList,
   type SiteCampaignLinkRequest,
 } from "./admin-site-campaign-links.js";
+export type {
+  DMARCDay,
+  DMARCDisposition,
+  DMARCSource,
+  DMARCSourceTotals,
+  DMARCTotals,
+  SiteDMARCReportRequest,
+  SiteDMARCReports,
+} from "./admin-site-dmarc.js";
 export {
   type DNSExpectation,
   SITE_BROWSER_COLLECTOR_MODES,

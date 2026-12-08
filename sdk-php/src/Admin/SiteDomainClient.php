@@ -11,6 +11,8 @@ use HaakCo\Custd\Admin\SiteDomain\SavedSiteReportRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAuditDelta;
 use HaakCo\Custd\Admin\SiteDomain\SiteAuditPageList;
 use HaakCo\Custd\Admin\SiteDomain\SiteLighthousePages;
+use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReportRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReports;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailCheck;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailSendersRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestination;
@@ -421,6 +423,23 @@ final class SiteDomainClient
     public function listDNSHistory(string $domainUuid, ?string $companySlug = null): SiteDNSHistory
     {
         return SiteDNSHistory::fromPayload($this->send('GET', self::item($domainUuid) . '/dns-history', [], $companySlug));
+    }
+
+    /** Read what receivers reported about mail sent as the domain. */
+    public function getDMARCReports(string $domainUuid, ?string $companySlug = null): SiteDMARCReports
+    {
+        return SiteDMARCReports::fromPayload($this->send('GET', self::item($domainUuid) . '/dmarc-reports', [], $companySlug));
+    }
+
+    /** Keep one report. The same one again changes nothing; a different one under its key is refused (409). */
+    public function addDMARCReport(
+        string $domainUuid,
+        SiteDMARCReportRequest $request,
+        ?string $companySlug = null,
+    ): SiteDMARCReports {
+        return SiteDMARCReports::fromPayload(
+            $this->send('POST', self::item($domainUuid) . '/dmarc-reports', [], $companySlug, $request->toPayload())
+        );
     }
 
     /** Read the domain's sending addresses and the latest check of them and its mail servers. */

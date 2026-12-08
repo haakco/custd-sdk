@@ -106,6 +106,28 @@ describe("site domain admin client", () => {
     expect(sent(fetchImpl, 3)).toEqual({ url: check, method: "POST", body: undefined });
   });
 
+  it("adds and reads DMARC reports", async () => {
+    const totals = { messages: 5, passed: 4, quarantined: 0, rejected: 1 };
+    const result = { domainUuid, days: [{ date: "2026-12-07", reports: 1, ...totals }], sources: [] };
+    const { client, fetchImpl } = newClient(respond(200, result), respond(200, result));
+    const report = {
+      reportKey: "google-1",
+      policyDomain: "example.com",
+      reporter: "google.com",
+      periodStart: "2026-12-07T00:00:00Z",
+      periodEnd: "2026-12-08T00:00:00Z",
+      sources: [
+        { address: "192.0.2.1", messages: 5, disposition: "none" as const, dkimAligned: false, spfAligned: true },
+      ],
+    };
+    const url = `${base}/site-domains/${domainUuid}/dmarc-reports?companySlug=acme`;
+
+    await client.admin.siteDomains.addDMARCReport(domainUuid, report, { companySlug: "acme" });
+    expect(await client.admin.siteDomains.getDMARCReports(domainUuid, { companySlug: "acme" })).toEqual(result);
+    expect(sent(fetchImpl, 0)).toEqual({ url, method: "POST", body: report });
+    expect(sent(fetchImpl, 1)).toEqual({ url, method: "GET", body: undefined });
+  });
+
   it("sends and returns what a domain is watched for", async () => {
     const { client, fetchImpl } = newClient(respond(201, { ...recorded.domain, watch: "records" }));
     const domain = await client.admin.siteDomains.create({ host: "mail.example.com", watch: "records" });

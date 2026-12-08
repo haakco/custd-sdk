@@ -372,6 +372,8 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api GET /api/v1/site-domains/{domainUuid}/dns-expectations', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->listDNSExpectations(self::A)],
             ['admin-api PUT /api/v1/site-domains/{domainUuid}/dns-expectations', 'PUT', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->setDNSExpectations(self::A, new SD\SiteDNSExpectationsRequest([]))],
             ['admin-api GET /api/v1/site-domains/{domainUuid}/dns-history', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->listDNSHistory(self::A)],
+            ['admin-api GET /api/v1/site-domains/{domainUuid}/dmarc-reports', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->getDMARCReports(self::A)],
+            ['admin-api POST /api/v1/site-domains/{domainUuid}/dmarc-reports', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->addDMARCReport(self::A, new SD\SiteDMARCReportRequest('k', 'example.com', 'google.com', '2026-12-07T00:00:00Z', '2026-12-08T00:00:00Z', []))],
             ['admin-api GET /api/v1/site-domains/{domainUuid}/mail-check', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->getMailCheck(self::A)],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/mail-check', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->requestMailCheck(self::A)],
             ['admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders', 'PUT', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->setMailSenders(self::A, new SD\SiteMailSendersRequest([]))],

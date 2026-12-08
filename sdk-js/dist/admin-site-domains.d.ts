@@ -2,6 +2,7 @@ import type { SiteAIConsentRequest, SiteAIOwnerHandoff, SiteAIOwnerHandoffReques
 import type { SiteAnalyticsConnection, SiteAnalyticsConnectionRequest, SiteAnalyticsReport } from "./admin-site-analytics.js";
 import type { SiteAuditDelta, SiteAuditPageList, SiteLighthousePages, SiteLighthouseRequestOptions } from "./admin-site-audit-pages.js";
 import type { SiteCampaignLink, SiteCampaignLinkList, SiteCampaignLinkRequest } from "./admin-site-campaign-links.js";
+import type { SiteDMARCReportRequest, SiteDMARCReports } from "./admin-site-dmarc.js";
 import type { SiteInsightsExport, SiteSearchMetricPage, SiteSearchMetricsQuery } from "./admin-site-export.js";
 import type { IndexNowState, IndexNowSubmission, IndexNowSubmissionRequest, SiteLighthouseHistory, SiteObservedWording, SitePageCheckRequest, SitePageCheckResponse, SitePageFacts, SitePageRecheck, SitePageRecheckList, SitePageWordingQuery, SiteProjectContext, SiteProjectContextRequest, SiteRemedy, SiteReport, SiteReportShareCreated, SiteReportShareList, SiteReportShareRequest, SiteRobotsTestRequest, SiteRobotsTestResponse, SiteSearchInspection, SiteSearchInspectionList, SiteSearchRowPage, SiteSearchRowsQuery, SiteSearchSitemapInspections, SiteUptimeHistory, SiteWordingCompare, SiteWordingCompareRequest } from "./admin-site-insights.js";
 import type { SiteReferringDomains } from "./admin-site-links.js";
@@ -600,6 +601,10 @@ export declare class SiteDomainAdminClient {
     setDNSExpectations(domainUuid: string, body: SiteDNSExpectationsRequest, options?: SiteDomainRequestOptions): Promise<SiteDNSExpectationList>;
     /** Reads how the domain's records have changed, newest first. */
     listDNSHistory(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSHistory>;
+    /** Reads what receivers reported about mail sent as the domain. */
+    getDMARCReports(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDMARCReports>;
+    /** Keeps one report. The same one again changes nothing; a different one under its key is refused (409). */
+    addDMARCReport(domainUuid: string, body: SiteDMARCReportRequest, options?: SiteDomainRequestOptions): Promise<SiteDMARCReports>;
     /** Reads the domain's sending addresses and the latest check of them and its mail servers. */
     getMailCheck(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteMailCheck>;
     /** Queues a mail check (202); read the result with getMailCheck. No mail is sent. */

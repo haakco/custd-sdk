@@ -91,6 +91,7 @@ mod schema_registry;
 mod site_ai_owner;
 mod site_analytics;
 mod site_collector;
+mod site_dmarc;
 mod site_dns;
 mod site_domains;
 mod site_findings;
@@ -223,6 +224,10 @@ pub use site_analytics::{
     SiteTrafficClass, SiteTrafficCount, SiteTrafficCoverage, SiteTrafficCrawler,
     SiteTrafficCrawlerIdentity, SiteTrafficDay, SiteTrafficDayCoverage, SiteTrafficReferrer,
     SiteTrafficReferrerClass, SiteTrafficSlowPath, SiteTrafficTotals,
+};
+pub use site_dmarc::{
+    DmarcDay, DmarcDisposition, DmarcSource, DmarcSourceTotals, SiteDmarcReportRequest,
+    SiteDmarcReports,
 };
 pub use site_dns::{
     DnsExpectation, SiteDnsAnswer, SiteDnsAnswerState, SiteDnsAnswerStatus, SiteDnsCheck,

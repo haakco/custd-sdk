@@ -146,6 +146,14 @@ export class SiteDomainAdminClient {
     listDNSHistory(domainUuid, options) {
         return this.send("GET", `${domainPath(domainUuid)}/dns-history`, {}, undefined, options);
     }
+    /** Reads what receivers reported about mail sent as the domain. */
+    getDMARCReports(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/dmarc-reports`, {}, undefined, options);
+    }
+    /** Keeps one report. The same one again changes nothing; a different one under its key is refused (409). */
+    addDMARCReport(domainUuid, body, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/dmarc-reports`, {}, body, options);
+    }
     /** Reads the domain's sending addresses and the latest check of them and its mail servers. */
     getMailCheck(domainUuid, options) {
         return this.send("GET", `${domainPath(domainUuid)}/mail-check`, {}, undefined, options);

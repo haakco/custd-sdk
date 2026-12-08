@@ -756,6 +756,16 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.siteDomains.listDNSHistory("domainUuid-1", { companySlug: "acme" }),
   },
   {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/dmarc-reports",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getDMARCReports("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/dmarc-reports",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.addDMARCReport("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/mail-check",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.getMailCheck("domainUuid-1", { companySlug: "acme" }),
