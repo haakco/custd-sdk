@@ -93,7 +93,6 @@ describe("published package integrity", () => {
       "admin-sdk-usage",
       "admin-site-monitors",
       "admin-subject-exports",
-      "admin-support-access",
       "admin-system",
       "admin-tenant-storage",
       "admin-uncertainty-models",

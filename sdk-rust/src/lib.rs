@@ -13,7 +13,7 @@
 //!   workflow timings, uncertainty models and reporting packs (Admin API), and the tenant's
 //!   reporting, event queries, measurement reads and prepared-data receipts (Analytics API).
 //! - [`CustdClient`] also administers the platform and the tenant: tenants, users and roles, OAuth
-//!   clients and admissions, impersonation and support access, jobs and scheduled tasks, row-level
+//!   clients and admissions, impersonation, jobs and scheduled tasks, row-level
 //!   security, storage and usage, audit and accounting, privacy, retention, offboarding, subject
 //!   exports, data labels and scopes, event types and schemas, campaign email, the email relay,
 //!   notifications, error issues and the tenant manifest.
@@ -107,7 +107,6 @@ mod site_web_data;
 mod storage_usage;
 mod storefront;
 mod subject_exports;
-mod support_access;
 mod system_operations;
 mod tenant_manifest;
 mod tenant_storage;
@@ -734,9 +733,6 @@ pub use subject_exports::{
     SubjectExportArtifactResponse, SubjectExportCreateRequest, SubjectExportListResponse,
     SubjectExportResponse, SubjectExportResponseScope, SubjectExportResponseState,
     SubjectExportScope, SubjectExportStoreProgress,
-};
-pub use support_access::{
-    SupportAccessGrant, SupportAccessGrantCreateRequest, SupportAccessGrantListResponse,
 };
 pub use system_operations::{
     BootstrapStatus, BootstrapStatusRetryability, BootstrapStatusState, ClientBootstrapProof,

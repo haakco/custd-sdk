@@ -1282,7 +1282,7 @@ class AdminClient:
         self.tenants = TenantAdminClient(self)
         self.oauth_clients = OAuthClientAdminClient(self)
         self.sites = SiteAdminClient(self)
-        from .admin_access import ImpersonationAdminClient, SupportAccessAdminClient
+        from .admin_access import ImpersonationAdminClient
         from .admin_audit import AuditAdminClient
         from .admin_auth_projects import AuthProjectAdminClient
         from .admin_campaign_email import CampaignEmailAdminClient
@@ -1346,7 +1346,6 @@ class AdminClient:
         self.workflow_timings = WorkflowTimingAdminClient(self)
         self.users = AdminUserAdminClient(self)
         self.impersonation = ImpersonationAdminClient(self)
-        self.support_access = SupportAccessAdminClient(self)
         self.oauth_client_admissions = OAuthClientAdmissionAdminClient(self)
         self.uncertainty_models = UncertaintyModelAdminClient(self)
         self.privacy = PrivacyAdminClient(self)

@@ -82,7 +82,7 @@ describe("acting company", () => {
 
   it("targets admin routes by query and never opens support context there", async () => {
     const { client, sent } = actingClient("awthy");
-    await client.admin.supportAccess.list();
+    await client.admin.impersonation.list();
     expect(sent[0].url).toContain("companySlug=awthy");
     expect(sent[0].effectiveCompany).toBeNull();
   });
@@ -90,7 +90,7 @@ describe("acting company", () => {
   it("sends neither selector when unset", async () => {
     const { client, sent } = actingClient();
     await client.ingestOperations.listCleanupJobs();
-    await client.admin.supportAccess.list();
+    await client.admin.impersonation.list();
     expect(sent.map((request) => request.effectiveCompany)).toEqual([null, null]);
     expect(sent[1].url).not.toContain("companySlug");
   });

@@ -158,7 +158,6 @@ import { OAuthClientAdmissionAdminClient } from "./admin-oauth-client-admissions
 import { RlsAdminClient } from "./admin-rls.js";
 import { SdkUsageAdminClient } from "./admin-sdk-usage.js";
 import type { SiteAIOwnerHandoff } from "./admin-site-ai.js";
-import { SupportAccessAdminClient } from "./admin-support-access.js";
 import { SystemAdminClient } from "./admin-system.js";
 import { TimePlanAdminClient } from "./admin-timeplans.js";
 import { UncertaintyModelAdminClient } from "./admin-uncertainty-models.js";
@@ -4466,7 +4465,6 @@ class AdminNamespace {
   readonly users: AdminUserAdminClient;
   readonly uncertaintyModels: UncertaintyModelAdminClient;
   readonly impersonation: ImpersonationAdminClient;
-  readonly supportAccess: SupportAccessAdminClient;
   readonly system: SystemAdminClient;
   readonly environmentPolicy: EnvironmentPolicyAdminClient;
   readonly machineAccess: MachineAccessAdminClient;
@@ -4518,7 +4516,6 @@ class AdminNamespace {
     this.users = new AdminUserAdminClient(request);
     this.uncertaintyModels = new UncertaintyModelAdminClient(request);
     this.impersonation = new ImpersonationAdminClient(request);
-    this.supportAccess = new SupportAccessAdminClient(request);
     this.system = new SystemAdminClient(request);
     this.environmentPolicy = new EnvironmentPolicyAdminClient(request);
     this.machineAccess = new MachineAccessAdminClient(request);
@@ -5906,7 +5903,6 @@ export type {
   SiteRegionalTrends,
   SiteTechnicalTrends,
 } from "./admin-site-regional-trends.js";
-export * from "./admin-support-access.js";
 export * from "./admin-system.js";
 export * from "./admin-uncertainty-models.js";
 export * from "./analytics-reads.js";

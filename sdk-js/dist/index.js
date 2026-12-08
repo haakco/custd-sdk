@@ -35,7 +35,6 @@ import { NotificationWebhookAdminClient } from "./admin-notification-webhooks.js
 import { OAuthClientAdmissionAdminClient } from "./admin-oauth-client-admissions.js";
 import { RlsAdminClient } from "./admin-rls.js";
 import { SdkUsageAdminClient } from "./admin-sdk-usage.js";
-import { SupportAccessAdminClient } from "./admin-support-access.js";
 import { SystemAdminClient } from "./admin-system.js";
 import { TimePlanAdminClient } from "./admin-timeplans.js";
 import { UncertaintyModelAdminClient } from "./admin-uncertainty-models.js";
@@ -1173,7 +1172,6 @@ class AdminNamespace {
         this.users = new AdminUserAdminClient(request);
         this.uncertaintyModels = new UncertaintyModelAdminClient(request);
         this.impersonation = new ImpersonationAdminClient(request);
-        this.supportAccess = new SupportAccessAdminClient(request);
         this.system = new SystemAdminClient(request);
         this.environmentPolicy = new EnvironmentPolicyAdminClient(request);
         this.machineAccess = new MachineAccessAdminClient(request);
@@ -2289,7 +2287,6 @@ export * from "./admin-notification-webhooks.js";
 export * from "./admin-oauth-client-admissions.js";
 export * from "./admin-rls.js";
 export * from "./admin-sdk-usage.js";
-export * from "./admin-support-access.js";
 export * from "./admin-system.js";
 export * from "./admin-uncertainty-models.js";
 export * from "./analytics-reads.js";

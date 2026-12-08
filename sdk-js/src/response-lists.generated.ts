@@ -434,7 +434,6 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/storage/alerts/{tenantSlug}/events": ["events"],
   "GET /api/v1/admin/subject-exports": ["requests", "requests[].perStoreProgress"],
   "GET /api/v1/admin/subject-exports/{requestId}": ["perStoreProgress"],
-  "GET /api/v1/admin/support-access": ["grants"],
   "GET /api/v1/admin/system/status": ["stages", "topTenants"],
   "GET /api/v1/admin/tenant-manifest/{tenantSlug}/readiness": ["operation.pending.lastFailure.resources", "resources"],
   "GET /api/v1/admin/tenants": ["tenants", "tenants[].owners"],

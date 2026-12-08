@@ -545,7 +545,7 @@ where the route accepts one.
   `setConsent()`; keep `$session->origin`, `$session->handle` and
   `$session->binding()` server-side and `resumeSiteAIOwnerSession()` on a later
   request).
-- People and access: `adminUsers()`, `adminSupportAccess()`, `adminClientSetup()`,
+- People and access: `adminUsers()`, `adminImpersonation()`, `adminClientSetup()`,
   `adminStorage()`, `adminOAuthClientAdmissions()`, `adminMachineAccess()`.
 - Measurement, plans and models: `adminMeasurementWork()`, `measurement()`,
   `adminTimePlanOperations()`, `adminUncertaintyModels()`.

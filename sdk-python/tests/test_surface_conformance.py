@@ -2365,18 +2365,6 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/terminate": RouteCase(
         f"/api/v1/admin/impersonation-sessions/{U}/terminate", lambda c: c.admin.impersonation.terminate(U)
     ),
-    "admin-api GET /api/v1/admin/support-access": RouteCase(
-        "/api/v1/admin/support-access", lambda c: c.admin.support_access.list()
-    ),
-    "admin-api POST /api/v1/admin/support-access": RouteCase(
-        "/api/v1/admin/support-access",
-        lambda c: c.admin.support_access.create(
-            {"companySlug": "acme", "reason": "support", "expiresAt": "2026-11-01T01:00:00Z"}
-        ),
-    ),
-    "admin-api POST /api/v1/admin/support-access/{supportAccessGrantUuid}/revoke": RouteCase(
-        f"/api/v1/admin/support-access/{U}/revoke", lambda c: c.admin.support_access.revoke(U)
-    ),
     "admin-api GET /api/v1/admin/oauth-client-admissions": RouteCase(
         "/api/v1/admin/oauth-client-admissions", lambda c: c.admin.oauth_client_admissions.list("acme")
     ),
@@ -3110,7 +3098,6 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/users": ("users",),
     "admin-api GET /api/v1/admin/user-roles": ("roles",),
     "admin-api POST /api/v1/admin/users/{userUuid}/reset-password": ("deliveryUuids",),
-    "admin-api GET /api/v1/admin/support-access": ("grants",),
     "admin-api GET /api/v1/admin/oauth-client-admissions": ("admissions",),
     "admin-api POST /api/v1/admin/oauth-client-admissions/{admissionUuid}/review": ("metadata", "redirectUris"),
     "admin-api POST /api/v1/admin/oauth-client-admissions/{admissionUuid}/approve": ("admission", "approvedGrants"),

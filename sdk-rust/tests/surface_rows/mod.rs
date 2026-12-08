@@ -50,7 +50,6 @@ mod site_web_data;
 mod storage_usage;
 mod storefront;
 mod subject_exports;
-mod support_access;
 mod system_operations;
 mod tenant_manifest;
 mod tenant_storage;
@@ -185,7 +184,6 @@ pub fn platform_admin_rows() -> Vec<Row> {
     rows.extend(tenants::rows());
     rows.extend(admin_users::rows());
     rows.extend(oauth_clients::rows());
-    rows.extend(support_access::rows());
     rows.extend(machine_access::rows());
     rows.extend(system_operations::rows());
     rows.extend(storage_usage::rows());

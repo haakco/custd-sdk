@@ -22,17 +22,6 @@ export const operatorRows: RowArea = {
       params: { impersonationSessionUuid: "session-1" },
       call: (c) => c.custd.admin.impersonation.terminate("session-1"),
     },
-    {
-      id: "admin-api GET /api/v1/admin/support-access",
-      query: { companySlug: "acme" },
-      call: (c) => c.custd.admin.supportAccess.list("acme"),
-    },
-    { id: "admin-api POST /api/v1/admin/support-access", call: (c) => c.custd.admin.supportAccess.create(dto()) },
-    {
-      id: "admin-api POST /api/v1/admin/support-access/{supportAccessGrantUuid}/revoke",
-      params: { supportAccessGrantUuid: "grant-1" },
-      call: (c) => c.custd.admin.supportAccess.revoke("grant-1"),
-    },
     { id: "admin-api GET /api/v1/admin/system/status", call: (c) => c.custd.admin.system.status() },
     { id: "admin-api GET /api/v1/admin/jobs", call: (c) => c.custd.admin.system.listJobs() },
     {
@@ -204,7 +193,6 @@ export const operatorRows: RowArea = {
     "admin-api GET /api/v1/admin/scheduled-tasks",
     "admin-api GET /api/v1/admin/sdk-usage",
     "admin-api GET /api/v1/admin/storage-usage",
-    "admin-api GET /api/v1/admin/support-access",
     "admin-api GET /api/v1/admin/system/status",
     "admin-api GET /api/v1/admin/usage",
     "admin-api GET /api/v1/admin/usage/export",
