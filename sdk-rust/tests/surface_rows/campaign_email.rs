@@ -92,6 +92,31 @@ pub fn rows() -> Vec<Row> {
             round_trip::<custd_sdk::CampaignJourney>,
         ),
         row(
+            "notification-api GET /api/v1/campaign-email/newsletters/{companySlug}",
+            "/api/v1/campaign-email/newsletters/acme",
+            |c| drop(c.custd.list_campaign_newsletters("acme")),
+            round_trip::<custd_sdk::CampaignNewsletterList>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/newsletters/{companySlug}",
+            "/api/v1/campaign-email/newsletters/acme",
+            |c| {
+                drop(c.custd.schedule_campaign_newsletter(
+                    "acme",
+                    &body::<custd_sdk::CampaignNewsletterRequest>(
+                        r#"{"id":"x","scheduledAt":"x","campaign":{"revision":"x","values":{}}}"#,
+                    ),
+                ))
+            },
+            round_trip::<custd_sdk::CampaignNewsletter>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/newsletters/{companySlug}/{newsletterId}/cancel",
+            "/api/v1/campaign-email/newsletters/acme/n1/cancel",
+            |c| drop(c.custd.cancel_campaign_newsletter("acme", "n1")),
+            round_trip::<custd_sdk::CampaignNewsletter>,
+        ),
+        row(
             "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/events",
             "/api/v1/campaign-email/contacts/acme/events",
             |c| {

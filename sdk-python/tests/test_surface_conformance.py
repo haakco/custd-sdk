@@ -2924,6 +2924,18 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/campaign-email/journeys/acme/j1/running",
         lambda c: c.admin.campaign_email.run_journey("acme", "j1", {"running": True}),
     ),
+    "notification-api GET /api/v1/campaign-email/newsletters/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/newsletters/acme",
+        lambda c: c.admin.campaign_email.list_newsletters("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/newsletters/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/newsletters/acme",
+        lambda c: c.admin.campaign_email.schedule_newsletter("acme", {}),
+    ),
+    "notification-api POST /api/v1/campaign-email/newsletters/{companySlug}/{newsletterId}/cancel": RouteCase(
+        "/api/v1/campaign-email/newsletters/acme/n1/cancel",
+        lambda c: c.admin.campaign_email.cancel_newsletter("acme", "n1"),
+    ),
     "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/events": RouteCase(
         "/api/v1/campaign-email/contacts/acme/events",
         lambda c: c.admin.campaign_email.record_contact_event("acme", {}),

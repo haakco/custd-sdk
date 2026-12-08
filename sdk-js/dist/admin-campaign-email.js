@@ -96,6 +96,17 @@ export class CampaignEmailAdminClient {
     withdrawPermission(body, companySlug) {
         return this.request("POST", scoped("/campaign-email-permissions/withdraw", companySlug), body);
     }
+    listNewsletters(companySlug) {
+        return this.apiRequest("GET", newslettersPath(companySlug));
+    }
+    /** Sends a newsletter to the confirmed subscribers of a list or segment. */
+    scheduleNewsletter(companySlug, body) {
+        return this.apiRequest("POST", newslettersPath(companySlug), body);
+    }
+    /** Stops the emails that have not been handed over yet. */
+    cancelNewsletter(companySlug, newsletterId) {
+        return this.apiRequest("POST", `${newslettersPath(companySlug)}/${encodeURIComponent(newsletterId)}/cancel`);
+    }
     listJourneys(companySlug) {
         return this.apiRequest("GET", journeysPath(companySlug));
     }
@@ -137,6 +148,9 @@ function audienceListsPath(companySlug) {
 }
 function scoped(path, companySlug) {
     return companySlug ? `${path}?companySlug=${encodeURIComponent(companySlug)}` : path;
+}
+function newslettersPath(companySlug) {
+    return `/campaign-email/newsletters/${encodeURIComponent(companySlug)}`;
 }
 function journeysPath(companySlug) {
     return `/campaign-email/journeys/${encodeURIComponent(companySlug)}`;

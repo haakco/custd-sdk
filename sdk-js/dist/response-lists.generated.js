@@ -533,6 +533,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/campaign-email/contacts/{companySlug}/profiles/{profileID}": ["values"],
     "GET /api/v1/campaign-email/contacts/{companySlug}/segments": ["segments", "segments[].predicates"],
     "GET /api/v1/campaign-email/journeys/{companySlug}": ["journeys", "journeys[].definition.steps", "journeys[].emails"],
+    "GET /api/v1/campaign-email/newsletters/{companySlug}": ["newsletters"],
     "GET /api/v1/data-spaces": ["dataSpaces"],
     "GET /api/v1/data-spaces/{slug}/producer-reservations": ["reservations"],
     "GET /api/v1/data-spaces/{slug}/signing-status": ["producers", "producers[].keyFingerprints"],

@@ -173,6 +173,40 @@ class CampaignRunScheduleRequest(TypedDict):
     scheduledAt: str
 
 
+class CampaignNewsletterRequest(TypedDict):
+    """One published email for a list or a saved segment. Set one of the two audience IDs.
+
+    ``id`` is your UUID for it, and sending the same request again does nothing. ``scheduledAt`` is
+    up to seven days ahead; a past time sends now.
+    """
+
+    id: str
+    scheduledAt: str
+    campaign: CampaignTestSelection
+    audienceListId: NotRequired[str]
+    audienceSegmentId: NotRequired[str]
+
+
+class CampaignNewsletter(TypedDict):
+    """One newsletter and how its emails are doing. ``excluded`` contacts may not be emailed."""
+
+    id: str
+    scheduledAt: str
+    revision: str
+    recipients: int
+    excluded: int
+    cancelledAt: NotRequired[str]
+    pending: int
+    processing: int
+    sent: int
+    failed: int
+    cancelled: int
+
+
+class CampaignNewsletterList(TypedDict):
+    newsletters: list[CampaignNewsletter]
+
+
 CampaignJourneyEntryKind = Literal["signup", "event", "segment"]
 CampaignJourneyStepKind = Literal["send", "wait", "condition", "exit"]
 
@@ -547,6 +581,20 @@ class CampaignEmailAdminClient:
             ),
         )
 
+    def list_newsletters(self, company_slug: str) -> CampaignNewsletterList:
+        """List the named company's latest newsletters, newest first."""
+        return decode(CampaignNewsletterList, request(self._admin, "GET", _newsletters_path(company_slug)))
+
+    def schedule_newsletter(self, company_slug: str, body: CampaignNewsletterRequest) -> CampaignNewsletter:
+        """Send a newsletter to the confirmed subscribers of a list or segment."""
+        path = _newsletters_path(company_slug)
+        return decode(CampaignNewsletter, request(self._admin, "POST", path, body=dict(body)))
+
+    def cancel_newsletter(self, company_slug: str, newsletter_id: str) -> CampaignNewsletter:
+        """Stop the emails that have not been handed over yet."""
+        path = f"{_newsletters_path(company_slug)}/{quote_path(newsletter_id)}/cancel"
+        return decode(CampaignNewsletter, request(self._admin, "POST", path))
+
     def list_journeys(self, company_slug: str) -> CampaignJourneyList:
         """List the named company's email journeys and their results."""
         return decode(CampaignJourneyList, request(self._admin, "GET", _journeys_path(company_slug)))
@@ -573,6 +621,10 @@ class CampaignEmailAdminClient:
         """
         path = f"/api/v1/campaign-email/contacts/{quote_path(company_slug)}/events"
         return decode(CampaignContactEventReceipt, request(self._admin, "POST", path, body=dict(body)))
+
+
+def _newsletters_path(company_slug: str) -> str:
+    return f"/api/v1/campaign-email/newsletters/{quote_path(company_slug)}"
 
 
 def _journeys_path(company_slug: str) -> str:

@@ -168,6 +168,21 @@ export const notifyRows: RowArea = {
       call: (c) => c.custd.admin.campaignEmail.runJourney("acme", "j1", { running: true }),
     },
     {
+      id: "notification-api GET /api/v1/campaign-email/newsletters/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.listNewsletters("acme"),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/newsletters/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.scheduleNewsletter("acme", dto()),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/newsletters/{companySlug}/{newsletterId}/cancel",
+      params: { companySlug: "acme", newsletterId: "n1" },
+      call: (c) => c.custd.admin.campaignEmail.cancelNewsletter("acme", "n1"),
+    },
+    {
       id: "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/events",
       params: { companySlug: "acme" },
       call: (c) => c.custd.admin.campaignEmail.recordContactEvent("acme", dto()),

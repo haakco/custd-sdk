@@ -62,6 +62,7 @@ mod auth_projects;
 mod browser_login;
 mod campaign_email;
 mod campaign_journeys;
+mod campaign_newsletters;
 mod client;
 mod data_labels;
 mod data_scopes;
@@ -473,6 +474,9 @@ pub use campaign_journeys::{
     CampaignJourneyDefinition, CampaignJourneyDraft, CampaignJourneyEmail, CampaignJourneyEntry,
     CampaignJourneyEntryKind, CampaignJourneyList, CampaignJourneyRunRequest, CampaignJourneyStep,
     CampaignJourneyStepKind,
+};
+pub use campaign_newsletters::{
+    CampaignNewsletter, CampaignNewsletterList, CampaignNewsletterRequest,
 };
 pub use client::{ResponseMetadata, record_metadata};
 pub use data_labels::{

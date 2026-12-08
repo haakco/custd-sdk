@@ -173,6 +173,23 @@ export type CampaignEmailConfirmation = {
 
 export type CampaignEmailPermission = { eligible: boolean; confirmedAt?: string; withdrawnAt?: string };
 
+/** One published email for a list or a saved segment. Set one of `audienceListId` and `audienceSegmentId`. */
+export type CampaignNewsletterRequest = {
+  /** Your UUID for the newsletter. Sending the same request again does nothing. */
+  id: string;
+  /** Up to seven days ahead. A past time sends now. */
+  scheduledAt: string;
+  campaign: CampaignEmailRunScheduleRequest["campaign"];
+  audienceListId?: string;
+  audienceSegmentId?: string;
+};
+
+/** One newsletter and how its emails are doing. `excluded` contacts may not be emailed. */
+export type CampaignNewsletter = Omit<CampaignEmailRunStatus, "deliveries">;
+
+/** The latest newsletters, newest first. */
+export type CampaignNewsletterList = { newsletters: CampaignNewsletter[] };
+
 export type CampaignJourneyEntryKind = "signup" | "event" | "segment";
 
 /** Which contacts start a journey. */
@@ -369,6 +386,20 @@ export class CampaignEmailAdminClient {
     return this.request("POST", scoped("/campaign-email-permissions/withdraw", companySlug), body);
   }
 
+  listNewsletters(companySlug: string): Promise<CampaignNewsletterList> {
+    return this.apiRequest("GET", newslettersPath(companySlug));
+  }
+
+  /** Sends a newsletter to the confirmed subscribers of a list or segment. */
+  scheduleNewsletter(companySlug: string, body: CampaignNewsletterRequest): Promise<CampaignNewsletter> {
+    return this.apiRequest("POST", newslettersPath(companySlug), body);
+  }
+
+  /** Stops the emails that have not been handed over yet. */
+  cancelNewsletter(companySlug: string, newsletterId: string): Promise<CampaignNewsletter> {
+    return this.apiRequest("POST", `${newslettersPath(companySlug)}/${encodeURIComponent(newsletterId)}/cancel`);
+  }
+
   listJourneys(companySlug: string): Promise<CampaignJourneyList> {
     return this.apiRequest("GET", journeysPath(companySlug));
   }
@@ -425,6 +456,10 @@ function audienceListsPath(companySlug: string): string {
 
 function scoped(path: string, companySlug?: string): string {
   return companySlug ? `${path}?companySlug=${encodeURIComponent(companySlug)}` : path;
+}
+
+function newslettersPath(companySlug: string): string {
+  return `/campaign-email/newsletters/${encodeURIComponent(companySlug)}`;
 }
 
 function journeysPath(companySlug: string): string {

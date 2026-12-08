@@ -26,6 +26,9 @@ use HaakCo\Custd\Admin\CampaignEmail\CampaignJourney;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignJourneyDraft;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignJourneyList;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignJourneyRunRequest;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignNewsletter;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignNewsletterList;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignNewsletterRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunScheduleRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunStatus;
 use HaakCo\Custd\Admin\CampaignEmail\Confirmation;
@@ -232,6 +235,28 @@ final class CampaignEmailClient
         return Permission::fromPayload($this->http->object('POST', '/api/v1/admin/campaign-email-permissions/withdraw', ['companySlug' => $companySlug], $request->serialise()));
     }
 
+    /** List the company's latest newsletters, newest first. */
+    public function listNewsletters(string $companySlug): CampaignNewsletterList
+    {
+        return CampaignNewsletterList::fromPayload($this->http->object('GET', self::newslettersPath($companySlug)));
+    }
+
+    /** Send a newsletter to the confirmed subscribers of a list or segment. */
+    public function scheduleNewsletter(string $companySlug, CampaignNewsletterRequest $request): CampaignNewsletter
+    {
+        return CampaignNewsletter::fromPayload(
+            $this->http->object('POST', self::newslettersPath($companySlug), [], $request->serialise()),
+        );
+    }
+
+    /** Stop the emails that have not been handed over yet. */
+    public function cancelNewsletter(string $companySlug, string $newsletterId): CampaignNewsletter
+    {
+        return CampaignNewsletter::fromPayload(
+            $this->http->object('POST', self::newslettersPath($companySlug) . '/' . rawurlencode($newsletterId) . '/cancel'),
+        );
+    }
+
     /** List the company's email journeys and their results. */
     public function listJourneys(string $companySlug): CampaignJourneyList
     {
@@ -271,6 +296,11 @@ final class CampaignEmailClient
         return CampaignContactEventReceipt::fromPayload(
             $this->http->object('POST', self::contactsPath($companySlug) . '/events', [], $request->serialise()),
         );
+    }
+
+    private static function newslettersPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/newsletters/' . rawurlencode($companySlug);
     }
 
     private static function journeysPath(string $companySlug): string

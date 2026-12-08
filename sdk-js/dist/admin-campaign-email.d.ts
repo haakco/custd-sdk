@@ -187,6 +187,22 @@ export type CampaignEmailPermission = {
     confirmedAt?: string;
     withdrawnAt?: string;
 };
+/** One published email for a list or a saved segment. Set one of `audienceListId` and `audienceSegmentId`. */
+export type CampaignNewsletterRequest = {
+    /** Your UUID for the newsletter. Sending the same request again does nothing. */
+    id: string;
+    /** Up to seven days ahead. A past time sends now. */
+    scheduledAt: string;
+    campaign: CampaignEmailRunScheduleRequest["campaign"];
+    audienceListId?: string;
+    audienceSegmentId?: string;
+};
+/** One newsletter and how its emails are doing. `excluded` contacts may not be emailed. */
+export type CampaignNewsletter = Omit<CampaignEmailRunStatus, "deliveries">;
+/** The latest newsletters, newest first. */
+export type CampaignNewsletterList = {
+    newsletters: CampaignNewsletter[];
+};
 export type CampaignJourneyEntryKind = "signup" | "event" | "segment";
 /** Which contacts start a journey. */
 export type CampaignJourneyEntry = {
@@ -295,6 +311,11 @@ export declare class CampaignEmailAdminClient {
     checkPermission(body: CampaignEmailRecipient, companySlug?: string): Promise<CampaignEmailPermission>;
     confirmPermission(body: CampaignEmailConfirmation, companySlug?: string): Promise<CampaignEmailPermission>;
     withdrawPermission(body: CampaignEmailRecipient, companySlug?: string): Promise<CampaignEmailPermission>;
+    listNewsletters(companySlug: string): Promise<CampaignNewsletterList>;
+    /** Sends a newsletter to the confirmed subscribers of a list or segment. */
+    scheduleNewsletter(companySlug: string, body: CampaignNewsletterRequest): Promise<CampaignNewsletter>;
+    /** Stops the emails that have not been handed over yet. */
+    cancelNewsletter(companySlug: string, newsletterId: string): Promise<CampaignNewsletter>;
     listJourneys(companySlug: string): Promise<CampaignJourneyList>;
     /** Adds a journey. It stays stopped until runJourney starts it. */
     createJourney(companySlug: string, body: CampaignJourneyDraft): Promise<CampaignJourney>;
