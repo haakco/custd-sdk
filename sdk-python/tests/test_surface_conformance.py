@@ -299,6 +299,26 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/app-hosting/companies/acme/environments/env-1/database-exports/exp-1/download",
         lambda c: c.app_hosting.download_database_export(APP_HOSTING_ENV, "exp-1"),
     ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/domains": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/domains",
+        lambda c: c.app_hosting.domains(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/domains": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/domains",
+        lambda c: c.app_hosting.add_domain(APP_HOSTING_ENV, {"hostname": "app.example.com"}),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/domains/{{domainId}}/check": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/domains/dom-1/check",
+        lambda c: c.app_hosting.check_domain(APP_HOSTING_ENV, "dom-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/domains/{{domainId}}/main": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/domains/dom-1/main",
+        lambda c: c.app_hosting.make_domain_main(APP_HOSTING_ENV, "dom-1"),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}/domains/{{domainId}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/domains/dom-1",
+        lambda c: c.app_hosting.remove_domain(APP_HOSTING_ENV, "dom-1"),
+    ),
     f"app-delivery POST {APP_HOSTING_ROUTE}/github/connect": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/github/connect",
         lambda c: c.app_hosting.connect_github(APP_HOSTING_ENV),

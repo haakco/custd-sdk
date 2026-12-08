@@ -40,6 +40,11 @@ final class AppHostingRows
             [sprintf(self::ROOT, 'POST', '/database-exports'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->requestDatabaseExport($env)],
             [sprintf(self::ROOT, 'GET', '/database-exports'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->databaseExports($env)],
             [sprintf(self::ROOT, 'POST', '/database-exports/{exportId}/download'), 'POST', $values + ['exportId' => 'exp-1'], fn (CustdClient $c) => $c->appHosting()->downloadDatabaseExport($env, 'exp-1')],
+            [sprintf(self::ROOT, 'GET', '/domains'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->domains($env)],
+            [sprintf(self::ROOT, 'POST', '/domains'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->addDomain($env, new AH\DomainRequest('app.example.com'))],
+            [sprintf(self::ROOT, 'POST', '/domains/{domainId}/check'), 'POST', $values + ['domainId' => 'dom-1'], fn (CustdClient $c) => $c->appHosting()->checkDomain($env, 'dom-1')],
+            [sprintf(self::ROOT, 'POST', '/domains/{domainId}/main'), 'POST', $values + ['domainId' => 'dom-1'], fn (CustdClient $c) => $c->appHosting()->makeDomainMain($env, 'dom-1')],
+            [sprintf(self::ROOT, 'DELETE', '/domains/{domainId}'), 'DELETE', $values + ['domainId' => 'dom-1'], fn (CustdClient $c) => $c->appHosting()->removeDomain($env, 'dom-1')],
         ];
     }
 }

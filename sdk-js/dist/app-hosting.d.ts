@@ -261,6 +261,28 @@ export type AppHostingGitHubConnection = {
     installations: AppHostingGitHubInstallation[];
     configured: boolean;
 };
+export type AppHostingDomainRequest = {
+    hostname: string;
+};
+/** One DNS record to add. */
+export type AppHostingDomainRecord = {
+    purpose: "ownership" | "routing";
+    type: string;
+    name: string;
+    value: string;
+};
+/** One of the app's own domains, with the DNS records to add now. */
+export type AppHostingDomain = {
+    id: string;
+    hostname: string;
+    state: "proof_needed" | "dns_pending" | "https_pending" | "ready" | "removing";
+    records: AppHostingDomainRecord[];
+    main: boolean;
+};
+/** The app's own domains, oldest first. */
+export type AppHostingDomainList = {
+    domains: AppHostingDomain[];
+};
 /** A project environment's server-side app: declaration, deploys, removal, read-back and GitHub. */
 export declare class AppHostingClient {
     private readonly request;
@@ -302,6 +324,16 @@ export declare class AppHostingClient {
     databaseExports(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingDatabaseExportList>;
     /** A short-lived link to one finished export. */
     downloadDatabaseExport(env: AppHostingEnvironment, exportId: string, options?: RequestOptions): Promise<AppHostingDatabaseExportDownload>;
+    /** The app's own domains. */
+    domains(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingDomainList>;
+    /** Adds a domain and returns the DNS record that proves its ownership. */
+    addDomain(env: AppHostingEnvironment, input: AppHostingDomainRequest, options?: RequestOptions): Promise<AppHostingDomain>;
+    /** Checks a domain's DNS. Call it after each DNS change. */
+    checkDomain(env: AppHostingEnvironment, domainId: string, options?: RequestOptions): Promise<AppHostingDomain>;
+    /** Makes a ready domain the app's main address. */
+    makeDomainMain(env: AppHostingEnvironment, domainId: string, options?: RequestOptions): Promise<AppHostingDomain>;
+    /** Stops sign-in on the domain at once and starts removing it. */
+    removeDomain(env: AppHostingEnvironment, domainId: string, options?: RequestOptions): Promise<void>;
     status(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingStatus>;
     logs(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingLogs>;
     resources(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingResourceStatus>;

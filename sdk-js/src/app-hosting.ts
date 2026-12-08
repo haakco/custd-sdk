@@ -239,6 +239,23 @@ export type AppHostingGitHubInstallation = {
 /** Whether the Custd GitHub App is configured, and each installation with the repositories its installer was shown. */
 export type AppHostingGitHubConnection = { installations: AppHostingGitHubInstallation[]; configured: boolean };
 
+export type AppHostingDomainRequest = { hostname: string };
+
+/** One DNS record to add. */
+export type AppHostingDomainRecord = { purpose: "ownership" | "routing"; type: string; name: string; value: string };
+
+/** One of the app's own domains, with the DNS records to add now. */
+export type AppHostingDomain = {
+  id: string;
+  hostname: string;
+  state: "proof_needed" | "dns_pending" | "https_pending" | "ready" | "removing";
+  records: AppHostingDomainRecord[];
+  main: boolean;
+};
+
+/** The app's own domains, oldest first. */
+export type AppHostingDomainList = { domains: AppHostingDomain[] };
+
 /** A project environment's server-side app: declaration, deploys, removal, read-back and GitHub. */
 export class AppHostingClient {
   constructor(private readonly request: AppHostingRequester) {}
@@ -349,6 +366,35 @@ export class AppHostingClient {
     );
   }
 
+  /** The app's own domains. */
+  domains(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingDomainList> {
+    return this.request("GET", `${appHostingPath(env)}/domains`, undefined, options);
+  }
+
+  /** Adds a domain and returns the DNS record that proves its ownership. */
+  addDomain(
+    env: AppHostingEnvironment,
+    input: AppHostingDomainRequest,
+    options?: RequestOptions,
+  ): Promise<AppHostingDomain> {
+    return this.request("POST", `${appHostingPath(env)}/domains`, input, options);
+  }
+
+  /** Checks a domain's DNS. Call it after each DNS change. */
+  checkDomain(env: AppHostingEnvironment, domainId: string, options?: RequestOptions): Promise<AppHostingDomain> {
+    return this.request("POST", `${appHostingDomainPath(env, domainId)}/check`, undefined, options);
+  }
+
+  /** Makes a ready domain the app's main address. */
+  makeDomainMain(env: AppHostingEnvironment, domainId: string, options?: RequestOptions): Promise<AppHostingDomain> {
+    return this.request("POST", `${appHostingDomainPath(env, domainId)}/main`, undefined, options);
+  }
+
+  /** Stops sign-in on the domain at once and starts removing it. */
+  removeDomain(env: AppHostingEnvironment, domainId: string, options?: RequestOptions): Promise<void> {
+    return this.request("DELETE", appHostingDomainPath(env, domainId), undefined, options);
+  }
+
   status(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingStatus> {
     return this.request("GET", `${appHostingPath(env)}/status`, undefined, options);
   }
@@ -399,6 +445,12 @@ function appHostingLimitPath(companySlug: string): string {
   const company = companySlug.trim();
   if (!company) throw new Error("custd: app hosting needs a company slug");
   return `/app-hosting/companies/${encodeURIComponent(company)}/environment-limit`;
+}
+
+function appHostingDomainPath(env: AppHostingEnvironment, domainId: string): string {
+  const id = domainId.trim();
+  if (!id) throw new Error("custd: app hosting domain needs an id");
+  return `${appHostingPath(env)}/domains/${encodeURIComponent(id)}`;
 }
 
 function appHostingPath(env: AppHostingEnvironment): string {

@@ -123,6 +123,36 @@ final class Client
         );
     }
 
+    /** List the app's own domains. */
+    public function domains(Environment $environment): DomainList
+    {
+        return DomainList::fromPayload($this->http->object('GET', $environment->path().'/domains'));
+    }
+
+    /** Add a domain and get the DNS record that proves its ownership. */
+    public function addDomain(Environment $environment, DomainRequest $request): Domain
+    {
+        return Domain::fromPayload($this->http->object('POST', $environment->path().'/domains', [], $request->serialise()));
+    }
+
+    /** Check a domain's DNS. Call it after each DNS change. */
+    public function checkDomain(Environment $environment, string $domainId): Domain
+    {
+        return Domain::fromPayload($this->http->object('POST', self::domainPath($environment, $domainId).'/check'));
+    }
+
+    /** Make a ready domain the app's main address. */
+    public function makeDomainMain(Environment $environment, string $domainId): Domain
+    {
+        return Domain::fromPayload($this->http->object('POST', self::domainPath($environment, $domainId).'/main'));
+    }
+
+    /** Stop sign-in on the domain at once and start removing it. */
+    public function removeDomain(Environment $environment, string $domainId): void
+    {
+        $this->http->none('DELETE', self::domainPath($environment, $domainId));
+    }
+
     public function status(Environment $environment): Status
     {
         return Status::fromPayload($this->http->object('GET', $environment->path().'/status'));
@@ -166,6 +196,16 @@ final class Client
     public function selectRepository(Environment $environment, GitHubRepositoryRequest $request): GitHubRepositorySelection
     {
         return GitHubRepositorySelection::fromPayload($this->http->object('POST', $environment->path().'/github/repository', [], $request->serialise()));
+    }
+
+    private static function domainPath(Environment $environment, string $domainId): string
+    {
+        $domain = trim($domainId);
+        if ($domain === '') {
+            throw new \InvalidArgumentException('custd: app hosting domain needs an id');
+        }
+
+        return $environment->path().'/domains/'.rawurlencode($domain);
     }
 
     private static function limitPath(string $companySlug): string

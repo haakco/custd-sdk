@@ -1,11 +1,11 @@
 use custd_sdk::{
     AppHostingDatabaseExport, AppHostingDatabaseExportDownload, AppHostingDatabaseExportList,
-    AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingEnvironment,
-    AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList,
-    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
-    AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
-    AppHostingGitHubRepositorySelection, AppHostingLogs, AppHostingResourceStatus,
-    AppHostingSelectedRepository, AppHostingStatus,
+    AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingDomain, AppHostingDomainList,
+    AppHostingDomainRequest, AppHostingEnvironment, AppHostingEnvironmentLimit,
+    AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList, AppHostingGitHubCallback,
+    AppHostingGitHubCallbackRequest, AppHostingGitHubConnect, AppHostingGitHubConnection,
+    AppHostingGitHubRepositoryRequest, AppHostingGitHubRepositorySelection, AppHostingLogs,
+    AppHostingResourceStatus, AppHostingSelectedRepository, AppHostingStatus,
 };
 
 use super::round_trip;
@@ -20,6 +20,7 @@ fn env() -> AppHostingEnvironment {
 
 pub fn rows() -> Vec<Row> {
     let mut rows = limit_export_rows();
+    rows.extend(domain_rows());
     rows.extend(vec![
         bodiless(
             "app-delivery PUT /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/secrets/{name}",
@@ -193,6 +194,53 @@ fn limit_export_rows() -> Vec<Row> {
                     .download_app_hosting_database_export(&env(), "exp-1");
             },
             round_trip::<AppHostingDatabaseExportDownload>,
+        ),
+    ]
+}
+
+fn domain_rows() -> Vec<Row> {
+    vec![
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/domains",
+            |c| {
+                let _ = c.custd.app_hosting_domains(&env());
+            },
+            round_trip::<AppHostingDomainList>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/domains",
+            |c| {
+                let _ = c.custd.add_app_hosting_domain(
+                    &env(),
+                    &AppHostingDomainRequest {
+                        hostname: "app.example.com".into(),
+                    },
+                );
+            },
+            round_trip::<AppHostingDomain>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains/{domainId}/check",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/domains/dom-1/check",
+            |c| {
+                let _ = c.custd.check_app_hosting_domain(&env(), "dom-1");
+            },
+            round_trip::<AppHostingDomain>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains/{domainId}/main",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/domains/dom-1/main",
+            |c| {
+                let _ = c.custd.make_app_hosting_domain_main(&env(), "dom-1");
+            },
+            round_trip::<AppHostingDomain>,
+        ),
+        bodiless(
+            "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains/{domainId}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/domains/dom-1",
+            |c| drop(c.custd.remove_app_hosting_domain(&env(), "dom-1")),
         ),
     ]
 }

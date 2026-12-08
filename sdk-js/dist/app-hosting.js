@@ -91,6 +91,26 @@ export class AppHostingClient {
             throw new Error("custd: app hosting export download needs an export id");
         return this.request("POST", `${appHostingPath(env)}/database-exports/${encodeURIComponent(id)}/download`, undefined, options);
     }
+    /** The app's own domains. */
+    domains(env, options) {
+        return this.request("GET", `${appHostingPath(env)}/domains`, undefined, options);
+    }
+    /** Adds a domain and returns the DNS record that proves its ownership. */
+    addDomain(env, input, options) {
+        return this.request("POST", `${appHostingPath(env)}/domains`, input, options);
+    }
+    /** Checks a domain's DNS. Call it after each DNS change. */
+    checkDomain(env, domainId, options) {
+        return this.request("POST", `${appHostingDomainPath(env, domainId)}/check`, undefined, options);
+    }
+    /** Makes a ready domain the app's main address. */
+    makeDomainMain(env, domainId, options) {
+        return this.request("POST", `${appHostingDomainPath(env, domainId)}/main`, undefined, options);
+    }
+    /** Stops sign-in on the domain at once and starts removing it. */
+    removeDomain(env, domainId, options) {
+        return this.request("DELETE", appHostingDomainPath(env, domainId), undefined, options);
+    }
     status(env, options) {
         return this.request("GET", `${appHostingPath(env)}/status`, undefined, options);
     }
@@ -127,6 +147,12 @@ function appHostingLimitPath(companySlug) {
     if (!company)
         throw new Error("custd: app hosting needs a company slug");
     return `/app-hosting/companies/${encodeURIComponent(company)}/environment-limit`;
+}
+function appHostingDomainPath(env, domainId) {
+    const id = domainId.trim();
+    if (!id)
+        throw new Error("custd: app hosting domain needs an id");
+    return `${appHostingPath(env)}/domains/${encodeURIComponent(id)}`;
 }
 function appHostingPath(env) {
     const company = env.companySlug.trim();

@@ -315,6 +315,35 @@ class AppHostingDatabaseExportDownload(TypedDict):
     expiresAt: NotRequired[str]
 
 
+class AppHostingDomainRequest(TypedDict):
+    hostname: str
+
+
+class AppHostingDomainRecord(TypedDict):
+    """One DNS record to add."""
+
+    purpose: Literal["ownership", "routing"]
+    type: str
+    name: str
+    value: str
+
+
+class AppHostingDomain(TypedDict):
+    """One of the app's own domains, with the DNS records to add now."""
+
+    id: str
+    hostname: str
+    state: Literal["proof_needed", "dns_pending", "https_pending", "ready", "removing"]
+    records: list[AppHostingDomainRecord]
+    main: bool
+
+
+class AppHostingDomainList(TypedDict):
+    """The app's own domains, oldest first."""
+
+    domains: list[AppHostingDomain]
+
+
 _DTO = TypeVar("_DTO")
 
 
@@ -398,6 +427,26 @@ class AppHostingClient:
             AppHostingDatabaseExportDownload, "POST", env, f"/database-exports/{quote_path(export)}/download"
         )
 
+    def domains(self, env: AppHostingEnvironment) -> AppHostingDomainList:
+        """The app's own domains."""
+        return self._call(AppHostingDomainList, "GET", env, "/domains")
+
+    def add_domain(self, env: AppHostingEnvironment, request: AppHostingDomainRequest) -> AppHostingDomain:
+        """Add a domain and return the DNS record that proves its ownership."""
+        return self._call(AppHostingDomain, "POST", env, "/domains", dict(request))
+
+    def check_domain(self, env: AppHostingEnvironment, domain_id: str) -> AppHostingDomain:
+        """Check a domain's DNS. Call it after each DNS change."""
+        return self._call(AppHostingDomain, "POST", env, f"{_domain_suffix(domain_id)}/check")
+
+    def make_domain_main(self, env: AppHostingEnvironment, domain_id: str) -> AppHostingDomain:
+        """Make a ready domain the app's main address."""
+        return self._call(AppHostingDomain, "POST", env, f"{_domain_suffix(domain_id)}/main")
+
+    def remove_domain(self, env: AppHostingEnvironment, domain_id: str) -> None:
+        """Stop sign-in on the domain at once and start removing it."""
+        self._exchange("DELETE", self._path(env, _domain_suffix(domain_id)))
+
     def status(self, env: AppHostingEnvironment) -> AppHostingStatus:
         return self._call(AppHostingStatus, "GET", env, "/status")
 
@@ -457,6 +506,13 @@ def _company_path(company_slug: str) -> str:
     if not company:
         raise ValueError("custd: app hosting needs a company slug")
     return f"/api/v1/app-hosting/companies/{quote_path(company)}/environments"
+
+
+def _domain_suffix(domain_id: str) -> str:
+    domain = domain_id.strip()
+    if not domain:
+        raise ValueError("custd: app hosting domain needs an id")
+    return f"/domains/{quote_path(domain)}"
 
 
 def _limit_path(company_slug: str) -> str:

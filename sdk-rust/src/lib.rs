@@ -47,6 +47,7 @@ mod app;
 mod app_account_entry;
 mod app_alerts;
 mod app_hosting;
+mod app_hosting_domains;
 mod app_item_runs;
 mod app_meetings;
 mod app_message_merge;
@@ -150,6 +151,9 @@ pub use app_hosting::{
     AppHostingLogs, AppHostingPool, AppHostingPoolBudget, AppHostingRemovalReceipt,
     AppHostingResourceStatus, AppHostingSecretEnv, AppHostingSelectedRepository, AppHostingServer,
     AppHostingServerResources, AppHostingStatus,
+};
+pub use app_hosting_domains::{
+    AppHostingDomain, AppHostingDomainList, AppHostingDomainRecord, AppHostingDomainRequest,
 };
 pub use app_meetings::{
     APP_ITEM_MEETING_STEP_REFUSED, AppMeeting, AppMeetingAction, AppMeetingAdjustment,

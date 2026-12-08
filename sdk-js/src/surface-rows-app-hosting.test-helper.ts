@@ -76,6 +76,27 @@ export const appHostingRows: RowArea = {
       params: { ...params, exportId: "exp-1" },
       call: (c) => c.custd.appHosting.downloadDatabaseExport(env, "exp-1"),
     },
+    { id: `app-delivery GET ${root}/domains`, params, call: (c) => c.custd.appHosting.domains(env) },
+    {
+      id: `app-delivery POST ${root}/domains`,
+      params,
+      call: (c) => c.custd.appHosting.addDomain(env, { hostname: "app.example.com" }),
+    },
+    {
+      id: `app-delivery POST ${root}/domains/{domainId}/check`,
+      params: { ...params, domainId: "dom-1" },
+      call: (c) => c.custd.appHosting.checkDomain(env, "dom-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/domains/{domainId}/main`,
+      params: { ...params, domainId: "dom-1" },
+      call: (c) => c.custd.appHosting.makeDomainMain(env, "dom-1"),
+    },
+    {
+      id: `app-delivery DELETE ${root}/domains/{domainId}`,
+      params: { ...params, domainId: "dom-1" },
+      call: (c) => c.custd.appHosting.removeDomain(env, "dom-1"),
+    },
   ],
   decoded: [],
 };

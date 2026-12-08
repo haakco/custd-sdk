@@ -521,6 +521,10 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "declaration.server.secrets",
     "declaration.server.systemPackages",
   ],
+  "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains": [
+    "domains",
+    "domains[].records",
+  ],
   "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/github": [
     "installations",
     "installations[].repositories",
@@ -1349,6 +1353,13 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   ],
   "POST /api/v1/analytics/query": ["results", "sources"],
   "POST /api/v1/analytics/query-range": ["buckets", "rows", "sources"],
+  "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains": ["records"],
+  "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains/{domainId}/check": [
+    "records",
+  ],
+  "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains/{domainId}/main": [
+    "records",
+  ],
   "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/github/callback": [
     "repositories",
   ],

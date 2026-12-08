@@ -455,7 +455,7 @@ pub struct AppHostingGitHubShownRepository {
 }
 
 /// The environment's route, followed by `suffix`.
-fn app_hosting_path(env: &AppHostingEnvironment, suffix: &str) -> Result<String> {
+pub(crate) fn app_hosting_path(env: &AppHostingEnvironment, suffix: &str) -> Result<String> {
     let company = env.company_slug.trim();
     let environment = env.project_environment_uuid.trim();
     if company.is_empty() || environment.is_empty() {
