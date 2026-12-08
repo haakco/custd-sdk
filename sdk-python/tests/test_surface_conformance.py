@@ -305,7 +305,7 @@ ROUTES: dict[str, RouteCase] = {
     ),
     f"app-delivery POST {APP_HOSTING_ROUTE}/domains": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/domains",
-        lambda c: c.app_hosting.add_domain(APP_HOSTING_ENV, {"hostname": "app.example.com"}),
+        lambda c: c.app_hosting.add_domain(APP_HOSTING_ENV, {"hostname": "app.example.com", "target": "pages"}),
     ),
     f"app-delivery POST {APP_HOSTING_ROUTE}/domains/{{domainId}}/check": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/domains/dom-1/check",

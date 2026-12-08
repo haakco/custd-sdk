@@ -103,7 +103,7 @@ export class AppHostingClient {
     checkDomain(env, domainId, options) {
         return this.request("POST", `${appHostingDomainPath(env, domainId)}/check`, undefined, options);
     }
-    /** Makes a ready domain the app's main address. */
+    /** Makes a ready domain the server's main address. */
     makeDomainMain(env, domainId, options) {
         return this.request("POST", `${appHostingDomainPath(env, domainId)}/main`, undefined, options);
     }

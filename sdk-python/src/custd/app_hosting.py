@@ -316,7 +316,10 @@ class AppHostingDatabaseExportDownload(TypedDict):
 
 
 class AppHostingDomainRequest(TypedDict):
+    """The domain to add and the half of the app it serves."""
+
     hostname: str
+    target: Literal["pages", "server"]
 
 
 class AppHostingDomainRecord(TypedDict):
@@ -333,6 +336,7 @@ class AppHostingDomain(TypedDict):
 
     id: str
     hostname: str
+    target: Literal["pages", "server"]
     state: Literal["proof_needed", "dns_pending", "https_pending", "ready", "removing"]
     records: list[AppHostingDomainRecord]
     main: bool
@@ -440,7 +444,7 @@ class AppHostingClient:
         return self._call(AppHostingDomain, "POST", env, f"{_domain_suffix(domain_id)}/check")
 
     def make_domain_main(self, env: AppHostingEnvironment, domain_id: str) -> AppHostingDomain:
-        """Make a ready domain the app's main address."""
+        """Make a ready domain the server's main address."""
         return self._call(AppHostingDomain, "POST", env, f"{_domain_suffix(domain_id)}/main")
 
     def remove_domain(self, env: AppHostingEnvironment, domain_id: str) -> None:

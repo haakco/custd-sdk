@@ -141,7 +141,7 @@ final class Client
         return Domain::fromPayload($this->http->object('POST', self::domainPath($environment, $domainId).'/check'));
     }
 
-    /** Make a ready domain the app's main address. */
+    /** Make a ready domain the server's main address. */
     public function makeDomainMain(Environment $environment, string $domainId): Domain
     {
         return Domain::fromPayload($this->http->object('POST', self::domainPath($environment, $domainId).'/main'));

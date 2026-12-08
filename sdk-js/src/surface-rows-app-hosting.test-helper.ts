@@ -80,7 +80,7 @@ export const appHostingRows: RowArea = {
     {
       id: `app-delivery POST ${root}/domains`,
       params,
-      call: (c) => c.custd.appHosting.addDomain(env, { hostname: "app.example.com" }),
+      call: (c) => c.custd.appHosting.addDomain(env, { hostname: "app.example.com", target: "pages" }),
     },
     {
       id: `app-delivery POST ${root}/domains/{domainId}/check`,

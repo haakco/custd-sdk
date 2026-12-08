@@ -261,8 +261,11 @@ export type AppHostingGitHubConnection = {
     installations: AppHostingGitHubInstallation[];
     configured: boolean;
 };
+/** The half of the app a domain serves. */
+export type AppHostingDomainTarget = "pages" | "server";
 export type AppHostingDomainRequest = {
     hostname: string;
+    target: AppHostingDomainTarget;
 };
 /** One DNS record to add. */
 export type AppHostingDomainRecord = {
@@ -275,6 +278,7 @@ export type AppHostingDomainRecord = {
 export type AppHostingDomain = {
     id: string;
     hostname: string;
+    target: AppHostingDomainTarget;
     state: "proof_needed" | "dns_pending" | "https_pending" | "ready" | "removing";
     records: AppHostingDomainRecord[];
     main: boolean;
@@ -330,7 +334,7 @@ export declare class AppHostingClient {
     addDomain(env: AppHostingEnvironment, input: AppHostingDomainRequest, options?: RequestOptions): Promise<AppHostingDomain>;
     /** Checks a domain's DNS. Call it after each DNS change. */
     checkDomain(env: AppHostingEnvironment, domainId: string, options?: RequestOptions): Promise<AppHostingDomain>;
-    /** Makes a ready domain the app's main address. */
+    /** Makes a ready domain the server's main address. */
     makeDomainMain(env: AppHostingEnvironment, domainId: string, options?: RequestOptions): Promise<AppHostingDomain>;
     /** Stops sign-in on the domain at once and starts removing it. */
     removeDomain(env: AppHostingEnvironment, domainId: string, options?: RequestOptions): Promise<void>;

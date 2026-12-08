@@ -216,6 +216,7 @@ fn domain_rows() -> Vec<Row> {
                     &env(),
                     &AppHostingDomainRequest {
                         hostname: "app.example.com".into(),
+                        target: "pages".into(),
                     },
                 );
             },

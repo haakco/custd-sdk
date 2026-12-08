@@ -239,7 +239,10 @@ export type AppHostingGitHubInstallation = {
 /** Whether the Custd GitHub App is configured, and each installation with the repositories its installer was shown. */
 export type AppHostingGitHubConnection = { installations: AppHostingGitHubInstallation[]; configured: boolean };
 
-export type AppHostingDomainRequest = { hostname: string };
+/** The half of the app a domain serves. */
+export type AppHostingDomainTarget = "pages" | "server";
+
+export type AppHostingDomainRequest = { hostname: string; target: AppHostingDomainTarget };
 
 /** One DNS record to add. */
 export type AppHostingDomainRecord = { purpose: "ownership" | "routing"; type: string; name: string; value: string };
@@ -248,6 +251,7 @@ export type AppHostingDomainRecord = { purpose: "ownership" | "routing"; type: s
 export type AppHostingDomain = {
   id: string;
   hostname: string;
+  target: AppHostingDomainTarget;
   state: "proof_needed" | "dns_pending" | "https_pending" | "ready" | "removing";
   records: AppHostingDomainRecord[];
   main: boolean;
@@ -385,7 +389,7 @@ export class AppHostingClient {
     return this.request("POST", `${appHostingDomainPath(env, domainId)}/check`, undefined, options);
   }
 
-  /** Makes a ready domain the app's main address. */
+  /** Makes a ready domain the server's main address. */
   makeDomainMain(env: AppHostingEnvironment, domainId: string, options?: RequestOptions): Promise<AppHostingDomain> {
     return this.request("POST", `${appHostingDomainPath(env, domainId)}/main`, undefined, options);
   }

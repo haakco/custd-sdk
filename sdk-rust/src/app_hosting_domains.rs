@@ -1,4 +1,4 @@
-//! The own domains of a project environment's server-side app.
+//! The own domains of a project environment's app.
 use serde::{Deserialize, Serialize};
 
 use crate::api_path::NO_BODY;
@@ -8,11 +8,12 @@ use crate::measurement::null_as_empty;
 use crate::transport::{Method, percent_encode};
 use crate::{Error, Result};
 
-/// The domain to add.
+/// The domain to add. `target` is pages or server: the half of the app it serves.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingDomainRequest {
     pub hostname: String,
+    pub target: String,
 }
 
 /// One DNS record to add. `purpose` is ownership or routing.
@@ -33,6 +34,7 @@ pub struct AppHostingDomainRecord {
 pub struct AppHostingDomain {
     pub id: String,
     pub hostname: String,
+    pub target: String,
     pub state: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub records: Vec<AppHostingDomainRecord>,
@@ -76,7 +78,7 @@ impl CustdClient {
         )
     }
 
-    /// Make a ready domain the app's main address.
+    /// Make a ready domain the server's main address.
     pub fn make_app_hosting_domain_main(
         &self,
         env: &AppHostingEnvironment,
