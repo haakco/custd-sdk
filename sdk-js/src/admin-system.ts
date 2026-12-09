@@ -170,6 +170,14 @@ export type JobStatusResponse = {
 
 export type JobRetryReceipt = { jobId: number };
 
+/** An approved erasure: the store stays stopped until the provisioning worker erases it at or after eraseAfter. */
+export type DirectoryStoreEraseApproval = {
+  ref: string;
+  state: string;
+  eraseAfter: string;
+  approvedAt: string;
+};
+
 /** One run of a scheduled task. */
 export type ScheduledTaskRunSummary = {
   runUuid: string;
@@ -295,6 +303,23 @@ export class SystemAdminClient {
   /** Re-queues one failed job. */
   retryJob(jobId: number, options?: RequestOptions): Promise<JobRetryReceipt> {
     return this.request("POST", `/jobs/${encodeURIComponent(String(jobId))}/retry`, undefined, options);
+  }
+
+  /**
+   * Releases the withheld erasure of one stopped directory store whose owning company is unknown,
+   * recording the reason on the audit event. Any other state is refused with 409.
+   */
+  approveDirectoryStoreErase(
+    ref: string,
+    reason: string,
+    options?: RequestOptions,
+  ): Promise<DirectoryStoreEraseApproval> {
+    return this.request(
+      "POST",
+      `/auth-directory-stores/${encodeURIComponent(ref)}/erase-approval`,
+      { reason },
+      options,
+    );
   }
 
   async listScheduledTasks(options?: RequestOptions): Promise<ScheduledTaskListResponse> {

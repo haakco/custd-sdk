@@ -746,6 +746,15 @@ class JobRetryReceipt(TypedDict):
     jobId: int
 
 
+class DirectoryStoreEraseApproval(TypedDict):
+    """An approved erasure: the store stays stopped until the worker erases it at or after eraseAfter."""
+
+    ref: str
+    state: str
+    eraseAfter: str
+    approvedAt: str
+
+
 class RLSPlanRequest(TypedDict):
     expires_in_seconds: NotRequired[int]
     git_commit: str
@@ -1115,6 +1124,11 @@ class SystemAdminClient:
     def retry_job(self, job_id: int) -> JobRetryReceipt:
         """Retry a discarded job."""
         return decode(JobRetryReceipt, request(self._admin, "POST", f"/api/v1/admin/jobs/{job_id}/retry"))
+
+    def approve_directory_store_erase(self, ref: str, reason: str) -> DirectoryStoreEraseApproval:
+        """Release the withheld erasure of one stopped directory store whose owner is unknown (409 otherwise)."""
+        path = f"/api/v1/admin/auth-directory-stores/{quote_path(ref)}/erase-approval"
+        return decode(DirectoryStoreEraseApproval, request(self._admin, "POST", path, body={"reason": reason}))
 
     def retry_scheduled_task_run(self, run_uuid: str) -> ScheduledTaskRunResponse:
         """Retry a scheduled task run and return the run it queued."""

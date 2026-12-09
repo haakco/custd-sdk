@@ -49,6 +49,9 @@ def exclusion(method: str, path: str, router_mount: bool = False) -> str | None:
         return "MCP protocol transport; application routes own the SDK calls"
     if INFRASTRUCTURE.match(path) or path == "/api/v1/health":
         return "infrastructure, debug or private internal transport"
+    if path.startswith(("/directory-stores/", "/auth-slots/")):
+        # Served only on the auth-domain actuator's private mutual-TLS listener to Custd's own worker.
+        return "private mutual-TLS auth-domain actuator transport"
     if path.startswith(("/oauth/", "/admin/identities")):
         return "identity-provider callback or gateway hook"
     if path.startswith("/.well-known/oauth"):

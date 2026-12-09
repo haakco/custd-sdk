@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
+use HaakCo\Custd\Admin\Operations\DirectoryStoreEraseApproval;
+use HaakCo\Custd\Admin\Operations\DirectoryStoreEraseApprovalRequest;
 use HaakCo\Custd\Admin\Operations\IngestClaim;
 use HaakCo\Custd\Admin\Operations\IngestClaimList;
 use HaakCo\Custd\Admin\Operations\IngestClaimTerminalRequest;
@@ -132,6 +134,15 @@ final class OperationsClient
     public function retryJob(int $jobId): JobRetryReceipt
     {
         return JobRetryReceipt::fromPayload($this->http->object('POST', '/api/v1/admin/jobs/' . rawurlencode((string) $jobId) . '/retry', [], null));
+    }
+
+    /**
+     * Release the withheld erasure of one stopped directory store whose owning company is unknown,
+     * recording the reason on the audit event. Any other state is refused with 409.
+     */
+    public function approveDirectoryStoreErase(string $ref, DirectoryStoreEraseApprovalRequest $request): DirectoryStoreEraseApproval
+    {
+        return DirectoryStoreEraseApproval::fromPayload($this->http->object('POST', '/api/v1/admin/auth-directory-stores/' . rawurlencode($ref) . '/erase-approval', [], $request->serialise()));
     }
 
     /**

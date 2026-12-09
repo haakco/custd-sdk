@@ -29,6 +29,11 @@ export const operatorRows: RowArea = {
       params: { jobId: "42" },
       call: (c) => c.custd.admin.system.retryJob(42),
     },
+    {
+      id: "admin-api POST /api/v1/admin/auth-directory-stores/{ref}/erase-approval",
+      params: { ref: "kratos-dir-3" },
+      call: (c) => c.custd.admin.system.approveDirectoryStoreErase("kratos-dir-3", "retired"),
+    },
     { id: "admin-api GET /api/v1/admin/scheduled-tasks", call: (c) => c.custd.admin.system.listScheduledTasks() },
     {
       id: "admin-api GET /api/v1/admin/scheduled-tasks/{taskName}",

@@ -79,6 +79,24 @@ pub struct JobRetryReceipt {
     pub job_id: i64,
 }
 
+/// The stated reason for approving an ownerless directory store's erasure.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectoryStoreEraseApprovalRequest {
+    pub reason: String,
+}
+
+/// An approved erasure: the store stays stopped until the worker erases it at or after `erase_after`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DirectoryStoreEraseApproval {
+    #[serde(rename = "ref")]
+    pub store_ref: String,
+    pub state: String,
+    pub erase_after: String,
+    pub approved_at: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ScheduledTaskListViewResponse {
@@ -759,6 +777,24 @@ impl CustdClient {
     pub fn retry_job(&self, job_id: i64) -> Result<JobRetryReceipt> {
         let path = api_path(format!("/api/v1/admin/jobs/{}/retry", job_id), &[], None);
         self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Release the withheld erasure of one stopped directory store whose owning company is unknown,
+    /// recording the reason on the audit event. Any other state is refused with 409.
+    pub fn approve_directory_store_erase(
+        &self,
+        store_ref: &str,
+        request: &DirectoryStoreEraseApprovalRequest,
+    ) -> Result<DirectoryStoreEraseApproval> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/auth-directory-stores/{}/erase-approval",
+                percent_encode(store_ref)
+            ),
+            &[],
+            None,
+        );
+        self.call(Method::Post, &path, Some(request))
     }
 
     /// List scheduled tasks.

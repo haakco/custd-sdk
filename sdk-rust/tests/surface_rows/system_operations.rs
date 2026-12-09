@@ -1,10 +1,11 @@
 use custd_sdk::{
-    BootstrapStatus, ClientBootstrapSubmitRequest, EnvironmentPolicy,
-    EnvironmentPolicyUpdateRequest, IngestClaim, IngestClaimListResponse,
-    IngestClaimTerminalRequest, JobRetryReceipt, JobStatusResponse, RLSExecuteRequest,
-    RLSExecuteResponse, RLSPlan, RLSPlanRequest, RLSProofResponse, RLSStatus, SDKUsageListResponse,
-    SDKVersionDeprecation, SDKVersionDeprecationRequest, ScheduledTaskListViewResponse,
-    ScheduledTaskRunRequest, ScheduledTaskRunResponse, SystemStatusResponse,
+    BootstrapStatus, ClientBootstrapSubmitRequest, DirectoryStoreEraseApproval,
+    DirectoryStoreEraseApprovalRequest, EnvironmentPolicy, EnvironmentPolicyUpdateRequest,
+    IngestClaim, IngestClaimListResponse, IngestClaimTerminalRequest, JobRetryReceipt,
+    JobStatusResponse, RLSExecuteRequest, RLSExecuteResponse, RLSPlan, RLSPlanRequest,
+    RLSProofResponse, RLSStatus, SDKUsageListResponse, SDKVersionDeprecation,
+    SDKVersionDeprecationRequest, ScheduledTaskListViewResponse, ScheduledTaskRunRequest,
+    ScheduledTaskRunResponse, SystemStatusResponse,
 };
 
 use super::{body, round_trip};
@@ -23,6 +24,17 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/admin/jobs/7/retry",
             |c| drop(c.custd.retry_job(7)),
             round_trip::<JobRetryReceipt>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/auth-directory-stores/{ref}/erase-approval",
+            "/api/v1/admin/auth-directory-stores/kratos-dir-3/erase-approval",
+            |c| {
+                drop(c.custd.approve_directory_store_erase(
+                    "kratos-dir-3",
+                    &body::<DirectoryStoreEraseApprovalRequest>(r#"{"reason":"retired"}"#),
+                ))
+            },
+            round_trip::<DirectoryStoreEraseApproval>,
         ),
         row(
             "admin-api GET /api/v1/admin/scheduled-tasks",

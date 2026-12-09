@@ -24,6 +24,13 @@ export class SystemAdminClient {
     retryJob(jobId, options) {
         return this.request("POST", `/jobs/${encodeURIComponent(String(jobId))}/retry`, undefined, options);
     }
+    /**
+     * Releases the withheld erasure of one stopped directory store whose owning company is unknown,
+     * recording the reason on the audit event. Any other state is refused with 409.
+     */
+    approveDirectoryStoreErase(ref, reason, options) {
+        return this.request("POST", `/auth-directory-stores/${encodeURIComponent(ref)}/erase-approval`, { reason }, options);
+    }
     async listScheduledTasks(options) {
         const list = await this.request("GET", scheduledTasksPath, undefined, options);
         return { tasks: list.tasks ?? [] };

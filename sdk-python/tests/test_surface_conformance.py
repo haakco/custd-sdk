@@ -3028,6 +3028,10 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/admin/ingest/claims/{tenantSlug}/{objectUuid}/terminal": RouteCase(
         "/api/v1/admin/ingest/claims/a1/a1/terminal", lambda c: c.admin.ingest_claims.mark_terminal("a1", "a1", {})
     ),
+    "admin-api POST /api/v1/admin/auth-directory-stores/{ref}/erase-approval": RouteCase(
+        "/api/v1/admin/auth-directory-stores/kratos-dir-3/erase-approval",
+        lambda c: c.admin.system.approve_directory_store_erase("kratos-dir-3", "retired"),
+    ),
     "admin-api POST /api/v1/admin/jobs/{jobId}/retry": RouteCase(
         "/api/v1/admin/jobs/1/retry", lambda c: c.admin.system.retry_job(1)
     ),

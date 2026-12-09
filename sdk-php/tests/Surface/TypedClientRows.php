@@ -210,6 +210,7 @@ final class TypedClientRows
             ['admin-api POST /api/v1/admin/scheduled-task-runs/{runUuid}/retry', 'POST', ['runUuid' => 'runUuid-1'], fn (CustdClient $c) => $c->adminOperations()->retryScheduledTaskRun('runUuid-1')],
             ['admin-api GET /api/v1/admin/jobs', 'GET', [], fn (CustdClient $c) => $c->adminOperations()->listJobs()],
             ['admin-api POST /api/v1/admin/jobs/{jobId}/retry', 'POST', ['jobId' => '1'], fn (CustdClient $c) => $c->adminOperations()->retryJob(1)],
+            ['admin-api POST /api/v1/admin/auth-directory-stores/{ref}/erase-approval', 'POST', ['ref' => 'kratos-dir-3'], fn (CustdClient $c) => $c->adminOperations()->approveDirectoryStoreErase('kratos-dir-3', new \HaakCo\Custd\Admin\Operations\DirectoryStoreEraseApprovalRequest(reason: 'retired'))],
             ['admin-api GET /api/v1/admin/system/status', 'GET', [], fn (CustdClient $c) => $c->adminOperations()->systemStatus()],
             ['admin-api GET /api/v1/admin/sdk-usage', 'GET', [], fn (CustdClient $c) => $c->adminOperations()->listSdkUsage()],
             ['admin-api PUT /api/v1/admin/sdk-usage/deprecations/{sdk}/{versionScope}', 'PUT', ['sdk' => 'sdk-1', 'versionScope' => 'versionScope-1'], fn (CustdClient $c) => $c->adminOperations()->markSdkVersionDeprecated('sdk-1', 'versionScope-1', new \HaakCo\Custd\Admin\Operations\SDKVersionDeprecationRequest(note: 'x', recommendedVersion: 'x'))],
