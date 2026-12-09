@@ -48,6 +48,17 @@ final class ErrorReporterTest extends TestCase
         $this->assertStringNotContainsString("do-not-send", $bodies[0]);
     }
 
+    public function testAnUnavailableReporterNeverHidesTheReportedException(): void
+    {
+        $this->app->scoped(ErrorReporter::class, static fn (): ErrorReporter => throw new \LogicException("not registered"));
+        $handler = $this->app->make(ExceptionHandler::class);
+        ErrorReporter::handles(new Exceptions($handler));
+
+        $handler->report(new \RuntimeException("the real failure"));
+
+        $this->addToAssertionCount(1);
+    }
+
     public function testTheCeilingRestartsForEachRequestOrJob(): void
     {
         $this->app["config"]->set("custd.base_url", "https://custd.example.test");

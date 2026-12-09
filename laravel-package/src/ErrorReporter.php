@@ -30,7 +30,11 @@ final class ErrorReporter
     public static function handles(Exceptions $exceptions): void
     {
         $exceptions->reportable(static function (\Throwable $error): void {
-            app(self::class)->report($error);
+            try {
+                app(self::class)->report($error);
+            } catch (\Throwable) {
+                // An exception reported before this package is registered must still reach Laravel's log.
+            }
         });
     }
 
