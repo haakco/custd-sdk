@@ -925,6 +925,18 @@ and offers confirmed delivery for authenticated application relays. JavaScript e
 and `installNativeErrorCapture` for Expo/React Native integration without exposing server write keys. Python native
 capture is not implemented.
 
+An authenticated application relay forwards the event its browser or mobile app formatted, using the relay's own
+server Site key: Go `CaptureEvent`, Python `capture_event`, Rust `capture_error`, JavaScript
+`ErrorCaptureClient.captureEvent(event)` and PHP `Client::captureEvent(CaptureEvent::fromArray($body))`. Each one
+refuses an unknown field or an unsafe value, reports the relay's own environment and returns the collector's result.
+
+```php
+$result = $errors->captureEvent(\HaakCo\Custd\ErrorTracking\CaptureEvent::fromArray($request->json()->all()));
+```
+
+A Laravel application sets `CUSTD_ERROR_WRITE_KEY` and adds one line to `bootstrap/app.php`; see the
+[Laravel package](laravel-package/README.md#error-tracking).
+
 For authenticated analytics relays, Go `SendEvents` returns confirmed `AcceptedEventIDs`, including partial
 acceptance, without queueing or retrying. JavaScript `createEventId` provides opaque per-event UUIDs in native
 runtimes without Web Crypto. Keep those IDs stable for acknowledgement; they are not authentication tokens.

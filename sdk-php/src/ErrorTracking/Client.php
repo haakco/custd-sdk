@@ -18,26 +18,49 @@ final class Client
 
     public function captureException(CaptureRequest $request): CaptureResult
     {
+        return $this->deliver('php', $this->config->release, $request->correlationId, self::exceptions($request));
+    }
+
+    /**
+     * Relay one event an application formatted with the JavaScript SDK's createErrorCaptureEvent.
+     * The environment and Site key are this client's own; its release replaces the event's when set.
+     */
+    public function captureEvent(CaptureEvent $event): CaptureResult
+    {
+        $frames = array_map(
+            static fn (CaptureFrame $frame): array => $frame->colno === null
+                ? ['filename' => $frame->filename, 'lineno' => $frame->lineno]
+                : ['filename' => $frame->filename, 'lineno' => $frame->lineno, 'colno' => $frame->colno],
+            $event->frames,
+        );
+        $exception = ['type' => $event->exceptionType, 'mechanism' => ['handled' => $event->mode === CaptureMode::Handled], 'stacktrace' => ['frames' => $frames]];
+
+        return $this->deliver($event->platform, $this->config->release ?? $event->release, $event->correlationId, [$exception], $event->eventId);
+    }
+
+    /** @param list<array<string, mixed>> $exceptions */
+    private function deliver(string $platform, ?string $release, ?string $correlationId, array $exceptions, ?string $eventId = null): CaptureResult
+    {
         if ($this->captures >= 20) {
             return new CaptureResult(CaptureOutcome::Limited);
         }
         $this->captures++;
         try {
-            $id = bin2hex(random_bytes(16));
+            $id = $eventId ?? bin2hex(random_bytes(16));
             $event = [
                 'event_id' => $id,
                 'timestamp' => gmdate('Y-m-d\TH:i:s\Z'),
-                'platform' => 'php',
+                'platform' => $platform,
                 'level' => 'error',
                 'environment' => $this->config->environment,
                 'sdk' => ['name' => 'custd.php', 'version' => CustdClient::VERSION],
-                'exception' => ['values' => self::exceptions($request)],
+                'exception' => ['values' => $exceptions],
             ];
-            if ($this->config->release !== null) {
-                $event['release'] = $this->config->release;
+            if ($release !== null) {
+                $event['release'] = $release;
             }
-            if ($request->correlationId !== null && preg_match('/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/D', $request->correlationId) === 1) {
-                $event['tags'] = ['correlation_id' => $request->correlationId];
+            if ($correlationId !== null && preg_match('/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/D', $correlationId) === 1) {
+                $event['tags'] = ['correlation_id' => $correlationId];
             }
             $body = json_encode(['event_id' => $id, 'dsn' => $this->config->dsn], JSON_THROW_ON_ERROR)
                 ."\n{\"type\":\"event\"}\n".json_encode($event, JSON_THROW_ON_ERROR);

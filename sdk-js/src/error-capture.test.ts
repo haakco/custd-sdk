@@ -156,6 +156,49 @@ describe("native error capture", () => {
     expect(String(send.mock.calls[0][1]?.body)).not.toContain("private");
   });
 
+  it("relays a formatted event with the relay's own Site key, environment and release", async () => {
+    const send = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
+    const client = new ErrorCaptureClient({ ...config, fetch: send });
+    const fixture = JSON.parse(
+      readFileSync(new URL("../../contract-fixtures/error-capture-relay.json", import.meta.url), "utf8"),
+    );
+
+    await expect(client.captureEvent({ ...fixture, environment: "spoofed" })).resolves.toEqual({
+      outcome: "accepted",
+      status: 200,
+    });
+    const [header, , event] = String(send.mock.calls[0][1]?.body)
+      .split("\n")
+      .map((line) => JSON.parse(line));
+    expect(header.dsn).toContain(config.writeKey);
+    expect(event).toMatchObject({ platform: "javascript", environment: "test", release: "awthy@1.0.14" });
+    expect(event.exception.values[0]).toEqual({
+      type: "TypeError",
+      mechanism: { handled: false },
+      stacktrace: { frames: fixture.frames },
+    });
+  });
+
+  it("rejects a relayed event with an unknown field or an unsafe value without sending it", async () => {
+    const send = vi.fn<typeof fetch>(async () => new Response(null, { status: 200 }));
+    const client = new ErrorCaptureClient({ ...config, fetch: send });
+    const fixture = JSON.parse(
+      readFileSync(new URL("../../contract-fixtures/error-capture-relay.json", import.meta.url), "utf8"),
+    );
+
+    for (const change of [
+      { message: "private" },
+      { frames: [{ filename: "/srv/app/secret.js", lineno: 1 }] },
+      { frames: [{ filename: "a.js", lineno: 1, context: "private" }] },
+      { exceptionType: ["TypeError"] },
+      { mode: "fatal" },
+      { platform: "php" },
+    ]) {
+      await expect(client.captureEvent({ ...fixture, ...change })).resolves.toEqual({ outcome: "rejected" });
+    }
+    expect(send).not.toHaveBeenCalled();
+  });
+
   it("isolates transport failures and caps repeated captures without retrying", async () => {
     const send = vi.fn<typeof fetch>().mockRejectedValue(new Error("private provider response"));
     const client = new ErrorCaptureClient({ ...config, fetch: send });

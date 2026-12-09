@@ -954,8 +954,11 @@ format a sanitized `ErrorCaptureEvent` for an application-authenticated relay.
 It keeps only the exception type and bounded code basenames/line/column locations,
 including Hermes and Metro bundle locations. Messages, full paths, request data,
 and user context are excluded. Without `eventId`, it needs no `crypto`, DOM,
-`TextEncoder`, or fetch globals; the relay's Go `CaptureEvent` generates the ID
-and supplies its own server-only Site credential. Never put that credential in
+`TextEncoder`, or fetch globals; the relay generates the ID and supplies its own
+server-only Site credential. A relay calls Go `CaptureEvent`, PHP
+`Client::captureEvent`, Python `capture_event` or, in Node,
+`ErrorCaptureClient.captureEvent(event)`, which rejects an unknown field or an
+unsafe value and reports the relay's own environment. Never put that credential in
 the app or construct a collector envelope in application code.
 
 `installNativeErrorCapture(errorUtils, capture)` accepts an injected React Native

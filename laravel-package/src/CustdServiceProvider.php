@@ -25,6 +25,12 @@ final class CustdServiceProvider extends ServiceProvider
         });
 
         $this->app->alias("custd", CustdClient::class);
+
+        // Scoped, so the 20-error ceiling restarts for each request and each queued job.
+        $this->app->scoped(
+            ErrorReporter::class,
+            fn (): ErrorReporter => ErrorReporter::fromConfig($this->app["config"]->get("custd", [])),
+        );
     }
 
     public function boot(): void

@@ -49,6 +49,13 @@ export declare class ErrorCaptureClient {
     constructor(config: ErrorCaptureConfig);
     /** Always resolves: optional diagnostics never changes the operation that failed. */
     captureException(request: CaptureExceptionRequest): Promise<ErrorCaptureResult>;
+    /**
+     * Relay one event an application formatted with createErrorCaptureEvent. The environment and
+     * Site key are this client's own; its release replaces the event's when set. An unknown field
+     * or an unsafe value is rejected without a request.
+     */
+    captureEvent(event: ErrorCaptureEvent): Promise<ErrorCaptureResult>;
+    private deliver;
 }
 /** Install once at the application boundary; close it when that application unmounts. */
 export declare function installBrowserErrorCapture(client: Pick<ErrorCaptureClient, "captureException">): () => void;

@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace HaakCo\LaravelCustd;
+
+use HaakCo\Custd\ErrorTracking\CaptureMode;
+use HaakCo\Custd\ErrorTracking\CaptureOutcome;
+use HaakCo\Custd\ErrorTracking\CaptureRequest;
+use HaakCo\Custd\ErrorTracking\CaptureResult;
+use HaakCo\Custd\ErrorTracking\Client;
+use HaakCo\Custd\ErrorTracking\Config;
+use Illuminate\Foundation\Configuration\Exceptions;
+
+/**
+ * Sends the application's reported exceptions to Custd error tracking. It is bound per request and
+ * per queued job, so one request or job sends at most 20 errors. Reporting never throws and never
+ * replaces Laravel's own logging.
+ */
+final class ErrorReporter
+{
+    private ?Client $client = null;
+
+    /** @param null|callable(\HaakCo\Custd\ErrorTracking\DeliveryRequest):int $transport */
+    public function __construct(private readonly ?Config $config, private readonly mixed $transport = null)
+    {
+    }
+
+    /** Call from `withExceptions()` in bootstrap/app.php. */
+    public static function handles(Exceptions $exceptions): void
+    {
+        $exceptions->reportable(static function (\Throwable $error): void {
+            app(self::class)->report($error);
+        });
+    }
+
+    /** @param array<string, mixed> $config The `custd` configuration. */
+    public static function fromConfig(array $config): self
+    {
+        $errors = is_array($config["errors"] ?? null) ? $config["errors"] : [];
+        $release = (string) ($errors["release"] ?? "");
+        try {
+            return new self(new Config(
+                (string) ($config["base_url"] ?? ""),
+                (string) ($errors["write_key"] ?? ""),
+                (string) ($errors["environment"] ?? ""),
+                $release !== "" ? $release : null,
+            ));
+        } catch (\InvalidArgumentException) {
+            // Missing or malformed configuration means error tracking is off.
+            return new self(null);
+        }
+    }
+
+    public function report(\Throwable $error): CaptureResult
+    {
+        return $this->client()?->captureException(new CaptureRequest($error, CaptureMode::Unhandled))
+            ?? new CaptureResult(CaptureOutcome::Unavailable);
+    }
+
+    private function client(): ?Client
+    {
+        if ($this->config === null) {
+            return null;
+        }
+
+        return $this->client ??= new Client($this->config, $this->transport);
+    }
+}

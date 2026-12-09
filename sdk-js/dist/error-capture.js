@@ -46,13 +46,30 @@ export class ErrorCaptureClient {
     }
     /** Always resolves: optional diagnostics never changes the operation that failed. */
     async captureException(request) {
+        return this.deliver(() => createErrorCaptureEvent(request, this.config));
+    }
+    /**
+     * Relay one event an application formatted with createErrorCaptureEvent. The environment and
+     * Site key are this client's own; its release replaces the event's when set. An unknown field
+     * or an unsafe value is rejected without a request.
+     */
+    async captureEvent(event) {
+        if (!validErrorCaptureEvent(event))
+            return { outcome: "rejected" };
+        return this.deliver(() => ({
+            ...event,
+            environment: this.config.environment,
+            ...(this.config.release === undefined ? {} : { release: this.config.release }),
+        }));
+    }
+    async deliver(format) {
         if (this.captures >= maxCaptures || this.concurrent >= maxConcurrent)
             return { outcome: "limited" };
         this.captures += 1;
         this.concurrent += 1;
         try {
-            const id = crypto.randomUUID().replace(/-/gu, "");
-            const capture = createErrorCaptureEvent(request, { ...this.config, eventId: id });
+            const capture = format();
+            const id = capture.eventId ?? crypto.randomUUID().replace(/-/gu, "");
             const header = {
                 event_id: id,
                 dsn: `${this.origin.replace("://", `://${this.config.writeKey}@`)}/api/v1/errors/1`,
@@ -60,7 +77,7 @@ export class ErrorCaptureClient {
             const event = {
                 event_id: id,
                 timestamp: new Date().toISOString(),
-                platform: "javascript",
+                platform: capture.platform,
                 level: "error",
                 environment: capture.environment,
                 release: capture.release,
@@ -97,6 +114,48 @@ export class ErrorCaptureClient {
             this.concurrent -= 1;
         }
     }
+}
+const eventFields = new Set([
+    "eventId",
+    "platform",
+    "exceptionType",
+    "frames",
+    "mode",
+    "environment",
+    "release",
+    "correlationId",
+]);
+const frameFields = new Set(["filename", "lineno", "colno"]);
+const integerWithin = (value, low, high) => typeof value === "number" && Number.isInteger(value) && value >= low && value <= high;
+const optionalMatch = (value, pattern) => value === undefined || (typeof value === "string" && pattern.test(value));
+/** The relay boundary check: the declared type is not trusted, because the value arrived as JSON. */
+function validErrorCaptureEvent(value) {
+    if (typeof value !== "object" || value === null)
+        return false;
+    const event = value;
+    return (Object.keys(event).every((field) => eventFields.has(field)) &&
+        (event.platform === "javascript" || event.platform === "go") &&
+        (event.mode === "handled" || event.mode === "unhandled") &&
+        typeof event.exceptionType === "string" &&
+        /^[A-Za-z_$][A-Za-z0-9_$.]{0,127}$/u.test(event.exceptionType) &&
+        typeof event.environment === "string" &&
+        /^[a-zA-Z0-9._-]{1,64}$/u.test(event.environment) &&
+        optionalMatch(event.release, /^[a-zA-Z0-9@._+-]{1,200}$/u) &&
+        optionalMatch(event.eventId, /^[a-f0-9]{32}$/u) &&
+        optionalMatch(event.correlationId, ulid) &&
+        Array.isArray(event.frames) &&
+        event.frames.length <= maxFrames &&
+        event.frames.every(validErrorFrame));
+}
+function validErrorFrame(value) {
+    if (typeof value !== "object" || value === null)
+        return false;
+    const frame = value;
+    return (Object.keys(frame).every((field) => frameFields.has(field)) &&
+        typeof frame.filename === "string" &&
+        /^[A-Za-z0-9_.+[\]-]{1,128}\.(?:go|[cm]?js|jsx|tsx?|bundle)$/u.test(frame.filename) &&
+        integerWithin(frame.lineno, 1, 1000000) &&
+        (frame.colno === undefined || integerWithin(frame.colno, 0, 2147483647)));
 }
 function safeExceptionType(error) {
     return error instanceof Error && /^[A-Za-z_$][A-Za-z0-9_$.]{0,127}$/u.test(error.name) ? error.name : "Error";

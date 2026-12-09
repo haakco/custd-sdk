@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Tests;
 
+use HaakCo\Custd\ErrorTracking\CaptureEvent;
 use HaakCo\Custd\ErrorTracking\CaptureOutcome;
 use HaakCo\Custd\ErrorTracking\CaptureRequest;
 use HaakCo\Custd\ErrorTracking\Client;
@@ -75,5 +76,54 @@ final class ErrorCaptureTest extends TestCase
         }
         self::assertSame(CaptureOutcome::Limited, $client->captureException(new CaptureRequest(new \RuntimeException()))->outcome);
         self::assertSame(20, $attempts);
+    }
+
+    public function test_relay_event_is_sent_with_the_relays_own_site_key_and_environment(): void
+    {
+        $body = '';
+        $client = new Client(
+            new Config('https://errors.example.test', 'site_pk_'.str_repeat('a', 48), 'production'),
+            function (DeliveryRequest $request) use (&$body): int {
+                $body = $request->body;
+
+                return 200;
+            },
+        );
+        $fixture = json_decode((string) file_get_contents(__DIR__.'/../../contract-fixtures/error-capture-relay.json'), true, flags: JSON_THROW_ON_ERROR);
+        $fixture['environment'] = 'spoofed';
+
+        self::assertSame(CaptureOutcome::Accepted, $client->captureEvent(CaptureEvent::fromArray($fixture))->outcome);
+        [$header, , $event] = array_map(static fn (string $line): array => json_decode($line, true, flags: JSON_THROW_ON_ERROR), explode("\n", $body));
+        self::assertStringContainsString('site_pk_', $header['dsn']);
+        self::assertSame('javascript', $event['platform']);
+        self::assertSame('production', $event['environment']);
+        self::assertSame('1.0.0', $event['release']);
+        self::assertSame('TypeError', $event['exception']['values'][0]['type']);
+        self::assertFalse($event['exception']['values'][0]['mechanism']['handled']);
+        self::assertSame($fixture['frames'], $event['exception']['values'][0]['stacktrace']['frames']);
+    }
+
+    /** @param array<string, mixed> $change */
+    #[\PHPUnit\Framework\Attributes\DataProvider('unsafeRelayEvents')]
+    public function test_relay_event_refuses_unknown_fields_and_unsafe_values(array $change): void
+    {
+        $fixture = json_decode((string) file_get_contents(__DIR__.'/../../contract-fixtures/error-capture-relay.json'), true, flags: JSON_THROW_ON_ERROR);
+
+        $this->expectException(\InvalidArgumentException::class);
+        CaptureEvent::fromArray([...$fixture, ...$change]);
+    }
+
+    /** @return array<string, array{array<string, mixed>}> */
+    public static function unsafeRelayEvents(): array
+    {
+        return [
+            'unknown field' => [['message' => 'private']],
+            'absolute path' => [['frames' => [['filename' => '/srv/app/secret.js', 'lineno' => 1]]]],
+            'unknown frame field' => [['frames' => [['filename' => 'a.js', 'lineno' => 1, 'context' => 'x']]]],
+            'wrong type' => [['exceptionType' => ['TypeError']]],
+            'unknown mode' => [['mode' => 'fatal']],
+            'unknown platform' => [['platform' => 'php']],
+            'missing environment' => [['environment' => null]],
+        ];
     }
 }

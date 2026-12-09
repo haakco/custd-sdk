@@ -25,4 +25,10 @@ return [
         "tries" => (int) env("CUSTD_JOB_TRIES", 3),
         "backoff" => (int) env("CUSTD_JOB_BACKOFF", 10),
     ],
+    // Error tracking is off until a server Site's write key is set.
+    "errors" => [
+        "write_key" => env("CUSTD_ERROR_WRITE_KEY", ""),
+        "environment" => env("CUSTD_ERROR_ENVIRONMENT", env("APP_ENV", "production")),
+        "release" => env("CUSTD_ERROR_RELEASE"),
+    ],
 ];

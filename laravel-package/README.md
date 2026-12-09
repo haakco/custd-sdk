@@ -97,3 +97,30 @@ SendCustdEvent::dispatch([
 shared `CustdClient` from the container, so retries and queue backpressure are
 handled by the SDK. The container also binds `HaakCo\Custd\CustdClient` directly
 if you prefer constructor injection over the facade.
+
+## Error tracking
+
+Send the exceptions Laravel reports to Custd error tracking. Create a server Site in Custd (no allowed
+origins), keep its write key in your secret manager, and set:
+
+```dotenv
+CUSTD_ERROR_WRITE_KEY=site_pk_...
+CUSTD_ERROR_RELEASE=my-app@1.4.0   # optional
+# CUSTD_ERROR_ENVIRONMENT defaults to APP_ENV
+```
+
+Then register the reporter where Laravel configures exceptions:
+
+```php
+// bootstrap/app.php
+use HaakCo\LaravelCustd\ErrorReporter;
+
+->withExceptions(function (Exceptions $exceptions): void {
+    ErrorReporter::handles($exceptions);
+})
+```
+
+Laravel still logs every exception as before, and exceptions it does not report (validation, 404 and
+so on) are not sent. Only the exception class and code file names with line numbers leave the
+application: no message, request, user or path. One request or one queued job sends at most 20
+errors, each with a two-second limit and no retry. Without a write key, error tracking is off.
