@@ -1,7 +1,7 @@
 // OffboardingClient owns the offboarding schedule and one-off request
 // surfaces. Its types mirror the current admin-api JSON wire contract.
 
-import { type CustdDownloadStream, readDownloadStream } from "./download-stream.js";
+import { readVerifiedDownload, type VerifiedDownload, type VerifiedDownloadStream } from "./download-stream.js";
 import type { RequestOptions } from "./index.js";
 
 export type OffboardingSchedule = {
@@ -101,21 +101,14 @@ export type OffboardingExportResponse = {
 
 // OffboardingDownloadResponse contains authenticated bytes and verified
 // response integrity metadata.
-export type OffboardingDownloadResponse = {
-  bytes: Uint8Array;
-  checksumSha256: string;
-  byteSize: number;
-};
+export type OffboardingDownloadResponse = VerifiedDownload;
 
 /**
  * The offboarding bundle as it arrives. The body errors if it runs past or ends short of
  * `byteSize`; `checksumSha256` is the server's digest, which the caller checks against the
  * bytes it stored before acknowledging the export.
  */
-export type OffboardingDownloadStream = CustdDownloadStream & {
-  byteSize: number;
-  checksumSha256: string;
-};
+export type OffboardingDownloadStream = VerifiedDownloadStream;
 
 export type OffboardingAcknowledgeResponse = OffboardingRequest;
 
@@ -151,9 +144,6 @@ export type OffboardingReceiptResponse = {
 
 type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 type AdminDownloader = (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>;
-
-/** The largest bundle download() holds in memory; downloadStream() has no limit. */
-const maxBufferedDownloadBytes = 64 * 1024 * 1024;
 
 type WirePreviewStore = {
   store: string;
@@ -298,16 +288,7 @@ export class OffboardingClient {
 
   // download returns authenticated bytes with verified checksum and length, up to 64 MiB.
   async download(requestUuid: string, options?: RequestOptions): Promise<OffboardingDownloadResponse> {
-    const stream = await this.downloadStream(requestUuid, options);
-    if (stream.byteSize > maxBufferedDownloadBytes) {
-      await stream.body.cancel();
-      throw new Error("custd: offboarding download exceeds 64 MiB");
-    }
-    const bytes = await readDownloadStream(stream.body, maxBufferedDownloadBytes, "offboarding download");
-    if ((await sha256Hex(bytes)) !== stream.checksumSha256) {
-      throw new Error("custd: offboarding download checksum mismatch");
-    }
-    return { bytes, checksumSha256: stream.checksumSha256, byteSize: stream.byteSize };
+    return readVerifiedDownload(await this.downloadStream(requestUuid, options), "offboarding download");
   }
 
   // acknowledge records that the export was downloaded successfully and its
@@ -354,9 +335,4 @@ export class OffboardingClient {
       options,
     ).then(mapReceipt);
   }
-}
-
-async function sha256Hex(bytes: Uint8Array): Promise<string> {
-  const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", Uint8Array.from(bytes).buffer));
-  return Array.from(digest, (value) => value.toString(16).padStart(2, "0")).join("");
 }

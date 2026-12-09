@@ -92,6 +92,7 @@ final class TypedClientRows
             ['admin-api POST /api/v1/admin/users/{userUuid}/disable', 'POST', ['userUuid' => 'userUuid-1'], fn (CustdClient $c) => $c->adminUsers()->disable('userUuid-1', new \HaakCo\Custd\Admin\User\AdminUserDisableRequest(reason: 'x'))],
             ['admin-api POST /api/v1/admin/users/{userUuid}/enable', 'POST', ['userUuid' => 'userUuid-1'], fn (CustdClient $c) => $c->adminUsers()->enable('userUuid-1', new \HaakCo\Custd\Admin\User\AdminUserEnableRequest(roles: []))],
             ['admin-api POST /api/v1/admin/users/{userUuid}/memberships', 'POST', ['userUuid' => 'userUuid-1'], fn (CustdClient $c) => $c->adminUsers()->addMembership('userUuid-1', new \HaakCo\Custd\Admin\User\AdminUserMembershipCreateRequest(companySlug: 'x', roles: []))],
+            ['admin-api POST /api/v1/admin/users/{userUuid}/erase', 'POST', ['userUuid' => 'userUuid-1'], fn (CustdClient $c) => $c->adminUsers()->erase('userUuid-1')],
             ['admin-api POST /api/v1/admin/users/{userUuid}/reset-password', 'POST', ['userUuid' => 'userUuid-1'], fn (CustdClient $c) => $c->adminUsers()->resetPassword('userUuid-1')],
             ['admin-api POST /api/v1/admin/users/{userUuid}/restore', 'POST', ['userUuid' => 'userUuid-1'], fn (CustdClient $c) => $c->adminUsers()->restore('userUuid-1', 'x', new \HaakCo\Custd\Admin\User\AdminUserRemovalRequest(reason: 'x'))],
             ['admin-api POST /api/v1/admin/users/{userUuid}/retry-welcome', 'POST', ['userUuid' => 'userUuid-1'], fn (CustdClient $c) => $c->adminUsers()->retryWelcome('userUuid-1')],

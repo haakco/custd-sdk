@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AdminWorkflowError, CustdClient, CustdRequestError } from "./index";
+import { AdminWorkflowError, CustdClient, CustdProblemError } from "./index";
 import { OFFBOARDING_REQUEST_UUID, offboardingBodies, offboardingReceipt } from "./offboarding-bodies.test-helper";
 
 const BASE_URL = "http://localhost:8080/";
@@ -65,7 +65,7 @@ beforeEach(() => {
 describe("SubjectExportClient", () => {
   it("create sends the server body and decodes the export status; force returns the same shape", async () => {
     const createBody = apiExample("createSubjectExport");
-    const forceBody = { ...apiExample("forceSubjectExport"), state: "running", perStoreProgress: null };
+    const forceBody = { ...apiExample("forceSubjectExport"), state: "running" };
     const { fetchMock, calls } = sequenceFetch([
       { status: 201, body: createBody },
       { status: 202, body: forceBody },
@@ -78,7 +78,6 @@ describe("SubjectExportClient", () => {
       idempotencyKey: "export-acme-2026-07-31",
     });
     expect(created.id).toBe(createBody.id);
-    expect(created.perStoreProgress[0]?.retainedExceptions).toBe(1);
     expect(calls[0]).toEqual({
       url: "http://localhost:8080/api/v1/admin/subject-exports",
       method: "POST",
@@ -91,40 +90,34 @@ describe("SubjectExportClient", () => {
 
     const forced = await client.admin.subjectExports.force("se-1");
     expect(forced.state).toBe("running");
-    expect(forced.perStoreProgress).toEqual([]);
     expect(calls[1]?.url).toBe("http://localhost:8080/api/v1/admin/subject-exports/se-1/force");
   });
 
-  it("download asks for one artifact scope and returns its integrity metadata", async () => {
-    const body = apiExample("downloadSubjectExport");
-    const { fetchMock, calls } = sequenceFetch([{ status: 200, body }]);
-    const client = new CustdClient({ baseUrl: BASE_URL, getToken: () => "admin-token", fetch: fetchMock });
+  it("download asks for one artifact scope and returns the verified bundle bytes", async () => {
+    const bytes = new TextEncoder().encode("bundle");
+    const digest = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), (value) =>
+      value.toString(16).padStart(2, "0"),
+    ).join("");
+    const fetchMock = vi.fn(
+      async (_input: RequestInfo | URL) =>
+        new Response(bytes, {
+          status: 200,
+          headers: { "Content-Length": String(bytes.byteLength), "X-Checksum-SHA256": digest },
+        }),
+    );
+    const client = new CustdClient({
+      baseUrl: BASE_URL,
+      getToken: () => "admin-token",
+      fetch: fetchMock as unknown as typeof fetch,
+      actingCompanySlug: "acme",
+    });
 
-    const artifact = await client.admin.subjectExports.download("se-1", "access");
+    const download = await client.admin.subjectExports.download("se-1", "access");
 
-    expect(artifact.checksumSha256).toBe(body.checksumSha256);
-    expect(artifact.byteSize).toBe(body.byteSize);
-    expect(calls[0]?.url).toBe("http://localhost:8080/api/v1/admin/subject-exports/se-1/download?scope=access");
-  });
-
-  // The server has no dedicated problem for an expired artifact yet: it answers with its internal problem.
-  it("an expired download surfaces the server's problem without retrying", async () => {
-    const problem = {
-      type: "internal",
-      title: "Internal Server Error",
-      status: 500,
-      detail: "An internal error occurred.",
-      retryability: "none",
-      nextAction: { action: "escalate" },
-    };
-    const { fetchMock } = sequenceFetch([{ status: 500, body: problem }]);
-    const client = new CustdClient({ baseUrl: BASE_URL, getToken: () => "admin-token", fetch: fetchMock });
-
-    const refusal = client.admin.subjectExports.download("se-1", "portability");
-
-    await expect(refusal).rejects.toBeInstanceOf(CustdRequestError);
-    await expect(refusal).rejects.toMatchObject({ status: 500, retryability: "none" });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(download).toEqual({ bytes, checksumSha256: digest, byteSize: bytes.byteLength });
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe(
+      "http://localhost:8080/api/v1/admin/subject-exports/se-1/download?scope=access&companySlug=acme",
+    );
   });
 });
 
@@ -384,6 +377,20 @@ describe("OffboardingClient", () => {
     ) as unknown as typeof fetch;
     const client = new CustdClient({ baseUrl: BASE_URL, getToken: () => "admin-token" });
     await expect(client.admin.offboarding.download("request-1")).rejects.toThrow(/offboarding download/);
+  });
+
+  it("refuses an expired export with a typed 410 error", async () => {
+    globalThis.fetch = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ title: "Gone", status: 410, code: "subject_export_expired" }), {
+          status: 410,
+          headers: { "Content-Type": "application/problem+json" },
+        }),
+    ) as unknown as typeof fetch;
+    const client = new CustdClient({ baseUrl: BASE_URL, getToken: () => "admin-token" });
+    const refused = await client.admin.subjectExports.download("se-1", "access").catch((error: unknown) => error);
+    expect(refused).toBeInstanceOf(CustdProblemError);
+    expect((refused as CustdProblemError).problem?.status).toBe(410);
   });
 
   it("streams the bundle with the response metadata and errors a body that ends short", async () => {

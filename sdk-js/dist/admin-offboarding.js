@@ -1,8 +1,6 @@
 // OffboardingClient owns the offboarding schedule and one-off request
 // surfaces. Its types mirror the current admin-api JSON wire contract.
-import { readDownloadStream } from "./download-stream.js";
-/** The largest bundle download() holds in memory; downloadStream() has no limit. */
-const maxBufferedDownloadBytes = 64 * 1024 * 1024;
+import { readVerifiedDownload } from "./download-stream.js";
 function mapPreview(response) {
     return {
         ...response,
@@ -90,16 +88,7 @@ export class OffboardingClient {
     }
     // download returns authenticated bytes with verified checksum and length, up to 64 MiB.
     async download(requestUuid, options) {
-        const stream = await this.downloadStream(requestUuid, options);
-        if (stream.byteSize > maxBufferedDownloadBytes) {
-            await stream.body.cancel();
-            throw new Error("custd: offboarding download exceeds 64 MiB");
-        }
-        const bytes = await readDownloadStream(stream.body, maxBufferedDownloadBytes, "offboarding download");
-        if ((await sha256Hex(bytes)) !== stream.checksumSha256) {
-            throw new Error("custd: offboarding download checksum mismatch");
-        }
-        return { bytes, checksumSha256: stream.checksumSha256, byteSize: stream.byteSize };
+        return readVerifiedDownload(await this.downloadStream(requestUuid, options), "offboarding download");
     }
     // acknowledge records that the export was downloaded successfully and its
     // inventory was confirmed. Never call it merely because preview succeeded.
@@ -122,8 +111,4 @@ export class OffboardingClient {
     receipt(requestUuid, options) {
         return this.request("GET", `/offboarding/requests/${encodeURIComponent(requestUuid)}/receipt`, undefined, options).then(mapReceipt);
     }
-}
-async function sha256Hex(bytes) {
-    const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", Uint8Array.from(bytes).buffer));
-    return Array.from(digest, (value) => value.toString(16).padStart(2, "0")).join("");
 }

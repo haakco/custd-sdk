@@ -5,18 +5,16 @@ server's wire spelling; a JSON null list decodes as empty.
 
 from __future__ import annotations
 
-import re
 from typing import Any, NotRequired, TypedDict, TypeVar
 
 from . import _wire
 from .client import (
-    REQUEST_ID_HEADER,
     AdminClient,
     AdminRequestOptions,
     BinaryWriter,
     OffboardingState,
-    copy_stream,
     quote_path,
+    write_verified_download,
 )
 
 OFFBOARDING_PATH = "/offboarding"
@@ -218,27 +216,7 @@ class OffboardingClient:
         ``writer`` then holds an unverified bundle the caller must discard.
         """
         stream = self._admin.open_stream(f"/offboarding/requests/{quote_path(request_uuid)}/download")
-        try:
-            length_header = stream.headers.get("content-length", "").strip()
-            if re.fullmatch(r"[0-9]+", length_header) is None:
-                raise ValueError("custd: offboarding download content length is invalid")
-            checksum = stream.headers.get("x-checksum-sha256", "").strip().lower()
-            if re.fullmatch(r"[0-9a-f]{64}", checksum) is None:
-                raise ValueError("custd: offboarding download checksum header is invalid")
-            byte_size = int(length_header)
-            written, digest = copy_stream(stream, writer, byte_size + 1)
-        finally:
-            stream.body.close()
-        if written != byte_size:
-            raise ValueError("custd: offboarding download content length mismatch")
-        if digest != checksum:
-            raise ValueError("custd: offboarding download checksum mismatch")
-        return {
-            "contentType": stream.headers.get("content-type", ""),
-            "checksumSha256": checksum,
-            "byteSize": byte_size,
-            "requestId": stream.headers.get(REQUEST_ID_HEADER, ""),
-        }
+        return write_verified_download(stream, writer, "offboarding download")
 
     def acknowledge(
         self,

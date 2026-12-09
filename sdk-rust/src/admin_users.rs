@@ -292,6 +292,22 @@ impl CustdClient {
         self.call(Method::Post, &path, Some(request))
     }
 
+    /// Erase one platform user's personal data; it cannot be undone.
+    ///
+    /// System-admin only, with no tenant scope: the sign-in identity, every membership and every
+    /// project ownership end, and the anonymised row stays so audit history still resolves. Refused
+    /// with a 409 problem (`user_last_system_admin`, `user_last_owner`, `user_last_project_owner`)
+    /// for the final system administrator, company owner or project owner. A retry after a partial
+    /// failure is safe.
+    pub fn erase_admin_user(&self, user_uuid: &str) -> Result<()> {
+        let path = api_path(
+            format!("/api/v1/admin/users/{}/erase", percent_encode(user_uuid)),
+            &[],
+            None,
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
     /// Reset an admin user password.
     pub fn reset_admin_user_password(
         &self,

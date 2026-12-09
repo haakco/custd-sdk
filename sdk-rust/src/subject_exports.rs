@@ -1,6 +1,8 @@
 //! Data subject exports (Admin API `/api/v1/admin/subject-exports`).
 //!
-//! Request and response shapes follow the admin-api OpenAPI document.
+//! Request and response shapes follow the admin-api OpenAPI document. The bundle download,
+//! `download_subject_export`, streams into the caller's writer and lives with the other
+//! non-JSON routes in `uploads`.
 
 use serde::{Deserialize, Serialize};
 
@@ -28,27 +30,11 @@ pub struct SubjectExportResponse {
     pub id: String,
     pub idempotency_key: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_action_safe_next: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_progress_at: Option<String>,
     pub opaque_subject_id: String,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub per_store_progress: Vec<SubjectExportStoreProgress>,
     pub requested_at: String,
     pub scope: SubjectExportResponseScope,
     pub state: SubjectExportResponseState,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SubjectExportStoreProgress {
-    pub deleted_count: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_completed_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_error: Option<String>,
-    pub retained_exceptions: i64,
-    pub store: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -59,22 +45,6 @@ pub struct SubjectExportCreateRequest {
     /// Tenant-scoped opaque subject identifier.
     pub opaque_subject_id: String,
     /// Export scope: access, portability, or both.
-    pub scope: SubjectExportResponseScope,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SubjectExportArtifactResponse {
-    pub byte_size: i64,
-    pub checksum_sha256: String,
-    pub encryption_key_id: String,
-    pub expires_at: String,
-    pub generated_at: String,
-    pub id: String,
-    pub object_key: String,
-    pub record_count: i64,
-    pub request_id: String,
-    pub s3_key: String,
     pub scope: SubjectExportResponseScope,
 }
 
@@ -225,23 +195,5 @@ impl CustdClient {
             Some(company_slug),
         );
         self.call(Method::Post, &path, NO_BODY)
-    }
-
-    /// Download a completed subject export.
-    pub fn download_subject_export(
-        &self,
-        request_id: &str,
-        scope: SubjectExportScope,
-        company_slug: Option<&str>,
-    ) -> Result<SubjectExportArtifactResponse> {
-        let path = api_path(
-            format!(
-                "/api/v1/admin/subject-exports/{}/download",
-                percent_encode(request_id)
-            ),
-            &[("scope", Some(scope.as_str().to_owned()))],
-            company_slug,
-        );
-        self.call(Method::Get, &path, NO_BODY)
     }
 }

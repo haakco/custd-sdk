@@ -77,6 +77,11 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
         ),
+        bodiless(
+            "admin-api POST /api/v1/admin/users/{userUuid}/erase",
+            "/api/v1/admin/users/u-1/erase",
+            |c| drop(c.custd.erase_admin_user("u-1")),
+        ),
         row(
             "admin-api POST /api/v1/admin/users/{userUuid}/memberships",
             "/api/v1/admin/users/u-1/memberships",

@@ -183,6 +183,17 @@ export class AdminUserAdminClient {
     return this.request("POST", withQuery(`${userPath(userUuid)}/restore`, { companySlug }), body, options);
   }
 
+  /**
+   * Erases one platform user's personal data; it cannot be undone. System-admin only, with no
+   * tenant scope: the sign-in identity, every membership and every project ownership end, and the
+   * anonymised row stays so audit history still resolves. Refused with a 409 problem
+   * (`user_last_system_admin`, `user_last_owner`, `user_last_project_owner`) for the final system
+   * administrator, company owner or project owner. A retry after a partial failure is safe.
+   */
+  erase(userUuid: string, options?: RequestOptions): Promise<void> {
+    return this.request("POST", `${userPath(userUuid)}/erase`, undefined, options);
+  }
+
   /** Re-sends the welcome notification. */
   retryWelcome(userUuid: string, scope: AdminUserScope = {}, options?: RequestOptions): Promise<void> {
     return this.request("POST", withQuery(`${userPath(userUuid)}/retry-welcome`, scope), undefined, options);

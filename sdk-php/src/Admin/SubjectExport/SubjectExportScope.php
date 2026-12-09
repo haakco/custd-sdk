@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin\SubjectExport;
 
 /**
- * SubjectExportScope names the values of SubjectExportArtifactResponse.scope, SubjectExportCreateRequest.scope,
- * SubjectExportResponse.scope.
+ * SubjectExportScope names the values of SubjectExportCreateRequest.scope and SubjectExportResponse.scope; a
+ * download names ACCESS or PORTABILITY.
  * A value Custd adds later still decodes as a plain string.
  */
 final class SubjectExportScope

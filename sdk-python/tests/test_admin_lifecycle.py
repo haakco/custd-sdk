@@ -2,8 +2,8 @@
 
 The response shapes themselves are proven against the Custd operation snapshot in
 test_response_fields.py; these tests cover what a client does with them: surfacing workflow
-errors, tenant isolation, legal holds, an expired download, and the offboarding workflow's
-idempotency and verified binary download. Bodies are inline and server-shaped.
+errors, tenant isolation, legal holds, and the verified binary downloads of subject exports and the
+offboarding workflow, with its idempotency. Bodies are inline and server-shaped.
 """
 
 from __future__ import annotations
@@ -62,17 +62,28 @@ def problem(status: int, code: str, detail: str) -> dict[str, Any]:
 
 
 class SubjectExportTest(unittest.TestCase):
-    def test_an_expired_and_removed_artifact_surfaces_the_problem(self) -> None:
-        client, transport = admin_client(problem(404, "not_found", "subject export artifact not found"))
+    def test_download_streams_the_verified_bundle_for_one_scope(self) -> None:
+        archive = b"subject export bundle"
+        checksum = hashlib.sha256(archive).hexdigest()
+        urls: list[str] = []
 
-        with self.assertRaises(RequestError) as raised:
-            client.admin.subject_exports.download(REQUEST_UUID, "access", company_slug="acme")
+        def stream(method: str, url: str, *_: Any) -> AdminStream:
+            urls.append(url)
+            headers = {"content-length": str(len(archive)), "x-checksum-sha256": checksum}
+            return AdminStream(200, headers, io.BytesIO(archive))
 
-        self.assertEqual((404, "not_found"), (raised.exception.status, raised.exception.code))
-        self.assertIn("artifact not found", str(raised.exception))
+        client = CustdClient(base_url="http://localhost:8080", token="admin-token", admin_stream_transport=stream)
+        bundle = io.BytesIO()
+
+        downloaded = client.admin.subject_exports.download(REQUEST_UUID, "access", bundle, company_slug="acme")
+
+        self.assertEqual(archive, bundle.getvalue())
+        self.assertEqual((checksum, len(archive)), (downloaded["checksumSha256"], downloaded["byteSize"]))
         self.assertEqual(
-            f"http://localhost:8080/api/v1/admin/subject-exports/{REQUEST_UUID}/download?scope=access&companySlug=acme",
-            transport.calls[0]["url"],
+            [
+                f"http://localhost:8080/api/v1/admin/subject-exports/{REQUEST_UUID}/download?scope=access&companySlug=acme"
+            ],
+            urls,
         )
 
 

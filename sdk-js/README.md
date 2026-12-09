@@ -739,8 +739,9 @@ const exp = await admin.subjectExports.create({
   scope: "both",
   idempotencyKey: "acme-2026-07-31",
 });
-// Each artifact downloads by its own scope: access or portability.
-const artifact = await admin.subjectExports.download(exp.id, "portability");
+// Each artifact downloads by its own scope: access or portability. download returns the bundle bytes
+// after checking their length and SHA-256; downloadStream streams a larger one. An expired export answers 410.
+const { bytes } = await admin.subjectExports.download(exp.id, "portability");
 
 // Physical erasures: NO cancel/retry.
 const force = await admin.privacyErasures.force("acme", "pe_01J5...");
@@ -886,6 +887,9 @@ membership in one company are reported separately.
 - `softDelete(userUuid, companySlug, { reason })`, `restore(userUuid, companySlug, { reason })`
 - `resetPassword(userUuid)` returns the queued notification (`messageUuid`, `deliveryUuids`), never a password;
   `retryWelcome(userUuid, { companySlug? })` re-sends the welcome message.
+- `erase(userUuid)` permanently erases a platform user's personal data (system administrators only). It is
+  refused with `user_last_system_admin`, `user_last_owner` or `user_last_project_owner` while the user is the
+  final system administrator, company owner or project owner.
 
 Roles are `ADMIN_USER_ROLES` (`tenant_admin`, `tenant_ingest_manager`, `tenant_analyst`).
 

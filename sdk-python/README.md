@@ -306,13 +306,15 @@ admin.tenants.finalize("acme", company_id)
 loc = admin.tenant_storage.create()
 admin.tenant_storage.get(loc["id"])
 
-# Subject exports: full request lifecycle; download reads one scope's artifact.
+# Subject exports: full request lifecycle; download streams one scope's bundle into a writer,
+# verified against the server's length and SHA-256 (an expired export answers 410).
 exp = admin.subject_exports.create({
     "opaqueSubjectId": "subject-01J5...",
     "scope": "both",
     "idempotencyKey": "acme-2026-07-31",
 })
-artifact = admin.subject_exports.download(exp["id"], "portability")
+with open("subject-export.bundle", "wb") as bundle:
+    admin.subject_exports.download(exp["id"], "portability", bundle)
 
 # Physical erasures: NO cancel/retry. force answers the erasure, or the next safe step.
 forced = admin.privacy_erasures.force("pe_01J5...")

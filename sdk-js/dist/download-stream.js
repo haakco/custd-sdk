@@ -53,3 +53,39 @@ export async function readDownloadStream(body, maxBytes, operation) {
     }
     return result;
 }
+/** The largest download readVerifiedDownload holds in memory; a stream has no limit. */
+const maxVerifiedDownloadBytes = 64 * 1024 * 1024;
+/**
+ * Wraps a successful file download, refusing one without valid Content-Length and X-Checksum-SHA256
+ * headers before any of the body is read.
+ */
+export async function verifiedResponseDownloadStream(response, operation) {
+    const lengthHeader = response.headers.get("content-length")?.trim() ?? "";
+    const byteSize = Number(lengthHeader);
+    const checksumSha256 = (response.headers.get("x-checksum-sha256") ?? "").trim().toLowerCase();
+    if (!/^\d+$/.test(lengthHeader) || !Number.isSafeInteger(byteSize)) {
+        await response.body?.cancel();
+        throw new Error(`custd: ${operation} content length is invalid`);
+    }
+    if (!/^[a-f0-9]{64}$/.test(checksumSha256)) {
+        await response.body?.cancel();
+        throw new Error(`custd: ${operation} checksum header is invalid`);
+    }
+    return { ...responseDownloadStream(response, operation, byteSize), byteSize, checksumSha256 };
+}
+/** Reads a verified download into memory, up to 64 MiB, and checks its SHA-256 against the server's. */
+export async function readVerifiedDownload(stream, operation) {
+    if (stream.byteSize > maxVerifiedDownloadBytes) {
+        await stream.body.cancel();
+        throw new Error(`custd: ${operation} exceeds 64 MiB`);
+    }
+    const bytes = await readDownloadStream(stream.body, maxVerifiedDownloadBytes, operation);
+    if ((await sha256Hex(bytes)) !== stream.checksumSha256) {
+        throw new Error(`custd: ${operation} checksum mismatch`);
+    }
+    return { bytes, checksumSha256: stream.checksumSha256, byteSize: stream.byteSize };
+}
+async function sha256Hex(bytes) {
+    const digest = new Uint8Array(await globalThis.crypto.subtle.digest("SHA-256", Uint8Array.from(bytes).buffer));
+    return Array.from(digest, (value) => value.toString(16).padStart(2, "0")).join("");
+}

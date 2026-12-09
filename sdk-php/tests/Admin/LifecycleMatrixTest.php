@@ -47,38 +47,42 @@ final class LifecycleMatrixTest extends TestCase
         return [new CustdClient(self::BASE_URL, "admin-token", ["admin_http_client" => $transport]), $bag];
     }
 
-    public function testSubjectExportSendsTheTenantAndTheArtifactScope(): void
+    public function testSubjectExportSendsTheTenantAndStreamsTheVerifiedBundle(): void
     {
+        $bundle = "custd subject export\n";
         [$client, $calls] = $this->client([
             [202, self::example("createSubjectExport")],
-            [200, self::example("downloadSubjectExport")],
+            [200, $bundle, ["Content-Length" => (string) strlen($bundle), "X-Checksum-SHA256" => hash("sha256", $bundle)]],
             [202, self::example("forceSubjectExport")],
         ]);
         $exports = $client->adminSubjectExports();
+        $sink = self::sink();
 
         $exports->create(new SubjectExportCreateRequest("idem-1", "subject-1", SubjectExportScope::BOTH), "acme");
-        $artifact = $exports->download(self::REQUEST, SubjectExportScope::ACCESS, "acme");
+        $download = $exports->download(self::REQUEST, SubjectExportScope::ACCESS, $sink, "acme");
         $exports->force(self::REQUEST, "acme");
 
         $this->assertSame(["idempotencyKey" => "idem-1", "opaqueSubjectId" => "subject-1", "scope" => "both"], $calls->calls[0]["body"]);
         $this->assertSame(self::BASE_URL . "/api/v1/admin/subject-exports?companySlug=acme", $calls->calls[0]["url"]);
         $this->assertSame(self::BASE_URL . "/api/v1/admin/subject-exports/" . self::REQUEST . "/download?scope=access&companySlug=acme", $calls->calls[1]["url"]);
         $this->assertSame(self::BASE_URL . "/api/v1/admin/subject-exports/" . self::REQUEST . "/force?companySlug=acme", $calls->calls[2]["url"]);
-        $this->assertSame("example", $artifact->objectKey);
+        rewind($sink);
+        $this->assertSame($bundle, stream_get_contents($sink));
+        $this->assertSame(hash("sha256", $bundle), $download->checksumSha256);
+        $this->assertSame(strlen($bundle), $download->byteSize);
     }
 
-    public function testSubjectExportExpiredDownloadSurfacesGoneWithoutTheObjectKey(): void
+    public function testSubjectExportExpiredDownloadSurfacesGone(): void
     {
         [$client] = $this->client([[410, self::problem(410, "gone", "Gone", "subject export artifact expired; request a new export")]]);
 
         try {
-            $client->adminSubjectExports()->download(self::REQUEST, SubjectExportScope::PORTABILITY);
+            $client->adminSubjectExports()->download(self::REQUEST, SubjectExportScope::PORTABILITY, self::sink());
             $this->fail("expected the expired download to be refused");
         } catch (AdminProblemException $err) {
             $this->assertSame(410, $err->status);
             $this->assertSame("gone", $err->problem->type);
             $this->assertStringContainsString("expired", $err->getMessage());
-            $this->assertStringNotContainsString("s3://", $err->getMessage());
         }
     }
 

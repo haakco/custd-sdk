@@ -1,10 +1,10 @@
 use custd_sdk::{
-    SubjectExportArtifactResponse, SubjectExportCreateRequest, SubjectExportListResponse,
+    SubjectExportCreateRequest, SubjectExportDownload, SubjectExportListResponse,
     SubjectExportResponse, SubjectExportScope,
 };
 
 use super::{body, round_trip};
-use crate::{Row, row};
+use crate::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
     vec![
@@ -45,17 +45,17 @@ pub fn rows() -> Vec<Row> {
             |c| drop(c.custd.force_subject_export("r-1", "acme")),
             round_trip::<SubjectExportResponse>,
         ),
-        row(
+        bodiless(
             "admin-api GET /api/v1/admin/subject-exports/{requestId}/download",
             "/api/v1/admin/subject-exports/r-1/download?scope=access&companySlug=acme",
             |c| {
-                drop(c.custd.download_subject_export(
+                drop::<Result<SubjectExportDownload, _>>(c.custd.download_subject_export(
                     "r-1",
                     SubjectExportScope::Access,
                     Some("acme"),
+                    &mut Vec::new(),
                 ))
             },
-            round_trip::<SubjectExportArtifactResponse>,
         ),
     ]
 }

@@ -1205,7 +1205,8 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api GET /api/v1/admin/usage/me": RouteCase("/api/v1/admin/usage/me", lambda c: c.admin.usage.get()),
     "admin-api GET /api/v1/admin/subject-exports/{requestId}/download": RouteCase(
-        f"/api/v1/admin/subject-exports/{U}/download", lambda c: c.admin.subject_exports.download(U, "access")
+        f"/api/v1/admin/subject-exports/{U}/download",
+        lambda c: c.admin.subject_exports.download(U, "access", io.BytesIO()),
     ),
     "admin-api GET /api/v1/admin/subject-exports/{requestId}": RouteCase(
         f"/api/v1/admin/subject-exports/{U}", lambda c: c.admin.subject_exports.get(U)
@@ -2371,6 +2372,9 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/admin/users/{userUuid}/memberships": RouteCase(
         f"/api/v1/admin/users/{U}/memberships",
         lambda c: c.admin.users.add_membership(U, {"companySlug": "acme", "roles": ["tenant_admin"]}),
+    ),
+    "admin-api POST /api/v1/admin/users/{userUuid}/erase": RouteCase(
+        f"/api/v1/admin/users/{U}/erase", lambda c: c.admin.users.erase(U)
     ),
     "admin-api POST /api/v1/admin/users/{userUuid}/reset-password": RouteCase(
         f"/api/v1/admin/users/{U}/reset-password", lambda c: c.admin.users.reset_password(U)

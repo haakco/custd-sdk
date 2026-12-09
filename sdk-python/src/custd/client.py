@@ -1452,6 +1452,46 @@ class AdminClient:
         raise admin_request_error(stream.status, body)
 
 
+class VerifiedDownload(TypedDict):
+    """A file download written to the caller's writer after its length and SHA-256 matched the server's
+    Content-Length and X-Checksum-SHA256; ``requestId`` is "" when the server sent none."""
+
+    contentType: str
+    checksumSha256: str
+    byteSize: int
+    requestId: str
+
+
+def write_verified_download(stream: AdminStream, writer: BinaryWriter, operation: str) -> VerifiedDownload:
+    """Copy a file download into ``writer``, hashing it as it copies, and close its body.
+
+    A response without a valid Content-Length and X-Checksum-SHA256 is refused before anything is written.
+    When the copied bytes do not match them a ValueError is raised after the copy, so ``writer`` then holds
+    an unverified file the caller must discard. ``operation`` names the download in each error.
+    """
+    try:
+        length_header = stream.headers.get("content-length", "").strip()
+        if re.fullmatch(r"[0-9]+", length_header) is None:
+            raise ValueError(f"custd: {operation} content length is invalid")
+        checksum = stream.headers.get("x-checksum-sha256", "").strip().lower()
+        if re.fullmatch(r"[0-9a-f]{64}", checksum) is None:
+            raise ValueError(f"custd: {operation} checksum header is invalid")
+        byte_size = int(length_header)
+        written, digest = copy_stream(stream, writer, byte_size + 1)
+    finally:
+        stream.body.close()
+    if written != byte_size:
+        raise ValueError(f"custd: {operation} content length mismatch")
+    if digest != checksum:
+        raise ValueError(f"custd: {operation} checksum mismatch")
+    return {
+        "contentType": stream.headers.get("content-type", ""),
+        "checksumSha256": checksum,
+        "byteSize": byte_size,
+        "requestId": stream.headers.get(REQUEST_ID_HEADER, ""),
+    }
+
+
 def copy_stream(stream: AdminStream, writer: BinaryWriter, limit: int | None = None) -> tuple[int, str]:
     """Copy at most ``limit`` (else every) body byte into ``writer``; return the count and SHA-256 hex."""
     digest = hashlib.sha256()

@@ -1,6 +1,7 @@
 //! Routes whose body is not JSON: images, hosted-app release files, report export downloads, the
-//! audit-event export and offboarding export downloads. The audit export and the offboarding
-//! archive stream into the caller's writer instead of memory.
+//! audit-event export, and offboarding and subject export downloads. The audit export, the
+//! offboarding archive and the subject export bundle stream into the caller's writer instead of
+//! memory.
 
 use std::io::{self, Read, Write};
 
@@ -10,7 +11,7 @@ use crate::error::Error;
 use crate::transport::{HttpResponse, HttpStream, Method, percent_encode};
 use crate::{
     AuditEventQuery, AuditEventsFormat, AuthProjectAppUploadedFile, AuthProjectBrandLogo,
-    CurrentApplicationProfile, Result,
+    CurrentApplicationProfile, Result, SubjectExportScope,
 };
 
 const PROFILE_PHOTO_PATH: &str = "/api/v1/app/profile/photo";
@@ -39,6 +40,18 @@ pub struct OffboardingDownload {
     /// The server's `X-Request-Id`, when it sent one.
     pub request_id: Option<String>,
     /// Lowercase hex SHA-256 of the archive.
+    pub checksum_sha256: String,
+    pub byte_size: u64,
+}
+
+/// What a subject export bundle download answered with, checked against the server's
+/// `X-Checksum-SHA256` and `Content-Length` headers; the bundle went to the caller's writer.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SubjectExportDownload {
+    pub content_type: String,
+    /// The server's `X-Request-Id`, when it sent one.
+    pub request_id: Option<String>,
+    /// Lowercase hex SHA-256 of the bundle.
     pub checksum_sha256: String,
     pub byte_size: u64,
 }
@@ -157,21 +170,40 @@ impl CustdClient {
             percent_encode(request_uuid)
         );
         let mut stream = self.stream_get(&path)?;
-        let (checksum_sha256, byte_size) = offboarding_integrity(&stream)?;
-        let mut hashed = HashingWriter {
-            inner: sink,
-            digest: ring::digest::Context::new(&ring::digest::SHA256),
-        };
-        let written = copy_download(&mut stream, &mut hashed)?;
-        let invalid =
-            |message: &str| Error::InvalidResponse(format!("offboarding download {message}"));
-        if hex(hashed.digest.finish().as_ref()) != checksum_sha256 {
-            return Err(invalid("checksum mismatch"));
-        }
-        if written != byte_size {
-            return Err(invalid("content length mismatch"));
-        }
+        let (checksum_sha256, byte_size) =
+            write_verified_download(&mut stream, sink, "offboarding download")?;
         Ok(OffboardingDownload {
+            content_type: stream_content_type(&stream),
+            request_id: stream.header(REQUEST_ID_HEADER).map(str::to_owned),
+            checksum_sha256,
+            byte_size,
+        })
+    }
+
+    /// Download one artifact (access or portability) of a completed subject export, streaming it
+    /// into `sink`. A missing or invalid checksum or length header is refused before anything is
+    /// written. The checksum and length are verified once the bundle has arrived; on a mismatch the
+    /// error is returned after the bytes were written, so the caller must discard what `sink`
+    /// received. An expired export answers 410: request a new export.
+    pub fn download_subject_export(
+        &self,
+        request_id: &str,
+        scope: SubjectExportScope,
+        company_slug: Option<&str>,
+        sink: &mut impl Write,
+    ) -> Result<SubjectExportDownload> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/subject-exports/{}/download",
+                percent_encode(request_id)
+            ),
+            &[("scope", Some(scope.as_str().to_owned()))],
+            company_slug,
+        );
+        let mut stream = self.stream_get(&path)?;
+        let (checksum_sha256, byte_size) =
+            write_verified_download(&mut stream, sink, "subject export download")?;
+        Ok(SubjectExportDownload {
             content_type: stream_content_type(&stream),
             request_id: stream.header(REQUEST_ID_HEADER).map(str::to_owned),
             checksum_sha256,
@@ -221,9 +253,16 @@ impl CustdClient {
 
 const REQUEST_ID_HEADER: &str = "x-request-id";
 
-/// The SHA-256 checksum and byte length the server declared for an offboarding archive.
-fn offboarding_integrity(stream: &HttpStream) -> Result<(String, u64)> {
-    let invalid = |message: &str| Error::InvalidResponse(format!("offboarding download {message}"));
+/// Copies a file download into `sink`, refusing one without valid `Content-Length` and
+/// `X-Checksum-SHA256` headers before writing anything, and failing when the bytes written do not
+/// match them. Returns the verified checksum and byte length; `operation` names the download in
+/// each error.
+fn write_verified_download(
+    stream: &mut HttpStream,
+    sink: &mut impl Write,
+    operation: &str,
+) -> Result<(String, u64)> {
+    let invalid = |message: &str| Error::InvalidResponse(format!("{operation} {message}"));
     let byte_size: u64 = stream
         .header("content-length")
         .and_then(|value| value.trim().parse().ok())
@@ -233,6 +272,17 @@ fn offboarding_integrity(stream: &HttpStream) -> Result<(String, u64)> {
         .map(|value| value.trim().to_ascii_lowercase())
         .filter(|value| value.len() == 64 && value.bytes().all(|b| b.is_ascii_hexdigit()))
         .ok_or_else(|| invalid("checksum header is invalid"))?;
+    let mut hashed = HashingWriter {
+        inner: sink,
+        digest: ring::digest::Context::new(&ring::digest::SHA256),
+    };
+    let written = copy_download(stream, &mut hashed)?;
+    if hex(hashed.digest.finish().as_ref()) != checksum_sha256 {
+        return Err(invalid("checksum mismatch"));
+    }
+    if written != byte_size {
+        return Err(invalid("content length mismatch"));
+    }
     Ok((checksum_sha256, byte_size))
 }
 

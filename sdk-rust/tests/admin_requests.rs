@@ -12,8 +12,8 @@ use custd_sdk::{
     EmailRelayView, ImageFile, OffboardingDownload, PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
     SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
-    get_private_uptime_work, read_auth_domain_monitoring_inventory, read_shared_site_report,
-    redeem_site_ai_owner_handoff,
+    SubjectExportScope, get_private_uptime_work, read_auth_domain_monitoring_inventory,
+    read_shared_site_report, redeem_site_ai_owner_handoff,
 };
 use serde_json::json;
 use support::{Answer, FakeServer, answer};
@@ -373,6 +373,36 @@ fn offboarding_downloads_stream_to_the_writer_checked_against_their_checksum_hea
             assert!(sink.is_empty(), "{refused} wrote {sink:?}");
         }
     }
+}
+
+#[test]
+fn subject_export_downloads_stream_the_verified_bundle_for_one_scope() {
+    let server = FakeServer::start(vec![Answer {
+        status: 200,
+        headers: vec![(
+            "X-Checksum-SHA256",
+            "0eb3e36bfb24dcd9bb1d1bece1531216b59539a8fde17ee80224af0653c92aa3",
+        )],
+        body: "archive".to_owned(),
+    }]);
+    let client = CustdClient::new(&server.base_url, "t");
+
+    let mut written = Vec::new();
+    let download = client
+        .download_subject_export(
+            "r-1",
+            SubjectExportScope::Access,
+            Some("acme"),
+            &mut written,
+        )
+        .unwrap();
+
+    assert_eq!(written, b"archive");
+    assert_eq!(download.byte_size, 7);
+    assert_eq!(
+        server.next().target,
+        "/api/v1/admin/subject-exports/r-1/download?scope=access&companySlug=acme"
+    );
 }
 
 #[test]

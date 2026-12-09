@@ -12,11 +12,16 @@ import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
 import { RetentionClient } from "./admin-retention.js";
 import { SiteDomainAdminClient } from "./admin-site-domains.js";
 import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
-import { SubjectExportClient } from "./admin-subject-exports.js";
+import { SubjectExportClient, type SubjectExportDownloadStream } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
 import { AppHostingClient } from "./app-hosting.js";
 import { AppMessageClient } from "./app-messages.js";
-import { type CustdDownloadStream, responseDownloadStream } from "./download-stream.js";
+import {
+  type CustdDownloadStream,
+  responseDownloadStream,
+  type VerifiedDownloadStream,
+  verifiedResponseDownloadStream,
+} from "./download-stream.js";
 import { isLocalHostname } from "./secure-url.js";
 import { StorefrontClient } from "./storefront.js";
 
@@ -946,12 +951,12 @@ export {
   type SubjectExportArtifactScope,
   SubjectExportClient,
   type SubjectExportCreateRequest,
-  type SubjectExportDownloadResponse,
+  type SubjectExportDownload,
+  type SubjectExportDownloadStream,
   type SubjectExportForceOptions,
   type SubjectExportListResponse,
   type SubjectExportScope,
   type SubjectExportStatus,
-  type SubjectExportStoreProgress,
 } from "./admin-subject-exports.js";
 export {
   TenantStorageClient,
@@ -3311,7 +3316,8 @@ export class CustdClient {
     this.admin = new AdminNamespace(
       (method, path, body, options) => this.adminRequest(method, path, body, options),
       (method, path, body, options) => this.apiRequest(method, path, body, options),
-      (path, options) => this.offboardingDownload(path, options),
+      (path, options) => this.verifiedDownload(path, "offboarding download", options),
+      (path, options) => this.verifiedDownload(path, "subject export download", options),
       (path, options) => this.auditExportDownload(path, options),
       (method, path, body) => this.campaignContactCSVResponse(method, path, body),
     );
@@ -3736,25 +3742,17 @@ export class CustdClient {
       signal: options?.signal,
     });
     if (!response.ok) {
-      throw new Error(`custd: ${operation} failed with status ${response.status}`);
+      throw await problemError(response, `custd: ${operation} failed with status ${response.status}`);
     }
     return response;
   }
 
-  private async offboardingDownload(path: string, options?: RequestOptions): Promise<OffboardingDownloadStream> {
-    const response = await this.adminDownload(path, "offboarding download", options);
-    const lengthHeader = response.headers.get("content-length")?.trim() ?? "";
-    const byteSize = Number(lengthHeader);
-    const checksumSha256 = (response.headers.get("x-checksum-sha256") ?? "").trim().toLowerCase();
-    if (!/^\d+$/.test(lengthHeader) || !Number.isSafeInteger(byteSize)) {
-      await response.body?.cancel();
-      throw new Error("custd: offboarding download content length is invalid");
-    }
-    if (!/^[a-f0-9]{64}$/.test(checksumSha256)) {
-      await response.body?.cancel();
-      throw new Error("custd: offboarding download checksum header is invalid");
-    }
-    return { ...responseDownloadStream(response, "offboarding download", byteSize), byteSize, checksumSha256 };
+  private async verifiedDownload(
+    path: string,
+    operation: string,
+    options?: RequestOptions,
+  ): Promise<VerifiedDownloadStream> {
+    return verifiedResponseDownloadStream(await this.adminDownload(path, operation, options), operation);
   }
 
   private async auditExportDownload(path: string, options?: RequestOptions): Promise<AdminAuditExportResponse> {
@@ -4484,6 +4482,7 @@ class AdminNamespace {
     request: AdminRequester,
     nonAdminRequest: NonAdminRequester,
     offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>,
+    subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>,
     auditExportDownload: AdminAuditDownloader,
     campaignContactCSVRequest?: CampaignContactCSVRequester,
   ) {
@@ -4506,7 +4505,7 @@ class AdminNamespace {
     this.offboarding = new OffboardingClient(request, offboardingDownload);
     this.reportingPacks = new AdminReportingPacksNamespace(request);
     this.tenantStorage = new TenantStorageClient(nonAdminRequest);
-    this.subjectExports = new SubjectExportClient(request);
+    this.subjectExports = new SubjectExportClient(request, subjectExportDownload);
     this.privacyErasures = new PrivacyErasureClient(request);
     this.timePlans = new TimePlanAdminClient(request);
     this.usage = new UsageAdminClient(request);

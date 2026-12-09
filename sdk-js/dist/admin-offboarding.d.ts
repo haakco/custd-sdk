@@ -1,4 +1,4 @@
-import { type CustdDownloadStream } from "./download-stream.js";
+import { type VerifiedDownload, type VerifiedDownloadStream } from "./download-stream.js";
 import type { RequestOptions } from "./index.js";
 export type OffboardingSchedule = {
     tenantSlug: string;
@@ -64,20 +64,13 @@ export type OffboardingExportResponse = {
     expiresAt: string;
     previewInventoryDigest: string;
 };
-export type OffboardingDownloadResponse = {
-    bytes: Uint8Array;
-    checksumSha256: string;
-    byteSize: number;
-};
+export type OffboardingDownloadResponse = VerifiedDownload;
 /**
  * The offboarding bundle as it arrives. The body errors if it runs past or ends short of
  * `byteSize`; `checksumSha256` is the server's digest, which the caller checks against the
  * bytes it stored before acknowledging the export.
  */
-export type OffboardingDownloadStream = CustdDownloadStream & {
-    byteSize: number;
-    checksumSha256: string;
-};
+export type OffboardingDownloadStream = VerifiedDownloadStream;
 export type OffboardingAcknowledgeResponse = OffboardingRequest;
 export type OffboardingExecuteResponse = OffboardingReceiptResponse;
 export type OffboardingRetryResponse = OffboardingReceiptResponse;

@@ -10,8 +10,8 @@ from __future__ import annotations
 
 from typing import Literal, NotRequired, TypedDict
 
-from ._wire import decode, request
-from .client import AdminClient, quote_path
+from ._wire import decode, query_string, request
+from .client import AdminClient, BinaryWriter, quote_path, write_verified_download
 
 SubjectExportDownloadScope = Literal["access", "portability"]
 SubjectExportScope = Literal["access", "portability", "both"]
@@ -31,14 +31,6 @@ class SubjectExportCreateRequest(TypedDict):
     idempotencyKey: str
 
 
-class SubjectExportStoreProgress(TypedDict):
-    store: str
-    deletedCount: int
-    retainedExceptions: int
-    lastCompletedAt: NotRequired[str]
-    lastError: NotRequired[str]
-
-
 class SubjectExport(TypedDict):
     id: str
     opaqueSubjectId: str
@@ -47,10 +39,8 @@ class SubjectExport(TypedDict):
     idempotencyKey: str
     requestedAt: str
     expiresAt: str
-    perStoreProgress: list[SubjectExportStoreProgress]
     completedAt: NotRequired[str]
     error: NotRequired[str]
-    lastActionSafeNext: NotRequired[str]
     lastProgressAt: NotRequired[str]
 
 
@@ -58,20 +48,14 @@ class SubjectExportListResponse(TypedDict):
     requests: list[SubjectExport]
 
 
-class SubjectExportDownloadResponse(TypedDict):
-    """The stored artifact one scope of a completed export produced."""
+class SubjectExportDownload(TypedDict):
+    """A subject export bundle written to the caller's writer after its length and SHA-256 matched the
+    server's headers; ``requestId`` is "" when the server sent none."""
 
-    id: str
-    requestId: str
-    scope: SubjectExportScope
-    objectKey: str
-    s3Key: str
-    byteSize: int
+    contentType: str
     checksumSha256: str
-    recordCount: int
-    encryptionKeyId: str
-    generatedAt: str
-    expiresAt: str
+    byteSize: int
+    requestId: str
 
 
 class SubjectExportClient:
@@ -97,12 +81,23 @@ class SubjectExportClient:
         return decode(SubjectExport, request(self._admin, "POST", path, query={"companySlug": company_slug}))
 
     def download(
-        self, request_id: str, scope: SubjectExportDownloadScope, *, company_slug: str | None = None
-    ) -> SubjectExportDownloadResponse:
-        """Read the artifact for one scope (access or portability) of a completed export."""
-        path = _export_path(request_id) + "/download"
-        query = {"scope": scope, "companySlug": company_slug}
-        return decode(SubjectExportDownloadResponse, request(self._admin, "GET", path, query=query))
+        self,
+        request_id: str,
+        scope: SubjectExportDownloadScope,
+        writer: BinaryWriter,
+        *,
+        company_slug: str | None = None,
+    ) -> SubjectExportDownload:
+        """Stream one scope's bundle (access or portability) of a completed export into ``writer``.
+
+        A response without a valid Content-Length and X-Checksum-SHA256 is refused before anything is
+        written. When the copied bytes do not match them a ValueError is raised after the copy, so
+        ``writer`` then holds an unverified bundle the caller must discard. An expired export answers 410:
+        request a new export.
+        """
+        query = query_string({"scope": scope, "companySlug": company_slug})
+        stream = self._admin.open_stream(f"/subject-exports/{quote_path(request_id)}/download{query}")
+        return write_verified_download(stream, writer, "subject export download")
 
     def force(self, request_id: str, company_slug: str) -> SubjectExport:
         """Run a queued export now (system administrators only)."""

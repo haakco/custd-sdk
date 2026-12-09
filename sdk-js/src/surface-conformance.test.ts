@@ -656,6 +656,7 @@ const baselineRows: Row[] = [
     id: "admin-api GET /api/v1/admin/subject-exports/{requestId}/download",
     params: { requestId: "requestId-1" },
     query: { scope: "access" },
+    response: download,
     call: (c) => c.custd.admin.subjectExports.download("requestId-1", "access"),
   },
   {
@@ -2268,6 +2269,11 @@ const baselineRows: Row[] = [
     id: "admin-api POST /api/v1/admin/users/{userUuid}/enable",
     params: { userUuid: "userUuid-1" },
     call: (c) => c.custd.admin.users.enable("userUuid-1", { roles: ["tenant_admin"], globalUser: true }),
+  },
+  {
+    id: "admin-api POST /api/v1/admin/users/{userUuid}/erase",
+    params: { userUuid: "userUuid-1" },
+    call: (c) => c.custd.admin.users.erase("userUuid-1"),
   },
   {
     id: "admin-api POST /api/v1/admin/users/{userUuid}/memberships",

@@ -486,13 +486,15 @@ namespaces. Forward-only: no deprecated aliases.
 // Tenant storage: list/create/get/revoke, typed under Admin\TenantStorage; create takes no fields.
 $locations = $client->adminTenantStorage()->list();
 
-// Subject exports: queue, read, cancel and download one artifact scope (an expired one answers 410 Gone).
+// Subject exports: queue, read, cancel and stream one artifact scope into a writable stream, verified against
+// the server's length and SHA-256 (an expired one answers 410 Gone).
 $exp = $client->adminSubjectExports()->create(new SubjectExportCreateRequest(
     idempotencyKey: "acme-2026-07-31",
     opaqueSubjectId: "subject-7f3b",
-    scope: SubjectExportClient::SCOPE_BOTH,
+    scope: SubjectExportScope::BOTH,
 ), companySlug: "acme");
-$artifact = $client->adminSubjectExports()->download($exp->id, SubjectExportClient::SCOPE_PORTABILITY, "acme");
+$bundle = fopen('subject-export.bundle', 'wb');
+$download = $client->adminSubjectExports()->download($exp->id, SubjectExportScope::PORTABILITY, $bundle, "acme");
 
 // Physical erasures: NO cancel/retry. A force that could not run names the safe next action.
 $force = $client->adminPrivacyErasures()->force($erasureUuid);

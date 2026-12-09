@@ -213,6 +213,17 @@ class AdminUserAdminClient:
     ) -> AdminUser:
         return self._removal(user_uuid, "/restore", company_slug, request, options)
 
+    def erase(self, user_uuid: str, options: AdminRequestOptions | None = None) -> None:
+        """Erase one platform user's personal data; it cannot be undone.
+
+        System-admin only, with no tenant scope: the sign-in identity, every membership and every
+        project ownership end, and the anonymised row stays so audit history still resolves. Refused
+        with a 409 problem (user_last_system_admin, user_last_owner, user_last_project_owner) for the
+        final system administrator, company owner or project owner. A retry after a partial failure
+        is safe.
+        """
+        self._admin.request("POST", _user_path(user_uuid) + "/erase", None, options)
+
     def retry_welcome(
         self,
         user_uuid: str,

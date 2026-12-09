@@ -46,30 +46,14 @@ final class OffboardingClient
      */
     public function download(string $requestUuid, mixed $sink): StreamedDownload
     {
-        $download = Http::streamRequest(
+        return Http::verifiedDownload(
             $this->baseUrl,
             $this->token,
             is_callable($this->transport) ? $this->transport : null,
-            'GET',
             '/offboarding/requests/' . rawurlencode($requestUuid) . '/download',
             $sink,
+            'offboarding download',
         );
-        $length = trim($download->headers['content-length'] ?? '');
-        if (preg_match('/^[0-9]+$/', $length) !== 1) {
-            throw new \RuntimeException('custd: offboarding download content length is invalid');
-        }
-        if ((int) $length !== $download->byteSize) {
-            throw new \RuntimeException('custd: offboarding download content length mismatch');
-        }
-        $checksum = strtolower(trim($download->headers['x-checksum-sha256'] ?? ''));
-        if (preg_match('/^[a-f0-9]{64}$/', $checksum) !== 1) {
-            throw new \RuntimeException('custd: offboarding download checksum header is invalid');
-        }
-        if (!hash_equals($checksum, $download->checksumSha256)) {
-            throw new \RuntimeException('custd: offboarding download checksum mismatch');
-        }
-
-        return $download;
     }
 
     /**

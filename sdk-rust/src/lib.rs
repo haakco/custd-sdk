@@ -741,9 +741,8 @@ pub use storage_usage::{
     StorageUsageSummary, TenantStorageUsage, UsageResponse, UsageRow, UsageTotal,
 };
 pub use subject_exports::{
-    SubjectExportArtifactResponse, SubjectExportCreateRequest, SubjectExportListResponse,
-    SubjectExportResponse, SubjectExportResponseScope, SubjectExportResponseState,
-    SubjectExportScope, SubjectExportStoreProgress,
+    SubjectExportCreateRequest, SubjectExportListResponse, SubjectExportResponse,
+    SubjectExportResponseScope, SubjectExportResponseState, SubjectExportScope,
 };
 pub use system_operations::{
     BootstrapStatus, BootstrapStatusRetryability, BootstrapStatusState, ClientBootstrapProof,
@@ -811,7 +810,9 @@ pub use uncertainty_models::{
     UncertaintyModelVersion, UncertaintyModelVersionCreateRequest, UncertaintyModelVersionList,
     UncertaintyModelVersionSummary,
 };
-pub use uploads::{AuditEventExport, ImageFile, OffboardingDownload, ReportExportDownload};
+pub use uploads::{
+    AuditEventExport, ImageFile, OffboardingDownload, ReportExportDownload, SubjectExportDownload,
+};
 pub use workflow_timings::{
     WorkflowTimingAttemptProjection, WorkflowTimingContributionEntry, WorkflowTimingDeclaration,
     WorkflowTimingDefinition, WorkflowTimingDefinitionList,

@@ -326,6 +326,41 @@ final class Http
         );
     }
 
+    /**
+     * Stream a file download into `$sink`, then verify its length and SHA-256 checksum against the server's
+     * Content-Length and X-Checksum-SHA256. A mismatch throws after the bytes were written, so the caller
+     * discards the sink's contents on any exception. `$operation` names the download in each error.
+     *
+     * @param string|callable():string $token A bearer token or a token provider; see {@see request}.
+     * @param resource $sink A writable stream.
+     */
+    public static function verifiedDownload(
+        string $baseUrl,
+        string|callable $token,
+        ?callable $transport,
+        string $path,
+        mixed $sink,
+        string $operation,
+    ): StreamedDownload {
+        $download = self::streamRequest($baseUrl, $token, $transport, 'GET', $path, $sink);
+        $length = trim($download->headers['content-length'] ?? '');
+        if (preg_match('/^[0-9]+$/', $length) !== 1) {
+            throw new \RuntimeException("custd: {$operation} content length is invalid");
+        }
+        if ((int) $length !== $download->byteSize) {
+            throw new \RuntimeException("custd: {$operation} content length mismatch");
+        }
+        $checksum = strtolower(trim($download->headers['x-checksum-sha256'] ?? ''));
+        if (preg_match('/^[a-f0-9]{64}$/', $checksum) !== 1) {
+            throw new \RuntimeException("custd: {$operation} checksum header is invalid");
+        }
+        if (!hash_equals($checksum, $download->checksumSha256)) {
+            throw new \RuntimeException("custd: {$operation} checksum mismatch");
+        }
+
+        return $download;
+    }
+
     /** @param resource $sink */
     private static function writeAll(mixed $sink, string $chunk): void
     {

@@ -1,36 +1,42 @@
-// SubjectExportClient owns per-tenant subject export requests. The download
-// surface returns artifact metadata the SDK surfaces only to the caller; its
-// object keys are tenant data and must not be logged or echoed into errors.
+// SubjectExportClient owns per-tenant subject export requests. A downloaded
+// bundle is the subject's personal data; it must not be logged or echoed into errors.
+import { readVerifiedDownload } from "./download-stream.js";
 function exportPath(requestId, action = "") {
     return `/subject-exports/${encodeURIComponent(requestId)}${action}`;
 }
-function normalizeExport(request) {
-    return { ...request, perStoreProgress: request.perStoreProgress ?? [] };
-}
 export class SubjectExportClient {
-    constructor(request) {
+    constructor(request, downloadBinary) {
         this.request = request;
+        this.downloadBinary = downloadBinary;
     }
-    async create(body, options) {
-        return normalizeExport(await this.request("POST", "/subject-exports", body, options));
+    create(body, options) {
+        return this.request("POST", "/subject-exports", body, options);
     }
     /** Lists the tenant's subject exports, newest first. The server default is 100; it accepts 1 to 1000. */
     async list(limit, options) {
         const query = limit === undefined ? "" : `?${new URLSearchParams({ limit: String(limit) })}`;
         const list = await this.request("GET", `/subject-exports${query}`, undefined, options);
-        return { requests: (list.requests ?? []).map(normalizeExport) };
+        return { requests: list.requests ?? [] };
     }
-    async get(requestId, options) {
-        return normalizeExport(await this.request("GET", exportPath(requestId), undefined, options));
+    get(requestId, options) {
+        return this.request("GET", exportPath(requestId), undefined, options);
     }
     /** Stops a queued or running export and returns its cancelled status. */
-    async cancel(requestId, options) {
-        return normalizeExport(await this.request("POST", exportPath(requestId, "/cancel"), undefined, options));
+    cancel(requestId, options) {
+        return this.request("POST", exportPath(requestId, "/cancel"), undefined, options);
     }
-    /** Returns one stored artifact's metadata; scope names the artifact. The object keys are tenant data; do not log them. */
-    download(requestId, scope, options) {
+    /**
+     * Returns one artifact of a completed export as it arrives, for a bundle too large to hold in memory;
+     * scope names the artifact. An expired export answers 410: request a new export. Pass options.signal
+     * to stop the transfer.
+     */
+    downloadStream(requestId, scope, options) {
         const query = new URLSearchParams({ scope });
-        return this.request("GET", `${exportPath(requestId, "/download")}?${query}`, undefined, options);
+        return this.downloadBinary(`${exportPath(requestId, "/download")}?${query}`, options);
+    }
+    /** Returns one artifact of a completed export with verified checksum and length, up to 64 MiB. */
+    async download(requestId, scope, options) {
+        return readVerifiedDownload(await this.downloadStream(requestId, scope, options), "subject export download");
     }
     /**
      * Restarts a stuck export. The route is system-admin only and names the owning tenant in companySlug;
@@ -39,6 +45,6 @@ export class SubjectExportClient {
     async force(requestId, options = {}) {
         const { companySlug, ...requestOptions } = options;
         const query = companySlug ? `?${new URLSearchParams({ companySlug })}` : "";
-        return normalizeExport(await this.request("POST", `${exportPath(requestId, "/force")}${query}`, undefined, requestOptions));
+        return this.request("POST", `${exportPath(requestId, "/force")}${query}`, undefined, requestOptions);
     }
 }
