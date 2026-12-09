@@ -31,33 +31,6 @@ export type IngestReprocessResult = {
     failed: number;
     outcomes: IngestReprocessOutcome[];
 };
-/** One managed audit event to redact, chosen by the pack's selector fields. */
-export type ManagedAuditRedactionEvent = {
-    selectors: Record<string, string>;
-    fields: string[];
-};
-/** Redacts fields from managed audit events under a redaction rule the tenant's pack declares. */
-export type ManagedAuditRedactionRequest = {
-    sourceSystem: string;
-    redactionId: string;
-    reason: string;
-    events: ManagedAuditRedactionEvent[];
-};
-export declare const MANAGED_AUDIT_REDACTION_STATUSES: {
-    readonly redacted: "redacted";
-    readonly notFound: "not_found";
-};
-export type ManagedAuditRedactionStatus = (typeof MANAGED_AUDIT_REDACTION_STATUSES)[keyof typeof MANAGED_AUDIT_REDACTION_STATUSES];
-export type ManagedAuditRedactionResult = {
-    selectors: Record<string, string>;
-    status: ManagedAuditRedactionStatus;
-};
-export type ManagedAuditRedactionResponse = {
-    success: boolean;
-    redactionId: string;
-    resultShape: string;
-    results: ManagedAuditRedactionResult[];
-};
 /**
  * How the tenant monitoring summary counts. `cached` (the default) serves fresh derived counters
  * when it can; `measured` always counts the ledgers.
@@ -460,7 +433,6 @@ export declare class IngestOperationsClient {
     account(options?: RequestOptions): Promise<IngestAccount>;
     /** Replays up to 100 of the tenant's rejected events through validation. */
     reprocess(options?: RequestOptions): Promise<IngestReprocessResult>;
-    redactManagedAudit(body: ManagedAuditRedactionRequest, options?: RequestOptions): Promise<ManagedAuditRedactionResponse>;
     monitoringSummary(counters?: IngestMonitoringCounters, options?: RequestOptions): Promise<IngestMonitoringSummary>;
     monitoringAlerts(options?: RequestOptions): Promise<IngestMonitoringAlertList>;
     /** The platform-wide view. System administrators only. */

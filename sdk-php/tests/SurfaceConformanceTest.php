@@ -33,7 +33,6 @@ use HaakCo\Custd\Analytics\AnalyticsEventsQueryRequest;
 use HaakCo\Custd\Analytics\RangeQueryRequest;
 use HaakCo\Custd\App;
 use HaakCo\Custd\App\AppProfilePhoto;
-use HaakCo\Custd\Awthy\AwthyAuditRedactionRequest;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\ErrorTracking as ET;
 use HaakCo\Custd\ErrorTracking\DeliveryRequest;
@@ -688,7 +687,6 @@ final class SurfaceConformanceTest extends TestCase
             ['ingest-api POST /api/v1/events', 'POST', [], fn (CustdClient $c) => $c->ingestEvent(self::event())],
             ['ingest-api POST /api/v1/events/batch', 'POST', [], fn (CustdClient $c) => $c->track(self::event())],
             ['ingest-api POST /api/v1/raw', 'POST', [], fn (CustdClient $c) => $c->ingestRawLines(new RawIngestRequest("line\n", self::A))],
-            ['ingest-api POST /api/v1/managed-audit/redactions', 'POST', [], fn (CustdClient $c) => $c->redactAwthyAuditEvents(AwthyAuditRedactionRequest::fromArray('store-1', ['redactionId' => self::A, 'reason' => 'privacy_erasure', 'events' => [['localAuditEventId' => 'evt-1', 'fields' => ['actor']]]]))],
             ['ingest-api ANY /api/v1/errors/api/{project}/envelope/', 'POST', ['project' => '1'], fn (CustdClient $c, \Closure $deliver) => (new ET\Client(new ET\Config(self::BASE_URL, 'site_pk_'.str_repeat('a', 32), 'test'), $deliver))->captureException(new ET\CaptureRequest(new \RuntimeException('boom')))],
             ['schema-registry GET /api/v1/schemas', 'GET', [], fn (CustdClient $c) => $c->schemas()->list()],
             ['schema-registry GET /api/v1/schemas/{eventType}/versions', 'GET', ['eventType' => 'page.view'], fn (CustdClient $c) => $c->schemas()->listVersions('page.view')],

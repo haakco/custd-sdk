@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\Awthy\AwthyAuditEvent;
-use HaakCo\Custd\Awthy\AwthyAuditRedactionRequest;
-use HaakCo\Custd\CustdClient;
-use HaakCo\Custd\RetryableException;
 use PHPUnit\Framework\TestCase;
 
 final class AwthyAuditContractTest extends TestCase
@@ -252,90 +249,6 @@ final class AwthyAuditContractTest extends TestCase
         $this->assertSame("store-123", $event["payload"]["storeId"]);
         $this->assertSame("attacker-tenant", $event["payload"]["sanitizedContext"]["companySlug"]);
         $this->assertSame("attacker-store", $event["payload"]["correlations"][0]["storeId"]);
-    }
-
-    public function testAwthyAuditRedactionRequestBuildsCanonicalShape(): void
-    {
-        $request = AwthyAuditRedactionRequest::fromArray("store-123", [
-            "redactionId" => "01957abc-0000-0000-0000-000000000099",
-            "reason" => "privacy_erasure",
-            "events" => [
-                [
-                    "localAuditEventId" => "evt-local-1",
-                    "localAuditEventUuid" => "01957abc-0000-0000-0000-000000000001",
-                    "fields" => ["actor", "target", "sanitizedContext"],
-                ],
-            ],
-        ])->toArray();
-
-        $this->assertSame("awthy", $request["sourceSystem"]);
-        $this->assertArrayNotHasKey("storeId", $request);
-        $this->assertSame("01957abc-0000-0000-0000-000000000099", $request["redactionId"]);
-        $this->assertSame("privacy_erasure", $request["reason"]);
-        $this->assertSame("evt-local-1", $request["events"][0]["selectors"]["localAuditEventId"]);
-        $this->assertSame(
-            "01957abc-0000-0000-0000-000000000001",
-            $request["events"][0]["selectors"]["localAuditEventUuid"]
-        );
-        $this->assertSame(["actor", "target", "sanitizedContext"], $request["events"][0]["fields"]);
-    }
-
-    public function testClientPostsAwthyRedactionThroughManagedAuditEndpoint(): void
-    {
-        $calls = [];
-        $client = new CustdClient("http://localhost:8080", "token", [
-            "http_client" => function (string $url, array $payload, string $token) use (&$calls): array {
-                $calls[] = compact("url", "payload", "token");
-
-                return [
-                    "status" => 202,
-                    "body" => '{"success":true,"redactionId":"01957abc-0000-0000-0000-000000000099","resultShape":"field_redaction","results":[{"selectors":{"localAuditEventId":"evt-local-1"},"status":"redacted"}]}',
-                ];
-            },
-        ]);
-        $request = AwthyAuditRedactionRequest::fromArray("store-123", [
-            "redactionId" => "01957abc-0000-0000-0000-000000000099",
-            "reason" => "privacy_erasure",
-            "events" => [
-                [
-                    "localAuditEventId" => "evt-local-1",
-                    "fields" => ["actor"],
-                ],
-            ],
-        ]);
-
-        $response = $client->redactAwthyAuditEvents($request);
-
-        $this->assertSame("http://localhost:8080/api/v1/managed-audit/redactions", $calls[0]["url"]);
-        $this->assertSame("token", $calls[0]["token"]);
-        $this->assertSame($request->toArray(), $calls[0]["payload"]);
-        $this->assertTrue($response->success);
-        $this->assertSame("redacted", $response->results[0]->status);
-        $this->assertSame(["localAuditEventId" => "evt-local-1"], $response->results[0]->selectors);
-    }
-
-    public function testClientRetriesAwthyRedactionOnRetryableFailures(): void
-    {
-        $calls = 0;
-        $client = new CustdClient("http://localhost:8080", "token", [
-            "retry" => ["max_attempts" => 2, "base_delay_ms" => 0, "max_delay_ms" => 0, "jitter" => 0],
-            "http_client" => function () use (&$calls): array {
-                $calls++;
-                if ($calls === 1) {
-                    throw new RetryableException("offline");
-                }
-
-                return ["status" => 202, "body" => '{"success":true,"redactionId":"01957abc-0000-0000-0000-000000000099","resultShape":"field_redaction","results":[]}'];
-            },
-        ]);
-
-        $client->redactAwthyAuditEvents(AwthyAuditRedactionRequest::fromArray("store-123", [
-            "redactionId" => "01957abc-0000-0000-0000-000000000099",
-            "reason" => "privacy_erasure",
-            "events" => [["localAuditEventId" => "evt-local-1", "fields" => ["actor"]]],
-        ]));
-
-        $this->assertSame(2, $calls);
     }
 
     /**

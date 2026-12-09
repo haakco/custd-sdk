@@ -535,10 +535,8 @@ pub use ingest::{
     IngestPipelineStage, IngestReportingState, IngestReprocessOutcome, IngestReprocessResult,
     IngestRollupSchedulerState, IngestSegmentState, IngestSilentDropState, IngestStageProgress,
     IngestStatusCounts, IngestTableSize, IngestTopStatement, IngestWaitEvent, IngestWorkerState,
-    ManagedAuditRedactionEvent, ManagedAuditRedactionRequest, ManagedAuditRedactionResponse,
-    ManagedAuditRedactionResult, PageContext, RawIngestRequest, RawIngestResult, RawSourceTarget,
-    SendEventsRequest, SendEventsResponse, SystemMonitoringSummary, SystemMonitoringTenant,
-    SystemMonitoringTotals,
+    PageContext, RawIngestRequest, RawIngestResult, RawSourceTarget, SendEventsRequest,
+    SendEventsResponse, SystemMonitoringSummary, SystemMonitoringTenant, SystemMonitoringTotals,
 };
 pub use machine_access::{
     MACHINE_ACCESS_ALLOWED, MACHINE_ACCESS_AREA_DESTRUCTIVE_JOBS,

@@ -40,31 +40,6 @@ export type IngestReprocessResult = {
   outcomes: IngestReprocessOutcome[];
 };
 
-/** One managed audit event to redact, chosen by the pack's selector fields. */
-export type ManagedAuditRedactionEvent = { selectors: Record<string, string>; fields: string[] };
-
-/** Redacts fields from managed audit events under a redaction rule the tenant's pack declares. */
-export type ManagedAuditRedactionRequest = {
-  sourceSystem: string;
-  redactionId: string;
-  reason: string;
-  events: ManagedAuditRedactionEvent[];
-};
-
-export const MANAGED_AUDIT_REDACTION_STATUSES = { redacted: "redacted", notFound: "not_found" } as const;
-
-export type ManagedAuditRedactionStatus =
-  (typeof MANAGED_AUDIT_REDACTION_STATUSES)[keyof typeof MANAGED_AUDIT_REDACTION_STATUSES];
-
-export type ManagedAuditRedactionResult = { selectors: Record<string, string>; status: ManagedAuditRedactionStatus };
-
-export type ManagedAuditRedactionResponse = {
-  success: boolean;
-  redactionId: string;
-  resultShape: string;
-  results: ManagedAuditRedactionResult[];
-};
-
 /**
  * How the tenant monitoring summary counts. `cached` (the default) serves fresh derived counters
  * when it can; `measured` always counts the ledgers.
@@ -516,16 +491,6 @@ export class IngestOperationsClient {
       Omit<IngestReprocessResult, "outcomes"> & { outcomes: IngestReprocessOutcome[] | null }
     >("POST", "/reprocess", undefined, options);
     return { ...wire, outcomes: wire.outcomes ?? [] };
-  }
-
-  async redactManagedAudit(
-    body: ManagedAuditRedactionRequest,
-    options?: RequestOptions,
-  ): Promise<ManagedAuditRedactionResponse> {
-    const wire = await this.request<
-      Omit<ManagedAuditRedactionResponse, "results"> & { results: ManagedAuditRedactionResult[] | null }
-    >("POST", "/managed-audit/redactions", body, options);
-    return { ...wire, results: wire.results ?? [] };
   }
 
   async monitoringSummary(

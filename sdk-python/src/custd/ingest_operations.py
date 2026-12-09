@@ -1,6 +1,6 @@
 """Ingest-api operations beside event sending.
 
-``client.admin.ingest`` reprocesses and redacts stored events, reads monitoring and data-path
+``client.admin.ingest`` reprocesses rejected events, reads monitoring and data-path
 diagnostics, runs the legacy cleanup and integrity checks, and plans and runs scoped
 generated-data cleanup jobs. ``client.admin.get_account`` reads the caller's account document.
 
@@ -275,30 +275,6 @@ class IngestDiagnosticsSnapshot(TypedDict):
     pipeline: list[IngestPipelineStage]
 
 
-class ManagedAuditRedactionEvent(TypedDict):
-    selectors: dict[str, str]
-    fields: list[str]
-
-
-class ManagedAuditRedactionRequest(TypedDict):
-    sourceSystem: str
-    redactionId: str
-    reason: str
-    events: list[ManagedAuditRedactionEvent]
-
-
-class ManagedAuditRedactionResult(TypedDict):
-    selectors: dict[str, str]
-    status: str
-
-
-class ManagedAuditRedactionResponse(TypedDict):
-    success: bool
-    redactionId: str
-    resultShape: str
-    results: list[ManagedAuditRedactionResult]
-
-
 class IngestMonitoringAlert(TypedDict):
     id: str
     type: str
@@ -562,11 +538,6 @@ class IngestAdminClient:
     def reprocess(self) -> IngestReprocessResult:
         """Reprocess the tenant's rejected events and report each outcome."""
         return decode(IngestReprocessResult, request(self._admin, "POST", "/api/v1/reprocess"))
-
-    def redact_managed_audit(self, body: ManagedAuditRedactionRequest) -> ManagedAuditRedactionResponse:
-        """Redact managed audit events, as the managed audit producer's tenant."""
-        response = request(self._admin, "POST", "/api/v1/managed-audit/redactions", body=dict(body))
-        return decode(ManagedAuditRedactionResponse, response)
 
     def monitoring_summary(self) -> IngestMonitoringSummary:
         """Return the tenant's ingest counters."""

@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.132.0";
+    public const VERSION = "3.133.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -844,22 +844,6 @@ final class CustdClient
     }
 
     /**
-     * Redact fields of managed Awthy audit events under the source system's redaction rule.
-     */
-    public function redactAwthyAuditEvents(Awthy\AwthyAuditRedactionRequest $request): Awthy\AwthyAuditRedactionResponse
-    {
-        $result = $this->sendPayloadWithRetry(
-            "/api/v1/managed-audit/redactions",
-            $request->toArray()
-        );
-
-        return Awthy\AwthyAuditRedactionResponse::fromPayload(Fields::jsonObject(
-            json_decode((string) $result["body"], false, flags: JSON_THROW_ON_ERROR),
-            "managed audit redaction response",
-        ));
-    }
-
-    /**
      * @param array<string, mixed> $event
      */
     private function enqueue(array $event): void
@@ -1140,28 +1124,6 @@ final class CustdClient
     }
 
     /**
-     * @param array<string, mixed> $payload
-     * @return array{status:int, body:string}
-     */
-    private function sendPayloadWithRetry(string $path, array $payload): array
-    {
-        $attempt = 0;
-        $maxAttempts = (int) $this->retryOptions["max_attempts"];
-
-        while (true) {
-            $attempt++;
-            try {
-                return $this->sendPayloadRequest($path, $payload);
-            } catch (RetryableException $err) {
-                if ($attempt >= $maxAttempts) {
-                    throw $err;
-                }
-                $this->maybeBackoff($attempt);
-            }
-        }
-    }
-
-    /**
      * Headers every ingest request carries. The SDK names its own release so
      * Custd can report which versions actually call it. The OAuth token request
      * is deliberately excluded: it goes to the auth server, not the API.
@@ -1356,50 +1318,6 @@ final class CustdClient
         }
 
         return [gzencode($body, 6), ["Content-Encoding: gzip"]];
-    }
-
-    /**
-     * @param array<string, mixed> $payload
-     * @return array{status:int, body:string}
-     */
-    private function sendPayloadRequest(string $path, array $payload): array
-    {
-        $url = $this->baseUrl . $path;
-
-        if (is_callable($this->httpClient)) {
-            $client = $this->httpClient;
-            $result = $this->normalizeHttpClientResult($client($url, $payload, $this->authToken(), [], "POST"));
-            $this->translateStatus($result["status"], $result["body"]);
-            return $result;
-        }
-
-        $body = json_encode($payload, JSON_THROW_ON_ERROR);
-        /** @var array<string, string> $responseHeaders */
-        $responseHeaders = [];
-        $ch = curl_init($url);
-        curl_setopt_array($ch, [
-            CURLOPT_CUSTOMREQUEST => "POST",
-            CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_HTTPHEADER => $this->requestHeaders(),
-            CURLOPT_POSTFIELDS => $body,
-            CURLOPT_TIMEOUT => 15,
-            CURLOPT_HEADERFUNCTION => MetadataRecorder::curlHeaderCollector($responseHeaders),
-        ]);
-
-        $response = curl_exec($ch);
-
-        MetadataRecorder::capture($responseHeaders);
-        if ($response === false) {
-            $err = curl_error($ch);
-            throw new RetryableException("custd: request failed: {$err}");
-        }
-
-        $result = [
-            "status" => (int) curl_getinfo($ch, CURLINFO_HTTP_CODE),
-            "body" => is_string($response) ? $response : "",
-        ];
-        $this->translateStatus($result["status"], $result["body"]);
-        return $result;
     }
 
     /**

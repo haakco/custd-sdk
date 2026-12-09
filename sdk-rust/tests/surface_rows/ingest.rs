@@ -3,8 +3,7 @@
 
 use custd_sdk::{
     CleanupJobCreateRequest, CleanupPlanCreateRequest, ErrorCaptureEvent, ErrorCaptureMode,
-    EventEnvelope, IngestDiagnosticsSection, ManagedAuditRedactionRequest, RawIngestRequest,
-    SendEventsRequest, SiteCollector,
+    EventEnvelope, IngestDiagnosticsSection, RawIngestRequest, SendEventsRequest, SiteCollector,
 };
 
 use crate::{Clients, Row, bodiless, sends};
@@ -54,14 +53,6 @@ pub fn rows() -> Vec<Row> {
             "ingest-api POST /api/v1/reprocess",
             "/api/v1/reprocess",
             |c| drop(c.custd.reprocess_rejected_events()),
-        ),
-        bodiless(
-            "ingest-api POST /api/v1/managed-audit/redactions",
-            "/api/v1/managed-audit/redactions",
-            |c| {
-                let request = ManagedAuditRedactionRequest::default();
-                drop(c.custd.redact_managed_audit_events(&request))
-            },
         ),
         bodiless(
             "ingest-api GET /api/v1/monitoring/summary",

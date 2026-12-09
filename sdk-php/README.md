@@ -121,12 +121,11 @@ $event = CustdClient::createDogfoodEvent([
 `strictPayloadKeys` throws if the dogfood sanitizer would drop payload keys such
 as `token`, `password`, `signedUrl`, `environment`, or `sourceSystem`.
 
-Awthy managed-audit producers should use the dedicated DTOs so event shape,
-server context, and redaction payloads stay consistent across consumers:
+Awthy managed-audit producers should use the dedicated DTOs so event shape
+and server context stay consistent across consumers:
 
 ```php
 use HaakCo\Custd\Awthy\AwthyAuditEvent;
-use HaakCo\Custd\Awthy\AwthyAuditRedactionRequest;
 
 $client->track(AwthyAuditEvent::fromArray("acme", "store-123", [
     "storeHostnameHash" => "sha256:1111111111111111111111111111111111111111111111111111111111111111",
@@ -170,21 +169,6 @@ $client->track(AwthyAuditEvent::managedReportingPayload("acme", "store-123", [
     "flow" => ["family" => "secure_checkout", "step" => "payment_method_selected", "correlationHash" => "sha256:4444444444444444444444444444444444444444444444444444444444444444", "sequence" => 3],
     "woocommerce" => ["checkoutFlow" => "classic", "paymentGatewayHash" => "sha256:5555555555555555555555555555555555555555555555555555555555555555"],
 ])->toArray());
-```
-
-Use the redaction DTO for privacy-erasure propagation:
-
-```php
-$client->redactAwthyAuditEvents(AwthyAuditRedactionRequest::fromArray("store-123", [
-    "redactionId" => "01957abc-0000-0000-0000-000000000099",
-    "reason" => "privacy_erasure",
-    "events" => [
-        [
-            "localAuditEventId" => "evt-local-1",
-            "fields" => ["actor", "target", "sanitizedContext"],
-        ],
-    ],
-]));
 ```
 
 The SDK requires `companySlug` and rejects plaintext non-local Custd/token URLs.

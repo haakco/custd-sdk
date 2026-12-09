@@ -54,10 +54,6 @@ export const ingestRows: RowArea = {
       call: (c) => c.custd.ingestOperations.diagnostics("segments"),
     },
     {
-      id: "ingest-api POST /api/v1/managed-audit/redactions",
-      call: (c) => c.custd.ingestOperations.redactManagedAudit(dto()),
-    },
-    {
       id: "ingest-api GET /api/v1/monitoring/alerts",
       response: reply(null),
       call: (c) => c.custd.ingestOperations.monitoringAlerts(),

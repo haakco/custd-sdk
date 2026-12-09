@@ -4,7 +4,6 @@
  */
 /** The header the cleanup-job reads and cancel take their tenant from. */
 export const CLEANUP_EFFECTIVE_COMPANY_HEADER = "X-Custd-Effective-Company";
-export const MANAGED_AUDIT_REDACTION_STATUSES = { redacted: "redacted", notFound: "not_found" };
 /** The diagnostics sections ingest serves. Each returns the same full snapshot. */
 export const INGEST_DIAGNOSTICS_SECTIONS = {
     ingest: "ingest",
@@ -45,10 +44,6 @@ export class IngestOperationsClient {
     async reprocess(options) {
         const wire = await this.request("POST", "/reprocess", undefined, options);
         return { ...wire, outcomes: wire.outcomes ?? [] };
-    }
-    async redactManagedAudit(body, options) {
-        const wire = await this.request("POST", "/managed-audit/redactions", body, options);
-        return { ...wire, results: wire.results ?? [] };
     }
     async monitoringSummary(counters = "cached", options) {
         const query = counters === "measured" ? "?counters=measured" : "";

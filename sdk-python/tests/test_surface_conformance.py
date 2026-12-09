@@ -2726,9 +2726,6 @@ ROUTES: dict[str, RouteCase] = {
     "ingest-api POST /api/v1/admin/integrity": RouteCase(
         "/api/v1/admin/integrity", lambda c: c.admin.ingest.check_integrity()
     ),
-    "ingest-api POST /api/v1/managed-audit/redactions": RouteCase(
-        "/api/v1/managed-audit/redactions", lambda c: c.admin.ingest.redact_managed_audit({})
-    ),
     "ingest-api GET /api/v1/monitoring/alerts": RouteCase(
         "/api/v1/monitoring/alerts", lambda c: c.admin.ingest.monitoring_alerts()
     ),

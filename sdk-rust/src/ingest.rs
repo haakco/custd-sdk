@@ -1,5 +1,5 @@
 //! The ingest API: sending events and raw lines, the caller's account, ingest operations
-//! (reprocess, managed-audit redaction, monitoring, diagnostics, retention cleanup and integrity),
+//! (reprocess, monitoring, diagnostics, retention cleanup and integrity),
 //! and generated-data cleanup plans and jobs.
 //!
 //! Shapes follow the ingest-api handlers. The credential names the tenant, except on the
@@ -176,46 +176,6 @@ pub struct IngestReprocessResult {
     pub failed: i64,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub outcomes: Vec<IngestReprocessOutcome>,
-}
-
-/// ManagedAuditRedactionEvent selects one managed audit event and the fields to redact.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-pub struct ManagedAuditRedactionEvent {
-    #[serde(default)]
-    pub selectors: BTreeMap<String, String>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub fields: Vec<String>,
-}
-
-/// ManagedAuditRedactionRequest redacts fields of managed audit events under a
-/// source system's redaction rule.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ManagedAuditRedactionRequest {
-    pub source_system: String,
-    pub redaction_id: String,
-    pub reason: String,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub events: Vec<ManagedAuditRedactionEvent>,
-}
-
-/// The outcome for one selected event.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct ManagedAuditRedactionResult {
-    #[serde(default)]
-    pub selectors: BTreeMap<String, String>,
-    pub status: String,
-}
-
-/// ManagedAuditRedactionResponse reports a redaction request's outcome.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ManagedAuditRedactionResponse {
-    pub success: bool,
-    pub redaction_id: String,
-    pub result_shape: String,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub results: Vec<ManagedAuditRedactionResult>,
 }
 
 /// The tenant's ingest and storage counters.
@@ -911,18 +871,6 @@ impl CustdClient {
     /// Replay the tenant's rejected events.
     pub fn reprocess_rejected_events(&self) -> Result<IngestReprocessResult> {
         self.call(Method::Post, "/api/v1/reprocess", NO_BODY)
-    }
-
-    /// Redact fields of managed audit events under a source system's redaction rule.
-    pub fn redact_managed_audit_events(
-        &self,
-        request: &ManagedAuditRedactionRequest,
-    ) -> Result<ManagedAuditRedactionResponse> {
-        self.call(
-            Method::Post,
-            "/api/v1/managed-audit/redactions",
-            Some(request),
-        )
     }
 
     /// Read the tenant's ingest and storage counters.
