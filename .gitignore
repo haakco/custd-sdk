@@ -38,3 +38,6 @@ tmp/
 # Compiler probe left by a build running in this directory (PHP/configure
 # writes a.out when it tests the toolchain).
 a.out
+
+# Python build output
+sdk-python/build/
