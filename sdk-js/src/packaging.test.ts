@@ -32,6 +32,13 @@ describe("published package integrity", () => {
     expect(pkg.files).toEqual(["dist"]);
   });
 
+  it("offers error capture on its own, so a mobile bundle does not carry the whole SDK", async () => {
+    const manifest = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+    expect(manifest.exports["./error-capture"].import).toBe("./dist/error-capture.js");
+    const source = readFileSync(new URL("../dist/error-capture.js", import.meta.url), "utf8");
+    expect([...source.matchAll(/from "(.+?)"/gu)].map((match) => match[1])).toEqual(["./version.js"]);
+  });
+
   it("ships committed dist entrypoints for GitHub installs", () => {
     expect(existsSync(new URL("../dist/index.js", import.meta.url))).toBe(true);
     expect(existsSync(new URL("../dist/browser.js", import.meta.url))).toBe(true);

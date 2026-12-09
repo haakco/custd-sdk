@@ -1,6 +1,6 @@
 {
   "name": "@haakco/custd-sdk",
-  "version": "3.131.0",
+  "version": "3.132.0",
   "type": "module",
   "engines": {
     "node": ">=24 <27"
@@ -23,6 +23,11 @@
       "types": "./dist/browser-script.d.ts",
       "import": "./dist/browser-script.js",
       "default": "./dist/browser-script.js"
+    },
+    "./error-capture": {
+      "types": "./dist/error-capture.d.ts",
+      "import": "./dist/error-capture.js",
+      "default": "./dist/error-capture.js"
     },
     "./testing": {
       "types": "./dist/testing.d.ts",
