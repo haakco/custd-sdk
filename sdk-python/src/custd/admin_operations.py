@@ -29,7 +29,6 @@ from .admin_reporting_packs import (
     PackTemplate,
     PresentationPresetSelection,
     ProofProfile,
-    RedactionRule,
     ReportSectionDefinition,
     RetentionRule,
     RollupRule,
@@ -870,7 +869,6 @@ class Pack(TypedDict):
     owner: str
     proof: ProofProfile
     reconciliations: NotRequired[list[SourceReconciliation]]
-    redactionRules: NotRequired[list[RedactionRule]]
     retentionRules: NotRequired[list[RetentionRule]]
     rollupRules: NotRequired[list[RollupRule]]
     templates: list[PackTemplate]

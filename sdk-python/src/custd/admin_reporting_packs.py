@@ -338,15 +338,6 @@ class TrustDiagnostics(TypedDict):
     redactionGuard: list[str]
 
 
-class RedactionRule(TypedDict):
-    sourceSystem: str
-    sourceEventType: str
-    selectorFields: list[str]
-    allowedFields: list[str]
-    reasonClasses: list[str]
-    resultShape: str
-
-
 class ProofProfile(TypedDict):
     key: str
     templates: list[str]
@@ -523,7 +514,6 @@ class PackDefinition(TypedDict, total=False):
     dashboards: list[PackDashboardDefinition]
     exportFormats: list[ReportingExportFormat]
     trust: TrustDiagnostics
-    redactionRules: list[RedactionRule]
     proof: ProofProfile
     identity: IdentitySelectors
     transitionRules: list[TransitionRule]

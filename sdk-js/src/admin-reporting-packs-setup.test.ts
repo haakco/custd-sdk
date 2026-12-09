@@ -75,16 +75,6 @@ const definition = {
   ],
   exportFormats: ["manifest"],
   trust: { safeFields: ["coverage.status"], redactionGuard: ["email"] },
-  redactionRules: [
-    {
-      sourceSystem: "s",
-      sourceEventType: "e",
-      selectorFields: [],
-      allowedFields: [],
-      reasonClasses: [],
-      resultShape: "summary",
-    },
-  ],
   proof: {
     key: "log_observability_proof",
     templates: [],

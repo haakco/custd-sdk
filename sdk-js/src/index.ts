@@ -2473,15 +2473,6 @@ export type PackDashboardDefinition = {
   executive?: ExecutiveReportDefinition;
 };
 
-export type RedactionRule = {
-  sourceSystem: string;
-  sourceEventType: string;
-  selectorFields: string[];
-  allowedFields: string[];
-  reasonClasses: string[];
-  resultShape: string;
-};
-
 export type TransitionRule = {
   key: string;
   identity: "subject" | "session" | "correlation";
@@ -2616,7 +2607,6 @@ export type PackDefinition = {
   dashboards?: PackDashboardDefinition[];
   exportFormats?: string[];
   trust: TrustDiagnostics;
-  redactionRules?: RedactionRule[];
   proof: ProofProfile;
   identity?: IdentitySelectors;
   transitionRules?: TransitionRule[];

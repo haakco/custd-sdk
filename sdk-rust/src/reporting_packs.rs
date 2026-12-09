@@ -100,12 +100,6 @@ pub struct ReportingPack {
         deserialize_with = "null_as_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
-    pub redaction_rules: Vec<ReportingPackRedactionRule>,
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
     pub retention_rules: Vec<ReportingPackRetentionRule>,
     #[serde(
         default,
@@ -317,20 +311,6 @@ pub struct ReportingPackSourceReconciliation {
     pub sources: Vec<ReportingPackSourceSeries>,
     pub tenant_key: String,
     pub version: i64,
-}
-
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ReportingPackRedactionRule {
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub allowed_fields: Vec<String>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub reason_classes: Vec<String>,
-    pub result_shape: String,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub selector_fields: Vec<String>,
-    pub source_event_type: String,
-    pub source_system: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

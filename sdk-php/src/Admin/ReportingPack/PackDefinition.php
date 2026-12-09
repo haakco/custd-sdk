@@ -24,7 +24,6 @@ final readonly class PackDefinition
      * @param list<RollupRule>|null $rollupRules
      * @param list<PackDashboardDefinition>|null $dashboards
      * @param list<ReportingExportFormat::*>|null $exportFormats
-     * @param list<RedactionRule>|null $redactionRules
      * @param list<TransitionRule>|null $transitionRules
      * @param list<ActivationRule>|null $activationRules
      * @param list<RetentionRule>|null $retentionRules
@@ -47,7 +46,6 @@ final readonly class PackDefinition
         public ?array $rollupRules = null,
         public ?array $dashboards = null,
         public ?array $exportFormats = null,
-        public ?array $redactionRules = null,
         public ?IdentitySelectors $identity = null,
         public ?array $transitionRules = null,
         public ?array $activationRules = null,
@@ -73,7 +71,6 @@ final readonly class PackDefinition
         $flowRules = Fields::optionalObjects($payload, 'flowRules');
         $rollupRules = Fields::optionalObjects($payload, 'rollupRules');
         $dashboards = Fields::optionalObjects($payload, 'dashboards');
-        $redactionRules = Fields::optionalObjects($payload, 'redactionRules');
         $transitionRules = Fields::optionalObjects($payload, 'transitionRules');
         $activationRules = Fields::optionalObjects($payload, 'activationRules');
         $retentionRules = Fields::optionalObjects($payload, 'retentionRules');
@@ -100,7 +97,6 @@ final readonly class PackDefinition
             $map($rollupRules, static fn (\stdClass $item): RollupRule => RollupRule::fromPayload($item)),
             $map($dashboards, static fn (\stdClass $item): PackDashboardDefinition => PackDashboardDefinition::fromPayload($item)),
             Fields::optionalStrings($payload, 'exportFormats'),
-            $map($redactionRules, static fn (\stdClass $item): RedactionRule => RedactionRule::fromPayload($item)),
             $identity === null ? null : IdentitySelectors::fromPayload($identity),
             $map($transitionRules, static fn (\stdClass $item): TransitionRule => TransitionRule::fromPayload($item)),
             $map($activationRules, static fn (\stdClass $item): ActivationRule => ActivationRule::fromPayload($item)),
@@ -130,7 +126,7 @@ final readonly class PackDefinition
             'trust' => $this->trust->serialise(),
             'proof' => $this->proof->serialise(),
         ];
-        foreach (['flowRules' => $this->flowRules, 'rollupRules' => $this->rollupRules, 'dashboards' => $this->dashboards, 'redactionRules' => $this->redactionRules, 'transitionRules' => $this->transitionRules, 'activationRules' => $this->activationRules, 'retentionRules' => $this->retentionRules, 'activityRules' => $this->activityRules, 'reconciliations' => $this->reconciliations] as $key => $items) {
+        foreach (['flowRules' => $this->flowRules, 'rollupRules' => $this->rollupRules, 'dashboards' => $this->dashboards, 'transitionRules' => $this->transitionRules, 'activationRules' => $this->activationRules, 'retentionRules' => $this->retentionRules, 'activityRules' => $this->activityRules, 'reconciliations' => $this->reconciliations] as $key => $items) {
             if ($items !== null) {
                 $payload[$key] = $serialise($items);
             }

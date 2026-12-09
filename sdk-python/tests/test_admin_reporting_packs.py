@@ -51,7 +51,6 @@ DEFINITION = {
     ],
     "exportFormats": ["manifest"],
     "trust": {"safeFields": ["coverage.status"], "redactionGuard": ["email"]},
-    "redactionRules": [{"sourceSystem": "s", "sourceEventType": "e", "resultShape": "summary"}],
     "proof": {"key": "proof", "templates": [], "outputLayout": "summary"},
     "identity": {"subject": {"selector": "s", "type": "subject"}},
     "transitionRules": [{"key": "t", "identity": "subject", "stepSelector": "s"}],
