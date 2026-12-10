@@ -1,12 +1,12 @@
 //! Rows for the hand-written Admin API methods: impersonation, retention runs, scheduled tasks,
-//! notification replay, forced erasure, managed-audit provisioning, historical cleanup, the audit
+//! notification replay, forced erasure, managed-audit provisioning, the audit
 //! export and the offboarding download.
 
 use custd_sdk::{
     AuditEventExport, AuditEventsFormat, AuditListResponse, ImpersonationSessionCreateRequest,
     NotificationDeliveryReplayRequest, OffboardingDownload, PrivacyErasureForceResponse,
     ProducerProvisionRequest, RetentionRunListResponse, RetentionRunPreview,
-    ScheduledTaskRunResponse, TenantOffboardingReceipt,
+    ScheduledTaskRunResponse,
 };
 
 use super::{audit_query, round_trip};
@@ -100,12 +100,6 @@ pub fn rows() -> Vec<Row> {
                 let request = ProducerProvisionRequest::default();
                 drop(c.custd.provision_managed_audit_producer(&request))
             },
-        ),
-        row(
-            "admin-api POST /api/v1/admin/tenants/{slug}/historical-cleanup",
-            "/api/v1/admin/tenants/acme/historical-cleanup?companyId=7",
-            |c| drop(c.custd.historical_cleanup_tenant("acme", 7, "key-0001")),
-            round_trip::<TenantOffboardingReceipt>,
         ),
         row(
             "admin-api GET /api/v1/admin/audit/events/export",

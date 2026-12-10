@@ -2267,9 +2267,6 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/admin/tenants/{slug}/finalize": RouteCase(
         "/api/v1/admin/tenants/acme/finalize", lambda c: c.admin.tenants.finalize("acme", 7)
     ),
-    "admin-api POST /api/v1/admin/tenants/{slug}/historical-cleanup": RouteCase(
-        "/api/v1/admin/tenants/acme/historical-cleanup", lambda c: c.admin.tenants.historical_cleanup("acme", 7, OPT)
-    ),
     "admin-api GET /api/v1/admin/tenants/{slug}/data-space-entitlement": RouteCase(
         "/api/v1/admin/tenants/acme/data-space-entitlement",
         lambda c: c.admin.tenants.get_data_space_entitlement("acme"),

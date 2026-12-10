@@ -1260,7 +1260,6 @@ export const API_RESPONSE_LISTS = {
     "POST /api/v1/admin/schema/validate": ["issues"],
     "POST /api/v1/admin/sites": ["allowedEnvironments", "allowedOrigins"],
     "POST /api/v1/admin/tenants": ["owners"],
-    "POST /api/v1/admin/tenants/{slug}/historical-cleanup": ["per_store"],
     "POST /api/v1/admin/time-plans": [
         "definition.annotationSchema.allowedTypes",
         "definition.annotationSchema.fields",

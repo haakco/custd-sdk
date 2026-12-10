@@ -1976,11 +1976,6 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.tenants.finalize("slug-1", 7),
   },
   {
-    id: "admin-api POST /api/v1/admin/tenants/{slug}/historical-cleanup",
-    params: { slug: "slug-1" },
-    call: (c) => c.custd.admin.tenants.historicalCleanup("slug-1", 7, idempotent),
-  },
-  {
     id: "admin-api GET /api/v1/admin/tenants/{slug}/data-space-entitlement",
     params: { slug: "slug-1" },
     call: (c) => c.custd.admin.tenants.getDataSpaceEntitlement("slug-1"),
@@ -2575,7 +2570,6 @@ const receiptOperations = [
   "admin-api GET /api/v1/admin/offboarding/requests/{requestUuid}/receipt",
   "admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/execute",
   "admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/retry",
-  "admin-api POST /api/v1/admin/tenants/{slug}/historical-cleanup",
 ];
 const previewOperation = "admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/preview";
 

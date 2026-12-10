@@ -1,8 +1,8 @@
 //! Hand-written Admin API routes: impersonation sessions, retention runs, one scheduled task and its
-//! pause, resume and retry, notification replay, a forced privacy erasure, managed-audit producer
-//! provisioning and a deleted tenant's historical cleanup.
+//! pause, resume and retry, notification replay, a forced privacy erasure and managed-audit producer
+//! provisioning.
 //!
-//! Retention runs and historical cleanup follow the admin-api OpenAPI document; the other shapes
+//! Retention runs follow the admin-api OpenAPI document; the other shapes
 //! follow the admin-api handler and service types, because their operations name no response schema.
 
 use std::collections::BTreeMap;
@@ -11,12 +11,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
-use crate::client::{CustdClient, IDEMPOTENCY_KEY};
+use crate::client::CustdClient;
 use crate::measurement::null_as_empty;
 use crate::privacy::PrivacyErasureResponse;
 use crate::producers::{ProducerProvisionRequest, ProducerProvisionResponse};
 use crate::system_operations::{ScheduledTaskRunResponse, ScheduledTaskRunResponseSummary};
-use crate::tenants::TenantOffboardingReceipt;
 use crate::transport::{Method, percent_encode};
 
 const IMPERSONATION_SESSIONS: &str = "/api/v1/admin/impersonation-sessions";
@@ -327,30 +326,6 @@ impl CustdClient {
             Method::Post,
             "/api/v1/managed-audit/provision",
             Some(request),
-        )
-    }
-
-    /// Run a deleted tenant's deletion cleanup again and return its receipt. `company_id` must name
-    /// the same tenant as `slug`; a retry with the same idempotency key finishes the same cleanup.
-    pub fn historical_cleanup_tenant(
-        &self,
-        slug: &str,
-        company_id: i64,
-        idempotency_key: &str,
-    ) -> Result<TenantOffboardingReceipt> {
-        let path = api_path(
-            format!(
-                "/api/v1/admin/tenants/{}/historical-cleanup",
-                percent_encode(slug)
-            ),
-            &[("companyId", Some(company_id.to_string()))],
-            None,
-        );
-        self.call_with_headers(
-            Method::Post,
-            &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
-            NO_BODY,
         )
     }
 }

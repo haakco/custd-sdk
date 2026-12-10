@@ -923,9 +923,8 @@ A 200 answer is not a durable append: read `accepted` per result. `appendObserva
 
 `client.admin.tenants` (system administrators) also reads and sets a tenant's data-space limits
 (`getDataSpaceEntitlement`, `updateDataSpaceEntitlement`) and storage allowance
-(`updateStorageLimit`). Removing a deleted tenant is two steps that each take its positive
-`companyId`: `historicalCleanup(slug, companyId, { idempotencyKey })` returns a content-free
-`TenantHistoricalCleanupReceipt`, then `finalize(slug, companyId)`.
+(`updateStorageLimit`). Deleting a tenant purges its data in the background; once that is finished,
+`finalize(slug, companyId)` permanently removes it, taking its positive `companyId`.
 `client.provisioning.dataSpaces.usage(parentCompanySlug?)` reports retained storage per data space,
 and `client.provisioning.producers.get(clientId)` reads one producer.
 

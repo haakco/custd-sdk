@@ -298,8 +298,7 @@ namespaces. Forward-only: no deprecated aliases.
 ```python
 admin = client.admin
 
-# Deleted tenants: historical_cleanup (needs idempotency_key) then finalize, both by company id.
-admin.tenants.historical_cleanup("acme", company_id, {"idempotency_key": "cleanup-acme"})
+# Deleted tenants purge their data in the background; finalize by company id once that is finished.
 admin.tenants.finalize("acme", company_id)
 
 # Tenant storage: list/create/get/revoke. Custd assigns every field, so create takes none.

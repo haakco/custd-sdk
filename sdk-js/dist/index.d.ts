@@ -2,7 +2,7 @@ import { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import { ClientSetupClient } from "./admin-client-setup.js";
 import { DataLabelAdminClient } from "./admin-data-labels.js";
 import { DataScopeAdminClient } from "./admin-data-scopes.js";
-import { OffboardingClient, type OffboardingDownloadStream, type OffboardingReceiptPerStore } from "./admin-offboarding.js";
+import { OffboardingClient, type OffboardingDownloadStream } from "./admin-offboarding.js";
 import { PredictionAdminClient } from "./admin-predictions.js";
 import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
 import { RetentionClient } from "./admin-retention.js";
@@ -591,21 +591,6 @@ export type StorageLimit = {
     hardLimitEnabled: boolean;
 };
 export type StorageLimitUpdateRequest = StorageLimit;
-/** The content-free receipt for a deleted tenant's historical cleanup. */
-export type TenantHistoricalCleanupReceipt = {
-    companyId: number;
-    requestedByKind: string;
-    requestedAt: string;
-    completedAt: string;
-    finalState: string;
-    perStore: OffboardingReceiptPerStore[];
-    waiver?: TenantHistoricalCleanupWaiver;
-    sha256: string;
-};
-export type TenantHistoricalCleanupWaiver = {
-    role: string;
-    timestamp: string;
-};
 export type AdminOAuthClientCreate = {
     clientId: string;
     companySlug: string;
@@ -2210,11 +2195,6 @@ declare class AdminTenantNamespace {
      * The server refuses an unready tenant with a conflict.
      */
     finalize(slug: string, companyId: number): Promise<void>;
-    /**
-     * Runs the credential-revoking, queue, database and object-storage cleanup for a
-     * deleted tenant. The idempotencyKey is required: repeat it to retry the same cleanup.
-     */
-    historicalCleanup(slug: string, companyId: number, options?: RequestOptions): Promise<TenantHistoricalCleanupReceipt>;
     getDataSpaceEntitlement(slug: string): Promise<DataSpaceEntitlementState>;
     updateDataSpaceEntitlement(slug: string, body: DataSpaceEntitlementUpdateRequest): Promise<DataSpaceEntitlementState>;
     updateStorageLimit(slug: string, body: StorageLimitUpdateRequest): Promise<StorageLimit>;

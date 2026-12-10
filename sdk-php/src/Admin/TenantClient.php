@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
-use HaakCo\Custd\Admin\Offboarding\TenantOffboardingReceipt;
 use HaakCo\Custd\Admin\Tenant\DataSpaceEntitlementState;
 use HaakCo\Custd\Admin\Tenant\DataSpaceEntitlementUpdateRequest;
 use HaakCo\Custd\Admin\Tenant\StorageLimit;
@@ -64,14 +63,6 @@ final class TenantClient
     public function finalize(string $slug, int $companyId): void
     {
         $this->http->none('POST', '/api/v1/admin/tenants/' . rawurlencode($slug) . '/finalize', ['companyId' => $companyId], null);
-    }
-
-    /**
-     * Run a deleted tenant's historical cleanup; repeat the same Idempotency-Key to retry one cleanup.
-     */
-    public function historicalCleanup(string $slug, int $companyId, string $idempotencyKey): TenantOffboardingReceipt
-    {
-        return TenantOffboardingReceipt::fromPayload($this->http->object('POST', '/api/v1/admin/tenants/' . rawurlencode($slug) . '/historical-cleanup', ['companyId' => $companyId], null, $idempotencyKey));
     }
 
     /**

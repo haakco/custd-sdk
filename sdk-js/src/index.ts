@@ -2,11 +2,7 @@ import { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import { ClientSetupClient } from "./admin-client-setup.js";
 import { DataLabelAdminClient } from "./admin-data-labels.js";
 import { DataScopeAdminClient, validDataScopeCode } from "./admin-data-scopes.js";
-import {
-  OffboardingClient,
-  type OffboardingDownloadStream,
-  type OffboardingReceiptPerStore,
-} from "./admin-offboarding.js";
+import { OffboardingClient, type OffboardingDownloadStream } from "./admin-offboarding.js";
 import { PredictionAdminClient } from "./admin-predictions.js";
 import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
 import { RetentionClient } from "./admin-retention.js";
@@ -1709,20 +1705,6 @@ export type StorageLimit = {
 };
 
 export type StorageLimitUpdateRequest = StorageLimit;
-
-/** The content-free receipt for a deleted tenant's historical cleanup. */
-export type TenantHistoricalCleanupReceipt = {
-  companyId: number;
-  requestedByKind: string;
-  requestedAt: string;
-  completedAt: string;
-  finalState: string;
-  perStore: OffboardingReceiptPerStore[];
-  waiver?: TenantHistoricalCleanupWaiver;
-  sha256: string;
-};
-
-export type TenantHistoricalCleanupWaiver = { role: string; timestamp: string };
 
 export type AdminOAuthClientCreate = {
   clientId: string;
@@ -4759,40 +4741,6 @@ function publicProducer(producer: ProducerProvisionPublicClient): ProducerProvis
   return { ...producer, scopes: producer.scopes ?? [], allowedEnvironments: producer.allowedEnvironments ?? [] };
 }
 
-type WireHistoricalCleanupReceipt = {
-  company_id: number;
-  requested_by_kind: string;
-  requested_at: string;
-  completed_at: string;
-  final_state: string;
-  per_store: Array<{
-    store: string;
-    retention_class: string;
-    deleted_count: number;
-    retained_exceptions_count: number;
-  }> | null;
-  waiver?: TenantHistoricalCleanupWaiver;
-  sha256: string;
-};
-
-function historicalCleanupReceipt(wire: WireHistoricalCleanupReceipt): TenantHistoricalCleanupReceipt {
-  return {
-    companyId: wire.company_id,
-    requestedByKind: wire.requested_by_kind,
-    requestedAt: wire.requested_at,
-    completedAt: wire.completed_at,
-    finalState: wire.final_state,
-    perStore: (wire.per_store ?? []).map((store) => ({
-      store: store.store,
-      retentionClass: store.retention_class,
-      deletedCount: store.deleted_count,
-      retainedExceptionsCount: store.retained_exceptions_count,
-    })),
-    ...(wire.waiver ? { waiver: wire.waiver } : {}),
-    sha256: wire.sha256,
-  };
-}
-
 function tenantCompanyPath(slug: string, action: string, companyId: number): string {
   if (!Number.isInteger(companyId) || companyId <= 0) {
     throw new Error("custd: company id must be a positive integer");
@@ -4825,23 +4773,6 @@ class AdminTenantNamespace {
    */
   finalize(slug: string, companyId: number): Promise<void> {
     return this.request("POST", tenantCompanyPath(slug, "finalize", companyId));
-  }
-
-  /**
-   * Runs the credential-revoking, queue, database and object-storage cleanup for a
-   * deleted tenant. The idempotencyKey is required: repeat it to retry the same cleanup.
-   */
-  async historicalCleanup(
-    slug: string,
-    companyId: number,
-    options: RequestOptions = {},
-  ): Promise<TenantHistoricalCleanupReceipt> {
-    const path = tenantCompanyPath(slug, "historical-cleanup", companyId);
-    if (!options.idempotencyKey?.trim()) {
-      throw new Error("custd: historical cleanup idempotency key is required");
-    }
-    const wire = await this.request<WireHistoricalCleanupReceipt>("POST", path, undefined, options);
-    return historicalCleanupReceipt(wire);
   }
 
   getDataSpaceEntitlement(slug: string): Promise<DataSpaceEntitlementState> {

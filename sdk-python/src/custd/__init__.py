@@ -1211,9 +1211,6 @@ __all__ = [
     "DataSpaceEntitlementUpdateRequest",
     "StorageLimit",
     "StorageLimitUpdateRequest",
-    "TenantHistoricalCleanupReceipt",
-    "TenantHistoricalCleanupStore",
-    "TenantHistoricalCleanupWaiver",
     "DurationEvaluationOutcomeCounts",
     "DurationEvaluationRequest",
     "DurationEvaluationResponse",
@@ -3378,9 +3375,6 @@ from .client import (
     DataSpaceEntitlementUpdateRequest,
     StorageLimit,
     StorageLimitUpdateRequest,
-    TenantHistoricalCleanupReceipt,
-    TenantHistoricalCleanupStore,
-    TenantHistoricalCleanupWaiver,
 )
 from .ingest_operations import (
     AUTH_DOMAIN_MONITORING_KEY_HEADER,

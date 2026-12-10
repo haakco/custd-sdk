@@ -2,7 +2,7 @@ import { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import { ClientSetupClient } from "./admin-client-setup.js";
 import { DataLabelAdminClient } from "./admin-data-labels.js";
 import { DataScopeAdminClient, validDataScopeCode } from "./admin-data-scopes.js";
-import { OffboardingClient, } from "./admin-offboarding.js";
+import { OffboardingClient } from "./admin-offboarding.js";
 import { PredictionAdminClient } from "./admin-predictions.js";
 import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
 import { RetentionClient } from "./admin-retention.js";
@@ -1335,23 +1335,6 @@ function signingKeys(keys) {
 function publicProducer(producer) {
     return { ...producer, scopes: producer.scopes ?? [], allowedEnvironments: producer.allowedEnvironments ?? [] };
 }
-function historicalCleanupReceipt(wire) {
-    return {
-        companyId: wire.company_id,
-        requestedByKind: wire.requested_by_kind,
-        requestedAt: wire.requested_at,
-        completedAt: wire.completed_at,
-        finalState: wire.final_state,
-        perStore: (wire.per_store ?? []).map((store) => ({
-            store: store.store,
-            retentionClass: store.retention_class,
-            deletedCount: store.deleted_count,
-            retainedExceptionsCount: store.retained_exceptions_count,
-        })),
-        ...(wire.waiver ? { waiver: wire.waiver } : {}),
-        sha256: wire.sha256,
-    };
-}
 function tenantCompanyPath(slug, action, companyId) {
     if (!Number.isInteger(companyId) || companyId <= 0) {
         throw new Error("custd: company id must be a positive integer");
@@ -1380,18 +1363,6 @@ class AdminTenantNamespace {
      */
     finalize(slug, companyId) {
         return this.request("POST", tenantCompanyPath(slug, "finalize", companyId));
-    }
-    /**
-     * Runs the credential-revoking, queue, database and object-storage cleanup for a
-     * deleted tenant. The idempotencyKey is required: repeat it to retry the same cleanup.
-     */
-    async historicalCleanup(slug, companyId, options = {}) {
-        const path = tenantCompanyPath(slug, "historical-cleanup", companyId);
-        if (!options.idempotencyKey?.trim()) {
-            throw new Error("custd: historical cleanup idempotency key is required");
-        }
-        const wire = await this.request("POST", path, undefined, options);
-        return historicalCleanupReceipt(wire);
     }
     getDataSpaceEntitlement(slug) {
         return this.request("GET", `/tenants/${encodeURIComponent(slug)}/data-space-entitlement`);

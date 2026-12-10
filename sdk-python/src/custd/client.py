@@ -2107,31 +2107,6 @@ class StorageLimit(TypedDict):
 StorageLimitUpdateRequest = StorageLimit
 
 
-class TenantHistoricalCleanupStore(TypedDict):
-    store: str
-    retention_class: str
-    deleted_count: int
-    retained_exceptions_count: int
-
-
-class TenantHistoricalCleanupWaiver(TypedDict):
-    role: str
-    timestamp: str
-
-
-class TenantHistoricalCleanupReceipt(TypedDict):
-    """The content-free receipt for a deleted tenant's historical cleanup, in its wire spelling."""
-
-    company_id: int
-    requested_by_kind: str
-    requested_at: str
-    completed_at: str
-    final_state: OffboardingState
-    per_store: list[TenantHistoricalCleanupStore]
-    sha256: str
-    waiver: NotRequired[TenantHistoricalCleanupWaiver]
-
-
 class Tenant(TypedDict):
     companyId: int
     companyUuid: str
@@ -2162,17 +2137,6 @@ class TenantAdminClient:
     def finalize(self, slug: str, company_id: int) -> None:
         """Permanently remove an already deleted tenant once its cleanup is finished."""
         self._admin.request("POST", _tenant_company_path(slug, "finalize", company_id))
-
-    def historical_cleanup(
-        self, slug: str, company_id: int, options: AdminRequestOptions | None = None
-    ) -> TenantHistoricalCleanupReceipt:
-        """Run a deleted tenant's cleanup; pass the same idempotency_key to retry one cleanup."""
-        if not (options or {}).get("idempotency_key", "").strip():
-            raise ValueError("custd: historical cleanup idempotency key is required")
-        path = _tenant_company_path(slug, "historical-cleanup", company_id)
-        receipt = dict(self._admin.request("POST", path, None, options))
-        receipt["per_store"] = receipt.get("per_store") or []
-        return cast(TenantHistoricalCleanupReceipt, receipt)
 
     def get_data_space_entitlement(self, slug: str) -> DataSpaceEntitlementState:
         return cast(

@@ -112,7 +112,6 @@ final class TypedClientRows
             ['admin-api GET /api/v1/admin/tenants/{slug}', 'GET', ['slug' => 'slug-1'], fn (CustdClient $c) => $c->adminTenants()->get('slug-1')],
             ['admin-api DELETE /api/v1/admin/tenants/{slug}', 'DELETE', ['slug' => 'slug-1'], fn (CustdClient $c) => $c->adminTenants()->delete('slug-1')],
             ['admin-api POST /api/v1/admin/tenants/{slug}/finalize', 'POST', ['slug' => 'slug-1'], fn (CustdClient $c) => $c->adminTenants()->finalize('slug-1', 1)],
-            ['admin-api POST /api/v1/admin/tenants/{slug}/historical-cleanup', 'POST', ['slug' => 'slug-1'], fn (CustdClient $c) => $c->adminTenants()->historicalCleanup('slug-1', 1, 'idempotency-key-1')],
             ['admin-api GET /api/v1/admin/tenants/{slug}/data-space-entitlement', 'GET', ['slug' => 'slug-1'], fn (CustdClient $c) => $c->adminTenants()->getDataSpaceEntitlement('slug-1')],
             ['admin-api PUT /api/v1/admin/tenants/{slug}/data-space-entitlement', 'PUT', ['slug' => 'slug-1'], fn (CustdClient $c) => $c->adminTenants()->updateDataSpaceEntitlement('slug-1', new \HaakCo\Custd\Admin\Tenant\DataSpaceEntitlementUpdateRequest(enabled: false, maxActiveDataSpaces: 1, maxActiveProducersPerDataSpace: 1))],
             ['admin-api PUT /api/v1/admin/tenants/{slug}/storage-limit', 'PUT', ['slug' => 'slug-1'], fn (CustdClient $c) => $c->adminTenants()->updateStorageLimit('slug-1', new \HaakCo\Custd\Admin\Tenant\StorageLimitUpdateRequest(hardLimitEnabled: false, includedStorageBytes: 1, purchasedStorageBytes: 1, warnPercent: 1))],
