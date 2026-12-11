@@ -1,4 +1,6 @@
 export type SiteAIMode = "off" | "platform" | "own-key";
+/** The AI provider that holds the key. Platform mode is always DeepSeek. */
+export type SiteAIProvider = "deepseek" | "openai" | "anthropic" | "google";
 export type SiteAIUsagePeriod = "day" | "month" | "previous-month";
 export type SiteAIProduct = "hosting" | "custd" | "cb" | "awthy";
 
@@ -17,9 +19,11 @@ export type SiteAIOwnerHandoff = {
 
 export type SiteAISettings = {
   aiMode: SiteAIMode;
+  aiProvider: SiteAIProvider;
   monthlyCapUsdMicros: number;
   keyConfigured: boolean;
   ownKeyAvailable?: boolean;
+  /** The provider refused the key or its balance. Replace the key. */
   keyRefused?: boolean;
   currentTermsVersion?: string;
   acceptedTermsVersion?: string;
@@ -28,6 +32,8 @@ export type SiteAISettings = {
 
 export type SiteAISettingsRequest = {
   aiMode: SiteAIMode;
+  /** Omit to keep the current provider. Changing it requires a new apiKey. */
+  aiProvider?: SiteAIProvider;
   monthlyCapUsdMicros: number;
   apiKey?: string;
 };

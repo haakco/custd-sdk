@@ -10,7 +10,7 @@ use super::round_trip;
 use crate::support::{Answer, answer};
 use crate::{Clients, Row, after, bodiless, row};
 
-const SETTINGS: &str = r#"{"tenantSlug":"acme","sessionBinding":"b-1","settings":{"aiMode":"off","keyConfigured":false,"monthlyCapUsdMicros":0}}"#;
+const SETTINGS: &str = r#"{"tenantSlug":"acme","sessionBinding":"b-1","settings":{"aiMode":"off","aiProvider":"deepseek","keyConfigured":false,"monthlyCapUsdMicros":0}}"#;
 
 fn handoff(c: &Clients) -> SiteAIOwnerHandoffResponse {
     SiteAIOwnerHandoffResponse {
@@ -74,6 +74,7 @@ pub fn rows() -> Vec<Row> {
                 |c| {
                     let request = SiteAISettingsRequest {
                         ai_mode: SiteAIMode::Platform,
+                        ai_provider: None,
                         api_key: None,
                         monthly_cap_usd_micros: 1,
                     };

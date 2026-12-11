@@ -7,6 +7,7 @@ namespace HaakCo\Custd\Tests;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIConsentRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIMode;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIProduct;
+use HaakCo\Custd\Admin\SiteDomain\SiteAIProvider;
 use HaakCo\Custd\Admin\SiteDomain\SiteAISettingsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIUsagePeriod;
 use PHPUnit\Framework\TestCase;
@@ -25,12 +26,13 @@ final class SiteAIClientTest extends TestCase
         $ai = $this->replay($calls, 'settings')->ai();
         $settings = $ai->getSettings();
         self::assertSame(SiteAIMode::OWN_KEY, $settings->aiMode);
+        self::assertSame(SiteAIProvider::OPENAI, $settings->aiProvider);
         self::assertTrue($settings->keyRefused);
         self::assertTrue($settings->ownKeyAvailable);
         self::assertSame('terms-v1', $settings->acceptedTermsVersion);
         self::assertStringNotContainsString('apiKey', json_encode($settings, JSON_THROW_ON_ERROR));
 
-        $ai->setSettings(new SiteAISettingsRequest(SiteAIMode::OWN_KEY, 10_000_000, 'test-only-key'));
+        $ai->setSettings(new SiteAISettingsRequest(SiteAIMode::OWN_KEY, 10_000_000, 'test-only-key', SiteAIProvider::OPENAI));
         $ai->setSettings(new SiteAISettingsRequest(SiteAIMode::OWN_KEY, 10_000_000));
         $ai->setConsent(SiteAIConsentRequest::grant('terms-v1'));
         self::assertSame([
@@ -41,7 +43,7 @@ final class SiteAIClientTest extends TestCase
         ], array_column($calls, 'route'));
         self::assertSame([
             null,
-            ['aiMode' => 'own-key', 'monthlyCapUsdMicros' => 10_000_000, 'apiKey' => 'test-only-key'],
+            ['aiMode' => 'own-key', 'monthlyCapUsdMicros' => 10_000_000, 'aiProvider' => 'openai', 'apiKey' => 'test-only-key'],
             ['aiMode' => 'own-key', 'monthlyCapUsdMicros' => 10_000_000],
             ['action' => 'grant', 'termsVersion' => 'terms-v1'],
         ], array_column($calls, 'body'));

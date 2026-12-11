@@ -78,7 +78,7 @@ final class CredentialFreeRoutesTest extends TestCase
     /** @return array<string, mixed> */
     private static function settings(): array
     {
-        return ['aiMode' => 'off', 'monthlyCapUsdMicros' => 0, 'keyConfigured' => false];
+        return ['aiMode' => 'off', 'aiProvider' => 'deepseek', 'monthlyCapUsdMicros' => 0, 'keyConfigured' => false];
     }
 
     /**

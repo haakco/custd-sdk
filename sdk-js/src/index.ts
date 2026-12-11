@@ -499,6 +499,7 @@ export type {
   SiteAIOwnerHandoffRequest,
   SiteAIPlatformUsage,
   SiteAIProduct,
+  SiteAIProvider,
   SiteAISettings,
   SiteAISettingsRequest,
   SiteAITenantUsage,

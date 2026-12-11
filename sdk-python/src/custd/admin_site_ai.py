@@ -7,15 +7,19 @@ from typing import Literal, NotRequired, TypedDict
 SCOPE_TEMPLATE_SITE_AI_READ = "site-ai-read"
 
 SiteAIMode = Literal["off", "platform", "own-key"]
+# The AI provider that holds the key. Platform mode is always DeepSeek.
+SiteAIProvider = Literal["deepseek", "openai", "anthropic", "google"]
 SiteAIProduct = Literal["hosting", "custd", "cb", "awthy"]
 SiteAIUsagePeriod = Literal["day", "month", "previous-month"]
 
 
 class SiteAISettings(TypedDict):
     aiMode: SiteAIMode
+    aiProvider: SiteAIProvider
     monthlyCapUsdMicros: int
     keyConfigured: bool
     ownKeyAvailable: NotRequired[bool]
+    # The provider refused the key or its balance. Replace the key.
     keyRefused: NotRequired[bool]
     currentTermsVersion: NotRequired[str]
     acceptedTermsVersion: NotRequired[str]
@@ -24,6 +28,8 @@ class SiteAISettings(TypedDict):
 
 class SiteAISettingsRequest(TypedDict):
     aiMode: SiteAIMode
+    # Omit to keep the current provider. Changing it requires a new apiKey.
+    aiProvider: NotRequired[SiteAIProvider]
     monthlyCapUsdMicros: int
     apiKey: NotRequired[str]
 

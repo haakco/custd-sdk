@@ -567,7 +567,7 @@ fn a_prepared_data_query_sends_the_callers_document_verbatim() {
 
 #[test]
 fn an_ai_owner_session_sends_its_cookie_and_binding_never_a_bearer() {
-    let settings = r#"{"tenantSlug":"acme","sessionBinding":"b-1","settings":{"aiMode":"off","keyConfigured":false,"monthlyCapUsdMicros":0}}"#;
+    let settings = r#"{"tenantSlug":"acme","sessionBinding":"b-1","settings":{"aiMode":"off","aiProvider":"deepseek","keyConfigured":false,"monthlyCapUsdMicros":0}}"#;
     let server = FakeServer::start(vec![
         Answer {
             status: 303,
@@ -580,7 +580,7 @@ fn an_ai_owner_session_sends_its_cookie_and_binding_never_a_bearer() {
         answer(200, settings),
         answer(
             200,
-            r#"{"aiMode":"off","keyConfigured":false,"monthlyCapUsdMicros":0}"#,
+            r#"{"aiMode":"off","aiProvider":"deepseek","keyConfigured":false,"monthlyCapUsdMicros":0}"#,
         ),
     ]);
     let handoff = SiteAIOwnerHandoffResponse {

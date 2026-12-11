@@ -259,12 +259,13 @@ pub struct SiteAISettings {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub accepted_terms_version: Option<String>,
     pub ai_mode: SiteAIMode,
+    pub ai_provider: SiteAIProvider,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub consent_accepted_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_terms_version: Option<String>,
     pub key_configured: bool,
-    /// DeepSeek refused the key or its balance. Replace the key.
+    /// The provider refused the key or its balance. Replace the key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub key_refused: Option<bool>,
     pub monthly_cap_usd_micros: i64,
@@ -320,6 +321,10 @@ pub struct SiteAIUsageRow {
 #[serde(rename_all = "camelCase")]
 pub struct SiteAISettingsRequest {
     pub ai_mode: SiteAIMode,
+    /// Own-key provider. Omit to keep the current one; platform mode is always DeepSeek.
+    /// Changing it requires a new `api_key`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai_provider: Option<SiteAIProvider>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub api_key: Option<String>,
     pub monthly_cap_usd_micros: i64,
@@ -350,6 +355,31 @@ impl SiteAIMode {
             Self::Off => "off",
             Self::Platform => "platform",
             Self::OwnKey => "own-key",
+        }
+    }
+}
+
+/// The AI provider that holds the key. Platform mode is always DeepSeek.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteAIProvider {
+    #[serde(rename = "deepseek")]
+    DeepSeek,
+    #[serde(rename = "openai")]
+    OpenAI,
+    #[serde(rename = "anthropic")]
+    Anthropic,
+    #[serde(rename = "google")]
+    Google,
+}
+
+impl SiteAIProvider {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::DeepSeek => "deepseek",
+            Self::OpenAI => "openai",
+            Self::Anthropic => "anthropic",
+            Self::Google => "google",
         }
     }
 }

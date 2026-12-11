@@ -12,9 +12,16 @@ class SiteAITest(unittest.TestCase):
         domains, transport = site_domains(200, AI["settings"])
         settings = domains.get_ai_settings()
         self.assertTrue(settings["keyRefused"])
+        self.assertEqual("openai", settings["aiProvider"])
         self.assertNotIn("apiKey", settings)
 
-        domains.set_ai_settings({"aiMode": "own-key", "monthlyCapUsdMicros": 10_000_000, "apiKey": "test-only-key"})
+        own_key = {
+            "aiMode": "own-key",
+            "aiProvider": "openai",
+            "monthlyCapUsdMicros": 10_000_000,
+            "apiKey": "test-only-key",
+        }
+        domains.set_ai_settings(own_key)
         domains.set_ai_settings({"aiMode": "own-key", "monthlyCapUsdMicros": 10_000_000})
         domains.set_ai_consent({"action": "grant", "termsVersion": "terms-v1"})
         transport.body = AI["revoked"]
@@ -25,7 +32,7 @@ class SiteAITest(unittest.TestCase):
         self.assertEqual(
             [
                 ("GET", path, None),
-                ("PUT", path, {"aiMode": "own-key", "monthlyCapUsdMicros": 10_000_000, "apiKey": "test-only-key"}),
+                ("PUT", path, own_key),
                 ("PUT", path, {"aiMode": "own-key", "monthlyCapUsdMicros": 10_000_000}),
                 ("PUT", path + "/consent", {"action": "grant", "termsVersion": "terms-v1"}),
                 ("PUT", path + "/consent", {"action": "revoke"}),

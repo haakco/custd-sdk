@@ -10,9 +10,12 @@ final readonly class SiteAISettings
 {
     /**
      * @param SiteAIMode::* $aiMode
+     * @param SiteAIProvider::* $aiProvider
+     * @param bool $keyRefused The provider refused the key or its balance. Replace the key.
      */
     public function __construct(
         public string $aiMode,
+        public string $aiProvider,
         public int $monthlyCapUsdMicros,
         public bool $keyConfigured,
         public bool $keyRefused,
@@ -27,6 +30,7 @@ final readonly class SiteAISettings
     {
         return new self(
             Fields::string($payload, 'aiMode'),
+            Fields::string($payload, 'aiProvider'),
             Fields::integer($payload, 'monthlyCapUsdMicros'),
             Fields::boolean($payload, 'keyConfigured'),
             Fields::optionalBoolean($payload, 'keyRefused') ?? false,

@@ -1,6 +1,12 @@
 import { readFileSync } from "node:fs";
 import { expect, it, vi } from "vitest";
-import { CustdClient, type SiteAIOwnerHandoff, type SiteAIOwnerHandoffRequest, type SiteAIProduct } from "./index.js";
+import {
+  CustdClient,
+  type SiteAIOwnerHandoff,
+  type SiteAIOwnerHandoffRequest,
+  type SiteAIProduct,
+  type SiteAIProvider,
+} from "./index.js";
 
 it("uses the AI settings, consent, tenant and platform routes", async () => {
   const fixture = JSON.parse(readFileSync(new URL("../../contract-fixtures/site-ai.json", import.meta.url), "utf8"));
@@ -19,10 +25,17 @@ it("uses the AI settings, consent, tenant and platform routes", async () => {
     getToken: () => "admin-token",
     fetch: fetchImpl as unknown as typeof fetch,
   });
-  const settings = { aiMode: "own-key", monthlyCapUsdMicros: 10_000_000, apiKey: "test-only-key" } as const;
+  const settings = {
+    aiMode: "own-key",
+    aiProvider: "openai",
+    monthlyCapUsdMicros: 10_000_000,
+    apiKey: "test-only-key",
+  } as const;
   const consent = { action: "grant", termsVersion: "terms-v1" } as const;
   const response = await admin.siteDomains.getAISettings();
   expect(response.keyRefused).toBe(true);
+  const provider: SiteAIProvider = response.aiProvider;
+  expect(provider).toBe("openai");
   await admin.siteDomains.setAISettings(settings);
   await admin.siteDomains.setAIConsent(consent);
   const revoked = await admin.siteDomains.setAIConsent({ action: "revoke" });
