@@ -57,11 +57,9 @@ function a() {
 function o(e, t, n) {
 	n !== void 0 && Number.isFinite(n) && n >= 0 && (e[t] = Math.round(n));
 }
-//#endregion
-//#region src/response-lists.generated.ts
+// src/response-lists.generated.ts
 var s = { "GET /api/v1/sites/{siteUuid}/config": ["allowedOrigins"] };
-//#endregion
-//#region src/response-lists.ts
+// src/response-lists.ts
 function c(e) {
 	let t;
 	return function(n, r, i) {
@@ -101,8 +99,7 @@ function p(e, t, n) {
 	let i = e;
 	n === t.length - 1 ? i[r] === null && (i[r] = []) : p(i[r], t, n + 1);
 }
-//#endregion
-//#region src/secure-url.ts
+// src/secure-url.ts
 var m = [
 	"localhost",
 	"127.0.0.1",
@@ -112,8 +109,7 @@ var m = [
 function ee(e) {
 	return m.includes(e);
 }
-//#endregion
-//#region src/index.ts
+// src/index.ts
 var te = class {
 	constructor() {
 		this.events = [];
@@ -231,8 +227,7 @@ function ce(e) {
 function C() {
 	return typeof crypto < "u" && typeof crypto.randomUUID == "function" ? crypto.randomUUID() : "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (e) => (Number(e) ^ Math.random() * 16 >> Number(e) / 4).toString(16));
 }
-//#endregion
-//#region src/browser-tracker.ts
+// src/browser-tracker.ts
 var le = "1.0.0", w = "page-view", ue = "web-vitals", de = "ai-assistant", T = /* @__PURE__ */ new Map([
 	["chatgpt.com", "chatgpt"],
 	["chat.openai.com", "chatgpt"],
@@ -714,4 +709,3 @@ function ze(e) {
 	return typeof e == "string" && E.test(e) ? e : void 0;
 }
 pe(Array.from(document.scripts).find((e) => e.src === import.meta.url)).then((e) => e.installSpaTracking()).catch(() => void 0);
-//#endregion
