@@ -223,8 +223,8 @@ pub use measurement::{
 };
 pub use site_analytics::{
     SiteAIAnswerSample, SiteAIAnswerSampleProduct, SiteAIConsentAction, SiteAIConsentRequest,
-    SiteAIKey, SiteAIKeyAttention, SiteAIKeyCheckFailure, SiteAIKeyRequest, SiteAIKeyStatus,
-    SiteAIMode, SiteAIPage, SiteAIProvider, SiteAISettings, SiteAISettingsRequest,
+    SiteAIKey, SiteAIKeyAttention, SiteAIKeyCheckFailure, SiteAIKeyRefusal, SiteAIKeyRequest,
+    SiteAIKeyStatus, SiteAIMode, SiteAIPage, SiteAIProvider, SiteAISettings, SiteAISettingsRequest,
     SiteAITenantUsage, SiteAIUsageRow, SiteAIVisibility, SiteAnalyticsConnection,
     SiteAnalyticsConnectionProvider, SiteAnalyticsConnectionRequest, SiteAnalyticsConnectionStatus,
     SiteAnalyticsReport, SiteAnalyticsRow, SiteAnalyticsUnavailable,

@@ -22,6 +22,8 @@ export type SiteAIOwnerHandoff = {
 export type SiteAIKeyStatus = "checking" | "in-use" | "scheduled" | "standby" | "expired" | "refused" | "unchecked";
 /** Why an unchecked key's check could not finish. */
 export type SiteAIKeyCheckFailure = "provider-unavailable" | "unusable-response" | "key-unreadable";
+/** Why the provider refused a key: not valid, not allowed to use the model, or no credit. Absent when unknown. */
+export type SiteAIKeyRefusal = "key-rejected" | "access-denied" | "no-credit";
 /** The tenant must act on its keys: none is usable, or the key in use expires soon with none to follow. */
 export type SiteAIKeyAttention = "key-expiring" | "no-usable-key";
 /** One of the tenant's own provider keys. The key itself is never returned. */
@@ -33,6 +35,7 @@ export type SiteAIKey = {
     activeUntil?: string;
     verifiedAt?: string;
     refusedAt?: string;
+    refusalReason?: SiteAIKeyRefusal;
     checkFailure?: SiteAIKeyCheckFailure;
     status: SiteAIKeyStatus;
 };

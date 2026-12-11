@@ -35,6 +35,7 @@ it("uses the AI settings, consent, tenant and platform routes", async () => {
   const response = await admin.siteDomains.getAISettings();
   expect(response.keyAttention).toBe("key-expiring");
   expect(response.keys.map((item) => item.status)).toEqual(["in-use", "refused"]);
+  expect(response.keys[1]?.refusalReason).toBe("no-credit");
   const keyUuid = response.keys[1]?.uuid ?? "";
   const provider: SiteAIProvider = response.aiProvider;
   expect(provider).toBe("openai");

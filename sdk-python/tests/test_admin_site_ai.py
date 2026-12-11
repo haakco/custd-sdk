@@ -16,6 +16,7 @@ class SiteAITest(unittest.TestCase):
         keys = settings["keys"] or []
         self.assertEqual(["in-use", "refused"], [key["status"] for key in keys])
         self.assertNotIn("apiKey", keys[0])
+        self.assertEqual("no-credit", keys[1].get("refusalReason"))
 
         own_key = {"aiMode": "own-key", "aiProvider": "openai", "monthlyCapUsdMicros": 10_000_000}
         domains.set_ai_settings(own_key)

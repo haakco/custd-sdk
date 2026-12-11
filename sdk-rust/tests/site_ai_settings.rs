@@ -1,6 +1,6 @@
 use custd_sdk::{
-    SiteAIKeyAttention, SiteAIKeyRequest, SiteAIKeyStatus, SiteAIMode, SiteAIProvider,
-    SiteAISettings, SiteAISettingsRequest,
+    SiteAIKeyAttention, SiteAIKeyRefusal, SiteAIKeyRequest, SiteAIKeyStatus, SiteAIMode,
+    SiteAIProvider, SiteAISettings, SiteAISettingsRequest,
 };
 use serde_json::{Value, json};
 
@@ -21,6 +21,10 @@ fn settings_carry_the_own_keys_and_provider() {
     assert_eq!(settings.keys.len(), 2);
     assert_eq!(settings.keys[0].status, SiteAIKeyStatus::InUse);
     assert!(settings.keys[1].refused_at.is_some());
+    assert_eq!(
+        settings.keys[1].refusal_reason,
+        Some(SiteAIKeyRefusal::NoCredit)
+    );
     let revoked: SiteAISettings =
         serde_json::from_value(fixture["revoked"].clone()).expect("revoked");
     assert!(revoked.keys.is_empty());

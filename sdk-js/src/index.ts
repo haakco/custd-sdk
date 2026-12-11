@@ -497,6 +497,7 @@ export type {
   SiteAIKey,
   SiteAIKeyAttention,
   SiteAIKeyCheckFailure,
+  SiteAIKeyRefusal,
   SiteAIKeyRequest,
   SiteAIKeyStatus,
   SiteAIMode,
