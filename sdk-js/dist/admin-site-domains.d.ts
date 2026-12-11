@@ -444,6 +444,29 @@ export type SiteFinding = {
 export type SiteFindingList = {
     findings: SiteFinding[];
 };
+/** One external finding reported for a domain. */
+export type SiteExternalFindingInput = {
+    rule: string;
+    url: string;
+    severity: SiteFindingSeverity;
+    title: string;
+    evidence: string;
+    fix: string;
+    source: string;
+};
+/** Replaces the active external findings reported for a domain by one reporter. */
+export type SiteExternalFindingsSyncRequest = {
+    reporter: string;
+    findings: SiteExternalFindingInput[];
+};
+/** Summary of external findings synced for a domain by one reporter. */
+export type SiteExternalFindingsSyncResponse = {
+    reporter: string;
+    activeCount: number;
+    openedCount: number;
+    fixedCount: number;
+    syncedAt: string;
+};
 export declare const SITE_FINDING_DISMISSAL_SCOPES: {
     readonly rule: "rule";
     readonly url: "url";
@@ -640,6 +663,8 @@ export declare class SiteDomainAdminClient {
     requestAudit(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
     /** Lists a domain's findings, most severe first. An omitted state lets the server default to open. */
     listFindings(domainUuid: string, state?: SiteFindingState, options?: SiteDomainRequestOptions): Promise<SiteFindingList>;
+    /** Replaces the active external findings reported for a domain by one reporter. */
+    syncExternalFindings(domainUuid: string, body: SiteExternalFindingsSyncRequest, options?: SiteDomainRequestOptions): Promise<SiteExternalFindingsSyncResponse>;
     /** Removes a domain and its findings. */
     delete(domainUuid: string, options?: SiteDomainRequestOptions): Promise<void>;
     /** Chooses how a domain is checked. It works before verification, so a domain can be paused before its first check. */

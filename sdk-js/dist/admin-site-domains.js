@@ -204,6 +204,10 @@ export class SiteDomainAdminClient {
     listFindings(domainUuid, state, options) {
         return this.send("GET", `${domainPath(domainUuid)}/findings`, { state }, undefined, options);
     }
+    /** Replaces the active external findings reported for a domain by one reporter. */
+    syncExternalFindings(domainUuid, body, options) {
+        return this.send("PUT", `${domainPath(domainUuid)}/external-findings`, {}, body, options);
+    }
     /** Removes a domain and its findings. */
     delete(domainUuid, options) {
         return this.send("DELETE", domainPath(domainUuid), {}, undefined, options);

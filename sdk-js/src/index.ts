@@ -605,6 +605,9 @@ export {
   type SiteDomainVerifiedBy,
   type SiteDomainWatch,
   type SiteErrorAlertRoute,
+  type SiteExternalFindingInput,
+  type SiteExternalFindingsSyncRequest,
+  type SiteExternalFindingsSyncResponse,
   type SiteFinding,
   type SiteFindingDismissal,
   type SiteFindingDismissalRequest,
@@ -1404,6 +1407,7 @@ export type ProducerProvisionCreate = {
     | "managed-audit-reporting-subject-insight"
     | "managed-audit-event-read"
     | "site-insights"
+    | "site-insights-attesting"
     | "site-insights-read"
     | "site-ai-read"
     | "hosting-email-delivery"

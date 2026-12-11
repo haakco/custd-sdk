@@ -128,6 +128,51 @@ describe("site domain admin client", () => {
     expect(sent(fetchImpl, 1)).toEqual({ url, method: "GET", body: undefined });
   });
 
+  it("syncs external findings for a reporter", async () => {
+    const finding = {
+      rule: "awthy.weak-2fa",
+      url: "https://www.example.com/wp-login.php",
+      severity: "high" as const,
+      title: "Admin accounts without 2FA",
+      evidence: "2 administrator accounts lack 2FA",
+      fix: "Require 2FA for administrators",
+      source: "awthy",
+    };
+    const response = {
+      reporter: "awthy",
+      activeCount: 1,
+      openedCount: 1,
+      fixedCount: 0,
+      syncedAt: "2026-12-11T20:00:00Z",
+    };
+    const cleared = {
+      reporter: "awthy",
+      activeCount: 0,
+      openedCount: 0,
+      fixedCount: 1,
+      syncedAt: "2026-12-11T20:05:00Z",
+    };
+    const { client, fetchImpl } = newClient(respond(200, response), respond(200, cleared));
+    const url = `${base}/site-domains/${domainUuid}/external-findings`;
+
+    expect(
+      await client.admin.siteDomains.syncExternalFindings(domainUuid, { reporter: "awthy", findings: [finding] }),
+    ).toEqual(response);
+    expect(
+      await client.admin.siteDomains.syncExternalFindings(
+        domainUuid,
+        { reporter: "awthy", findings: [] },
+        { companySlug: "acme" },
+      ),
+    ).toEqual(cleared);
+    expect(sent(fetchImpl, 0)).toEqual({ url, method: "PUT", body: { reporter: "awthy", findings: [finding] } });
+    expect(sent(fetchImpl, 1)).toEqual({
+      url: `${url}?companySlug=acme`,
+      method: "PUT",
+      body: { reporter: "awthy", findings: [] },
+    });
+  });
+
   it("sends and returns what a domain is watched for", async () => {
     const { client, fetchImpl } = newClient(respond(201, { ...recorded.domain, watch: "records" }));
     const domain = await client.admin.siteDomains.create({ host: "mail.example.com", watch: "records" });

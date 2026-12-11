@@ -18,6 +18,9 @@ use HaakCo\Custd\Admin\SiteDomain\SiteDNSRecordType;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainWatch;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainChecks;
 use HaakCo\Custd\Admin\SiteDomain\SiteChromeUx;
+use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingInput;
+use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteFindingSeverity;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingState;
 use HaakCo\Custd\Admin\SiteDomain\DMARCDisposition;
 use HaakCo\Custd\Admin\SiteDomain\DMARCSource;
@@ -156,6 +159,65 @@ final class SiteDomainClientTest extends TestCase
                 ]],
             ]],
             ['GET', $url, null],
+        ], $calls);
+    }
+
+    public function testSyncExternalFindings(): void
+    {
+        $calls = [];
+        $transport = static function (string $method, string $url, ?array $request) use (&$calls): array {
+            $calls[] = [$method, $url, $request];
+            $empty = ($request['findings'] ?? []) === [];
+
+            return ['status' => 200, 'body' => json_encode([
+                'reporter' => 'awthy',
+                'activeCount' => $empty ? 0 : 1,
+                'openedCount' => $empty ? 0 : 1,
+                'fixedCount' => $empty ? 1 : 0,
+                'syncedAt' => $empty ? '2026-12-11T20:05:00Z' : '2026-12-11T20:00:00Z',
+            ], JSON_THROW_ON_ERROR)];
+        };
+        $domains = (new CustdClient('http://localhost:8080', 'token', ['admin_http_client' => $transport]))
+            ->adminSiteDomains();
+        $finding = new SiteExternalFindingInput(
+            rule: 'awthy.weak-2fa',
+            url: 'https://www.example.com/wp-login.php',
+            severity: SiteFindingSeverity::HIGH,
+            title: 'Admin accounts without 2FA',
+            evidence: '2 administrator accounts lack 2FA',
+            fix: 'Require 2FA for administrators',
+            source: 'awthy',
+        );
+
+        $synced = $domains->syncExternalFindings('d/1', new SiteExternalFindingsSyncRequest('awthy', [$finding]));
+        self::assertSame('awthy', $synced->reporter);
+        self::assertSame(1, $synced->activeCount);
+        self::assertSame(1, $synced->openedCount);
+        self::assertSame(0, $synced->fixedCount);
+        self::assertSame('2026-12-11T20:00:00Z', $synced->syncedAt);
+
+        $cleared = $domains->syncExternalFindings('d/1', new SiteExternalFindingsSyncRequest('awthy', []), 'acme');
+        self::assertSame(0, $cleared->activeCount);
+        self::assertSame(1, $cleared->fixedCount);
+
+        $url = self::BASE . '/d%2F1/external-findings';
+        self::assertSame([
+            ['PUT', $url, [
+                'reporter' => 'awthy',
+                'findings' => [[
+                    'rule' => 'awthy.weak-2fa',
+                    'url' => 'https://www.example.com/wp-login.php',
+                    'severity' => 'high',
+                    'title' => 'Admin accounts without 2FA',
+                    'evidence' => '2 administrator accounts lack 2FA',
+                    'fix' => 'Require 2FA for administrators',
+                    'source' => 'awthy',
+                ]],
+            ]],
+            ['PUT', $url . '?companySlug=acme', [
+                'reporter' => 'awthy',
+                'findings' => [],
+            ]],
         ], $calls);
     }
 
