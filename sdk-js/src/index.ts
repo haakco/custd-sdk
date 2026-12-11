@@ -2028,13 +2028,12 @@ export type AdminStorageAlertEvaluation = {
   firedAt?: string;
 };
 
+/** A storage alert rule. Who hears about a crossing is the storage_alert_triggered notification destination. */
 export type AdminStorageAlertRule = {
   ruleId: string;
   tenantSlug: string;
   metric: string;
   thresholdPercent: number;
-  channel: "email" | "webhook";
-  emailRecipient?: string;
   enabled: boolean;
   evaluation?: AdminStorageAlertEvaluation;
   createdAt: string;
@@ -2044,9 +2043,6 @@ export type AdminStorageAlertRule = {
 export type AdminStorageAlertRuleCreateRequest = {
   metric: string;
   thresholdPercent: number;
-  channel: "email" | "webhook";
-  /** Where an email-channel rule sends its alert. */
-  emailRecipient?: string;
   enabled: boolean;
 };
 
@@ -2069,7 +2065,7 @@ export type AdminStorageAlertEvent = {
   tenantSlug: string;
   ruleId?: string;
   metric: string;
-  channel: "email" | "webhook";
+  channel: "email" | "webhook" | "slack";
   emailRecipient?: string;
   triggeredAt: string;
   measurement: AdminStorageAlertMeasurement;

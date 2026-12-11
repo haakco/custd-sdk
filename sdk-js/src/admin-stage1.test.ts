@@ -196,7 +196,6 @@ describe("admin storage alerts", () => {
           tenantSlug: "acme",
           metric: "ingest_bytes",
           thresholdPercent: 90,
-          channel: "email",
           enabled: true,
         }),
       },
@@ -218,7 +217,6 @@ describe("admin storage alerts", () => {
     const created = await client.admin.storageAlerts.createRule("acme", {
       metric: "ingest_bytes",
       thresholdPercent: 90,
-      channel: "email",
       enabled: true,
     });
     expect(created.ruleId).toBe("rule-2");

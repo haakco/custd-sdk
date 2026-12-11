@@ -19,6 +19,7 @@ final class NotificationEventSlug
     public const SITE_FINDING_OPENED = 'site_finding_opened';
     public const SITE_INCIDENT = 'site_incident';
     public const SITE_AI_ALLOWANCE = 'site_ai_allowance';
+    public const STORAGE_ALERT_TRIGGERED = 'storage_alert_triggered';
     public const SITE_STATUS_PAGE_CONFIRM = 'site_status_page_confirm';
     public const SITE_STATUS_PAGE_UPDATE = 'site_status_page_update';
 }
