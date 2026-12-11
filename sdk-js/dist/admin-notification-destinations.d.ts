@@ -5,7 +5,7 @@
 import type { RequestOptions } from "./index.js";
 type NonAdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 /** The notification events a tenant routes itself. */
-export type NotificationDestinationEvent = "error_issue_alert" | "site_finding_opened" | "site_incident" | "site_ai_allowance";
+export type NotificationDestinationEvent = "error_issue_alert" | "site_finding_opened" | "site_incident" | "site_ai_allowance" | "storage_alert_triggered";
 /** Every notification event slug Custd reports on a destination. */
 export type NotificationEventSlug = NotificationDestinationEvent | "email_relay_test_send" | "identity_verify_email" | "identity_reset_password" | "user_welcome" | "application_invitation" | "site_status_page_confirm" | "site_status_page_update";
 export type NotificationChannel = "email" | "webhook" | "slack";

@@ -263,6 +263,8 @@ pub enum TenantDestinationEventSlug {
     SiteIncident,
     #[serde(rename = "site_ai_allowance")]
     SiteAiAllowance,
+    #[serde(rename = "storage_alert_triggered")]
+    StorageAlertTriggered,
     #[serde(rename = "site_status_page_confirm")]
     SiteStatusPageConfirm,
     #[serde(rename = "site_status_page_update")]
@@ -282,6 +284,7 @@ impl TenantDestinationEventSlug {
             Self::SiteFindingOpened => "site_finding_opened",
             Self::SiteIncident => "site_incident",
             Self::SiteAiAllowance => "site_ai_allowance",
+            Self::StorageAlertTriggered => "storage_alert_triggered",
             Self::SiteStatusPageConfirm => "site_status_page_confirm",
             Self::SiteStatusPageUpdate => "site_status_page_update",
         }
@@ -298,6 +301,8 @@ pub enum NotificationDestinationEventSlug {
     SiteIncident,
     #[serde(rename = "site_ai_allowance")]
     SiteAiAllowance,
+    #[serde(rename = "storage_alert_triggered")]
+    StorageAlertTriggered,
 }
 
 impl NotificationDestinationEventSlug {
@@ -308,6 +313,7 @@ impl NotificationDestinationEventSlug {
             Self::SiteFindingOpened => "site_finding_opened",
             Self::SiteIncident => "site_incident",
             Self::SiteAiAllowance => "site_ai_allowance",
+            Self::StorageAlertTriggered => "storage_alert_triggered",
         }
     }
 }

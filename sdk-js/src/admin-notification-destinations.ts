@@ -12,7 +12,8 @@ export type NotificationDestinationEvent =
   | "error_issue_alert"
   | "site_finding_opened"
   | "site_incident"
-  | "site_ai_allowance";
+  | "site_ai_allowance"
+  | "storage_alert_triggered";
 
 /** Every notification event slug Custd reports on a destination. */
 export type NotificationEventSlug =

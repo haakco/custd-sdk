@@ -62,7 +62,7 @@ export { type OffboardingAcknowledgeResponse, type OffboardingCancelRequest, Off
 export { type PredictionActivateRequest, PredictionAdminClient, type PredictionDefinition, type PredictionDefinitionCreateRequest, type PredictionDefinitionListResponse, type PredictionDefinitionUpdateRequest, type PredictionEvaluationSummary, type PredictionOutcomeListResponse, type PredictionOutcomeSummary, type PredictionPauseRequest, type PredictionProjectKind, type PredictionRunListResponse, type PredictionRunNowRequest, type PredictionRunSummary, type PredictionSignalSource, type PredictionSignalSourceCreateRequest, type PredictionSignalSourceListResponse, type PredictionThresholdEvent, type PredictionThresholdEventListResponse, type PredictionVersion, type PredictionVersionPublishRequest, } from "./admin-predictions.js";
 export { type PrivacyErasure, PrivacyErasureClient, type PrivacyErasureCreateRequest, PrivacyErasureError, type PrivacyErasureListResponse, type PrivacyErasureRetryClassification, type PrivacyErasureSelector, type PrivacyErasureState, type PrivacyErasureWaitOptions, } from "./admin-privacy-erasures.js";
 export { type RetentionClass, RetentionClient, type RetentionPolicy, type RetentionPolicyListResponse, type RetentionPolicyUpsertRequest, type RetentionRun, type RetentionRunPreview, type RetentionRunsListResponse, type RetentionRunsPage, type RetentionScope, type RetentionStoreBreakdown, } from "./admin-retention.js";
-export type { SiteAIConsentRequest, SiteAIKey, SiteAIKeyAttention, SiteAIKeyCheckFailure, SiteAIKeyRequest, SiteAIKeyStatus, SiteAIMode, SiteAIOwnerHandoff, SiteAIOwnerHandoffRequest, SiteAIPlatformUsage, SiteAIProduct, SiteAIProvider, SiteAISettings, SiteAISettingsRequest, SiteAITenantUsage, SiteAIUsage, SiteAIUsagePeriod, SiteAIUsageRow, } from "./admin-site-ai.js";
+export type { SiteAIConsentRequest, SiteAIKey, SiteAIKeyAttention, SiteAIKeyCheckFailure, SiteAIKeyRefusal, SiteAIKeyRequest, SiteAIKeyStatus, SiteAIMode, SiteAIOwnerHandoff, SiteAIOwnerHandoffRequest, SiteAIPlatformUsage, SiteAIProduct, SiteAIProvider, SiteAISettings, SiteAISettingsRequest, SiteAITenantUsage, SiteAIUsage, SiteAIUsagePeriod, SiteAIUsageRow, } from "./admin-site-ai.js";
 export { SITE_ANALYTICS_CONNECTION_NOT_FOUND_CODE, SITE_ANALYTICS_PROPERTY_INVALID_CODE, SITE_ANALYTICS_PROVIDER_GA4, type SiteAnalyticsConnection, type SiteAnalyticsConnectionRequest, type SiteAnalyticsReport, type SiteAnalyticsRow, type SiteAnalyticsUnavailable, SiteAnalyticsUnavailableReport, } from "./admin-site-analytics.js";
 export { SITE_AUDIT_PAGES_DEFAULT_LIMIT, SITE_AUDIT_PAGES_MAX_LIMIT, SITE_LIGHTHOUSE_MAX_EXTRA_PAGES, SITE_LIGHTHOUSE_PAGE_NOT_EXTRA_CODE, type SiteAuditDelta, type SiteAuditPage, SiteAuditPageIndexability, type SiteAuditPageList, SiteAuditRun, type SiteLighthousePages, type SiteLighthouseRequestOptions, } from "./admin-site-audit-pages.js";
 export { SITE_CAMPAIGN_LINK_LIMIT_CODE, SITE_CAMPAIGN_LINK_TAKEN_CODE, SITE_CAMPAIGN_LINKS_MAX, type SiteCampaignLink, type SiteCampaignLinkList, type SiteCampaignLinkRequest, } from "./admin-site-campaign-links.js";
@@ -865,13 +865,12 @@ export type AdminStorageAlertEvaluation = {
     breached: boolean;
     firedAt?: string;
 };
+/** A storage alert rule. Who hears about a crossing is the storage_alert_triggered notification destination. */
 export type AdminStorageAlertRule = {
     ruleId: string;
     tenantSlug: string;
     metric: string;
     thresholdPercent: number;
-    channel: "email" | "webhook";
-    emailRecipient?: string;
     enabled: boolean;
     evaluation?: AdminStorageAlertEvaluation;
     createdAt: string;
@@ -880,9 +879,6 @@ export type AdminStorageAlertRule = {
 export type AdminStorageAlertRuleCreateRequest = {
     metric: string;
     thresholdPercent: number;
-    channel: "email" | "webhook";
-    /** Where an email-channel rule sends its alert. */
-    emailRecipient?: string;
     enabled: boolean;
 };
 export type AdminStorageAlertRuleListResponse = {
@@ -905,7 +901,7 @@ export type AdminStorageAlertEvent = {
     tenantSlug: string;
     ruleId?: string;
     metric: string;
-    channel: "email" | "webhook";
+    channel: "email" | "webhook" | "slack";
     emailRecipient?: string;
     triggeredAt: string;
     measurement: AdminStorageAlertMeasurement;

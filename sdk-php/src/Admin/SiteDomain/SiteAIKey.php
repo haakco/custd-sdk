@@ -13,6 +13,7 @@ final readonly class SiteAIKey
      * @param SiteAIProvider::* $provider
      * @param SiteAIKeyStatus::* $status
      * @param SiteAIKeyCheckFailure::*|null $checkFailure
+     * @param SiteAIKeyRefusal::*|null $refusalReason
      */
     public function __construct(
         public string $uuid,
@@ -24,6 +25,7 @@ final readonly class SiteAIKey
         public ?string $verifiedAt = null,
         public ?string $refusedAt = null,
         public ?string $checkFailure = null,
+        public ?string $refusalReason = null,
     ) {
     }
 
@@ -39,6 +41,7 @@ final readonly class SiteAIKey
             Fields::optionalString($payload, 'verifiedAt'),
             Fields::optionalString($payload, 'refusedAt'),
             Fields::optionalString($payload, 'checkFailure'),
+            Fields::optionalString($payload, 'refusalReason'),
         );
     }
 }
