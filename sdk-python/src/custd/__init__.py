@@ -1850,6 +1850,16 @@ __all__ = [
     "WorkflowTimingExcludedStepOutcome",
     "WorkflowTimingFactKind",
     "WorkflowTimingRunState",
+    "CompanyRole",
+    "CompanyRoleAdminClient",
+    "CompanyRoleCreateRequest",
+    "CompanyRoleDeleteResult",
+    "CompanyRoleList",
+    "CompanyRolePermission",
+    "CompanyRoleUpdateRequest",
+    "Superuser",
+    "SuperuserAdminClient",
+    "SuperuserList",
 ]
 
 from .admin_access import (
@@ -2119,6 +2129,18 @@ from .admin_campaign_email import (
     CampaignTrackingStepSummary,
     CampaignTrackingSummary,
     PublishCampaignEmailRevisionRequest,
+)
+from .admin_company_roles import (
+    CompanyRole,
+    CompanyRoleAdminClient,
+    CompanyRoleCreateRequest,
+    CompanyRoleDeleteResult,
+    CompanyRoleList,
+    CompanyRolePermission,
+    CompanyRoleUpdateRequest,
+    Superuser,
+    SuperuserAdminClient,
+    SuperuserList,
 )
 from .admin_data_labels import DataLabelAdminClient, DataLabelPropagationPolicy, DataLabelSensitivity
 from .admin_data_scopes import (

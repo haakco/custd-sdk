@@ -1,5 +1,6 @@
 /** List fields of the Custd API responses CustdClient decodes. */
 export const API_RESPONSE_LISTS = {
+    "DELETE /api/v1/admin/superusers/{userUuid}": ["superusers"],
     "DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}": ["keys"],
     "GET /api/v1/admin/accounting/evidence": ["evidence"],
     "GET /api/v1/admin/apps": ["apps"],
@@ -45,6 +46,8 @@ export const API_RESPONSE_LISTS = {
     ],
     "GET /api/v1/admin/bootstrap": ["warnings"],
     "GET /api/v1/admin/campaign-email-runs/{runId}": ["deliveries"],
+    "GET /api/v1/admin/company-roles": ["assignablePermissions", "roles", "roles[].permissions"],
+    "GET /api/v1/admin/company-roles/{roleSlug}": ["permissions"],
     "GET /api/v1/admin/data-label-assignments": ["eventTypeDefaults", "schemaFieldAssignments"],
     "GET /api/v1/admin/data-labels": [
         "definitions",
@@ -411,6 +414,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/admin/storage/alerts/{tenantSlug}": ["rules"],
     "GET /api/v1/admin/storage/alerts/{tenantSlug}/events": ["events"],
     "GET /api/v1/admin/subject-exports": ["requests"],
+    "GET /api/v1/admin/superusers": ["superusers"],
     "GET /api/v1/admin/system/status": ["stages", "topTenants"],
     "GET /api/v1/admin/tenant-manifest/{tenantSlug}/readiness": ["operation.pending.lastFailure.resources", "resources"],
     "GET /api/v1/admin/tenants": ["tenants", "tenants[].owners"],
@@ -825,6 +829,7 @@ export const API_RESPONSE_LISTS = {
     "POST /api/v1/admin/bootstrap": ["warnings"],
     "POST /api/v1/admin/campaign-email-runs": ["deliveries"],
     "POST /api/v1/admin/campaign-email-runs/{runId}/cancel": ["deliveries"],
+    "POST /api/v1/admin/company-roles": ["permissions"],
     "POST /api/v1/admin/data-labels": ["allowedScopes", "synonyms", "values"],
     "POST /api/v1/admin/email-relay/{tenantSlug}/test-send": ["deliveryUuids"],
     "POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/duration-evaluations": [
@@ -1587,6 +1592,7 @@ export const API_RESPONSE_LISTS = {
     "POST /api/v1/site-domains/{domainUuid}/status-page/updates": ["updates"],
     "POST /api/v1/site-domains/ai-settings/keys": ["keys"],
     "POST /api/v1/site-domains/ai-settings/keys/{keyUuid}/check": ["keys"],
+    "PUT /api/v1/admin/company-roles/{roleSlug}": ["permissions"],
     "PUT /api/v1/admin/machine-access": ["areas"],
     "PUT /api/v1/admin/machine-access/clients/{clientId}": ["areas"],
     "PUT /api/v1/admin/privacy/rules": ["rules"],
@@ -1658,6 +1664,7 @@ export const API_RESPONSE_LISTS = {
         "definition.trust.redactionGuard",
         "definition.trust.safeFields",
     ],
+    "PUT /api/v1/admin/superusers/{userUuid}": ["superusers"],
     "PUT /api/v1/admin/tenant-manifest/{tenantSlug}": ["operation.pending.lastFailure.resources", "resources"],
     "PUT /api/v1/admin/users/{userUuid}": ["roles"],
     "PUT /api/v1/admin/workflow-timings/definitions/{workflowKey}": [

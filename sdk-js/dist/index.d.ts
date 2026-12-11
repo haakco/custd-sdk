@@ -21,6 +21,7 @@ import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import { type CampaignContactCSVRequester, type CampaignDraftPreviewResult, CampaignEmailAdminClient, type CampaignEmailRenderResult, type CampaignEmailRevision, type PreviewOwnedCampaignEmailDraftRequest, type PreviewOwnedCampaignEmailRevisionRequest, type PublishOwnedCampaignEmailRevisionRequest, type SendingConnectionRequest, type SendingStream } from "./admin-campaign-email.js";
 export type { CampaignAudienceList, CampaignAudienceListCreateRequest, CampaignAudienceListResponse, CampaignAudienceSegment, CampaignAudienceSegmentDraft, CampaignAudienceSegmentList, CampaignContactCSVExport, CampaignContactCSVImport, CampaignContactCSVRefusal, CampaignContactField, CampaignContactFieldList, CampaignContactProfile, CampaignContactProfileDetail, CampaignContactProfileUpdate, CampaignContactValue, CampaignEmailSignupForm, SendingConnectionRequest, SendingStream, } from "./admin-campaign-email.js";
 export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
+import { CompanyRoleAdminClient, SuperuserAdminClient } from "./admin-company-roles.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -2095,6 +2096,8 @@ declare class AdminNamespace {
     readonly workflowTimings: WorkflowTimingAdminClient;
     readonly users: AdminUserAdminClient;
     readonly uncertaintyModels: UncertaintyModelAdminClient;
+    readonly companyRoles: CompanyRoleAdminClient;
+    readonly superusers: SuperuserAdminClient;
     readonly impersonation: ImpersonationAdminClient;
     readonly system: SystemAdminClient;
     readonly environmentPolicy: EnvironmentPolicyAdminClient;
@@ -2320,6 +2323,7 @@ export declare function withRetry<T>(options: Required<RetryOptions>, op: () => 
 export declare function createEventId(): string;
 export * from "./admin-accounting-evidence.js";
 export * from "./admin-campaign-email.js";
+export * from "./admin-company-roles.js";
 export * from "./admin-email-relay.js";
 export * from "./admin-environment-policy.js";
 export * from "./admin-error-issues.js";

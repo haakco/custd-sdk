@@ -182,6 +182,45 @@ export const operatorRows: RowArea = {
     { id: "admin-api GET /api/v1/admin/storage-usage", call: (c) => c.custd.admin.usage.listStorageUsage() },
     { id: "admin-api GET /api/v1/admin/storage-usage/me", call: (c) => c.custd.admin.usage.getRetainedUsage() },
     { id: "admin-api GET /api/v1/admin/user-roles", call: (c) => c.custd.admin.users.listRoles() },
+    {
+      id: "admin-api GET /api/v1/admin/company-roles",
+      query: { companySlug: "acme" },
+      call: (c) => c.custd.admin.companyRoles.list("acme"),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/company-roles",
+      query: { companySlug: "acme" },
+      call: (c) => c.custd.admin.companyRoles.create({ slug: "support", name: "Support" }, "acme"),
+    },
+    {
+      id: "admin-api GET /api/v1/admin/company-roles/{roleSlug}",
+      params: { roleSlug: "support" },
+      query: { companySlug: "acme" },
+      call: (c) => c.custd.admin.companyRoles.get("support", "acme"),
+    },
+    {
+      id: "admin-api PUT /api/v1/admin/company-roles/{roleSlug}",
+      params: { roleSlug: "support" },
+      query: { companySlug: "acme" },
+      call: (c) => c.custd.admin.companyRoles.update("support", { name: "Support" }, "acme"),
+    },
+    {
+      id: "admin-api DELETE /api/v1/admin/company-roles/{roleSlug}",
+      params: { roleSlug: "support" },
+      query: { companySlug: "acme" },
+      call: (c) => c.custd.admin.companyRoles.delete("support", "acme"),
+    },
+    { id: "admin-api GET /api/v1/admin/superusers", call: (c) => c.custd.admin.superusers.list() },
+    {
+      id: "admin-api PUT /api/v1/admin/superusers/{userUuid}",
+      params: { userUuid: "userUuid-1" },
+      call: (c) => c.custd.admin.superusers.grant("userUuid-1"),
+    },
+    {
+      id: "admin-api DELETE /api/v1/admin/superusers/{userUuid}",
+      params: { userUuid: "userUuid-1" },
+      call: (c) => c.custd.admin.superusers.remove("userUuid-1"),
+    },
   ],
   decoded: [
     "admin-api GET /api/v1/admin/accounting/evidence",

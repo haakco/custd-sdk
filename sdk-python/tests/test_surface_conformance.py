@@ -3211,10 +3211,37 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api PUT /api/v1/notification-destinations/{eventSlug}": RouteCase(
         "/api/v1/notification-destinations/a1", lambda c: c.admin.notification_destinations.put("a1", {})
     ),
+    "admin-api GET /api/v1/admin/company-roles": RouteCase(
+        "/api/v1/admin/company-roles", lambda c: c.admin.company_roles.list()
+    ),
+    "admin-api POST /api/v1/admin/company-roles": RouteCase(
+        "/api/v1/admin/company-roles",
+        lambda c: c.admin.company_roles.create({"slug": "support", "name": "Support"}),
+    ),
+    "admin-api GET /api/v1/admin/company-roles/{roleSlug}": RouteCase(
+        "/api/v1/admin/company-roles/support", lambda c: c.admin.company_roles.get("support")
+    ),
+    "admin-api PUT /api/v1/admin/company-roles/{roleSlug}": RouteCase(
+        "/api/v1/admin/company-roles/support", lambda c: c.admin.company_roles.update("support", {"name": "Support"})
+    ),
+    "admin-api DELETE /api/v1/admin/company-roles/{roleSlug}": RouteCase(
+        "/api/v1/admin/company-roles/support", lambda c: c.admin.company_roles.delete("support")
+    ),
+    "admin-api GET /api/v1/admin/superusers": RouteCase(
+        "/api/v1/admin/superusers", lambda c: c.admin.superusers.list()
+    ),
+    "admin-api PUT /api/v1/admin/superusers/{userUuid}": RouteCase(
+        "/api/v1/admin/superusers/a1", lambda c: c.admin.superusers.grant("a1")
+    ),
+    "admin-api DELETE /api/v1/admin/superusers/{userUuid}": RouteCase(
+        "/api/v1/admin/superusers/a1", lambda c: c.admin.superusers.remove("a1")
+    ),
 }
 
 # A JSON null list in the minimal example must come back as []. Operation ID -> path to the list.
 NULL_LISTS: dict[str, tuple[str, ...]] = {
+    "admin-api GET /api/v1/admin/company-roles": ("roles",),
+    "admin-api GET /api/v1/admin/superusers": ("superusers",),
     "admin-api GET /api/v1/app/messages/coverage": ("chats",),
     "admin-api GET /api/v1/app/messages/people": ("people",),
     "admin-api GET /api/v1/app/messages/chats": ("chats",),

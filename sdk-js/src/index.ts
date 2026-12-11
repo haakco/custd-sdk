@@ -144,6 +144,7 @@ export type {
 } from "./admin-campaign-email.js";
 export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
 
+import { CompanyRoleAdminClient, SuperuserAdminClient } from "./admin-company-roles.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -4446,6 +4447,8 @@ class AdminNamespace {
   readonly workflowTimings: WorkflowTimingAdminClient;
   readonly users: AdminUserAdminClient;
   readonly uncertaintyModels: UncertaintyModelAdminClient;
+  readonly companyRoles: CompanyRoleAdminClient;
+  readonly superusers: SuperuserAdminClient;
   readonly impersonation: ImpersonationAdminClient;
   readonly system: SystemAdminClient;
   readonly environmentPolicy: EnvironmentPolicyAdminClient;
@@ -4498,6 +4501,8 @@ class AdminNamespace {
     this.workflowTimings = new WorkflowTimingAdminClient(request);
     this.users = new AdminUserAdminClient(request);
     this.uncertaintyModels = new UncertaintyModelAdminClient(request);
+    this.companyRoles = new CompanyRoleAdminClient(request);
+    this.superusers = new SuperuserAdminClient(request);
     this.impersonation = new ImpersonationAdminClient(request);
     this.system = new SystemAdminClient(request);
     this.environmentPolicy = new EnvironmentPolicyAdminClient(request);
@@ -5815,6 +5820,7 @@ function randomUUID(): string {
 
 export * from "./admin-accounting-evidence.js";
 export * from "./admin-campaign-email.js";
+export * from "./admin-company-roles.js";
 export * from "./admin-email-relay.js";
 export * from "./admin-environment-policy.js";
 export * from "./admin-error-issues.js";

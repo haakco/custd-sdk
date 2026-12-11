@@ -1286,6 +1286,7 @@ class AdminClient:
         from .admin_audit import AuditAdminClient
         from .admin_auth_projects import AuthProjectAdminClient
         from .admin_campaign_email import CampaignEmailAdminClient
+        from .admin_company_roles import CompanyRoleAdminClient, SuperuserAdminClient
         from .admin_data_labels import DataLabelAdminClient
         from .admin_data_scopes import DataScopeAdminClient
         from .admin_machine_access import MachineAccessAdminClient
@@ -1348,6 +1349,8 @@ class AdminClient:
         self.impersonation = ImpersonationAdminClient(self)
         self.oauth_client_admissions = OAuthClientAdmissionAdminClient(self)
         self.uncertainty_models = UncertaintyModelAdminClient(self)
+        self.company_roles = CompanyRoleAdminClient(self)
+        self.superusers = SuperuserAdminClient(self)
         self.privacy = PrivacyAdminClient(self)
         self.ingest = IngestAdminClient(self)
         self.system = SystemAdminClient(self)
