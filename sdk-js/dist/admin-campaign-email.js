@@ -129,6 +129,95 @@ export class CampaignEmailAdminClient {
     recordContactEvent(companySlug, body) {
         return this.apiRequest("POST", `${contactsPath(companySlug)}/events`, body);
     }
+    checkEmailAddresses(companySlug, body) {
+        return this.apiRequest("POST", addressChecksPath(companySlug), body);
+    }
+    listInboundEmailDomains(companySlug) {
+        return this.apiRequest("GET", inboundDomainsPath(companySlug));
+    }
+    createInboundEmailDomain(companySlug, body) {
+        return this.apiRequest("POST", inboundDomainsPath(companySlug), body);
+    }
+    verifyInboundEmailDomain(companySlug, domainId) {
+        return this.apiRequest("POST", `${inboundDomainsPath(companySlug)}/${encodeURIComponent(domainId)}/verify`);
+    }
+    revokeInboundEmailDomain(companySlug, domainId) {
+        return this.apiRequest("DELETE", `${inboundDomainsPath(companySlug)}/${encodeURIComponent(domainId)}`);
+    }
+    eraseInboundEmailMessages(companySlug, body) {
+        return this.apiRequest("POST", `${inboundMessagesPath(companySlug)}/erase`, body);
+    }
+    getTrackingSettings(companySlug) {
+        return this.apiRequest("GET", trackingSettingsPath(companySlug));
+    }
+    updateTrackingSettings(companySlug, body) {
+        return this.apiRequest("PUT", trackingSettingsPath(companySlug), body);
+    }
+    getTrackingMetrics(companySlug, filter) {
+        const params = new URLSearchParams();
+        if (filter?.deliveryUuid)
+            params.set("deliveryUuid", filter.deliveryUuid);
+        if (filter?.runId)
+            params.set("runId", filter.runId);
+        if (filter?.journeyId)
+            params.set("journeyId", filter.journeyId);
+        return this.apiRequest("GET", withQuery(trackingMetricsPath(companySlug), params));
+    }
+    listMessageArchives(companySlug, filter) {
+        const params = new URLSearchParams();
+        if (filter?.recipient)
+            params.set("recipient", filter.recipient);
+        if (filter?.deliveryUuid)
+            params.set("deliveryUuid", filter.deliveryUuid);
+        return this.apiRequest("GET", withQuery(archivesPath(companySlug), params));
+    }
+    getMessageArchive(companySlug, deliveryUuid) {
+        return this.apiRequest("GET", `${archivesPath(companySlug)}/${encodeURIComponent(deliveryUuid)}`);
+    }
+    eraseMessageArchives(companySlug, body) {
+        return this.apiRequest("POST", `${archivesPath(companySlug)}/erase`, body);
+    }
+    listLeadScoreRules(companySlug) {
+        return this.apiRequest("GET", leadScoreRulesPath(companySlug));
+    }
+    createLeadScoreRule(companySlug, body) {
+        return this.apiRequest("POST", leadScoreRulesPath(companySlug), body);
+    }
+    updateLeadScoreRule(companySlug, ruleId, body) {
+        return this.apiRequest("PUT", `${leadScoreRulesPath(companySlug)}/${encodeURIComponent(ruleId)}`, body);
+    }
+    deleteLeadScoreRule(companySlug, ruleId) {
+        return this.apiRequest("DELETE", `${leadScoreRulesPath(companySlug)}/${encodeURIComponent(ruleId)}`);
+    }
+    listLeadScores(companySlug, filter) {
+        const params = new URLSearchParams();
+        if (filter?.email)
+            params.set("email", filter.email);
+        if (filter?.limit !== undefined)
+            params.set("limit", String(filter.limit));
+        return this.apiRequest("GET", withQuery(leadScoresPath(companySlug), params));
+    }
+    listCRMConnectors(companySlug) {
+        return this.apiRequest("GET", crmConnectorsPath(companySlug));
+    }
+    createCRMConnector(companySlug, body) {
+        return this.apiRequest("POST", crmConnectorsPath(companySlug), body);
+    }
+    updateCRMConnector(companySlug, connectorId, body) {
+        return this.apiRequest("PUT", `${crmConnectorsPath(companySlug)}/${encodeURIComponent(connectorId)}`, body);
+    }
+    revokeCRMConnector(companySlug, connectorId) {
+        return this.apiRequest("POST", `${crmConnectorsPath(companySlug)}/${encodeURIComponent(connectorId)}/revoke`);
+    }
+    queueCRMSync(companySlug, connectorId, body) {
+        return this.apiRequest("POST", `${crmConnectorsPath(companySlug)}/${encodeURIComponent(connectorId)}/sync`, body);
+    }
+    listCRMSyncDeliveries(companySlug, connectorId, filter) {
+        const params = new URLSearchParams();
+        if (filter?.limit !== undefined)
+            params.set("limit", String(filter.limit));
+        return this.apiRequest("GET", withQuery(`${crmConnectorsPath(companySlug)}/${encodeURIComponent(connectorId)}/deliveries`, params));
+    }
     async run(method, path, companySlug, body) {
         const status = await this.request(method, scoped(path, companySlug), body);
         return { ...status, deliveries: status.deliveries ?? [] };
@@ -157,4 +246,35 @@ function journeysPath(companySlug) {
 }
 function contactsPath(companySlug) {
     return `/campaign-email/contacts/${encodeURIComponent(companySlug)}`;
+}
+function addressChecksPath(companySlug) {
+    return `/campaign-email/address-checks/${encodeURIComponent(companySlug)}`;
+}
+function inboundDomainsPath(companySlug) {
+    return `/campaign-email/inbound-domains/${encodeURIComponent(companySlug)}`;
+}
+function inboundMessagesPath(companySlug) {
+    return `/campaign-email/inbound-messages/${encodeURIComponent(companySlug)}`;
+}
+function trackingSettingsPath(companySlug) {
+    return `/campaign-email/tracking-settings/${encodeURIComponent(companySlug)}`;
+}
+function trackingMetricsPath(companySlug) {
+    return `/campaign-email/tracking-metrics/${encodeURIComponent(companySlug)}`;
+}
+function archivesPath(companySlug) {
+    return `/campaign-email/archives/${encodeURIComponent(companySlug)}`;
+}
+function leadScoreRulesPath(companySlug) {
+    return `/campaign-email/lead-scoring/rules/${encodeURIComponent(companySlug)}`;
+}
+function leadScoresPath(companySlug) {
+    return `/campaign-email/lead-scoring/scores/${encodeURIComponent(companySlug)}`;
+}
+function crmConnectorsPath(companySlug) {
+    return `/campaign-email/crm-connectors/${encodeURIComponent(companySlug)}`;
+}
+function withQuery(path, params) {
+    const query = params.toString();
+    return query ? `${path}?${query}` : path;
 }

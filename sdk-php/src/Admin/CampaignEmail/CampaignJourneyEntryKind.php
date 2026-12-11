@@ -11,4 +11,6 @@ final class CampaignJourneyEntryKind
     public const EVENT = 'event';
 
     public const SEGMENT = 'segment';
+
+    public const SCORE = 'score';
 }

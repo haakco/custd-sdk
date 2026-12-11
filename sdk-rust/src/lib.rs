@@ -64,6 +64,7 @@ mod browser_login;
 mod campaign_email;
 mod campaign_journeys;
 mod campaign_newsletters;
+mod campaign_release6_7;
 mod client;
 mod data_labels;
 mod data_scopes;
@@ -484,6 +485,22 @@ pub use campaign_journeys::{
 };
 pub use campaign_newsletters::{
     CampaignNewsletter, CampaignNewsletterList, CampaignNewsletterRequest,
+};
+pub use campaign_release6_7::{
+    CampaignContactLeadScore, CampaignContactLeadScoreList, CampaignCrmConnector,
+    CampaignCrmConnectorList, CampaignCrmConnectorRequest, CampaignCrmSyncDelivery,
+    CampaignCrmSyncDeliveryList, CampaignCrmSyncDeliveryState, CampaignCrmSyncRequest,
+    CampaignEmailAddressCheckReason, CampaignEmailAddressCheckRequest,
+    CampaignEmailAddressCheckResponse, CampaignEmailAddressCheckResult,
+    CampaignEmailAddressCheckStatus, CampaignInboundEmailDomain,
+    CampaignInboundEmailDomainCreateRequest, CampaignInboundEmailDomainList,
+    CampaignInboundEmailEraseRequest, CampaignInboundEmailEraseResponse, CampaignLeadScoreRule,
+    CampaignLeadScoreRuleList, CampaignLeadScoreRuleRequest, CampaignLeadScoreTriggerKind,
+    CampaignLeadScoresQuery, CampaignMessageArchiveDetail, CampaignMessageArchiveEraseRequest,
+    CampaignMessageArchiveEraseResponse, CampaignMessageArchiveItem, CampaignMessageArchiveList,
+    CampaignMessageArchiveQuery, CampaignTrackingCounts, CampaignTrackingMetricsQuery,
+    CampaignTrackingSettings, CampaignTrackingSettingsRequest, CampaignTrackingStepSummary,
+    CampaignTrackingSummary,
 };
 pub use client::{ResponseMetadata, record_metadata};
 pub use data_labels::{

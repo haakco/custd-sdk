@@ -98,3 +98,49 @@ fn contact_event_sends_its_id_and_reports_a_repeat() {
     assert_eq!(sent.header("authorization"), Some("Bearer app-token"));
     assert_eq!(serde_json::from_str::<Value>(&sent.body).unwrap(), event);
 }
+
+#[test]
+fn journeys_round_trip_release7_score_and_action_steps() {
+    let draft_json = json!({
+        "name": "Hot leads",
+        "definition": {
+            "entry": {"kind": "score", "minScore": 50},
+            "steps": [
+                {"id": "qualify", "kind": "condition", "minScore": 80, "otherwise": "done"},
+                {
+                    "id": "alert_sales",
+                    "kind": "notify_slack",
+                    "messageTitle": "Hot lead",
+                    "messageBody": "Score crossed 80",
+                },
+                {"id": "emit_hook", "kind": "notify_webhook", "webhookEvent": "lead.qualified"},
+                {
+                    "id": "push_crm",
+                    "kind": "sync_crm",
+                    "connectorId": "0193dcde-33e0-710a-a507-55fc9a4c142b",
+                },
+                {"id": "done", "kind": "exit"},
+            ],
+        },
+    });
+    let parsed: CampaignJourneyDraft = serde_json::from_value(draft_json.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&parsed).unwrap(), draft_json);
+    assert_eq!(parsed.definition.entry.min_score, Some(50));
+    assert_eq!(parsed.definition.steps[0].min_score, Some(80));
+    assert_eq!(
+        parsed.definition.steps[1].message_title.as_deref(),
+        Some("Hot lead")
+    );
+    assert_eq!(
+        parsed.definition.steps[1].message_body.as_deref(),
+        Some("Score crossed 80")
+    );
+    assert_eq!(
+        parsed.definition.steps[2].webhook_event.as_deref(),
+        Some("lead.qualified")
+    );
+    assert_eq!(
+        parsed.definition.steps[3].connector_id.as_deref(),
+        Some("0193dcde-33e0-710a-a507-55fc9a4c142b")
+    );
+}

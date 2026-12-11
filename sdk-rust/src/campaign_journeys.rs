@@ -16,6 +16,7 @@ pub enum CampaignJourneyEntryKind {
     Signup,
     Event,
     Segment,
+    Score,
 }
 
 /// Which contacts start a journey.
@@ -32,15 +33,21 @@ pub struct CampaignJourneyEntry {
     /// Set for [`CampaignJourneyEntryKind::Segment`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub segment_id: Option<String>,
+    /// Minimum lead score that starts the journey, when kind is [`CampaignJourneyEntryKind::Score`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_score: Option<i64>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "lowercase")]
+#[serde(rename_all = "snake_case")]
 pub enum CampaignJourneyStepKind {
     Send,
     Wait,
     Condition,
     Exit,
+    NotifySlack,
+    NotifyWebhook,
+    SyncCrm,
 }
 
 /// One step of a journey. Steps run in order.
@@ -62,9 +69,24 @@ pub struct CampaignJourneyStep {
     pub event: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub segment_id: Option<String>,
+    /// Meets a condition when the contact's lead score is at least this value.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_score: Option<i64>,
     /// The later step to go to when a condition is not met. `None` ends the journey.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub otherwise: Option<String>,
+    /// Title posted to Slack by a [`CampaignJourneyStepKind::NotifySlack`] step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message_title: Option<String>,
+    /// Body posted to Slack by a [`CampaignJourneyStepKind::NotifySlack`] step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message_body: Option<String>,
+    /// Event name delivered to signed webhooks by a [`CampaignJourneyStepKind::NotifyWebhook`] step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub webhook_event: Option<String>,
+    /// CRM connector UUID targeted by a [`CampaignJourneyStepKind::SyncCrm`] step.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub connector_id: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

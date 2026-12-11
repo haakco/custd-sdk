@@ -249,6 +249,168 @@ export const notifyRows: RowArea = {
       call: (c) => c.custd.admin.campaignEmail.setSignupForm("acme", false),
     },
     {
+      id: "notification-api POST /api/v1/campaign-email/address-checks/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.checkEmailAddresses("acme", { addresses: ["sample@example.test"] }),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/inbound-domains/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.listInboundEmailDomains("acme"),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/inbound-domains/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.createInboundEmailDomain("acme", { domain: "reply.example.test" }),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}/verify",
+      params: { companySlug: "acme", domainId: "domain-1" },
+      call: (c) => c.custd.admin.campaignEmail.verifyInboundEmailDomain("acme", "domain-1"),
+    },
+    {
+      id: "notification-api DELETE /api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}",
+      params: { companySlug: "acme", domainId: "domain-1" },
+      call: (c) => c.custd.admin.campaignEmail.revokeInboundEmailDomain("acme", "domain-1"),
+      response: () => new Response(null, { status: 204 }),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/inbound-messages/{companySlug}/erase",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.eraseInboundEmailMessages("acme", { email: "sample@example.test" }),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/tracking-settings/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.getTrackingSettings("acme"),
+    },
+    {
+      id: "notification-api PUT /api/v1/campaign-email/tracking-settings/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.updateTrackingSettings("acme", {
+          trackingEnabled: true,
+          openTrackingEnabled: true,
+          clickTrackingEnabled: true,
+          brandedBaseUrl: "https://track.example.test",
+          archiveEnabled: false,
+          archiveRetentionDays: 30,
+        }),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/tracking-metrics/{companySlug}",
+      params: { companySlug: "acme" },
+      query: { deliveryUuid: "delivery-1", runId: "run-1", journeyId: "journey-1" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.getTrackingMetrics("acme", {
+          deliveryUuid: "delivery-1",
+          runId: "run-1",
+          journeyId: "journey-1",
+        }),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/archives/{companySlug}",
+      params: { companySlug: "acme" },
+      query: { recipient: "sample@example.test", deliveryUuid: "delivery-1" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.listMessageArchives("acme", {
+          recipient: "sample@example.test",
+          deliveryUuid: "delivery-1",
+        }),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/archives/{companySlug}/{deliveryUuid}",
+      params: { companySlug: "acme", deliveryUuid: "delivery-1" },
+      call: (c) => c.custd.admin.campaignEmail.getMessageArchive("acme", "delivery-1"),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/archives/{companySlug}/erase",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.eraseMessageArchives("acme", { recipientEmail: "sample@example.test" }),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/lead-scoring/rules/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.listLeadScoreRules("acme"),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/lead-scoring/rules/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.createLeadScoreRule("acme", {
+          name: "Demo booked",
+          triggerKind: "event",
+          eventName: "demo.booked",
+          points: 20,
+        }),
+    },
+    {
+      id: "notification-api PUT /api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}",
+      params: { companySlug: "acme", ruleId: "rule-1" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.updateLeadScoreRule("acme", "rule-1", {
+          name: "Demo booked",
+          triggerKind: "event",
+          eventName: "demo.booked",
+          points: 25,
+        }),
+    },
+    {
+      id: "notification-api DELETE /api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}",
+      params: { companySlug: "acme", ruleId: "rule-1" },
+      call: (c) => c.custd.admin.campaignEmail.deleteLeadScoreRule("acme", "rule-1"),
+      response: () => new Response(null, { status: 204 }),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/lead-scoring/scores/{companySlug}",
+      params: { companySlug: "acme" },
+      query: { email: "sample@example.test", limit: "25" },
+      call: (c) => c.custd.admin.campaignEmail.listLeadScores("acme", { email: "sample@example.test", limit: 25 }),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.listCRMConnectors("acme"),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.createCRMConnector("acme", {
+          name: "Sales CRM",
+          endpointUrl: "https://crm.example.test/sync",
+        }),
+    },
+    {
+      id: "notification-api PUT /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}",
+      params: { companySlug: "acme", connectorId: "connector-1" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.updateCRMConnector("acme", "connector-1", {
+          name: "Sales CRM",
+          endpointUrl: "https://crm.example.test/sync",
+        }),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/revoke",
+      params: { companySlug: "acme", connectorId: "connector-1" },
+      call: (c) => c.custd.admin.campaignEmail.revokeCRMConnector("acme", "connector-1"),
+    },
+    {
+      id: "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/sync",
+      params: { companySlug: "acme", connectorId: "connector-1" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.queueCRMSync("acme", "connector-1", {
+          email: "sample@example.test",
+          idempotencyKey: "sync-1",
+        }),
+    },
+    {
+      id: "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries",
+      params: { companySlug: "acme", connectorId: "connector-1" },
+      query: { limit: "25" },
+      call: (c) => c.custd.admin.campaignEmail.listCRMSyncDeliveries("acme", "connector-1", { limit: 25 }),
+    },
+    {
       id: "admin-api POST /api/v1/admin/campaign-email-revisions",
       query: acme,
       call: (c) => c.custd.admin.campaignEmail.createRevision(dto(), "acme"),

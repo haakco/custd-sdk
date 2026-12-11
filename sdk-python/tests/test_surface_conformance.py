@@ -3022,6 +3022,116 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/campaign-email/signup-forms/acme",
         lambda c: c.admin.campaign_email.set_signup_form("acme", {"enabled": False}),
     ),
+    "notification-api POST /api/v1/campaign-email/address-checks/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/address-checks/acme",
+        lambda c: c.admin.campaign_email.check_email_addresses("acme", {"addresses": ["a@example.test"]}),
+    ),
+    "notification-api GET /api/v1/campaign-email/inbound-domains/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/inbound-domains/acme",
+        lambda c: c.admin.campaign_email.list_inbound_email_domains("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/inbound-domains/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/inbound-domains/acme",
+        lambda c: c.admin.campaign_email.create_inbound_email_domain("acme", {"domain": "reply.example.test"}),
+    ),
+    "notification-api POST /api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}/verify": RouteCase(
+        f"/api/v1/campaign-email/inbound-domains/acme/{U}/verify",
+        lambda c: c.admin.campaign_email.verify_inbound_email_domain("acme", U),
+    ),
+    "notification-api DELETE /api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}": RouteCase(
+        f"/api/v1/campaign-email/inbound-domains/acme/{U}",
+        lambda c: c.admin.campaign_email.revoke_inbound_email_domain("acme", U),
+    ),
+    "notification-api POST /api/v1/campaign-email/inbound-messages/{companySlug}/erase": RouteCase(
+        "/api/v1/campaign-email/inbound-messages/acme/erase",
+        lambda c: c.admin.campaign_email.erase_inbound_email_messages("acme", {"email": "a@example.test"}),
+    ),
+    "notification-api GET /api/v1/campaign-email/tracking-settings/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/tracking-settings/acme",
+        lambda c: c.admin.campaign_email.get_tracking_settings("acme"),
+    ),
+    "notification-api PUT /api/v1/campaign-email/tracking-settings/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/tracking-settings/acme",
+        lambda c: c.admin.campaign_email.update_tracking_settings(
+            "acme",
+            {
+                "trackingEnabled": True,
+                "openTrackingEnabled": True,
+                "clickTrackingEnabled": True,
+                "brandedBaseUrl": "https://track.example.test",
+                "archiveEnabled": False,
+                "archiveRetentionDays": 30,
+            },
+        ),
+    ),
+    "notification-api GET /api/v1/campaign-email/tracking-metrics/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/tracking-metrics/acme",
+        lambda c: c.admin.campaign_email.get_tracking_metrics("acme"),
+    ),
+    "notification-api GET /api/v1/campaign-email/archives/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/archives/acme",
+        lambda c: c.admin.campaign_email.list_message_archives("acme"),
+    ),
+    "notification-api GET /api/v1/campaign-email/archives/{companySlug}/{deliveryUuid}": RouteCase(
+        f"/api/v1/campaign-email/archives/acme/{U}",
+        lambda c: c.admin.campaign_email.get_message_archive("acme", U),
+    ),
+    "notification-api POST /api/v1/campaign-email/archives/{companySlug}/erase": RouteCase(
+        "/api/v1/campaign-email/archives/acme/erase",
+        lambda c: c.admin.campaign_email.erase_message_archives("acme", {"deliveryUuid": U}),
+    ),
+    "notification-api GET /api/v1/campaign-email/lead-scoring/rules/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/lead-scoring/rules/acme",
+        lambda c: c.admin.campaign_email.list_lead_score_rules("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/lead-scoring/rules/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/lead-scoring/rules/acme",
+        lambda c: c.admin.campaign_email.create_lead_score_rule(
+            "acme", {"name": "Trial", "triggerKind": "event", "eventName": "trial.started", "points": 10}
+        ),
+    ),
+    "notification-api PUT /api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}": RouteCase(
+        f"/api/v1/campaign-email/lead-scoring/rules/acme/{U}",
+        lambda c: c.admin.campaign_email.update_lead_score_rule(
+            "acme", U, {"name": "Trial", "triggerKind": "event", "eventName": "trial.started", "points": 20}
+        ),
+    ),
+    "notification-api DELETE /api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}": RouteCase(
+        f"/api/v1/campaign-email/lead-scoring/rules/acme/{U}",
+        lambda c: c.admin.campaign_email.delete_lead_score_rule("acme", U),
+    ),
+    "notification-api GET /api/v1/campaign-email/lead-scoring/scores/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/lead-scoring/scores/acme",
+        lambda c: c.admin.campaign_email.list_lead_scores("acme"),
+    ),
+    "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/crm-connectors/acme",
+        lambda c: c.admin.campaign_email.list_crm_connectors("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/crm-connectors/acme",
+        lambda c: c.admin.campaign_email.create_crm_connector(
+            "acme", {"name": "CRM", "endpointUrl": "https://crm.example.test/sync"}
+        ),
+    ),
+    "notification-api PUT /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}": RouteCase(
+        f"/api/v1/campaign-email/crm-connectors/acme/{U}",
+        lambda c: c.admin.campaign_email.update_crm_connector(
+            "acme", U, {"name": "CRM", "endpointUrl": "https://crm.example.test/sync"}
+        ),
+    ),
+    "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/revoke": RouteCase(
+        f"/api/v1/campaign-email/crm-connectors/acme/{U}/revoke",
+        lambda c: c.admin.campaign_email.revoke_crm_connector("acme", U),
+    ),
+    "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/sync": RouteCase(
+        f"/api/v1/campaign-email/crm-connectors/acme/{U}/sync",
+        lambda c: c.admin.campaign_email.queue_crm_sync("acme", U, {"email": "a@example.test"}),
+    ),
+    "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries": RouteCase(
+        f"/api/v1/campaign-email/crm-connectors/acme/{U}/deliveries",
+        lambda c: c.admin.campaign_email.list_crm_sync_deliveries("acme", U),
+    ),
     "admin-api POST /api/v1/admin/campaign-email-revisions/{revision}/render": RouteCase(
         "/api/v1/admin/campaign-email-revisions/a1/render", lambda c: c.admin.campaign_email.render_revision("a1", {})
     ),
@@ -3258,6 +3368,15 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/runs": ("runs",),
     "admin-api GET /api/v1/admin/measurement/projects": ("projects",),
     "analytics-api GET /api/v1/reporting/outputs": ("outputs",),
+    "notification-api POST /api/v1/campaign-email/address-checks/{companySlug}": ("results",),
+    "notification-api GET /api/v1/campaign-email/inbound-domains/{companySlug}": ("domains",),
+    "notification-api GET /api/v1/campaign-email/archives/{companySlug}": ("items",),
+    "notification-api GET /api/v1/campaign-email/lead-scoring/rules/{companySlug}": ("rules",),
+    "notification-api GET /api/v1/campaign-email/lead-scoring/scores/{companySlug}": ("scores",),
+    "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}": ("connectors",),
+    "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries": (
+        "deliveries",
+    ),
 }
 
 
@@ -3472,6 +3591,18 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     "admin-api GET /api/v1/admin/usage/export": lambda c: c.admin.usage.export_usage(USAGE_WINDOW),
     "admin-api GET /api/v1/error-issues": lambda c: c.admin.error_issues.list(
         site_uuid=U, state="open", sort="last_seen", limit=10, cursor="next"
+    ),
+    "notification-api GET /api/v1/campaign-email/tracking-metrics/{companySlug}": (
+        lambda c: c.admin.campaign_email.get_tracking_metrics("acme", delivery_uuid=U, run_id=U, journey_id=U)
+    ),
+    "notification-api GET /api/v1/campaign-email/archives/{companySlug}": (
+        lambda c: c.admin.campaign_email.list_message_archives("acme", recipient="a@example.test", delivery_uuid=U)
+    ),
+    "notification-api GET /api/v1/campaign-email/lead-scoring/scores/{companySlug}": (
+        lambda c: c.admin.campaign_email.list_lead_scores("acme", email="a@example.test", limit=10)
+    ),
+    "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries": (
+        lambda c: c.admin.campaign_email.list_crm_sync_deliveries("acme", U, limit=10)
     ),
 }
 

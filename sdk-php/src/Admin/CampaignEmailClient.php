@@ -26,12 +26,39 @@ use HaakCo\Custd\Admin\CampaignEmail\CampaignJourney;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignJourneyDraft;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignJourneyList;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignJourneyRunRequest;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignLeadScoreFilter;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignMessageArchiveDetail;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignMessageArchiveEraseRequest;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignMessageArchiveEraseResponse;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignMessageArchiveFilter;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignMessageArchiveList;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignNewsletter;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignNewsletterList;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignNewsletterRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunScheduleRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignRunStatus;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignTrackingMetricsFilter;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignTrackingSettings;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignTrackingSettingsRequest;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignTrackingSummary;
 use HaakCo\Custd\Admin\CampaignEmail\Confirmation;
+use HaakCo\Custd\Admin\CampaignEmail\ContactLeadScoreList;
+use HaakCo\Custd\Admin\CampaignEmail\CRMConnector;
+use HaakCo\Custd\Admin\CampaignEmail\CRMConnectorList;
+use HaakCo\Custd\Admin\CampaignEmail\CRMConnectorRequest;
+use HaakCo\Custd\Admin\CampaignEmail\CRMSyncDelivery;
+use HaakCo\Custd\Admin\CampaignEmail\CRMSyncDeliveryList;
+use HaakCo\Custd\Admin\CampaignEmail\CRMSyncRequest;
+use HaakCo\Custd\Admin\CampaignEmail\EmailAddressCheckRequest;
+use HaakCo\Custd\Admin\CampaignEmail\EmailAddressCheckResponse;
+use HaakCo\Custd\Admin\CampaignEmail\InboundEmailDomain;
+use HaakCo\Custd\Admin\CampaignEmail\InboundEmailDomainCreateRequest;
+use HaakCo\Custd\Admin\CampaignEmail\InboundEmailDomainList;
+use HaakCo\Custd\Admin\CampaignEmail\InboundEmailEraseRequest;
+use HaakCo\Custd\Admin\CampaignEmail\InboundEmailEraseResponse;
+use HaakCo\Custd\Admin\CampaignEmail\LeadScoreRule;
+use HaakCo\Custd\Admin\CampaignEmail\LeadScoreRuleList;
+use HaakCo\Custd\Admin\CampaignEmail\LeadScoreRuleRequest;
 use HaakCo\Custd\Admin\CampaignEmail\Permission;
 use HaakCo\Custd\Admin\CampaignEmail\PublishCampaignEmailRevisionRequest;
 use HaakCo\Custd\Admin\CampaignEmail\Recipient;
@@ -298,6 +325,212 @@ final class CampaignEmailClient
         );
     }
 
+    /** Check up to 50 campaign email addresses for syntax and DNS mail routes. */
+    public function checkEmailAddresses(string $companySlug, EmailAddressCheckRequest $request): EmailAddressCheckResponse
+    {
+        return EmailAddressCheckResponse::fromPayload(
+            $this->http->object('POST', self::addressChecksPath($companySlug), [], $request->serialise()),
+        );
+    }
+
+    /** List registered inbound reply email domains for a company. */
+    public function listInboundEmailDomains(string $companySlug): InboundEmailDomainList
+    {
+        return InboundEmailDomainList::fromPayload(
+            $this->http->object('GET', self::inboundDomainsPath($companySlug)),
+        );
+    }
+
+    /** Register an inbound reply email domain and obtain its DNS verification record. */
+    public function createInboundEmailDomain(
+        string $companySlug,
+        InboundEmailDomainCreateRequest $request,
+    ): InboundEmailDomain {
+        return InboundEmailDomain::fromPayload(
+            $this->http->object('POST', self::inboundDomainsPath($companySlug), [], $request->serialise()),
+        );
+    }
+
+    /** Verify DNS ownership of an inbound reply email domain. */
+    public function verifyInboundEmailDomain(string $companySlug, string $domainId): InboundEmailDomain
+    {
+        return InboundEmailDomain::fromPayload(
+            $this->http->object('POST', self::inboundDomainsPath($companySlug) . '/' . rawurlencode($domainId) . '/verify'),
+        );
+    }
+
+    /** Revoke an inbound reply email domain so new inbound messages are no longer accepted. */
+    public function revokeInboundEmailDomain(string $companySlug, string $domainId): void
+    {
+        $this->http->none('DELETE', self::inboundDomainsPath($companySlug) . '/' . rawurlencode($domainId));
+    }
+
+    /** Erase stored inbound email messages by message UUID or sender email. */
+    public function eraseInboundEmailMessages(
+        string $companySlug,
+        InboundEmailEraseRequest $request,
+    ): InboundEmailEraseResponse {
+        return InboundEmailEraseResponse::fromPayload(
+            $this->http->object('POST', self::inboundMessagesPath($companySlug) . '/erase', [], $request->serialise()),
+        );
+    }
+
+    /** Read campaign email tracking and message archive settings. */
+    public function getTrackingSettings(string $companySlug): CampaignTrackingSettings
+    {
+        return CampaignTrackingSettings::fromPayload(
+            $this->http->object('GET', self::trackingSettingsPath($companySlug)),
+        );
+    }
+
+    /** Update campaign email tracking and message archive settings. */
+    public function updateTrackingSettings(
+        string $companySlug,
+        CampaignTrackingSettingsRequest $request,
+    ): CampaignTrackingSettings {
+        return CampaignTrackingSettings::fromPayload(
+            $this->http->object('PUT', self::trackingSettingsPath($companySlug), [], $request->serialise()),
+        );
+    }
+
+    /** Read open and click tracking metrics, separating human engagement from automated activity. */
+    public function getTrackingMetrics(
+        string $companySlug,
+        ?CampaignTrackingMetricsFilter $filter = null,
+    ): CampaignTrackingSummary {
+        return CampaignTrackingSummary::fromPayload(
+            $this->http->object('GET', self::trackingMetricsPath($companySlug), $filter?->toQuery() ?? []),
+        );
+    }
+
+    /** List archived campaign email messages. */
+    public function listMessageArchives(
+        string $companySlug,
+        ?CampaignMessageArchiveFilter $filter = null,
+    ): CampaignMessageArchiveList {
+        return CampaignMessageArchiveList::fromPayload(
+            $this->http->object('GET', self::archivesPath($companySlug), $filter?->toQuery() ?? []),
+        );
+    }
+
+    /** Read one archived campaign email message along with its decrypted HTML and plain-text bodies. */
+    public function getMessageArchive(string $companySlug, string $deliveryUuid): CampaignMessageArchiveDetail
+    {
+        return CampaignMessageArchiveDetail::fromPayload(
+            $this->http->object('GET', self::archivesPath($companySlug) . '/' . rawurlencode($deliveryUuid)),
+        );
+    }
+
+    /** Erase archived campaign email messages matching a recipient email and/or delivery UUID. */
+    public function eraseMessageArchives(
+        string $companySlug,
+        CampaignMessageArchiveEraseRequest $request,
+    ): CampaignMessageArchiveEraseResponse {
+        return CampaignMessageArchiveEraseResponse::fromPayload(
+            $this->http->object('POST', self::archivesPath($companySlug) . '/erase', [], $request->serialise()),
+        );
+    }
+
+    /** List campaign lead scoring rules for a company. */
+    public function listLeadScoreRules(string $companySlug): LeadScoreRuleList
+    {
+        return LeadScoreRuleList::fromPayload(
+            $this->http->object('GET', self::leadScoreRulesPath($companySlug)),
+        );
+    }
+
+    /** Create an event or contact-field lead scoring rule. */
+    public function createLeadScoreRule(string $companySlug, LeadScoreRuleRequest $request): LeadScoreRule
+    {
+        return LeadScoreRule::fromPayload(
+            $this->http->object('POST', self::leadScoreRulesPath($companySlug), [], $request->serialise()),
+        );
+    }
+
+    /** Update an existing campaign lead scoring rule. */
+    public function updateLeadScoreRule(
+        string $companySlug,
+        string $ruleId,
+        LeadScoreRuleRequest $request,
+    ): LeadScoreRule {
+        return LeadScoreRule::fromPayload(
+            $this->http->object('PUT', self::leadScoreRulesPath($companySlug) . '/' . rawurlencode($ruleId), [], $request->serialise()),
+        );
+    }
+
+    /** Delete a campaign lead scoring rule. */
+    public function deleteLeadScoreRule(string $companySlug, string $ruleId): void
+    {
+        $this->http->none('DELETE', self::leadScoreRulesPath($companySlug) . '/' . rawurlencode($ruleId));
+    }
+
+    /** List materialized contact lead scores for a company. */
+    public function listLeadScores(
+        string $companySlug,
+        ?CampaignLeadScoreFilter $filter = null,
+    ): ContactLeadScoreList {
+        return ContactLeadScoreList::fromPayload(
+            $this->http->object('GET', self::leadScoresPath($companySlug), $filter?->toQuery() ?? []),
+        );
+    }
+
+    /** List campaign CRM sync connectors for a company. */
+    public function listCRMConnectors(string $companySlug): CRMConnectorList
+    {
+        return CRMConnectorList::fromPayload(
+            $this->http->object('GET', self::crmConnectorsPath($companySlug)),
+        );
+    }
+
+    /** Create a campaign CRM sync connector. */
+    public function createCRMConnector(string $companySlug, CRMConnectorRequest $request): CRMConnector
+    {
+        return CRMConnector::fromPayload(
+            $this->http->object('POST', self::crmConnectorsPath($companySlug), [], $request->serialise()),
+        );
+    }
+
+    /** Update a campaign CRM sync connector. */
+    public function updateCRMConnector(
+        string $companySlug,
+        string $connectorId,
+        CRMConnectorRequest $request,
+    ): CRMConnector {
+        return CRMConnector::fromPayload(
+            $this->http->object('PUT', self::crmConnectorsPath($companySlug) . '/' . rawurlencode($connectorId), [], $request->serialise()),
+        );
+    }
+
+    /** Permanently revoke a campaign CRM sync connector. */
+    public function revokeCRMConnector(string $companySlug, string $connectorId): CRMConnector
+    {
+        return CRMConnector::fromPayload(
+            $this->http->object('POST', self::crmConnectorsPath($companySlug) . '/' . rawurlencode($connectorId) . '/revoke'),
+        );
+    }
+
+    /** Queue one idempotent contact sync delivery for a CRM connector. */
+    public function queueCRMSync(
+        string $companySlug,
+        string $connectorId,
+        CRMSyncRequest $request,
+    ): CRMSyncDelivery {
+        return CRMSyncDelivery::fromPayload(
+            $this->http->object('POST', self::crmConnectorsPath($companySlug) . '/' . rawurlencode($connectorId) . '/sync', [], $request->serialise()),
+        );
+    }
+
+    /** List CRM sync deliveries for a connector. */
+    public function listCRMSyncDeliveries(
+        string $companySlug,
+        string $connectorId,
+        ?int $limit = null,
+    ): CRMSyncDeliveryList {
+        return CRMSyncDeliveryList::fromPayload(
+            $this->http->object('GET', self::crmConnectorsPath($companySlug) . '/' . rawurlencode($connectorId) . '/deliveries', ['limit' => $limit]),
+        );
+    }
+
     private static function newslettersPath(string $companySlug): string
     {
         return '/api/v1/campaign-email/newsletters/' . rawurlencode($companySlug);
@@ -321,5 +554,50 @@ final class CampaignEmailClient
     private static function audienceListsPath(string $companySlug): string
     {
         return '/api/v1/campaign-email/audience-lists/' . rawurlencode($companySlug);
+    }
+
+    private static function addressChecksPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/address-checks/' . rawurlencode($companySlug);
+    }
+
+    private static function inboundDomainsPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/inbound-domains/' . rawurlencode($companySlug);
+    }
+
+    private static function inboundMessagesPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/inbound-messages/' . rawurlencode($companySlug);
+    }
+
+    private static function trackingSettingsPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/tracking-settings/' . rawurlencode($companySlug);
+    }
+
+    private static function trackingMetricsPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/tracking-metrics/' . rawurlencode($companySlug);
+    }
+
+    private static function archivesPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/archives/' . rawurlencode($companySlug);
+    }
+
+    private static function leadScoreRulesPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/lead-scoring/rules/' . rawurlencode($companySlug);
+    }
+
+    private static function leadScoresPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/lead-scoring/scores/' . rawurlencode($companySlug);
+    }
+
+    private static function crmConnectorsPath(string $companySlug): string
+    {
+        return '/api/v1/campaign-email/crm-connectors/' . rawurlencode($companySlug);
     }
 }

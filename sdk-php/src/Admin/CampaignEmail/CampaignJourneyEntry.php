@@ -17,6 +17,7 @@ final readonly class CampaignJourneyEntry
         public ?string $audienceListId = null,
         public ?string $event = null,
         public ?string $segmentId = null,
+        public ?int $minScore = null,
     ) {
     }
 
@@ -27,10 +28,11 @@ final readonly class CampaignJourneyEntry
             Fields::optionalString($payload, 'audienceListId'),
             Fields::optionalString($payload, 'event'),
             Fields::optionalString($payload, 'segmentId'),
+            Fields::optionalInteger($payload, 'minScore'),
         );
     }
 
-    /** @return array<string, string> */
+    /** @return array<string, string|int> */
     public function serialise(): array
     {
         return array_filter([
@@ -38,6 +40,7 @@ final readonly class CampaignJourneyEntry
             'audienceListId' => $this->audienceListId,
             'event' => $this->event,
             'segmentId' => $this->segmentId,
-        ], static fn (?string $value): bool => $value !== null);
+            'minScore' => $this->minScore,
+        ], static fn (string|int|null $value): bool => $value !== null);
     }
 }

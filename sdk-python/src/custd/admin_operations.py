@@ -453,7 +453,9 @@ class SystemStorageStatus(TypedDict):
     attributedStorageBytes: int
     effectiveLimitBytes: int
     measuredAt: str
+    observed: bool
     percentUsed: float
+    reason: NotRequired[str]
     retainedLogicalBytes: int
     tenantCount: int
 

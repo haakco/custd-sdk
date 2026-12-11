@@ -19,16 +19,25 @@ from custd import (
     CampaignContactEvent,
     CampaignContactField,
     CampaignContactProfileUpdate,
+    CampaignCRMConnectorRequest,
+    CampaignCRMSyncRequest,
+    CampaignEmailAddressCheckRequest,
+    CampaignInboundEmailDomainCreateRequest,
+    CampaignInboundEmailEraseRequest,
     CampaignJourneyDraft,
+    CampaignLeadScoreRuleRequest,
+    CampaignMessageArchiveEraseRequest,
     CampaignSignupForm,
     CampaignSignupFormRequest,
+    CampaignTrackingSettingsRequest,
     CustdClient,
 )
 
 
 class RecordingTransport:
-    def __init__(self, body: dict[str, Any]) -> None:
+    def __init__(self, body: dict[str, Any], status: int = 200) -> None:
         self.body = body
+        self.status = status
         self.calls: list[tuple[str, str, dict[str, Any] | None, dict[str, str]]] = []
 
     def __call__(
@@ -40,7 +49,7 @@ class RecordingTransport:
         timeout: float,
     ) -> dict[str, Any]:
         self.calls.append((method, url, payload, headers))
-        return {"status": 200, "body": json.dumps(self.body)}
+        return {"status": self.status, "body": "" if self.status == 204 else json.dumps(self.body)}
 
 
 class CampaignSignupFormTest(unittest.TestCase):
@@ -281,5 +290,254 @@ class CampaignJourneyTest(unittest.TestCase):
         self.assertEqual({"recorded": False}, receipt)
         self.assertEqual(
             [("POST", "https://custd.example/api/v1/campaign-email/contacts/acme/events", event)],
+            [call[:3] for call in transport.calls],
+        )
+
+    def test_release_7_journey_score_and_action_fields_round_trip(self) -> None:
+        draft: CampaignJourneyDraft = {
+            "name": "Hot leads",
+            "definition": {
+                "entry": {"kind": "score", "minScore": 50},
+                "steps": [
+                    {"id": "gate", "kind": "condition", "minScore": 75, "otherwise": "done"},
+                    {"id": "alert", "kind": "notify_slack", "messageTitle": "Hot lead", "messageBody": "Score >= 75"},
+                    {"id": "hook", "kind": "notify_webhook", "webhookEvent": "lead.qualified"},
+                    {"id": "crm", "kind": "sync_crm", "connectorId": "0193dcde-33e0-710a-a507-55fc9a4c142b"},
+                    {"id": "done", "kind": "exit"},
+                ],
+            },
+        }
+        journey: dict[str, Any] = {
+            **draft,
+            "uuid": "journey-r7",
+            "version": 1,
+            "running": False,
+            "contacts": {"active": 0, "completed": 0, "goal": 0, "withdrawn": 0, "failed": 0},
+            "emails": [],
+        }
+        transport = RecordingTransport(journey)
+        client = CustdClient(base_url="https://custd.example", token="tenant-admin", admin_transport=transport)
+
+        created = client.admin.campaign_email.create_journey("acme", draft)
+        self.assertEqual(50, created["definition"]["entry"]["minScore"])
+        self.assertEqual("lead.qualified", created["definition"]["steps"][2]["webhookEvent"])
+        self.assertEqual(
+            [("POST", "https://custd.example/api/v1/campaign-email/journeys/acme", draft)],
+            [call[:3] for call in transport.calls],
+        )
+
+
+class CampaignRelease6And7OperationsTest(unittest.TestCase):
+    def test_address_checks_and_inbound_email_operations(self) -> None:
+        transport = RecordingTransport({"results": None})
+        client = CustdClient(base_url="https://custd.example", token="tenant-admin", admin_transport=transport)
+        ce = client.admin.campaign_email
+        company = "agency store/001"
+        encoded = "agency%20store%2F001"
+
+        check_req: CampaignEmailAddressCheckRequest = {"addresses": ["a@example.test"]}
+        self.assertEqual({"results": []}, ce.check_email_addresses(company, check_req))
+
+        domain: dict[str, Any] = {
+            "uuid": "dom/1",
+            "domain": "reply.example.test",
+            "verificationHost": "_custd-inbound.reply.example.test",
+            "verificationToken": "custd-inbound-verify=tok",
+            "emitContactEvent": True,
+            "deliverWebhook": True,
+            "retentionDays": 30,
+            "createdAt": "2026-12-11T10:00:00Z",
+            "updatedAt": "2026-12-11T10:00:00Z",
+        }
+        transport.body = {"domains": None}
+        self.assertEqual({"domains": []}, ce.list_inbound_email_domains(company))
+
+        create_req: CampaignInboundEmailDomainCreateRequest = {"domain": "reply.example.test", "retentionDays": 30}
+        transport.body = domain
+        self.assertEqual(domain, ce.create_inbound_email_domain(company, create_req))
+        self.assertEqual(domain, ce.verify_inbound_email_domain(company, "dom/1"))
+
+        transport.status = 204
+        self.assertIsNone(ce.revoke_inbound_email_domain(company, "dom/1"))
+
+        transport.status = 200
+        transport.body = {"deleted": 2}
+        erase_req: CampaignInboundEmailEraseRequest = {"email": "a@example.test"}
+        self.assertEqual({"deleted": 2}, ce.erase_inbound_email_messages(company, erase_req))
+
+        base = "https://custd.example/api/v1/campaign-email"
+        self.assertEqual(
+            [
+                ("POST", f"{base}/address-checks/{encoded}", check_req),
+                ("GET", f"{base}/inbound-domains/{encoded}", None),
+                ("POST", f"{base}/inbound-domains/{encoded}", create_req),
+                ("POST", f"{base}/inbound-domains/{encoded}/dom%2F1/verify", None),
+                ("DELETE", f"{base}/inbound-domains/{encoded}/dom%2F1", None),
+                ("POST", f"{base}/inbound-messages/{encoded}/erase", erase_req),
+            ],
+            [call[:3] for call in transport.calls],
+        )
+
+    def test_tracking_and_message_archive_operations(self) -> None:
+        settings: dict[str, Any] = {
+            "trackingEnabled": True,
+            "openTrackingEnabled": True,
+            "clickTrackingEnabled": False,
+            "brandedBaseUrl": "https://track.example.test",
+            "archiveEnabled": True,
+            "archiveRetentionDays": 30,
+            "operatorArchiveAllowed": True,
+        }
+        transport = RecordingTransport(settings)
+        client = CustdClient(base_url="https://custd.example", token="tenant-admin", admin_transport=transport)
+        ce = client.admin.campaign_email
+
+        self.assertEqual(settings, ce.get_tracking_settings("acme"))
+        update_req: CampaignTrackingSettingsRequest = {
+            "trackingEnabled": True,
+            "openTrackingEnabled": True,
+            "clickTrackingEnabled": False,
+            "brandedBaseUrl": "https://track.example.test",
+            "archiveEnabled": True,
+            "archiveRetentionDays": 30,
+        }
+        self.assertEqual(settings, ce.update_tracking_settings("acme", update_req))
+
+        metrics: dict[str, Any] = {
+            "counts": {"humanOpens": 3, "automatedOpens": 1, "humanClicks": 2, "automatedClicks": 0}
+        }
+        transport.body = metrics
+        self.assertEqual(
+            {**metrics, "byStep": []},
+            ce.get_tracking_metrics("acme", delivery_uuid="del-1", run_id="run-1", journey_id="j1"),
+        )
+
+        transport.body = {"items": None}
+        self.assertEqual(
+            {"items": []},
+            ce.list_message_archives("acme", recipient="a@example.test", delivery_uuid="del-1"),
+        )
+
+        detail: dict[str, Any] = {
+            "deliveryUuid": "del/1",
+            "messageUuid": "msg-1",
+            "templateId": "campaign",
+            "recipientEmail": "a@example.test",
+            "fromAddress": "news@example.test",
+            "subject": "Hello",
+            "compressedBytes": 128,
+            "sentAt": "2026-12-11T10:00:00Z",
+            "expiresAt": "2027-01-10T10:00:00Z",
+            "html": "<p>Hello</p>",
+            "text": "Hello",
+        }
+        transport.body = detail
+        self.assertEqual(detail, ce.get_message_archive("acme", "del/1"))
+
+        erase_req: CampaignMessageArchiveEraseRequest = {"recipientEmail": "a@example.test"}
+        transport.body = {"erasedCount": 1}
+        self.assertEqual({"erasedCount": 1}, ce.erase_message_archives("acme", erase_req))
+
+        base = "https://custd.example/api/v1/campaign-email"
+        self.assertEqual(
+            [
+                ("GET", f"{base}/tracking-settings/acme", None),
+                ("PUT", f"{base}/tracking-settings/acme", update_req),
+                ("GET", f"{base}/tracking-metrics/acme?deliveryUuid=del-1&runId=run-1&journeyId=j1", None),
+                ("GET", f"{base}/archives/acme?recipient=a%40example.test&deliveryUuid=del-1", None),
+                ("GET", f"{base}/archives/acme/del%2F1", None),
+                ("POST", f"{base}/archives/acme/erase", erase_req),
+            ],
+            [call[:3] for call in transport.calls],
+        )
+
+    def test_lead_scoring_and_crm_connector_operations(self) -> None:
+        transport = RecordingTransport({"rules": None})
+        client = CustdClient(base_url="https://custd.example", token="tenant-admin", admin_transport=transport)
+        ce = client.admin.campaign_email
+
+        self.assertEqual({"rules": []}, ce.list_lead_score_rules("acme"))
+
+        rule_req: CampaignLeadScoreRuleRequest = {
+            "name": "Trial started",
+            "triggerKind": "event",
+            "eventName": "trial.started",
+            "points": 25,
+        }
+        rule: dict[str, Any] = {
+            **rule_req,
+            "uuid": "rule/1",
+            "enabled": True,
+            "createdAt": "2026-12-11T10:00:00Z",
+            "updatedAt": "2026-12-11T10:00:00Z",
+        }
+        transport.body = rule
+        self.assertEqual(rule, ce.create_lead_score_rule("acme", rule_req))
+        self.assertEqual(rule, ce.update_lead_score_rule("acme", "rule/1", rule_req))
+
+        transport.status = 204
+        self.assertIsNone(ce.delete_lead_score_rule("acme", "rule/1"))
+
+        transport.status = 200
+        transport.body = {"scores": None}
+        self.assertEqual({"scores": []}, ce.list_lead_scores("acme", email="a@example.test", limit=10))
+
+        transport.body = {"connectors": None}
+        self.assertEqual({"connectors": []}, ce.list_crm_connectors("acme"))
+
+        conn_req: CampaignCRMConnectorRequest = {
+            "name": "HubSpot",
+            "endpointUrl": "https://crm.example.test/sync",
+            "fieldMapping": {"email": "email", "lead_score": "score"},
+        }
+        conn: dict[str, Any] = {
+            "uuid": "conn/1",
+            "name": "HubSpot",
+            "endpointUrl": "https://crm.example.test/sync",
+            "authHeaderName": "Authorization",
+            "hasCredential": True,
+            "fieldMapping": {"email": "email", "lead_score": "score"},
+            "enabled": True,
+            "createdAt": "2026-12-11T10:00:00Z",
+            "updatedAt": "2026-12-11T10:00:00Z",
+        }
+        transport.body = conn
+        self.assertEqual(conn, ce.create_crm_connector("acme", conn_req))
+        self.assertEqual(conn, ce.update_crm_connector("acme", "conn/1", conn_req))
+        self.assertEqual(conn, ce.revoke_crm_connector("acme", "conn/1"))
+
+        sync_req: CampaignCRMSyncRequest = {"email": "a@example.test", "idempotencyKey": "sync-1"}
+        delivery: dict[str, Any] = {
+            "uuid": "deliv-1",
+            "connectorId": "conn/1",
+            "idempotencyKey": "sync-1",
+            "email": "a@example.test",
+            "payloadHash": "abc",
+            "state": "pending",
+            "attemptCount": 0,
+            "createdAt": "2026-12-11T10:00:00Z",
+            "updatedAt": "2026-12-11T10:00:00Z",
+        }
+        transport.body = delivery
+        self.assertEqual(delivery, ce.queue_crm_sync("acme", "conn/1", sync_req))
+
+        transport.body = {"deliveries": None}
+        self.assertEqual({"deliveries": []}, ce.list_crm_sync_deliveries("acme", "conn/1", limit=5))
+
+        base = "https://custd.example/api/v1/campaign-email"
+        self.assertEqual(
+            [
+                ("GET", f"{base}/lead-scoring/rules/acme", None),
+                ("POST", f"{base}/lead-scoring/rules/acme", rule_req),
+                ("PUT", f"{base}/lead-scoring/rules/acme/rule%2F1", rule_req),
+                ("DELETE", f"{base}/lead-scoring/rules/acme/rule%2F1", None),
+                ("GET", f"{base}/lead-scoring/scores/acme?email=a%40example.test&limit=10", None),
+                ("GET", f"{base}/crm-connectors/acme", None),
+                ("POST", f"{base}/crm-connectors/acme", conn_req),
+                ("PUT", f"{base}/crm-connectors/acme/conn%2F1", conn_req),
+                ("POST", f"{base}/crm-connectors/acme/conn%2F1/revoke", None),
+                ("POST", f"{base}/crm-connectors/acme/conn%2F1/sync", sync_req),
+                ("GET", f"{base}/crm-connectors/acme/conn%2F1/deliveries?limit=5", None),
+            ],
             [call[:3] for call in transport.calls],
         )

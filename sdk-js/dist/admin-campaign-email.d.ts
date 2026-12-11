@@ -203,7 +203,7 @@ export type CampaignNewsletter = Omit<CampaignEmailRunStatus, "deliveries">;
 export type CampaignNewsletterList = {
     newsletters: CampaignNewsletter[];
 };
-export type CampaignJourneyEntryKind = "signup" | "event" | "segment";
+export type CampaignJourneyEntryKind = "signup" | "event" | "segment" | "score";
 /** Which contacts start a journey. */
 export type CampaignJourneyEntry = {
     kind: CampaignJourneyEntryKind;
@@ -213,8 +213,10 @@ export type CampaignJourneyEntry = {
     event?: string;
     /** Set when kind is `segment`. */
     segmentId?: string;
+    /** Minimum lead score that starts the journey, when kind is `score`. */
+    minScore?: number;
 };
-export type CampaignJourneyStepKind = "send" | "wait" | "condition" | "exit";
+export type CampaignJourneyStepKind = "send" | "wait" | "condition" | "exit" | "notify_slack" | "notify_webhook" | "sync_crm";
 /** One step of a journey. Steps run in order. */
 export type CampaignJourneyStep = {
     id: string;
@@ -227,8 +229,18 @@ export type CampaignJourneyStep = {
     /** Meets a condition when the contact has had this event since starting the journey. */
     event?: string;
     segmentId?: string;
+    /** Meets a condition when the contact's lead score is at least this value. */
+    minScore?: number;
     /** The later step to go to when a condition is not met. Omit to end the journey. */
     otherwise?: string;
+    /** Title posted to Slack by a `notify_slack` step. */
+    messageTitle?: string;
+    /** Body posted to Slack by a `notify_slack` step. */
+    messageBody?: string;
+    /** Event name delivered to signed webhooks by a `notify_webhook` step. */
+    webhookEvent?: string;
+    /** CRM connector UUID targeted by a `sync_crm` step. */
+    connectorId?: string;
 };
 export type CampaignJourneyDefinition = {
     entry: CampaignJourneyEntry;
@@ -283,6 +295,218 @@ export type CampaignContactEvent = {
 export type CampaignContactEventReceipt = {
     recorded: boolean;
 };
+export type CampaignEmailAddressCheckStatus = "valid" | "invalid" | "unknown";
+export type CampaignEmailAddressCheckReason = "mx_found" | "a_record_fallback" | "syntax" | "reserved_domain" | "null_mx" | "domain_not_found" | "no_mail_route" | "unroutable_mx" | "dns_lookup_unavailable";
+export type CampaignEmailAddressCheckRequest = {
+    addresses: string[];
+};
+export type CampaignEmailAddressCheckResult = {
+    input: string;
+    normalizedEmail?: string;
+    status: CampaignEmailAddressCheckStatus;
+    reason: CampaignEmailAddressCheckReason;
+    isRole: boolean;
+    checkedAt: string;
+};
+export type CampaignEmailAddressCheckResponse = {
+    results: CampaignEmailAddressCheckResult[];
+};
+export type CampaignInboundEmailDomain = {
+    uuid: string;
+    domain: string;
+    verificationHost: string;
+    verificationToken: string;
+    verifiedAt?: string;
+    emitContactEvent: boolean;
+    deliverWebhook: boolean;
+    retentionDays: number;
+    revokedAt?: string;
+    createdAt: string;
+    updatedAt: string;
+};
+export type CampaignInboundEmailDomainList = {
+    domains: CampaignInboundEmailDomain[];
+};
+export type CampaignInboundEmailDomainCreateRequest = {
+    domain: string;
+    emitContactEvent?: boolean;
+    deliverWebhook?: boolean;
+    retentionDays?: number;
+};
+export type CampaignInboundEmailEraseRequest = {
+    messageUuid?: string;
+    email?: string;
+};
+export type CampaignInboundEmailEraseResponse = {
+    deleted: number;
+};
+export type CampaignTrackingSettings = {
+    trackingEnabled: boolean;
+    openTrackingEnabled: boolean;
+    clickTrackingEnabled: boolean;
+    brandedBaseUrl: string;
+    archiveEnabled: boolean;
+    archiveRetentionDays: number;
+    operatorArchiveAllowed: boolean;
+    updatedAt?: string;
+};
+export type CampaignTrackingSettingsRequest = {
+    trackingEnabled: boolean;
+    openTrackingEnabled: boolean;
+    clickTrackingEnabled: boolean;
+    brandedBaseUrl: string;
+    archiveEnabled: boolean;
+    archiveRetentionDays: number;
+};
+export type CampaignTrackingMetricsFilter = {
+    deliveryUuid?: string;
+    runId?: string;
+    journeyId?: string;
+};
+export type CampaignTrackingCounts = {
+    humanOpens: number;
+    automatedOpens: number;
+    humanClicks: number;
+    automatedClicks: number;
+};
+export type CampaignTrackingStepSummary = {
+    stepId: string;
+    emailVersion?: string;
+    counts: CampaignTrackingCounts;
+};
+export type CampaignTrackingSummary = {
+    deliveryUuid?: string;
+    runId?: string;
+    journeyId?: string;
+    counts: CampaignTrackingCounts;
+    byStep?: CampaignTrackingStepSummary[];
+};
+export type CampaignMessageArchiveFilter = {
+    recipient?: string;
+    deliveryUuid?: string;
+};
+export type CampaignMessageArchiveItem = {
+    deliveryUuid: string;
+    messageUuid: string;
+    templateId: string;
+    recipientEmail: string;
+    fromAddress: string;
+    subject: string;
+    compressedBytes: number;
+    sentAt: string;
+    expiresAt: string;
+};
+export type CampaignMessageArchiveDetail = CampaignMessageArchiveItem & {
+    html: string;
+    text: string;
+};
+export type CampaignMessageArchiveList = {
+    items: CampaignMessageArchiveItem[];
+};
+export type CampaignMessageArchiveEraseRequest = {
+    recipientEmail?: string;
+    deliveryUuid?: string;
+};
+export type CampaignMessageArchiveEraseResponse = {
+    erasedCount: number;
+};
+export type CampaignLeadScoreTriggerKind = "event" | "field";
+export type CampaignLeadScoreRule = {
+    uuid: string;
+    name: string;
+    enabled: boolean;
+    triggerKind: CampaignLeadScoreTriggerKind;
+    eventName?: string;
+    fieldKey?: string;
+    fieldType?: CampaignContactField["type"];
+    textValue?: string;
+    integerValue?: number;
+    booleanValue?: boolean;
+    dateValue?: string;
+    points: number;
+    maxPerContact?: number;
+    createdAt: string;
+    updatedAt: string;
+};
+export type CampaignLeadScoreRuleRequest = {
+    name: string;
+    enabled?: boolean;
+    triggerKind: CampaignLeadScoreTriggerKind;
+    eventName?: string;
+    fieldKey?: string;
+    fieldType?: CampaignContactField["type"];
+    textValue?: string;
+    integerValue?: number;
+    booleanValue?: boolean;
+    dateValue?: string;
+    points: number;
+    maxPerContact?: number;
+};
+export type CampaignLeadScoreRuleList = {
+    rules: CampaignLeadScoreRule[];
+};
+export type CampaignLeadScoreListFilter = {
+    email?: string;
+    limit?: number;
+};
+export type CampaignContactLeadScore = {
+    email: string;
+    score: number;
+    updatedAt: string;
+};
+export type CampaignLeadScoreList = {
+    scores: CampaignContactLeadScore[];
+};
+export type CampaignCRMSyncDeliveryState = "pending" | "sent" | "failed" | "revoked";
+export type CampaignCRMConnector = {
+    uuid: string;
+    name: string;
+    endpointUrl: string;
+    authHeaderName: string;
+    hasCredential: boolean;
+    fieldMapping: Record<string, string>;
+    enabled: boolean;
+    revokedAt?: string;
+    createdAt: string;
+    updatedAt: string;
+};
+export type CampaignCRMConnectorList = {
+    connectors: CampaignCRMConnector[];
+};
+export type CampaignCRMConnectorRequest = {
+    name: string;
+    endpointUrl: string;
+    authHeaderName?: string;
+    credential?: string;
+    clearCredential?: boolean;
+    fieldMapping?: Record<string, string>;
+    enabled?: boolean;
+};
+export type CampaignCRMSyncRequest = {
+    email: string;
+    idempotencyKey?: string;
+};
+export type CampaignCRMSyncDelivery = {
+    uuid: string;
+    connectorId: string;
+    idempotencyKey: string;
+    email: string;
+    journeyId?: string;
+    stepId?: string;
+    payloadHash: string;
+    state: CampaignCRMSyncDeliveryState;
+    attemptCount: number;
+    lastStatus?: number;
+    lastErrorClass?: string;
+    createdAt: string;
+    updatedAt: string;
+};
+export type CampaignCRMSyncDeliveryListFilter = {
+    limit?: number;
+};
+export type CampaignCRMSyncDeliveryList = {
+    deliveries: CampaignCRMSyncDelivery[];
+};
 export declare class CampaignEmailAdminClient {
     private readonly request;
     private readonly apiRequest;
@@ -328,6 +552,29 @@ export declare class CampaignEmailAdminClient {
      * events.write can call it, and repeating an event id is safe.
      */
     recordContactEvent(companySlug: string, body: CampaignContactEvent): Promise<CampaignContactEventReceipt>;
+    checkEmailAddresses(companySlug: string, body: CampaignEmailAddressCheckRequest): Promise<CampaignEmailAddressCheckResponse>;
+    listInboundEmailDomains(companySlug: string): Promise<CampaignInboundEmailDomainList>;
+    createInboundEmailDomain(companySlug: string, body: CampaignInboundEmailDomainCreateRequest): Promise<CampaignInboundEmailDomain>;
+    verifyInboundEmailDomain(companySlug: string, domainId: string): Promise<CampaignInboundEmailDomain>;
+    revokeInboundEmailDomain(companySlug: string, domainId: string): Promise<void>;
+    eraseInboundEmailMessages(companySlug: string, body: CampaignInboundEmailEraseRequest): Promise<CampaignInboundEmailEraseResponse>;
+    getTrackingSettings(companySlug: string): Promise<CampaignTrackingSettings>;
+    updateTrackingSettings(companySlug: string, body: CampaignTrackingSettingsRequest): Promise<CampaignTrackingSettings>;
+    getTrackingMetrics(companySlug: string, filter?: CampaignTrackingMetricsFilter): Promise<CampaignTrackingSummary>;
+    listMessageArchives(companySlug: string, filter?: CampaignMessageArchiveFilter): Promise<CampaignMessageArchiveList>;
+    getMessageArchive(companySlug: string, deliveryUuid: string): Promise<CampaignMessageArchiveDetail>;
+    eraseMessageArchives(companySlug: string, body: CampaignMessageArchiveEraseRequest): Promise<CampaignMessageArchiveEraseResponse>;
+    listLeadScoreRules(companySlug: string): Promise<CampaignLeadScoreRuleList>;
+    createLeadScoreRule(companySlug: string, body: CampaignLeadScoreRuleRequest): Promise<CampaignLeadScoreRule>;
+    updateLeadScoreRule(companySlug: string, ruleId: string, body: CampaignLeadScoreRuleRequest): Promise<CampaignLeadScoreRule>;
+    deleteLeadScoreRule(companySlug: string, ruleId: string): Promise<void>;
+    listLeadScores(companySlug: string, filter?: CampaignLeadScoreListFilter): Promise<CampaignLeadScoreList>;
+    listCRMConnectors(companySlug: string): Promise<CampaignCRMConnectorList>;
+    createCRMConnector(companySlug: string, body: CampaignCRMConnectorRequest): Promise<CampaignCRMConnector>;
+    updateCRMConnector(companySlug: string, connectorId: string, body: CampaignCRMConnectorRequest): Promise<CampaignCRMConnector>;
+    revokeCRMConnector(companySlug: string, connectorId: string): Promise<CampaignCRMConnector>;
+    queueCRMSync(companySlug: string, connectorId: string, body: CampaignCRMSyncRequest): Promise<CampaignCRMSyncDelivery>;
+    listCRMSyncDeliveries(companySlug: string, connectorId: string, filter?: CampaignCRMSyncDeliveryListFilter): Promise<CampaignCRMSyncDeliveryList>;
     private run;
 }
 export {};
