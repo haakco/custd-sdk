@@ -3,10 +3,11 @@
 //! export and the offboarding download.
 
 use custd_sdk::{
-    AuditEventExport, AuditEventsFormat, AuditListResponse, ImpersonationSessionCreateRequest,
+    AuditEventExport, AuditEventsFormat, AuditListResponse, ImpersonationSession,
+    ImpersonationSessionCreateRequest, ImpersonationSessionListResponse, ImpersonationSessionState,
     NotificationDeliveryReplayRequest, OffboardingDownload, PrivacyErasureForceResponse,
     ProducerProvisionRequest, RetentionRunListResponse, RetentionRunPreview,
-    ScheduledTaskRunResponse,
+    ScheduledTaskDetailResponse, ScheduledTaskRunResponse,
 };
 
 use super::{audit_query, round_trip};
@@ -14,28 +15,32 @@ use crate::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
     vec![
-        bodiless(
+        row(
             "admin-api POST /api/v1/admin/impersonation-sessions",
             "/api/v1/admin/impersonation-sessions",
             |c| {
                 let request = ImpersonationSessionCreateRequest::default();
                 drop(c.custd.start_impersonation_session(&request))
             },
+            round_trip::<ImpersonationSession>,
         ),
-        bodiless(
+        row(
             "admin-api GET /api/v1/admin/impersonation-sessions",
             "/api/v1/admin/impersonation-sessions",
             |c| drop(c.custd.list_impersonation_sessions()),
+            round_trip::<ImpersonationSessionListResponse>,
         ),
-        bodiless(
+        row(
             "admin-api POST /api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/stop",
             "/api/v1/admin/impersonation-sessions/s-1/stop",
             |c| drop(c.custd.stop_impersonation_session("s-1")),
+            round_trip::<ImpersonationSessionState>,
         ),
-        bodiless(
+        row(
             "admin-api POST /api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/terminate",
             "/api/v1/admin/impersonation-sessions/s-1/terminate",
             |c| drop(c.custd.terminate_impersonation_session("s-1")),
+            round_trip::<ImpersonationSessionState>,
         ),
         row(
             "admin-api GET /api/v1/admin/retention/policies/{tenantSlug}/runs",
@@ -55,10 +60,11 @@ pub fn rows() -> Vec<Row> {
             |c| drop(c.custd.apply_retention_run("acme")),
             round_trip::<RetentionRunPreview>,
         ),
-        bodiless(
+        row(
             "admin-api GET /api/v1/admin/scheduled-tasks/{taskName}",
             "/api/v1/admin/scheduled-tasks/t-1",
             |c| drop(c.custd.get_scheduled_task("t-1")),
+            round_trip::<ScheduledTaskDetailResponse>,
         ),
         bodiless(
             "admin-api POST /api/v1/admin/scheduled-tasks/{taskName}/pause",

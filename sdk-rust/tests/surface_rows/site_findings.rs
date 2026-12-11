@@ -1,5 +1,6 @@
 use custd_sdk::{
-    SiteAuditDelta, SiteAuditPageList, SiteFindingDismissal, SiteFindingDismissalRequest,
+    SiteAuditDelta, SiteAuditPageList, SiteExternalFindingsSyncRequest,
+    SiteExternalFindingsSyncResponse, SiteFindingDismissal, SiteFindingDismissalRequest,
     SiteFindingDismissals, SiteFindingListResponse, SiteFindingsState,
 };
 
@@ -38,6 +39,18 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<SiteFindingDismissal>,
+        ),
+        row(
+            "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings",
+            "/api/v1/site-domains/d-1/external-findings?companySlug=acme",
+            |c| {
+                let request = SiteExternalFindingsSyncRequest::default();
+                drop(
+                    c.custd
+                        .sync_site_external_findings("d-1", &request, Some("acme")),
+                )
+            },
+            round_trip::<SiteExternalFindingsSyncResponse>,
         ),
         bodiless(
             "admin-api DELETE /api/v1/site-domains/{domainUuid}/finding-dismissals/{dismissalUuid}",

@@ -14,6 +14,8 @@ export type CompanyRole = {
   description: string;
   builtIn: boolean;
   permissions: string[];
+  /** How many members hold the role. */
+  memberCount: number;
   updatedAt?: string;
 };
 

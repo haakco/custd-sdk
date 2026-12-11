@@ -74,6 +74,8 @@ from .admin_site_monitoring import (
     PrivateUptimeWork,
     SiteBrowserCollector,
     SiteBrowserCollectorRequest,
+    SiteExternalFindingsSyncRequest,
+    SiteExternalFindingsSyncResponse,
     SiteFindingDismissal,
     SiteFindingDismissalRequest,
     SiteFindingDismissals,
@@ -1808,6 +1810,13 @@ class SiteDomainAdminClient:
     ) -> SiteFindingDismissal:
         path = _domain_path(domain_uuid) + "/finding-dismissals"
         return cast(SiteFindingDismissal, self._request("POST", path, {}, company_slug, dict(request)))
+
+    def sync_external_findings(
+        self, domain_uuid: str, request: SiteExternalFindingsSyncRequest, *, company_slug: str | None = None
+    ) -> SiteExternalFindingsSyncResponse:
+        """Replace one reporter's open findings for the domain; findings no longer sent are fixed."""
+        path = _domain_path(domain_uuid) + "/external-findings"
+        return cast(SiteExternalFindingsSyncResponse, self._request("PUT", path, {}, company_slug, dict(request)))
 
     def restore_finding(self, domain_uuid: str, dismissal_uuid: str, *, company_slug: str | None = None) -> None:
         """Remove a dismissal so its finding reports again."""

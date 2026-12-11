@@ -26,6 +26,8 @@ pub struct CompanyRole {
     pub built_in: bool,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub permissions: Vec<String>,
+    /// How many members hold the role.
+    pub member_count: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<String>,
 }

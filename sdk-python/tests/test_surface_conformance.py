@@ -1940,6 +1940,10 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/site-domains/{U}/finding-dismissals",
         lambda c: c.admin.site_domains.dismiss_finding(U, {"findingUuid": U, "reason": "known", "scope": "rule"}),
     ),
+    "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings": RouteCase(
+        f"/api/v1/site-domains/{U}/external-findings",
+        lambda c: c.admin.site_domains.sync_external_findings(U, {"reporter": "awthy", "findings": []}),
+    ),
     "admin-api DELETE /api/v1/site-domains/{domainUuid}/finding-dismissals/{dismissalUuid}": RouteCase(
         f"/api/v1/site-domains/{U}/finding-dismissals/{U}", lambda c: c.admin.site_domains.restore_finding(U, U)
     ),
@@ -3245,6 +3249,8 @@ ROUTES: dict[str, RouteCase] = {
 # A JSON null list in the minimal example must come back as []. Operation ID -> path to the list.
 NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/company-roles": ("roles",),
+    "admin-api GET /api/v1/admin/impersonation-sessions": ("sessions",),
+    "admin-api GET /api/v1/admin/scheduled-tasks/{taskName}": ("runs",),
     "admin-api GET /api/v1/admin/superusers": ("superusers",),
     "admin-api GET /api/v1/app/messages/coverage": ("chats",),
     "admin-api GET /api/v1/app/messages/people": ("people",),
@@ -3426,6 +3432,7 @@ AUDIT_FILTERS: Any = {
     "resourceId": "r",
     "outcome": "success",
     "correlationId": "c",
+    "environmentId": "e",
 }
 USAGE_WINDOW: Any = {"meterSlug": "events", "start": "2026-11-01T00:00:00Z", "end": "2026-11-02T00:00:00Z", "limit": 1}
 _RESERVATIONS = "/api/v1/data-spaces/{slug}/producer-reservations"

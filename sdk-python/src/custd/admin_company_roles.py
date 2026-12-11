@@ -23,6 +23,7 @@ class CompanyRole(TypedDict):
     description: str
     builtIn: bool
     permissions: list[str]
+    memberCount: int
     updatedAt: NotRequired[str]
 
 

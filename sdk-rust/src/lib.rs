@@ -263,6 +263,7 @@ pub use site_domains::{
 };
 pub use site_findings::{
     SiteAuditDelta, SiteAuditDeltaRun, SiteAuditPage, SiteAuditPageIndexability, SiteAuditPageList,
+    SiteExternalFindingInput, SiteExternalFindingsSyncRequest, SiteExternalFindingsSyncResponse,
     SiteFinding, SiteFindingDismissal, SiteFindingDismissalRequest,
     SiteFindingDismissalRequestScope, SiteFindingDismissals, SiteFindingHistory,
     SiteFindingListResponse, SiteFindingSuggestion, SiteFindingsState, SiteGeneratedFix,
@@ -353,7 +354,7 @@ pub use admin_actions::{
     ImpersonationSession, ImpersonationSessionCreateRequest, ImpersonationSessionListResponse,
     ImpersonationSessionState, NotificationDeliveryReplayRequest, PrivacyErasureForceResponse,
     RetentionRun, RetentionRunListResponse, RetentionRunPreview, RetentionStoreBreakdown,
-    ScheduledTaskSummary,
+    ScheduledTaskDetailResponse, ScheduledTaskRunSummary, ScheduledTaskSummary,
 };
 pub use admin_apps::{
     APP_AUDIT_REPLAY_CHANGED_CODE, APP_SERVER_CREDENTIAL_LIMIT_CODE, APP_USAGE_METER_LIMIT_CODE,

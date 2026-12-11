@@ -7,8 +7,8 @@ namespace HaakCo\Custd\Admin\CompanyRole;
 use HaakCo\Custd\Fields;
 
 /**
- * CompanyRole is one role a company can assign. Permissions is exactly what the role grants; updatedAt is null for
- * built-in roles.
+ * CompanyRole is one role a company can assign. Permissions is exactly what the role grants; memberCount is how many
+ * members hold it; updatedAt is null for built-in roles.
  */
 final readonly class CompanyRole
 {
@@ -21,6 +21,7 @@ final readonly class CompanyRole
         public string $description,
         public bool $builtIn,
         public array $permissions,
+        public int $memberCount,
         public ?string $updatedAt,
     ) {
     }
@@ -33,6 +34,7 @@ final readonly class CompanyRole
             Fields::string($payload, 'description'),
             Fields::boolean($payload, 'builtIn'),
             Fields::strings($payload, 'permissions'),
+            Fields::integer($payload, 'memberCount'),
             Fields::optionalString($payload, 'updatedAt'),
         );
     }

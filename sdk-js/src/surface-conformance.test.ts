@@ -2176,6 +2176,16 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.siteDomains.dismissFinding("domainUuid-1", dto(), { companySlug: "acme" }),
   },
   {
+    id: "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) =>
+      c.custd.admin.siteDomains.syncExternalFindings(
+        "domainUuid-1",
+        { reporter: "awthy", findings: [] },
+        { companySlug: "acme" },
+      ),
+  },
+  {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/heartbeats",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.createHeartbeat("domainUuid-1", dto(), { companySlug: "acme" }),

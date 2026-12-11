@@ -71,6 +71,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/admin/environment-policy": ["activeValues", "disabledValues", "reasons"],
     "GET /api/v1/admin/event-categories": ["eventCategories"],
     "GET /api/v1/admin/event-types": ["eventTypes"],
+    "GET /api/v1/admin/impersonation-sessions": ["sessions"],
     "GET /api/v1/admin/ingest/claims/{tenantSlug}": ["claims"],
     "GET /api/v1/admin/jobs": ["outboxes", "queueCounts", "recentFailures"],
     "GET /api/v1/admin/machine-access": ["areas"],
@@ -398,6 +399,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/admin/rls/reconciliation-plans/{planUuid}/proof": ["diff", "diff[].drift"],
     "GET /api/v1/admin/rls/status": ["tables"],
     "GET /api/v1/admin/scheduled-tasks": ["tasks"],
+    "GET /api/v1/admin/scheduled-tasks/{taskName}": ["runs"],
     "GET /api/v1/admin/schema/audit": [
         "schemas",
         "schemas[].exampleValidation.issueCodes",

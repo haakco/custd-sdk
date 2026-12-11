@@ -43,8 +43,8 @@ pub fn rows() -> Vec<Row> {
         ),
         row(
             "admin-api GET /api/v1/admin/notification-webhooks",
-            "/api/v1/admin/notification-webhooks",
-            |c| drop(c.custd.list_notification_webhooks()),
+            "/api/v1/admin/notification-webhooks?companySlug=acme",
+            |c| drop(c.custd.list_notification_webhooks(Some("acme"))),
             round_trip::<NotificationWebhookListResponse>,
         ),
         row(

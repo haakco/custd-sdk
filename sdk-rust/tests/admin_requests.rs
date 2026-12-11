@@ -10,7 +10,7 @@ use custd_sdk::{
     AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectDesiredState,
     AuthProjectDirectoryRequest, CampaignDraftSource, CampaignSignupFormRequest, CustdClient,
     EmailRelayView, ImageFile, OAuthClientCreateRequest, OAuthClientRolesRequest,
-    OffboardingDownload, PreviewOwnedCampaignEmailDraftRequest,
+    OffboardingDownload, OffboardingRequestBody, PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
     SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
     SubjectExportScope, get_private_uptime_work, read_auth_domain_monitoring_inventory,
@@ -233,6 +233,24 @@ fn idempotent_writes_send_the_idempotency_key() {
     );
     assert_eq!(received.header("idempotency-key"), Some("key-0001"));
     assert_eq!(received.header("authorization"), Some("Bearer t"));
+}
+
+#[test]
+fn an_offboarding_request_sends_its_idempotency_key() {
+    let server = FakeServer::start(vec![answer(
+        202,
+        r#"{"requestUuid":"r-1","requestedAt":"2026-12-12T00:00:00Z","state":"requested"}"#,
+    )]);
+    let client = CustdClient::new(&server.base_url, "t");
+    let request = OffboardingRequestBody {
+        confirmation: "acme".to_owned(),
+    };
+
+    drop(client.request_offboarding(&request, Some("key-0002")));
+
+    let received = server.next();
+    assert_eq!(received.target, "/api/v1/admin/offboarding");
+    assert_eq!(received.header("idempotency-key"), Some("key-0002"));
 }
 
 #[test]

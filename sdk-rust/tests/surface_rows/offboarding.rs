@@ -45,9 +45,10 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/admin/offboarding",
             "/api/v1/admin/offboarding",
             |c| {
-                drop(c.custd.request_offboarding(&body::<OffboardingRequestBody>(
-                    r#"{"confirmation":"x"}"#,
-                )))
+                drop(c.custd.request_offboarding(
+                    &body::<OffboardingRequestBody>(r#"{"confirmation":"x"}"#),
+                    Some("k-1"),
+                ))
             },
             round_trip::<OffboardingRequestResponse>,
         ),
