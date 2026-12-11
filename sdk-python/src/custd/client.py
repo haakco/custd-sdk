@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from .admin_oauth_admissions import (
         OAuthClient,
         OAuthClientListResponse,
+        OAuthClientRolesRequest,
         OAuthClientSecretResponse,
         OAuthClientUpdateScopesRequest,
     )
@@ -2184,6 +2185,10 @@ class OAuthClientCreateRequest(TypedDict):
     environment: NotRequired[str]
     purposeProfile: NotRequired[str]
     siteUuid: NotRequired[str]
+    # A tenant machine credential without a purposeProfile sends role slugs instead of scopes, and
+    # optionally the subset of their permissions it may use.
+    roles: NotRequired[list[str]]
+    permissions: NotRequired[list[str]]
 
 
 class OAuthClientLoginSetup(TypedDict):
@@ -2209,6 +2214,8 @@ class OAuthClientCreateResponse(TypedDict):
     clientSecret: NotRequired[str]
     purposeProfile: NotRequired[str]
     loginSetup: NotRequired[OAuthClientLoginSetup]
+    roles: NotRequired[list[str]]
+    permissions: NotRequired[list[str]]
 
 
 class OAuthClientAdminClient:
@@ -2245,6 +2252,22 @@ class OAuthClientAdminClient:
 
         path = f"/oauth-clients/{quote_path(client_id)}/scopes"
         return oauth_client_with_scopes(self._admin.request("PATCH", path, dict(request), options))
+
+    def set_roles(
+        self, client_id: str, request: "OAuthClientRolesRequest", options: AdminRequestOptions | None = None
+    ) -> "OAuthClient":
+        """Replace the roles, and optionally the permission narrowing and capabilities, of a tenant
+        machine credential.
+
+        Roles are re-resolved at each token issue, so editing a role changes the credential within
+        one token lifetime. A caller cannot give a credential a role or permission it does not hold
+        itself. ``capabilities`` is sent only when it is not None, so an empty list clears them.
+        """
+        from .admin_oauth_admissions import oauth_client_with_scopes
+
+        body = {key: value for key, value in request.items() if value is not None}
+        path = f"/oauth-clients/{quote_path(client_id)}/roles"
+        return oauth_client_with_scopes(self._admin.request("PUT", path, body, options))
 
     def replace_unknown_secret(self, client_id: str, options: AdminRequestOptions) -> "OAuthClientSecretResponse":
         """Issue a new secret when the current one is lost. The Idempotency-Key makes a retry safe;

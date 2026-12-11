@@ -9,7 +9,12 @@ use HaakCo\Custd\Fields;
 final readonly class OAuthClientRecord
 {
     /**
+     * $roles are the role slugs a tenant machine credential holds; $permissions, when not empty,
+     * narrows it to that subset of their permissions.
+     *
      * @param list<string> $scopes
+     * @param list<string> $roles
+     * @param list<string> $permissions
      */
     public function __construct(
         public string $clientId,
@@ -19,6 +24,8 @@ final readonly class OAuthClientRecord
         public ?string $environment = null,
         public ?string $purposeProfile = null,
         public ?string $createdAt = null,
+        public array $roles = [],
+        public array $permissions = [],
     ) {
     }
 
@@ -32,6 +39,8 @@ final readonly class OAuthClientRecord
             Fields::optionalString($payload, 'environment'),
             Fields::optionalString($payload, 'purposeProfile'),
             Fields::optionalString($payload, 'createdAt'),
+            Fields::optionalStrings($payload, 'roles') ?? [],
+            Fields::optionalStrings($payload, 'permissions') ?? [],
         );
     }
 }

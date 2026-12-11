@@ -633,7 +633,8 @@ pub use oauth_clients::{
     OAuthClientAdmissionMutationResponse, OAuthClientAdmissionReviewRequest,
     OAuthClientAdmissionReviewResponse, OAuthClientAdmissionRevokeRequest,
     OAuthClientCreateRequest, OAuthClientCreateResponse, OAuthClientListResponse,
-    OAuthClientLoginSetup, OAuthClientSecretResponse, OAuthClientUpdateScopesRequest,
+    OAuthClientLoginSetup, OAuthClientRolesRequest, OAuthClientSecretResponse,
+    OAuthClientUpdateScopesRequest,
 };
 pub use offboarding::{
     OffboardingCancelRequest, OffboardingExecuteRequest, OffboardingExportResponse,

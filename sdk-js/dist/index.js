@@ -1420,6 +1420,15 @@ class AdminOAuthClientNamespace {
     updateScopes(clientId, body, options = {}) {
         return this.request("PATCH", `/oauth-clients/${encodeURIComponent(clientId)}/scopes`, body, mutationOptions(options));
     }
+    /**
+     * Replaces the roles, and optionally the permission narrowing and capabilities, of a tenant
+     * machine credential. Roles are re-resolved at each token issue, so editing a role changes the
+     * credential within one token lifetime. A caller cannot give a credential a role or permission it
+     * does not hold itself.
+     */
+    setRoles(clientId, body, options = {}) {
+        return this.request("PUT", `/oauth-clients/${encodeURIComponent(clientId)}/roles`, body, options);
+    }
 }
 function mutationOptions(options) {
     return { ...options, idempotencyKey: options.idempotencyKey ?? uuidv7() };

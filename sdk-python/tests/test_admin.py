@@ -327,6 +327,46 @@ class AdminClientTest(unittest.TestCase):
         self.assertEqual("secret", created["clientSecret"])
         self.assertNotIn("clientSecret", clients["clients"][0])
 
+    def test_oauth_client_roles_create_and_set_roles(self):
+        record = {
+            "clientId": "acme-reader",
+            "companySlug": "acme",
+            "scopes": None,
+            "roles": ["tenant_analyst"],
+            "permissions": ["events.read"],
+        }
+        transport = CapturingAdminTransport(
+            [{"status": 201, "body": record}, {"status": 200, "body": record}, {"status": 200, "body": record}]
+        )
+        client = CustdClient(base_url="http://localhost:8080", token="admin-token", admin_transport=transport)
+
+        client.admin.oauth_clients.create(
+            {
+                "clientId": "acme-reader",
+                "companySlug": "acme",
+                "profile": "",
+                "scopes": [],
+                "roles": ["tenant_analyst"],
+                "permissions": ["events.read"],
+            }
+        )
+        updated = client.admin.oauth_clients.set_roles(
+            "acme-reader", {"roles": ["tenant_analyst"], "permissions": ["events.read"], "capabilities": None}
+        )
+        client.admin.oauth_clients.set_roles("acme-reader", {"roles": ["tenant_analyst"], "capabilities": []})
+
+        self.assertEqual(["tenant_analyst"], transport.calls[0]["payload"]["roles"])
+        self.assertEqual(["events.read"], transport.calls[0]["payload"]["permissions"])
+        self.assertEqual("PUT", transport.calls[1]["method"])
+        self.assertEqual(
+            "http://localhost:8080/api/v1/admin/oauth-clients/acme-reader/roles", transport.calls[1]["url"]
+        )
+        self.assertEqual({"roles": ["tenant_analyst"], "permissions": ["events.read"]}, transport.calls[1]["payload"])
+        self.assertEqual({"roles": ["tenant_analyst"], "capabilities": []}, transport.calls[2]["payload"])
+        self.assertEqual(["tenant_analyst"], updated.get("roles"))
+        self.assertEqual(["events.read"], updated.get("permissions"))
+        self.assertEqual([], updated["scopes"])
+
     def test_admin_sites_manage_browser_sites(self):
         transport = CapturingAdminTransport(
             [

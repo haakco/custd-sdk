@@ -1724,7 +1724,8 @@ export type AdminOAuthClientCreate = {
   /**
    * Custd derives the least-privilege scope set from `purposeProfile` and sets
    * the matching client profile, so a caller states its intent rather than the
-   * scope vocabulary. Pass `scopes` explicitly only when no purpose profile fits.
+   * scope vocabulary. A tenant machine credential with no purpose profile sends `roles` instead;
+   * `scopes` remains for platform profiles.
    */
   scopes?: string[];
   environment?: string;
@@ -1732,6 +1733,14 @@ export type AdminOAuthClientCreate = {
   purposeProfile?: string;
   /** Binds a browser sign-in client to one Site. */
   siteUuid?: string;
+  /**
+   * Role slugs, built-in or company-defined, a tenant machine credential holds. A tenant
+   * credential without a `purposeProfile` sends `roles` instead of `scopes`; `scopes` and
+   * `profile` remain for platform profiles.
+   */
+  roles?: string[];
+  /** Narrows the credential to this subset of its roles' permissions; omitted means the whole roles. */
+  permissions?: string[];
 };
 
 export type AdminOAuthClient = {
@@ -1741,6 +1750,10 @@ export type AdminOAuthClient = {
   environment?: string;
   profile?: string;
   purposeProfile?: string;
+  /** Role slugs a tenant machine credential holds. */
+  roles?: string[];
+  /** The subset of the roles' permissions the credential may use; absent means the whole roles. */
+  permissions?: string[];
   /** RFC 3339 creation time; tells apart two clients issued the same ID. */
   createdAt?: string;
 };
@@ -1764,6 +1777,10 @@ export type AdminOAuthClientCreateResponse = {
   scopes: string[];
   profile: string;
   purposeProfile?: string;
+  /** Role slugs a tenant machine credential holds. */
+  roles?: string[];
+  /** The subset of the roles' permissions the credential may use; absent means the whole roles. */
+  permissions?: string[];
   clientSecret?: string;
   loginSetup?: AdminOAuthClientLoginSetup;
 };
@@ -1845,6 +1862,18 @@ export type AdminOAuthClientUpdateScopesRequest = {
   companySlug?: string;
   profile?: string;
   scopes: string[];
+};
+
+/** Replaces the roles a tenant machine credential holds. */
+export type AdminOAuthClientRolesRequest = {
+  roles: string[];
+  /** Narrows the credential to this subset of its roles' permissions; omitted means the whole roles. */
+  permissions?: string[];
+  /**
+   * The credential's own capabilities that are not role permissions, today only
+   * `site_domains.attest`. Omitted leaves them unchanged; an array, even empty, replaces them.
+   */
+  capabilities?: string[];
 };
 
 export type AdminSchemaIssue = {
@@ -4879,6 +4908,20 @@ class AdminOAuthClientNamespace {
       body,
       mutationOptions(options),
     );
+  }
+
+  /**
+   * Replaces the roles, and optionally the permission narrowing and capabilities, of a tenant
+   * machine credential. Roles are re-resolved at each token issue, so editing a role changes the
+   * credential within one token lifetime. A caller cannot give a credential a role or permission it
+   * does not hold itself.
+   */
+  setRoles(
+    clientId: string,
+    body: AdminOAuthClientRolesRequest,
+    options: RequestOptions = {},
+  ): Promise<AdminOAuthClient> {
+    return this.request("PUT", `/oauth-clients/${encodeURIComponent(clientId)}/roles`, body, options);
   }
 }
 

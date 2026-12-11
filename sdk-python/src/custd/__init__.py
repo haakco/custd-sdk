@@ -1105,6 +1105,7 @@ __all__ = [
     "OAuthClientAdmissionReviewRequest",
     "OAuthClientAdmissionReviewResponse",
     "OAuthClientAdmissionRevokeRequest",
+    "OAuthClientRolesRequest",
     "OAuthClientSecretResponse",
     "OAuthClientUpdateScopesRequest",
     "CURRENT_APP_PROFILE_PHOTO_TYPES",
@@ -2225,6 +2226,7 @@ from .admin_oauth_admissions import (
     OAuthClientAdmissionReviewRequest,
     OAuthClientAdmissionReviewResponse,
     OAuthClientAdmissionRevokeRequest,
+    OAuthClientRolesRequest,
     OAuthClientSecretResponse,
     OAuthClientUpdateScopesRequest,
 )

@@ -9,7 +9,8 @@ use custd_sdk::{
     AppMessageMutationKind, AppMessageSource, AuditEventExport, AuditEventQuery, AuditEventsFormat,
     AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectDesiredState,
     AuthProjectDirectoryRequest, CampaignDraftSource, CampaignSignupFormRequest, CustdClient,
-    EmailRelayView, ImageFile, OffboardingDownload, PreviewOwnedCampaignEmailDraftRequest,
+    EmailRelayView, ImageFile, OAuthClientCreateRequest, OAuthClientRolesRequest,
+    OffboardingDownload, PreviewOwnedCampaignEmailDraftRequest,
     PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
     SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
     SubjectExportScope, get_private_uptime_work, read_auth_domain_monitoring_inventory,
@@ -801,5 +802,72 @@ fn app_hosting_removal_names_the_environment_and_reads_the_receipt() {
     assert_eq!(
         receipt.data_recoverable_until.as_deref(),
         Some("2027-01-01T00:00:00Z")
+    );
+}
+
+#[test]
+fn oauth_client_roles_are_sent_on_create_and_set_roles() {
+    let record = r#"{"clientId":"acme-reader","companySlug":"acme","profile":"","scopes":null,"roles":["tenant_analyst"],"permissions":["events.read"]}"#;
+    let server = FakeServer::start(vec![
+        answer(201, record),
+        answer(200, record),
+        answer(200, record),
+    ]);
+    let client = CustdClient::new(&server.base_url, "t");
+    let roles = vec!["tenant_analyst".to_owned()];
+    let permissions = vec!["events.read".to_owned()];
+
+    client
+        .create_oauth_client(
+            &OAuthClientCreateRequest {
+                client_id: "acme-reader".to_owned(),
+                company_slug: "acme".to_owned(),
+                roles: roles.clone(),
+                permissions: permissions.clone(),
+                ..Default::default()
+            },
+            "key-0001",
+        )
+        .expect("client created");
+    let created = serde_json::from_str::<serde_json::Value>(&server.next().body).unwrap();
+    assert_eq!(created["roles"], json!(["tenant_analyst"]));
+    assert_eq!(created["permissions"], json!(["events.read"]));
+
+    let updated = client
+        .set_oauth_client_roles(
+            "acme-reader",
+            &OAuthClientRolesRequest {
+                roles: roles.clone(),
+                permissions: permissions.clone(),
+                capabilities: None,
+            },
+        )
+        .expect("roles set");
+    let received = server.next();
+    assert_eq!(received.method, "PUT");
+    assert_eq!(
+        received.target,
+        "/api/v1/admin/oauth-clients/acme-reader/roles"
+    );
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&received.body).unwrap(),
+        json!({"roles": ["tenant_analyst"], "permissions": ["events.read"]})
+    );
+    assert_eq!(updated.roles, roles);
+    assert_eq!(updated.permissions, permissions);
+
+    client
+        .set_oauth_client_roles(
+            "acme-reader",
+            &OAuthClientRolesRequest {
+                roles,
+                capabilities: Some(Vec::new()),
+                ..Default::default()
+            },
+        )
+        .expect("capabilities cleared");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&server.next().body).unwrap(),
+        json!({"roles": ["tenant_analyst"], "capabilities": []})
     );
 }

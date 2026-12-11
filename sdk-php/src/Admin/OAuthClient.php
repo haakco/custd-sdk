@@ -8,11 +8,13 @@ use HaakCo\Custd\Admin\OAuth\OAuthClientCreateRequest;
 use HaakCo\Custd\Admin\OAuth\OAuthClientCreateResponse;
 use HaakCo\Custd\Admin\OAuth\OAuthClientListResponse;
 use HaakCo\Custd\Admin\OAuth\OAuthClientRecord;
+use HaakCo\Custd\Admin\OAuth\OAuthClientRolesRequest;
 use HaakCo\Custd\Admin\OAuth\OAuthClientSecretResponse;
 use HaakCo\Custd\Admin\OAuth\OAuthClientUpdateScopesRequest;
 
 /**
- * OAuthClient creates, lists, rotates and retires the tenant's OAuth clients and changes their scopes.
+ * OAuthClient creates, lists, rotates and retires the tenant's OAuth clients and changes their scopes
+ * and roles.
  */
 final class OAuthClient
 {
@@ -76,6 +78,17 @@ final class OAuthClient
     public function updateScopes(string $clientId, OAuthClientUpdateScopesRequest $request): OAuthClientRecord
     {
         return OAuthClientRecord::fromPayload($this->http->object('PATCH', '/api/v1/admin/oauth-clients/' . rawurlencode($clientId) . '/scopes', [], $request->serialise()));
+    }
+
+    /**
+     * Replace the roles, and optionally the permission narrowing and capabilities, of a tenant
+     * machine credential. Roles are re-resolved at each token issue, so editing a role changes the
+     * credential within one token lifetime. A caller cannot give a credential a role or permission
+     * it does not hold itself.
+     */
+    public function setRoles(string $clientId, OAuthClientRolesRequest $request): OAuthClientRecord
+    {
+        return OAuthClientRecord::fromPayload($this->http->object('PUT', '/api/v1/admin/oauth-clients/' . rawurlencode($clientId) . '/roles', [], $request->serialise()));
     }
 
     /**

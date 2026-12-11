@@ -2444,6 +2444,10 @@ ROUTES: dict[str, RouteCase] = {
             "client-1", {"companySlug": "acme", "profile": "producer", "scopes": ["events.write"]}
         ),
     ),
+    "admin-api PUT /api/v1/admin/oauth-clients/{clientId}/roles": RouteCase(
+        "/api/v1/admin/oauth-clients/client-1/roles",
+        lambda c: c.admin.oauth_clients.set_roles("client-1", {"roles": ["tenant_analyst"]}),
+    ),
     "admin-api POST /api/v1/admin/oauth-clients/{clientId}/replace-unknown-secret": RouteCase(
         "/api/v1/admin/oauth-clients/client-1/replace-unknown-secret",
         lambda c: c.admin.oauth_clients.replace_unknown_secret("client-1", OPT),

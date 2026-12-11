@@ -1056,6 +1056,11 @@ const baselineRows: Row[] = [
     params: { clientId: "clientId-1" },
     call: (c) => c.custd.admin.oauthClients.updateScopes("clientId-1", dto()),
   },
+  {
+    id: "admin-api PUT /api/v1/admin/oauth-clients/{clientId}/roles",
+    params: { clientId: "clientId-1" },
+    call: (c) => c.custd.admin.oauthClients.setRoles("clientId-1", dto()),
+  },
   { id: "admin-api PATCH /api/v1/app/item", call: (c) => c.items.updateSettings({ item: "item-1" }, dto()) },
   {
     id: "admin-api PATCH /api/v1/app/item/meeting/minutes",
