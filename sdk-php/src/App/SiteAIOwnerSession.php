@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\App;
 
 use HaakCo\Custd\Admin\SiteDomain\SiteAIConsentRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteAIKeyRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIOwnerSettings;
 use HaakCo\Custd\Admin\SiteDomain\SiteAISettings;
 use HaakCo\Custd\Admin\SiteDomain\SiteAISettingsRequest;
@@ -54,35 +55,53 @@ final class SiteAIOwnerSession
     /** Replace the session tenant's AI mode and monthly cap. */
     public function setSettings(SiteAISettingsRequest $request): SiteAISettings
     {
-        return $this->write('/settings', $request->serialise());
+        return $this->write('PUT', '/settings', $request->serialise());
     }
 
     /** Record or revoke the session tenant's AI terms consent. */
     public function setConsent(SiteAIConsentRequest $request): SiteAISettings
     {
-        return $this->write('/consent', $request->serialise());
+        return $this->write('PUT', '/consent', $request->serialise());
+    }
+
+    /** Add one own provider key for the session tenant. The key is write-only. */
+    public function addKey(SiteAIKeyRequest $request): SiteAISettings
+    {
+        return $this->write('POST', '/keys', $request->serialise());
+    }
+
+    /** Delete one of the session tenant's own provider keys. */
+    public function removeKey(string $keyUuid): SiteAISettings
+    {
+        return $this->write('DELETE', '/keys/' . rawurlencode($keyUuid), null);
+    }
+
+    /** Ask Custd to check an unchecked or refused key again. */
+    public function checkKey(string $keyUuid): SiteAISettings
+    {
+        return $this->write('POST', '/keys/' . rawurlencode($keyUuid) . '/check', null);
     }
 
     /**
      * A write reads the binding first when the session has none, so a caller can write straight after
      * redeeming.
      *
-     * @param array<string, mixed> $body
+     * @param array<string, mixed>|null $body
      */
-    private function write(string $path, array $body): SiteAISettings
+    private function write(string $method, string $path, ?array $body): SiteAISettings
     {
         if ($this->binding === '') {
             $this->getSettings();
         }
 
-        return SiteAISettings::fromPayload($this->send('PUT', $path, $body));
+        return SiteAISettings::fromPayload($this->send($method, $path, $body));
     }
 
     /** @param array<string, mixed>|null $body */
     private function send(string $method, string $path, ?array $body): \stdClass
     {
         $headers = ['Cookie' => self::COOKIE . '=' . $this->handle];
-        if ($body !== null) {
+        if ($method !== 'GET') {
             $headers += ['Origin' => $this->origin, self::BINDING_HEADER => $this->binding];
         }
 

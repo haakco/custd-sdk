@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\SiteDomain\SiteAIConsentRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteAIKeyRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIOwnerHandoff;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIOwnerHandoffRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIPlatformUsage;
@@ -30,6 +31,24 @@ final class SiteAIClient
     public function setSettings(SiteAISettingsRequest $request): SiteAISettings
     {
         return SiteAISettings::fromPayload($this->http->send('PUT', self::SETTINGS, [], null, $request->serialise()));
+    }
+
+    /** Add one own provider key. The key is write-only. */
+    public function addKey(SiteAIKeyRequest $request): SiteAISettings
+    {
+        return SiteAISettings::fromPayload($this->http->send('POST', self::SETTINGS . '/keys', [], null, $request->serialise()));
+    }
+
+    /** Delete one own provider key. */
+    public function removeKey(string $keyUuid): SiteAISettings
+    {
+        return SiteAISettings::fromPayload($this->http->send('DELETE', self::SETTINGS . '/keys/' . rawurlencode($keyUuid), [], null));
+    }
+
+    /** Ask Custd to check an unchecked or refused key again. */
+    public function checkKey(string $keyUuid): SiteAISettings
+    {
+        return SiteAISettings::fromPayload($this->http->send('POST', self::SETTINGS . '/keys/' . rawurlencode($keyUuid) . '/check', [], null));
     }
 
     public function setConsent(SiteAIConsentRequest $request): SiteAISettings

@@ -7,6 +7,7 @@ namespace HaakCo\Custd\Tests;
 use HaakCo\Custd\Admin\AdminProblemException;
 use HaakCo\Custd\Admin\SiteDomain\CreateSiteDomainRequest;
 use HaakCo\Custd\Admin\SiteDomain\DNSExpectation;
+use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestinationRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollectorMode;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollectorRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteCheckMode;
@@ -302,18 +303,18 @@ final class SiteDomainClientTest extends TestCase
         self::assertNull($disabled->browserKey);
     }
 
-    /** A reseller emails one Site's alerts to its customer, and clears it again. */
+    /** A reseller names the member who gets one Site's alerts, and clears it again with an empty list. */
     public function testSiteAlertDestinationRoutes(): void
     {
         $calls = [];
         $domains = $this->client($calls)->adminSiteDomains();
 
-        $domains->setAlertDestination("s-1", "owner@customer.example");
-        $domains->setAlertDestination(null, null);
+        $domains->setAlertDestination("s-1", new SiteAlertDestinationRequest(["u-1"]));
+        $domains->setAlertDestination(null, new SiteAlertDestinationRequest());
         $domains->getAlertDestination();
 
-        self::assertSame(["emailRecipient" => "owner@customer.example"], $calls[0]["body"]);
-        self::assertSame(["emailRecipient" => ""], $calls[1]["body"]);
+        self::assertSame(["memberUuids" => ["u-1"]], $calls[0]["body"]);
+        self::assertSame(["memberUuids" => []], $calls[1]["body"]);
         self::assertSame(
             [
                 "PUT " . self::BASE . "/alert-destination?siteUuid=s-1",

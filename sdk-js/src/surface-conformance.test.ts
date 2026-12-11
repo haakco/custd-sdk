@@ -1600,6 +1600,20 @@ const baselineRows: Row[] = [
     call: (c) => c.items.subscribeAlertEmail({ item: "item-1" }),
   },
   {
+    id: "admin-api POST /api/v1/site-domains/ai-settings/keys",
+    call: (c) => c.custd.admin.siteDomains.addAIKey(dto(), { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}",
+    params: { keyUuid: "keyUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.removeAIKey("keyUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/ai-settings/keys/{keyUuid}/check",
+    params: { keyUuid: "keyUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.checkAIKey("keyUuid-1", { companySlug: "acme" }),
+  },
+  {
     id: "admin-api PUT /api/v1/site-domains/ai-settings",
     call: (c) => c.custd.admin.siteDomains.setAISettings(dto(), { companySlug: "acme" }),
   },
@@ -1611,7 +1625,7 @@ const baselineRows: Row[] = [
     id: "admin-api PUT /api/v1/site-domains/alert-destination",
     call: (c) =>
       c.custd.admin.siteDomains.setAlertDestination(
-        { siteUuid: "siteUuid-1", emailRecipient: "" },
+        { siteUuid: "siteUuid-1", memberUuids: [] },
         { companySlug: "acme" },
       ),
   },

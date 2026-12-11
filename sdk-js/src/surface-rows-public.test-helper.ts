@@ -116,6 +116,20 @@ export const publicRows: RowArea = {
       id: "admin-api PUT /api/v1/site-ai-owner/consent",
       call: async (c) => (await ownerSession(c, true)).setConsent({ action: "revoke" }),
     },
+    {
+      id: "admin-api POST /api/v1/site-ai-owner/keys",
+      call: async (c) => (await ownerSession(c, true)).addKey({ provider: "deepseek", apiKey: "sk-test-only-key" }),
+    },
+    {
+      id: "admin-api DELETE /api/v1/site-ai-owner/keys/{keyUuid}",
+      params: { keyUuid: "keyUuid-1" },
+      call: async (c) => (await ownerSession(c, true)).removeKey("keyUuid-1"),
+    },
+    {
+      id: "admin-api POST /api/v1/site-ai-owner/keys/{keyUuid}/check",
+      params: { keyUuid: "keyUuid-1" },
+      call: async (c) => (await ownerSession(c, true)).checkKey("keyUuid-1"),
+    },
   ],
   decoded: ["admin-api POST /api/v1/site-domains/ai-owner-handoffs"],
 };

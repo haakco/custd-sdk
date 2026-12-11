@@ -101,10 +101,26 @@ class NotificationWebhookListResponse(TypedDict):
     subscriptions: list[NotificationWebhookSubscription]
 
 
+class AlertMember(TypedDict):
+    """A company member an email alert can be sent to."""
+
+    userUuid: str
+    name: str
+    email: str
+
+
+class AlertMemberList(TypedDict):
+    """Every current company member an email alert can be sent to."""
+
+    members: list[AlertMember]
+
+
 class NotificationDestination(TypedDict):
+    """On the email channel ``recipients`` are the chosen members still in the company."""
+
     channel: NotificationChannel
     configured: bool
-    emailRecipient: NotRequired[str]
+    recipients: list[AlertMember] | None
     enabled: bool
     eventSlug: NotificationEventSlug
 
@@ -164,8 +180,10 @@ class EmailRelayWriteRequest(TypedDict):
 
 
 class NotificationDestinationRequest(TypedDict):
+    """The email channel sends to the members named by user UUID; a non-member answers alert_member_unknown."""
+
     channel: NotificationChannel
-    emailRecipient: NotRequired[str]
+    memberUuids: NotRequired[list[str]]
     enabled: bool
 
 
@@ -275,6 +293,18 @@ class NotificationDestinationAdminClient:
 
     def __init__(self, admin: AdminClient) -> None:
         self._admin = admin
+
+    def members(self, *, company_slug: str | None = None) -> AlertMemberList:
+        """List the company members an email alert can be sent to, for tenant and Site destinations."""
+        return decode(
+            AlertMemberList,
+            request(
+                self._admin,
+                "GET",
+                "/api/v1/notification-destinations/members",
+                query={"companySlug": company_slug},
+            ),
+        )
 
     def get(
         self, event_slug: NotificationDestinationEventSlug, *, company_slug: str | None = None

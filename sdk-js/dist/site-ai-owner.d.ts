@@ -1,4 +1,4 @@
-import type { SiteAIConsentRequest, SiteAIOwnerHandoff, SiteAISettings, SiteAISettingsRequest } from "./admin-site-ai.js";
+import type { SiteAIConsentRequest, SiteAIKeyRequest, SiteAIOwnerHandoff, SiteAISettings, SiteAISettingsRequest } from "./admin-site-ai.js";
 import type { RequestOptions } from "./index.js";
 /** The session's tenant, the binding its writes must echo and the tenant's current AI settings. */
 export type SiteAIOwnerSettings = {
@@ -27,6 +27,12 @@ export declare class SiteAIOwnerSession {
     setSettings(body: SiteAISettingsRequest, options?: RequestOptions): Promise<SiteAISettings>;
     /** Records or revokes the session tenant's AI terms consent. */
     setConsent(body: SiteAIConsentRequest, options?: RequestOptions): Promise<SiteAISettings>;
+    /** Adds one own provider key for the session tenant. The key is write-only. */
+    addKey(body: SiteAIKeyRequest, options?: RequestOptions): Promise<SiteAISettings>;
+    /** Deletes one of the session tenant's own provider keys. */
+    removeKey(keyUuid: string, options?: RequestOptions): Promise<SiteAISettings>;
+    /** Asks Custd to check an unchecked or refused key again. */
+    checkKey(keyUuid: string, options?: RequestOptions): Promise<SiteAISettings>;
     private write;
     private send;
 }

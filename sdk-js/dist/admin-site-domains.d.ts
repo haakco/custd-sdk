@@ -1,4 +1,5 @@
-import type { SiteAIConsentRequest, SiteAIOwnerHandoff, SiteAIOwnerHandoffRequest, SiteAISettings, SiteAISettingsRequest, SiteAITenantUsage } from "./admin-site-ai.js";
+import type { AlertMember } from "./admin-notification-destinations.js";
+import type { SiteAIConsentRequest, SiteAIKeyRequest, SiteAIOwnerHandoff, SiteAIOwnerHandoffRequest, SiteAISettings, SiteAISettingsRequest, SiteAITenantUsage } from "./admin-site-ai.js";
 import type { SiteAnalyticsConnection, SiteAnalyticsConnectionRequest, SiteAnalyticsReport } from "./admin-site-analytics.js";
 import type { SiteAuditDelta, SiteAuditPageList, SiteLighthousePages, SiteLighthouseRequestOptions } from "./admin-site-audit-pages.js";
 import type { SiteCampaignLink, SiteCampaignLinkList, SiteCampaignLinkRequest } from "./admin-site-campaign-links.js";
@@ -490,10 +491,13 @@ export type SiteErrorAlertRoute = {
     channel?: string;
     recipientCount: number;
 };
-/** Where one Site's alerts go. An absent emailRecipient means the tenant's own alert destinations. */
+/**
+ * Where one Site's alerts go. With no recipients the tenant's own alert destinations apply; with
+ * some, the Site's alerts are emailed to those company members instead.
+ */
 export type SiteAlertDestination = {
     siteUuid: string;
-    emailRecipient?: string;
+    recipients: AlertMember[];
     errorAlerts?: SiteErrorAlertRoute;
 };
 export type SiteAlertDestinationList = {
@@ -502,8 +506,11 @@ export type SiteAlertDestinationList = {
 export type SiteAlertDestinationRequest = {
     /** A site-bound credential may omit it for its own Site. */
     siteUuid?: string;
-    /** An empty string sends the Site's alerts to the tenant's destinations again. */
-    emailRecipient: string;
+    /**
+     * The company members, by user UUID, who receive the Site's alerts. An empty list sends them to
+     * the tenant's destinations again. A non-member is refused with alert_member_unknown.
+     */
+    memberUuids: string[];
 };
 export type SiteSearchProvider = "google" | "bing";
 export type SiteSearchConnectionStatus = "pending" | "active" | "failing" | "revoked";
@@ -639,18 +646,24 @@ export declare class SiteDomainAdminClient {
     setCheckMode(domainUuid: string, mode: SiteCheckMode, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
     /** Lists a domain's recent outages, newest first (at most twenty). */
     listIncidents(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteIncidentList>;
-    /** Reads a Site's alert address. A site-bound credential may omit siteUuid. */
+    /** Reads a Site's alert recipients. A site-bound credential may omit siteUuid. */
     getAlertDestination(siteUuid?: string, options?: SiteDomainRequestOptions): Promise<SiteAlertDestination>;
-    /** Lists every Site's alert address and who its error alerts reach. */
+    /** Lists every Site's alert recipients and who its error alerts reach. */
     listAlertDestinations(options?: SiteDomainRequestOptions): Promise<SiteAlertDestinationList>;
-    /** Emails a Site's alerts to emailRecipient, or back to the tenant's destinations when it is empty. */
+    /** Emails a Site's alerts to the named members, or back to the tenant's destinations when the list is empty. */
     setAlertDestination(body: SiteAlertDestinationRequest, options?: SiteDomainRequestOptions): Promise<SiteAlertDestination>;
     /** Reads which search providers this Custd deployment can import from. */
     getSearchAccount(options?: SiteDomainRequestOptions): Promise<SiteSearchAccount>;
     /** Reads the tenant's AI policy and current provider terms version. */
     getAISettings(options?: SiteDomainRequestOptions): Promise<SiteAISettings>;
-    /** Replaces the tenant's AI mode and cap. The API key is write-only. */
+    /** Replaces the tenant's AI mode, provider and cap. */
     setAISettings(body: SiteAISettingsRequest, options?: SiteDomainRequestOptions): Promise<SiteAISettings>;
+    /** Adds one own provider key. The key is write-only; Custd checks it with one small call before use. */
+    addAIKey(body: SiteAIKeyRequest, options?: SiteDomainRequestOptions): Promise<SiteAISettings>;
+    /** Deletes one own provider key. */
+    removeAIKey(keyUuid: string, options?: SiteDomainRequestOptions): Promise<SiteAISettings>;
+    /** Asks Custd to check an unchecked or refused key again. */
+    checkAIKey(keyUuid: string, options?: SiteDomainRequestOptions): Promise<SiteAISettings>;
     /** Records explicit acceptance of the supplied terms version or revokes consent. */
     setAIConsent(body: SiteAIConsentRequest, options?: SiteDomainRequestOptions): Promise<SiteAISettings>;
     /** Creates a one-time code the tenant owner redeems by form POST to manage AI settings. */

@@ -11,6 +11,7 @@ use HaakCo\Custd\Admin\Notification\NotificationWebhookEnabledRequest;
 use HaakCo\Custd\Admin\Notification\NotificationWebhookListResponse;
 use HaakCo\Custd\Admin\Notification\NotificationWebhookSecret;
 use HaakCo\Custd\Admin\Notification\NotificationWebhookSubscription;
+use HaakCo\Custd\Admin\Notification\AlertMemberList;
 use HaakCo\Custd\Admin\Notification\TenantDestination;
 use HaakCo\Custd\Admin\Notification\TenantDestinationRequest;
 use HaakCo\Custd\Admin\Notification\NotificationDestinationEvent;
@@ -82,6 +83,12 @@ final class NotificationClient
     public function replayDelivery(string $uuid, NotificationDeliveryReplayRequest $request, ?string $companySlug = null): void
     {
         $this->http->none('POST', '/api/v1/admin/notification-deliveries/' . rawurlencode($uuid) . '/replay', ['companySlug' => $companySlug], $request->serialise());
+    }
+
+    /** List the company members an email alert can be sent to, for tenant and Site alert destinations. */
+    public function listAlertMembers(?string $companySlug = null): AlertMemberList
+    {
+        return AlertMemberList::fromPayload($this->http->object('GET', '/api/v1/notification-destinations/members', ['companySlug' => $companySlug], null));
     }
 
     /**

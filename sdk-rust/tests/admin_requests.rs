@@ -567,7 +567,7 @@ fn a_prepared_data_query_sends_the_callers_document_verbatim() {
 
 #[test]
 fn an_ai_owner_session_sends_its_cookie_and_binding_never_a_bearer() {
-    let settings = r#"{"tenantSlug":"acme","sessionBinding":"b-1","settings":{"aiMode":"off","aiProvider":"deepseek","keyConfigured":false,"monthlyCapUsdMicros":0}}"#;
+    let settings = r#"{"tenantSlug":"acme","sessionBinding":"b-1","settings":{"aiMode":"off","aiProvider":"deepseek","keys":[],"monthlyCapUsdMicros":0}}"#;
     let server = FakeServer::start(vec![
         Answer {
             status: 303,
@@ -580,7 +580,11 @@ fn an_ai_owner_session_sends_its_cookie_and_binding_never_a_bearer() {
         answer(200, settings),
         answer(
             200,
-            r#"{"aiMode":"off","aiProvider":"deepseek","keyConfigured":false,"monthlyCapUsdMicros":0}"#,
+            r#"{"aiMode":"off","aiProvider":"deepseek","keys":[],"monthlyCapUsdMicros":0}"#,
+        ),
+        answer(
+            200,
+            r#"{"aiMode":"off","aiProvider":"deepseek","keys":[],"monthlyCapUsdMicros":0}"#,
         ),
     ]);
     let handoff = SiteAIOwnerHandoffResponse {
@@ -594,6 +598,7 @@ fn an_ai_owner_session_sends_its_cookie_and_binding_never_a_bearer() {
         terms_version: None,
     };
     session.set_consent(&consent).unwrap();
+    session.remove_key("k-1").unwrap();
 
     let redeem = server.next();
     assert_eq!(
@@ -614,7 +619,25 @@ fn an_ai_owner_session_sends_its_cookie_and_binding_never_a_bearer() {
         ("PUT", Some("b-1"))
     );
     assert_eq!(write.header("origin"), Some(server.base_url.as_str()));
-    for request in [&redeem, &read, &write] {
+    // A write with no body still proves the session's origin and binding.
+    let remove = server.next();
+    assert_eq!(
+        (
+            remove.method.as_str(),
+            remove.target.as_str(),
+            remove.header("origin"),
+            remove.header("x-custd-site-ai-session"),
+            remove.body.as_str(),
+        ),
+        (
+            "DELETE",
+            "/api/v1/site-ai-owner/keys/k-1",
+            Some(server.base_url.as_str()),
+            Some("b-1"),
+            "",
+        )
+    );
+    for request in [&redeem, &read, &write, &remove] {
         assert_eq!(request.header("authorization"), None);
     }
 }

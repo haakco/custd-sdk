@@ -5,6 +5,7 @@
 
 import type {
   SiteAIConsentRequest,
+  SiteAIKeyRequest,
   SiteAIOwnerHandoff,
   SiteAISettings,
   SiteAISettingsRequest,
@@ -52,18 +53,33 @@ export class SiteAIOwnerSession {
 
   /** Replaces the session tenant's AI mode and cap. */
   setSettings(body: SiteAISettingsRequest, options?: RequestOptions): Promise<SiteAISettings> {
-    return this.write("/settings", body, options);
+    return this.write("PUT", "/settings", body, options);
   }
 
   /** Records or revokes the session tenant's AI terms consent. */
   setConsent(body: SiteAIConsentRequest, options?: RequestOptions): Promise<SiteAISettings> {
-    return this.write("/consent", body, options);
+    return this.write("PUT", "/consent", body, options);
+  }
+
+  /** Adds one own provider key for the session tenant. The key is write-only. */
+  addKey(body: SiteAIKeyRequest, options?: RequestOptions): Promise<SiteAISettings> {
+    return this.write("POST", "/keys", body, options);
+  }
+
+  /** Deletes one of the session tenant's own provider keys. */
+  removeKey(keyUuid: string, options?: RequestOptions): Promise<SiteAISettings> {
+    return this.write("DELETE", `/keys/${encodeURIComponent(keyUuid)}`, undefined, options);
+  }
+
+  /** Asks Custd to check an unchecked or refused key again. */
+  checkKey(keyUuid: string, options?: RequestOptions): Promise<SiteAISettings> {
+    return this.write("POST", `/keys/${encodeURIComponent(keyUuid)}/check`, undefined, options);
   }
 
   // A write needs the binding, so the first write after redeeming reads the settings once.
-  private async write(path: string, body: unknown, options?: RequestOptions): Promise<SiteAISettings> {
+  private async write(method: string, path: string, body: unknown, options?: RequestOptions): Promise<SiteAISettings> {
     if (this.binding === "") await this.getSettings(options);
-    return this.send("PUT", path, body, options);
+    return this.send(method, path, body, options);
   }
 
   private async send<T>(method: string, path: string, body: unknown, options?: RequestOptions): Promise<T> {
@@ -71,8 +87,8 @@ export class SiteAIOwnerSession {
       Cookie: `${siteAIOwnerCookie}=${this.handle}`,
       "X-Custd-Sdk": SDK_IDENTITY,
     };
-    if (body !== undefined) {
-      headers["Content-Type"] = "application/json";
+    if (body !== undefined) headers["Content-Type"] = "application/json";
+    if (method !== "GET") {
       headers.Origin = this.origin;
       headers[siteAIOwnerBindingHeader] = this.binding;
     }

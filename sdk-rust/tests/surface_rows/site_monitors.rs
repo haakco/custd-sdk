@@ -261,7 +261,7 @@ pub fn rows() -> Vec<Row> {
             |c| {
                 drop(c.custd.set_site_alert_destination(
                     Some("s-1"),
-                    &body::<SiteAlertDestinationRequest>(r#"{"emailRecipient":"x"}"#),
+                    &body::<SiteAlertDestinationRequest>(r#"{"memberUuids":["u-1"]}"#),
                     Some("acme"),
                 ))
             },

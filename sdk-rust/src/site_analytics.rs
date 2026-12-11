@@ -264,10 +264,12 @@ pub struct SiteAISettings {
     pub consent_accepted_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub current_terms_version: Option<String>,
-    pub key_configured: bool,
-    /// The provider refused the key or its balance. Replace the key.
+    /// Set when the tenant must act on its keys.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub key_refused: Option<bool>,
+    pub key_attention: Option<SiteAIKeyAttention>,
+    /// The tenant's own provider keys. The keys themselves are never returned.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub keys: Vec<SiteAIKey>,
     pub monthly_cap_usd_micros: i64,
     /// This deployment can store and validate a customer key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -322,12 +324,86 @@ pub struct SiteAIUsageRow {
 pub struct SiteAISettingsRequest {
     pub ai_mode: SiteAIMode,
     /// Own-key provider. Omit to keep the current one; platform mode is always DeepSeek.
-    /// Changing it requires a new `api_key`.
+    /// Own-key mode needs a usable or checking key of this provider; add keys with
+    /// `add_site_ai_key`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai_provider: Option<SiteAIProvider>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub api_key: Option<String>,
     pub monthly_cap_usd_micros: i64,
+}
+
+/// One of the tenant's own provider keys.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteAIKey {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_until: Option<String>,
+    pub added_at: String,
+    /// Why an unchecked key's check could not finish.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub check_failure: Option<SiteAIKeyCheckFailure>,
+    pub provider: SiteAIProvider,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refused_at: Option<String>,
+    pub status: SiteAIKeyStatus,
+    pub uuid: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub verified_at: Option<String>,
+}
+
+/// Adds one own provider key, optionally valid only from `active_from` until `active_until`.
+/// Custd checks the key with one small provider call before using it.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteAIKeyRequest {
+    pub provider: SiteAIProvider,
+    pub api_key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_from: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_until: Option<String>,
+}
+
+/// What one own key is doing now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteAIKeyStatus {
+    #[serde(rename = "checking")]
+    Checking,
+    #[serde(rename = "in-use")]
+    InUse,
+    #[serde(rename = "scheduled")]
+    Scheduled,
+    #[serde(rename = "standby")]
+    Standby,
+    #[serde(rename = "expired")]
+    Expired,
+    #[serde(rename = "refused")]
+    Refused,
+    #[serde(rename = "unchecked")]
+    Unchecked,
+}
+
+/// Why an unchecked key's check could not finish.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteAIKeyCheckFailure {
+    #[serde(rename = "provider-unavailable")]
+    ProviderUnavailable,
+    #[serde(rename = "unusable-response")]
+    UnusableResponse,
+    #[serde(rename = "key-unreadable")]
+    KeyUnreadable,
+}
+
+/// Asks the tenant to act on its keys.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteAIKeyAttention {
+    /// The key in use expires within 14 days with none to follow it.
+    #[serde(rename = "key-expiring")]
+    KeyExpiring,
+    /// Own-key mode has no usable key for its provider.
+    #[serde(rename = "no-usable-key")]
+    NoUsableKey,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -649,10 +725,42 @@ impl CustdClient {
         self.call(Method::Get, &path, NO_BODY)
     }
 
-    /// Replace the tenant's Site Insights AI mode and cap.
+    /// Replace the tenant's Site Insights AI mode, provider and cap.
     pub fn set_site_ai_settings(&self, request: &SiteAISettingsRequest) -> Result<SiteAISettings> {
         let path = api_path(format!("{SITE_DOMAINS}/ai-settings"), &[], None);
         self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Add one own provider key. The key is write-only.
+    pub fn add_site_ai_key(&self, request: &SiteAIKeyRequest) -> Result<SiteAISettings> {
+        let path = api_path(format!("{SITE_DOMAINS}/ai-settings/keys"), &[], None);
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Delete one own provider key.
+    pub fn remove_site_ai_key(&self, key_uuid: &str) -> Result<SiteAISettings> {
+        let path = api_path(
+            format!(
+                "{SITE_DOMAINS}/ai-settings/keys/{}",
+                percent_encode(key_uuid)
+            ),
+            &[],
+            None,
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+    }
+
+    /// Ask Custd to check an unchecked or refused key again.
+    pub fn check_site_ai_key(&self, key_uuid: &str) -> Result<SiteAISettings> {
+        let path = api_path(
+            format!(
+                "{SITE_DOMAINS}/ai-settings/keys/{}/check",
+                percent_encode(key_uuid)
+            ),
+            &[],
+            None,
+        );
+        self.call(Method::Post, &path, NO_BODY)
     }
 
     /// Grant or revoke the tenant's Site Insights AI consent.

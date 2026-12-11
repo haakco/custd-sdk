@@ -163,24 +163,45 @@ pub struct NotificationDeliveryStatus {
     pub updated_at: String,
 }
 
+/// A company member an email alert can be sent to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlertMember {
+    pub email: String,
+    pub name: String,
+    pub user_uuid: String,
+}
+
+/// Every current company member an email alert can be sent to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AlertMemberList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub members: Vec<AlertMember>,
+}
+
+/// Where one event is sent for the tenant. On the email channel `recipients` are the chosen
+/// members who are still members of the company.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TenantDestination {
     pub channel: TenantDestinationChannel,
     pub configured: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email_recipient: Option<String>,
     pub enabled: bool,
     pub event_slug: TenantDestinationEventSlug,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub recipients: Vec<AlertMember>,
 }
 
+/// Replaces one event's destination. The email channel sends to the members named by
+/// `member_uuids`; a UUID that is not a current member is refused with `alert_member_unknown`.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TenantDestinationRequest {
     pub channel: TenantDestinationChannel,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email_recipient: Option<String>,
     pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub member_uuids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -417,6 +438,20 @@ impl CustdClient {
                 "/api/v1/admin/notification-deliveries/{}",
                 percent_encode(uuid)
             ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// List the company members an email alert can be sent to, for tenant and Site alert
+    /// destinations.
+    pub fn list_notification_recipient_members(
+        &self,
+        company_slug: Option<&str>,
+    ) -> Result<AlertMemberList> {
+        let path = api_path(
+            "/api/v1/notification-destinations/members".to_owned(),
             &[],
             company_slug,
         );

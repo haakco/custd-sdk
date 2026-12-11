@@ -13,25 +13,56 @@ SiteAIProduct = Literal["hosting", "custd", "cb", "awthy"]
 SiteAIUsagePeriod = Literal["day", "month", "previous-month"]
 
 
+# What one own key is doing now.
+SiteAIKeyStatus = Literal["checking", "in-use", "scheduled", "standby", "expired", "refused", "unchecked"]
+# Why an unchecked key's check could not finish.
+SiteAIKeyCheckFailure = Literal["provider-unavailable", "unusable-response", "key-unreadable"]
+# Set when the tenant must act on its keys.
+SiteAIKeyAttention = Literal["key-expiring", "no-usable-key"]
+
+
+class SiteAIKey(TypedDict):
+    """One of the tenant's own provider keys. The key itself is never returned."""
+
+    uuid: str
+    provider: SiteAIProvider
+    addedAt: str
+    activeFrom: NotRequired[str]
+    activeUntil: NotRequired[str]
+    verifiedAt: NotRequired[str]
+    refusedAt: NotRequired[str]
+    checkFailure: NotRequired[SiteAIKeyCheckFailure]
+    status: SiteAIKeyStatus
+
+
 class SiteAISettings(TypedDict):
     aiMode: SiteAIMode
     aiProvider: SiteAIProvider
     monthlyCapUsdMicros: int
-    keyConfigured: bool
+    keys: list[SiteAIKey] | None
+    keyAttention: NotRequired[SiteAIKeyAttention]
     ownKeyAvailable: NotRequired[bool]
-    # The provider refused the key or its balance. Replace the key.
-    keyRefused: NotRequired[bool]
     currentTermsVersion: NotRequired[str]
     acceptedTermsVersion: NotRequired[str]
     consentAcceptedAt: NotRequired[str]
 
 
 class SiteAISettingsRequest(TypedDict):
+    """Own-key mode needs a usable or checking key of the chosen provider; add keys with ``add_ai_key``."""
+
     aiMode: SiteAIMode
-    # Omit to keep the current provider. Changing it requires a new apiKey.
+    # Omit to keep the current provider.
     aiProvider: NotRequired[SiteAIProvider]
     monthlyCapUsdMicros: int
-    apiKey: NotRequired[str]
+
+
+class SiteAIKeyRequest(TypedDict):
+    """One own provider key, optionally valid only from ``activeFrom`` until ``activeUntil`` (RFC 3339)."""
+
+    provider: SiteAIProvider
+    apiKey: str
+    activeFrom: NotRequired[str]
+    activeUntil: NotRequired[str]
 
 
 class SiteAIGrantConsentRequest(TypedDict):

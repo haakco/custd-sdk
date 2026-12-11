@@ -1,9 +1,9 @@
 use custd_sdk::{
-    EmailRelay, EmailRelayTestSendRequest, EmailRelayTestSendResult, EmailRelayView,
-    EmailRelayWriteRequest, NotificationDeliveryStatus, NotificationDestinationEventSlug,
-    NotificationWebhookCreateRequest, NotificationWebhookEnabledRequest,
-    NotificationWebhookListResponse, NotificationWebhookSecret, NotificationWebhookSubscription,
-    TenantDestination, TenantDestinationRequest,
+    AlertMemberList, EmailRelay, EmailRelayTestSendRequest, EmailRelayTestSendResult,
+    EmailRelayView, EmailRelayWriteRequest, NotificationDeliveryStatus,
+    NotificationDestinationEventSlug, NotificationWebhookCreateRequest,
+    NotificationWebhookEnabledRequest, NotificationWebhookListResponse, NotificationWebhookSecret,
+    NotificationWebhookSubscription, TenantDestination, TenantDestinationRequest,
 };
 
 use super::{body, round_trip};
@@ -94,6 +94,12 @@ pub fn rows() -> Vec<Row> {
             round_trip::<NotificationDeliveryStatus>,
         ),
         row(
+            "admin-api GET /api/v1/notification-destinations/members",
+            "/api/v1/notification-destinations/members?companySlug=acme",
+            |c| drop(c.custd.list_notification_recipient_members(Some("acme"))),
+            round_trip::<AlertMemberList>,
+        ),
+        row(
             "admin-api GET /api/v1/notification-destinations/{eventSlug}",
             "/api/v1/notification-destinations/error_issue_alert?companySlug=acme",
             |c| {
@@ -110,7 +116,9 @@ pub fn rows() -> Vec<Row> {
             |c| {
                 drop(c.custd.put_notification_destination(
                     NotificationDestinationEventSlug::ErrorIssueAlert,
-                    &body::<TenantDestinationRequest>(r#"{"channel":"email","enabled":true}"#),
+                    &body::<TenantDestinationRequest>(
+                        r#"{"channel":"email","enabled":true,"memberUuids":["u-1"]}"#,
+                    ),
                     Some("acme"),
                 ))
             },

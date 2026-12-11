@@ -1,5 +1,5 @@
 /**
- * Where each tenant notification event is delivered: by email to one recipient, or to the tenant's
+ * Where each tenant notification event is delivered: by email to chosen company members, or to the tenant's
  * webhook or Slack subscriptions.
  */
 
@@ -27,23 +27,40 @@ export type NotificationEventSlug =
 
 export type NotificationChannel = "email" | "webhook" | "slack";
 
+/** A company member an email alert can be sent to. */
+export type AlertMember = {
+  userUuid: string;
+  name: string;
+  email: string;
+};
+
+/** Every current company member an email alert can be sent to. */
+export type AlertMemberList = { members: AlertMember[] };
+
 export type NotificationDestination = {
   eventSlug: NotificationEventSlug;
   channel: NotificationChannel;
   enabled: boolean;
   /** False until the tenant saves a destination for this event. */
   configured: boolean;
-  emailRecipient?: string;
+  /** On the email channel, the chosen members who are still members of the company. */
+  recipients: AlertMember[];
 };
 
 export type NotificationDestinationRequest = {
   channel: NotificationChannel;
   enabled: boolean;
-  emailRecipient?: string;
+  /** The email channel's members, by user UUID. A non-member is refused with alert_member_unknown. */
+  memberUuids?: string[];
 };
 
 export class NotificationDestinationAdminClient {
   constructor(private readonly request: NonAdminRequester) {}
+
+  /** Lists the company members an email alert can be sent to, for tenant and Site alert destinations. */
+  members(companySlug?: string): Promise<AlertMemberList> {
+    return this.request("GET", destinationPath("members", companySlug));
+  }
 
   get(eventSlug: NotificationDestinationEvent, companySlug?: string): Promise<NotificationDestination> {
     return this.request("GET", destinationPath(eventSlug, companySlug));

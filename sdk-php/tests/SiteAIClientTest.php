@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\Admin\SiteDomain\SiteAIConsentRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteAIKeyAttention;
+use HaakCo\Custd\Admin\SiteDomain\SiteAIKeyRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteAIKeyStatus;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIMode;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIProduct;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIProvider;
@@ -27,30 +30,42 @@ final class SiteAIClientTest extends TestCase
         $settings = $ai->getSettings();
         self::assertSame(SiteAIMode::OWN_KEY, $settings->aiMode);
         self::assertSame(SiteAIProvider::OPENAI, $settings->aiProvider);
-        self::assertTrue($settings->keyRefused);
+        self::assertSame(SiteAIKeyAttention::KEY_EXPIRING, $settings->keyAttention);
+        self::assertCount(2, $settings->keys);
+        self::assertSame(SiteAIKeyStatus::IN_USE, $settings->keys[0]->status);
+        self::assertSame('2027-01-01T00:00:00Z', $settings->keys[0]->activeUntil);
+        self::assertSame(SiteAIKeyStatus::REFUSED, $settings->keys[1]->status);
+        self::assertNotNull($settings->keys[1]->refusedAt);
         self::assertTrue($settings->ownKeyAvailable);
         self::assertSame('terms-v1', $settings->acceptedTermsVersion);
         self::assertStringNotContainsString('apiKey', json_encode($settings, JSON_THROW_ON_ERROR));
 
-        $ai->setSettings(new SiteAISettingsRequest(SiteAIMode::OWN_KEY, 10_000_000, 'test-only-key', SiteAIProvider::OPENAI));
-        $ai->setSettings(new SiteAISettingsRequest(SiteAIMode::OWN_KEY, 10_000_000));
+        $key = $settings->keys[1]->uuid;
+        $ai->setSettings(new SiteAISettingsRequest(SiteAIMode::OWN_KEY, 10_000_000, SiteAIProvider::OPENAI));
+        $ai->addKey(new SiteAIKeyRequest(SiteAIProvider::OPENAI, 'test-only-key', activeUntil: '2027-01-01T00:00:00Z'));
+        $ai->checkKey($key);
+        $ai->removeKey($key);
         $ai->setConsent(SiteAIConsentRequest::grant('terms-v1'));
+        $base = 'http://localhost:8080/api/v1/site-domains/ai-settings';
         self::assertSame([
-            'GET http://localhost:8080/api/v1/site-domains/ai-settings',
-            'PUT http://localhost:8080/api/v1/site-domains/ai-settings',
-            'PUT http://localhost:8080/api/v1/site-domains/ai-settings',
-            'PUT http://localhost:8080/api/v1/site-domains/ai-settings/consent',
+            'GET ' . $base,
+            'PUT ' . $base,
+            'POST ' . $base . '/keys',
+            'POST ' . $base . '/keys/' . $key . '/check',
+            'DELETE ' . $base . '/keys/' . $key,
+            'PUT ' . $base . '/consent',
         ], array_column($calls, 'route'));
         self::assertSame([
             null,
-            ['aiMode' => 'own-key', 'monthlyCapUsdMicros' => 10_000_000, 'aiProvider' => 'openai', 'apiKey' => 'test-only-key'],
-            ['aiMode' => 'own-key', 'monthlyCapUsdMicros' => 10_000_000],
+            ['aiMode' => 'own-key', 'monthlyCapUsdMicros' => 10_000_000, 'aiProvider' => 'openai'],
+            ['provider' => 'openai', 'apiKey' => 'test-only-key', 'activeUntil' => '2027-01-01T00:00:00Z'],
+            null,
+            null,
             ['action' => 'grant', 'termsVersion' => 'terms-v1'],
         ], array_column($calls, 'body'));
 
         $revoked = $this->replay($revocation, 'revoked')->ai()->setConsent(SiteAIConsentRequest::revoke());
-        self::assertFalse($revoked->keyRefused);
-        self::assertFalse($revoked->keyConfigured);
+        self::assertSame([], $revoked->keys);
         self::assertFalse($revoked->ownKeyAvailable);
         self::assertSame([['action' => 'revoke']], array_column($revocation, 'body'));
     }

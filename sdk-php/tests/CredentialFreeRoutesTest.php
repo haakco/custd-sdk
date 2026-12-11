@@ -27,16 +27,18 @@ final class CredentialFreeRoutesTest extends TestCase
             ['status' => 303, 'body' => '', 'headers' => ['set-cookie' => '__Host-custd-site-ai-owner=handle-123; Path=/; Secure']],
             ['status' => 200, 'body' => json_encode(['tenantSlug' => 'acme', 'sessionBinding' => 'binding-9', 'settings' => self::settings()])],
             ['status' => 200, 'body' => json_encode(self::settings())],
+            ['status' => 200, 'body' => json_encode(self::settings())],
         ];
         $session = self::client($calls, $answers)->publicReads()->redeemSiteAIOwnerHandoff(
             new SiteAIOwnerHandoff('code-1', self::BASE . '/api/v1/site-ai-owner/redeem'),
             'https://hub.example.com',
         );
         $session->setConsent(SiteAIConsentRequest::revoke());
+        $session->removeKey('key-1');
 
         self::assertSame('handle-123', $session->handle);
         self::assertSame('binding-9', $session->binding());
-        self::assertSame(['POST /redeem', 'GET /settings', 'PUT /consent'], array_map(
+        self::assertSame(['POST /redeem', 'GET /settings', 'PUT /consent', 'DELETE /keys/key-1'], array_map(
             static fn (array $call): string => $call['method'] . ' ' . substr($call['url'], strlen(self::BASE . '/api/v1/site-ai-owner')),
             $calls,
         ));
@@ -45,7 +47,11 @@ final class CredentialFreeRoutesTest extends TestCase
         self::assertSame(['Cookie' => '__Host-custd-site-ai-owner=handle-123'], $calls[1]['headers']);
         self::assertSame('binding-9', $calls[2]['headers']['X-Custd-Site-AI-Session']);
         self::assertSame(self::BASE, $calls[2]['headers']['Origin']);
-        self::assertSame(['', '', ''], array_column($calls, 'bearer'));
+        // A bodiless write still proves its origin and binding.
+        self::assertNull($calls[3]['body']);
+        self::assertSame('binding-9', $calls[3]['headers']['X-Custd-Site-AI-Session']);
+        self::assertSame(self::BASE, $calls[3]['headers']['Origin']);
+        self::assertSame(['', '', '', ''], array_column($calls, 'bearer'));
     }
 
     public function testARedeemWithoutTheSessionCookieIsRefused(): void
@@ -78,7 +84,7 @@ final class CredentialFreeRoutesTest extends TestCase
     /** @return array<string, mixed> */
     private static function settings(): array
     {
-        return ['aiMode' => 'off', 'aiProvider' => 'deepseek', 'monthlyCapUsdMicros' => 0, 'keyConfigured' => false];
+        return ['aiMode' => 'off', 'aiProvider' => 'deepseek', 'monthlyCapUsdMicros' => 0, 'keys' => []];
     }
 
     /**

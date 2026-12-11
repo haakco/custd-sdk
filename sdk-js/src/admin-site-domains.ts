@@ -4,8 +4,10 @@
 // /api/v1/admin. A system administrator names the tenant with `companySlug`;
 // a site-bound credential (site_domains.manage) reaches its own Site only.
 
+import type { AlertMember } from "./admin-notification-destinations.js";
 import type {
   SiteAIConsentRequest,
+  SiteAIKeyRequest,
   SiteAIOwnerHandoff,
   SiteAIOwnerHandoffRequest,
   SiteAISettings,
@@ -628,10 +630,13 @@ export type SiteErrorAlertRoute = {
   recipientCount: number;
 };
 
-/** Where one Site's alerts go. An absent emailRecipient means the tenant's own alert destinations. */
+/**
+ * Where one Site's alerts go. With no recipients the tenant's own alert destinations apply; with
+ * some, the Site's alerts are emailed to those company members instead.
+ */
 export type SiteAlertDestination = {
   siteUuid: string;
-  emailRecipient?: string;
+  recipients: AlertMember[];
   errorAlerts?: SiteErrorAlertRoute;
 };
 
@@ -640,8 +645,11 @@ export type SiteAlertDestinationList = { destinations: SiteAlertDestination[] };
 export type SiteAlertDestinationRequest = {
   /** A site-bound credential may omit it for its own Site. */
   siteUuid?: string;
-  /** An empty string sends the Site's alerts to the tenant's destinations again. */
-  emailRecipient: string;
+  /**
+   * The company members, by user UUID, who receive the Site's alerts. An empty list sends them to
+   * the tenant's destinations again. A non-member is refused with alert_member_unknown.
+   */
+  memberUuids: string[];
 };
 
 export type SiteSearchProvider = "google" | "bing";
@@ -888,17 +896,17 @@ export class SiteDomainAdminClient {
     return this.send("GET", `${domainPath(domainUuid)}/incidents`, {}, undefined, options);
   }
 
-  /** Reads a Site's alert address. A site-bound credential may omit siteUuid. */
+  /** Reads a Site's alert recipients. A site-bound credential may omit siteUuid. */
   getAlertDestination(siteUuid?: string, options?: SiteDomainRequestOptions): Promise<SiteAlertDestination> {
     return this.send("GET", `${siteDomainsPath}/alert-destination`, { siteUuid }, undefined, options);
   }
 
-  /** Lists every Site's alert address and who its error alerts reach. */
+  /** Lists every Site's alert recipients and who its error alerts reach. */
   listAlertDestinations(options?: SiteDomainRequestOptions): Promise<SiteAlertDestinationList> {
     return this.send("GET", `${siteDomainsPath}/alert-destinations`, {}, undefined, options);
   }
 
-  /** Emails a Site's alerts to emailRecipient, or back to the tenant's destinations when it is empty. */
+  /** Emails a Site's alerts to the named members, or back to the tenant's destinations when the list is empty. */
   setAlertDestination(
     body: SiteAlertDestinationRequest,
     options?: SiteDomainRequestOptions,
@@ -907,7 +915,7 @@ export class SiteDomainAdminClient {
       "PUT",
       `${siteDomainsPath}/alert-destination`,
       { siteUuid: body.siteUuid },
-      { emailRecipient: body.emailRecipient },
+      { memberUuids: body.memberUuids },
       options,
     );
   }
@@ -922,9 +930,24 @@ export class SiteDomainAdminClient {
     return this.send("GET", siteAISettingsPath, {}, undefined, options);
   }
 
-  /** Replaces the tenant's AI mode and cap. The API key is write-only. */
+  /** Replaces the tenant's AI mode, provider and cap. */
   setAISettings(body: SiteAISettingsRequest, options?: SiteDomainRequestOptions): Promise<SiteAISettings> {
     return this.send("PUT", siteAISettingsPath, {}, body, options);
+  }
+
+  /** Adds one own provider key. The key is write-only; Custd checks it with one small call before use. */
+  addAIKey(body: SiteAIKeyRequest, options?: SiteDomainRequestOptions): Promise<SiteAISettings> {
+    return this.send("POST", `${siteAISettingsPath}/keys`, {}, body, options);
+  }
+
+  /** Deletes one own provider key. */
+  removeAIKey(keyUuid: string, options?: SiteDomainRequestOptions): Promise<SiteAISettings> {
+    return this.send("DELETE", `${siteAISettingsPath}/keys/${encodeURIComponent(keyUuid)}`, {}, undefined, options);
+  }
+
+  /** Asks Custd to check an unchecked or refused key again. */
+  checkAIKey(keyUuid: string, options?: SiteDomainRequestOptions): Promise<SiteAISettings> {
+    return this.send("POST", `${siteAISettingsPath}/keys/${encodeURIComponent(keyUuid)}/check`, {}, undefined, options);
   }
 
   /** Records explicit acceptance of the supplied terms version or revokes consent. */

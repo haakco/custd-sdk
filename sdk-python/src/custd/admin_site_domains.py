@@ -14,9 +14,11 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Literal, NotRequired, TypedDict, cast
 
+from .admin_notifications import AlertMember
 from .admin_site_access_logs import SiteAccessLogHourReplay, SiteAIVisibility, SiteTraffic
 from .admin_site_ai import (
     SiteAIConsentRequest,
+    SiteAIKeyRequest,
     SiteAIOwnerHandoff,
     SiteAIOwnerHandoffRequest,
     SiteAIPlatformUsage,
@@ -720,10 +722,11 @@ class SiteErrorAlertRoute(TypedDict):
 
 
 class SiteAlertDestination(TypedDict):
-    """Where one Site's finding and outage alerts go; no emailRecipient means the tenant's own."""
+    """Where one Site's alerts go: no ``recipients`` means the tenant's own destinations; with
+    some, the Site's alerts are emailed to those company members instead."""
 
     siteUuid: str
-    emailRecipient: NotRequired[str]
+    recipients: list[AlertMember] | None
     errorAlerts: NotRequired[SiteErrorAlertRoute]
 
 
@@ -902,21 +905,24 @@ class SiteDomainAdminClient:
     def get_alert_destination(
         self, site_uuid: str | None = None, *, company_slug: str | None = None
     ) -> SiteAlertDestination:
-        """Return a Site's alert address. A site-bound credential may omit site_uuid."""
+        """Return a Site's alert recipients. A site-bound credential may omit site_uuid."""
         query = {"siteUuid": site_uuid} if site_uuid else {}
         return cast(SiteAlertDestination, self._request("GET", SITE_ALERT_DESTINATION_PATH, query, company_slug))
 
     def list_alert_destinations(self, *, company_slug: str | None = None) -> SiteAlertDestinationList:
-        """Return every Site's alert address and who its error alerts reach."""
+        """Return every Site's alert recipients and who its error alerts reach."""
         path = SITE_DOMAINS_PATH + "/alert-destinations"
         return cast(SiteAlertDestinationList, self._request("GET", path, {}, company_slug))
 
     def set_alert_destination(
-        self, email_recipient: str, site_uuid: str | None = None, *, company_slug: str | None = None
+        self, member_uuids: Sequence[str], site_uuid: str | None = None, *, company_slug: str | None = None
     ) -> SiteAlertDestination:
-        """Email a Site's alerts to email_recipient; an empty string sends them to the tenant's again."""
+        """Email a Site's alerts to the named company members; an empty list sends them to the tenant's again.
+
+        A UUID that is not a current member answers alert_member_unknown.
+        """
         query = {"siteUuid": site_uuid} if site_uuid else {}
-        payload = {"emailRecipient": email_recipient}
+        payload: dict[str, Any] = {"memberUuids": [*member_uuids]}
         result = self._request("PUT", SITE_ALERT_DESTINATION_PATH, query, company_slug, payload)
         return cast(SiteAlertDestination, result)
 
@@ -1660,9 +1666,24 @@ class SiteDomainAdminClient:
         return cast(SiteAISettings, self._request("GET", path, {}, None))
 
     def set_ai_settings(self, request: SiteAISettingsRequest) -> SiteAISettings:
-        """Replace AI mode and cap. Omitting the key may keep an existing own key."""
+        """Replace AI mode, provider and cap."""
         path = SITE_DOMAINS_PATH + "/ai-settings"
         return cast(SiteAISettings, self._request("PUT", path, {}, None, dict(request)))
+
+    def add_ai_key(self, request: SiteAIKeyRequest) -> SiteAISettings:
+        """Add one own provider key; the key is write-only and checked with one small call before use."""
+        path = SITE_DOMAINS_PATH + "/ai-settings/keys"
+        return cast(SiteAISettings, self._request("POST", path, {}, None, dict(request)))
+
+    def remove_ai_key(self, key_uuid: str) -> SiteAISettings:
+        """Delete one own provider key."""
+        path = SITE_DOMAINS_PATH + "/ai-settings/keys/" + quote_path(key_uuid)
+        return cast(SiteAISettings, self._request("DELETE", path, {}, None))
+
+    def check_ai_key(self, key_uuid: str) -> SiteAISettings:
+        """Check an unchecked or refused key again."""
+        path = SITE_DOMAINS_PATH + "/ai-settings/keys/" + quote_path(key_uuid) + "/check"
+        return cast(SiteAISettings, self._request("POST", path, {}, None))
 
     def set_ai_consent(self, request: SiteAIConsentRequest) -> SiteAISettings:
         """Grant consent for the accepted terms version, or revoke it."""

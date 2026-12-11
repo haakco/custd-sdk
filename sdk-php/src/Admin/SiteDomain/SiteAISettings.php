@@ -6,19 +6,21 @@ namespace HaakCo\Custd\Admin\SiteDomain;
 
 use HaakCo\Custd\Fields;
 
+/** SiteAISettings is the tenant's AI policy, its own keys and the terms versions. */
 final readonly class SiteAISettings
 {
     /**
      * @param SiteAIMode::* $aiMode
      * @param SiteAIProvider::* $aiProvider
-     * @param bool $keyRefused The provider refused the key or its balance. Replace the key.
+     * @param list<SiteAIKey> $keys
+     * @param SiteAIKeyAttention::*|null $keyAttention
      */
     public function __construct(
         public string $aiMode,
         public string $aiProvider,
         public int $monthlyCapUsdMicros,
-        public bool $keyConfigured,
-        public bool $keyRefused,
+        public array $keys,
+        public ?string $keyAttention,
         public ?string $currentTermsVersion,
         public ?string $acceptedTermsVersion,
         public ?string $consentAcceptedAt,
@@ -32,8 +34,8 @@ final readonly class SiteAISettings
             Fields::string($payload, 'aiMode'),
             Fields::string($payload, 'aiProvider'),
             Fields::integer($payload, 'monthlyCapUsdMicros'),
-            Fields::boolean($payload, 'keyConfigured'),
-            Fields::optionalBoolean($payload, 'keyRefused') ?? false,
+            array_map(SiteAIKey::fromPayload(...), Fields::optionalObjects($payload, 'keys') ?? []),
+            Fields::optionalString($payload, 'keyAttention'),
             Fields::optionalString($payload, 'currentTermsVersion'),
             Fields::optionalString($payload, 'acceptedTermsVersion'),
             Fields::optionalString($payload, 'consentAcceptedAt'),

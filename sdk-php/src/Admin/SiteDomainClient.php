@@ -17,6 +17,7 @@ use HaakCo\Custd\Admin\SiteDomain\SiteMailCheck;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailSendersRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestination;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestinationList;
+use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestinationRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollector;
 use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollectorRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteCheckMode;
@@ -340,7 +341,7 @@ final class SiteDomainClient
         );
     }
 
-    /** List every Site's alert address and who its error alerts reach. */
+    /** List every Site's alert recipients and who its error alerts reach. */
     public function listAlertDestinations(?string $companySlug = null): SiteAlertDestinationList
     {
         return SiteAlertDestinationList::fromPayload(
@@ -349,12 +350,13 @@ final class SiteDomainClient
     }
 
     /**
-     * Email a Site's finding and outage alerts to $emailRecipient instead of the tenant's
-     * destinations, so a reseller can alert its customer; null sends them back to the tenant's.
+     * Email a Site's alerts to the named company members instead of the tenant's destinations, so a
+     * reseller can alert the member who looks after the site; an empty list sends them back to the
+     * tenant's. A UUID that is not a current member is refused with alert_member_unknown.
      */
     public function setAlertDestination(
         ?string $siteUuid,
-        ?string $emailRecipient,
+        SiteAlertDestinationRequest $request,
         ?string $companySlug = null
     ): SiteAlertDestination {
         return SiteAlertDestination::fromPayload($this->send(
@@ -362,7 +364,7 @@ final class SiteDomainClient
             self::COLLECTION . '/alert-destination',
             SiteDomainHttp::siteQuery($siteUuid),
             $companySlug,
-            ['emailRecipient' => $emailRecipient ?? '']
+            $request->serialise()
         ));
     }
 

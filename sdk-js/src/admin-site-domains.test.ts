@@ -173,8 +173,10 @@ describe("site domain admin client", () => {
     expect(findings.findings.map((finding) => finding.rule)).toEqual([SiteRule.TitleMissing, SiteRule.UptimeDown]);
     expect((await domains.setCheckMode(domainUuid, "warm")).checks.openIncident?.failedChecks).toBe(3);
     expect((await domains.listIncidents(domainUuid)).incidents[1]?.resolvedAt).toBe("2026-11-12T01:20:00Z");
-    expect((await domains.getAlertDestination(siteUuid)).emailRecipient).toBe("owner@example.com");
-    expect((await domains.setAlertDestination({ emailRecipient: "owner@example.com" })).siteUuid).toBe(siteUuid);
+    expect((await domains.getAlertDestination(siteUuid)).recipients[0]?.email).toBe("owner@example.com");
+    expect(
+      (await domains.setAlertDestination({ memberUuids: ["0198a3b2-0000-7000-8000-000000000200"] })).siteUuid,
+    ).toBe(siteUuid);
     expect((await domains.getSearchAccount()).googleConfigured).toBe(true);
     const performance = await domains.getSearchPerformance(domainUuid, 28);
     expect(performance.sources[0]?.daily[0]?.clicks).toBe(4);
@@ -206,7 +208,7 @@ describe("site domain admin client", () => {
     ]);
     expect(calls[0]?.body).toEqual({ siteUuid, host: "www.example.com" });
     expect(calls[8]?.body).toEqual({ mode: "warm" });
-    expect(calls[11]?.body).toEqual({ emailRecipient: "owner@example.com" });
+    expect(calls[11]?.body).toEqual({ memberUuids: ["0198a3b2-0000-7000-8000-000000000200"] });
     expect(calls[14]?.body).toEqual({ property: "sc-domain:example.com" });
   });
 

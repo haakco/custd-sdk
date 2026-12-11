@@ -216,17 +216,17 @@ export class SiteDomainAdminClient {
     listIncidents(domainUuid, options) {
         return this.send("GET", `${domainPath(domainUuid)}/incidents`, {}, undefined, options);
     }
-    /** Reads a Site's alert address. A site-bound credential may omit siteUuid. */
+    /** Reads a Site's alert recipients. A site-bound credential may omit siteUuid. */
     getAlertDestination(siteUuid, options) {
         return this.send("GET", `${siteDomainsPath}/alert-destination`, { siteUuid }, undefined, options);
     }
-    /** Lists every Site's alert address and who its error alerts reach. */
+    /** Lists every Site's alert recipients and who its error alerts reach. */
     listAlertDestinations(options) {
         return this.send("GET", `${siteDomainsPath}/alert-destinations`, {}, undefined, options);
     }
-    /** Emails a Site's alerts to emailRecipient, or back to the tenant's destinations when it is empty. */
+    /** Emails a Site's alerts to the named members, or back to the tenant's destinations when the list is empty. */
     setAlertDestination(body, options) {
-        return this.send("PUT", `${siteDomainsPath}/alert-destination`, { siteUuid: body.siteUuid }, { emailRecipient: body.emailRecipient }, options);
+        return this.send("PUT", `${siteDomainsPath}/alert-destination`, { siteUuid: body.siteUuid }, { memberUuids: body.memberUuids }, options);
     }
     /** Reads which search providers this Custd deployment can import from. */
     getSearchAccount(options) {
@@ -236,9 +236,21 @@ export class SiteDomainAdminClient {
     getAISettings(options) {
         return this.send("GET", siteAISettingsPath, {}, undefined, options);
     }
-    /** Replaces the tenant's AI mode and cap. The API key is write-only. */
+    /** Replaces the tenant's AI mode, provider and cap. */
     setAISettings(body, options) {
         return this.send("PUT", siteAISettingsPath, {}, body, options);
+    }
+    /** Adds one own provider key. The key is write-only; Custd checks it with one small call before use. */
+    addAIKey(body, options) {
+        return this.send("POST", `${siteAISettingsPath}/keys`, {}, body, options);
+    }
+    /** Deletes one own provider key. */
+    removeAIKey(keyUuid, options) {
+        return this.send("DELETE", `${siteAISettingsPath}/keys/${encodeURIComponent(keyUuid)}`, {}, undefined, options);
+    }
+    /** Asks Custd to check an unchecked or refused key again. */
+    checkAIKey(keyUuid, options) {
+        return this.send("POST", `${siteAISettingsPath}/keys/${encodeURIComponent(keyUuid)}/check`, {}, undefined, options);
     }
     /** Records explicit acceptance of the supplied terms version or revokes consent. */
     setAIConsent(body, options) {

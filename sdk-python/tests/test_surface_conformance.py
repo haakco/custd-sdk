@@ -783,6 +783,15 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api PUT /api/v1/site-ai-owner/settings": RouteCase(
         "/api/v1/site-ai-owner/settings", lambda c: _ai_owner().set_settings("binding", AI_SETTINGS)
     ),
+    "admin-api POST /api/v1/site-ai-owner/keys": RouteCase(
+        "/api/v1/site-ai-owner/keys", lambda c: _ai_owner().add_key("binding", {"provider": "openai", "apiKey": "k"})
+    ),
+    "admin-api DELETE /api/v1/site-ai-owner/keys/{keyUuid}": RouteCase(
+        "/api/v1/site-ai-owner/keys/a1", lambda c: _ai_owner().remove_key("binding", "a1")
+    ),
+    "admin-api POST /api/v1/site-ai-owner/keys/{keyUuid}/check": RouteCase(
+        "/api/v1/site-ai-owner/keys/a1/check", lambda c: _ai_owner().check_key("binding", "a1")
+    ),
     "admin-api PUT /api/v1/site-ai-owner/consent": RouteCase(
         "/api/v1/site-ai-owner/consent", lambda c: _ai_owner().set_consent("binding", {"action": "revoke"})
     ),
@@ -1760,11 +1769,20 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api PUT /api/v1/site-domains/ai-settings/consent": RouteCase(
         "/api/v1/site-domains/ai-settings/consent", lambda c: c.admin.site_domains.set_ai_consent({})
     ),
+    "admin-api POST /api/v1/site-domains/ai-settings/keys": RouteCase(
+        "/api/v1/site-domains/ai-settings/keys", lambda c: c.admin.site_domains.add_ai_key({})
+    ),
+    "admin-api DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}": RouteCase(
+        "/api/v1/site-domains/ai-settings/keys/a1", lambda c: c.admin.site_domains.remove_ai_key("a1")
+    ),
+    "admin-api POST /api/v1/site-domains/ai-settings/keys/{keyUuid}/check": RouteCase(
+        "/api/v1/site-domains/ai-settings/keys/a1/check", lambda c: c.admin.site_domains.check_ai_key("a1")
+    ),
     "admin-api PUT /api/v1/site-domains/ai-settings": RouteCase(
         "/api/v1/site-domains/ai-settings", lambda c: c.admin.site_domains.set_ai_settings({})
     ),
     "admin-api PUT /api/v1/site-domains/alert-destination": RouteCase(
-        "/api/v1/site-domains/alert-destination", lambda c: c.admin.site_domains.set_alert_destination("sample")
+        "/api/v1/site-domains/alert-destination", lambda c: c.admin.site_domains.set_alert_destination([])
     ),
     "admin-api PUT /api/v1/site-domains/search-pool": RouteCase(
         "/api/v1/site-domains/search-pool", lambda c: c.admin.site_domains.set_search_pool(False)
@@ -2872,6 +2890,9 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/error-issues/{issueUuid}": RouteCase(
         "/api/v1/error-issues/a1", lambda c: c.admin.error_issues.get("a1")
     ),
+    "admin-api GET /api/v1/notification-destinations/members": RouteCase(
+        "/api/v1/notification-destinations/members", lambda c: c.admin.notification_destinations.members()
+    ),
     "admin-api GET /api/v1/notification-destinations/{eventSlug}": RouteCase(
         "/api/v1/notification-destinations/a1", lambda c: c.admin.notification_destinations.get("a1")
     ),
@@ -3342,7 +3363,7 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     f"admin-api DELETE {_SITE_DOMAINS}/keyword-lists": lambda c: c.admin.site_domains.delete_keyword_list("core", U),
     f"admin-api GET {_SITE_DOMAINS}/alert-destination": lambda c: c.admin.site_domains.get_alert_destination(U),
     f"admin-api PUT {_SITE_DOMAINS}/alert-destination": (
-        lambda c: c.admin.site_domains.set_alert_destination("ops@example.com", U)
+        lambda c: c.admin.site_domains.set_alert_destination([U], U)
     ),
     f"admin-api GET {_SITE_DOMAINS}/content-gap": lambda c: c.admin.site_domains.get_content_gap(U, "seed"),
     f"admin-api GET {_SITE_DOMAINS}/search-pool/queries": (

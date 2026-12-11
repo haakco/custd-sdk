@@ -9,6 +9,7 @@ use crate::Result;
 use crate::api_path::{NO_BODY, SITE_DOMAINS, api_path};
 use crate::client::CustdClient;
 use crate::measurement::null_as_empty;
+use crate::notifications::AlertMember;
 use crate::site_domains::{SiteDomain, SiteIncident};
 use crate::transport::{Method, percent_encode};
 
@@ -316,8 +317,10 @@ pub struct SiteErrorAlertRoute {
 pub struct SiteAlertDestination {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_alerts: Option<SiteErrorAlertRoute>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email_recipient: Option<String>,
+    /// With none, the tenant's own destinations apply; with some, the Site's alerts are emailed
+    /// to these company members instead.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub recipients: Vec<AlertMember>,
     pub site_uuid: String,
 }
 
@@ -332,7 +335,9 @@ pub struct SiteAlertDestinationList {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteAlertDestinationRequest {
-    pub email_recipient: String,
+    /// Company members, by user UUID, who receive the Site's alerts. Empty sends them to the
+    /// tenant's destinations again; a non-member is refused with `alert_member_unknown`.
+    pub member_uuids: Vec<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -791,7 +796,7 @@ impl CustdClient {
         self.call(Method::Get, &path, NO_BODY)
     }
 
-    /// Get the email address a Site's alerts go to.
+    /// Get the company members a Site's alerts go to.
     pub fn get_site_alert_destination(
         &self,
         site_uuid: Option<&str>,
@@ -805,7 +810,7 @@ impl CustdClient {
         self.call(Method::Get, &path, NO_BODY)
     }
 
-    /// List every Site's alert address and who its error alerts reach.
+    /// List every Site's alert recipients and who its error alerts reach.
     pub fn list_site_alert_destinations(
         &self,
         company_slug: Option<&str>,
@@ -818,7 +823,7 @@ impl CustdClient {
         self.call(Method::Get, &path, NO_BODY)
     }
 
-    /// Send a Site's finding and outage alerts to its own email address, or clear it.
+    /// Send a Site's alerts to chosen company members, or back to the tenant's destinations.
     pub fn set_site_alert_destination(
         &self,
         site_uuid: Option<&str>,

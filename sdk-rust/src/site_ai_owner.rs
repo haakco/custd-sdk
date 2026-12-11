@@ -10,8 +10,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::client::{CustdClient, checked, decode, execute, json_request};
 use crate::error::Error;
-use crate::transport::{HttpRequest, Method, Transport, UreqTransport, form_body};
-use crate::{Result, SDK_IDENTITY, SiteAIConsentRequest, SiteAISettings, SiteAISettingsRequest};
+use crate::transport::{HttpRequest, Method, Transport, UreqTransport, form_body, percent_encode};
+use crate::{
+    Result, SDK_IDENTITY, SiteAIConsentRequest, SiteAIKeyRequest, SiteAISettings,
+    SiteAISettingsRequest,
+};
 
 const HANDOFF_PATH: &str = "/api/v1/site-domains/ai-owner-handoffs";
 const OWNER_PATH: &str = "/api/v1/site-ai-owner";
@@ -121,20 +124,42 @@ impl SiteAIOwnerSession {
 
     /// Replace the session tenant's AI mode and cap.
     pub fn set_settings(&mut self, request: &SiteAISettingsRequest) -> Result<SiteAISettings> {
-        self.write("/settings", request)
+        self.write(Method::Put, "/settings", Some(request))
     }
 
     /// Record or revoke the session tenant's AI terms consent.
     pub fn set_consent(&mut self, request: &SiteAIConsentRequest) -> Result<SiteAISettings> {
-        self.write("/consent", request)
+        self.write(Method::Put, "/consent", Some(request))
+    }
+
+    /// Add one own provider key for the session tenant. The key is write-only.
+    pub fn add_key(&mut self, request: &SiteAIKeyRequest) -> Result<SiteAISettings> {
+        self.write(Method::Post, "/keys", Some(request))
+    }
+
+    /// Delete one of the session tenant's own provider keys.
+    pub fn remove_key(&mut self, key_uuid: &str) -> Result<SiteAISettings> {
+        let path = format!("/keys/{}", percent_encode(key_uuid));
+        self.write(Method::Delete, &path, None::<&()>)
+    }
+
+    /// Ask Custd to check an unchecked or refused key again.
+    pub fn check_key(&mut self, key_uuid: &str) -> Result<SiteAISettings> {
+        let path = format!("/keys/{}/check", percent_encode(key_uuid));
+        self.write(Method::Post, &path, None::<&()>)
     }
 
     /// Reads the binding first when the session has none, so a write can follow a redeem.
-    fn write(&mut self, path: &str, body: &impl Serialize) -> Result<SiteAISettings> {
+    fn write(
+        &mut self,
+        method: Method,
+        path: &str,
+        body: Option<&impl Serialize>,
+    ) -> Result<SiteAISettings> {
         if self.binding.is_none() {
             self.get_settings()?;
         }
-        self.send(Method::Put, path, Some(body))
+        self.send(method, path, body)
     }
 
     fn send<T: DeserializeOwned>(
@@ -144,7 +169,8 @@ impl SiteAIOwnerSession {
         body: Option<&impl Serialize>,
     ) -> Result<T> {
         let mut headers = vec![("Cookie", format!("{SESSION_COOKIE}={}", self.handle))];
-        if body.is_some() {
+        // Every write proves the session's origin and binding, a bodiless one included.
+        if method != Method::Get {
             headers.push(("Origin", self.origin.clone()));
             headers.push((BINDING_HEADER, self.binding.clone().unwrap_or_default()));
         }

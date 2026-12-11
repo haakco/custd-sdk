@@ -141,17 +141,22 @@ class SiteAIOwnerSessionTest(unittest.TestCase):
         self.assertEqual(["/api/v1/site-ai-owner/redeem"], paths)
 
     def test_owner_calls_present_the_cookie_and_writes_the_binding(self) -> None:
-        settings = {"aiMode": "off", "monthlyCapUsdMicros": 0, "keyConfigured": False}
+        settings = {"aiMode": "off", "monthlyCapUsdMicros": 0, "keys": []}
         transport = QueueTransport(
             {"status": 200, "body": json.dumps({"tenantSlug": "acme", "sessionBinding": "b", "settings": settings})},
+            {"status": 200, "body": json.dumps(settings)},
             {"status": 200, "body": json.dumps(settings)},
         )
         owner = SiteAIOwnerClient({"origin": BASE_URL, "cookie": "s" * 26}, transport=transport)
 
         binding = owner.get_settings()["sessionBinding"]
         owner.set_consent(binding, {"action": "revoke"})
+        owner.remove_key(binding, "k-1")
 
-        (_, read_url, _, read), (_, write_url, _, write) = transport.calls
+        (_, read_url, _, read), (_, write_url, _, write), (method, remove_url, _, remove) = transport.calls
+        self.assertEqual(("DELETE", BASE_URL + "/api/v1/site-ai-owner/keys/k-1"), (method, remove_url))
+        self.assertEqual((BASE_URL, "b"), (remove["Origin"], remove[SITE_AI_OWNER_BINDING_HEADER]))
+        self.assertNotIn("Content-Type", remove)
         self.assertEqual(BASE_URL + "/api/v1/site-ai-owner/settings", read_url)
         self.assertEqual(BASE_URL + "/api/v1/site-ai-owner/consent", write_url)
         self.assertEqual("__Host-custd-site-ai-owner=" + "s" * 26, read["Cookie"])

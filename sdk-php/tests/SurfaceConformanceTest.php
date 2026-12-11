@@ -377,7 +377,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api POST /api/v1/site-domains/{domainUuid}/mail-check', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->requestMailCheck(self::A)],
             ['admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders', 'PUT', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->setMailSenders(self::A, new SD\SiteMailSendersRequest([]))],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->requestSearchSitemapInspections(self::A)],
-            ['admin-api PUT /api/v1/site-domains/alert-destination', 'PUT', [], fn (CustdClient $c) => $c->adminSiteDomains()->setAlertDestination(null, null)],
+            ['admin-api PUT /api/v1/site-domains/alert-destination', 'PUT', [], fn (CustdClient $c) => $c->adminSiteDomains()->setAlertDestination(null, new SD\SiteAlertDestinationRequest())],
             ['admin-api GET /api/v1/site-domains/{domainUuid}/incidents', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->listIncidents(self::A)],
             ['admin-api GET /api/v1/site-domains/search-account', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->getSearchAccount()],
             ['admin-api GET /api/v1/site-domains/{domainUuid}/search', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->getSearchPerformance(self::A)],
@@ -640,6 +640,9 @@ final class SurfaceConformanceTest extends TestCase
             ['schema-registry PUT /api/v1/parsers/{uuid}', 'PUT', ['uuid' => self::A], fn (CustdClient $c) => $c->parsers()->update(self::A, $saveParser)],
             ['ingest-api POST /api/v1/parser-preview', 'POST', [], fn (CustdClient $c) => $c->parsers()->preview(new ParserPreviewRequest('code', 'Name', 'regex', '^\\S+', '2006-01-02T15:04:05Z07:00', [], 'line', 20))],
             ['admin-api PUT /api/v1/site-domains/ai-settings', 'PUT', [], fn (CustdClient $c) => $c->adminSiteDomains()->ai()->setSettings(new SD\SiteAISettingsRequest(SD\SiteAIMode::OFF, 0))],
+            ['admin-api POST /api/v1/site-domains/ai-settings/keys', 'POST', [], fn (CustdClient $c) => $c->adminSiteDomains()->ai()->addKey(new SD\SiteAIKeyRequest(SD\SiteAIProvider::DEEPSEEK, 'sk-test'))],
+            ['admin-api DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}', 'DELETE', ['keyUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->ai()->removeKey(self::A)],
+            ['admin-api POST /api/v1/site-domains/ai-settings/keys/{keyUuid}/check', 'POST', ['keyUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->ai()->checkKey(self::A)],
             ['admin-api PUT /api/v1/site-domains/ai-settings/consent', 'PUT', [], fn (CustdClient $c) => $c->adminSiteDomains()->ai()->setConsent(SD\SiteAIConsentRequest::grant('2026-01'))],
             ['admin-api POST /api/v1/site-domains/ai-owner-handoffs', 'POST', [], fn (CustdClient $c) => $c->adminSiteDomains()->ai()->createOwnerHandoff(new SD\SiteAIOwnerHandoffRequest('acme', 'owner-1'))],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/campaign-links', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->campaignLinks()->createCampaignLink(self::A, new SD\SiteCampaignLinkRequest('https://example.com/', 'news', 'email', 'launch'))],
@@ -770,6 +773,9 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api POST /api/v1/site-ai-owner/redeem', 'POST', [], fn (CustdClient $c) => $c->publicReads()->redeemSiteAIOwnerHandoff(new SD\SiteAIOwnerHandoff('code-1', self::BASE_URL.'/api/v1/site-ai-owner/redeem'), 'https://hub.example.com')],
             ['admin-api GET /api/v1/site-ai-owner/settings', 'GET', [], fn (CustdClient $c) => $c->publicReads()->resumeSiteAIOwnerSession(self::BASE_URL, 'handle-1')->getSettings()],
             ['admin-api PUT /api/v1/site-ai-owner/settings', 'PUT', [], fn (CustdClient $c) => $c->publicReads()->resumeSiteAIOwnerSession(self::BASE_URL, 'handle-1', 'binding-1')->setSettings(new SD\SiteAISettingsRequest(SD\SiteAIMode::OFF, 0))],
+            ['admin-api POST /api/v1/site-ai-owner/keys', 'POST', [], fn (CustdClient $c) => $c->publicReads()->resumeSiteAIOwnerSession(self::BASE_URL, 'handle-1', 'binding-1')->addKey(new SD\SiteAIKeyRequest(SD\SiteAIProvider::DEEPSEEK, 'sk-test'))],
+            ['admin-api DELETE /api/v1/site-ai-owner/keys/{keyUuid}', 'DELETE', ['keyUuid' => self::A], fn (CustdClient $c) => $c->publicReads()->resumeSiteAIOwnerSession(self::BASE_URL, 'handle-1', 'binding-1')->removeKey(self::A)],
+            ['admin-api POST /api/v1/site-ai-owner/keys/{keyUuid}/check', 'POST', ['keyUuid' => self::A], fn (CustdClient $c) => $c->publicReads()->resumeSiteAIOwnerSession(self::BASE_URL, 'handle-1', 'binding-1')->checkKey(self::A)],
             ['admin-api PUT /api/v1/site-ai-owner/consent', 'PUT', [], fn (CustdClient $c) => $c->publicReads()->resumeSiteAIOwnerSession(self::BASE_URL, 'handle-1', 'binding-1')->setConsent(SD\SiteAIConsentRequest::revoke())],
         ];
     }

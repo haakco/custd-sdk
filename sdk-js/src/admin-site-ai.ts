@@ -17,25 +17,52 @@ export type SiteAIOwnerHandoff = {
   redeemUrl: string;
 };
 
+/** What one own key is doing now. */
+export type SiteAIKeyStatus = "checking" | "in-use" | "scheduled" | "standby" | "expired" | "refused" | "unchecked";
+/** Why an unchecked key's check could not finish. */
+export type SiteAIKeyCheckFailure = "provider-unavailable" | "unusable-response" | "key-unreadable";
+/** The tenant must act on its keys: none is usable, or the key in use expires soon with none to follow. */
+export type SiteAIKeyAttention = "key-expiring" | "no-usable-key";
+
+/** One of the tenant's own provider keys. The key itself is never returned. */
+export type SiteAIKey = {
+  uuid: string;
+  provider: SiteAIProvider;
+  addedAt: string;
+  activeFrom?: string;
+  activeUntil?: string;
+  verifiedAt?: string;
+  refusedAt?: string;
+  checkFailure?: SiteAIKeyCheckFailure;
+  status: SiteAIKeyStatus;
+};
+
 export type SiteAISettings = {
   aiMode: SiteAIMode;
   aiProvider: SiteAIProvider;
   monthlyCapUsdMicros: number;
-  keyConfigured: boolean;
+  keys: SiteAIKey[];
+  keyAttention?: SiteAIKeyAttention;
   ownKeyAvailable?: boolean;
-  /** The provider refused the key or its balance. Replace the key. */
-  keyRefused?: boolean;
   currentTermsVersion?: string;
   acceptedTermsVersion?: string;
   consentAcceptedAt?: string;
 };
 
+/** Own-key mode needs a usable or checking key of the chosen provider; add keys with addAIKey. */
 export type SiteAISettingsRequest = {
   aiMode: SiteAIMode;
-  /** Omit to keep the current provider. Changing it requires a new apiKey. */
+  /** Omit to keep the current provider. */
   aiProvider?: SiteAIProvider;
   monthlyCapUsdMicros: number;
-  apiKey?: string;
+};
+
+/** Adds one own provider key, optionally valid only from activeFrom until activeUntil. */
+export type SiteAIKeyRequest = {
+  provider: SiteAIProvider;
+  apiKey: string;
+  activeFrom?: string;
+  activeUntil?: string;
 };
 
 export type SiteAIUsageRow = {

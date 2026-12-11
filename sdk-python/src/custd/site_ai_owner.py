@@ -16,12 +16,13 @@ from typing import TYPE_CHECKING, TypedDict
 from ._wire import answer, decode, public_request
 from .admin_site_ai import (
     SiteAIConsentRequest,
+    SiteAIKeyRequest,
     SiteAIOwnerHandoff,
     SiteAIOwnerSettings,
     SiteAISettings,
     SiteAISettingsRequest,
 )
-from .client import assert_secure_or_local_http, no_redirect_transport
+from .client import assert_secure_or_local_http, no_redirect_transport, quote_path
 from .version import IDENTITY
 
 if TYPE_CHECKING:
@@ -91,25 +92,34 @@ class SiteAIOwnerClient:
         return decode(SiteAIOwnerSettings, self._send("GET", "/settings", None, None))
 
     def set_settings(self, session_binding: str, request: SiteAISettingsRequest) -> SiteAISettings:
-        """Replace AI mode and cap. Omitting the key may keep an existing own key."""
+        """Replace AI mode, provider and cap."""
         return decode(SiteAISettings, self._send("PUT", "/settings", session_binding, dict(request)))
 
     def set_consent(self, session_binding: str, request: SiteAIConsentRequest) -> SiteAISettings:
         """Grant consent for the accepted terms version, or revoke it."""
         return decode(SiteAISettings, self._send("PUT", "/consent", session_binding, dict(request)))
 
+    def add_key(self, session_binding: str, request: SiteAIKeyRequest) -> SiteAISettings:
+        """Add one own provider key for the session tenant. The key is write-only."""
+        return decode(SiteAISettings, self._send("POST", "/keys", session_binding, dict(request)))
+
+    def remove_key(self, session_binding: str, key_uuid: str) -> SiteAISettings:
+        """Delete one of the session tenant's own provider keys."""
+        return decode(SiteAISettings, self._send("DELETE", "/keys/" + quote_path(key_uuid), session_binding, None))
+
+    def check_key(self, session_binding: str, key_uuid: str) -> SiteAISettings:
+        """Check an unchecked or refused key again."""
+        path = "/keys/" + quote_path(key_uuid) + "/check"
+        return decode(SiteAISettings, self._send("POST", path, session_binding, None))
+
     def _send(self, method: str, path: str, binding: str | None, body: dict[str, object] | None) -> object:
         headers = {"Cookie": f"{SITE_AI_OWNER_COOKIE}={self._session['cookie']}", "X-Custd-Sdk": IDENTITY}
         if binding is not None:
             if not binding.strip():
                 raise ValueError("custd: an AI settings change requires the session binding")
-            headers.update(
-                {
-                    "Content-Type": "application/json",
-                    "Origin": self._session["origin"],
-                    SITE_AI_OWNER_BINDING_HEADER: binding,
-                }
-            )
+            headers.update({"Origin": self._session["origin"], SITE_AI_OWNER_BINDING_HEADER: binding})
+        if body is not None:
+            headers["Content-Type"] = "application/json"
         return public_request(
             self._session["origin"],
             method,

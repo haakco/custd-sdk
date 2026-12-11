@@ -29,17 +29,22 @@ it("uses the AI settings, consent, tenant and platform routes", async () => {
     aiMode: "own-key",
     aiProvider: "openai",
     monthlyCapUsdMicros: 10_000_000,
-    apiKey: "test-only-key",
   } as const;
+  const key = { provider: "openai", apiKey: "test-only-key", activeUntil: "2027-01-01T00:00:00Z" } as const;
   const consent = { action: "grant", termsVersion: "terms-v1" } as const;
   const response = await admin.siteDomains.getAISettings();
-  expect(response.keyRefused).toBe(true);
+  expect(response.keyAttention).toBe("key-expiring");
+  expect(response.keys.map((item) => item.status)).toEqual(["in-use", "refused"]);
+  const keyUuid = response.keys[1]?.uuid ?? "";
   const provider: SiteAIProvider = response.aiProvider;
   expect(provider).toBe("openai");
   await admin.siteDomains.setAISettings(settings);
+  await admin.siteDomains.addAIKey(key);
+  await admin.siteDomains.checkAIKey(keyUuid);
+  await admin.siteDomains.removeAIKey(keyUuid);
   await admin.siteDomains.setAIConsent(consent);
   const revoked = await admin.siteDomains.setAIConsent({ action: "revoke" });
-  expect(revoked.keyRefused).toBeUndefined();
+  expect(revoked.keys).toEqual([]);
   const tenant = await admin.siteDomains.getAIUsage();
   expect(tenant.rows[0].samplingProduct).toBeUndefined();
   const platform = await admin.siteInsights.getAIUsage("previous-month");
@@ -51,6 +56,9 @@ it("uses the AI settings, consent, tenant and platform routes", async () => {
   ).toEqual([
     ["/api/v1/site-domains/ai-settings", "GET", undefined],
     ["/api/v1/site-domains/ai-settings", "PUT", JSON.stringify(settings)],
+    ["/api/v1/site-domains/ai-settings/keys", "POST", JSON.stringify(key)],
+    [`/api/v1/site-domains/ai-settings/keys/${keyUuid}/check`, "POST", undefined],
+    [`/api/v1/site-domains/ai-settings/keys/${keyUuid}`, "DELETE", undefined],
     ["/api/v1/site-domains/ai-settings/consent", "PUT", JSON.stringify(consent)],
     ["/api/v1/site-domains/ai-settings/consent", "PUT", JSON.stringify({ action: "revoke" })],
     ["/api/v1/site-domains/ai-usage", "GET", undefined],

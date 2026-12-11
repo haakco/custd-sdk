@@ -110,6 +110,11 @@ export const notifyRows: RowArea = {
       response: () => new Response(null, { status: 204 }),
     },
     {
+      id: "admin-api GET /api/v1/notification-destinations/members",
+      query: acme,
+      call: (c) => c.custd.admin.notificationDestinations.members("acme"),
+    },
+    {
       id: "admin-api GET /api/v1/notification-destinations/{eventSlug}",
       params: { eventSlug: "error_issue_alert" },
       query: acme,

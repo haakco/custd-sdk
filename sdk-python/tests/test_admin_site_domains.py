@@ -193,15 +193,19 @@ class SiteDomainRoutesTest(unittest.TestCase):
 
         domains.create({"host": "www.example.com"})
         domains.get_alert_destination()
-        domains.set_alert_destination("")
-        domains.set_alert_destination("owner@example.com", SITE)
+        domains.set_alert_destination([])
+        domains.set_alert_destination(["0198a3b2-0000-7000-8000-000000000200"], SITE)
 
         self.assertEqual(
             [
                 ("POST", BASE, {"host": "www.example.com"}),
                 ("GET", f"{BASE}/alert-destination", None),
-                ("PUT", f"{BASE}/alert-destination", {"emailRecipient": ""}),
-                ("PUT", f"{BASE}/alert-destination?siteUuid={SITE}", {"emailRecipient": "owner@example.com"}),
+                ("PUT", f"{BASE}/alert-destination", {"memberUuids": []}),
+                (
+                    "PUT",
+                    f"{BASE}/alert-destination?siteUuid={SITE}",
+                    {"memberUuids": ["0198a3b2-0000-7000-8000-000000000200"]},
+                ),
             ],
             transport.calls,
         )

@@ -1,7 +1,7 @@
 use custd_sdk::{
-    SiteAIConsentRequest, SiteAISettings, SiteAISettingsRequest, SiteAITenantUsage,
-    SiteAIVisibility, SiteAnalyticsConnection, SiteAnalyticsConnectionRequest, SiteAnalyticsReport,
-    SiteTraffic,
+    SiteAIConsentRequest, SiteAIKeyRequest, SiteAISettings, SiteAISettingsRequest,
+    SiteAITenantUsage, SiteAIVisibility, SiteAnalyticsConnection, SiteAnalyticsConnectionRequest,
+    SiteAnalyticsReport, SiteTraffic,
 };
 
 use super::{body, round_trip};
@@ -74,6 +74,28 @@ pub fn rows() -> Vec<Row> {
                     r#"{"aiMode":"off","monthlyCapUsdMicros":1}"#,
                 )))
             },
+            round_trip::<SiteAISettings>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/ai-settings/keys",
+            "/api/v1/site-domains/ai-settings/keys",
+            |c| {
+                drop(c.custd.add_site_ai_key(&body::<SiteAIKeyRequest>(
+                    r#"{"provider":"openai","apiKey":"k"}"#,
+                )))
+            },
+            round_trip::<SiteAISettings>,
+        ),
+        row(
+            "admin-api DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}",
+            "/api/v1/site-domains/ai-settings/keys/k-1",
+            |c| drop(c.custd.remove_site_ai_key("k-1")),
+            round_trip::<SiteAISettings>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/ai-settings/keys/{keyUuid}/check",
+            "/api/v1/site-domains/ai-settings/keys/k-1/check",
+            |c| drop(c.custd.check_site_ai_key("k-1")),
             round_trip::<SiteAISettings>,
         ),
         row(

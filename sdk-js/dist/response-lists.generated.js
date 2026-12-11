@@ -1,5 +1,6 @@
 /** List fields of the Custd API responses CustdClient decodes. */
 export const API_RESPONSE_LISTS = {
+    "DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}": ["keys"],
     "GET /api/v1/admin/accounting/evidence": ["evidence"],
     "GET /api/v1/admin/apps": ["apps"],
     "GET /api/v1/admin/apps/{slug}/deploy-credentials": ["credentials"],
@@ -577,6 +578,8 @@ export const API_RESPONSE_LISTS = {
         "sensitivity.inputs",
         "sensitivity.inputs[].scatter",
     ],
+    "GET /api/v1/notification-destinations/{eventSlug}": ["recipients"],
+    "GET /api/v1/notification-destinations/members": ["members"],
     "GET /api/v1/processing/{receiptUuid}": ["warnings"],
     "GET /api/v1/producer-provisioning": ["producers", "producers[].allowedEnvironments", "producers[].scopes"],
     "GET /api/v1/producer-provisioning/{clientId}": ["allowedEnvironments", "scopes"],
@@ -737,8 +740,10 @@ export const API_RESPONSE_LISTS = {
         "statusClasses",
     ],
     "GET /api/v1/site-domains/{domainUuid}/uptime-history": ["days", "hours"],
+    "GET /api/v1/site-domains/ai-settings": ["keys"],
     "GET /api/v1/site-domains/ai-usage": ["rows"],
-    "GET /api/v1/site-domains/alert-destinations": ["destinations"],
+    "GET /api/v1/site-domains/alert-destination": ["recipients"],
+    "GET /api/v1/site-domains/alert-destinations": ["destinations", "destinations[].recipients"],
     "GET /api/v1/site-domains/content-gap": [
         "competitors",
         "topics",
@@ -1572,6 +1577,8 @@ export const API_RESPONSE_LISTS = {
     ],
     "POST /api/v1/site-domains/{domainUuid}/status-page/preview": ["components", "updates"],
     "POST /api/v1/site-domains/{domainUuid}/status-page/updates": ["updates"],
+    "POST /api/v1/site-domains/ai-settings/keys": ["keys"],
+    "POST /api/v1/site-domains/ai-settings/keys/{keyUuid}/check": ["keys"],
     "PUT /api/v1/admin/machine-access": ["areas"],
     "PUT /api/v1/admin/machine-access/clients/{clientId}": ["areas"],
     "PUT /api/v1/admin/privacy/rules": ["rules"],
@@ -1660,6 +1667,7 @@ export const API_RESPONSE_LISTS = {
     ],
     "PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}": ["definition.steps", "emails"],
     "PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}/running": ["definition.steps", "emails"],
+    "PUT /api/v1/notification-destinations/{eventSlug}": ["recipients"],
     "PUT /api/v1/producer-provisioning/{clientId}/signing-keys": ["keyFingerprints", "publicKeys"],
     "PUT /api/v1/site-domains/{domainUuid}/dns-expectations": [
         "expectations",
@@ -1682,6 +1690,9 @@ export const API_RESPONSE_LISTS = {
         "report.speed",
         "report.uptime.days",
     ],
+    "PUT /api/v1/site-domains/ai-settings": ["keys"],
+    "PUT /api/v1/site-domains/ai-settings/consent": ["keys"],
+    "PUT /api/v1/site-domains/alert-destination": ["recipients"],
     "PUT /api/v1/site-domains/keyword-lists": ["keywords", "marketSample.hits", "related.keywords"],
     "PUT /api/v1/site-domains/project-context": ["brandNames", "competitorDomains", "markets"],
 };

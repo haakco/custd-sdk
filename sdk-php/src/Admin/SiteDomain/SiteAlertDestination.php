@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin\SiteDomain;
 
+use HaakCo\Custd\Admin\Notification\AlertMember;
 use HaakCo\Custd\Fields;
 
 /**
- * SiteAlertDestination is where one Site's finding and outage alerts go. A null emailRecipient
- * means the tenant's own alert destinations; a set one emails that Site's alerts there instead.
+ * SiteAlertDestination is where one Site's finding, outage and error alerts go. With no recipients
+ * the tenant's own alert destinations apply; with some, the Site's alerts are emailed to those
+ * company members instead, so a reseller can alert the member who looks after the site.
  */
 final readonly class SiteAlertDestination
 {
+    /** @param list<AlertMember> $recipients */
     public function __construct(
         public string $siteUuid,
-        public ?string $emailRecipient = null,
+        public array $recipients = [],
         public ?SiteErrorAlertRoute $errorAlerts = null,
     ) {
     }
@@ -25,7 +28,7 @@ final readonly class SiteAlertDestination
 
         return new self(
             Fields::string($payload, 'siteUuid'),
-            Fields::optionalString($payload, 'emailRecipient'),
+            AlertMember::listFrom($payload, 'recipients'),
             $errorAlerts === null ? null : SiteErrorAlertRoute::fromPayload($errorAlerts),
         );
     }

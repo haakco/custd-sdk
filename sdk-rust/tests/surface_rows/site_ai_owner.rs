@@ -1,16 +1,16 @@
 //! Rows for the AI owner handoff, its redeem and the owner session it opens.
 
 use custd_sdk::{
-    SiteAIConsentAction, SiteAIConsentRequest, SiteAIMode, SiteAIOwnerHandoffRequest,
-    SiteAIOwnerHandoffResponse, SiteAIOwnerSession, SiteAISettingsRequest,
-    redeem_site_ai_owner_handoff,
+    SiteAIConsentAction, SiteAIConsentRequest, SiteAIKeyRequest, SiteAIMode,
+    SiteAIOwnerHandoffRequest, SiteAIOwnerHandoffResponse, SiteAIOwnerSession, SiteAIProvider,
+    SiteAISettingsRequest, redeem_site_ai_owner_handoff,
 };
 
 use super::round_trip;
 use crate::support::{Answer, answer};
 use crate::{Clients, Row, after, bodiless, row};
 
-const SETTINGS: &str = r#"{"tenantSlug":"acme","sessionBinding":"b-1","settings":{"aiMode":"off","aiProvider":"deepseek","keyConfigured":false,"monthlyCapUsdMicros":0}}"#;
+const SETTINGS: &str = r#"{"tenantSlug":"acme","sessionBinding":"b-1","settings":{"aiMode":"off","aiProvider":"deepseek","keys":[],"monthlyCapUsdMicros":0}}"#;
 
 fn handoff(c: &Clients) -> SiteAIOwnerHandoffResponse {
     SiteAIOwnerHandoffResponse {
@@ -75,11 +75,42 @@ pub fn rows() -> Vec<Row> {
                     let request = SiteAISettingsRequest {
                         ai_mode: SiteAIMode::Platform,
                         ai_provider: None,
-                        api_key: None,
                         monthly_cap_usd_micros: 1,
                     };
                     drop(session(c).set_settings(&request))
                 },
+            ),
+        ),
+        after(
+            || vec![redeemed(), answer(200, SETTINGS)],
+            bodiless(
+                "admin-api POST /api/v1/site-ai-owner/keys",
+                "/api/v1/site-ai-owner/keys",
+                |c| {
+                    let request = SiteAIKeyRequest {
+                        provider: SiteAIProvider::OpenAI,
+                        api_key: "k".to_owned(),
+                        active_from: None,
+                        active_until: None,
+                    };
+                    drop(session(c).add_key(&request))
+                },
+            ),
+        ),
+        after(
+            || vec![redeemed(), answer(200, SETTINGS)],
+            bodiless(
+                "admin-api DELETE /api/v1/site-ai-owner/keys/{keyUuid}",
+                "/api/v1/site-ai-owner/keys/k-1",
+                |c| drop(session(c).remove_key("k-1")),
+            ),
+        ),
+        after(
+            || vec![redeemed(), answer(200, SETTINGS)],
+            bodiless(
+                "admin-api POST /api/v1/site-ai-owner/keys/{keyUuid}/check",
+                "/api/v1/site-ai-owner/keys/k-1/check",
+                |c| drop(session(c).check_key("k-1")),
             ),
         ),
         after(

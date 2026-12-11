@@ -51,17 +51,20 @@ describe("calls without the client credential", () => {
       new Response(null, { status: 303, headers: { "set-cookie": "__Host-custd-site-ai-owner=handle-1; Path=/" } }),
       Response.json({ tenantSlug: "acme", sessionBinding: "binding-1", settings: {} }),
       Response.json({ aiMode: "off" }),
+      Response.json({ aiMode: "off" }),
     ]);
     const session = await client(fetchImpl).redeemSiteAIOwnerHandoff(
       { code: "code-1", redeemUrl: "https://api.custd.test/api/v1/site-ai-owner/redeem" },
       "https://hub.example.com",
     );
     await session.setConsent({ action: "revoke" });
+    await session.removeKey("key-1");
 
     expect(sent.map((request) => `${request.method} ${new URL(request.url).pathname}`)).toEqual([
       "POST /api/v1/site-ai-owner/redeem",
       "GET /api/v1/site-ai-owner/settings",
       "PUT /api/v1/site-ai-owner/consent",
+      "DELETE /api/v1/site-ai-owner/keys/key-1",
     ]);
     expect(sent[0]).toMatchObject({ body: "code=code-1", headers: { Origin: "https://hub.example.com" } });
     expect(sent[2]?.headers).toMatchObject({
@@ -69,6 +72,13 @@ describe("calls without the client credential", () => {
       Origin: "https://api.custd.test",
       "X-Custd-Site-AI-Session": "binding-1",
     });
+    // A bodiless write still proves its origin and binding; only Content-Type follows the body.
+    expect(sent[3]?.headers).toMatchObject({
+      Origin: "https://api.custd.test",
+      "X-Custd-Site-AI-Session": "binding-1",
+    });
+    expect(sent[3]?.headers["Content-Type"]).toBeUndefined();
+    expect(sent[3]?.body).toBeUndefined();
     expect(sent.every((request) => request.headers.Authorization === undefined)).toBe(true);
   });
 });

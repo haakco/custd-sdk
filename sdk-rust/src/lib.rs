@@ -223,6 +223,7 @@ pub use measurement::{
 };
 pub use site_analytics::{
     SiteAIAnswerSample, SiteAIAnswerSampleProduct, SiteAIConsentAction, SiteAIConsentRequest,
+    SiteAIKey, SiteAIKeyAttention, SiteAIKeyCheckFailure, SiteAIKeyRequest, SiteAIKeyStatus,
     SiteAIMode, SiteAIPage, SiteAIProvider, SiteAISettings, SiteAISettingsRequest,
     SiteAITenantUsage, SiteAIUsageRow, SiteAIVisibility, SiteAnalyticsConnection,
     SiteAnalyticsConnectionProvider, SiteAnalyticsConnectionRequest, SiteAnalyticsConnectionStatus,
@@ -596,8 +597,8 @@ pub use measurement_reads::{
     PresentationSupportingTableRow, PresentationTableColumn, PresentationTableRow,
 };
 pub use notifications::{
-    EmailRelay, EmailRelayEffectiveSender, EmailRelayTestSendRequest, EmailRelayTestSendResult,
-    EmailRelayView, EmailRelayWriteRequest, NotificationDeliveryStatus,
+    AlertMember, AlertMemberList, EmailRelay, EmailRelayEffectiveSender, EmailRelayTestSendRequest,
+    EmailRelayTestSendResult, EmailRelayView, EmailRelayWriteRequest, NotificationDeliveryStatus,
     NotificationDestinationEventSlug, NotificationHostingAcceptance,
     NotificationWebhookCreateRequest, NotificationWebhookEnabledRequest,
     NotificationWebhookListResponse, NotificationWebhookSecret, NotificationWebhookSubscription,

@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin\SiteDomain;
 
-use SensitiveParameter;
-
 /**
- * Replace settings; omitting the key can retain an existing own key. Omitting the provider keeps the current one;
- * changing it requires a new key.
+ * Replace settings. Own-key mode needs a usable or checking key of the chosen provider; add keys with
+ * {@see \HaakCo\Custd\Admin\SiteAIClient::addKey()}. Omitting the provider keeps the current one.
  */
 final readonly class SiteAISettingsRequest
 {
@@ -19,12 +17,11 @@ final readonly class SiteAISettingsRequest
     public function __construct(
         public string $aiMode,
         public int $monthlyCapUsdMicros,
-        #[SensitiveParameter] private ?string $apiKey = null,
         public ?string $aiProvider = null,
     ) {
     }
 
-    /** @return array{aiMode: string, monthlyCapUsdMicros: int, aiProvider?: string, apiKey?: string} */
+    /** @return array{aiMode: string, monthlyCapUsdMicros: int, aiProvider?: string} */
     public function serialise(): array
     {
         $body = ['aiMode' => $this->aiMode, 'monthlyCapUsdMicros' => $this->monthlyCapUsdMicros];
@@ -32,6 +29,6 @@ final readonly class SiteAISettingsRequest
             $body['aiProvider'] = $this->aiProvider;
         }
 
-        return $this->apiKey === null ? $body : $body + ['apiKey' => $this->apiKey];
+        return $body;
     }
 }

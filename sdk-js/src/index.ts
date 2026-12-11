@@ -494,6 +494,11 @@ export {
 } from "./admin-retention.js";
 export type {
   SiteAIConsentRequest,
+  SiteAIKey,
+  SiteAIKeyAttention,
+  SiteAIKeyCheckFailure,
+  SiteAIKeyRequest,
+  SiteAIKeyStatus,
   SiteAIMode,
   SiteAIOwnerHandoff,
   SiteAIOwnerHandoffRequest,

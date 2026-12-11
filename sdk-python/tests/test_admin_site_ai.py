@@ -8,32 +8,34 @@ AI = fixture("site-ai.json")
 
 
 class SiteAITest(unittest.TestCase):
-    def test_policy_and_consent(self) -> None:
+    def test_policy_keys_and_consent(self) -> None:
         domains, transport = site_domains(200, AI["settings"])
         settings = domains.get_ai_settings()
-        self.assertTrue(settings["keyRefused"])
         self.assertEqual("openai", settings["aiProvider"])
-        self.assertNotIn("apiKey", settings)
+        self.assertEqual("key-expiring", settings["keyAttention"])
+        keys = settings["keys"] or []
+        self.assertEqual(["in-use", "refused"], [key["status"] for key in keys])
+        self.assertNotIn("apiKey", keys[0])
 
-        own_key = {
-            "aiMode": "own-key",
-            "aiProvider": "openai",
-            "monthlyCapUsdMicros": 10_000_000,
-            "apiKey": "test-only-key",
-        }
+        own_key = {"aiMode": "own-key", "aiProvider": "openai", "monthlyCapUsdMicros": 10_000_000}
         domains.set_ai_settings(own_key)
-        domains.set_ai_settings({"aiMode": "own-key", "monthlyCapUsdMicros": 10_000_000})
+        new_key = {"provider": "openai", "apiKey": "test-only-key", "activeUntil": "2027-01-01T00:00:00Z"}
+        domains.add_ai_key(new_key)
+        refused = keys[1]["uuid"]
+        domains.check_ai_key(refused)
+        domains.remove_ai_key(refused)
         domains.set_ai_consent({"action": "grant", "termsVersion": "terms-v1"})
         transport.body = AI["revoked"]
         revoked = domains.set_ai_consent({"action": "revoke"})
-        self.assertFalse(revoked["keyConfigured"])
-        self.assertNotIn("keyRefused", revoked)
+        self.assertEqual([], revoked["keys"])
         path = API + "/site-domains/ai-settings"
         self.assertEqual(
             [
                 ("GET", path, None),
                 ("PUT", path, own_key),
-                ("PUT", path, {"aiMode": "own-key", "monthlyCapUsdMicros": 10_000_000}),
+                ("POST", path + "/keys", new_key),
+                ("POST", f"{path}/keys/{refused}/check", None),
+                ("DELETE", f"{path}/keys/{refused}", None),
                 ("PUT", path + "/consent", {"action": "grant", "termsVersion": "terms-v1"}),
                 ("PUT", path + "/consent", {"action": "revoke"}),
             ],
