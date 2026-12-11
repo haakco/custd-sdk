@@ -8,19 +8,19 @@ lockfile_platforms = [
 ]
 
 [tools]
-go = "1.27.4"
-node = "26.13.1"
+go = "1.27.5"
+node = "26.15.0"
 # Pinned, not "latest": package.json's packageManager field and the CI
 # corepack step must resolve the same pnpm, and corepack ignores mise.
 pnpm = "12.23.0"
-python = "3.15.2"
+python = "3.15.3"
 uv = "latest"
 php = "8.6.0"
 just = "latest"
 actionlint = "latest"
 ripgrep = "latest"
 # sdk-rust: clippy and rustfmt ship in the default rustup profile.
-rust = "1.100.0"
+rust = "1.100.1"
 # Declared because the release-mirror job resolves it as `mise which infisical`
 # before invoking it by path. Undeclared, mise installs the bin but reports
 # "infisical is a mise bin however it is not currently active" and the job fails
@@ -36,7 +36,7 @@ infisical = "latest"
 # fails on untouched files with "export data version 5 is greater than maximum
 # supported version 4". Keep this in step with the go pin above and the CI
 # install step.
-golangci-lint = "2.15.0"
+golangci-lint = "2.16.0"
 ruff = "0.17.6"
 "pipx:mypy" = { version = "2.4.1", uvx = "true" }
 shellcheck = "latest"

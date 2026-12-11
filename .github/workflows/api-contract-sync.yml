@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
         with:
-          python-version: "3.15.2"
+          python-version: "3.15.3"
       - name: Refresh the snapshot from Custd's published contract
         id: sync
         run: |
@@ -56,7 +56,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         if: steps.sync.outputs.changed == 'true'
         with:
-          node-version: 26.13.1
+          node-version: 26.15.0
           package-manager-cache: false
       - name: Regenerate the JS response lists
         if: steps.sync.outputs.changed == 'true'

@@ -85,7 +85,7 @@ jobs:
           MISE_GITHUB_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL https://mise.run | sh
-          "$HOME/.local/bin/mise" install infisical@0.45.12
+          "$HOME/.local/bin/mise" install infisical@0.45.20
       - name: Split subtree and push to mirror
         env:
           INFISICAL_CLIENT_ID: ${{ secrets.INFISICAL_CLIENT_ID }}
@@ -95,7 +95,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           domain="https://secrets.k8.haak.co/api"
-          infisical() { "$HOME/.local/bin/mise" exec infisical@0.45.12 -- infisical "$@"; }
+          infisical() { "$HOME/.local/bin/mise" exec infisical@0.45.20 -- infisical "$@"; }
           token="$(infisical login --method=universal-auth \
             --client-id="$INFISICAL_CLIENT_ID" --client-secret="$INFISICAL_CLIENT_SECRET" \
             --domain="$domain" --plain --silent)"
@@ -151,14 +151,14 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
-          node-version: 26.13.1
+          node-version: 26.15.0
           package-manager-cache: false
       - name: Install Infisical CLI
         env:
           MISE_GITHUB_TOKEN: ${{ github.token }}
         run: |
           curl -fsSL https://mise.run | sh
-          "$HOME/.local/bin/mise" install infisical@0.45.12
+          "$HOME/.local/bin/mise" install infisical@0.45.20
       - name: Check the checked-in JavaScript
         run: |
           bash scripts/check-sdk-version-identity.sh
@@ -174,7 +174,7 @@ jobs:
         run: |
           set -euo pipefail
           domain="https://secrets.k8.haak.co/api"
-          infisical() { "$HOME/.local/bin/mise" exec infisical@0.45.12 -- infisical "$@"; }
+          infisical() { "$HOME/.local/bin/mise" exec infisical@0.45.20 -- infisical "$@"; }
           token="$(infisical login --method=universal-auth \
             --client-id="$INFISICAL_CLIENT_ID" --client-secret="$INFISICAL_CLIENT_SECRET" \
             --domain="$domain" --plain --silent)"
