@@ -15,8 +15,42 @@ declare module "node:path" {
 
 declare module "node:crypto" {
   export function createHash(algorithm: string): {
-    update(data: Uint8Array): { digest(encoding: "hex"): string };
+    update(data: string | Uint8Array): {
+      digest(encoding: "hex" | "base64" | "base64url"): string;
+      digest(): Uint8Array;
+    };
   };
+  export function randomBytes(size: number): Uint8Array & { toString(encoding: string): string };
+}
+
+declare module "node:net" {
+  export interface AddressInfo {
+    address: string;
+    family: string;
+    port: number;
+  }
+}
+
+declare module "node:http" {
+  import type { AddressInfo } from "node:net";
+
+  export interface IncomingMessage {
+    url?: string;
+  }
+
+  export interface ServerResponse {
+    writeHead(statusCode: number, headers?: Record<string, string>): ServerResponse;
+    end(body?: string): void;
+  }
+
+  export interface Server {
+    listen(port: number, hostname: string, callback: () => void): void;
+    once(event: string, listener: (...args: unknown[]) => void): void;
+    close(callback?: () => void): void;
+    address(): AddressInfo | string | null;
+  }
+
+  export function createServer(handler: (request: IncomingMessage, response: ServerResponse) => void): Server;
 }
 
 declare module "node:zlib" {

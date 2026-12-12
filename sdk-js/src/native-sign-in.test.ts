@@ -1,0 +1,129 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  type CustdDiscoveryNativeSignIn,
+  MemoryNativeTokenStore,
+  NativeSignIn,
+  type NativeStoredTokens,
+} from "./native-sign-in.js";
+
+const CLIENT_ID = "custd-app-env-app-native";
+const ISSUER = "https://auth.custd.test";
+
+function native(): CustdDiscoveryNativeSignIn {
+  return {
+    issuer: ISSUER,
+    authorizationEndpoint: `${ISSUER}/oauth2/auth`,
+    tokenEndpoint: `${ISSUER}/oauth2/token`,
+    deviceEndpoint: `${ISSUER}/oauth2/device/auth`,
+    clientId: CLIENT_ID,
+    audience: "app-native",
+    redirectUris: ["http://localhost/callback", "donewhen://callback"],
+    customScheme: "donewhen",
+  };
+}
+
+function tokenResponse(access: string, refresh = "rt-new"): Response {
+  return new Response(
+    JSON.stringify({ access_token: access, refresh_token: refresh, token_type: "bearer", expires_in: 3600 }),
+    {
+      status: 200,
+      headers: { "Content-Type": "application/json" },
+    },
+  );
+}
+
+describe("NativeSignIn", () => {
+  it("refreshes the stored credential without opening a browser", async () => {
+    const store = new MemoryNativeTokenStore();
+    await store.save(CLIENT_ID, { accessToken: "stale", refreshToken: "rt-old", expiresAtMs: 0 });
+    const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+      void init;
+      expect(String(url)).toBe(`${ISSUER}/oauth2/token`);
+      return tokenResponse("at-refreshed");
+    });
+    const session = new NativeSignIn({ native: native(), store, fetch: fetchFn as typeof fetch });
+    const access = await session.signIn(() => {
+      throw new Error("browser must not open when a refresh works");
+    });
+    expect(access).toBe("at-refreshed");
+    expect((await store.load(CLIENT_ID))?.refreshToken).toBe("rt-new");
+  });
+
+  it("runs the loopback browser flow and stores the token", async () => {
+    const store = new MemoryNativeTokenStore();
+    const fetchFn = vi.fn(async () => tokenResponse("at-browser"));
+    const session = new NativeSignIn({ native: native(), store, fetch: fetchFn as typeof fetch });
+    const announce = (authorizationUrl: string) => {
+      const parsed = new URL(authorizationUrl);
+      expect(parsed.searchParams.get("code_challenge")).toBeTruthy();
+      expect(parsed.searchParams.get("code_challenge_method")).toBe("S256");
+      const redirect = parsed.searchParams.get("redirect_uri") ?? "";
+      void fetch(`${redirect}?code=code-1&state=${parsed.searchParams.get("state")}`);
+    };
+    await expect(session.signIn(announce)).resolves.toBe("at-browser");
+    await expect(session.isSignedIn()).resolves.toBe(true);
+  });
+
+  it("runs the device flow and stores the token", async () => {
+    const store = new MemoryNativeTokenStore();
+    const fetchFn = vi.fn(async (url: string | URL | Request) => {
+      const target = String(url);
+      if (target.endsWith("/.well-known/openid-configuration")) {
+        return new Response(JSON.stringify({ device_authorization_endpoint: `${ISSUER}/oauth2/device/auth` }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (target === `${ISSUER}/oauth2/device/auth`) {
+        return new Response(
+          JSON.stringify({
+            device_code: "dc-1",
+            user_code: "ABCD1234",
+            verification_uri: `${ISSUER}/device`,
+            expires_in: 600,
+            interval: 0,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return tokenResponse("at-device");
+    });
+    const session = new NativeSignIn({ native: native(), store, fetch: fetchFn as typeof fetch });
+    let shown = "";
+    const access = await session.signInDevice((instructions) => {
+      shown = instructions.userCode;
+    });
+    expect(shown).toBe("ABCD1234");
+    expect(access).toBe("at-device");
+  });
+
+  it("serves fresh tokens, refreshes expiring ones, and clears on sign-out", async () => {
+    const store = new MemoryNativeTokenStore();
+    const now = Date.now();
+    const fresh: NativeStoredTokens = { accessToken: "fresh", refreshToken: "rt-1", expiresAtMs: now + 3_600_000 };
+    await store.save(CLIENT_ID, fresh);
+    const fetchFn = vi.fn(async () => tokenResponse("at-2", "rt-2"));
+    const session = new NativeSignIn({ native: native(), store, fetch: fetchFn as typeof fetch, now: () => now });
+    await expect(session.accessToken()).resolves.toBe("fresh");
+    await store.save(CLIENT_ID, { ...fresh, accessToken: "expiring", expiresAtMs: now + 10_000 });
+    await expect(session.accessToken()).resolves.toBe("at-2");
+    await session.signOut();
+    await expect(session.accessToken()).rejects.toThrow(/not signed in/);
+  });
+
+  it("refuses a broken credential store before any browser opens", async () => {
+    const broken: NativeStoredTokens = { accessToken: "x", expiresAtMs: 0 };
+    void broken;
+    const store = {
+      load: async () => {
+        throw new Error("keychain unavailable");
+      },
+      save: async () => {
+        throw new Error("keychain unavailable");
+      },
+      clear: async () => undefined,
+    };
+    const session = new NativeSignIn({ native: native(), store });
+    await expect(session.signIn(() => undefined)).rejects.toThrow(/keychain unavailable/);
+  });
+});
