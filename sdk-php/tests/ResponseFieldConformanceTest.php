@@ -28,6 +28,9 @@ final class ResponseFieldConformanceTest extends TestCase
     /** DTO properties the server sends that the maximal example cannot show. Keyed by "<DTO>.<property>". */
     private const UNSHOWN_FIELDS = [
         'ThresholdCue.remainingFractionBps' => 'a cue carries remainingMs or remainingFractionBps (a oneOf); the example shows remainingMs',
+        'Hosting.nativeSignIn' => 'the server sends it since native sign-in (Custd N1); the snapshot example predates that release',
+        'HostingStatus.nativeSignIn' => 'the server sends it since native sign-in (Custd N1); the snapshot example predates that release',
+        'AppDiscovery.nativeSignIn' => 'the server sends it since native sign-in (Custd N1); the snapshot example predates that release',
     ];
 
     /** Operations whose example is not the body the SDK method decodes. */

@@ -14,6 +14,7 @@ use HaakCo\Custd\Admin\App\AppListResponse;
 use HaakCo\Custd\Admin\App\AppOverview;
 use HaakCo\Custd\Admin\App\AppServerCredential;
 use HaakCo\Custd\Admin\App\AppServerCredentialList;
+use HaakCo\Custd\Admin\App\AppNativeSignInRequest;
 use HaakCo\Custd\Admin\App\AppSignInRequest;
 use HaakCo\Custd\Admin\App\AppSummary;
 use HaakCo\Custd\Admin\App\AppUsageBatch;
@@ -186,5 +187,13 @@ final class AppClient
     public function setSignIn(string $slug, AppSignInRequest $request, string $idempotencyKey): AppSummary
     {
         return AppSummary::fromPayload($this->http->object('POST', '/api/v1/admin/apps/' . rawurlencode($slug) . '/sign-in', [], $request->serialise(), $idempotencyKey));
+    }
+
+    /**
+     * Declare or remove an app's native sign-in client for desktop and CLI clients.
+     */
+    public function setNativeSignIn(string $slug, AppNativeSignInRequest $request, string $idempotencyKey): AppSummary
+    {
+        return AppSummary::fromPayload($this->http->object('POST', '/api/v1/admin/apps/' . rawurlencode($slug) . '/native-sign-in', [], $request->serialise(), $idempotencyKey));
     }
 }

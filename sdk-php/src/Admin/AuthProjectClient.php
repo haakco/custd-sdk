@@ -531,6 +531,12 @@ final class AuthProjectClient
         return new AuthProjectReleaseClient($this->baseUrl, $this->token, $this->transport);
     }
 
+    /** Publish an environment's downloadable client releases. */
+    public function clientReleases(): AuthProjectClientReleaseClient
+    {
+        return new AuthProjectClientReleaseClient($this->baseUrl, $this->token, $this->transport);
+    }
+
     /** @param array<string, mixed>|null $body */
     private function authDomain(
         string $method,

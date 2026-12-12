@@ -18,6 +18,7 @@ final readonly class Hosting
         public string $mode,
         public array $capabilities = [],
         public ?HostingIngestTarget $ingestTarget = null,
+        public ?NativeSignInDeclaration $nativeSignIn = null,
     ) {
     }
 
@@ -28,6 +29,9 @@ final readonly class Hosting
         if ($this->ingestTarget !== null) {
             $payload['ingestTarget'] = $this->ingestTarget->toPayload();
         }
+        if ($this->nativeSignIn !== null) {
+            $payload['nativeSignIn'] = $this->nativeSignIn->toPayload();
+        }
 
         return $payload;
     }
@@ -35,11 +39,13 @@ final readonly class Hosting
     public static function fromPayload(\stdClass $payload): self
     {
         $ingestTarget = Fields::optionalObject($payload, 'ingestTarget');
+        $nativeSignIn = Fields::optionalObject($payload, 'nativeSignIn');
 
         return new self(
             Fields::string($payload, 'mode'),
             Fields::strings($payload, 'capabilities'),
             $ingestTarget === null ? null : HostingIngestTarget::fromPayload($ingestTarget),
+            $nativeSignIn === null ? null : NativeSignInDeclaration::fromPayload($nativeSignIn),
         );
     }
 }
