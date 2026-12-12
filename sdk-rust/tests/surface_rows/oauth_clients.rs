@@ -3,7 +3,7 @@ use custd_sdk::{
     OAuthClientAdmissionMutationResponse, OAuthClientAdmissionReviewRequest,
     OAuthClientAdmissionReviewResponse, OAuthClientAdmissionRevokeRequest,
     OAuthClientCreateRequest, OAuthClientCreateResponse, OAuthClientListResponse,
-    OAuthClientSecretResponse, OAuthClientUpdateScopesRequest,
+    OAuthClientRolesRequest, OAuthClientSecretResponse, OAuthClientUpdateScopesRequest,
 };
 
 use super::{body, round_trip};
@@ -67,6 +67,17 @@ pub fn rows() -> Vec<Row> {
                     &body::<OAuthClientUpdateScopesRequest>(
                         r#"{"companySlug":"x","profile":"x","scopes":[]}"#,
                     ),
+                ))
+            },
+            round_trip::<OAuthClient>,
+        ),
+        row(
+            "admin-api PUT /api/v1/admin/oauth-clients/{clientId}/roles",
+            "/api/v1/admin/oauth-clients/c-1/roles",
+            |c| {
+                drop(c.custd.set_oauth_client_roles(
+                    "c-1",
+                    &body::<OAuthClientRolesRequest>(r#"{"roles":["x"]}"#),
                 ))
             },
             round_trip::<OAuthClient>,

@@ -688,6 +688,50 @@ describe("admin oauth updateScopes + admin schema audit/validate/dryRun/enable",
   });
 });
 
+describe("admin oauth client roles", () => {
+  it("creates with roles and PUTs /roles, sending capabilities only when set", async () => {
+    const client = {
+      clientId: "acme-reader",
+      companySlug: "acme",
+      scopes: [],
+      profile: "",
+      roles: ["tenant_analyst"],
+      permissions: ["events.read"],
+    };
+    const fetchMock = mockFetch([
+      { status: 201, body: JSON.stringify({ ...client, clientSecret: "secret" }) },
+      { status: 200, body: JSON.stringify(client) },
+      { status: 200, body: JSON.stringify(client) },
+    ]);
+    const custd = newClient(fetchMock);
+    const calls = (fetchMock as unknown as { mock: { calls: [string, RequestInit][] } }).mock.calls;
+
+    await custd.admin.oauthClients.create({
+      clientId: "acme-reader",
+      companySlug: "acme",
+      roles: ["tenant_analyst"],
+      permissions: ["events.read"],
+    });
+    expect(JSON.parse(String(calls[0]?.[1].body))).toMatchObject({
+      roles: ["tenant_analyst"],
+      permissions: ["events.read"],
+    });
+
+    const updated = await custd.admin.oauthClients.setRoles("acme-reader", {
+      roles: ["tenant_analyst"],
+      permissions: ["events.read"],
+    });
+    expect(updated.roles).toEqual(["tenant_analyst"]);
+    expect(updated.permissions).toEqual(["events.read"]);
+    expect(String(calls[1]?.[0])).toBe("http://localhost:8080/api/v1/admin/oauth-clients/acme-reader/roles");
+    expect(calls[1]?.[1].method).toBe("PUT");
+    expect(JSON.parse(String(calls[1]?.[1].body))).toEqual({ roles: ["tenant_analyst"], permissions: ["events.read"] });
+
+    await custd.admin.oauthClients.setRoles("acme-reader", { roles: ["tenant_analyst"], capabilities: [] });
+    expect(JSON.parse(String(calls[2]?.[1].body))).toEqual({ roles: ["tenant_analyst"], capabilities: [] });
+  });
+});
+
 describe("provisioning reservations", () => {
   it("covers reserve, list, claim, release", async () => {
     const fetchMock = mockFetch([

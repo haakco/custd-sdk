@@ -370,9 +370,16 @@ impl CustdClient {
         self.call(Method::Post, &path, Some(request))
     }
 
-    /// List notification webhooks.
-    pub fn list_notification_webhooks(&self) -> Result<NotificationWebhookListResponse> {
-        let path = api_path("/api/v1/admin/notification-webhooks".to_owned(), &[], None);
+    /// List notification webhooks; a system administrator names the tenant with `company_slug`.
+    pub fn list_notification_webhooks(
+        &self,
+        company_slug: Option<&str>,
+    ) -> Result<NotificationWebhookListResponse> {
+        let path = api_path(
+            "/api/v1/admin/notification-webhooks".to_owned(),
+            &[],
+            company_slug,
+        );
         self.call(Method::Get, &path, NO_BODY)
     }
 

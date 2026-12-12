@@ -1076,6 +1076,11 @@ const baselineRows: Row[] = [
     params: { clientId: "clientId-1" },
     call: (c) => c.custd.admin.oauthClients.updateScopes("clientId-1", dto()),
   },
+  {
+    id: "admin-api PUT /api/v1/admin/oauth-clients/{clientId}/roles",
+    params: { clientId: "clientId-1" },
+    call: (c) => c.custd.admin.oauthClients.setRoles("clientId-1", dto()),
+  },
   { id: "admin-api PATCH /api/v1/app/item", call: (c) => c.items.updateSettings({ item: "item-1" }, dto()) },
   {
     id: "admin-api PATCH /api/v1/app/item/meeting/minutes",
@@ -2189,6 +2194,16 @@ const baselineRows: Row[] = [
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/finding-dismissals",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.dismissFinding("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) =>
+      c.custd.admin.siteDomains.syncExternalFindings(
+        "domainUuid-1",
+        { reporter: "awthy", findings: [] },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/heartbeats",

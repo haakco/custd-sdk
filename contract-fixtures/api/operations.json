@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-11",
     "sha256": {
-      "admin-api.openapi.yaml": "6bd387a1df7e88aadb5b02626294cc251d2ac849e3a0622e782544fe145cf166",
+      "admin-api.openapi.yaml": "e29d874cea1f5a5ce171353c9a9406b05401fb9ac3174d654ac4207acb02620f",
       "analytics-api.openapi.yaml": "375a954736dcff1f158a30dd42151aefdb188308960880e26e8b579c18660968",
-      "api-operations.json": "d3a3a19c7f0505527182dde676f749e31441bd0d16ef8c4769a8197edbbac4c2"
+      "api-operations.json": "b0ea3011b071e2fc49a00302666ccc4005b2054aec5899595915db401590d0ef"
     }
   },
   "operations": [
@@ -146,6 +146,21 @@
       "example": "examples/clearAuthProjectDomainImageOverride.json"
     },
     {
+      "id": "admin-api DELETE /api/v1/admin/company-roles/{roleSlug}",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/admin/company-roles/{roleSlug}",
+      "sdk": "required",
+      "operationId": "deleteCompanyRole",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/deleteCompanyRole.json"
+    },
+    {
       "id": "admin-api DELETE /api/v1/admin/data-label-assignments/schema-fields/{assignmentUuid}",
       "service": "admin-api",
       "method": "DELETE",
@@ -265,6 +280,15 @@
       "path": "/api/v1/admin/storage/alerts/{tenantSlug}/{ruleId}",
       "sdk": "required",
       "operationId": "deleteStorageAlertRule"
+    },
+    {
+      "id": "admin-api DELETE /api/v1/admin/superusers/{userUuid}",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/admin/superusers/{userUuid}",
+      "sdk": "required",
+      "operationId": "removeSuperuser",
+      "example": "examples/removeSuperuser.json"
     },
     {
       "id": "admin-api DELETE /api/v1/admin/tenants/{slug}",
@@ -792,6 +816,10 @@
           "required": false
         },
         {
+          "name": "environmentId",
+          "required": false
+        },
+        {
           "name": "limit",
           "required": false
         },
@@ -856,6 +884,10 @@
         },
         {
           "name": "correlationId",
+          "required": false
+        },
+        {
+          "name": "environmentId",
           "required": false
         },
         {
@@ -1087,6 +1119,36 @@
       "example": "examples/getCampaignEmailRun.json"
     },
     {
+      "id": "admin-api GET /api/v1/admin/company-roles",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/company-roles",
+      "sdk": "required",
+      "operationId": "listCompanyRoles",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/listCompanyRoles.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/company-roles/{roleSlug}",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/company-roles/{roleSlug}",
+      "sdk": "required",
+      "operationId": "getCompanyRole",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getCompanyRole.json"
+    },
+    {
       "id": "admin-api GET /api/v1/admin/data-label-assignments",
       "service": "admin-api",
       "method": "GET",
@@ -1308,6 +1370,12 @@
       "path": "/api/v1/admin/event-types",
       "sdk": "required",
       "operationId": "listEventTypes",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
       "example": "examples/listEventTypes.json"
     },
     {
@@ -1316,7 +1384,8 @@
       "method": "GET",
       "path": "/api/v1/admin/impersonation-sessions",
       "sdk": "required",
-      "operationId": "listImpersonationSessions"
+      "operationId": "listImpersonationSessions",
+      "example": "examples/listImpersonationSessions.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/ingest/claims/{tenantSlug}",
@@ -1650,6 +1719,12 @@
       "path": "/api/v1/admin/notification-webhooks",
       "sdk": "required",
       "operationId": "listNotificationWebhooks",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
       "example": "examples/listNotificationWebhooks.json"
     },
     {
@@ -1950,7 +2025,8 @@
       "method": "GET",
       "path": "/api/v1/admin/scheduled-tasks/{taskName}",
       "sdk": "required",
-      "operationId": "getScheduledTask"
+      "operationId": "getScheduledTask",
+      "example": "examples/getScheduledTask.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/schema/audit",
@@ -2007,6 +2083,12 @@
       "path": "/api/v1/admin/sites",
       "sdk": "required",
       "operationId": "listSites",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
       "example": "examples/listSites.json"
     },
     {
@@ -2105,6 +2187,15 @@
           "required": true
         }
       ]
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/superusers",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/superusers",
+      "sdk": "required",
+      "operationId": "listSuperusers",
+      "example": "examples/listSuperusers.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/system/status",
@@ -5233,6 +5324,21 @@
       "example": "examples/cancelCampaignEmailRun.json"
     },
     {
+      "id": "admin-api POST /api/v1/admin/company-roles",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/admin/company-roles",
+      "sdk": "required",
+      "operationId": "createCompanyRole",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/createCompanyRole.json"
+    },
+    {
       "id": "admin-api POST /api/v1/admin/data-label-values/{valueUuid}/disable",
       "service": "admin-api",
       "method": "POST",
@@ -5392,7 +5498,8 @@
       "method": "POST",
       "path": "/api/v1/admin/impersonation-sessions",
       "sdk": "required",
-      "operationId": "startImpersonationSession"
+      "operationId": "startImpersonationSession",
+      "example": "examples/startImpersonationSession.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/stop",
@@ -5400,7 +5507,8 @@
       "method": "POST",
       "path": "/api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/stop",
       "sdk": "required",
-      "operationId": "stopImpersonationSession"
+      "operationId": "stopImpersonationSession",
+      "example": "examples/stopImpersonationSession.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/terminate",
@@ -5408,7 +5516,8 @@
       "method": "POST",
       "path": "/api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/terminate",
       "sdk": "required",
-      "operationId": "terminateImpersonationSession"
+      "operationId": "terminateImpersonationSession",
+      "example": "examples/terminateImpersonationSession.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/ingest/claims/{tenantSlug}/{objectUuid}/retry",
@@ -8145,6 +8254,21 @@
       "example": "examples/setAuthProjectDomainImageOverride.json"
     },
     {
+      "id": "admin-api PUT /api/v1/admin/company-roles/{roleSlug}",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/company-roles/{roleSlug}",
+      "sdk": "required",
+      "operationId": "updateCompanyRole",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/updateCompanyRole.json"
+    },
+    {
       "id": "admin-api PUT /api/v1/admin/email-relay/{tenantSlug}",
       "service": "admin-api",
       "method": "PUT",
@@ -8206,6 +8330,15 @@
       "example": "examples/updateMachineAccessOverride.json"
     },
     {
+      "id": "admin-api PUT /api/v1/admin/oauth-clients/{clientId}/roles",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/oauth-clients/{clientId}/roles",
+      "sdk": "required",
+      "operationId": "setOAuthClientRoles",
+      "example": "examples/setOAuthClientRoles.json"
+    },
+    {
       "id": "admin-api PUT /api/v1/admin/privacy/rules",
       "service": "admin-api",
       "method": "PUT",
@@ -8240,6 +8373,15 @@
       "sdk": "required",
       "operationId": "markSDKVersionDeprecated",
       "example": "examples/markSDKVersionDeprecated.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/admin/superusers/{userUuid}",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/superusers/{userUuid}",
+      "sdk": "required",
+      "operationId": "grantSuperuser",
+      "example": "examples/grantSuperuser.json"
     },
     {
       "id": "admin-api PUT /api/v1/admin/tenant-manifest/{tenantSlug}",
@@ -8512,6 +8654,21 @@
         }
       ],
       "example": "examples/setSiteDNSExpectations.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/site-domains/{domainUuid}/external-findings",
+      "sdk": "required",
+      "operationId": "syncSiteExternalFindings",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/syncSiteExternalFindings.json"
     },
     {
       "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/indexnow",

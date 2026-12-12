@@ -16,7 +16,8 @@ if TYPE_CHECKING:
 
 AdminUserGlobalState = Literal["enabled", "suspended"]
 AdminUserMembershipState = Literal["active", "ended"]
-AdminUserRoleSlug = Literal["tenant_owner", "tenant_admin", "tenant_ingest_manager", "tenant_analyst"]
+# A built-in role (the constants below) or the slug of a role the company defined.
+AdminUserRoleSlug = str
 
 
 ADMIN_USER_ROLE_TENANT_OWNER: AdminUserRoleSlug = "tenant_owner"

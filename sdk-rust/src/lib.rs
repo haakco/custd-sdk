@@ -12,11 +12,11 @@
 //! - [`CustdClient`] also runs measurement predictions, decisions and project changes, time plans,
 //!   workflow timings, uncertainty models and reporting packs (Admin API), and the tenant's
 //!   reporting, event queries, measurement reads and prepared-data receipts (Analytics API).
-//! - [`CustdClient`] also administers the platform and the tenant: tenants, users and roles, OAuth
-//!   clients and admissions, impersonation, jobs and scheduled tasks, row-level
-//!   security, storage and usage, audit and accounting, privacy, retention, offboarding, subject
-//!   exports, data labels and scopes, event types and schemas, campaign email, the email relay,
-//!   notifications, error issues and the tenant manifest.
+//! - [`CustdClient`] also administers the platform and the tenant: tenants, users and roles,
+//!   company roles and superusers, OAuth clients and admissions, impersonation, jobs and scheduled
+//!   tasks, row-level security, storage and usage, audit and accounting, privacy, retention,
+//!   offboarding, subject exports, data labels and scopes, event types and schemas, campaign
+//!   email, the email relay, notifications, error issues and the tenant manifest.
 //! - [`CustdClient`] also sends events and raw lines, manages event schemas and parsers, and runs
 //!   the ingest operations: monitoring, diagnostics and generated-data cleanup plans and jobs.
 //! - [`SiteCollector`] collects events and captures errors with a Site's public write key.
@@ -66,6 +66,7 @@ mod campaign_journeys;
 mod campaign_newsletters;
 mod campaign_release6_7;
 mod client;
+mod company_roles;
 mod data_labels;
 mod data_scopes;
 mod data_spaces;
@@ -205,6 +206,10 @@ pub use app_story::{
 };
 pub use browser_login::BrowserLogin;
 pub use client::CustdClient;
+pub use company_roles::{
+    CompanyRole, CompanyRoleCreateRequest, CompanyRoleDeleteResult, CompanyRoleList,
+    CompanyRolePermission, CompanyRoleUpdateRequest, Superuser, SuperuserList,
+};
 pub use device::{
     DeviceInstructions, DeviceLogin, DeviceLoginError, DeviceRefreshError, DeviceToken,
     device_user_code_groups,
@@ -260,6 +265,7 @@ pub use site_domains::{
 };
 pub use site_findings::{
     SiteAuditDelta, SiteAuditDeltaRun, SiteAuditPage, SiteAuditPageIndexability, SiteAuditPageList,
+    SiteExternalFindingInput, SiteExternalFindingsSyncRequest, SiteExternalFindingsSyncResponse,
     SiteFinding, SiteFindingDismissal, SiteFindingDismissalRequest,
     SiteFindingDismissalRequestScope, SiteFindingDismissals, SiteFindingHistory,
     SiteFindingListResponse, SiteFindingSuggestion, SiteFindingsState, SiteGeneratedFix,
@@ -357,7 +363,7 @@ pub use admin_actions::{
     ImpersonationSession, ImpersonationSessionCreateRequest, ImpersonationSessionListResponse,
     ImpersonationSessionState, NotificationDeliveryReplayRequest, PrivacyErasureForceResponse,
     RetentionRun, RetentionRunListResponse, RetentionRunPreview, RetentionStoreBreakdown,
-    ScheduledTaskSummary,
+    ScheduledTaskDetailResponse, ScheduledTaskRunSummary, ScheduledTaskSummary,
 };
 pub use admin_apps::{
     APP_AUDIT_REPLAY_CHANGED_CODE, APP_SERVER_CREDENTIAL_LIMIT_CODE, APP_USAGE_METER_LIMIT_CODE,
@@ -637,7 +643,8 @@ pub use oauth_clients::{
     OAuthClientAdmissionMutationResponse, OAuthClientAdmissionReviewRequest,
     OAuthClientAdmissionReviewResponse, OAuthClientAdmissionRevokeRequest,
     OAuthClientCreateRequest, OAuthClientCreateResponse, OAuthClientListResponse,
-    OAuthClientLoginSetup, OAuthClientSecretResponse, OAuthClientUpdateScopesRequest,
+    OAuthClientLoginSetup, OAuthClientRolesRequest, OAuthClientSecretResponse,
+    OAuthClientUpdateScopesRequest,
 };
 pub use offboarding::{
     OffboardingCancelRequest, OffboardingExecuteRequest, OffboardingExportResponse,

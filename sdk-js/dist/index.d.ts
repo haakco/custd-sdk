@@ -21,6 +21,7 @@ import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import { type CampaignContactCSVRequester, type CampaignDraftPreviewResult, CampaignEmailAdminClient, type CampaignEmailRenderResult, type CampaignEmailRevision, type PreviewOwnedCampaignEmailDraftRequest, type PreviewOwnedCampaignEmailRevisionRequest, type PublishOwnedCampaignEmailRevisionRequest, type SendingConnectionRequest, type SendingStream } from "./admin-campaign-email.js";
 export type { CampaignAudienceList, CampaignAudienceListCreateRequest, CampaignAudienceListResponse, CampaignAudienceSegment, CampaignAudienceSegmentDraft, CampaignAudienceSegmentList, CampaignContactCSVExport, CampaignContactCSVImport, CampaignContactCSVRefusal, CampaignContactField, CampaignContactFieldList, CampaignContactProfile, CampaignContactProfileDetail, CampaignContactProfileUpdate, CampaignContactValue, CampaignEmailSignupForm, SendingConnectionRequest, SendingStream, } from "./admin-campaign-email.js";
 export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
+import { CompanyRoleAdminClient, SuperuserAdminClient } from "./admin-company-roles.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -67,7 +68,7 @@ export { SITE_ANALYTICS_CONNECTION_NOT_FOUND_CODE, SITE_ANALYTICS_PROPERTY_INVAL
 export { SITE_AUDIT_PAGES_DEFAULT_LIMIT, SITE_AUDIT_PAGES_MAX_LIMIT, SITE_LIGHTHOUSE_MAX_EXTRA_PAGES, SITE_LIGHTHOUSE_PAGE_NOT_EXTRA_CODE, type SiteAuditDelta, type SiteAuditPage, SiteAuditPageIndexability, type SiteAuditPageList, SiteAuditRun, type SiteLighthousePages, type SiteLighthouseRequestOptions, } from "./admin-site-audit-pages.js";
 export { SITE_CAMPAIGN_LINK_LIMIT_CODE, SITE_CAMPAIGN_LINK_TAKEN_CODE, SITE_CAMPAIGN_LINKS_MAX, type SiteCampaignLink, type SiteCampaignLinkList, type SiteCampaignLinkRequest, } from "./admin-site-campaign-links.js";
 export type { DMARCDay, DMARCDisposition, DMARCSource, DMARCSourceTotals, DMARCTotals, SiteDMARCReportRequest, SiteDMARCReports, } from "./admin-site-dmarc.js";
-export { type DNSExpectation, SITE_BROWSER_COLLECTOR_MODES, SITE_DOMAIN_NOT_VERIFIED_CODE, SITE_FINDING_DISMISSAL_SCOPES, SITE_SEARCH_CONNECTION_NOT_FOUND_CODE, SITE_SEARCH_NOT_CONFIGURED_CODE, SITE_SEARCH_RETRY_NOT_FAILING_CODE, type SiteAlertDestination, type SiteAlertDestinationList, type SiteAlertDestinationRequest, type SiteAuditSummary, type SiteBrowserCollector, type SiteBrowserCollectorMode, type SiteBrowserCollectorRequest, type SiteCheckMode, type SiteChromeUX, type SiteChromeUXObservation, type SiteDNSAnswer, type SiteDNSAnswerState, type SiteDNSAnswerStatus, type SiteDNSCheck, type SiteDNSCheckState, type SiteDNSExpectation, type SiteDNSExpectationList, type SiteDNSExpectationResult, type SiteDNSExpectationsRequest, type SiteDNSHistory, type SiteDNSLookup, type SiteDNSMatch, type SiteDNSOutcome, type SiteDNSPeriod, type SiteDNSPurpose, type SiteDNSRecord, type SiteDNSRecordKind, type SiteDNSRecordType, type SiteDNSSnapshot, type SiteDomain, SiteDomainAdminClient, type SiteDomainAttestation, type SiteDomainAudit, type SiteDomainChecks, type SiteDomainCreateRequest, type SiteDomainList, type SiteDomainOwnership, type SiteDomainRequestOptions, type SiteDomainVerification, type SiteDomainVerifiedBy, type SiteDomainWatch, type SiteErrorAlertRoute, type SiteFinding, type SiteFindingDismissal, type SiteFindingDismissalRequest, type SiteFindingDismissalScope, type SiteFindingDismissals, type SiteFindingHistory, type SiteFindingList, type SiteFindingSeverity, type SiteFindingState, type SiteFindingSuggestion, type SiteIncident, type SiteIncidentList, type SiteProbe, type SiteProbeDetail, type SiteProbeList, type SiteProbeSpec, type SiteRegistration, SiteRule, type SiteRuleId, type SiteSearchAccount, type SiteSearchConnection, type SiteSearchConnectionRequest, type SiteSearchConnectionStatus, type SiteSearchDay, type SiteSearchPerformance, type SiteSearchPerformanceOptions, type SiteSearchProvider, type SiteSearchQueryKind, type SiteSearchRow, type SiteSearchSource, type SiteSearchTotals, type SiteTLS, type SiteUptime, type SiteUptimeStatus, type SiteWarming, } from "./admin-site-domains.js";
+export { type DNSExpectation, SITE_BROWSER_COLLECTOR_MODES, SITE_DOMAIN_NOT_VERIFIED_CODE, SITE_FINDING_DISMISSAL_SCOPES, SITE_SEARCH_CONNECTION_NOT_FOUND_CODE, SITE_SEARCH_NOT_CONFIGURED_CODE, SITE_SEARCH_RETRY_NOT_FAILING_CODE, type SiteAlertDestination, type SiteAlertDestinationList, type SiteAlertDestinationRequest, type SiteAuditSummary, type SiteBrowserCollector, type SiteBrowserCollectorMode, type SiteBrowserCollectorRequest, type SiteCheckMode, type SiteChromeUX, type SiteChromeUXObservation, type SiteDNSAnswer, type SiteDNSAnswerState, type SiteDNSAnswerStatus, type SiteDNSCheck, type SiteDNSCheckState, type SiteDNSExpectation, type SiteDNSExpectationList, type SiteDNSExpectationResult, type SiteDNSExpectationsRequest, type SiteDNSHistory, type SiteDNSLookup, type SiteDNSMatch, type SiteDNSOutcome, type SiteDNSPeriod, type SiteDNSPurpose, type SiteDNSRecord, type SiteDNSRecordKind, type SiteDNSRecordType, type SiteDNSSnapshot, type SiteDomain, SiteDomainAdminClient, type SiteDomainAttestation, type SiteDomainAudit, type SiteDomainChecks, type SiteDomainCreateRequest, type SiteDomainList, type SiteDomainOwnership, type SiteDomainRequestOptions, type SiteDomainVerification, type SiteDomainVerifiedBy, type SiteDomainWatch, type SiteErrorAlertRoute, type SiteExternalFindingInput, type SiteExternalFindingsSyncRequest, type SiteExternalFindingsSyncResponse, type SiteFinding, type SiteFindingDismissal, type SiteFindingDismissalRequest, type SiteFindingDismissalScope, type SiteFindingDismissals, type SiteFindingHistory, type SiteFindingList, type SiteFindingSeverity, type SiteFindingState, type SiteFindingSuggestion, type SiteIncident, type SiteIncidentList, type SiteProbe, type SiteProbeDetail, type SiteProbeList, type SiteProbeSpec, type SiteRegistration, SiteRule, type SiteRuleId, type SiteSearchAccount, type SiteSearchConnection, type SiteSearchConnectionRequest, type SiteSearchConnectionStatus, type SiteSearchDay, type SiteSearchPerformance, type SiteSearchPerformanceOptions, type SiteSearchProvider, type SiteSearchQueryKind, type SiteSearchRow, type SiteSearchSource, type SiteSearchTotals, type SiteTLS, type SiteUptime, type SiteUptimeStatus, type SiteWarming, } from "./admin-site-domains.js";
 export { SITE_INSIGHTS_EXPORT_SCHEMA, SITE_INSIGHTS_EXPORT_SEARCH_METRICS_MAX_LIMIT, type SiteInsightsExport, type SiteInsightsMonitoringExport, type SiteInsightsReportsExport, type SiteInsightsSearchExport, type SiteInsightsSiteExport, type SiteSearchMetricDay, SiteSearchMetricDimension, type SiteSearchMetricPage, type SiteSearchMetricsQuery, } from "./admin-site-export.js";
 export { type IndexNowState, type IndexNowSubmission, type IndexNowSubmissionRequest, IndexNowSubmissionStatus, SITE_CHOICE_REQUIRED_CODE, SITE_INDEXNOW_DOMAIN_UNVERIFIED_CODE, SITE_INDEXNOW_KEY_UNVERIFIED_CODE, SITE_INDEXNOW_LIMIT_CODE, SITE_INDEXNOW_NOT_ENABLED_CODE, SITE_INDEXNOW_URLS_INVALID_CODE, SITE_PAGE_NOT_ON_DOMAIN_CODE, SITE_PAGE_NOT_READ_CODE, SITE_PAGE_RECHECK_LIMIT_CODE, SITE_PAGE_RECHECK_READ_LIMIT, SITE_SEARCH_INSPECTION_LIMIT_CODE, SITE_SEARCH_INSPECTION_NOT_CONNECTED_CODE, SITE_SEARCH_INSPECTION_URL_INVALID_CODE, type SiteGeneratedFix, SiteGeneratedFormat, type SiteHreflangLink, type SiteLighthouseDiagnostics, type SiteLighthouseHistory, type SiteLighthouseLCPElement, type SiteLighthouseMetrics, type SiteLighthouseOpportunity, type SiteLighthouseOpportunityItem, type SiteLighthousePageComparison, type SiteLighthouseProfile, type SiteLighthouseRun, type SiteLighthouseScores, type SiteMarket, type SiteObservedWording, type SitePageCheckRequest, type SitePageCheckResponse, SitePageCheckScope, type SitePageFacts, type SitePageFinding, type SitePageHeading, type SitePageOpenGraph, type SitePageReadability, type SitePageRecheck, type SitePageRecheckList, SitePageRecheckState, type SitePageRobots, type SitePageTwitter, type SitePageWordingQuery, type SitePhraseUse, type SiteProjectContext, type SiteProjectContextRequest, type SiteRemedy, SiteRemedyKind, type SiteReport, type SiteReportAudit, type SiteReportCertificate, type SiteReportFinding, type SiteReportSearch, type SiteReportShare, type SiteReportShareCreated, type SiteReportShareList, type SiteReportShareRequest, type SiteReportSpeed, type SiteReportUptime, type SiteResponseHour, type SiteRobotsRule, type SiteRobotsTestRequest, type SiteRobotsTestResponse, type SiteSearchDimension, type SiteSearchInspection, type SiteSearchInspectionList, type SiteSearchInspectionStatus, type SiteSearchInspectionSummary, type SiteSearchRowPage, type SiteSearchRowsQuery, type SiteSearchSitemapInspections, type SiteSearchUnavailable, type SiteUptimeDay, type SiteUptimeHistory, type SiteUptimeWindow, type SiteUptimeWindows, type SiteWordingCompare, type SiteWordingCompareRequest, type SiteWordingObservation, type SiteWordingObservationState, } from "./admin-site-insights.js";
 export { SiteInsightsAdminClient, type SiteInsightsBacklog, type SiteInsightsTaskList, SiteInsightsTaskName, type SiteInsightsTaskStatus, } from "./admin-site-insights-tasks.js";
@@ -314,7 +315,7 @@ export type ProducerProvisionCreate = {
     displayName?: string;
     environment?: string;
     scopes?: string[];
-    scopeTemplate?: "events" | "schemas" | "managed-audit" | "managed-audit-reporting-read" | "managed-audit-reporting-subject-insight" | "managed-audit-event-read" | "site-insights" | "site-insights-read" | "site-ai-read" | "hosting-email-delivery" | "hosting-panel-read" | "hosting-campaign-render";
+    scopeTemplate?: "events" | "schemas" | "managed-audit" | "managed-audit-reporting-read" | "managed-audit-reporting-subject-insight" | "managed-audit-event-read" | "site-insights" | "site-insights-attesting" | "site-insights-read" | "site-ai-read" | "hosting-email-delivery" | "hosting-panel-read" | "hosting-campaign-render";
     /** Restricts the producer to these environments; omitted or empty allows every environment. */
     allowedEnvironments?: string[];
 };
@@ -599,7 +600,8 @@ export type AdminOAuthClientCreate = {
     /**
      * Custd derives the least-privilege scope set from `purposeProfile` and sets
      * the matching client profile, so a caller states its intent rather than the
-     * scope vocabulary. Pass `scopes` explicitly only when no purpose profile fits.
+     * scope vocabulary. A tenant machine credential with no purpose profile sends `roles` instead;
+     * `scopes` remains for platform profiles.
      */
     scopes?: string[];
     environment?: string;
@@ -607,6 +609,14 @@ export type AdminOAuthClientCreate = {
     purposeProfile?: string;
     /** Binds a browser sign-in client to one Site. */
     siteUuid?: string;
+    /**
+     * Role slugs, built-in or company-defined, a tenant machine credential holds. A tenant
+     * credential without a `purposeProfile` sends `roles` instead of `scopes`; `scopes` and
+     * `profile` remain for platform profiles.
+     */
+    roles?: string[];
+    /** Narrows the credential to this subset of its roles' permissions; omitted means the whole roles. */
+    permissions?: string[];
 };
 export type AdminOAuthClient = {
     clientId: string;
@@ -615,6 +625,10 @@ export type AdminOAuthClient = {
     environment?: string;
     profile?: string;
     purposeProfile?: string;
+    /** Role slugs a tenant machine credential holds. */
+    roles?: string[];
+    /** The subset of the roles' permissions the credential may use; absent means the whole roles. */
+    permissions?: string[];
     /** RFC 3339 creation time; tells apart two clients issued the same ID. */
     createdAt?: string;
 };
@@ -636,6 +650,10 @@ export type AdminOAuthClientCreateResponse = {
     scopes: string[];
     profile: string;
     purposeProfile?: string;
+    /** Role slugs a tenant machine credential holds. */
+    roles?: string[];
+    /** The subset of the roles' permissions the credential may use; absent means the whole roles. */
+    permissions?: string[];
     clientSecret?: string;
     loginSetup?: AdminOAuthClientLoginSetup;
 };
@@ -707,6 +725,17 @@ export type AdminOAuthClientUpdateScopesRequest = {
     companySlug?: string;
     profile?: string;
     scopes: string[];
+};
+/** Replaces the roles a tenant machine credential holds. */
+export type AdminOAuthClientRolesRequest = {
+    roles: string[];
+    /** Narrows the credential to this subset of its roles' permissions; omitted means the whole roles. */
+    permissions?: string[];
+    /**
+     * The credential's own capabilities that are not role permissions, today only
+     * `site_domains.attest`. Omitted leaves them unchanged; an array, even empty, replaces them.
+     */
+    capabilities?: string[];
 };
 export type AdminSchemaIssue = {
     code?: string;
@@ -2097,6 +2126,8 @@ declare class AdminNamespace {
     readonly workflowTimings: WorkflowTimingAdminClient;
     readonly users: AdminUserAdminClient;
     readonly uncertaintyModels: UncertaintyModelAdminClient;
+    readonly companyRoles: CompanyRoleAdminClient;
+    readonly superusers: SuperuserAdminClient;
     readonly impersonation: ImpersonationAdminClient;
     readonly system: SystemAdminClient;
     readonly environmentPolicy: EnvironmentPolicyAdminClient;
@@ -2211,6 +2242,13 @@ declare class AdminOAuthClientNamespace {
      */
     replaceUnknownSecret(clientId: string, options?: RequestOptions): Promise<AdminOAuthClientSecretResponse>;
     updateScopes(clientId: string, body: AdminOAuthClientUpdateScopesRequest, options?: RequestOptions): Promise<AdminOAuthClient>;
+    /**
+     * Replaces the roles, and optionally the permission narrowing and capabilities, of a tenant
+     * machine credential. Roles are re-resolved at each token issue, so editing a role changes the
+     * credential within one token lifetime. A caller cannot give a credential a role or permission it
+     * does not hold itself.
+     */
+    setRoles(clientId: string, body: AdminOAuthClientRolesRequest, options?: RequestOptions): Promise<AdminOAuthClient>;
 }
 declare class AdminSiteNamespace {
     private readonly request;
@@ -2322,6 +2360,7 @@ export declare function withRetry<T>(options: Required<RetryOptions>, op: () => 
 export declare function createEventId(): string;
 export * from "./admin-accounting-evidence.js";
 export * from "./admin-campaign-email.js";
+export * from "./admin-company-roles.js";
 export * from "./admin-email-relay.js";
 export * from "./admin-environment-policy.js";
 export * from "./admin-error-issues.js";

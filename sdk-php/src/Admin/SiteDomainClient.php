@@ -31,6 +31,8 @@ use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSHistory;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomain;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainList;
+use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncResponse;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingImpact;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingList;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingState;
@@ -309,6 +311,17 @@ final class SiteDomainClient
 
         return SiteFindingList::fromPayload(
             $this->send('GET', self::item($domainUuid) . '/findings', $query, $companySlug)
+        );
+    }
+
+    /** Replaces the active external findings reported for a domain by one reporter. */
+    public function syncExternalFindings(
+        string $domainUuid,
+        SiteExternalFindingsSyncRequest $request,
+        ?string $companySlug = null,
+    ): SiteExternalFindingsSyncResponse {
+        return SiteExternalFindingsSyncResponse::fromPayload(
+            $this->send('PUT', self::item($domainUuid) . '/external-findings', [], $companySlug, $request->toPayload())
         );
     }
 

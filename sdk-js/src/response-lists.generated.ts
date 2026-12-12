@@ -3,6 +3,7 @@ import type { ResponseListTable } from "./response-lists.js";
 
 /** List fields of the Custd API responses CustdClient decodes. */
 export const API_RESPONSE_LISTS: ResponseListTable = {
+  "DELETE /api/v1/admin/superusers/{userUuid}": ["superusers"],
   "DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}": ["keys"],
   "GET /api/v1/admin/accounting/evidence": ["evidence"],
   "GET /api/v1/admin/apps": ["apps"],
@@ -52,6 +53,8 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   ],
   "GET /api/v1/admin/bootstrap": ["warnings"],
   "GET /api/v1/admin/campaign-email-runs/{runId}": ["deliveries"],
+  "GET /api/v1/admin/company-roles": ["assignablePermissions", "roles", "roles[].permissions"],
+  "GET /api/v1/admin/company-roles/{roleSlug}": ["permissions"],
   "GET /api/v1/admin/data-label-assignments": ["eventTypeDefaults", "schemaFieldAssignments"],
   "GET /api/v1/admin/data-labels": [
     "definitions",
@@ -75,6 +78,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/environment-policy": ["activeValues", "disabledValues", "reasons"],
   "GET /api/v1/admin/event-categories": ["eventCategories"],
   "GET /api/v1/admin/event-types": ["eventTypes"],
+  "GET /api/v1/admin/impersonation-sessions": ["sessions"],
   "GET /api/v1/admin/ingest/claims/{tenantSlug}": ["claims"],
   "GET /api/v1/admin/jobs": ["outboxes", "queueCounts", "recentFailures"],
   "GET /api/v1/admin/machine-access": ["areas"],
@@ -109,8 +113,8 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "admissions[].requestedGrants",
     "admissions[].requestedGrants[].scopes",
   ],
-  "GET /api/v1/admin/oauth-clients": ["clients", "clients[].scopes"],
-  "GET /api/v1/admin/oauth-clients/{clientId}": ["scopes"],
+  "GET /api/v1/admin/oauth-clients": ["clients", "clients[].permissions", "clients[].roles", "clients[].scopes"],
+  "GET /api/v1/admin/oauth-clients/{clientId}": ["permissions", "roles", "scopes"],
   "GET /api/v1/admin/offboarding/requests/{requestUuid}/receipt": ["per_store"],
   "GET /api/v1/admin/offboarding/schedules": ["schedules"],
   "GET /api/v1/admin/privacy/consent": ["records"],
@@ -402,6 +406,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/rls/reconciliation-plans/{planUuid}/proof": ["diff", "diff[].drift"],
   "GET /api/v1/admin/rls/status": ["tables"],
   "GET /api/v1/admin/scheduled-tasks": ["tasks"],
+  "GET /api/v1/admin/scheduled-tasks/{taskName}": ["runs"],
   "GET /api/v1/admin/schema/audit": [
     "schemas",
     "schemas[].exampleValidation.issueCodes",
@@ -418,6 +423,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/storage/alerts/{tenantSlug}": ["rules"],
   "GET /api/v1/admin/storage/alerts/{tenantSlug}/events": ["events"],
   "GET /api/v1/admin/subject-exports": ["requests"],
+  "GET /api/v1/admin/superusers": ["superusers"],
   "GET /api/v1/admin/system/status": ["stages", "topTenants"],
   "GET /api/v1/admin/tenant-manifest/{tenantSlug}/readiness": ["operation.pending.lastFailure.resources", "resources"],
   "GET /api/v1/admin/tenants": ["tenants", "tenants[].owners"],
@@ -801,7 +807,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "choices[].expression.children",
     "variables",
   ],
-  "PATCH /api/v1/admin/oauth-clients/{clientId}/scopes": ["scopes"],
+  "PATCH /api/v1/admin/oauth-clients/{clientId}/scopes": ["permissions", "roles", "scopes"],
   "PATCH /api/v1/admin/sites/{siteUuid}": ["allowedEnvironments", "allowedOrigins"],
   "PATCH /api/v1/admin/time-plans/{planUuid}": [
     "definition.annotationSchema.allowedTypes",
@@ -835,6 +841,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "POST /api/v1/admin/bootstrap": ["warnings"],
   "POST /api/v1/admin/campaign-email-runs": ["deliveries"],
   "POST /api/v1/admin/campaign-email-runs/{runId}/cancel": ["deliveries"],
+  "POST /api/v1/admin/company-roles": ["permissions"],
   "POST /api/v1/admin/data-labels": ["allowedScopes", "synonyms", "values"],
   "POST /api/v1/admin/email-relay/{tenantSlug}/test-send": ["deliveryUuids"],
   "POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/duration-evaluations": [
@@ -871,7 +878,13 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "admission.requestedGrants",
     "admission.requestedGrants[].scopes",
   ],
-  "POST /api/v1/admin/oauth-clients": ["loginSetup.redirectUris", "loginSetup.scopes", "scopes"],
+  "POST /api/v1/admin/oauth-clients": [
+    "loginSetup.redirectUris",
+    "loginSetup.scopes",
+    "permissions",
+    "roles",
+    "scopes",
+  ],
   "POST /api/v1/admin/offboarding/requests/{requestUuid}/execute": ["per_store"],
   "POST /api/v1/admin/offboarding/requests/{requestUuid}/preview": ["exclusions", "stores"],
   "POST /api/v1/admin/offboarding/requests/{requestUuid}/retry": ["per_store"],
@@ -1599,8 +1612,10 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "POST /api/v1/site-domains/{domainUuid}/status-page/updates": ["updates"],
   "POST /api/v1/site-domains/ai-settings/keys": ["keys"],
   "POST /api/v1/site-domains/ai-settings/keys/{keyUuid}/check": ["keys"],
+  "PUT /api/v1/admin/company-roles/{roleSlug}": ["permissions"],
   "PUT /api/v1/admin/machine-access": ["areas"],
   "PUT /api/v1/admin/machine-access/clients/{clientId}": ["areas"],
+  "PUT /api/v1/admin/oauth-clients/{clientId}/roles": ["permissions", "roles", "scopes"],
   "PUT /api/v1/admin/privacy/rules": ["rules"],
   "PUT /api/v1/admin/reporting-packs/drafts/{draftId}": [
     "definition.accounting.allocations",
@@ -1670,6 +1685,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "definition.trust.redactionGuard",
     "definition.trust.safeFields",
   ],
+  "PUT /api/v1/admin/superusers/{userUuid}": ["superusers"],
   "PUT /api/v1/admin/tenant-manifest/{tenantSlug}": ["operation.pending.lastFailure.resources", "resources"],
   "PUT /api/v1/admin/users/{userUuid}": ["roles"],
   "PUT /api/v1/admin/workflow-timings/definitions/{workflowKey}": [

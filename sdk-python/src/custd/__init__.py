@@ -141,6 +141,9 @@ __all__ = [
     "SiteFindingDismissalRequest",
     "SiteFindingDismissal",
     "SiteFindingDismissals",
+    "SiteExternalFindingInput",
+    "SiteExternalFindingsSyncRequest",
+    "SiteExternalFindingsSyncResponse",
     "SiteBrowserCollectorRequest",
     "SiteBrowserCollector",
     "SITE_HEARTBEAT_OUTCOME_SUCCEEDED",
@@ -1081,6 +1084,7 @@ __all__ = [
     "ImpersonationAdminClient",
     "ImpersonationSession",
     "ImpersonationSessionCreateRequest",
+    "ImpersonationSessionEnd",
     "ImpersonationSessionListResponse",
     "OAuthClient",
     "OAuthClientAdmission",
@@ -1115,6 +1119,7 @@ __all__ = [
     "OAuthClientAdmissionReviewRequest",
     "OAuthClientAdmissionReviewResponse",
     "OAuthClientAdmissionRevokeRequest",
+    "OAuthClientRolesRequest",
     "OAuthClientSecretResponse",
     "OAuthClientUpdateScopesRequest",
     "CURRENT_APP_PROFILE_PHOTO_TYPES",
@@ -1860,12 +1865,23 @@ __all__ = [
     "WorkflowTimingExcludedStepOutcome",
     "WorkflowTimingFactKind",
     "WorkflowTimingRunState",
+    "CompanyRole",
+    "CompanyRoleAdminClient",
+    "CompanyRoleCreateRequest",
+    "CompanyRoleDeleteResult",
+    "CompanyRoleList",
+    "CompanyRolePermission",
+    "CompanyRoleUpdateRequest",
+    "Superuser",
+    "SuperuserAdminClient",
+    "SuperuserList",
 ]
 
 from .admin_access import (
     ImpersonationAdminClient,
     ImpersonationSession,
     ImpersonationSessionCreateRequest,
+    ImpersonationSessionEnd,
     ImpersonationSessionListResponse,
 )
 from .admin_audit import (
@@ -2130,6 +2146,18 @@ from .admin_campaign_email import (
     CampaignTrackingSummary,
     PublishCampaignEmailRevisionRequest,
 )
+from .admin_company_roles import (
+    CompanyRole,
+    CompanyRoleAdminClient,
+    CompanyRoleCreateRequest,
+    CompanyRoleDeleteResult,
+    CompanyRoleList,
+    CompanyRolePermission,
+    CompanyRoleUpdateRequest,
+    Superuser,
+    SuperuserAdminClient,
+    SuperuserList,
+)
 from .admin_data_labels import DataLabelAdminClient, DataLabelPropagationPolicy, DataLabelSensitivity
 from .admin_data_scopes import (
     DataScope,
@@ -2213,6 +2241,7 @@ from .admin_oauth_admissions import (
     OAuthClientAdmissionReviewRequest,
     OAuthClientAdmissionReviewResponse,
     OAuthClientAdmissionRevokeRequest,
+    OAuthClientRolesRequest,
     OAuthClientSecretResponse,
     OAuthClientUpdateScopesRequest,
 )
@@ -2917,6 +2946,9 @@ from .admin_site_monitoring import (
     SiteBrowserCollector,
     SiteBrowserCollectorMode,
     SiteBrowserCollectorRequest,
+    SiteExternalFindingInput,
+    SiteExternalFindingsSyncRequest,
+    SiteExternalFindingsSyncResponse,
     SiteFindingDismissal,
     SiteFindingDismissalRequest,
     SiteFindingDismissals,

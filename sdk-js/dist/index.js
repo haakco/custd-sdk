@@ -21,6 +21,7 @@ export { WORKFLOW_TIMING_FACT_KINDS, WORKFLOW_TIMING_STATES, WorkflowTimingAdmin
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import { CampaignEmailAdminClient, } from "./admin-campaign-email.js";
 export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
+import { CompanyRoleAdminClient, SuperuserAdminClient } from "./admin-company-roles.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -1159,6 +1160,8 @@ class AdminNamespace {
         this.workflowTimings = new WorkflowTimingAdminClient(request);
         this.users = new AdminUserAdminClient(request);
         this.uncertaintyModels = new UncertaintyModelAdminClient(request);
+        this.companyRoles = new CompanyRoleAdminClient(request);
+        this.superusers = new SuperuserAdminClient(request);
         this.impersonation = new ImpersonationAdminClient(request);
         this.system = new SystemAdminClient(request);
         this.environmentPolicy = new EnvironmentPolicyAdminClient(request);
@@ -1416,6 +1419,15 @@ class AdminOAuthClientNamespace {
     }
     updateScopes(clientId, body, options = {}) {
         return this.request("PATCH", `/oauth-clients/${encodeURIComponent(clientId)}/scopes`, body, mutationOptions(options));
+    }
+    /**
+     * Replaces the roles, and optionally the permission narrowing and capabilities, of a tenant
+     * machine credential. Roles are re-resolved at each token issue, so editing a role changes the
+     * credential within one token lifetime. A caller cannot give a credential a role or permission it
+     * does not hold itself.
+     */
+    setRoles(clientId, body, options = {}) {
+        return this.request("PUT", `/oauth-clients/${encodeURIComponent(clientId)}/roles`, body, options);
     }
 }
 function mutationOptions(options) {
@@ -2232,6 +2244,7 @@ function randomUUID() {
 }
 export * from "./admin-accounting-evidence.js";
 export * from "./admin-campaign-email.js";
+export * from "./admin-company-roles.js";
 export * from "./admin-email-relay.js";
 export * from "./admin-environment-policy.js";
 export * from "./admin-error-issues.js";

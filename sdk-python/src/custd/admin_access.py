@@ -39,6 +39,13 @@ class ImpersonationSessionListResponse(TypedDict):
     sessions: list[ImpersonationSession]
 
 
+class ImpersonationSessionEnd(TypedDict):
+    """The state a stop or terminate left the session in: ``stopped`` or ``terminated``."""
+
+    sessionUuid: str
+    state: str
+
+
 class ImpersonationAdminClient:
     def __init__(self, admin: AdminClient) -> None:
         self._admin = admin
@@ -55,14 +62,14 @@ class ImpersonationAdminClient:
             sessions=cast(list[ImpersonationSession], response.get("sessions") or [])
         )
 
-    def stop(self, session_uuid: str, options: AdminRequestOptions | None = None) -> ImpersonationSession:
+    def stop(self, session_uuid: str, options: AdminRequestOptions | None = None) -> ImpersonationSessionEnd:
         """End the operator's own session."""
         return self._action(session_uuid, "/stop", options)
 
-    def terminate(self, session_uuid: str, options: AdminRequestOptions | None = None) -> ImpersonationSession:
+    def terminate(self, session_uuid: str, options: AdminRequestOptions | None = None) -> ImpersonationSessionEnd:
         """End another operator's session."""
         return self._action(session_uuid, "/terminate", options)
 
-    def _action(self, session_uuid: str, action: str, options: AdminRequestOptions | None) -> ImpersonationSession:
+    def _action(self, session_uuid: str, action: str, options: AdminRequestOptions | None) -> ImpersonationSessionEnd:
         path = f"{IMPERSONATION_SESSIONS_PATH}/{urllib.parse.quote(session_uuid, safe='')}{action}"
-        return cast(ImpersonationSession, self._admin.request("POST", path, None, options))
+        return cast(ImpersonationSessionEnd, self._admin.request("POST", path, None, options))

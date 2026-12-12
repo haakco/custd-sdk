@@ -574,6 +574,32 @@ export type SiteFindingList = {
   findings: SiteFinding[];
 };
 
+/** One external finding reported for a domain. */
+export type SiteExternalFindingInput = {
+  rule: string;
+  url: string;
+  severity: SiteFindingSeverity;
+  title: string;
+  evidence: string;
+  fix: string;
+  source: string;
+};
+
+/** Replaces the active external findings reported for a domain by one reporter. */
+export type SiteExternalFindingsSyncRequest = {
+  reporter: string;
+  findings: SiteExternalFindingInput[];
+};
+
+/** Summary of external findings synced for a domain by one reporter. */
+export type SiteExternalFindingsSyncResponse = {
+  reporter: string;
+  activeCount: number;
+  openedCount: number;
+  fixedCount: number;
+  syncedAt: string;
+};
+
 export const SITE_FINDING_DISMISSAL_SCOPES = {
   rule: "rule",
   url: "url",
@@ -909,6 +935,15 @@ export class SiteDomainAdminClient {
     options?: SiteDomainRequestOptions,
   ): Promise<SiteFindingList> {
     return this.send("GET", `${domainPath(domainUuid)}/findings`, { state }, undefined, options);
+  }
+
+  /** Replaces the active external findings reported for a domain by one reporter. */
+  syncExternalFindings(
+    domainUuid: string,
+    body: SiteExternalFindingsSyncRequest,
+    options?: SiteDomainRequestOptions,
+  ): Promise<SiteExternalFindingsSyncResponse> {
+    return this.send("PUT", `${domainPath(domainUuid)}/external-findings`, {}, body, options);
   }
 
   /** Removes a domain and its findings. */

@@ -1977,6 +1977,10 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/site-domains/{U}/finding-dismissals",
         lambda c: c.admin.site_domains.dismiss_finding(U, {"findingUuid": U, "reason": "known", "scope": "rule"}),
     ),
+    "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings": RouteCase(
+        f"/api/v1/site-domains/{U}/external-findings",
+        lambda c: c.admin.site_domains.sync_external_findings(U, {"reporter": "awthy", "findings": []}),
+    ),
     "admin-api DELETE /api/v1/site-domains/{domainUuid}/finding-dismissals/{dismissalUuid}": RouteCase(
         f"/api/v1/site-domains/{U}/finding-dismissals/{U}", lambda c: c.admin.site_domains.restore_finding(U, U)
     ),
@@ -2480,6 +2484,10 @@ ROUTES: dict[str, RouteCase] = {
         lambda c: c.admin.oauth_clients.update_scopes(
             "client-1", {"companySlug": "acme", "profile": "producer", "scopes": ["events.write"]}
         ),
+    ),
+    "admin-api PUT /api/v1/admin/oauth-clients/{clientId}/roles": RouteCase(
+        "/api/v1/admin/oauth-clients/client-1/roles",
+        lambda c: c.admin.oauth_clients.set_roles("client-1", {"roles": ["tenant_analyst"]}),
     ),
     "admin-api POST /api/v1/admin/oauth-clients/{clientId}/replace-unknown-secret": RouteCase(
         "/api/v1/admin/oauth-clients/client-1/replace-unknown-secret",
@@ -3248,10 +3256,39 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api PUT /api/v1/notification-destinations/{eventSlug}": RouteCase(
         "/api/v1/notification-destinations/a1", lambda c: c.admin.notification_destinations.put("a1", {})
     ),
+    "admin-api GET /api/v1/admin/company-roles": RouteCase(
+        "/api/v1/admin/company-roles", lambda c: c.admin.company_roles.list()
+    ),
+    "admin-api POST /api/v1/admin/company-roles": RouteCase(
+        "/api/v1/admin/company-roles",
+        lambda c: c.admin.company_roles.create({"slug": "support", "name": "Support"}),
+    ),
+    "admin-api GET /api/v1/admin/company-roles/{roleSlug}": RouteCase(
+        "/api/v1/admin/company-roles/support", lambda c: c.admin.company_roles.get("support")
+    ),
+    "admin-api PUT /api/v1/admin/company-roles/{roleSlug}": RouteCase(
+        "/api/v1/admin/company-roles/support", lambda c: c.admin.company_roles.update("support", {"name": "Support"})
+    ),
+    "admin-api DELETE /api/v1/admin/company-roles/{roleSlug}": RouteCase(
+        "/api/v1/admin/company-roles/support", lambda c: c.admin.company_roles.delete("support")
+    ),
+    "admin-api GET /api/v1/admin/superusers": RouteCase(
+        "/api/v1/admin/superusers", lambda c: c.admin.superusers.list()
+    ),
+    "admin-api PUT /api/v1/admin/superusers/{userUuid}": RouteCase(
+        "/api/v1/admin/superusers/a1", lambda c: c.admin.superusers.grant("a1")
+    ),
+    "admin-api DELETE /api/v1/admin/superusers/{userUuid}": RouteCase(
+        "/api/v1/admin/superusers/a1", lambda c: c.admin.superusers.remove("a1")
+    ),
 }
 
 # A JSON null list in the minimal example must come back as []. Operation ID -> path to the list.
 NULL_LISTS: dict[str, tuple[str, ...]] = {
+    "admin-api GET /api/v1/admin/company-roles": ("roles",),
+    "admin-api GET /api/v1/admin/impersonation-sessions": ("sessions",),
+    "admin-api GET /api/v1/admin/scheduled-tasks/{taskName}": ("runs",),
+    "admin-api GET /api/v1/admin/superusers": ("superusers",),
     "admin-api GET /api/v1/app/messages/coverage": ("chats",),
     "admin-api GET /api/v1/app/messages/people": ("people",),
     "admin-api GET /api/v1/app/messages/chats": ("chats",),
@@ -3432,6 +3469,7 @@ AUDIT_FILTERS: Any = {
     "resourceId": "r",
     "outcome": "success",
     "correlationId": "c",
+    "environmentId": "e",
 }
 USAGE_WINDOW: Any = {"meterSlug": "events", "start": "2026-11-01T00:00:00Z", "end": "2026-11-02T00:00:00Z", "limit": 1}
 _RESERVATIONS = "/api/v1/data-spaces/{slug}/producer-reservations"

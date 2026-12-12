@@ -143,9 +143,9 @@ impl SiteIdentityMode {
 }
 
 impl CustdClient {
-    /// List sites.
-    pub fn list_sites(&self) -> Result<SiteListResponse> {
-        let path = api_path("/api/v1/admin/sites".to_owned(), &[], None);
+    /// List sites; a system administrator names the tenant with `company_slug`.
+    pub fn list_sites(&self, company_slug: Option<&str>) -> Result<SiteListResponse> {
+        let path = api_path("/api/v1/admin/sites".to_owned(), &[], company_slug);
         self.call(Method::Get, &path, NO_BODY)
     }
 

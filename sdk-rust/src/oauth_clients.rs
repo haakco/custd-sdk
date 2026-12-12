@@ -29,13 +29,29 @@ pub struct OAuthClient {
     pub created_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub environment: Option<String>,
+    /// The subset of the roles' permissions the credential may use; empty means the whole roles.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub permissions: Vec<String>,
     pub profile: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purpose_profile: Option<String>,
+    /// Role slugs, built-in or company-defined, a tenant machine credential holds.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub roles: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub scopes: Vec<String>,
 }
 
+/// A tenant machine credential without a `purpose_profile` sends `roles` instead of `scopes`;
+/// `scopes` and `profile` remain for platform profiles.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OAuthClientCreateRequest {
@@ -43,9 +59,24 @@ pub struct OAuthClientCreateRequest {
     pub company_slug: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub environment: Option<String>,
+    /// Narrows the credential to this subset of its roles' permissions; empty means the whole
+    /// roles.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub permissions: Vec<String>,
     pub profile: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purpose_profile: Option<String>,
+    /// Role slugs, built-in or company-defined, a tenant machine credential holds.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub roles: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub scopes: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -61,9 +92,23 @@ pub struct OAuthClientCreateResponse {
     pub company_slug: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_setup: Option<OAuthClientLoginSetup>,
+    /// The subset of the roles' permissions the credential may use; empty means the whole roles.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub permissions: Vec<String>,
     pub profile: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub purpose_profile: Option<String>,
+    /// Role slugs, built-in or company-defined, a tenant machine credential holds.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub roles: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub scopes: Vec<String>,
 }
@@ -96,6 +141,26 @@ pub struct OAuthClientUpdateScopesRequest {
     pub profile: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub scopes: Vec<String>,
+}
+
+/// The roles a tenant machine credential holds.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OAuthClientRolesRequest {
+    /// The credential's own capabilities that are not role permissions, today only
+    /// `site_domains.attest`. `None` leaves them unchanged; `Some`, even empty, replaces them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub capabilities: Option<Vec<String>>,
+    /// Narrows the credential to this subset of its roles' permissions; empty means the whole
+    /// roles.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub permissions: Vec<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub roles: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -281,6 +346,26 @@ impl CustdClient {
             None,
         );
         self.call(Method::Patch, &path, Some(request))
+    }
+
+    /// Replace the roles, and optionally the permission narrowing and capabilities, of a tenant
+    /// machine credential. Roles are re-resolved at each token issue, so editing a role changes
+    /// the credential within one token lifetime. A caller cannot give a credential a role or
+    /// permission it does not hold itself.
+    pub fn set_oauth_client_roles(
+        &self,
+        client_id: &str,
+        request: &OAuthClientRolesRequest,
+    ) -> Result<OAuthClient> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/oauth-clients/{}/roles",
+                percent_encode(client_id)
+            ),
+            &[],
+            None,
+        );
+        self.call(Method::Put, &path, Some(request))
     }
 
     /// List external application admissions.
