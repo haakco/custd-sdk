@@ -11,7 +11,7 @@ use crate::error::Error;
 use crate::transport::{HttpResponse, HttpStream, Method, percent_encode};
 use crate::{
     AuditEventQuery, AuditEventsFormat, AuthProjectAppUploadedFile, AuthProjectBrandLogo,
-    CurrentApplicationProfile, Result, SubjectExportScope,
+    AuthProjectClientReleaseUploadedFile, CurrentApplicationProfile, Result, SubjectExportScope,
 };
 
 const PROFILE_PHOTO_PATH: &str = "/api/v1/app/profile/photo";
@@ -97,6 +97,31 @@ impl CustdClient {
             percent_encode(environment_id),
             percent_encode(release_id),
             percent_encode(file_path)
+        );
+        let content = Some(("application/octet-stream", bytes.to_vec()));
+        decode(&self.send_bytes(Method::Post, &path, content)?.body)
+    }
+
+    /// Upload one file of a client release; bytes whose size or sha256 differ from the
+    /// manifest are refused. Addressed by operating system, architecture and file name.
+    pub fn upload_auth_project_client_release_file(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        release_id: &str,
+        os: &str,
+        arch: &str,
+        name: &str,
+        bytes: &[u8],
+    ) -> Result<AuthProjectClientReleaseUploadedFile> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/client-releases/{}/files/{}/{}/{}",
+            percent_encode(project_id),
+            percent_encode(environment_id),
+            percent_encode(release_id),
+            percent_encode(os),
+            percent_encode(arch),
+            percent_encode(name)
         );
         let content = Some(("application/octet-stream", bytes.to_vec()));
         decode(&self.send_bytes(Method::Post, &path, content)?.body)

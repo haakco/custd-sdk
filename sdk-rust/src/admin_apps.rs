@@ -104,6 +104,17 @@ pub struct AppSignInRequest {
     pub mode: AppSignInRequestMode,
 }
 
+/// Declare or remove an app's native sign-in client: its second public client for desktop
+/// and CLI clients. Enabled needs hosted web sign-in on.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppNativeSignInRequest {
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_scheme: Option<String>,
+    pub expected_revision: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppDeployCredentialList {
@@ -380,6 +391,26 @@ impl CustdClient {
     ) -> Result<AppSummary> {
         let path = api_path(
             format!("/api/v1/admin/apps/{}/sign-in", percent_encode(slug)),
+            &[],
+            None,
+        );
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            Some(request),
+        )
+    }
+
+    /// Declare or remove an app's native sign-in client.
+    pub fn set_app_native_sign_in(
+        &self,
+        slug: &str,
+        request: &AppNativeSignInRequest,
+        idempotency_key: &str,
+    ) -> Result<AppSummary> {
+        let path = api_path(
+            format!("/api/v1/admin/apps/{}/native-sign-in", percent_encode(slug)),
             &[],
             None,
         );

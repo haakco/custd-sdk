@@ -58,6 +58,7 @@ mod app_models;
 mod app_profile;
 mod app_story;
 mod audit_accounting;
+mod auth_project_client_releases;
 mod auth_project_directories;
 mod auth_project_domains;
 mod auth_project_releases;
@@ -378,7 +379,8 @@ pub use admin_apps::{
     AppDeployCredential, AppDeployCredentialList, AppDeployCredentialSummary, AppListResponse,
     AppOverview, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppReason,
     AppReleaseSummary, AppReleaseSummaryState, AppServerCredential, AppServerCredentialList,
-    AppSignInRequest, AppSignInRequestMode, AppSummary, AppSummaryStatus, AppUsageBatch,
+    AppNativeSignInRequest, AppSignInRequest, AppSignInRequestMode, AppSummary,
+    AppSummaryStatus, AppUsageBatch,
     AppUsageFact, AppWriteResult, PurchaseHandoffCredential, PurchaseHandoffCredentialList,
 };
 pub use admin_sites::{
@@ -452,6 +454,12 @@ pub use auth_project_domains::{
     AuthDomainDNSProof, AuthDomainImageOverrideSetRequest, AuthDomainImageOverrideStatus,
     AuthDomainImageSet, AuthDomainImages, AuthDomainImagesConvergence, AuthDomainImagesSource,
     AuthDomainMintRequest, AuthProjectBrandLogo,
+};
+pub use auth_project_client_releases::{
+    AuthProjectClientRelease, AuthProjectClientReleaseFile, AuthProjectClientReleaseList,
+    AuthProjectClientReleaseManifest, AuthProjectClientReleaseState,
+    AuthProjectClientReleaseSummary, AuthProjectClientReleaseUploadedFile,
+    AuthProjectCreateClientReleaseRequest,
 };
 pub use auth_project_releases::{
     AuthProjectAppCacheRule, AuthProjectAppCacheRuleMode, AuthProjectAppCreateReleaseRequest,
