@@ -21,11 +21,15 @@ use HaakCo\Custd\Admin\SiteDomain\SiteChromeUx;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingState;
 use HaakCo\Custd\Admin\SiteDomain\DMARCDisposition;
 use HaakCo\Custd\Admin\SiteDomain\DMARCSource;
+use HaakCo\Custd\Admin\SiteDomain\MailComplaintProvider;
 use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReportRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailCheckKind;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailCheckResult;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailComplaintRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailSender;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailSendersRequest;
+use HaakCo\Custd\Admin\SiteDomain\SitePostmasterReadingRequest;
+use HaakCo\Custd\Admin\SiteDomain\SitePostmasterStatus;
 use HaakCo\Custd\Admin\SiteDomain\SiteProbeSpec;
 use HaakCo\Custd\Admin\SiteDomain\SiteRule;
 use HaakCo\Custd\Admin\SiteDomain\SiteSearchConnectionStatus;
@@ -154,6 +158,107 @@ final class SiteDomainClientTest extends TestCase
                     'dkimAligned' => false,
                     'spfAligned' => true,
                 ]],
+            ]],
+            ['GET', $url, null],
+        ], $calls);
+    }
+
+    public function testMailComplaintsAddAndRead(): void
+    {
+        $calls = [];
+        $transport = static function (string $method, string $url, ?array $request) use (&$calls): array {
+            $calls[] = [$method, $url, $request];
+
+            return ['status' => 200, 'body' => json_encode([
+                'domainUuid' => 'd-1',
+                'lastReceivedAt' => '2026-12-12T10:00:00Z',
+                'totalIncidents' => 3,
+                'days' => [['date' => '2026-12-12', 'reports' => 1, 'incidents' => 3]],
+                'recent' => [[
+                    'reportKey' => 'yahoo-1',
+                    'provider' => 'yahoo',
+                    'incidents' => 3,
+                    'reportedDomains' => ['mail.example.com'],
+                    'reportedAt' => '2026-12-12T09:30:00Z',
+                    'receivedAt' => '2026-12-12T10:00:00Z',
+                ]],
+            ], JSON_THROW_ON_ERROR)];
+        };
+        $domains = (new CustdClient('http://localhost:8080', 'token', ['admin_http_client' => $transport]))
+            ->adminSiteDomains();
+
+        $report = new SiteMailComplaintRequest(
+            'yahoo-1',
+            MailComplaintProvider::YAHOO,
+            3,
+            ['mail.example.com'],
+            '2026-12-12T09:30:00Z',
+        );
+        $domains->addMailComplaint('d-1', $report, 'acme');
+        $read = $domains->getMailComplaints('d-1', 'acme');
+        self::assertSame('2026-12-12T10:00:00Z', $read->lastReceivedAt);
+        self::assertSame(3, $read->totalIncidents);
+        self::assertSame([3, 'yahoo', ['mail.example.com']], [
+            $read->days[0]->incidents,
+            $read->recent[0]->provider,
+            $read->recent[0]->reportedDomains,
+        ]);
+        $url = self::BASE . '/d-1/mail-complaints?companySlug=acme';
+        self::assertSame([
+            ['POST', $url, [
+                'reportKey' => 'yahoo-1',
+                'provider' => 'yahoo',
+                'incidents' => 3,
+                'reportedDomains' => ['mail.example.com'],
+                'reportedAt' => '2026-12-12T09:30:00Z',
+            ]],
+            ['GET', $url, null],
+        ], $calls);
+    }
+
+    public function testMailPostmasterAddAndRead(): void
+    {
+        $calls = [];
+        $transport = static function (string $method, string $url, ?array $request) use (&$calls): array {
+            $calls[] = [$method, $url, $request];
+
+            return ['status' => 200, 'body' => json_encode([
+                'domainUuid' => 'd-1',
+                'status' => 'ok',
+                'stale' => false,
+                'lastPolledAt' => '2026-12-12T10:00:00Z',
+                'latestMetricDate' => '2026-12-11',
+                'latestSpamRate' => 0.002,
+                'days' => [[
+                    'date' => '2026-12-11',
+                    'status' => 'ok',
+                    'spamRate' => 0.002,
+                    'polledAt' => '2026-12-12T10:00:00Z',
+                ]],
+            ], JSON_THROW_ON_ERROR)];
+        };
+        $domains = (new CustdClient('http://localhost:8080', 'token', ['admin_http_client' => $transport]))
+            ->adminSiteDomains();
+
+        $reading = new SitePostmasterReadingRequest(
+            '2026-12-11',
+            SitePostmasterStatus::OK,
+            '2026-12-12T10:00:00Z',
+            0.002,
+        );
+        $domains->addMailPostmasterReading('d-1', $reading, 'acme');
+        $read = $domains->getMailPostmaster('d-1', 'acme');
+        self::assertSame('ok', $read->status);
+        self::assertFalse($read->stale);
+        self::assertSame(0.002, $read->latestSpamRate);
+        self::assertSame('2026-12-11', $read->days[0]->date);
+        $url = self::BASE . '/d-1/mail-postmaster?companySlug=acme';
+        self::assertSame([
+            ['POST', $url, [
+                'metricDate' => '2026-12-11',
+                'status' => 'ok',
+                'polledAt' => '2026-12-12T10:00:00Z',
+                'spamRate' => 0.002,
             ]],
             ['GET', $url, null],
         ], $calls);

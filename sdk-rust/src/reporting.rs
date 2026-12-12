@@ -1681,6 +1681,8 @@ pub enum ReportingEmailDeliveryRecipientOutcome {
     RemoteAccepted,
     #[serde(rename = "terminal_failure")]
     TerminalFailure,
+    #[serde(rename = "spam_complaint")]
+    SpamComplaint,
 }
 
 impl ReportingEmailDeliveryRecipientOutcome {
@@ -1690,6 +1692,7 @@ impl ReportingEmailDeliveryRecipientOutcome {
             Self::Deferred => "deferred",
             Self::RemoteAccepted => "remote_accepted",
             Self::TerminalFailure => "terminal_failure",
+            Self::SpamComplaint => "spam_complaint",
         }
     }
 }

@@ -128,6 +128,71 @@ describe("site domain admin client", () => {
     expect(sent(fetchImpl, 1)).toEqual({ url, method: "GET", body: undefined });
   });
 
+  it("adds and reads mail complaint reports", async () => {
+    const result = {
+      domainUuid,
+      lastReceivedAt: "2026-12-12T10:00:00Z",
+      totalIncidents: 3,
+      days: [{ date: "2026-12-12", reports: 1, incidents: 3 }],
+      recent: [
+        {
+          reportKey: "yahoo-1",
+          provider: "yahoo" as const,
+          incidents: 3,
+          reportedDomains: ["mail.example.com"],
+          reportedAt: "2026-12-12T09:30:00Z",
+          receivedAt: "2026-12-12T10:00:00Z",
+        },
+      ],
+    };
+    const { client, fetchImpl } = newClient(respond(200, result), respond(200, result));
+    const report = {
+      reportKey: "yahoo-1",
+      provider: "yahoo" as const,
+      incidents: 3,
+      reportedDomains: ["mail.example.com"],
+      reportedAt: "2026-12-12T09:30:00Z",
+    };
+    const url = `${base}/site-domains/${domainUuid}/mail-complaints?companySlug=acme`;
+
+    await client.admin.siteDomains.addMailComplaint(domainUuid, report, { companySlug: "acme" });
+    expect(await client.admin.siteDomains.getMailComplaints(domainUuid, { companySlug: "acme" })).toEqual(result);
+    expect(sent(fetchImpl, 0)).toEqual({ url, method: "POST", body: report });
+    expect(sent(fetchImpl, 1)).toEqual({ url, method: "GET", body: undefined });
+  });
+
+  it("adds and reads Google Postmaster readings", async () => {
+    const result = {
+      domainUuid,
+      status: "ok" as const,
+      stale: false,
+      lastPolledAt: "2026-12-12T10:00:00Z",
+      latestMetricDate: "2026-12-11",
+      latestSpamRate: 0.002,
+      days: [
+        {
+          date: "2026-12-11",
+          status: "ok" as const,
+          spamRate: 0.002,
+          polledAt: "2026-12-12T10:00:00Z",
+        },
+      ],
+    };
+    const { client, fetchImpl } = newClient(respond(200, result), respond(200, result));
+    const reading = {
+      metricDate: "2026-12-11",
+      status: "ok" as const,
+      spamRate: 0.002,
+      polledAt: "2026-12-12T10:00:00Z",
+    };
+    const url = `${base}/site-domains/${domainUuid}/mail-postmaster?companySlug=acme`;
+
+    await client.admin.siteDomains.addMailPostmasterReading(domainUuid, reading, { companySlug: "acme" });
+    expect(await client.admin.siteDomains.getMailPostmaster(domainUuid, { companySlug: "acme" })).toEqual(result);
+    expect(sent(fetchImpl, 0)).toEqual({ url, method: "POST", body: reading });
+    expect(sent(fetchImpl, 1)).toEqual({ url, method: "GET", body: undefined });
+  });
+
   it("sends and returns what a domain is watched for", async () => {
     const { client, fetchImpl } = newClient(respond(201, { ...recorded.domain, watch: "records" }));
     const domain = await client.admin.siteDomains.create({ host: "mail.example.com", watch: "records" });

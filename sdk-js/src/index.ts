@@ -765,6 +765,20 @@ export type {
   SiteMailSnapshot,
   SiteMailSubject,
 } from "./admin-site-mail.js";
+export type {
+  MailComplaintProvider,
+  SiteMailComplaintDay,
+  SiteMailComplaintRecord,
+  SiteMailComplaintRequest,
+  SiteMailComplaints,
+} from "./admin-site-mail-complaints.js";
+export type {
+  SitePostmasterDay,
+  SitePostmasterReadingRequest,
+  SitePostmasterReadingStatus,
+  SitePostmasterStatus,
+  SitePostmasterSummary,
+} from "./admin-site-mail-postmaster.js";
 export {
   PRIVATE_UPTIME_FAILURES,
   PRIVATE_UPTIME_STATUSES,
@@ -3123,7 +3137,7 @@ export type ReportingEmailDeliveryRoute = "shared_pool" | "dedicated" | "mailbox
 /** The delivery outcome of one email recipient, by opaque recipient id. */
 export type ReportingEmailDeliveryRecipient = {
   recipientId: string;
-  outcome: "deferred" | "remote_accepted" | "terminal_failure";
+  outcome: "deferred" | "remote_accepted" | "terminal_failure" | "spam_complaint";
   occurredAt: string;
   deliveryRoute?: ReportingEmailDeliveryRoute;
 };

@@ -8,6 +8,8 @@ import type { SiteInsightsExport, SiteSearchMetricPage, SiteSearchMetricsQuery }
 import type { IndexNowState, IndexNowSubmission, IndexNowSubmissionRequest, SiteLighthouseHistory, SiteObservedWording, SitePageCheckRequest, SitePageCheckResponse, SitePageFacts, SitePageRecheck, SitePageRecheckList, SitePageWordingQuery, SiteProjectContext, SiteProjectContextRequest, SiteRemedy, SiteReport, SiteReportShareCreated, SiteReportShareList, SiteReportShareRequest, SiteRobotsTestRequest, SiteRobotsTestResponse, SiteSearchInspection, SiteSearchInspectionList, SiteSearchRowPage, SiteSearchRowsQuery, SiteSearchSitemapInspections, SiteUptimeHistory, SiteWordingCompare, SiteWordingCompareRequest } from "./admin-site-insights.js";
 import type { SiteReferringDomains } from "./admin-site-links.js";
 import type { SiteMailCheck, SiteMailSendersRequest } from "./admin-site-mail.js";
+import type { SiteMailComplaintRequest, SiteMailComplaints } from "./admin-site-mail-complaints.js";
+import type { SitePostmasterReadingRequest, SitePostmasterSummary } from "./admin-site-mail-postmaster.js";
 import type { PrivateUptimeCredential, PrivateUptimeMonitor, PrivateUptimeWork, SiteHeartbeatCreateRequest, SiteHeartbeatCredential, SiteHeartbeatList, SiteMaintenanceWindow, SiteMaintenanceWindowRequest, SiteMaintenanceWindows } from "./admin-site-monitors.js";
 import type { SiteNextActions, SitePortfolioSummary } from "./admin-site-next-actions.js";
 import type { SitePageSearchQueries } from "./admin-site-page-queries.js";
@@ -612,6 +614,14 @@ export declare class SiteDomainAdminClient {
     getDMARCReports(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDMARCReports>;
     /** Keeps one report. The same one again changes nothing; a different one under its key is refused (409). */
     addDMARCReport(domainUuid: string, body: SiteDMARCReportRequest, options?: SiteDomainRequestOptions): Promise<SiteDMARCReports>;
+    /** Reads mail complaint summaries kept for a domain over the last 90 days. */
+    getMailComplaints(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteMailComplaints>;
+    /** Keeps one mail complaint summary report; sending it again changes nothing. A conflict under the same key is refused (409). */
+    addMailComplaint(domainUuid: string, body: SiteMailComplaintRequest, options?: SiteDomainRequestOptions): Promise<SiteMailComplaints>;
+    /** Reads Google Postmaster Tools spam-rate summary and freshness for a domain. */
+    getMailPostmaster(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SitePostmasterSummary>;
+    /** Records one daily Google Postmaster Tools spam-rate reading for a domain. */
+    addMailPostmasterReading(domainUuid: string, body: SitePostmasterReadingRequest, options?: SiteDomainRequestOptions): Promise<SitePostmasterSummary>;
     /** Reads the domain's sending addresses and the latest check of them and its mail servers. */
     getMailCheck(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteMailCheck>;
     /** Queues a mail check (202); read the result with getMailCheck. No mail is sent. */

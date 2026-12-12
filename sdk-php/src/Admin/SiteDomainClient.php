@@ -14,7 +14,11 @@ use HaakCo\Custd\Admin\SiteDomain\SiteLighthousePages;
 use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReportRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReports;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailCheck;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailComplaintRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailComplaints;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailSendersRequest;
+use HaakCo\Custd\Admin\SiteDomain\SitePostmasterReadingRequest;
+use HaakCo\Custd\Admin\SiteDomain\SitePostmasterSummary;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestination;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestinationList;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestinationRequest;
@@ -441,6 +445,44 @@ final class SiteDomainClient
     ): SiteDMARCReports {
         return SiteDMARCReports::fromPayload(
             $this->send('POST', self::item($domainUuid) . '/dmarc-reports', [], $companySlug, $request->toPayload())
+        );
+    }
+
+    /** Read mail complaint summaries kept for a domain over the last 90 days. */
+    public function getMailComplaints(string $domainUuid, ?string $companySlug = null): SiteMailComplaints
+    {
+        return SiteMailComplaints::fromPayload(
+            $this->send('GET', self::item($domainUuid) . '/mail-complaints', [], $companySlug)
+        );
+    }
+
+    /** Keep one mail complaint summary report; sending it again changes nothing. A conflict under the same key is refused (409). */
+    public function addMailComplaint(
+        string $domainUuid,
+        SiteMailComplaintRequest $request,
+        ?string $companySlug = null,
+    ): SiteMailComplaints {
+        return SiteMailComplaints::fromPayload(
+            $this->send('POST', self::item($domainUuid) . '/mail-complaints', [], $companySlug, $request->toPayload())
+        );
+    }
+
+    /** Read Google Postmaster Tools spam-rate summary and freshness for a domain. */
+    public function getMailPostmaster(string $domainUuid, ?string $companySlug = null): SitePostmasterSummary
+    {
+        return SitePostmasterSummary::fromPayload(
+            $this->send('GET', self::item($domainUuid) . '/mail-postmaster', [], $companySlug)
+        );
+    }
+
+    /** Record one daily Google Postmaster Tools spam-rate reading for a domain. */
+    public function addMailPostmasterReading(
+        string $domainUuid,
+        SitePostmasterReadingRequest $request,
+        ?string $companySlug = null,
+    ): SitePostmasterSummary {
+        return SitePostmasterSummary::fromPayload(
+            $this->send('POST', self::item($domainUuid) . '/mail-postmaster', [], $companySlug, $request->toPayload())
         );
     }
 

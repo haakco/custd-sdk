@@ -67,6 +67,8 @@ from .admin_site_insights import (
 )
 from .admin_site_links import SiteReferringDomains
 from .admin_site_mail import SiteMailCheck, SiteMailSendersRequest
+from .admin_site_mail_complaints import SiteMailComplaintRequest, SiteMailComplaints
+from .admin_site_mail_postmaster import SitePostmasterReadingRequest, SitePostmasterSummary
 from .admin_site_monitoring import (
     PrivateUptimeCreateRequest,
     PrivateUptimeCredential,
@@ -1438,6 +1440,30 @@ class SiteDomainAdminClient:
         """Keep one report. The same one again changes nothing; a different one under its key is refused (409)."""
         path = _domain_path(domain_uuid) + "/dmarc-reports"
         return cast(SiteDMARCReports, self._request("POST", path, {}, company_slug, dict(request)))
+
+    def get_mail_complaints(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteMailComplaints:
+        """Return mail complaint summaries kept for a domain over the last 90 days."""
+        path = _domain_path(domain_uuid) + "/mail-complaints"
+        return cast(SiteMailComplaints, self._request("GET", path, {}, company_slug))
+
+    def add_mail_complaint(
+        self, domain_uuid: str, request: SiteMailComplaintRequest, *, company_slug: str | None = None
+    ) -> SiteMailComplaints:
+        """Keep one mail complaint summary report; sending it again changes nothing. A conflict is refused (409)."""
+        path = _domain_path(domain_uuid) + "/mail-complaints"
+        return cast(SiteMailComplaints, self._request("POST", path, {}, company_slug, dict(request)))
+
+    def get_mail_postmaster(self, domain_uuid: str, *, company_slug: str | None = None) -> SitePostmasterSummary:
+        """Return Google Postmaster Tools spam-rate summary and freshness for a domain."""
+        path = _domain_path(domain_uuid) + "/mail-postmaster"
+        return cast(SitePostmasterSummary, self._request("GET", path, {}, company_slug))
+
+    def add_mail_postmaster_reading(
+        self, domain_uuid: str, request: SitePostmasterReadingRequest, *, company_slug: str | None = None
+    ) -> SitePostmasterSummary:
+        """Record one daily Google Postmaster Tools spam-rate reading for a domain."""
+        path = _domain_path(domain_uuid) + "/mail-postmaster"
+        return cast(SitePostmasterSummary, self._request("POST", path, {}, company_slug, dict(request)))
 
     def get_mail_check(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteMailCheck:
         """Return the domain's sending addresses and the latest check of them and its mail servers."""

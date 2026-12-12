@@ -777,6 +777,26 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.siteDomains.requestMailCheck("domainUuid-1", { companySlug: "acme" }),
   },
   {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/mail-complaints",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getMailComplaints("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/mail-complaints",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.addMailComplaint("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/mail-postmaster",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getMailPostmaster("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/mail-postmaster",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.addMailPostmasterReading("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.setMailSenders("domainUuid-1", dto(), { companySlug: "acme" }),

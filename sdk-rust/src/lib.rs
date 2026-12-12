@@ -101,6 +101,8 @@ mod site_findings;
 mod site_insights_admin;
 mod site_keywords;
 mod site_mail;
+mod site_mail_complaints;
+mod site_mail_postmaster;
 mod site_monitor_reports;
 mod site_monitors;
 mod site_pages;
@@ -275,6 +277,13 @@ pub use site_keywords::{
 pub use site_mail::{
     MailCheck, SiteMailCheck, SiteMailCheckKind, SiteMailCheckResult, SiteMailSender,
     SiteMailSendersRequest, SiteMailSnapshot, SiteMailSubject,
+};
+pub use site_mail_complaints::{
+    MailComplaintProvider, SiteMailComplaintDay, SiteMailComplaintRecord, SiteMailComplaintRequest,
+    SiteMailComplaints,
+};
+pub use site_mail_postmaster::{
+    SitePostmasterDay, SitePostmasterReadingRequest, SitePostmasterStatus, SitePostmasterSummary,
 };
 pub use site_monitors::{
     SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest, SiteDeliveryCache,

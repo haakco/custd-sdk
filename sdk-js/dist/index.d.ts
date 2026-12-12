@@ -73,6 +73,8 @@ export { type IndexNowState, type IndexNowSubmission, type IndexNowSubmissionReq
 export { SiteInsightsAdminClient, type SiteInsightsBacklog, type SiteInsightsTaskList, SiteInsightsTaskName, type SiteInsightsTaskStatus, } from "./admin-site-insights-tasks.js";
 export { type SiteDomainAuthority, SiteLinkSource, SiteLinkSourceStatus, type SiteLinkSourceTotal, type SiteLostLinks, type SiteLostReferringDomain, type SiteReferringDomain, type SiteReferringDomains, } from "./admin-site-links.js";
 export type { MailCheck, SiteMailCheck, SiteMailCheckKind, SiteMailCheckResult, SiteMailSender, SiteMailSendersRequest, SiteMailSnapshot, SiteMailSubject, } from "./admin-site-mail.js";
+export type { MailComplaintProvider, SiteMailComplaintDay, SiteMailComplaintRecord, SiteMailComplaintRequest, SiteMailComplaints, } from "./admin-site-mail-complaints.js";
+export type { SitePostmasterDay, SitePostmasterReadingRequest, SitePostmasterReadingStatus, SitePostmasterStatus, SitePostmasterSummary, } from "./admin-site-mail-postmaster.js";
 export { PRIVATE_UPTIME_FAILURES, PRIVATE_UPTIME_STATUSES, type PrivateUptimeCredential, type PrivateUptimeFailure, type PrivateUptimeMonitor, type PrivateUptimeReport, type PrivateUptimeStatus, type PrivateUptimeWork, SITE_HEARTBEAT_OUTCOMES, SITE_HEARTBEAT_STATUSES, type SiteHeartbeatCreateRequest, type SiteHeartbeatCredential, type SiteHeartbeatList, type SiteHeartbeatMonitor, type SiteHeartbeatOutcome, type SiteHeartbeatReceipt, type SiteHeartbeatReport, type SiteHeartbeatSchedule, type SiteHeartbeatStatus, type SiteMaintenanceWindow, type SiteMaintenanceWindowRequest, type SiteMaintenanceWindows, } from "./admin-site-monitors.js";
 export { SITE_NEXT_ACTIONS_MAX, type SiteFindingCounts, type SiteNextAction, SiteNextActionKind, SiteNextActionPlace, type SiteNextActions, type SiteNextActionTarget, SiteNotChecked, type SitePortfolioDomain, type SitePortfolioSummary, } from "./admin-site-next-actions.js";
 export { type SitePageLinkSource, SitePageLinkSourceWhere, SitePageQueriesState, type SitePageQuery, type SitePageQueryWindow, type SitePageSearchQueries, type SiteTitleOption, SiteTitleTemplate, } from "./admin-site-page-queries.js";
@@ -1828,7 +1830,7 @@ export type ReportingEmailDeliveryRoute = "shared_pool" | "dedicated" | "mailbox
 /** The delivery outcome of one email recipient, by opaque recipient id. */
 export type ReportingEmailDeliveryRecipient = {
     recipientId: string;
-    outcome: "deferred" | "remote_accepted" | "terminal_failure";
+    outcome: "deferred" | "remote_accepted" | "terminal_failure" | "spam_complaint";
     occurredAt: string;
     deliveryRoute?: ReportingEmailDeliveryRoute;
 };

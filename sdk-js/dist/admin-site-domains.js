@@ -154,6 +154,22 @@ export class SiteDomainAdminClient {
     addDMARCReport(domainUuid, body, options) {
         return this.send("POST", `${domainPath(domainUuid)}/dmarc-reports`, {}, body, options);
     }
+    /** Reads mail complaint summaries kept for a domain over the last 90 days. */
+    getMailComplaints(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/mail-complaints`, {}, undefined, options);
+    }
+    /** Keeps one mail complaint summary report; sending it again changes nothing. A conflict under the same key is refused (409). */
+    addMailComplaint(domainUuid, body, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/mail-complaints`, {}, body, options);
+    }
+    /** Reads Google Postmaster Tools spam-rate summary and freshness for a domain. */
+    getMailPostmaster(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/mail-postmaster`, {}, undefined, options);
+    }
+    /** Records one daily Google Postmaster Tools spam-rate reading for a domain. */
+    addMailPostmasterReading(domainUuid, body, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/mail-postmaster`, {}, body, options);
+    }
     /** Reads the domain's sending addresses and the latest check of them and its mail servers. */
     getMailCheck(domainUuid, options) {
         return this.send("GET", `${domainPath(domainUuid)}/mail-check`, {}, undefined, options);

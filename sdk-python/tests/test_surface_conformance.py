@@ -23,7 +23,13 @@ from urllib.parse import parse_qsl, urlsplit
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from custd import CustdClient, RequestError, SiteDMARCReportRequest
+from custd import (
+    CustdClient,
+    RequestError,
+    SiteDMARCReportRequest,
+    SiteMailComplaintRequest,
+    SitePostmasterReadingRequest,
+)
 from custd.admin_site_status_page import (
     confirm_public_status_page_subscription,
     read_public_status_page,
@@ -216,6 +222,21 @@ DMARC_REPORT: SiteDMARCReportRequest = {
     "periodStart": "2026-12-07T00:00:00Z",
     "periodEnd": "2026-12-08T00:00:00Z",
     "sources": [],
+}
+
+MAIL_COMPLAINT_REPORT: SiteMailComplaintRequest = {
+    "reportKey": "yahoo-1",
+    "provider": "yahoo",
+    "incidents": 3,
+    "reportedDomains": ["mail.example.com"],
+    "reportedAt": "2026-12-12T09:30:00Z",
+}
+
+POSTMASTER_READING: SitePostmasterReadingRequest = {
+    "metricDate": "2026-12-11",
+    "status": "ok",
+    "spamRate": 0.002,
+    "polledAt": "2026-12-12T10:00:00Z",
 }
 
 ROUTES: dict[str, RouteCase] = {
@@ -1267,6 +1288,22 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/site-domains/{domainUuid}/mail-check": RouteCase(
         f"/api/v1/site-domains/{U}/mail-check",
         lambda c: c.admin.site_domains.request_mail_check(U),
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/mail-complaints": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-complaints",
+        lambda c: c.admin.site_domains.get_mail_complaints(U),
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/mail-complaints": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-complaints",
+        lambda c: c.admin.site_domains.add_mail_complaint(U, MAIL_COMPLAINT_REPORT),
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/mail-postmaster": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-postmaster",
+        lambda c: c.admin.site_domains.get_mail_postmaster(U),
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/mail-postmaster": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-postmaster",
+        lambda c: c.admin.site_domains.add_mail_postmaster_reading(U, POSTMASTER_READING),
     ),
     "admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders": RouteCase(
         f"/api/v1/site-domains/{U}/mail-senders",
