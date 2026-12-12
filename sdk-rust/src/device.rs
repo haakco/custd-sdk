@@ -160,7 +160,7 @@ pub(crate) trait Clock {
     fn sleep(&self, duration: Duration);
 }
 
-struct SystemClock;
+pub(crate) struct SystemClock;
 
 impl Clock for SystemClock {
     fn now(&self) -> Instant {
@@ -239,7 +239,7 @@ impl DeviceLogin {
         self.refresh_with(&UreqTransport::new(), refresh_token)
     }
 
-    fn refresh_with(
+    pub(crate) fn refresh_with(
         &self,
         transport: &dyn Transport,
         refresh_token: &str,

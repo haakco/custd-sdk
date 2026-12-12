@@ -33,6 +33,8 @@
 //! - [`read_hosted_app_discovery`] reads a hosted app's `/.well-known/custd.json`.
 //! - [`BrowserLogin`] signs in to a hosted application with a configured loopback callback.
 //! - [`DeviceLogin`] signs a person in with the RFC 8628 device flow, the same way `custdctl` does.
+//! - [`NativeSignIn`] runs the whole native session for a hosted app's desktop or CLI client:
+//!   discovery, browser or device sign-in, keychain storage, refresh and sign-out.
 //!
 //! Every call is blocking. Every request reports this release in `X-Custd-Sdk`.
 
@@ -81,6 +83,7 @@ mod measurement;
 mod measurement_predictions;
 mod measurement_projects;
 mod measurement_reads;
+mod native_sign_in;
 mod notifications;
 mod oauth_clients;
 mod offboarding;
@@ -215,7 +218,8 @@ pub use device::{
     device_user_code_groups,
 };
 pub use discovery::{
-    HOSTED_APP_DISCOVERY_PATH, HostedAppDiscovery, HostedAppSignIn, read_hosted_app_discovery,
+    HOSTED_APP_DISCOVERY_PATH, HostedAppDiscovery, HostedAppSignIn, HostedNativeSignIn,
+    read_hosted_app_discovery,
 };
 pub use error::{ApiError, Error, Problem};
 pub use measurement::{
@@ -228,6 +232,9 @@ pub use measurement::{
     MeasurementProjectList, MeasurementProjectRun, MeasurementSeries, MeasurementSeriesCreate,
     MeasurementTarget, MeasurementTargetCreate, ProjectComplete, ProjectEstimate,
     ProjectEstimateCreate, ProjectEstimateList, ProjectEstimateStatus,
+};
+pub use native_sign_in::{
+    KeyringTokenStore, MemoryTokenStore, NativeSignIn, StoredTokens, TokenStore,
 };
 pub use site_analytics::{
     SiteAIAnswerSample, SiteAIAnswerSampleProduct, SiteAIConsentAction, SiteAIConsentRequest,
