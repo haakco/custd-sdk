@@ -246,6 +246,7 @@ export {
   type AppDeployCredentialList,
   type AppDeployCredentialSummary,
   type AppListResponse,
+  type AppNativeSignInRequest,
   type AppOverview,
   type AppReason,
   type AppReasonCode,
@@ -357,6 +358,16 @@ export {
   type PrincipalAudience,
   type PrincipalAudiences,
 } from "./admin-auth-projects.js";
+export type {
+  ClientRelease,
+  ClientReleaseFile,
+  ClientReleaseList,
+  ClientReleaseManifest,
+  ClientReleaseState,
+  ClientReleaseSummary,
+  ClientReleaseUploadedFile,
+  CreateClientReleaseRequest,
+} from "./admin-client-releases.js";
 export {
   type ClientSetupApplyAndWaitOptions,
   type ClientSetupApplyAndWaitResult,
