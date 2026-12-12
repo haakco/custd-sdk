@@ -15,6 +15,7 @@ authors = [
 
 [project.optional-dependencies]
 dev = ["ruff", "mypy"]
+native = ["keyring"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

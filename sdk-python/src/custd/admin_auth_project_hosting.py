@@ -301,6 +301,82 @@ class AppSignInRequest(TypedDict):
     expectedRevision: int
 
 
+class AppNativeSignInRequest(TypedDict):
+    """Declare or remove an app's native sign-in client, at the read revision."""
+
+    enabled: bool
+    expectedRevision: int
+    customScheme: NotRequired[str]
+
+
+ClientReleaseState = Literal["pending", "verified", "withdrawn"]
+
+
+class ClientReleaseFile(TypedDict):
+    """One downloadable artifact of a client release."""
+
+    os: str
+    arch: str
+    name: str
+    sha256: str
+    size: int
+
+
+class ClientReleaseManifest(TypedDict):
+    """The whole stored contract of one client release."""
+
+    schema: int
+    releaseId: str
+    releaseVersion: str
+    createdAt: str
+    files: list[ClientReleaseFile]
+    minimumVersion: NotRequired[str]
+
+
+class ClientReleaseSummary(TypedDict):
+    """One client release in a list, without its file manifest."""
+
+    releaseId: str
+    version: str
+    state: ClientReleaseState
+    fileCount: int
+    totalBytes: int
+    createdAt: str
+    minimumVersion: NotRequired[str]
+    verifiedAt: NotRequired[str]
+    withdrawnAt: NotRequired[str]
+
+
+class ClientRelease(ClientReleaseSummary):
+    """One stored client release with its manifest."""
+
+    manifest: ClientReleaseManifest
+
+
+class ClientReleaseList(TypedDict):
+    """An environment's most recent client releases, newest first."""
+
+    releases: list[ClientReleaseSummary]
+
+
+class CreateClientReleaseRequest(TypedDict):
+    """A new client release: its version and files. The server assigns id and time."""
+
+    version: str
+    files: list[ClientReleaseFile]
+    minimumVersion: NotRequired[str]
+
+
+class ClientReleaseUploadedFile(TypedDict):
+    """The receipt for one stored client-release file."""
+
+    os: str
+    arch: str
+    name: str
+    sha256: str
+    size: int
+
+
 PurchaseHandoffCredential = AppDeployCredential
 PurchaseHandoffCredentialList = AppDeployCredentialList
 

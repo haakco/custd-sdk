@@ -21,6 +21,7 @@ from .admin_auth_project_hosting import (
     AppDeployCredential,
     AppDeployCredentialList,
     AppListResponse,
+    AppNativeSignInRequest,
     AppOverview,
     AppPrincipalAuthorityDecision,
     AppPrincipalAuthorityRequest,
@@ -41,6 +42,10 @@ from .admin_auth_project_hosting import (
     AuthDomainMintRequest,
     AuthProjectAppLinkList,
     AuthProjectBrandLogo,
+    ClientRelease,
+    ClientReleaseList,
+    ClientReleaseUploadedFile,
+    CreateClientReleaseRequest,
     PurchaseHandoffCredential,
     PurchaseHandoffCredentialList,
 )
@@ -376,12 +381,20 @@ class AuthProjectHostingIngestTarget(TypedDict):
     scopeUuid: str
 
 
+class AuthProjectNativeSignIn(TypedDict):
+    """A hosted app's native sign-in declaration for desktop and CLI clients."""
+
+    enabled: bool
+    customScheme: NotRequired[str]
+
+
 class AuthProjectHosting(TypedDict):
     """Whether Custd hosts the environment's application, and what that hosting may do."""
 
     mode: str
     capabilities: list[str] | None
     ingestTarget: NotRequired[AuthProjectHostingIngestTarget]
+    nativeSignIn: NotRequired[AuthProjectNativeSignIn]
 
 
 class AuthProjectSocialProvider(TypedDict):
@@ -551,12 +564,22 @@ class AuthProjectHostedSignIn(TypedDict):
     postLogoutRedirectUri: str
 
 
+class AuthProjectHostedNativeSignIn(TypedDict):
+    """The derived native public client of a hosted app."""
+
+    audience: str
+    clientId: str
+    redirectUris: list[str]
+    customScheme: NotRequired[str]
+
+
 class AuthProjectHostingStatus(TypedDict):
     """Where a hosted environment serves, and the sign-in its hosted application uses."""
 
     host: str
     origin: str
     signIn: NotRequired[AuthProjectHostedSignIn]
+    nativeSignIn: NotRequired[AuthProjectHostedNativeSignIn]
 
 
 class AuthProjectStatus(TypedDict):
@@ -1709,6 +1732,77 @@ class AuthProjectAdminClient:
         """Change who may sign in; off pauses login and keeps accounts and the directory."""
         return self._app_action(slug, "sign-in", dict(body), options)
 
+    def set_app_native_sign_in(
+        self, slug: str, body: AppNativeSignInRequest, options: AdminRequestOptions | None = None
+    ) -> AppSummary:
+        """Declare or remove the app's native sign-in client for desktop and CLI clients."""
+        return self._app_action(slug, "native-sign-in", dict(body), options)
+
+    def list_client_releases(
+        self,
+        project_id: str,
+        environment_id: str,
+        limit: int | None = None,
+        options: AdminRequestOptions | None = None,
+    ) -> ClientReleaseList:
+        """List the environment's downloadable client releases, newest first."""
+        path = _client_releases_path(project_id, environment_id)
+        if limit is not None:
+            path += "?" + urllib.parse.urlencode({"limit": limit})
+        releases = self._admin.request("GET", path, None, options).get("releases") or []
+        return ClientReleaseList(releases=releases)
+
+    def create_client_release(
+        self,
+        project_id: str,
+        environment_id: str,
+        body: CreateClientReleaseRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> ClientRelease:
+        """Create a pending downloadable client release from its manifest."""
+        path = _client_releases_path(project_id, environment_id)
+        return cast(ClientRelease, self._admin.request("POST", path, dict(body), options))
+
+    def upload_client_release_file(
+        self,
+        project_id: str,
+        environment_id: str,
+        release_id: str,
+        os_name: str,
+        arch: str,
+        name: str,
+        data: bytes,
+        options: AdminRequestOptions | None = None,
+    ) -> ClientReleaseUploadedFile:
+        """Store one manifest file; bytes whose size or sha256 differ are refused."""
+        path = (
+            _client_release_path(project_id, environment_id, release_id)
+            + "/files/"
+            + _path_segment(os_name)
+            + "/"
+            + _path_segment(arch)
+            + "/"
+            + _path_segment(name)
+        )
+        return cast(
+            ClientReleaseUploadedFile,
+            self._admin.upload("POST", path, data, "application/octet-stream", options),
+        )
+
+    def verify_client_release(
+        self, project_id: str, environment_id: str, release_id: str, options: AdminRequestOptions | None = None
+    ) -> ClientRelease:
+        """Read every file back and mark the release verified when all match the manifest."""
+        path = _client_release_path(project_id, environment_id, release_id) + "/verify"
+        return cast(ClientRelease, self._admin.request("POST", path, None, options))
+
+    def withdraw_client_release(
+        self, project_id: str, environment_id: str, release_id: str, options: AdminRequestOptions | None = None
+    ) -> ClientRelease:
+        """Stop offering a withdrawn release; latest falls back to the newest good version."""
+        path = _client_release_path(project_id, environment_id, release_id) + "/withdraw"
+        return cast(ClientRelease, self._admin.request("POST", path, None, options))
+
     def _app_action(
         self, slug: str, action: str, body: dict[str, Any] | None, options: AdminRequestOptions | None
     ) -> AppSummary:
@@ -1883,6 +1977,18 @@ def _principal_audiences_path(target: ApplicationPrincipalTarget) -> str:
 
 def _release_path(project_id: str, environment_id: str, release_id: str) -> str:
     return f"{_environment_path(project_id, environment_id)}/releases/{_segment(release_id)}"
+
+
+def _client_releases_path(project_id: str, environment_id: str) -> str:
+    return f"{_environment_path(project_id, environment_id)}/client-releases"
+
+
+def _client_release_path(project_id: str, environment_id: str, release_id: str) -> str:
+    return f"{_client_releases_path(project_id, environment_id)}/{_segment(release_id)}"
+
+
+def _path_segment(value: str) -> str:
+    return urllib.parse.quote(value, safe="")
 
 
 def _brand_logo_form(filename: str, data: bytes) -> tuple[bytes, str]:
