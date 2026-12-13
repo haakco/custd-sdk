@@ -159,6 +159,35 @@ export class AuthProjectAdminClient {
         const path = `${appReleasePath(projectId, environmentId, releaseId)}/promote`;
         return this.request("POST", path, undefined, options);
     }
+    /** Read the environment's most recent client releases. Omit `limit` for the server default. */
+    listClientReleases(projectId, environmentId, limit, options) {
+        const path = clientReleasesPath(projectId, environmentId);
+        return this.request("GET", limit ? `${path}?limit=${limit}` : path, undefined, options);
+    }
+    /** Record a new, pending client release from its manifest. */
+    createClientRelease(projectId, environmentId, body, options) {
+        return this.request("POST", clientReleasesPath(projectId, environmentId), body, options);
+    }
+    /**
+     * Store one manifest file of a pending client release as its raw bytes, addressed by operating
+     * system, architecture and file name. The server refuses bytes whose size or sha256 differ
+     * from the manifest.
+     */
+    uploadClientReleaseFile(projectId, environmentId, releaseId, os, arch, name, bytes, options) {
+        const path = `${clientReleasePath(projectId, environmentId, releaseId)}/files/` +
+            `${encodeURIComponent(os)}/${encodeURIComponent(arch)}/${encodeURIComponent(name)}`;
+        return this.request("POST", path, bytes, options);
+    }
+    /** Read every file back and mark the release verified when all of them match the manifest. */
+    verifyClientRelease(projectId, environmentId, releaseId, options) {
+        const path = `${clientReleasePath(projectId, environmentId, releaseId)}/verify`;
+        return this.request("POST", path, undefined, options);
+    }
+    /** Stop offering a withdrawn release; latest falls back to the newest good version. */
+    withdrawClientRelease(projectId, environmentId, releaseId, options) {
+        const path = `${clientReleasePath(projectId, environmentId, releaseId)}/withdraw`;
+        return this.request("POST", path, undefined, options);
+    }
     /**
      * Create an app with hosting, traffic, error capture and app data on; `signIn` also turns on
      * invite-only sign-in. Repeating the same body and Idempotency-Key finishes a create that did
@@ -211,6 +240,10 @@ export class AuthProjectAdminClient {
     /** Change who may sign in to the app. Only the project owner may. */
     setAppSignIn(slug, body, options) {
         return this.request("POST", `${appPath(slug)}/sign-in`, body, requireIdempotencyKey(options));
+    }
+    /** Declare or remove the app's native sign-in client for desktop and CLI clients. */
+    setAppNativeSignIn(slug, body, options) {
+        return this.request("POST", `${appPath(slug)}/native-sign-in`, body, requireIdempotencyKey(options));
     }
     /** Remove a deploy credential. Repeating a delete that failed part-way finishes it. */
     async deleteAppDeployCredential(slug, clientId, options) {
@@ -528,6 +561,12 @@ function appReleasesPath(projectId, environmentId) {
 }
 function appReleasePath(projectId, environmentId, releaseId) {
     return `${appReleasesPath(projectId, environmentId)}/${encodeURIComponent(releaseId)}`;
+}
+function clientReleasesPath(projectId, environmentId) {
+    return `${environmentDesiredStatePath(projectId, environmentId)}/client-releases`;
+}
+function clientReleasePath(projectId, environmentId, releaseId) {
+    return `${clientReleasesPath(projectId, environmentId)}/${encodeURIComponent(releaseId)}`;
 }
 // applicationPrincipalPath addresses one application principal inside one
 // directory. Every segment is escaped so a caller-supplied identifier cannot

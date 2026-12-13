@@ -377,11 +377,11 @@ pub use admin_apps::{
     APP_AUDIT_REPLAY_CHANGED_CODE, APP_SERVER_CREDENTIAL_LIMIT_CODE, APP_USAGE_METER_LIMIT_CODE,
     AppAuditEvent, AppAuditEventBatch, AppAuditOutcome, AppCreateRequest, AppCreation,
     AppDeployCredential, AppDeployCredentialList, AppDeployCredentialSummary, AppListResponse,
-    AppOverview, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppReason,
-    AppReleaseSummary, AppReleaseSummaryState, AppServerCredential, AppServerCredentialList,
-    AppNativeSignInRequest, AppSignInRequest, AppSignInRequestMode, AppSummary,
-    AppSummaryStatus, AppUsageBatch,
-    AppUsageFact, AppWriteResult, PurchaseHandoffCredential, PurchaseHandoffCredentialList,
+    AppNativeSignInRequest, AppOverview, AppPrincipalAuthorityDecision,
+    AppPrincipalAuthorityRequest, AppReason, AppReleaseSummary, AppReleaseSummaryState,
+    AppServerCredential, AppServerCredentialList, AppSignInRequest, AppSignInRequestMode,
+    AppSummary, AppSummaryStatus, AppUsageBatch, AppUsageFact, AppWriteResult,
+    PurchaseHandoffCredential, PurchaseHandoffCredentialList,
 };
 pub use admin_sites::{
     Site, SiteConfigResponse, SiteCreateRequest, SiteCreateResponse, SiteIdentityMode,
@@ -430,6 +430,12 @@ pub use audit_accounting::{
     AuditEventsFormat, AuditEventsScope, AuditListCursor, AuditListResponse,
     AuditNetworkDisclosure, AuditNetworkDisclosureIpAddressState, AuditRetentionDisclosure,
 };
+pub use auth_project_client_releases::{
+    AuthProjectClientRelease, AuthProjectClientReleaseFile, AuthProjectClientReleaseList,
+    AuthProjectClientReleaseManifest, AuthProjectClientReleaseState,
+    AuthProjectClientReleaseSummary, AuthProjectClientReleaseUploadedFile,
+    AuthProjectCreateClientReleaseRequest,
+};
 pub use auth_project_directories::{
     ApplicationIdentityTrait, ApplicationMembershipChoice, ApplicationMembershipContext,
     ApplicationMembershipRevocation, ApplicationMembershipRevokeRequest,
@@ -454,12 +460,6 @@ pub use auth_project_domains::{
     AuthDomainDNSProof, AuthDomainImageOverrideSetRequest, AuthDomainImageOverrideStatus,
     AuthDomainImageSet, AuthDomainImages, AuthDomainImagesConvergence, AuthDomainImagesSource,
     AuthDomainMintRequest, AuthProjectBrandLogo,
-};
-pub use auth_project_client_releases::{
-    AuthProjectClientRelease, AuthProjectClientReleaseFile, AuthProjectClientReleaseList,
-    AuthProjectClientReleaseManifest, AuthProjectClientReleaseState,
-    AuthProjectClientReleaseSummary, AuthProjectClientReleaseUploadedFile,
-    AuthProjectCreateClientReleaseRequest,
 };
 pub use auth_project_releases::{
     AuthProjectAppCacheRule, AuthProjectAppCacheRuleMode, AuthProjectAppCreateReleaseRequest,
@@ -863,7 +863,8 @@ pub use uncertainty_models::{
     UncertaintyModelVersionSummary,
 };
 pub use uploads::{
-    AuditEventExport, ImageFile, OffboardingDownload, ReportExportDownload, SubjectExportDownload,
+    AuditEventExport, ClientReleaseFileTarget, ImageFile, OffboardingDownload,
+    ReportExportDownload, SubjectExportDownload,
 };
 pub use workflow_timings::{
     WorkflowTimingAttemptProjection, WorkflowTimingContributionEntry, WorkflowTimingDeclaration,

@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net"
@@ -69,7 +70,7 @@ func (s KeyringNativeTokenStore) service() string {
 // Load reads the stored tokens, or nil when nobody has signed in on this machine.
 func (s KeyringNativeTokenStore) Load(account string) (*NativeStoredTokens, error) {
 	encoded, err := keyring.Get(s.service(), account)
-	if err == keyring.ErrNotFound {
+	if errors.Is(err, keyring.ErrNotFound) {
 		return nil, nil
 	}
 	if err != nil {
@@ -96,7 +97,7 @@ func (s KeyringNativeTokenStore) Save(account string, tokens *NativeStoredTokens
 
 // Clear removes the stored credential, if any.
 func (s KeyringNativeTokenStore) Clear(account string) error {
-	if err := keyring.Delete(s.service(), account); err != nil && err != keyring.ErrNotFound {
+	if err := keyring.Delete(s.service(), account); err != nil && !errors.Is(err, keyring.ErrNotFound) {
 		return fmt.Errorf("custd: clear the credential store: %w", err)
 	}
 	return nil
@@ -591,8 +592,8 @@ func nativeOAuthErrorCode(body []byte) string {
 }
 
 func nativeOAuthError(err error) string {
-	formErr, ok := err.(*nativeOAuthFormError)
-	if !ok {
+	var formErr *nativeOAuthFormError
+	if !errors.As(err, &formErr) {
 		return ""
 	}
 	return nativeOAuthErrorCode(formErr.body)

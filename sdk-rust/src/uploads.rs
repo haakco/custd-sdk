@@ -17,6 +17,14 @@ use crate::{
 const PROFILE_PHOTO_PATH: &str = "/api/v1/app/profile/photo";
 const LOGO_BOUNDARY: &str = "custd-sdk-logo-5f0c2a9e7b4d1386";
 
+/// Coordinates identifying one file within a downloadable client release.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ClientReleaseFileTarget<'a> {
+    pub os: &'a str,
+    pub arch: &'a str,
+    pub name: &'a str,
+}
+
 /// A downloaded report export artifact and its media type.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ReportExportDownload {
@@ -109,9 +117,7 @@ impl CustdClient {
         project_id: &str,
         environment_id: &str,
         release_id: &str,
-        os: &str,
-        arch: &str,
-        name: &str,
+        target: ClientReleaseFileTarget<'_>,
         bytes: &[u8],
     ) -> Result<AuthProjectClientReleaseUploadedFile> {
         let path = format!(
@@ -119,9 +125,9 @@ impl CustdClient {
             percent_encode(project_id),
             percent_encode(environment_id),
             percent_encode(release_id),
-            percent_encode(os),
-            percent_encode(arch),
-            percent_encode(name)
+            percent_encode(target.os),
+            percent_encode(target.arch),
+            percent_encode(target.name)
         );
         let content = Some(("application/octet-stream", bytes.to_vec()));
         decode(&self.send_bytes(Method::Post, &path, content)?.body)

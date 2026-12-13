@@ -1,7 +1,8 @@
 import type { AppRelease, AppReleaseCreateRequest, AppReleaseList, AppReleasePromotion, AppReleaseUploadedFile } from "./admin-app-releases.js";
 import type { AppAuditEventBatch, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppServerCredential, AppServerCredentialList, AppUsageBatch, AppWriteResult } from "./admin-app-writes.js";
-import { type AppCreateRequest, type AppCreation, type AppDeployCredential, type AppDeployCredentialList, type AppListResponse, type AppOverview, type AppSignInRequest, type AppSummary, type PurchaseHandoffCredential, type PurchaseHandoffCredentialList } from "./admin-apps.js";
+import { type AppCreateRequest, type AppCreation, type AppDeployCredential, type AppDeployCredentialList, type AppListResponse, type AppNativeSignInRequest, type AppOverview, type AppSignInRequest, type AppSummary, type PurchaseHandoffCredential, type PurchaseHandoffCredentialList } from "./admin-apps.js";
 import type { AuthProjectAppLinkList, AuthProjectBrandLogo, AuthProjectDomainBinding, AuthProjectDomainBindRequest, AuthProjectDomainImageOverrideRequest, AuthProjectDomainMintRequest } from "./admin-auth-project-domain.js";
+import type { ClientRelease, ClientReleaseList, ClientReleaseUploadedFile, CreateClientReleaseRequest } from "./admin-client-releases.js";
 import type { ApplicationProfileAddress } from "./app-account.js";
 import type { RequestOptions } from "./index.js";
 /** How an environment's identity boundary is shared. Custd owns both values. */
@@ -899,6 +900,20 @@ export declare class AuthProjectAdminClient {
     verifyAppRelease(projectId: string, environmentId: string, releaseId: string, options?: RequestOptions): Promise<AppRelease>;
     /** Make a verified release the one the environment's host serves. */
     promoteAppRelease(projectId: string, environmentId: string, releaseId: string, options?: RequestOptions): Promise<AppReleasePromotion>;
+    /** Read the environment's most recent client releases. Omit `limit` for the server default. */
+    listClientReleases(projectId: string, environmentId: string, limit?: number, options?: RequestOptions): Promise<ClientReleaseList>;
+    /** Record a new, pending client release from its manifest. */
+    createClientRelease(projectId: string, environmentId: string, body: CreateClientReleaseRequest, options?: RequestOptions): Promise<ClientRelease>;
+    /**
+     * Store one manifest file of a pending client release as its raw bytes, addressed by operating
+     * system, architecture and file name. The server refuses bytes whose size or sha256 differ
+     * from the manifest.
+     */
+    uploadClientReleaseFile(projectId: string, environmentId: string, releaseId: string, os: string, arch: string, name: string, bytes: Uint8Array, options?: RequestOptions): Promise<ClientReleaseUploadedFile>;
+    /** Read every file back and mark the release verified when all of them match the manifest. */
+    verifyClientRelease(projectId: string, environmentId: string, releaseId: string, options?: RequestOptions): Promise<ClientRelease>;
+    /** Stop offering a withdrawn release; latest falls back to the newest good version. */
+    withdrawClientRelease(projectId: string, environmentId: string, releaseId: string, options?: RequestOptions): Promise<ClientRelease>;
     /**
      * Create an app with hosting, traffic, error capture and app data on; `signIn` also turns on
      * invite-only sign-in. Repeating the same body and Idempotency-Key finishes a create that did
@@ -925,6 +940,8 @@ export declare class AuthProjectAdminClient {
     repairApp(slug: string, options?: RequestOptions): Promise<AppSummary>;
     /** Change who may sign in to the app. Only the project owner may. */
     setAppSignIn(slug: string, body: AppSignInRequest, options?: RequestOptions): Promise<AppSummary>;
+    /** Declare or remove the app's native sign-in client for desktop and CLI clients. */
+    setAppNativeSignIn(slug: string, body: AppNativeSignInRequest, options?: RequestOptions): Promise<AppSummary>;
     /** Remove a deploy credential. Repeating a delete that failed part-way finishes it. */
     deleteAppDeployCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void>;
     /** List the app's server credentials, newest first. */
