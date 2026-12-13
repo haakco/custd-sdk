@@ -198,6 +198,74 @@ final class Client
         return GitHubRepositorySelection::fromPayload($this->http->object('POST', $environment->path().'/github/repository', [], $request->serialise()));
     }
 
+    /** Read retained server container log lines for one window. */
+    public function logHistory(Environment $environment, LogHistoryQuery $query = new LogHistoryQuery()): LogHistory
+    {
+        return LogHistory::fromPayload($this->http->object('GET', $environment->path().'/log-history', $query->parameters()));
+    }
+
+    /** Overwrite the app's live database from one finished export; confirm must be true. */
+    public function requestDatabaseRestore(Environment $environment, DatabaseRestoreRequest $request): DatabaseRestore
+    {
+        return DatabaseRestore::fromPayload($this->http->object('POST', $environment->path().'/database-restores', [], $request->serialise()));
+    }
+
+    /** Read one database restore operation's status and phase. */
+    public function databaseRestore(Environment $environment, string $restoreId): DatabaseRestore
+    {
+        $restore = trim($restoreId);
+        if ($restore === '') {
+            throw new \InvalidArgumentException('custd: app hosting database restore needs a restore id');
+        }
+
+        return DatabaseRestore::fromPayload($this->http->object('GET', $environment->path().'/database-restores/'.rawurlencode($restore)));
+    }
+
+    /** List each declared scheduled job's current state and recent runs. */
+    public function schedules(Environment $environment): ScheduleJobs
+    {
+        return ScheduleJobs::fromPayload($this->http->object('GET', $environment->path().'/schedules'));
+    }
+
+    /** Read one scheduled job run's container output on demand. */
+    public function scheduleRunLog(Environment $environment, string $runName): ScheduleRunLog
+    {
+        $run = trim($runName);
+        if ($run === '') {
+            throw new \InvalidArgumentException('custd: app hosting schedule run log needs a run name');
+        }
+
+        return ScheduleRunLog::fromPayload($this->http->object('GET', $environment->path().'/schedules/runs/'.rawurlencode($run).'/log'));
+    }
+
+    /** Pause future scheduled runs of one declared job. */
+    public function pauseSchedule(Environment $environment, string $key): void
+    {
+        $this->http->none('POST', self::schedulePath($environment, $key).'/pause');
+    }
+
+    /** Resume future scheduled runs of one paused declared job. */
+    public function resumeSchedule(Environment $environment, string $key): void
+    {
+        $this->http->none('POST', self::schedulePath($environment, $key).'/resume');
+    }
+
+    /** Queue an immediate run of one declared job. */
+    public function runScheduleNow(Environment $environment, string $key): ScheduleRunAccepted
+    {
+        return ScheduleRunAccepted::fromPayload($this->http->object('POST', self::schedulePath($environment, $key).'/run'));
+    }
+
+    private static function schedulePath(Environment $environment, string $key): string
+    {
+        $trimmed = trim($key);
+        if ($trimmed === '') {
+            throw new \InvalidArgumentException('custd: app hosting schedule needs a key');
+        }
+
+        return $environment->path().'/schedules/'.rawurlencode($trimmed);
+    }
+
     private static function domainPath(Environment $environment, string $domainId): string
     {
         $domain = trim($domainId);

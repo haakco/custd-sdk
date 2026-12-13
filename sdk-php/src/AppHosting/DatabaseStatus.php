@@ -16,17 +16,21 @@ final readonly class DatabaseStatus
         public array $extensions,
         public ?string $retirementStatus = null,
         public ?string $retirementFailure = null,
+        public ?DatabaseBackup $backup = null,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
+        $backup = Fields::optionalObject($payload, 'backup');
+
         return new self(
             Fields::string($payload, 'name'),
             Fields::string($payload, 'engine'),
             Fields::optionalStrings($payload, 'extensions') ?? [],
             Fields::optionalString($payload, 'retirementStatus'),
             Fields::optionalString($payload, 'retirementFailure'),
+            $backup !== null ? DatabaseBackup::fromPayload($backup) : null,
         );
     }
 }

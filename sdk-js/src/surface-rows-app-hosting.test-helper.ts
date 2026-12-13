@@ -97,6 +97,52 @@ export const appHostingRows: RowArea = {
       params: { ...params, domainId: "dom-1" },
       call: (c) => c.custd.appHosting.removeDomain(env, "dom-1"),
     },
+    {
+      id: `app-delivery GET ${root}/log-history`,
+      params,
+      query: { start: "2026-12-08T10:00:00Z", end: "2026-12-08T11:00:00Z", limit: "50" },
+      call: (c) =>
+        c.custd.appHosting.getAppHostingLogHistory(env, {
+          start: "2026-12-08T10:00:00Z",
+          end: "2026-12-08T11:00:00Z",
+          limit: 50,
+        }),
+    },
+    {
+      id: `app-delivery POST ${root}/database-restores`,
+      params,
+      call: (c) => c.custd.appHosting.requestAppHostingDatabaseRestore(env, { exportId: "exp-1", confirm: true }),
+    },
+    {
+      id: `app-delivery GET ${root}/database-restores/{restoreId}`,
+      params: { ...params, restoreId: "res-1" },
+      call: (c) => c.custd.appHosting.getAppHostingDatabaseRestore(env, "res-1"),
+    },
+    {
+      id: `app-delivery GET ${root}/schedules`,
+      params,
+      call: (c) => c.custd.appHosting.listAppHostingSchedules(env),
+    },
+    {
+      id: `app-delivery GET ${root}/schedules/runs/{runName}/log`,
+      params: { ...params, runName: "run-1" },
+      call: (c) => c.custd.appHosting.getAppHostingScheduleRunLog(env, "run-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/schedules/{key}/pause`,
+      params: { ...params, key: "cleanup" },
+      call: (c) => c.custd.appHosting.pauseAppHostingSchedule(env, "cleanup"),
+    },
+    {
+      id: `app-delivery POST ${root}/schedules/{key}/resume`,
+      params: { ...params, key: "cleanup" },
+      call: (c) => c.custd.appHosting.resumeAppHostingSchedule(env, "cleanup"),
+    },
+    {
+      id: `app-delivery POST ${root}/schedules/{key}/run`,
+      params: { ...params, key: "cleanup" },
+      call: (c) => c.custd.appHosting.runAppHostingScheduleNow(env, "cleanup"),
+    },
   ],
   decoded: [],
 };

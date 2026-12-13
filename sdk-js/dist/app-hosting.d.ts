@@ -14,6 +14,26 @@ export declare const APP_HOSTING_PROBLEM_CODES: {
     readonly databaseExportRefused: "database_export_refused";
     /** A download of an export the app does not have. */
     readonly databaseExportNotFound: "database_export_not_found";
+    /** A log-history window longer than six hours. */
+    readonly logHistoryRangeTooLong: "log_history_range_too_long";
+    /** A log-history window older than 30 days. */
+    readonly logHistoryTooOld: "log_history_too_old";
+    /** Malformed start, end or limit parameters on a log-history request. */
+    readonly invalidLogHistoryRange: "invalid_log_history_range";
+    /** A database restore without confirm: true. */
+    readonly databaseRestoreNotConfirmed: "database_restore_not_confirmed";
+    /** Hosting's refusal of a database restore, in its words. */
+    readonly databaseRestoreRefused: "database_restore_refused";
+    /** A read of a database restore the app does not have. */
+    readonly databaseRestoreNotFound: "database_restore_not_found";
+    /** The app's environment has not been created yet. */
+    readonly notProvisioned: "not_provisioned";
+    /** A malformed scheduled job key. */
+    readonly invalidScheduleKey: "invalid_schedule_key";
+    /** A malformed scheduled job run name. */
+    readonly invalidScheduleRun: "invalid_schedule_run";
+    /** An active conflicting run prevents queuing an immediate schedule run. */
+    readonly hostingConflict: "hosting_conflict";
 };
 export type AppHostingProblemCode = (typeof APP_HOSTING_PROBLEM_CODES)[keyof typeof APP_HOSTING_PROBLEM_CODES];
 /** One company's project environment, which hosts the server-side app. */
@@ -41,6 +61,15 @@ export type AppHostingSecretEnv = {
 export type AppHostingSecretValue = {
     value: string;
 };
+export type AppHostingPackageSize = "1x" | "2x" | "3x";
+/** Named recurring job run from the app's release bundle with the server's environment. */
+export type AppHostingSchedule = {
+    key: string;
+    command: string[];
+    cron: string;
+    timezone?: string;
+    timeoutSeconds?: number;
+};
 /**
  * The app server, built from the selected repository. buildCommand builds the server in
  * sourceRoot; a compiled runtime's build must write the executable runCommand names. runCommand starts the server, run in
@@ -52,14 +81,17 @@ export type AppHostingSecretValue = {
 export type AppHostingServer = {
     repositorySelectionUuid: string;
     sourceRoot?: string;
+    sourceExclude?: string[];
     buildCommand?: string[];
     runCommand: string[];
     runtime: "dotnet" | "go" | "laravel" | "node" | "python" | "ruby" | "rust";
     runtimeVersion?: string;
+    packageSize?: AppHostingPackageSize;
     systemPackages?: string[];
     healthPath: string;
     env?: AppHostingEnvVar[];
     secrets?: AppHostingSecretEnv[];
+    schedules?: AppHostingSchedule[];
     resources: AppHostingServerResources;
     port: number;
 };
@@ -170,12 +202,95 @@ export type AppHostingLogs = {
     entries: AppHostingLogEntry[];
     readable: boolean;
 };
+export type AppHostingDatabaseBackup = {
+    state: string;
+    lastSuccessAt?: string;
+    detail?: string;
+};
 export type AppHostingDatabaseStatus = {
+    backup?: AppHostingDatabaseBackup;
     retirementFailure?: string;
     name: string;
     engine: string;
     retirementStatus?: string;
     extensions: string[];
+};
+export type AppHostingLogHistoryQuery = {
+    start?: string;
+    end?: string;
+    limit?: number;
+};
+/** Retained container output for one window. */
+export type AppHostingLogHistory = {
+    start: string;
+    end: string;
+    detail?: string;
+    entries: AppHostingLogEntry[];
+    excludedEntries: number;
+    readable: boolean;
+    truncated: boolean;
+};
+export type AppHostingDatabaseRestoreRequest = {
+    exportId: string;
+    confirm: boolean;
+};
+/** Status and phase of one database restore operation. */
+export type AppHostingDatabaseRestore = {
+    id: string;
+    status: string;
+    phase: string;
+    isOpen: boolean;
+    holdsWriters: boolean;
+    requestedAt?: string;
+    completedAt?: string;
+    failure?: string;
+};
+export type AppHostingScheduleJob = {
+    key: string;
+    name: string;
+    schedule: string;
+    timezone: string;
+    concurrencyPolicy: string;
+    activeRuns: number;
+    suspended: boolean;
+    lastScheduledAt?: string;
+    lastSucceededAt?: string;
+};
+export type AppHostingScheduleRun = {
+    name: string;
+    kind: string;
+    status: string;
+    command?: string;
+    durationSeconds?: number;
+    finishedAt?: string;
+    image?: string;
+    message?: string;
+    observedAt?: string;
+    processKey?: string;
+    reason?: string;
+    release?: string;
+    retryOf?: string;
+    revision?: string;
+    scheduledAt?: string;
+    startedAt?: string;
+};
+export type AppHostingScheduleJobs = {
+    source: string;
+    detail?: string;
+    jobs: AppHostingScheduleJob[];
+    runs: AppHostingScheduleRun[];
+};
+export type AppHostingScheduleRunLog = {
+    source: string;
+    output: string;
+    name: string;
+    detail?: string;
+};
+export type AppHostingScheduleRunAccepted = {
+    scheduleKey: string;
+    runToken: string;
+    runName: string;
+    message: string;
 };
 export type AppHostingBucketStatus = {
     usedBytes?: number;
@@ -348,5 +463,21 @@ export declare class AppHostingClient {
     /** The environment's selected repository. */
     repository(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingSelectedRepository>;
     selectRepository(env: AppHostingEnvironment, input: AppHostingGitHubRepositoryRequest, options?: RequestOptions): Promise<AppHostingGitHubRepositorySelection>;
+    /** Retained container log lines for one window. */
+    getAppHostingLogHistory(env: AppHostingEnvironment, query?: AppHostingLogHistoryQuery, options?: RequestOptions): Promise<AppHostingLogHistory>;
+    /** Overwrites the app's live database from one finished export; confirm must be true. */
+    requestAppHostingDatabaseRestore(env: AppHostingEnvironment, input: AppHostingDatabaseRestoreRequest, options?: RequestOptions): Promise<AppHostingDatabaseRestore>;
+    /** Reads one database restore operation's status and phase. */
+    getAppHostingDatabaseRestore(env: AppHostingEnvironment, restoreId: string, options?: RequestOptions): Promise<AppHostingDatabaseRestore>;
+    /** Lists each declared scheduled job's current state and recent runs. */
+    listAppHostingSchedules(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingScheduleJobs>;
+    /** Reads one scheduled job run's container output on demand. */
+    getAppHostingScheduleRunLog(env: AppHostingEnvironment, runName: string, options?: RequestOptions): Promise<AppHostingScheduleRunLog>;
+    /** Pauses future scheduled runs of one declared job. */
+    pauseAppHostingSchedule(env: AppHostingEnvironment, key: string, options?: RequestOptions): Promise<void>;
+    /** Resumes future scheduled runs of one paused declared job. */
+    resumeAppHostingSchedule(env: AppHostingEnvironment, key: string, options?: RequestOptions): Promise<void>;
+    /** Queues an immediate run of one declared job. */
+    runAppHostingScheduleNow(env: AppHostingEnvironment, key: string, options?: RequestOptions): Promise<AppHostingScheduleRunAccepted>;
 }
 export {};

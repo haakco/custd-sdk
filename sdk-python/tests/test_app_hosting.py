@@ -42,6 +42,50 @@ class AppHostingRemovalTest(unittest.TestCase):
         self.assertEqual(status["removal"]["reference"], "ref-1")
         self.assertEqual(status["removal"].get("dataRecoverableUntil"), "2027-01-01T00:00:00Z")
 
+    def test_log_history_database_restore_and_schedules(self) -> None:
+        sent: list[tuple[str, str, Any]] = []
+
+        def transport(method: str, url: str, payload: Any, headers: Any, timeout: Any) -> dict[str, Any]:
+            sent.append((method, url, payload))
+            return {"status": 200, "body": {}}
+
+        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        hosting.log_history(ENV, {"start": "2026-12-08T10:00:00Z", "end": "2026-12-08T11:00:00Z", "limit": 50})
+        with self.assertRaises(ValueError):
+            hosting.request_database_restore(ENV, {"exportId": " ", "confirm": True})
+        hosting.request_database_restore(ENV, {"exportId": "exp-1", "confirm": True})
+        with self.assertRaises(ValueError):
+            hosting.database_restore(ENV, " ")
+        hosting.database_restore(ENV, "res-1")
+        hosting.schedules(ENV)
+        with self.assertRaises(ValueError):
+            hosting.schedule_run_log(ENV, " ")
+        hosting.schedule_run_log(ENV, "run-1")
+        with self.assertRaises(ValueError):
+            hosting.pause_schedule(ENV, " ")
+        hosting.pause_schedule(ENV, "cleanup")
+        hosting.resume_schedule(ENV, "cleanup")
+        hosting.run_schedule_now(ENV, "cleanup")
+
+        base = "http://localhost:8080/api/v1/app-hosting/companies/acme/environments/env-1"
+        self.assertEqual(
+            sent,
+            [
+                (
+                    "GET",
+                    f"{base}/log-history?start=2026-12-08T10%3A00%3A00Z&end=2026-12-08T11%3A00%3A00Z&limit=50",
+                    None,
+                ),
+                ("POST", f"{base}/database-restores", {"exportId": "exp-1", "confirm": True}),
+                ("GET", f"{base}/database-restores/res-1", None),
+                ("GET", f"{base}/schedules", None),
+                ("GET", f"{base}/schedules/runs/run-1/log", None),
+                ("POST", f"{base}/schedules/cleanup/pause", None),
+                ("POST", f"{base}/schedules/cleanup/resume", None),
+                ("POST", f"{base}/schedules/cleanup/run", None),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

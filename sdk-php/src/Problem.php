@@ -27,6 +27,26 @@ final class Problem
     public const DATABASE_EXPORT_REFUSED_CODE = "database_export_refused";
     /** A download of an export the app does not have. */
     public const DATABASE_EXPORT_NOT_FOUND_CODE = "database_export_not_found";
+    /** A log-history window longer than six hours. */
+    public const LOG_HISTORY_RANGE_TOO_LONG_CODE = "log_history_range_too_long";
+    /** A log-history window older than 30 days. */
+    public const LOG_HISTORY_TOO_OLD_CODE = "log_history_too_old";
+    /** Malformed start, end or limit parameters on a log-history request. */
+    public const INVALID_LOG_HISTORY_RANGE_CODE = "invalid_log_history_range";
+    /** A database restore without confirm: true. */
+    public const DATABASE_RESTORE_NOT_CONFIRMED_CODE = "database_restore_not_confirmed";
+    /** Hosting refused a database restore; the detail says why. */
+    public const DATABASE_RESTORE_REFUSED_CODE = "database_restore_refused";
+    /** A read of a database restore the app does not have. */
+    public const DATABASE_RESTORE_NOT_FOUND_CODE = "database_restore_not_found";
+    /** The app's environment has not been created yet. */
+    public const NOT_PROVISIONED_CODE = "not_provisioned";
+    /** A malformed scheduled job key. */
+    public const INVALID_SCHEDULE_KEY_CODE = "invalid_schedule_key";
+    /** A malformed scheduled job run name. */
+    public const INVALID_SCHEDULE_RUN_CODE = "invalid_schedule_run";
+    /** An active conflicting run prevents queuing an immediate schedule run. */
+    public const HOSTING_CONFLICT_CODE = "hosting_conflict";
     /** A usage batch that would register a meter past the app's 32; nothing was stored. */
     public const APP_USAGE_METER_LIMIT_CODE = "app_usage_meter_limit";
     /** An app server credential past the app's limit. */

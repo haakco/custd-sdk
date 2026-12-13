@@ -28,3 +28,73 @@ describe("AppHostingClient.remove", () => {
     expect(answer.removal?.reference).toBe("ref-1");
   });
 });
+
+describe("AppHostingClient log history, database restore, and schedules", () => {
+  it("sends log-history query, database restore body, and schedule actions", async () => {
+    const sent: Array<{ method: string; path: string; body?: unknown }> = [];
+    const client = new AppHostingClient(async <T>(method: string, path: string, body?: unknown) => {
+      sent.push({ method, path, body });
+      return {} as T;
+    });
+
+    await client.getAppHostingLogHistory(env, {
+      start: "2026-12-08T10:00:00Z",
+      end: "2026-12-08T11:00:00Z",
+      limit: 50,
+    });
+    expect(() => client.requestAppHostingDatabaseRestore(env, { exportId: " ", confirm: true })).toThrow(/export id/);
+    await client.requestAppHostingDatabaseRestore(env, { exportId: "exp-1", confirm: true });
+    expect(() => client.getAppHostingDatabaseRestore(env, " ")).toThrow(/restore id/);
+    await client.getAppHostingDatabaseRestore(env, "res-1");
+    await client.listAppHostingSchedules(env);
+    expect(() => client.getAppHostingScheduleRunLog(env, " ")).toThrow(/run name/);
+    await client.getAppHostingScheduleRunLog(env, "run-1");
+    expect(() => client.pauseAppHostingSchedule(env, " ")).toThrow(/key/);
+    await client.pauseAppHostingSchedule(env, "cleanup");
+    await client.resumeAppHostingSchedule(env, "cleanup");
+    await client.runAppHostingScheduleNow(env, "cleanup");
+
+    expect(sent).toEqual([
+      {
+        method: "GET",
+        path: "/app-hosting/companies/acme/environments/env-1/log-history?start=2026-12-08T10%3A00%3A00Z&end=2026-12-08T11%3A00%3A00Z&limit=50",
+        body: undefined,
+      },
+      {
+        method: "POST",
+        path: "/app-hosting/companies/acme/environments/env-1/database-restores",
+        body: { exportId: "exp-1", confirm: true },
+      },
+      {
+        method: "GET",
+        path: "/app-hosting/companies/acme/environments/env-1/database-restores/res-1",
+        body: undefined,
+      },
+      {
+        method: "GET",
+        path: "/app-hosting/companies/acme/environments/env-1/schedules",
+        body: undefined,
+      },
+      {
+        method: "GET",
+        path: "/app-hosting/companies/acme/environments/env-1/schedules/runs/run-1/log",
+        body: undefined,
+      },
+      {
+        method: "POST",
+        path: "/app-hosting/companies/acme/environments/env-1/schedules/cleanup/pause",
+        body: undefined,
+      },
+      {
+        method: "POST",
+        path: "/app-hosting/companies/acme/environments/env-1/schedules/cleanup/resume",
+        body: undefined,
+      },
+      {
+        method: "POST",
+        path: "/app-hosting/companies/acme/environments/env-1/schedules/cleanup/run",
+        body: undefined,
+      },
+    ]);
+  });
+});

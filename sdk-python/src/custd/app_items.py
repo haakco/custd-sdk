@@ -65,6 +65,7 @@ from .app_types import (
     ProjectRunCreateRequest,
 )
 from .client import AdminTransport, default_admin_transport, problem_request_error, validate_measurement_results
+from .native_sign_in import NativeSignInBlock
 
 APP_ITEM_SITE_KEY_HEADER = "X-Custd-Site-Key"
 APP_ITEM_USER_TOKEN_HEADER = "X-Custd-User-Token"
@@ -130,6 +131,7 @@ class AppDiscoveryDocument(TypedDict):
     identityMode: str
     allowedOrigins: list[str]
     signIn: NotRequired[AppDiscoverySignIn]
+    nativeSignIn: NotRequired[NativeSignInBlock]
     pageViewSchemaVersion: NotRequired[str]
 
 
