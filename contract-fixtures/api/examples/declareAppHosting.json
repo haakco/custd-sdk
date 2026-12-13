@@ -37,10 +37,24 @@
         ],
         "runtime": "dotnet",
         "runtimeVersion": "example",
+        "schedules": [
+          {
+            "command": [
+              "example"
+            ],
+            "cron": "example",
+            "key": "example",
+            "timeoutSeconds": 1,
+            "timezone": "example"
+          }
+        ],
         "secrets": [
           {
             "name": "example"
           }
+        ],
+        "sourceExclude": [
+          "example"
         ],
         "sourceRoot": "example",
         "systemPackages": [

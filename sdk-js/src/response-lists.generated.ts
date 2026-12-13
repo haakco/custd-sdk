@@ -20,6 +20,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "profileFieldKeys",
     "registrationPolicies",
   ],
+  "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases": ["releases"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories": ["directories"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/export":
     ["identities", "identities[].traits", "memberships", "profileValues"],
@@ -508,7 +509,10 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "declaration.server.buildCommand",
     "declaration.server.env",
     "declaration.server.runCommand",
+    "declaration.server.schedules",
+    "declaration.server.schedules[].command",
     "declaration.server.secrets",
+    "declaration.server.sourceExclude",
     "declaration.server.systemPackages",
   ],
   "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains": [
@@ -519,6 +523,10 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "installations",
     "installations[].repositories",
   ],
+  "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/log-history": [
+    "entries",
+    "entries[].lines",
+  ],
   "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/logs": [
     "entries",
     "entries[].lines",
@@ -528,7 +536,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "databases",
     "databases[].extensions",
   ],
-  "GET /api/v1/app-hosts/{host}/discovery": ["allowedOrigins", "capabilities"],
+  "GET /api/v1/app-hosts/{host}/discovery": ["allowedOrigins", "capabilities", "nativeSignIn.redirectUris"],
   "GET /api/v1/campaign-email/archives/{companySlug}": ["items"],
   "GET /api/v1/campaign-email/audience-lists/{companySlug}": ["lists"],
   "GET /api/v1/campaign-email/contacts/{companySlug}/fields": ["fields"],
@@ -818,6 +826,13 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   ],
   "PATCH /api/v1/producer-provisioning/{clientId}/environment": ["allowedEnvironments", "scopes"],
   "POST /api/v1/admin/auth-projects/{projectId}/delete": ["hosting"],
+  "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases": ["manifest.files"],
+  "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases/{releaseId}/verify": [
+    "manifest.files",
+  ],
+  "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases/{releaseId}/withdraw": [
+    "manifest.files",
+  ],
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/clients/reconcile": ["clients"],
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/profile":
     ["fields", "missingRequired"],
@@ -1698,7 +1713,10 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "declaration.server.buildCommand",
     "declaration.server.env",
     "declaration.server.runCommand",
+    "declaration.server.schedules",
+    "declaration.server.schedules[].command",
     "declaration.server.secrets",
+    "declaration.server.sourceExclude",
     "declaration.server.systemPackages",
   ],
   "PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}": ["definition.steps", "emails"],
