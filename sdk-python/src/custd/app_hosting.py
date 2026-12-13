@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from typing import Literal, NotRequired, TypedDict, TypeVar
+from urllib.parse import urlencode
 
 from .client import AdminTransport, CustdClient, _decode_dto, problem_request_error, quote_path
 
@@ -20,6 +21,26 @@ DATABASE_EXPORT_REFUSED_CODE = "database_export_refused"
 """Hosting's refusal of an export or download, in its own words."""
 DATABASE_EXPORT_NOT_FOUND_CODE = "database_export_not_found"
 """A download of an export the app does not have."""
+LOG_HISTORY_RANGE_TOO_LONG_CODE = "log_history_range_too_long"
+"""A log-history window longer than six hours."""
+LOG_HISTORY_TOO_OLD_CODE = "log_history_too_old"
+"""A log-history window older than 30 days."""
+INVALID_LOG_HISTORY_RANGE_CODE = "invalid_log_history_range"
+"""Malformed start, end or limit parameters on a log-history request."""
+DATABASE_RESTORE_NOT_CONFIRMED_CODE = "database_restore_not_confirmed"
+"""A database restore without confirm: true."""
+DATABASE_RESTORE_REFUSED_CODE = "database_restore_refused"
+"""Hosting's refusal of a database restore, in its own words."""
+DATABASE_RESTORE_NOT_FOUND_CODE = "database_restore_not_found"
+"""A read of a database restore the app does not have."""
+NOT_PROVISIONED_CODE = "not_provisioned"
+"""The app's environment has not been created yet."""
+INVALID_SCHEDULE_KEY_CODE = "invalid_schedule_key"
+"""A malformed scheduled job key."""
+INVALID_SCHEDULE_RUN_CODE = "invalid_schedule_run"
+"""A malformed scheduled job run name."""
+HOSTING_CONFLICT_CODE = "hosting_conflict"
+"""An active conflicting run prevents queuing an immediate schedule run."""
 
 
 class AppHostingEnvironment(TypedDict):
@@ -49,6 +70,16 @@ class AppHostingSecretEnv(TypedDict):
     name: str
 
 
+class AppHostingSchedule(TypedDict):
+    """Named recurring job run from the app's release bundle with the server's environment."""
+
+    key: str
+    command: list[str]
+    cron: str
+    timezone: NotRequired[str]
+    timeoutSeconds: NotRequired[int]
+
+
 class AppHostingServer(TypedDict):
     """The app server. runCommand starts it, run in sourceRoot (omitted for the repository root).
 
@@ -66,11 +97,14 @@ class AppHostingServer(TypedDict):
     resources: AppHostingServerResources
     port: int
     sourceRoot: NotRequired[str]
+    sourceExclude: NotRequired[list[str]]
     buildCommand: NotRequired[list[str]]
     runtimeVersion: NotRequired[str]
+    packageSize: NotRequired[Literal["1x", "2x", "3x"]]
     systemPackages: NotRequired[list[str]]
     env: NotRequired[list[AppHostingEnvVar]]
     secrets: NotRequired[list[AppHostingSecretEnv]]
+    schedules: NotRequired[list[AppHostingSchedule]]
 
 
 class AppHostingDatabase(TypedDict):
@@ -150,12 +184,103 @@ class AppHostingLogs(TypedDict):
     detail: NotRequired[str]
 
 
+class AppHostingDatabaseBackup(TypedDict):
+    state: str
+    lastSuccessAt: NotRequired[str]
+    detail: NotRequired[str]
+
+
 class AppHostingDatabaseStatus(TypedDict):
     name: str
     engine: str
     extensions: list[str]
+    backup: NotRequired[AppHostingDatabaseBackup]
     retirementStatus: NotRequired[str]
     retirementFailure: NotRequired[str]
+
+
+class AppHostingLogHistoryQuery(TypedDict):
+    start: NotRequired[str]
+    end: NotRequired[str]
+    limit: NotRequired[int]
+
+
+class AppHostingLogHistory(TypedDict):
+    start: str
+    end: str
+    entries: list[AppHostingLogEntry]
+    excludedEntries: int
+    readable: bool
+    truncated: bool
+    detail: NotRequired[str]
+
+
+class AppHostingDatabaseRestoreRequest(TypedDict):
+    exportId: str
+    confirm: bool
+
+
+class AppHostingDatabaseRestore(TypedDict):
+    id: str
+    status: str
+    phase: str
+    isOpen: bool
+    holdsWriters: bool
+    requestedAt: NotRequired[str]
+    completedAt: NotRequired[str]
+    failure: NotRequired[str]
+
+
+class AppHostingScheduleJob(TypedDict):
+    key: str
+    name: str
+    schedule: str
+    timezone: str
+    concurrencyPolicy: str
+    activeRuns: int
+    suspended: bool
+    lastScheduledAt: NotRequired[str]
+    lastSucceededAt: NotRequired[str]
+
+
+class AppHostingScheduleRun(TypedDict):
+    name: str
+    kind: str
+    status: str
+    command: NotRequired[str]
+    durationSeconds: NotRequired[int]
+    finishedAt: NotRequired[str]
+    image: NotRequired[str]
+    message: NotRequired[str]
+    observedAt: NotRequired[str]
+    processKey: NotRequired[str]
+    reason: NotRequired[str]
+    release: NotRequired[str]
+    retryOf: NotRequired[str]
+    revision: NotRequired[str]
+    scheduledAt: NotRequired[str]
+    startedAt: NotRequired[str]
+
+
+class AppHostingScheduleJobs(TypedDict):
+    source: str
+    jobs: list[AppHostingScheduleJob]
+    runs: list[AppHostingScheduleRun]
+    detail: NotRequired[str]
+
+
+class AppHostingScheduleRunLog(TypedDict):
+    source: str
+    output: str
+    name: str
+    detail: NotRequired[str]
+
+
+class AppHostingScheduleRunAccepted(TypedDict):
+    scheduleKey: str
+    runToken: str
+    runName: str
+    message: str
 
 
 class AppHostingBucketStatus(TypedDict):
@@ -474,6 +599,71 @@ class AppHostingClient:
     ) -> AppHostingGitHubRepositorySelection:
         return self._call(AppHostingGitHubRepositorySelection, "POST", env, "/github/repository", dict(request))
 
+    def log_history(
+        self, env: AppHostingEnvironment, query: AppHostingLogHistoryQuery | None = None
+    ) -> AppHostingLogHistory:
+        """Retained container log lines for one window."""
+        suffix = "/log-history"
+        if query:
+            params: dict[str, str] = {}
+            start = (query.get("start") or "").strip()
+            end = (query.get("end") or "").strip()
+            limit = query.get("limit")
+            if start:
+                params["start"] = start
+            if end:
+                params["end"] = end
+            if limit is not None and limit > 0:
+                params["limit"] = str(limit)
+            if params:
+                suffix = f"{suffix}?{urlencode(params)}"
+        return self._call(AppHostingLogHistory, "GET", env, suffix)
+
+    def request_database_restore(
+        self, env: AppHostingEnvironment, request: AppHostingDatabaseRestoreRequest
+    ) -> AppHostingDatabaseRestore:
+        """Overwrite the app's live database from one finished export; confirm must be True."""
+        export_id = request["exportId"].strip()
+        if not export_id:
+            raise ValueError("custd: app hosting database restore needs an export id")
+        return self._call(
+            AppHostingDatabaseRestore,
+            "POST",
+            env,
+            "/database-restores",
+            {"exportId": export_id, "confirm": request["confirm"]},
+        )
+
+    def database_restore(self, env: AppHostingEnvironment, restore_id: str) -> AppHostingDatabaseRestore:
+        """Read one database restore operation's status and phase."""
+        restore = restore_id.strip()
+        if not restore:
+            raise ValueError("custd: app hosting database restore needs a restore id")
+        return self._call(AppHostingDatabaseRestore, "GET", env, f"/database-restores/{quote_path(restore)}")
+
+    def schedules(self, env: AppHostingEnvironment) -> AppHostingScheduleJobs:
+        """List each declared scheduled job's current state and recent runs."""
+        return self._call(AppHostingScheduleJobs, "GET", env, "/schedules")
+
+    def schedule_run_log(self, env: AppHostingEnvironment, run_name: str) -> AppHostingScheduleRunLog:
+        """Read one scheduled job run's container output on demand."""
+        run = run_name.strip()
+        if not run:
+            raise ValueError("custd: app hosting schedule run log needs a run name")
+        return self._call(AppHostingScheduleRunLog, "GET", env, f"/schedules/runs/{quote_path(run)}/log")
+
+    def pause_schedule(self, env: AppHostingEnvironment, key: str) -> None:
+        """Pause future scheduled runs of one declared job."""
+        self._exchange("POST", self._path(env, f"{_schedule_suffix(key)}/pause"))
+
+    def resume_schedule(self, env: AppHostingEnvironment, key: str) -> None:
+        """Resume future scheduled runs of one paused declared job."""
+        self._exchange("POST", self._path(env, f"{_schedule_suffix(key)}/resume"))
+
+    def run_schedule_now(self, env: AppHostingEnvironment, key: str) -> AppHostingScheduleRunAccepted:
+        """Queue an immediate run of one declared job."""
+        return self._call(AppHostingScheduleRunAccepted, "POST", env, f"{_schedule_suffix(key)}/run")
+
     def _call(
         self,
         dto: type[_DTO],
@@ -517,6 +707,13 @@ def _domain_suffix(domain_id: str) -> str:
     if not domain:
         raise ValueError("custd: app hosting domain needs an id")
     return f"/domains/{quote_path(domain)}"
+
+
+def _schedule_suffix(key: str) -> str:
+    trimmed = key.strip()
+    if not trimmed:
+        raise ValueError("custd: app hosting schedule needs a key")
+    return f"/schedules/{quote_path(trimmed)}"
 
 
 def _limit_path(company_slug: str) -> str:

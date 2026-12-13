@@ -54,6 +54,8 @@ def exclusion(method: str, path: str, router_mount: bool = False) -> str | None:
         return "private mutual-TLS auth-domain actuator transport"
     if path.startswith(("/oauth/", "/admin/identities")):
         return "identity-provider callback or gateway hook"
+    if path == "/oauth2/register":
+        return "OAuth 2.0 dynamic client registration protocol endpoint"
     if path.startswith("/.well-known/oauth"):
         return "OAuth discovery protocol"
     if path == "/api/v1/github/webhooks":

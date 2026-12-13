@@ -45,6 +45,14 @@ final class AppHostingRows
             [sprintf(self::ROOT, 'POST', '/domains/{domainId}/check'), 'POST', $values + ['domainId' => 'dom-1'], fn (CustdClient $c) => $c->appHosting()->checkDomain($env, 'dom-1')],
             [sprintf(self::ROOT, 'POST', '/domains/{domainId}/main'), 'POST', $values + ['domainId' => 'dom-1'], fn (CustdClient $c) => $c->appHosting()->makeDomainMain($env, 'dom-1')],
             [sprintf(self::ROOT, 'DELETE', '/domains/{domainId}'), 'DELETE', $values + ['domainId' => 'dom-1'], fn (CustdClient $c) => $c->appHosting()->removeDomain($env, 'dom-1')],
+            [sprintf(self::ROOT, 'GET', '/log-history'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->logHistory($env, new AH\LogHistoryQuery('2026-12-08T10:00:00Z', '2026-12-08T11:00:00Z', 50))],
+            [sprintf(self::ROOT, 'POST', '/database-restores'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->requestDatabaseRestore($env, new AH\DatabaseRestoreRequest('exp-1', true))],
+            [sprintf(self::ROOT, 'GET', '/database-restores/{restoreId}'), 'GET', $values + ['restoreId' => 'res-1'], fn (CustdClient $c) => $c->appHosting()->databaseRestore($env, 'res-1')],
+            [sprintf(self::ROOT, 'GET', '/schedules'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->schedules($env)],
+            [sprintf(self::ROOT, 'GET', '/schedules/runs/{runName}/log'), 'GET', $values + ['runName' => 'run-1'], fn (CustdClient $c) => $c->appHosting()->scheduleRunLog($env, 'run-1')],
+            [sprintf(self::ROOT, 'POST', '/schedules/{key}/pause'), 'POST', $values + ['key' => 'cleanup'], fn (CustdClient $c) => $c->appHosting()->pauseSchedule($env, 'cleanup')],
+            [sprintf(self::ROOT, 'POST', '/schedules/{key}/resume'), 'POST', $values + ['key' => 'cleanup'], fn (CustdClient $c) => $c->appHosting()->resumeSchedule($env, 'cleanup')],
+            [sprintf(self::ROOT, 'POST', '/schedules/{key}/run'), 'POST', $values + ['key' => 'cleanup'], fn (CustdClient $c) => $c->appHosting()->runScheduleNow($env, 'cleanup')],
         ];
     }
 }

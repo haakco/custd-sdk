@@ -12,6 +12,26 @@ export const APP_HOSTING_PROBLEM_CODES = {
     databaseExportRefused: "database_export_refused",
     /** A download of an export the app does not have. */
     databaseExportNotFound: "database_export_not_found",
+    /** A log-history window longer than six hours. */
+    logHistoryRangeTooLong: "log_history_range_too_long",
+    /** A log-history window older than 30 days. */
+    logHistoryTooOld: "log_history_too_old",
+    /** Malformed start, end or limit parameters on a log-history request. */
+    invalidLogHistoryRange: "invalid_log_history_range",
+    /** A database restore without confirm: true. */
+    databaseRestoreNotConfirmed: "database_restore_not_confirmed",
+    /** Hosting's refusal of a database restore, in its words. */
+    databaseRestoreRefused: "database_restore_refused",
+    /** A read of a database restore the app does not have. */
+    databaseRestoreNotFound: "database_restore_not_found",
+    /** The app's environment has not been created yet. */
+    notProvisioned: "not_provisioned",
+    /** A malformed scheduled job key. */
+    invalidScheduleKey: "invalid_schedule_key",
+    /** A malformed scheduled job run name. */
+    invalidScheduleRun: "invalid_schedule_run",
+    /** An active conflicting run prevents queuing an immediate schedule run. */
+    hostingConflict: "hosting_conflict",
 };
 /** A project environment's server-side app: declaration, deploys, removal, read-back and GitHub. */
 export class AppHostingClient {
@@ -135,6 +155,56 @@ export class AppHostingClient {
     selectRepository(env, input, options) {
         return this.request("POST", `${appHostingPath(env)}/github/repository`, input, options);
     }
+    /** Retained container log lines for one window. */
+    getAppHostingLogHistory(env, query = {}, options) {
+        const params = new URLSearchParams();
+        if (query.start !== undefined && query.start.trim() !== "")
+            params.set("start", query.start.trim());
+        if (query.end !== undefined && query.end.trim() !== "")
+            params.set("end", query.end.trim());
+        if (query.limit !== undefined && query.limit > 0)
+            params.set("limit", String(query.limit));
+        const encoded = params.toString();
+        const suffix = encoded ? `/log-history?${encoded}` : "/log-history";
+        return this.request("GET", `${appHostingPath(env)}${suffix}`, undefined, options);
+    }
+    /** Overwrites the app's live database from one finished export; confirm must be true. */
+    requestAppHostingDatabaseRestore(env, input, options) {
+        const exportId = input.exportId.trim();
+        if (!exportId)
+            throw new Error("custd: app hosting database restore needs an export id");
+        return this.request("POST", `${appHostingPath(env)}/database-restores`, { exportId, confirm: input.confirm }, options);
+    }
+    /** Reads one database restore operation's status and phase. */
+    getAppHostingDatabaseRestore(env, restoreId, options) {
+        const id = restoreId.trim();
+        if (!id)
+            throw new Error("custd: app hosting database restore needs a restore id");
+        return this.request("GET", `${appHostingPath(env)}/database-restores/${encodeURIComponent(id)}`, undefined, options);
+    }
+    /** Lists each declared scheduled job's current state and recent runs. */
+    listAppHostingSchedules(env, options) {
+        return this.request("GET", `${appHostingPath(env)}/schedules`, undefined, options);
+    }
+    /** Reads one scheduled job run's container output on demand. */
+    getAppHostingScheduleRunLog(env, runName, options) {
+        const name = runName.trim();
+        if (!name)
+            throw new Error("custd: app hosting schedule run log needs a run name");
+        return this.request("GET", `${appHostingPath(env)}/schedules/runs/${encodeURIComponent(name)}/log`, undefined, options);
+    }
+    /** Pauses future scheduled runs of one declared job. */
+    pauseAppHostingSchedule(env, key, options) {
+        return this.request("POST", `${appHostingSchedulePath(env, key)}/pause`, undefined, options);
+    }
+    /** Resumes future scheduled runs of one paused declared job. */
+    resumeAppHostingSchedule(env, key, options) {
+        return this.request("POST", `${appHostingSchedulePath(env, key)}/resume`, undefined, options);
+    }
+    /** Queues an immediate run of one declared job. */
+    runAppHostingScheduleNow(env, key, options) {
+        return this.request("POST", `${appHostingSchedulePath(env, key)}/run`, undefined, options);
+    }
 }
 function appHostingCompanyPath(companySlug) {
     const company = companySlug.trim();
@@ -153,6 +223,12 @@ function appHostingDomainPath(env, domainId) {
     if (!id)
         throw new Error("custd: app hosting domain needs an id");
     return `${appHostingPath(env)}/domains/${encodeURIComponent(id)}`;
+}
+function appHostingSchedulePath(env, key) {
+    const trimmed = key.trim();
+    if (!trimmed)
+        throw new Error("custd: app hosting schedule needs a key");
+    return `${appHostingPath(env)}/schedules/${encodeURIComponent(trimmed)}`;
 }
 function appHostingPath(env) {
     const company = env.companySlug.trim();

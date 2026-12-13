@@ -889,3 +889,81 @@ fn oauth_client_roles_are_sent_on_create_and_set_roles() {
         json!({"roles": ["tenant_analyst"], "capabilities": []})
     );
 }
+
+#[test]
+fn app_hosting_log_history_database_restore_and_schedules() {
+    let server = FakeServer::start(vec![
+        answer(
+            200,
+            r#"{"start":"2026-12-08T10:00:00Z","end":"2026-12-08T11:00:00Z","entries":[],"excludedEntries":2,"readable":true,"truncated":false}"#,
+        ),
+        answer(
+            201,
+            r#"{"id":"res-1","status":"queued","phase":"pending","isOpen":true,"holdsWriters":false}"#,
+        ),
+        answer(204, ""),
+    ]);
+    let client = CustdClient::new(&server.base_url, "t");
+    let env = custd_sdk::AppHostingEnvironment {
+        company_slug: "acme".into(),
+        project_environment_uuid: "env-1".into(),
+    };
+
+    let history = client
+        .app_hosting_log_history(
+            &env,
+            &custd_sdk::AppHostingLogHistoryQuery {
+                start: Some("2026-12-08T10:00:00Z".into()),
+                end: Some("2026-12-08T11:00:00Z".into()),
+                limit: Some(50),
+            },
+        )
+        .expect("log history");
+    assert!(history.readable);
+    assert_eq!(history.excluded_entries, 2);
+    let log_req = server.next();
+    assert_eq!(log_req.method, "GET");
+    assert_eq!(
+        log_req.target,
+        "/api/v1/app-hosting/companies/acme/environments/env-1/log-history?start=2026-12-08T10%3A00%3A00Z&end=2026-12-08T11%3A00%3A00Z&limit=50"
+    );
+
+    assert!(
+        client
+            .request_app_hosting_database_restore(
+                &env,
+                &custd_sdk::AppHostingDatabaseRestoreRequest {
+                    export_id: " ".into(),
+                    confirm: true,
+                },
+            )
+            .is_err()
+    );
+    let restore = client
+        .request_app_hosting_database_restore(
+            &env,
+            &custd_sdk::AppHostingDatabaseRestoreRequest {
+                export_id: "exp-1".into(),
+                confirm: true,
+            },
+        )
+        .expect("restore");
+    assert_eq!(restore.id, "res-1");
+    let restore_req = server.next();
+    assert_eq!(restore_req.method, "POST");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&restore_req.body).unwrap(),
+        json!({"exportId": "exp-1", "confirm": true})
+    );
+
+    assert!(client.pause_app_hosting_schedule(&env, " ").is_err());
+    client
+        .pause_app_hosting_schedule(&env, "cleanup")
+        .expect("paused");
+    let pause_req = server.next();
+    assert_eq!(pause_req.method, "POST");
+    assert_eq!(
+        pause_req.target,
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/pause"
+    );
+}

@@ -1,11 +1,14 @@
 use custd_sdk::{
     AppHostingDatabaseExport, AppHostingDatabaseExportDownload, AppHostingDatabaseExportList,
-    AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingDomain, AppHostingDomainList,
-    AppHostingDomainRequest, AppHostingEnvironment, AppHostingEnvironmentLimit,
-    AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList, AppHostingGitHubCallback,
-    AppHostingGitHubCallbackRequest, AppHostingGitHubConnect, AppHostingGitHubConnection,
-    AppHostingGitHubRepositoryRequest, AppHostingGitHubRepositorySelection, AppHostingLogs,
-    AppHostingResourceStatus, AppHostingSelectedRepository, AppHostingStatus,
+    AppHostingDatabaseRestore, AppHostingDatabaseRestoreRequest, AppHostingDeclaration,
+    AppHostingDeclarationResponse, AppHostingDomain, AppHostingDomainList, AppHostingDomainRequest,
+    AppHostingEnvironment, AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest,
+    AppHostingEnvironmentList, AppHostingGitHubCallback, AppHostingGitHubCallbackRequest,
+    AppHostingGitHubConnect, AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
+    AppHostingGitHubRepositorySelection, AppHostingLogHistory, AppHostingLogHistoryQuery,
+    AppHostingLogs, AppHostingResourceStatus, AppHostingScheduleJobs,
+    AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingSelectedRepository,
+    AppHostingStatus,
 };
 
 use super::round_trip;
@@ -242,6 +245,77 @@ fn domain_rows() -> Vec<Row> {
             "app-delivery DELETE /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains/{domainId}",
             "/api/v1/app-hosting/companies/acme/environments/env-1/domains/dom-1",
             |c| drop(c.custd.remove_app_hosting_domain(&env(), "dom-1")),
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/log-history",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/log-history?start=2026-12-08T10%3A00%3A00Z&end=2026-12-08T11%3A00%3A00Z&limit=50",
+            |c| {
+                let _ = c.custd.app_hosting_log_history(
+                    &env(),
+                    &AppHostingLogHistoryQuery {
+                        start: Some("2026-12-08T10:00:00Z".into()),
+                        end: Some("2026-12-08T11:00:00Z".into()),
+                        limit: Some(50),
+                    },
+                );
+            },
+            round_trip::<AppHostingLogHistory>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-restores",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/database-restores",
+            |c| {
+                let _ = c.custd.request_app_hosting_database_restore(
+                    &env(),
+                    &AppHostingDatabaseRestoreRequest {
+                        export_id: "exp-1".into(),
+                        confirm: true,
+                    },
+                );
+            },
+            round_trip::<AppHostingDatabaseRestore>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-restores/{restoreId}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/database-restores/res-1",
+            |c| {
+                let _ = c.custd.app_hosting_database_restore(&env(), "res-1");
+            },
+            round_trip::<AppHostingDatabaseRestore>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/schedules",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/schedules",
+            |c| {
+                let _ = c.custd.app_hosting_schedules(&env());
+            },
+            round_trip::<AppHostingScheduleJobs>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/schedules/runs/{runName}/log",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/runs/run-1/log",
+            |c| {
+                let _ = c.custd.app_hosting_schedule_run_log(&env(), "run-1");
+            },
+            round_trip::<AppHostingScheduleRunLog>,
+        ),
+        bodiless(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/schedules/{key}/pause",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/pause",
+            |c| drop(c.custd.pause_app_hosting_schedule(&env(), "cleanup")),
+        ),
+        bodiless(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/schedules/{key}/resume",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/resume",
+            |c| drop(c.custd.resume_app_hosting_schedule(&env(), "cleanup")),
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/schedules/{key}/run",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/run",
+            |c| {
+                let _ = c.custd.run_app_hosting_schedule_now(&env(), "cleanup");
+            },
+            round_trip::<AppHostingScheduleRunAccepted>,
         ),
     ]
 }

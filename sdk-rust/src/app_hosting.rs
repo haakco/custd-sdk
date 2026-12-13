@@ -21,6 +21,26 @@ pub const APP_HOSTING_NO_DATABASE_CODE: &str = "no_database";
 pub const APP_HOSTING_DATABASE_EXPORT_REFUSED_CODE: &str = "database_export_refused";
 /// A download of an export the app does not have.
 pub const APP_HOSTING_DATABASE_EXPORT_NOT_FOUND_CODE: &str = "database_export_not_found";
+/// A log-history window longer than six hours.
+pub const APP_HOSTING_LOG_HISTORY_RANGE_TOO_LONG_CODE: &str = "log_history_range_too_long";
+/// A log-history window older than 30 days.
+pub const APP_HOSTING_LOG_HISTORY_TOO_OLD_CODE: &str = "log_history_too_old";
+/// Malformed start, end or limit parameters on a log-history request.
+pub const APP_HOSTING_INVALID_LOG_HISTORY_RANGE_CODE: &str = "invalid_log_history_range";
+/// A database restore without `confirm: true`.
+pub const APP_HOSTING_DATABASE_RESTORE_NOT_CONFIRMED_CODE: &str = "database_restore_not_confirmed";
+/// Hosting refused a database restore, in its own words.
+pub const APP_HOSTING_DATABASE_RESTORE_REFUSED_CODE: &str = "database_restore_refused";
+/// A read of a database restore the app does not have.
+pub const APP_HOSTING_DATABASE_RESTORE_NOT_FOUND_CODE: &str = "database_restore_not_found";
+/// The app's environment has not been created yet.
+pub const APP_HOSTING_NOT_PROVISIONED_CODE: &str = "not_provisioned";
+/// A malformed scheduled job key.
+pub const APP_HOSTING_INVALID_SCHEDULE_KEY_CODE: &str = "invalid_schedule_key";
+/// A malformed scheduled job run name.
+pub const APP_HOSTING_INVALID_SCHEDULE_RUN_CODE: &str = "invalid_schedule_run";
+/// An active conflicting run prevents queuing an immediate schedule run.
+pub const APP_HOSTING_HOSTING_CONFLICT_CODE: &str = "hosting_conflict";
 
 /// One company's project environment.
 #[derive(Debug, Clone, Default)]
@@ -58,6 +78,12 @@ pub struct AppHostingServer {
         deserialize_with = "null_as_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
+    pub source_exclude: Vec<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
     pub build_command: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub run_command: Vec<String>,
@@ -65,6 +91,8 @@ pub struct AppHostingServer {
     pub runtime: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub runtime_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub package_size: Option<String>,
     #[serde(
         default,
         deserialize_with = "null_as_empty",
@@ -84,8 +112,28 @@ pub struct AppHostingServer {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub secrets: Vec<AppHostingSecretEnv>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub schedules: Vec<AppHostingSchedule>,
     pub resources: AppHostingServerResources,
     pub port: i64,
+}
+
+/// Named recurring job run from the app's release bundle with the server's environment.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingSchedule {
+    pub key: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub command: Vec<String>,
+    pub cron: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timezone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timeout_seconds: Option<i64>,
 }
 
 /// CPU and memory requests and limits. A zero or absent limit means none.
@@ -311,7 +359,19 @@ pub struct AppHostingResourceStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct AppHostingDatabaseBackup {
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_success_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AppHostingDatabaseStatus {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub backup: Option<AppHostingDatabaseBackup>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retirement_failure: Option<String>,
     pub name: String,
@@ -320,6 +380,140 @@ pub struct AppHostingDatabaseStatus {
     pub retirement_status: Option<String>,
     #[serde(deserialize_with = "null_as_empty")]
     pub extensions: Vec<String>,
+}
+
+/// Window and entry cap for retained server container log history.
+#[derive(Debug, Clone, Default)]
+pub struct AppHostingLogHistoryQuery {
+    pub start: Option<String>,
+    pub end: Option<String>,
+    pub limit: Option<i64>,
+}
+
+/// Retained server container output for one window.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingLogHistory {
+    pub start: String,
+    pub end: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub entries: Vec<AppHostingLogEntry>,
+    pub excluded_entries: i64,
+    pub readable: bool,
+    pub truncated: bool,
+}
+
+/// Request to overwrite the app's live database from one finished export.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingDatabaseRestoreRequest {
+    pub export_id: String,
+    pub confirm: bool,
+}
+
+/// Status and phase of one database restore operation.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingDatabaseRestore {
+    pub id: String,
+    pub status: String,
+    pub phase: String,
+    pub is_open: bool,
+    pub holds_writers: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requested_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure: Option<String>,
+}
+
+/// Current state of one declared scheduled job.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingScheduleJob {
+    pub key: String,
+    pub name: String,
+    pub schedule: String,
+    pub timezone: String,
+    pub concurrency_policy: String,
+    pub active_runs: i64,
+    pub suspended: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_scheduled_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_succeeded_at: Option<String>,
+}
+
+/// One recent scheduled or manual job run.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingScheduleRun {
+    pub name: String,
+    pub kind: String,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub command: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub duration_seconds: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub image: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub process_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub release: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_of: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub scheduled_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+}
+
+/// Declared scheduled jobs and recent runs. `source` is `cluster` or `unavailable`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingScheduleJobs {
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub jobs: Vec<AppHostingScheduleJob>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub runs: Vec<AppHostingScheduleRun>,
+}
+
+/// Container output of one scheduled job run.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingScheduleRunLog {
+    pub source: String,
+    pub output: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+/// Accepted immediate schedule run token and run name.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingScheduleRunAccepted {
+    pub schedule_key: String,
+    pub run_token: String,
+    pub run_name: String,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -711,4 +905,140 @@ impl CustdClient {
     ) -> Result<AppHostingGitHubConnection> {
         self.call(Method::Get, &app_hosting_path(env, "/github")?, NO_BODY)
     }
+
+    /// Read retained server container log lines for one window.
+    pub fn app_hosting_log_history(
+        &self,
+        env: &AppHostingEnvironment,
+        query: &AppHostingLogHistoryQuery,
+    ) -> Result<AppHostingLogHistory> {
+        let mut params = Vec::new();
+        if let Some(start) = query
+            .start
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            params.push(format!("start={}", percent_encode(start)));
+        }
+        if let Some(end) = query
+            .end
+            .as_deref()
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+        {
+            params.push(format!("end={}", percent_encode(end)));
+        }
+        if let Some(limit) = query.limit.filter(|&n| n > 0) {
+            params.push(format!("limit={limit}"));
+        }
+        let suffix = if params.is_empty() {
+            "/log-history".to_string()
+        } else {
+            format!("/log-history?{}", params.join("&"))
+        };
+        self.call(Method::Get, &app_hosting_path(env, &suffix)?, NO_BODY)
+    }
+
+    /// Overwrite the app's live database from one finished export; `confirm` must be true.
+    pub fn request_app_hosting_database_restore(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingDatabaseRestoreRequest,
+    ) -> Result<AppHostingDatabaseRestore> {
+        let export_id = request.export_id.trim();
+        if export_id.is_empty() {
+            return Err(Error::InvalidInput(
+                "app hosting database restore needs an export id".into(),
+            ));
+        }
+        let payload = AppHostingDatabaseRestoreRequest {
+            export_id: export_id.to_owned(),
+            confirm: request.confirm,
+        };
+        self.call(
+            Method::Post,
+            &app_hosting_path(env, "/database-restores")?,
+            Some(&payload),
+        )
+    }
+
+    /// Read one database restore operation's status and phase.
+    pub fn app_hosting_database_restore(
+        &self,
+        env: &AppHostingEnvironment,
+        restore_id: &str,
+    ) -> Result<AppHostingDatabaseRestore> {
+        let restore = restore_id.trim();
+        if restore.is_empty() {
+            return Err(Error::InvalidInput(
+                "app hosting database restore needs a restore id".into(),
+            ));
+        }
+        let path = app_hosting_path(
+            env,
+            &format!("/database-restores/{}", percent_encode(restore)),
+        )?;
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// List each declared scheduled job's current state and recent runs.
+    pub fn app_hosting_schedules(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingScheduleJobs> {
+        self.call(Method::Get, &app_hosting_path(env, "/schedules")?, NO_BODY)
+    }
+
+    /// Read one scheduled job run's container output on demand.
+    pub fn app_hosting_schedule_run_log(
+        &self,
+        env: &AppHostingEnvironment,
+        run_name: &str,
+    ) -> Result<AppHostingScheduleRunLog> {
+        let run = run_name.trim();
+        if run.is_empty() {
+            return Err(Error::InvalidInput(
+                "app hosting schedule run log needs a run name".into(),
+            ));
+        }
+        let path = app_hosting_path(env, &format!("/schedules/runs/{}/log", percent_encode(run)))?;
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Pause future scheduled runs of one declared job.
+    pub fn pause_app_hosting_schedule(&self, env: &AppHostingEnvironment, key: &str) -> Result<()> {
+        self.call(Method::Post, &schedule_path(env, key, "/pause")?, NO_BODY)
+    }
+
+    /// Resume future scheduled runs of one paused declared job.
+    pub fn resume_app_hosting_schedule(
+        &self,
+        env: &AppHostingEnvironment,
+        key: &str,
+    ) -> Result<()> {
+        self.call(Method::Post, &schedule_path(env, key, "/resume")?, NO_BODY)
+    }
+
+    /// Queue an immediate run of one declared job.
+    pub fn run_app_hosting_schedule_now(
+        &self,
+        env: &AppHostingEnvironment,
+        key: &str,
+    ) -> Result<AppHostingScheduleRunAccepted> {
+        self.call(Method::Post, &schedule_path(env, key, "/run")?, NO_BODY)
+    }
+}
+
+fn schedule_path(env: &AppHostingEnvironment, key: &str, action: &str) -> Result<String> {
+    let trimmed = key.trim();
+    if trimmed.is_empty() {
+        return Err(Error::InvalidInput(
+            "app hosting schedule needs a key".into(),
+        ));
+    }
+    app_hosting_path(
+        env,
+        &format!("/schedules/{}{action}", percent_encode(trimmed)),
+    )
 }

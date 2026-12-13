@@ -334,6 +334,17 @@ pub struct AuthProjectHosting {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ingest_target: Option<AuthProjectHostingIngestTarget>,
     pub mode: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_sign_in: Option<AuthProjectNativeSignIn>,
+}
+
+/// Hosted app's native sign-in declaration.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthProjectNativeSignIn {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_scheme: Option<String>,
+    pub enabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

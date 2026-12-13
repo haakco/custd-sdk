@@ -16,6 +16,26 @@ export const APP_HOSTING_PROBLEM_CODES = {
   databaseExportRefused: "database_export_refused",
   /** A download of an export the app does not have. */
   databaseExportNotFound: "database_export_not_found",
+  /** A log-history window longer than six hours. */
+  logHistoryRangeTooLong: "log_history_range_too_long",
+  /** A log-history window older than 30 days. */
+  logHistoryTooOld: "log_history_too_old",
+  /** Malformed start, end or limit parameters on a log-history request. */
+  invalidLogHistoryRange: "invalid_log_history_range",
+  /** A database restore without confirm: true. */
+  databaseRestoreNotConfirmed: "database_restore_not_confirmed",
+  /** Hosting's refusal of a database restore, in its words. */
+  databaseRestoreRefused: "database_restore_refused",
+  /** A read of a database restore the app does not have. */
+  databaseRestoreNotFound: "database_restore_not_found",
+  /** The app's environment has not been created yet. */
+  notProvisioned: "not_provisioned",
+  /** A malformed scheduled job key. */
+  invalidScheduleKey: "invalid_schedule_key",
+  /** A malformed scheduled job run name. */
+  invalidScheduleRun: "invalid_schedule_run",
+  /** An active conflicting run prevents queuing an immediate schedule run. */
+  hostingConflict: "hosting_conflict",
 } as const;
 
 export type AppHostingProblemCode = (typeof APP_HOSTING_PROBLEM_CODES)[keyof typeof APP_HOSTING_PROBLEM_CODES];
@@ -40,6 +60,17 @@ export type AppHostingSecretEnv = { name: string };
 /** One declared secret's value. It is written once and never returned. */
 export type AppHostingSecretValue = { value: string };
 
+export type AppHostingPackageSize = "1x" | "2x" | "3x";
+
+/** Named recurring job run from the app's release bundle with the server's environment. */
+export type AppHostingSchedule = {
+  key: string;
+  command: string[];
+  cron: string;
+  timezone?: string;
+  timeoutSeconds?: number;
+};
+
 /**
  * The app server, built from the selected repository. buildCommand builds the server in
  * sourceRoot; a compiled runtime's build must write the executable runCommand names. runCommand starts the server, run in
@@ -51,14 +82,17 @@ export type AppHostingSecretValue = { value: string };
 export type AppHostingServer = {
   repositorySelectionUuid: string;
   sourceRoot?: string;
+  sourceExclude?: string[];
   buildCommand?: string[];
   runCommand: string[];
   runtime: "dotnet" | "go" | "laravel" | "node" | "python" | "ruby" | "rust";
   runtimeVersion?: string;
+  packageSize?: AppHostingPackageSize;
   systemPackages?: string[];
   healthPath: string;
   env?: AppHostingEnvVar[];
   secrets?: AppHostingSecretEnv[];
+  schedules?: AppHostingSchedule[];
   resources: AppHostingServerResources;
   port: number;
 };
@@ -162,12 +196,105 @@ export type AppHostingLogEntry = { container: string; lines: string[] };
 /** Recent container output. readable is false, with a detail, when it cannot be read yet. */
 export type AppHostingLogs = { detail?: string; entries: AppHostingLogEntry[]; readable: boolean };
 
+export type AppHostingDatabaseBackup = {
+  state: string;
+  lastSuccessAt?: string;
+  detail?: string;
+};
+
 export type AppHostingDatabaseStatus = {
+  backup?: AppHostingDatabaseBackup;
   retirementFailure?: string;
   name: string;
   engine: string;
   retirementStatus?: string;
   extensions: string[];
+};
+
+export type AppHostingLogHistoryQuery = {
+  start?: string;
+  end?: string;
+  limit?: number;
+};
+
+/** Retained container output for one window. */
+export type AppHostingLogHistory = {
+  start: string;
+  end: string;
+  detail?: string;
+  entries: AppHostingLogEntry[];
+  excludedEntries: number;
+  readable: boolean;
+  truncated: boolean;
+};
+
+export type AppHostingDatabaseRestoreRequest = {
+  exportId: string;
+  confirm: boolean;
+};
+
+/** Status and phase of one database restore operation. */
+export type AppHostingDatabaseRestore = {
+  id: string;
+  status: string;
+  phase: string;
+  isOpen: boolean;
+  holdsWriters: boolean;
+  requestedAt?: string;
+  completedAt?: string;
+  failure?: string;
+};
+
+export type AppHostingScheduleJob = {
+  key: string;
+  name: string;
+  schedule: string;
+  timezone: string;
+  concurrencyPolicy: string;
+  activeRuns: number;
+  suspended: boolean;
+  lastScheduledAt?: string;
+  lastSucceededAt?: string;
+};
+
+export type AppHostingScheduleRun = {
+  name: string;
+  kind: string;
+  status: string;
+  command?: string;
+  durationSeconds?: number;
+  finishedAt?: string;
+  image?: string;
+  message?: string;
+  observedAt?: string;
+  processKey?: string;
+  reason?: string;
+  release?: string;
+  retryOf?: string;
+  revision?: string;
+  scheduledAt?: string;
+  startedAt?: string;
+};
+
+export type AppHostingScheduleJobs = {
+  source: string;
+  detail?: string;
+  jobs: AppHostingScheduleJob[];
+  runs: AppHostingScheduleRun[];
+};
+
+export type AppHostingScheduleRunLog = {
+  source: string;
+  output: string;
+  name: string;
+  detail?: string;
+};
+
+export type AppHostingScheduleRunAccepted = {
+  scheduleKey: string;
+  runToken: string;
+  runName: string;
+  message: string;
 };
 
 export type AppHostingBucketStatus = {
@@ -437,6 +564,93 @@ export class AppHostingClient {
   ): Promise<AppHostingGitHubRepositorySelection> {
     return this.request("POST", `${appHostingPath(env)}/github/repository`, input, options);
   }
+
+  /** Retained container log lines for one window. */
+  getAppHostingLogHistory(
+    env: AppHostingEnvironment,
+    query: AppHostingLogHistoryQuery = {},
+    options?: RequestOptions,
+  ): Promise<AppHostingLogHistory> {
+    const params = new URLSearchParams();
+    if (query.start !== undefined && query.start.trim() !== "") params.set("start", query.start.trim());
+    if (query.end !== undefined && query.end.trim() !== "") params.set("end", query.end.trim());
+    if (query.limit !== undefined && query.limit > 0) params.set("limit", String(query.limit));
+    const encoded = params.toString();
+    const suffix = encoded ? `/log-history?${encoded}` : "/log-history";
+    return this.request("GET", `${appHostingPath(env)}${suffix}`, undefined, options);
+  }
+
+  /** Overwrites the app's live database from one finished export; confirm must be true. */
+  requestAppHostingDatabaseRestore(
+    env: AppHostingEnvironment,
+    input: AppHostingDatabaseRestoreRequest,
+    options?: RequestOptions,
+  ): Promise<AppHostingDatabaseRestore> {
+    const exportId = input.exportId.trim();
+    if (!exportId) throw new Error("custd: app hosting database restore needs an export id");
+    return this.request(
+      "POST",
+      `${appHostingPath(env)}/database-restores`,
+      { exportId, confirm: input.confirm },
+      options,
+    );
+  }
+
+  /** Reads one database restore operation's status and phase. */
+  getAppHostingDatabaseRestore(
+    env: AppHostingEnvironment,
+    restoreId: string,
+    options?: RequestOptions,
+  ): Promise<AppHostingDatabaseRestore> {
+    const id = restoreId.trim();
+    if (!id) throw new Error("custd: app hosting database restore needs a restore id");
+    return this.request(
+      "GET",
+      `${appHostingPath(env)}/database-restores/${encodeURIComponent(id)}`,
+      undefined,
+      options,
+    );
+  }
+
+  /** Lists each declared scheduled job's current state and recent runs. */
+  listAppHostingSchedules(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingScheduleJobs> {
+    return this.request("GET", `${appHostingPath(env)}/schedules`, undefined, options);
+  }
+
+  /** Reads one scheduled job run's container output on demand. */
+  getAppHostingScheduleRunLog(
+    env: AppHostingEnvironment,
+    runName: string,
+    options?: RequestOptions,
+  ): Promise<AppHostingScheduleRunLog> {
+    const name = runName.trim();
+    if (!name) throw new Error("custd: app hosting schedule run log needs a run name");
+    return this.request(
+      "GET",
+      `${appHostingPath(env)}/schedules/runs/${encodeURIComponent(name)}/log`,
+      undefined,
+      options,
+    );
+  }
+
+  /** Pauses future scheduled runs of one declared job. */
+  pauseAppHostingSchedule(env: AppHostingEnvironment, key: string, options?: RequestOptions): Promise<void> {
+    return this.request("POST", `${appHostingSchedulePath(env, key)}/pause`, undefined, options);
+  }
+
+  /** Resumes future scheduled runs of one paused declared job. */
+  resumeAppHostingSchedule(env: AppHostingEnvironment, key: string, options?: RequestOptions): Promise<void> {
+    return this.request("POST", `${appHostingSchedulePath(env, key)}/resume`, undefined, options);
+  }
+
+  /** Queues an immediate run of one declared job. */
+  runAppHostingScheduleNow(
+    env: AppHostingEnvironment,
+    key: string,
+    options?: RequestOptions,
+  ): Promise<AppHostingScheduleRunAccepted> {
+    return this.request("POST", `${appHostingSchedulePath(env, key)}/run`, undefined, options);
+  }
 }
 
 function appHostingCompanyPath(companySlug: string): string {
@@ -455,6 +669,12 @@ function appHostingDomainPath(env: AppHostingEnvironment, domainId: string): str
   const id = domainId.trim();
   if (!id) throw new Error("custd: app hosting domain needs an id");
   return `${appHostingPath(env)}/domains/${encodeURIComponent(id)}`;
+}
+
+function appHostingSchedulePath(env: AppHostingEnvironment, key: string): string {
+  const trimmed = key.trim();
+  if (!trimmed) throw new Error("custd: app hosting schedule needs a key");
+  return `${appHostingPath(env)}/schedules/${encodeURIComponent(trimmed)}`;
 }
 
 function appHostingPath(env: AppHostingEnvironment): string {

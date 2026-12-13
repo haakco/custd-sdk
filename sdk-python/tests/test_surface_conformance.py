@@ -352,6 +352,40 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/app-hosting/companies/acme/environments/env-1/github/repository",
         lambda c: c.app_hosting.select_repository(APP_HOSTING_ENV, {"installationId": 7, "repositoryId": 9}),
     ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/log-history": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/log-history",
+        lambda c: c.app_hosting.log_history(
+            APP_HOSTING_ENV, {"start": "2026-12-08T10:00:00Z", "end": "2026-12-08T11:00:00Z", "limit": 50}
+        ),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/database-restores": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/database-restores",
+        lambda c: c.app_hosting.request_database_restore(APP_HOSTING_ENV, {"exportId": "exp-1", "confirm": True}),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/database-restores/{{restoreId}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/database-restores/res-1",
+        lambda c: c.app_hosting.database_restore(APP_HOSTING_ENV, "res-1"),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/schedules": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules",
+        lambda c: c.app_hosting.schedules(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/schedules/runs/{{runName}}/log": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/runs/run-1/log",
+        lambda c: c.app_hosting.schedule_run_log(APP_HOSTING_ENV, "run-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/schedules/{{key}}/pause": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/pause",
+        lambda c: c.app_hosting.pause_schedule(APP_HOSTING_ENV, "cleanup"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/schedules/{{key}}/resume": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/resume",
+        lambda c: c.app_hosting.resume_schedule(APP_HOSTING_ENV, "cleanup"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/schedules/{{key}}/run": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/run",
+        lambda c: c.app_hosting.run_schedule_now(APP_HOSTING_ENV, "cleanup"),
+    ),
     "billing DELETE /api/v1/billing/merchant": RouteCase(
         "/api/v1/billing/merchant",
         lambda c: c.storefronts.revoke_merchant({"expectedRevision": 1}),
