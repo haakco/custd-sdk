@@ -1,10 +1,10 @@
 {
   "source": {
-    "apiReviewedAt": "2026-12-11",
+    "apiReviewedAt": "2026-12-12",
     "sha256": {
-      "admin-api.openapi.yaml": "66608b34e41a20e4f774d3e370478f0aca849885adfdac1dfa9ba479024f3ed3",
-      "analytics-api.openapi.yaml": "375a954736dcff1f158a30dd42151aefdb188308960880e26e8b579c18660968",
-      "api-operations.json": "0dda20351242c463385d55d1214ec91a2e17e1cbe09e2460f85623fdcb7f7590"
+      "admin-api.openapi.yaml": "ca6b7d48debf38e39888c4f33b25ae132c67ba4d8d268bbb6d9a744e8cdb0077",
+      "analytics-api.openapi.yaml": "d3ef87a69a0ce37c1972913a8c4861ce2f489337bcfc364d2cbf7d5890fda95d",
+      "api-operations.json": "83014edb9c377fec58121eb0ada7eae9ba02a3a3a9993c30649b497f9afb7383"
     }
   },
   "operations": [
@@ -146,6 +146,21 @@
       "example": "examples/clearAuthProjectDomainImageOverride.json"
     },
     {
+      "id": "admin-api DELETE /api/v1/admin/company-roles/{roleSlug}",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/admin/company-roles/{roleSlug}",
+      "sdk": "required",
+      "operationId": "deleteCompanyRole",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/deleteCompanyRole.json"
+    },
+    {
       "id": "admin-api DELETE /api/v1/admin/data-label-assignments/schema-fields/{assignmentUuid}",
       "service": "admin-api",
       "method": "DELETE",
@@ -265,6 +280,15 @@
       "path": "/api/v1/admin/storage/alerts/{tenantSlug}/{ruleId}",
       "sdk": "required",
       "operationId": "deleteStorageAlertRule"
+    },
+    {
+      "id": "admin-api DELETE /api/v1/admin/superusers/{userUuid}",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/admin/superusers/{userUuid}",
+      "sdk": "required",
+      "operationId": "removeSuperuser",
+      "example": "examples/removeSuperuser.json"
     },
     {
       "id": "admin-api DELETE /api/v1/admin/tenants/{slug}",
@@ -792,6 +816,10 @@
           "required": false
         },
         {
+          "name": "environmentId",
+          "required": false
+        },
+        {
           "name": "limit",
           "required": false
         },
@@ -856,6 +884,10 @@
         },
         {
           "name": "correlationId",
+          "required": false
+        },
+        {
+          "name": "environmentId",
           "required": false
         },
         {
@@ -1087,6 +1119,36 @@
       "example": "examples/getCampaignEmailRun.json"
     },
     {
+      "id": "admin-api GET /api/v1/admin/company-roles",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/company-roles",
+      "sdk": "required",
+      "operationId": "listCompanyRoles",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/listCompanyRoles.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/company-roles/{roleSlug}",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/company-roles/{roleSlug}",
+      "sdk": "required",
+      "operationId": "getCompanyRole",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getCompanyRole.json"
+    },
+    {
       "id": "admin-api GET /api/v1/admin/data-label-assignments",
       "service": "admin-api",
       "method": "GET",
@@ -1308,6 +1370,12 @@
       "path": "/api/v1/admin/event-types",
       "sdk": "required",
       "operationId": "listEventTypes",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
       "example": "examples/listEventTypes.json"
     },
     {
@@ -1316,7 +1384,8 @@
       "method": "GET",
       "path": "/api/v1/admin/impersonation-sessions",
       "sdk": "required",
-      "operationId": "listImpersonationSessions"
+      "operationId": "listImpersonationSessions",
+      "example": "examples/listImpersonationSessions.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/ingest/claims/{tenantSlug}",
@@ -1650,6 +1719,12 @@
       "path": "/api/v1/admin/notification-webhooks",
       "sdk": "required",
       "operationId": "listNotificationWebhooks",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
       "example": "examples/listNotificationWebhooks.json"
     },
     {
@@ -1950,7 +2025,8 @@
       "method": "GET",
       "path": "/api/v1/admin/scheduled-tasks/{taskName}",
       "sdk": "required",
-      "operationId": "getScheduledTask"
+      "operationId": "getScheduledTask",
+      "example": "examples/getScheduledTask.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/schema/audit",
@@ -2007,6 +2083,12 @@
       "path": "/api/v1/admin/sites",
       "sdk": "required",
       "operationId": "listSites",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
       "example": "examples/listSites.json"
     },
     {
@@ -2105,6 +2187,15 @@
           "required": true
         }
       ]
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/superusers",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/superusers",
+      "sdk": "required",
+      "operationId": "listSuperusers",
+      "example": "examples/listSuperusers.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/system/status",
@@ -3876,6 +3967,36 @@
       "example": "examples/getSiteMailCheck.json"
     },
     {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/mail-complaints",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/mail-complaints",
+      "sdk": "required",
+      "operationId": "listSiteMailComplaints",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/listSiteMailComplaints.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/site-domains/{domainUuid}/mail-postmaster",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/site-domains/{domainUuid}/mail-postmaster",
+      "sdk": "required",
+      "operationId": "getSiteMailPostmaster",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getSiteMailPostmaster.json"
+    },
+    {
       "id": "admin-api GET /api/v1/site-domains/{domainUuid}/maintenance",
       "service": "admin-api",
       "method": "GET",
@@ -5203,6 +5324,21 @@
       "example": "examples/cancelCampaignEmailRun.json"
     },
     {
+      "id": "admin-api POST /api/v1/admin/company-roles",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/admin/company-roles",
+      "sdk": "required",
+      "operationId": "createCompanyRole",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/createCompanyRole.json"
+    },
+    {
       "id": "admin-api POST /api/v1/admin/data-label-values/{valueUuid}/disable",
       "service": "admin-api",
       "method": "POST",
@@ -5362,7 +5498,8 @@
       "method": "POST",
       "path": "/api/v1/admin/impersonation-sessions",
       "sdk": "required",
-      "operationId": "startImpersonationSession"
+      "operationId": "startImpersonationSession",
+      "example": "examples/startImpersonationSession.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/stop",
@@ -5370,7 +5507,8 @@
       "method": "POST",
       "path": "/api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/stop",
       "sdk": "required",
-      "operationId": "stopImpersonationSession"
+      "operationId": "stopImpersonationSession",
+      "example": "examples/stopImpersonationSession.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/terminate",
@@ -5378,7 +5516,8 @@
       "method": "POST",
       "path": "/api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/terminate",
       "sdk": "required",
-      "operationId": "terminateImpersonationSession"
+      "operationId": "terminateImpersonationSession",
+      "example": "examples/terminateImpersonationSession.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/ingest/claims/{tenantSlug}/{objectUuid}/retry",
@@ -7470,6 +7609,36 @@
       "example": "examples/requestSiteMailCheck.json"
     },
     {
+      "id": "admin-api POST /api/v1/site-domains/{domainUuid}/mail-complaints",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/site-domains/{domainUuid}/mail-complaints",
+      "sdk": "required",
+      "operationId": "addSiteMailComplaint",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/addSiteMailComplaint.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/site-domains/{domainUuid}/mail-postmaster",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/site-domains/{domainUuid}/mail-postmaster",
+      "sdk": "required",
+      "operationId": "addSiteMailPostmasterReading",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/addSiteMailPostmasterReading.json"
+    },
+    {
       "id": "admin-api POST /api/v1/site-domains/{domainUuid}/maintenance",
       "service": "admin-api",
       "method": "POST",
@@ -8085,6 +8254,21 @@
       "example": "examples/setAuthProjectDomainImageOverride.json"
     },
     {
+      "id": "admin-api PUT /api/v1/admin/company-roles/{roleSlug}",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/company-roles/{roleSlug}",
+      "sdk": "required",
+      "operationId": "updateCompanyRole",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/updateCompanyRole.json"
+    },
+    {
       "id": "admin-api PUT /api/v1/admin/email-relay/{tenantSlug}",
       "service": "admin-api",
       "method": "PUT",
@@ -8146,6 +8330,15 @@
       "example": "examples/updateMachineAccessOverride.json"
     },
     {
+      "id": "admin-api PUT /api/v1/admin/oauth-clients/{clientId}/roles",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/oauth-clients/{clientId}/roles",
+      "sdk": "required",
+      "operationId": "setOAuthClientRoles",
+      "example": "examples/setOAuthClientRoles.json"
+    },
+    {
       "id": "admin-api PUT /api/v1/admin/privacy/rules",
       "service": "admin-api",
       "method": "PUT",
@@ -8180,6 +8373,15 @@
       "sdk": "required",
       "operationId": "markSDKVersionDeprecated",
       "example": "examples/markSDKVersionDeprecated.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/admin/superusers/{userUuid}",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/superusers/{userUuid}",
+      "sdk": "required",
+      "operationId": "grantSuperuser",
+      "example": "examples/grantSuperuser.json"
     },
     {
       "id": "admin-api PUT /api/v1/admin/tenant-manifest/{tenantSlug}",
@@ -8452,6 +8654,21 @@
         }
       ],
       "example": "examples/setSiteDNSExpectations.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/site-domains/{domainUuid}/external-findings",
+      "sdk": "required",
+      "operationId": "syncSiteExternalFindings",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/syncSiteExternalFindings.json"
     },
     {
       "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/indexnow",
@@ -10176,12 +10393,56 @@
       "sdk": "required"
     },
     {
+      "id": "notification-api DELETE /api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}",
+      "service": "notification-api",
+      "method": "DELETE",
+      "path": "/api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}",
+      "sdk": "required",
+      "operationId": "revokeCampaignInboundEmailDomain"
+    },
+    {
+      "id": "notification-api DELETE /api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}",
+      "service": "notification-api",
+      "method": "DELETE",
+      "path": "/api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}",
+      "sdk": "required",
+      "operationId": "deleteCampaignLeadScoreRule"
+    },
+    {
       "id": "notification-api DELETE /api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
       "service": "notification-api",
       "method": "DELETE",
       "path": "/api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
       "sdk": "required",
       "operationId": "removeOwnedSendingConnection"
+    },
+    {
+      "id": "notification-api GET /api/v1/campaign-email/archives/{companySlug}",
+      "service": "notification-api",
+      "method": "GET",
+      "path": "/api/v1/campaign-email/archives/{companySlug}",
+      "sdk": "required",
+      "operationId": "listCampaignMessageArchives",
+      "query": [
+        {
+          "name": "recipient",
+          "required": false
+        },
+        {
+          "name": "deliveryUuid",
+          "required": false
+        }
+      ],
+      "example": "examples/listCampaignMessageArchives.json"
+    },
+    {
+      "id": "notification-api GET /api/v1/campaign-email/archives/{companySlug}/{deliveryUuid}",
+      "service": "notification-api",
+      "method": "GET",
+      "path": "/api/v1/campaign-email/archives/{companySlug}/{deliveryUuid}",
+      "sdk": "required",
+      "operationId": "getCampaignMessageArchive",
+      "example": "examples/getCampaignMessageArchive.json"
     },
     {
       "id": "notification-api GET /api/v1/campaign-email/audience-lists/{companySlug}",
@@ -10234,6 +10495,39 @@
       "example": "examples/listCampaignEmailAudienceSegments.json"
     },
     {
+      "id": "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}",
+      "service": "notification-api",
+      "method": "GET",
+      "path": "/api/v1/campaign-email/crm-connectors/{companySlug}",
+      "sdk": "required",
+      "operationId": "listCampaignCRMConnectors",
+      "example": "examples/listCampaignCRMConnectors.json"
+    },
+    {
+      "id": "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries",
+      "service": "notification-api",
+      "method": "GET",
+      "path": "/api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries",
+      "sdk": "required",
+      "operationId": "listCampaignCRMSyncDeliveries",
+      "query": [
+        {
+          "name": "limit",
+          "required": false
+        }
+      ],
+      "example": "examples/listCampaignCRMSyncDeliveries.json"
+    },
+    {
+      "id": "notification-api GET /api/v1/campaign-email/inbound-domains/{companySlug}",
+      "service": "notification-api",
+      "method": "GET",
+      "path": "/api/v1/campaign-email/inbound-domains/{companySlug}",
+      "sdk": "required",
+      "operationId": "listCampaignInboundEmailDomains",
+      "example": "examples/listCampaignInboundEmailDomains.json"
+    },
+    {
       "id": "notification-api GET /api/v1/campaign-email/journeys/{companySlug}",
       "service": "notification-api",
       "method": "GET",
@@ -10241,6 +10535,34 @@
       "sdk": "required",
       "operationId": "listCampaignJourneys",
       "example": "examples/listCampaignJourneys.json"
+    },
+    {
+      "id": "notification-api GET /api/v1/campaign-email/lead-scoring/rules/{companySlug}",
+      "service": "notification-api",
+      "method": "GET",
+      "path": "/api/v1/campaign-email/lead-scoring/rules/{companySlug}",
+      "sdk": "required",
+      "operationId": "listCampaignLeadScoreRules",
+      "example": "examples/listCampaignLeadScoreRules.json"
+    },
+    {
+      "id": "notification-api GET /api/v1/campaign-email/lead-scoring/scores/{companySlug}",
+      "service": "notification-api",
+      "method": "GET",
+      "path": "/api/v1/campaign-email/lead-scoring/scores/{companySlug}",
+      "sdk": "required",
+      "operationId": "listCampaignLeadScores",
+      "query": [
+        {
+          "name": "email",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "required": false
+        }
+      ],
+      "example": "examples/listCampaignLeadScores.json"
     },
     {
       "id": "notification-api GET /api/v1/campaign-email/newsletters/{companySlug}",
@@ -10259,6 +10581,56 @@
       "sdk": "required",
       "operationId": "getCampaignSignupForm",
       "example": "examples/getCampaignSignupForm.json"
+    },
+    {
+      "id": "notification-api GET /api/v1/campaign-email/tracking-metrics/{companySlug}",
+      "service": "notification-api",
+      "method": "GET",
+      "path": "/api/v1/campaign-email/tracking-metrics/{companySlug}",
+      "sdk": "required",
+      "operationId": "getCampaignTrackingMetrics",
+      "query": [
+        {
+          "name": "deliveryUuid",
+          "required": false
+        },
+        {
+          "name": "runId",
+          "required": false
+        },
+        {
+          "name": "journeyId",
+          "required": false
+        }
+      ],
+      "example": "examples/getCampaignTrackingMetrics.json"
+    },
+    {
+      "id": "notification-api GET /api/v1/campaign-email/tracking-settings/{companySlug}",
+      "service": "notification-api",
+      "method": "GET",
+      "path": "/api/v1/campaign-email/tracking-settings/{companySlug}",
+      "sdk": "required",
+      "operationId": "getCampaignTrackingSettings",
+      "example": "examples/getCampaignTrackingSettings.json"
+    },
+    {
+      "id": "notification-api POST /api/v1/campaign-email/address-checks/{companySlug}",
+      "service": "notification-api",
+      "method": "POST",
+      "path": "/api/v1/campaign-email/address-checks/{companySlug}",
+      "sdk": "required",
+      "operationId": "checkCampaignEmailAddresses",
+      "example": "examples/checkCampaignEmailAddresses.json"
+    },
+    {
+      "id": "notification-api POST /api/v1/campaign-email/archives/{companySlug}/erase",
+      "service": "notification-api",
+      "method": "POST",
+      "path": "/api/v1/campaign-email/archives/{companySlug}/erase",
+      "sdk": "required",
+      "operationId": "eraseCampaignMessageArchives",
+      "example": "examples/eraseCampaignMessageArchives.json"
     },
     {
       "id": "notification-api POST /api/v1/campaign-email/audience-lists/{companySlug}",
@@ -10305,6 +10677,60 @@
       "example": "examples/createCampaignEmailAudienceSegment.json"
     },
     {
+      "id": "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}",
+      "service": "notification-api",
+      "method": "POST",
+      "path": "/api/v1/campaign-email/crm-connectors/{companySlug}",
+      "sdk": "required",
+      "operationId": "createCampaignCRMConnector",
+      "example": "examples/createCampaignCRMConnector.json"
+    },
+    {
+      "id": "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/revoke",
+      "service": "notification-api",
+      "method": "POST",
+      "path": "/api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/revoke",
+      "sdk": "required",
+      "operationId": "revokeCampaignCRMConnector",
+      "example": "examples/revokeCampaignCRMConnector.json"
+    },
+    {
+      "id": "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/sync",
+      "service": "notification-api",
+      "method": "POST",
+      "path": "/api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/sync",
+      "sdk": "required",
+      "operationId": "queueCampaignCRMSync",
+      "example": "examples/queueCampaignCRMSync.json"
+    },
+    {
+      "id": "notification-api POST /api/v1/campaign-email/inbound-domains/{companySlug}",
+      "service": "notification-api",
+      "method": "POST",
+      "path": "/api/v1/campaign-email/inbound-domains/{companySlug}",
+      "sdk": "required",
+      "operationId": "createCampaignInboundEmailDomain",
+      "example": "examples/createCampaignInboundEmailDomain.json"
+    },
+    {
+      "id": "notification-api POST /api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}/verify",
+      "service": "notification-api",
+      "method": "POST",
+      "path": "/api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}/verify",
+      "sdk": "required",
+      "operationId": "verifyCampaignInboundEmailDomain",
+      "example": "examples/verifyCampaignInboundEmailDomain.json"
+    },
+    {
+      "id": "notification-api POST /api/v1/campaign-email/inbound-messages/{companySlug}/erase",
+      "service": "notification-api",
+      "method": "POST",
+      "path": "/api/v1/campaign-email/inbound-messages/{companySlug}/erase",
+      "sdk": "required",
+      "operationId": "eraseCampaignInboundEmailMessages",
+      "example": "examples/eraseCampaignInboundEmailMessages.json"
+    },
+    {
       "id": "notification-api POST /api/v1/campaign-email/journeys/{companySlug}",
       "service": "notification-api",
       "method": "POST",
@@ -10312,6 +10738,15 @@
       "sdk": "required",
       "operationId": "createCampaignJourney",
       "example": "examples/createCampaignJourney.json"
+    },
+    {
+      "id": "notification-api POST /api/v1/campaign-email/lead-scoring/rules/{companySlug}",
+      "service": "notification-api",
+      "method": "POST",
+      "path": "/api/v1/campaign-email/lead-scoring/rules/{companySlug}",
+      "sdk": "required",
+      "operationId": "createCampaignLeadScoreRule",
+      "example": "examples/createCampaignLeadScoreRule.json"
     },
     {
       "id": "notification-api POST /api/v1/campaign-email/newsletters/{companySlug}",
@@ -10341,6 +10776,15 @@
       "example": "examples/upsertCampaignEmailContactProfile.json"
     },
     {
+      "id": "notification-api PUT /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}",
+      "service": "notification-api",
+      "method": "PUT",
+      "path": "/api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}",
+      "sdk": "required",
+      "operationId": "updateCampaignCRMConnector",
+      "example": "examples/updateCampaignCRMConnector.json"
+    },
+    {
       "id": "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}",
       "service": "notification-api",
       "method": "PUT",
@@ -10359,6 +10803,15 @@
       "example": "examples/runCampaignJourney.json"
     },
     {
+      "id": "notification-api PUT /api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}",
+      "service": "notification-api",
+      "method": "PUT",
+      "path": "/api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}",
+      "sdk": "required",
+      "operationId": "updateCampaignLeadScoreRule",
+      "example": "examples/updateCampaignLeadScoreRule.json"
+    },
+    {
       "id": "notification-api PUT /api/v1/campaign-email/sending-connections/{companySlug}/{stream}",
       "service": "notification-api",
       "method": "PUT",
@@ -10374,6 +10827,15 @@
       "sdk": "required",
       "operationId": "setCampaignSignupForm",
       "example": "examples/setCampaignSignupForm.json"
+    },
+    {
+      "id": "notification-api PUT /api/v1/campaign-email/tracking-settings/{companySlug}",
+      "service": "notification-api",
+      "method": "PUT",
+      "path": "/api/v1/campaign-email/tracking-settings/{companySlug}",
+      "sdk": "required",
+      "operationId": "updateCampaignTrackingSettings",
+      "example": "examples/updateCampaignTrackingSettings.json"
     },
     {
       "id": "schema-registry ANY /debug/pprof/",
