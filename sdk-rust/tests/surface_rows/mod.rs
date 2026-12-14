@@ -33,6 +33,7 @@ mod oauth_clients;
 mod offboarding;
 mod privacy;
 mod producers;
+mod protected_domains;
 mod reporting;
 mod reporting_packs;
 mod retention;
@@ -186,6 +187,7 @@ pub fn platform_admin_rows() -> Vec<Row> {
     rows.extend(admin_users::rows());
     rows.extend(company_roles::rows());
     rows.extend(oauth_clients::rows());
+    rows.extend(protected_domains::rows());
     rows.extend(machine_access::rows());
     rows.extend(system_operations::rows());
     rows.extend(storage_usage::rows());

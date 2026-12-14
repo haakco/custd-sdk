@@ -3306,6 +3306,39 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api DELETE /api/v1/admin/company-roles/{roleSlug}": RouteCase(
         "/api/v1/admin/company-roles/support", lambda c: c.admin.company_roles.delete("support")
     ),
+    "admin-api GET /api/v1/admin/protected-domains": RouteCase(
+        "/api/v1/admin/protected-domains",
+        lambda c: c.admin.protected_domains.list(search="a", source="ranking", limit=1, offset=1),
+    ),
+    "admin-api POST /api/v1/admin/protected-domains": RouteCase(
+        "/api/v1/admin/protected-domains", lambda c: c.admin.protected_domains.add({})
+    ),
+    "admin-api GET /api/v1/admin/protected-domains/held": RouteCase(
+        "/api/v1/admin/protected-domains/held", lambda c: c.admin.protected_domains.list_held_names()
+    ),
+    "admin-api DELETE /api/v1/admin/protected-domains/{uuid}": RouteCase(
+        "/api/v1/admin/protected-domains/u-1", lambda c: c.admin.protected_domains.remove("u-1", "r")
+    ),
+    "admin-api GET /api/v1/admin/protected-domain-exceptions": RouteCase(
+        "/api/v1/admin/protected-domain-exceptions",
+        lambda c: c.admin.protected_domains.list_exceptions(search="a", limit=1, offset=1),
+    ),
+    "admin-api POST /api/v1/admin/protected-domain-exceptions": RouteCase(
+        "/api/v1/admin/protected-domain-exceptions", lambda c: c.admin.protected_domains.allow_exception({})
+    ),
+    "admin-api DELETE /api/v1/admin/protected-domain-exceptions/{uuid}": RouteCase(
+        "/api/v1/admin/protected-domain-exceptions/u-1",
+        lambda c: c.admin.protected_domains.withdraw_exception("u-1", "r"),
+    ),
+    "admin-api GET /api/v1/protected-domains/export": RouteCase(
+        "/api/v1/protected-domains/export", lambda c: c.admin.protected_domain_sync.export()
+    ),
+    "admin-api POST /api/v1/protected-domains": RouteCase(
+        "/api/v1/protected-domains", lambda c: c.admin.protected_domain_sync.add({})
+    ),
+    "admin-api DELETE /api/v1/protected-domains/{name}": RouteCase(
+        "/api/v1/protected-domains/absa.co.za", lambda c: c.admin.protected_domain_sync.remove("absa.co.za", {})
+    ),
     "admin-api GET /api/v1/admin/superusers": RouteCase(
         "/api/v1/admin/superusers", lambda c: c.admin.superusers.list()
     ),
@@ -3322,6 +3355,10 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/company-roles": ("roles",),
     "admin-api GET /api/v1/admin/impersonation-sessions": ("sessions",),
     "admin-api GET /api/v1/admin/scheduled-tasks/{taskName}": ("runs",),
+    "admin-api GET /api/v1/admin/protected-domains": ("protectedDomains",),
+    "admin-api GET /api/v1/admin/protected-domains/held": ("heldNames",),
+    "admin-api GET /api/v1/admin/protected-domain-exceptions": ("exceptions",),
+    "admin-api GET /api/v1/protected-domains/export": ("data", "names"),
     "admin-api GET /api/v1/admin/superusers": ("superusers",),
     "admin-api GET /api/v1/app/messages/coverage": ("chats",),
     "admin-api GET /api/v1/app/messages/people": ("people",),

@@ -115,6 +115,9 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/admin/privacy/erasures": ["requests"],
     "GET /api/v1/admin/privacy/identifiers/{companySlug}": ["mappings"],
     "GET /api/v1/admin/privacy/rules": ["rules"],
+    "GET /api/v1/admin/protected-domain-exceptions": ["exceptions"],
+    "GET /api/v1/admin/protected-domains": ["protectedDomains"],
+    "GET /api/v1/admin/protected-domains/held": ["heldNames"],
     "GET /api/v1/admin/reporting-packs/audit-events": ["events"],
     "GET /api/v1/admin/reporting-packs/drafts": [
         "drafts",
@@ -606,6 +609,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/producer-provisioning": ["producers", "producers[].allowedEnvironments", "producers[].scopes"],
     "GET /api/v1/producer-provisioning/{clientId}": ["allowedEnvironments", "scopes"],
     "GET /api/v1/producer-provisioning/{clientId}/signing-keys": ["keyFingerprints", "publicKeys"],
+    "GET /api/v1/protected-domains/export": ["names"],
     "GET /api/v1/reporting/dashboards": ["dashboards", "dashboards[].exportFormats", "dashboards[].interactions"],
     "GET /api/v1/reporting/dashboards/{key}": [
         "executive.actions",

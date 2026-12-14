@@ -221,8 +221,60 @@ export const operatorRows: RowArea = {
       params: { userUuid: "userUuid-1" },
       call: (c) => c.custd.admin.superusers.remove("userUuid-1"),
     },
+    {
+      id: "admin-api GET /api/v1/admin/protected-domains",
+      query: { search: "a", source: "ranking", limit: "1", offset: "1" },
+      call: (c) => c.custd.admin.protectedDomains.list({ search: "a", source: "ranking", limit: 1, offset: 1 }),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/protected-domains",
+      call: (c) => c.custd.admin.protectedDomains.add(dto()),
+    },
+    {
+      id: "admin-api GET /api/v1/admin/protected-domains/held",
+      call: (c) => c.custd.admin.protectedDomains.listHeldNames(),
+    },
+    {
+      id: "admin-api DELETE /api/v1/admin/protected-domains/{uuid}",
+      params: { uuid: "u-1" },
+      call: (c) => c.custd.admin.protectedDomains.remove("u-1", "r"),
+    },
+    {
+      id: "admin-api GET /api/v1/admin/protected-domain-exceptions",
+      query: { search: "a", limit: "1", offset: "1" },
+      call: (c) => c.custd.admin.protectedDomains.listExceptions({ search: "a", limit: 1, offset: 1 }),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/protected-domain-exceptions",
+      call: (c) => c.custd.admin.protectedDomains.allowException(dto()),
+    },
+    {
+      id: "admin-api DELETE /api/v1/admin/protected-domain-exceptions/{uuid}",
+      params: { uuid: "u-1" },
+      call: (c) => c.custd.admin.protectedDomains.withdrawException("u-1", "r"),
+    },
+    {
+      id: "admin-api GET /api/v1/protected-domains/export",
+      call: (c) => c.custd.admin.protectedDomainSync.export(),
+    },
+    {
+      id: "admin-api POST /api/v1/protected-domains",
+      call: (c) => c.custd.admin.protectedDomainSync.add(dto()),
+    },
+    {
+      id: "admin-api DELETE /api/v1/protected-domains/{name}",
+      params: { name: "absa.co.za" },
+      call: (c) => c.custd.admin.protectedDomainSync.remove("absa.co.za", dto()),
+    },
   ],
   decoded: [
+    "admin-api GET /api/v1/admin/protected-domains",
+    "admin-api POST /api/v1/admin/protected-domains",
+    "admin-api GET /api/v1/admin/protected-domains/held",
+    "admin-api GET /api/v1/admin/protected-domain-exceptions",
+    "admin-api POST /api/v1/admin/protected-domain-exceptions",
+    "admin-api GET /api/v1/protected-domains/export",
+    "admin-api POST /api/v1/protected-domains",
     "admin-api GET /api/v1/admin/accounting/evidence",
     "admin-api GET /api/v1/admin/bootstrap",
     "admin-api GET /api/v1/admin/environment-policy",

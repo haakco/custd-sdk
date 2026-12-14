@@ -16,6 +16,16 @@ final class TypedClientRows
     public static function rows(): array
     {
         return [
+            ['admin-api GET /api/v1/admin/protected-domains', 'GET', [], fn (CustdClient $c) => $c->adminProtectedDomains()->list(new \HaakCo\Custd\Admin\ProtectedDomain\ProtectedDomainListQuery('a', 'ranking', 1, 1))],
+            ['admin-api POST /api/v1/admin/protected-domains', 'POST', [], fn (CustdClient $c) => $c->adminProtectedDomains()->add(new \HaakCo\Custd\Admin\ProtectedDomain\ProtectedDomainAddRequest('x', 'x'))],
+            ['admin-api GET /api/v1/admin/protected-domains/held', 'GET', [], fn (CustdClient $c) => $c->adminProtectedDomains()->listHeldNames()],
+            ['admin-api DELETE /api/v1/admin/protected-domains/{uuid}', 'DELETE', ['uuid' => 'u-1'], fn (CustdClient $c) => $c->adminProtectedDomains()->remove('u-1', 'r')],
+            ['admin-api GET /api/v1/admin/protected-domain-exceptions', 'GET', [], fn (CustdClient $c) => $c->adminProtectedDomains()->listExceptions(new \HaakCo\Custd\Admin\ProtectedDomain\ProtectedDomainExceptionListQuery('a', 1, 1))],
+            ['admin-api POST /api/v1/admin/protected-domain-exceptions', 'POST', [], fn (CustdClient $c) => $c->adminProtectedDomains()->allowException(new \HaakCo\Custd\Admin\ProtectedDomain\ProtectedDomainExceptionRequest('x', 'x', 'x'))],
+            ['admin-api DELETE /api/v1/admin/protected-domain-exceptions/{uuid}', 'DELETE', ['uuid' => 'u-1'], fn (CustdClient $c) => $c->adminProtectedDomains()->withdrawException('u-1', 'r')],
+            ['admin-api GET /api/v1/protected-domains/export', 'GET', [], fn (CustdClient $c) => $c->protectedDomainSync()->exportProtectedDomains()],
+            ['admin-api POST /api/v1/protected-domains', 'POST', [], fn (CustdClient $c) => $c->protectedDomainSync()->addProtectedDomain(new \HaakCo\Custd\Admin\ProtectedDomain\ProtectedDomainSyncAddRequest('x', 'x', 'x'))],
+            ['admin-api DELETE /api/v1/protected-domains/{name}', 'DELETE', ['name' => 'absa.co.za'], fn (CustdClient $c) => $c->protectedDomainSync()->removeProtectedDomain('absa.co.za', new \HaakCo\Custd\Admin\ProtectedDomain\ProtectedDomainSyncRemoveRequest('x', 'x'))],
             ['admin-api GET /api/v1/admin/apps', 'GET', [], fn (CustdClient $c) => $c->adminApps()->list()],
             ['admin-api GET /api/v1/admin/apps/{slug}', 'GET', ['slug' => 'slug-1'], fn (CustdClient $c) => $c->adminApps()->get('slug-1')],
             ['admin-api POST /api/v1/admin/apps', 'POST', [], fn (CustdClient $c) => $c->adminApps()->create(new \HaakCo\Custd\Admin\App\AppCreateRequest(name: 'x'), 'idempotency-key-1')],
