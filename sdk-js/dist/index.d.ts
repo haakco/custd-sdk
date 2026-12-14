@@ -34,6 +34,7 @@ import { AdminMeasurementNamespace } from "./admin-measurement-projects.js";
 import { NotificationDestinationAdminClient } from "./admin-notification-destinations.js";
 import { NotificationWebhookAdminClient } from "./admin-notification-webhooks.js";
 import { OAuthClientAdmissionAdminClient } from "./admin-oauth-client-admissions.js";
+import { type ConditionalRequester, ProtectedDomainAdminClient, ProtectedDomainSyncClient } from "./admin-protected-domains.js";
 import { RlsAdminClient } from "./admin-rls.js";
 import { SdkUsageAdminClient } from "./admin-sdk-usage.js";
 import type { SiteAIOwnerHandoff } from "./admin-site-ai.js";
@@ -1982,6 +1983,8 @@ export declare class CustdClient {
     private verifiedDownload;
     private auditExportDownload;
     private apiRequest;
+    private conditionalRequest;
+    private readApiResponse;
     private apiResponse;
     private campaignContactCSVResponse;
     private publicRead;
@@ -2145,7 +2148,9 @@ declare class AdminNamespace {
     readonly eventTypes: EventTypeAdminClient;
     readonly errorIssues: ErrorIssueAdminClient;
     readonly managedAudit: ManagedAuditAdminClient;
-    constructor(request: AdminRequester, nonAdminRequest: NonAdminRequester, offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>, subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>, auditExportDownload: AdminAuditDownloader, campaignContactCSVRequest?: CampaignContactCSVRequester);
+    readonly protectedDomains: ProtectedDomainAdminClient;
+    readonly protectedDomainSync: ProtectedDomainSyncClient;
+    constructor(request: AdminRequester, nonAdminRequest: NonAdminRequester, conditionalRequest: ConditionalRequester, offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>, subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>, auditExportDownload: AdminAuditDownloader, campaignContactCSVRequest?: CampaignContactCSVRequester);
 }
 declare class ProvisioningNamespace {
     readonly dataSpaces: ProvisioningDataSpaceNamespace;
@@ -2374,6 +2379,7 @@ export * from "./admin-measurement-projects.js";
 export * from "./admin-notification-destinations.js";
 export * from "./admin-notification-webhooks.js";
 export * from "./admin-oauth-client-admissions.js";
+export { DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE, PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE, PROTECTED_DOMAIN_NOT_FOUND_CODE, PROTECTED_DOMAIN_RANKING_CODE, type ProtectedDomain, type ProtectedDomainAddRequest, ProtectedDomainAdminClient, type ProtectedDomainException, type ProtectedDomainExceptionList, type ProtectedDomainExceptionListQuery, type ProtectedDomainExceptionRequest, type ProtectedDomainExport, type ProtectedDomainExportName, type ProtectedDomainHeldName, type ProtectedDomainHeldNameList, type ProtectedDomainList, type ProtectedDomainListQuery, ProtectedDomainSource, ProtectedDomainSurface, type ProtectedDomainSyncAddRequest, ProtectedDomainSyncClient, type ProtectedDomainSyncRemoveRequest, } from "./admin-protected-domains.js";
 export * from "./admin-rls.js";
 export * from "./admin-sdk-usage.js";
 export type { SiteRegionalTrendMarket, SiteRegionalTrendMatch, SiteRegionalTrends, SiteTechnicalTrends, } from "./admin-site-regional-trends.js";

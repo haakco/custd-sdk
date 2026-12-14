@@ -91,6 +91,7 @@ mod offboarding;
 mod parsers;
 mod privacy;
 mod producers;
+mod protected_domains;
 mod public_routes;
 mod reporting;
 mod reporting_packs;
@@ -692,6 +693,17 @@ pub use producers::{
     ProducerEnvironmentUpdateRequest, ProducerProvisionListResponse, ProducerProvisionPublicClient,
     ProducerProvisionRequest, ProducerProvisionResponse, ProducerSecretRotationResponse,
     ProducerSigningKeysResponse, ProducerSigningKeysUpdateRequest,
+};
+pub use protected_domains::{
+    DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE,
+    PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE,
+    PROTECTED_DOMAIN_NOT_FOUND_CODE, PROTECTED_DOMAIN_RANKING_CODE,
+    PROTECTED_DOMAIN_SOURCE_OPERATOR, PROTECTED_DOMAIN_SOURCE_RANKING, ProtectedDomain,
+    ProtectedDomainAddRequest, ProtectedDomainException, ProtectedDomainExceptionList,
+    ProtectedDomainExceptionListQuery, ProtectedDomainExceptionRequest, ProtectedDomainExport,
+    ProtectedDomainExportName, ProtectedDomainHeldName, ProtectedDomainHeldNameList,
+    ProtectedDomainList, ProtectedDomainListQuery, ProtectedDomainSyncAddRequest,
+    ProtectedDomainSyncRemoveRequest,
 };
 pub use public_routes::{
     AppAlertUnsubscribePage, AuthDomainMonitoringInventory, SiteStatusSubscriptionRequest,

@@ -157,6 +157,11 @@ import { AdminMeasurementNamespace } from "./admin-measurement-projects.js";
 import { NotificationDestinationAdminClient } from "./admin-notification-destinations.js";
 import { NotificationWebhookAdminClient } from "./admin-notification-webhooks.js";
 import { OAuthClientAdmissionAdminClient } from "./admin-oauth-client-admissions.js";
+import {
+  type ConditionalRequester,
+  ProtectedDomainAdminClient,
+  ProtectedDomainSyncClient,
+} from "./admin-protected-domains.js";
 import { RlsAdminClient } from "./admin-rls.js";
 import { SdkUsageAdminClient } from "./admin-sdk-usage.js";
 import type { SiteAIOwnerHandoff } from "./admin-site-ai.js";
@@ -167,6 +172,7 @@ import { UsageAdminClient } from "./admin-usage.js";
 import { AdminUserAdminClient } from "./admin-users.js";
 import { WorkflowTimingAdminClient } from "./admin-workflow-timings.js";
 import { AnalyticsEventClient } from "./analytics-events.js";
+import type { AppConditionalRead } from "./app-items.js";
 import { BackendLifecycleClient } from "./backend-lifecycle.js";
 import { IngestOperationsClient } from "./ingest-operations.js";
 import { MeasurementClient } from "./measurement.js";
@@ -3360,6 +3366,7 @@ export class CustdClient {
     this.admin = new AdminNamespace(
       (method, path, body, options) => this.adminRequest(method, path, body, options),
       (method, path, body, options) => this.apiRequest(method, path, body, options),
+      (path, etag, options) => this.conditionalRequest(path, etag, options),
       (path, options) => this.verifiedDownload(path, "offboarding download", options),
       (path, options) => this.verifiedDownload(path, "subject export download", options),
       (path, options) => this.auditExportDownload(path, options),
@@ -3810,7 +3817,30 @@ export class CustdClient {
     options?: RequestOptions,
     headers?: Record<string, string>,
   ): Promise<T> {
-    const response = await this.apiResponse(method, path, body, options, headers);
+    return this.readApiResponse(method, path, await this.apiResponse(method, path, body, options, headers), options);
+  }
+
+  // conditionalRequest reads a route that answers 304 while the caller's ETag still holds.
+  private async conditionalRequest<T>(
+    path: string,
+    etag: string | undefined,
+    options?: RequestOptions,
+  ): Promise<AppConditionalRead<T>> {
+    const response = await this.apiResponse("GET", path, undefined, options, etag ? { "If-None-Match": etag } : {});
+    if (response.status === 304 && etag) {
+      if (options?.metadata) options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
+      return { status: "not_modified", etag };
+    }
+    const data = await this.readApiResponse<T>("GET", path, response, options);
+    return { status: "modified", data, etag: response.headers.get("ETag") };
+  }
+
+  private async readApiResponse<T>(
+    method: string,
+    path: string,
+    response: Response,
+    options?: RequestOptions,
+  ): Promise<T> {
     const requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
     if (options?.metadata) options.metadata.requestId = requestId;
 
@@ -4523,10 +4553,13 @@ class AdminNamespace {
   readonly eventTypes: EventTypeAdminClient;
   readonly errorIssues: ErrorIssueAdminClient;
   readonly managedAudit: ManagedAuditAdminClient;
+  readonly protectedDomains: ProtectedDomainAdminClient;
+  readonly protectedDomainSync: ProtectedDomainSyncClient;
 
   constructor(
     request: AdminRequester,
     nonAdminRequest: NonAdminRequester,
+    conditionalRequest: ConditionalRequester,
     offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>,
     subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>,
     auditExportDownload: AdminAuditDownloader,
@@ -4577,6 +4610,8 @@ class AdminNamespace {
     this.eventTypes = new EventTypeAdminClient(request);
     this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest);
     this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);
+    this.protectedDomains = new ProtectedDomainAdminClient(request);
+    this.protectedDomainSync = new ProtectedDomainSyncClient(nonAdminRequest, conditionalRequest);
   }
 }
 
@@ -5905,6 +5940,32 @@ export * from "./admin-measurement-projects.js";
 export * from "./admin-notification-destinations.js";
 export * from "./admin-notification-webhooks.js";
 export * from "./admin-oauth-client-admissions.js";
+export {
+  DOMAIN_CHECK_UNAVAILABLE_CODE,
+  DOMAIN_PROTECTED_CODE,
+  PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE,
+  PROTECTED_DOMAIN_NAME_INVALID_CODE,
+  PROTECTED_DOMAIN_NOT_FOUND_CODE,
+  PROTECTED_DOMAIN_RANKING_CODE,
+  type ProtectedDomain,
+  type ProtectedDomainAddRequest,
+  ProtectedDomainAdminClient,
+  type ProtectedDomainException,
+  type ProtectedDomainExceptionList,
+  type ProtectedDomainExceptionListQuery,
+  type ProtectedDomainExceptionRequest,
+  type ProtectedDomainExport,
+  type ProtectedDomainExportName,
+  type ProtectedDomainHeldName,
+  type ProtectedDomainHeldNameList,
+  type ProtectedDomainList,
+  type ProtectedDomainListQuery,
+  ProtectedDomainSource,
+  ProtectedDomainSurface,
+  type ProtectedDomainSyncAddRequest,
+  ProtectedDomainSyncClient,
+  type ProtectedDomainSyncRemoveRequest,
+} from "./admin-protected-domains.js";
 export * from "./admin-rls.js";
 export * from "./admin-sdk-usage.js";
 export type {

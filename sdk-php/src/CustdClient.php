@@ -317,6 +317,16 @@ final class CustdClient
         return new Admin\OAuthClientAdmissionClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
+    public function adminProtectedDomains(): Admin\ProtectedDomainClient
+    {
+        return new Admin\ProtectedDomainClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    public function protectedDomainSync(): Admin\ProtectedDomainSyncClient
+    {
+        return new Admin\ProtectedDomainSyncClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
     public function adminMeasurementWork(): Admin\MeasurementWorkClient
     {
         return new Admin\MeasurementWorkClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);

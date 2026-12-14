@@ -34,6 +34,7 @@ import { AdminMeasurementNamespace } from "./admin-measurement-projects.js";
 import { NotificationDestinationAdminClient } from "./admin-notification-destinations.js";
 import { NotificationWebhookAdminClient } from "./admin-notification-webhooks.js";
 import { OAuthClientAdmissionAdminClient } from "./admin-oauth-client-admissions.js";
+import { ProtectedDomainAdminClient, ProtectedDomainSyncClient, } from "./admin-protected-domains.js";
 import { RlsAdminClient } from "./admin-rls.js";
 import { SdkUsageAdminClient } from "./admin-sdk-usage.js";
 import { SystemAdminClient } from "./admin-system.js";
@@ -262,7 +263,7 @@ export class CustdClient {
         this.flushOnOnline = config.queue?.flushOnOnline ?? true;
         this.compressionEnabled = config.compression?.enabled ?? true;
         this.compressionThresholdBytes = config.compression?.thresholdBytes ?? 1024;
-        this.admin = new AdminNamespace((method, path, body, options) => this.adminRequest(method, path, body, options), (method, path, body, options) => this.apiRequest(method, path, body, options), (path, options) => this.verifiedDownload(path, "offboarding download", options), (path, options) => this.verifiedDownload(path, "subject export download", options), (path, options) => this.auditExportDownload(path, options), (method, path, body) => this.campaignContactCSVResponse(method, path, body));
+        this.admin = new AdminNamespace((method, path, body, options) => this.adminRequest(method, path, body, options), (method, path, body, options) => this.apiRequest(method, path, body, options), (path, etag, options) => this.conditionalRequest(path, etag, options), (path, options) => this.verifiedDownload(path, "offboarding download", options), (path, options) => this.verifiedDownload(path, "subject export download", options), (path, options) => this.auditExportDownload(path, options), (method, path, body) => this.campaignContactCSVResponse(method, path, body));
         this.provisioning = new ProvisioningNamespace((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.reporting = new ReportingNamespace((method, path, body, options) => this.apiRequest(method, path, body, options), (path, options) => this.apiDownload(path, options));
         this.storefronts = new StorefrontClient((method, path, body, options) => this.apiRequest(method, path, body, options));
@@ -636,7 +637,20 @@ export class CustdClient {
         return responseDownloadStream(await this.adminDownload(path, "audit export", options), "audit export");
     }
     async apiRequest(method, path, body, options, headers) {
-        const response = await this.apiResponse(method, path, body, options, headers);
+        return this.readApiResponse(method, path, await this.apiResponse(method, path, body, options, headers), options);
+    }
+    // conditionalRequest reads a route that answers 304 while the caller's ETag still holds.
+    async conditionalRequest(path, etag, options) {
+        const response = await this.apiResponse("GET", path, undefined, options, etag ? { "If-None-Match": etag } : {});
+        if (response.status === 304 && etag) {
+            if (options?.metadata)
+                options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
+            return { status: "not_modified", etag };
+        }
+        const data = await this.readApiResponse("GET", path, response, options);
+        return { status: "modified", data, etag: response.headers.get("ETag") };
+    }
+    async readApiResponse(method, path, response, options) {
         const requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
         if (options?.metadata)
             options.metadata.requestId = requestId;
@@ -1132,7 +1146,7 @@ class SchemaNamespace {
     }
 }
 class AdminNamespace {
-    constructor(request, nonAdminRequest, offboardingDownload, subjectExportDownload, auditExportDownload, campaignContactCSVRequest) {
+    constructor(request, nonAdminRequest, conditionalRequest, offboardingDownload, subjectExportDownload, auditExportDownload, campaignContactCSVRequest) {
         this.dataLabels = new DataLabelAdminClient(request);
         this.dataScopes = new DataScopeAdminClient(request);
         this.tenants = new AdminTenantNamespace(request);
@@ -1178,6 +1192,8 @@ class AdminNamespace {
         this.eventTypes = new EventTypeAdminClient(request);
         this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest);
         this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);
+        this.protectedDomains = new ProtectedDomainAdminClient(request);
+        this.protectedDomainSync = new ProtectedDomainSyncClient(nonAdminRequest, conditionalRequest);
     }
 }
 class ProvisioningNamespace {
@@ -2257,6 +2273,7 @@ export * from "./admin-measurement-projects.js";
 export * from "./admin-notification-destinations.js";
 export * from "./admin-notification-webhooks.js";
 export * from "./admin-oauth-client-admissions.js";
+export { DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE, PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE, PROTECTED_DOMAIN_NOT_FOUND_CODE, PROTECTED_DOMAIN_RANKING_CODE, ProtectedDomainAdminClient, ProtectedDomainSource, ProtectedDomainSurface, ProtectedDomainSyncClient, } from "./admin-protected-domains.js";
 export * from "./admin-rls.js";
 export * from "./admin-sdk-usage.js";
 export * from "./admin-system.js";

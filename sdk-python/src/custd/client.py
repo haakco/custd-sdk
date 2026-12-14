@@ -1314,6 +1314,7 @@ class AdminClient:
         from .admin_predictions import PredictionAdminClient
         from .admin_privacy import PrivacyAdminClient
         from .admin_privacy_erasures import PrivacyErasureClient
+        from .admin_protected_domains import ProtectedDomainAdminClient, ProtectedDomainSyncClient
         from .admin_reporting_packs import ReportingPacksAdminClient
         from .admin_retention import RetentionClient
         from .admin_schema_actions import SchemaActionAdminClient
@@ -1371,6 +1372,8 @@ class AdminClient:
         self.campaign_email = CampaignEmailAdminClient(self)
         self.schema_actions = SchemaActionAdminClient(self)
         self.machine_access = MachineAccessAdminClient(self)
+        self.protected_domains = ProtectedDomainAdminClient(self)
+        self.protected_domain_sync = ProtectedDomainSyncClient(self)
 
     def get_account(self) -> "Account":
         """Read the authenticated caller's account document from /api/v1/account/me."""
