@@ -75,6 +75,15 @@ describe("client setup reporting-pack manifests", () => {
     expect(() => validateClientSetupManifest({ reportingPacks: [{ definition }] })).not.toThrow();
   });
 
+  it("refuses an Avro schema, which the platform cannot check events against", () => {
+    const manifest = {
+      schemas: [
+        { eventTypeSlug: "checkout", version: "1.0.0", schemaJson: { type: "record" }, dialect: "avro", enabled: true },
+      ],
+    } as unknown as ClientSetupManifest;
+    expect(() => validateClientSetupManifest(manifest)).toThrow(/dialect is unsupported/);
+  });
+
   it("still rejects an identity selector that is only half configured", () => {
     const definition: PackDefinition = {
       ...reportingPack,

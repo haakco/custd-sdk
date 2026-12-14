@@ -1910,7 +1910,7 @@ export type AdminSchemaIssue = {
 export type AdminSchemaValidateRequest = {
   tenantSlug: string;
   eventTypeSlug: string;
-  dialect: "jsonschema" | "avro";
+  dialect: "jsonschema";
   schemaJson: string;
 };
 
@@ -1932,7 +1932,7 @@ export type AdminSchemaRegisterRequest = {
   tenantSlug: string;
   eventTypeSlug: string;
   version: string;
-  dialect: "jsonschema" | "avro";
+  dialect: "jsonschema";
   schemaJson: string;
   checksum: string;
   enabled: boolean;
@@ -1941,7 +1941,7 @@ export type AdminSchemaRegisterRequest = {
 export type AdminSchemaDryRunRequest = {
   tenantSlug: string;
   eventTypeSlug: string;
-  dialect: "jsonschema" | "avro";
+  dialect: "jsonschema";
   schemaJson: string;
   samples: unknown[];
 };

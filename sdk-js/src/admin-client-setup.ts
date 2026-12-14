@@ -23,7 +23,7 @@ export type ClientSetupSchemaDesiredState = {
   eventTypeSlug: string;
   version: string;
   schemaJson: Record<string, unknown>;
-  dialect?: "jsonschema" | "avro";
+  dialect?: "jsonschema";
   enabled: boolean;
 };
 
@@ -176,7 +176,7 @@ function validateSetupSchemas(schemas: unknown): void {
     const eventTypeSlug = setupString(schema.eventTypeSlug, `schemas[${index}].eventTypeSlug`);
     const version = setupString(schema.version, `schemas[${index}].version`);
     if (!isRecord(schema.schemaJson)) throw new Error(`custd: schemas[${index}].schemaJson must be an object`);
-    if (schema.dialect !== undefined && schema.dialect !== "jsonschema" && schema.dialect !== "avro") {
+    if (schema.dialect !== undefined && schema.dialect !== "jsonschema") {
       throw new Error(`custd: schemas[${index}].dialect is unsupported`);
     }
     if (typeof schema.enabled !== "boolean") throw new Error(`custd: schemas[${index}].enabled must be a boolean`);
