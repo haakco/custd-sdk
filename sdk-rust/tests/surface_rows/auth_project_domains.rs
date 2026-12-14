@@ -45,7 +45,7 @@ pub fn rows() -> Vec<Row> {
                 drop(c.custd.mint_auth_project_domain(
                     "p-1",
                     "e-1",
-                    &body::<AuthDomainMintRequest>(r#"{"siteDomainId":"x"}"#),
+                    &body::<AuthDomainMintRequest>(r#"{"label":"x"}"#),
                 ))
             },
             round_trip::<AuthDomainBinding>,

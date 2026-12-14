@@ -967,3 +967,49 @@ fn app_hosting_log_history_database_restore_and_schedules() {
         "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/pause"
     );
 }
+
+#[test]
+fn mint_auth_project_domain_sends_label_and_accepts_omitted_site_domain_id() {
+    let response = json!({
+        "environmentId": "environment-1",
+        "host": "acme-app.auth.custd.com",
+        "issuer": "https://acme-app.auth.custd.com/",
+        "status": "pending",
+        "lifecycle": "unclaimed",
+        "intentRevision": 1,
+        "images": {
+            "expected": {},
+            "running": {},
+            "convergence": "converged",
+            "source": "release-default"
+        },
+        "createdAt": "2026-11-19T09:00:00Z"
+    })
+    .to_string();
+    let server = FakeServer::start(vec![answer(200, &response)]);
+    let client = CustdClient::new(&server.base_url, "admin-token");
+
+    let binding = client
+        .mint_auth_project_domain(
+            "project-1",
+            "environment-1",
+            &custd_sdk::AuthDomainMintRequest {
+                label: "acme-app".to_owned(),
+            },
+        )
+        .expect("domain minted");
+
+    let received = server.next();
+    assert_eq!(received.method, "POST");
+    assert_eq!(
+        received.target,
+        "/api/v1/admin/auth-projects/project-1/environments/environment-1/domain/mint"
+    );
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&received.body).unwrap(),
+        json!({"label": "acme-app"})
+    );
+    assert_eq!(binding.host, "acme-app.auth.custd.com");
+    assert_eq!(binding.site_domain_id, None);
+    assert_eq!(binding.dns_proof, None);
+}

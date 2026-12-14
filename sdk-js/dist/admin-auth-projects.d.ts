@@ -969,7 +969,7 @@ export declare class AuthProjectAdminClient {
     getEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Reserve a verified hostname for the environment. */
     bindEnvironmentAuthDomain(projectId: string, environmentId: string, body: AuthProjectDomainBindRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
-    /** Reserve a platform-generated issuer hostname for an installed environment. Operators only. */
+    /** Reserve a platform-generated issuer hostname (<label>.auth.custd.com) for an installed environment. Operators only. */
     mintEnvironmentAuthDomain(projectId: string, environmentId: string, body: AuthProjectDomainMintRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Claim installed capacity for a reserved realm. A replay returns the same claim. */
     admitEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;

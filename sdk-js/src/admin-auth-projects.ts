@@ -1392,7 +1392,7 @@ export class AuthProjectAdminClient {
     return this.authDomainRequest("PUT", projectId, environmentId, "", body, options);
   }
 
-  /** Reserve a platform-generated issuer hostname for an installed environment. Operators only. */
+  /** Reserve a platform-generated issuer hostname (<label>.auth.custd.com) for an installed environment. Operators only. */
   mintEnvironmentAuthDomain(
     projectId: string,
     environmentId: string,

@@ -1502,7 +1502,7 @@ class AuthProjectAdminClient:
         body: AuthDomainMintRequest,
         options: AdminRequestOptions | None = None,
     ) -> AuthDomainBinding:
-        """Reserve the Custd-derived issuer host; platform operators only."""
+        """Reserve a platform-generated issuer host (<label>.auth.custd.com); platform operators only."""
         return self._domain_request("POST", project_id, environment_id, "/mint", dict(body), options)
 
     def admit_environment_domain(

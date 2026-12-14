@@ -629,3 +629,35 @@ describe("realm brand logo", () => {
     expect(init.headers).not.toHaveProperty("Content-Type");
   });
 });
+
+describe("realm auth domain", () => {
+  it("mints a platform-generated issuer hostname using label and omits optional siteDomainId", async () => {
+    const fetchImpl = mockFetch({
+      environmentId: "environment-1",
+      host: "acme-app.auth.custd.com",
+      issuer: "https://acme-app.auth.custd.com/",
+      status: "pending",
+      lifecycle: "unclaimed",
+      intentRevision: 1,
+      images: { expected: {}, running: {}, source: "release-default", convergence: "converged" },
+      createdAt: "2026-11-19T09:00:00Z",
+    });
+
+    const binding = await newClient(fetchImpl).admin.authProjects.mintEnvironmentAuthDomain(
+      "project-1",
+      "environment-1",
+      { label: "acme-app" },
+      { owningUserUuid: owningUser },
+    );
+
+    const { url, init } = sentRequest(fetchImpl);
+    expect(url).toBe(
+      "http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1/domain/mint",
+    );
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ label: "acme-app" });
+    expect(binding.host).toBe("acme-app.auth.custd.com");
+    expect(binding.siteDomainId).toBeUndefined();
+    expect(binding.dnsProof).toBeUndefined();
+  });
+});

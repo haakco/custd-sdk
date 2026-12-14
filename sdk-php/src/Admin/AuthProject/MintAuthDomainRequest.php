@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin\AuthProject;
 
-/** MintAuthDomainRequest names the attested Site domain a platform-generated issuer hostname is reserved for. */
+/** MintAuthDomainRequest names the readable subdomain label for a platform-generated issuer hostname (<label>.auth.custd.com). */
 final readonly class MintAuthDomainRequest
 {
-    public function __construct(public string $siteDomainId)
+    public function __construct(public string $label)
     {
     }
 
-    /** @return array{siteDomainId: string} */
+    /** @return array{label: string} */
     public function serialise(): array
     {
-        return ['siteDomainId' => $this->siteDomainId];
+        return ['label' => $this->label];
     }
 }

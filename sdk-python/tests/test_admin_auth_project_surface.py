@@ -754,6 +754,41 @@ class AuthProjectRealmProvisionTest(unittest.TestCase):
 
         self.assertEqual([], transport.calls)
 
+    def test_mint_environment_domain_sends_label_and_accepts_omitted_site_domain_id(self) -> None:
+        client, transport = client_with(
+            [
+                {
+                    "environmentId": "environment-1",
+                    "host": "acme-app.auth.custd.com",
+                    "issuer": "https://acme-app.auth.custd.com/",
+                    "status": "pending",
+                    "lifecycle": "unclaimed",
+                    "intentRevision": 1,
+                    "images": {
+                        "expected": {},
+                        "running": {},
+                        "convergence": "converged",
+                        "source": "release-default",
+                    },
+                    "createdAt": "2026-11-19T09:00:00Z",
+                }
+            ]
+        )
+
+        binding = client.admin.auth_projects.mint_environment_domain(
+            "project-1",
+            "environment-1",
+            {"label": "acme-app"},
+            {"owning_user_uuid": OWNING_USER},
+        )
+
+        self.assertEqual("POST", transport.calls[0]["method"])
+        self.assertEqual(f"{BASE}/domain/mint", transport.calls[0]["url"])
+        self.assertEqual({"label": "acme-app"}, transport.calls[0]["payload"])
+        self.assertEqual("acme-app.auth.custd.com", binding["host"])
+        self.assertNotIn("siteDomainId", binding)
+        self.assertNotIn("dnsProof", binding)
+
 
 if __name__ == "__main__":
     unittest.main()

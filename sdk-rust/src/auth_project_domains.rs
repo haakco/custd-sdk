@@ -87,10 +87,11 @@ pub struct AuthDomainBindRequest {
     pub site_domain_id: String,
 }
 
+/// Reserve a platform-generated issuer hostname (`<label>.auth.custd.com`).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthDomainMintRequest {
-    pub site_domain_id: String,
+    pub label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -288,7 +289,7 @@ impl CustdClient {
         self.call(Method::Post, &path, NO_BODY)
     }
 
-    /// Reserve a platform-generated issuer hostname for an installed environment.
+    /// Reserve a platform-generated issuer hostname (`<label>.auth.custd.com`) for an installed environment.
     pub fn mint_auth_project_domain(
         &self,
         project_id: &str,

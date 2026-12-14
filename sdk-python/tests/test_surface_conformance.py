@@ -2070,7 +2070,7 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/mint": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/environments/{U}/domain/mint",
-        lambda c: c.admin.auth_projects.mint_environment_domain(U, U, {"siteDomainId": U}),
+        lambda c: c.admin.auth_projects.mint_environment_domain(U, U, {"label": "acme-app"}),
     ),
     "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/admit": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/environments/{U}/domain/admit",

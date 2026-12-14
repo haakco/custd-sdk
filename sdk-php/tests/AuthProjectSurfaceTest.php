@@ -135,6 +135,40 @@ final class AuthProjectSurfaceTest extends TestCase
         self::assertNull($binding->images);
     }
 
+    public function testMintsEnvironmentAuthDomainWithLabelAndOptionalSiteDomainId(): void
+    {
+        $calls = [];
+        $client = $this->clientWithResponse([
+            "environmentId" => "environment-1",
+            "host" => "acme-app.auth.custd.com",
+            "issuer" => "https://acme-app.auth.custd.com/",
+            "status" => "pending",
+            "lifecycle" => "unclaimed",
+            "intentRevision" => 1,
+            "images" => [
+                "expected" => new \stdClass(),
+                "running" => new \stdClass(),
+                "convergence" => "converged",
+                "source" => "release-default",
+            ],
+            "createdAt" => "2026-11-20T00:00:00Z",
+        ], $calls);
+
+        $binding = $client->adminAuthProjects()->mintEnvironmentAuthDomain(
+            "project-1",
+            "environment-1",
+            new \HaakCo\Custd\Admin\AuthProject\MintAuthDomainRequest("acme-app"),
+            new RequestOptions(self::OWNING_USER),
+        );
+
+        self::assertSame("POST", $calls[0]["method"]);
+        self::assertSame(self::BASE . "/domain/mint", $calls[0]["url"]);
+        self::assertSame(["label" => "acme-app"], $calls[0]["body"]);
+        self::assertSame("acme-app.auth.custd.com", $binding->hostname);
+        self::assertNull($binding->siteDomainId);
+        self::assertNull($binding->dnsProof);
+    }
+
     public function testAdmitsEnvironmentAuthDomainAndReadsAdmission(): void
     {
         $calls = [];

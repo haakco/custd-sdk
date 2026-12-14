@@ -428,7 +428,7 @@ final class AuthProjectClient
     }
 
     /**
-     * Reserve a platform-generated issuer hostname (env-<environment uuid>.issuers.custd.com) for an
+     * Reserve a platform-generated issuer hostname (<label>.auth.custd.com) for an
      * installed environment. System administrators and the platform operator only.
      */
     public function mintEnvironmentAuthDomain(

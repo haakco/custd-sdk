@@ -44,9 +44,9 @@ export type AuthProjectDomainBindRequest = {
     siteDomainId: string;
     host: string;
 };
-/** Reserve a platform-generated issuer hostname, attested by a Site domain. Operators only. */
+/** Reserve a platform-generated issuer hostname (<label>.auth.custd.com). Operators only. */
 export type AuthProjectDomainMintRequest = {
-    siteDomainId: string;
+    label: string;
 };
 /** Pin one realm component to an exact image until expiresAt, for an incident. */
 export type AuthProjectDomainImageOverrideRequest = {

@@ -79,9 +79,9 @@ class AuthDomainBindRequest(TypedDict):
 
 
 class AuthDomainMintRequest(TypedDict):
-    """Mint the env-<environment uuid> issuer host under an attested Site domain."""
+    """Reserve a platform-generated issuer host (<label>.auth.custd.com)."""
 
-    siteDomainId: str
+    label: str
 
 
 class AuthDomainImageOverrideRequest(TypedDict):
