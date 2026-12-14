@@ -24,6 +24,9 @@ final class OAuthClient
      */
     public const PURPOSE_SITE_INSIGHTS = 'site_insights';
 
+    /** The credential a hosting platform uses to sync protected domain names; only platform operators may create one. */
+    public const PURPOSE_PROTECTED_DOMAINS = 'protected_domains';
+
     private readonly ApiHttp $http;
 
     /** @param string|callable():string $token Bearer token, or a provider run per request. */
