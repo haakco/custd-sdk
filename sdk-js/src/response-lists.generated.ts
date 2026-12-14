@@ -502,6 +502,9 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/workflow-timings/runs/{runUuid}/prediction": ["run.warnings", "steps", "steps[].warnings"],
   "GET /api/v1/analytics/dashboard-summary": ["dogfood.metrics", "dogfood.sources", "loadedDays"],
   "GET /api/v1/app-hosting/companies/{companySlug}/environments": ["environments"],
+  "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-backup-sources": [
+    "sources",
+  ],
   "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-exports": ["exports"],
   "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/declaration": [
     "declaration.database.extensions",
@@ -536,6 +539,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "databases",
     "databases[].extensions",
   ],
+  "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/schedules": ["jobs", "runs"],
   "GET /api/v1/app-hosts/{host}/discovery": ["allowedOrigins", "capabilities", "nativeSignIn.redirectUris"],
   "GET /api/v1/campaign-email/archives/{companySlug}": ["items"],
   "GET /api/v1/campaign-email/audience-lists/{companySlug}": ["lists"],
@@ -1354,6 +1358,8 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   ],
   "POST /api/v1/analytics/query": ["results", "sources"],
   "POST /api/v1/analytics/query-range": ["buckets", "rows", "sources"],
+  "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-backup-sources/refresh":
+    ["sources"],
   "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains": ["records"],
   "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains/{domainId}/check": [
     "records",
