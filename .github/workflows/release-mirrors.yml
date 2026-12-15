@@ -21,6 +21,8 @@ name: Release Mirrors
 on:
   push:
     tags: ["v*"]
+  # tag-on-merge.yml pushes its tag with GITHUB_TOKEN, which starts no workflow, so it dispatches this on the tag.
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -41,6 +43,10 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - name: Tag must equal the VERSION source of truth
         run: |
+          case "$GITHUB_REF" in
+            refs/tags/v*) ;;
+            *) echo "Release Mirrors publishes only a v* tag; it was started on $GITHUB_REF." >&2; exit 1 ;;
+          esac
           version="$(tr -d '[:space:]' < VERSION)"
           tag="${GITHUB_REF_NAME#v}"
           if [ "$tag" != "$version" ]; then

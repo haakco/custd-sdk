@@ -347,6 +347,8 @@ jobs:
         run: bash scripts/test-publish-release-mirror.sh
       - name: Test Infisical Docker wrapper
         run: node --test scripts/test-infisical-docker.mjs
+      - name: Test the tag-on-merge release tagger
+        run: bash scripts/test-tag-version-on-merge.sh
 
   # The one required check. It runs on every run, needs every job, and fails when any of them
   # failed or was cancelled. A job added above must be added to `needs`.

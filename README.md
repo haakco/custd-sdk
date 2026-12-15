@@ -137,6 +137,16 @@ after each push.
 merged or closed, `cancel-closed-pr-runs.yml` cancels every queued or running CI
 run on its branch. Runs on `main` and on tags are never touched.
 
+**A merge that raises `VERSION` releases itself (2026-12-16).**
+`tag-on-merge.yml` runs `scripts/tag-version-on-merge.sh` on each merge and
+each CI run on `main`. When `VERSION` is above the newest `v*` tag and a merge
+carrying it is proven (its pull request's CI run on the same tree, or CI on
+`main`, which the tagger dispatches for a merge no pull request run tested), it
+tags `v<VERSION>` there and dispatches `release-mirrors.yml` on the tag, since a
+tag pushed with `GITHUB_TOKEN` starts no workflow. A merge that leaves `VERSION`
+alone releases nothing. `scripts/test-tag-version-on-merge.sh` proves it
+offline.
+
 Install the pinned local toolchain:
 
 ```bash
