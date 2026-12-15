@@ -14,6 +14,8 @@ import urllib.parse
 import uuid
 from typing import Any, Literal, NotRequired, TypedDict, cast
 
+from ._wire import decode as _wire_decode
+from ._wire import request as _wire_request
 from .admin_auth_project_hosting import (
     AppAuditEventBatch,
     AppCreateRequest,
@@ -25,6 +27,11 @@ from .admin_auth_project_hosting import (
     AppOverview,
     AppPrincipalAuthorityDecision,
     AppPrincipalAuthorityRequest,
+    AppRealtimeGrant,
+    AppRealtimeGrantRequest,
+    AppRealtimePublishBatch,
+    AppRealtimePublishResult,
+    AppRealtimeStatus,
     AppRelease,
     AppReleaseCreateRequest,
     AppReleaseList,
@@ -1716,6 +1723,50 @@ class AuthProjectAdminClient:
         """
         path = f"{_app_path(slug)}/principal-authority"
         return cast(AppPrincipalAuthorityDecision, self._admin.request("POST", path, dict(request)))
+
+    def publish_app_realtime_changes(
+        self,
+        slug: str,
+        batch: AppRealtimePublishBatch,
+        options: AdminRequestOptions | None = None,
+    ) -> AppRealtimePublishResult:
+        """Publish channel revision changes for the app.
+
+        Call it with the app's server credential holding ``apps.realtime.publish``.
+        """
+        path = f"/api/v1/app-realtime/{_segment(slug)}/changes"
+        return _wire_decode(
+            AppRealtimePublishResult,
+            _wire_request(self._admin, "POST", path, body=dict(batch), options=options),
+        )
+
+    def create_app_realtime_grant(
+        self,
+        slug: str,
+        request: AppRealtimeGrantRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AppRealtimeGrant:
+        """Mint a short-lived listen-only grant for up to 16 channels.
+
+        Call it with the app's server credential holding ``apps.realtime.publish``.
+        """
+        path = f"/api/v1/app-realtime/{_segment(slug)}/grants"
+        return _wire_decode(
+            AppRealtimeGrant,
+            _wire_request(self._admin, "POST", path, body=dict(request), options=options),
+        )
+
+    def get_app_realtime_status(
+        self,
+        slug: str,
+        options: AdminRequestOptions | None = None,
+    ) -> AppRealtimeStatus:
+        """Read visible realtime live-update state for the app."""
+        path = f"/api/v1/app-realtime/{_segment(slug)}/status"
+        return _wire_decode(
+            AppRealtimeStatus,
+            _wire_request(self._admin, "GET", path, options=options),
+        )
 
     def pause_app(self, slug: str, options: AdminRequestOptions | None = None) -> AppSummary:
         return self._app_action(slug, "pause", None, options)

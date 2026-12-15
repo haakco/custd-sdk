@@ -3,7 +3,7 @@
 // never throws; every failure comes back as a typed state the app can show.
 
 import { AppItemsClient } from "./app-items.js";
-import type { AppWebSocketFactory } from "./app-push.js";
+import { AppPushChannel, type AppWebSocketFactory, appRealtimeUrl, globalWebSocketFactory } from "./app-push.js";
 import {
   BrowserSignIn,
   type CustdDiscoveryDocument,
@@ -111,6 +111,8 @@ export type HostedApp<TEvents extends AppEventMap = AppEventMap> = {
   signIn?: BrowserSignIn;
   /** Present when app data is enabled: create, read and change the app's items. */
   appItems?: AppItemsClient;
+  /** Shared realtime WebSocket channel for item watches and app realtime channels, when push is enabled. */
+  pushChannel?: AppPushChannel;
   /** Capabilities the discovery file enabled that could not start. The app keeps working. */
   problems: HostedAppError[];
   /** Sends a typed app event through the tracker. Never rejects. */
@@ -176,18 +178,33 @@ export async function startHostedApp<TEvents extends AppEventMap = AppEventMap>(
         return undefined;
       })
     : undefined;
+  const createSocket =
+    options.webSocket === undefined ? (options.fetch ? undefined : globalWebSocketFactory()) : options.webSocket;
+  const pushChannel = createSocket
+    ? new AppPushChannel(appRealtimeUrl(discovery.apiBaseUrl), discovery.browserKey, createSocket)
+    : undefined;
   const appItems = enabled.has(HOSTED_APP_CAPABILITIES.appData)
     ? AppItemsClient.fromDiscovery(discovery, {
         fetch: options.fetch,
         userToken: () => liveAccessToken(signIn),
         webSocket: options.webSocket,
+        pushChannel,
       })
     : undefined;
   // Ownership is part of every read, so a sign-in, refresh or sign-out re-reads what is watched.
   const unwatchSignIn = appItems && signIn?.subscribe(() => appItems.refreshAll());
   return {
     status: HOSTED_APP_STATUSES.ready,
-    app: hostedApp<TEvents>({ discovery, tracker, errorCapture, signIn, appItems, unwatchSignIn, problems }),
+    app: hostedApp<TEvents>({
+      discovery,
+      tracker,
+      errorCapture,
+      signIn,
+      appItems,
+      pushChannel,
+      unwatchSignIn,
+      problems,
+    }),
   };
 }
 
@@ -197,6 +214,7 @@ type StartedPieces = {
   errorCapture?: HostedAppErrorCaptureStart;
   signIn?: BrowserSignIn;
   appItems?: AppItemsClient;
+  pushChannel?: AppPushChannel;
   unwatchSignIn?: () => void;
   problems: HostedAppError[];
 };
@@ -210,6 +228,7 @@ function hostedApp<TEvents extends AppEventMap>(pieces: StartedPieces): HostedAp
     errorCapture: errorCapture?.client,
     signIn: pieces.signIn,
     appItems: pieces.appItems,
+    pushChannel: pieces.pushChannel,
     problems: pieces.problems,
     trackAppEvent: async (name, properties) => {
       if (!tracker || stopped) return APP_EVENT_OUTCOMES.trackingOff;

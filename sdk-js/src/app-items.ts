@@ -643,6 +643,8 @@ export type AppItemsClientConfig = {
    * reads on polling only. Without push, or while it is down, watched reads poll as before.
    */
   webSocket?: AppWebSocketFactory | null;
+  /** Optional pre-built push channel shared with other watches on the same hosted app. */
+  pushChannel?: AppPushChannel;
 };
 
 type AppRequest = {
@@ -677,14 +679,15 @@ export class AppItemsClient {
     const createSocket =
       config.webSocket === undefined ? (config.fetch ? undefined : globalWebSocketFactory()) : config.webSocket;
     this.live = new AppLiveRegistry(
-      createSocket ? new AppPushChannel(appRealtimeUrl(this.baseUrl), this.siteKey, createSocket) : undefined,
+      config.pushChannel ??
+        (createSocket ? new AppPushChannel(appRealtimeUrl(this.baseUrl), this.siteKey, createSocket) : undefined),
     );
   }
 
   /** Builds the client from a hosted app's discovery file. */
   static fromDiscovery(
     discovery: { apiBaseUrl: string; browserKey: string },
-    options: Pick<AppItemsClientConfig, "fetch" | "userToken" | "webSocket"> = {},
+    options: Pick<AppItemsClientConfig, "fetch" | "userToken" | "webSocket" | "pushChannel"> = {},
   ): AppItemsClient {
     return new AppItemsClient({
       apiBaseUrl: discovery.apiBaseUrl,
@@ -692,6 +695,7 @@ export class AppItemsClient {
       fetch: options.fetch,
       userToken: options.userToken,
       webSocket: options.webSocket,
+      pushChannel: options.pushChannel,
     });
   }
 

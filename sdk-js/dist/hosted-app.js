@@ -2,6 +2,7 @@
 // start tracking, error capture and sign-in as the file enables them. Starting
 // never throws; every failure comes back as a typed state the app can show.
 import { AppItemsClient } from "./app-items.js";
+import { AppPushChannel, appRealtimeUrl, globalWebSocketFactory } from "./app-push.js";
 import { BrowserSignIn, signInConfigFromDiscovery, } from "./browser-sign-in.js";
 import { createBrowserTracker, defaultSiteBatchSize, defaultSiteConsent, fetchBrowserSiteConfig, siteConfigSchemaVersion, } from "./browser-tracker.js";
 import { ErrorCaptureClient, installBrowserErrorCapture } from "./error-capture.js";
@@ -64,18 +65,32 @@ export async function startHostedApp(options = {}) {
             return undefined;
         })
         : undefined;
+    const createSocket = options.webSocket === undefined ? (options.fetch ? undefined : globalWebSocketFactory()) : options.webSocket;
+    const pushChannel = createSocket
+        ? new AppPushChannel(appRealtimeUrl(discovery.apiBaseUrl), discovery.browserKey, createSocket)
+        : undefined;
     const appItems = enabled.has(HOSTED_APP_CAPABILITIES.appData)
         ? AppItemsClient.fromDiscovery(discovery, {
             fetch: options.fetch,
             userToken: () => liveAccessToken(signIn),
             webSocket: options.webSocket,
+            pushChannel,
         })
         : undefined;
     // Ownership is part of every read, so a sign-in, refresh or sign-out re-reads what is watched.
     const unwatchSignIn = appItems && signIn?.subscribe(() => appItems.refreshAll());
     return {
         status: HOSTED_APP_STATUSES.ready,
-        app: hostedApp({ discovery, tracker, errorCapture, signIn, appItems, unwatchSignIn, problems }),
+        app: hostedApp({
+            discovery,
+            tracker,
+            errorCapture,
+            signIn,
+            appItems,
+            pushChannel,
+            unwatchSignIn,
+            problems,
+        }),
     };
 }
 function hostedApp(pieces) {
@@ -87,6 +102,7 @@ function hostedApp(pieces) {
         errorCapture: errorCapture?.client,
         signIn: pieces.signIn,
         appItems: pieces.appItems,
+        pushChannel: pieces.pushChannel,
         problems: pieces.problems,
         trackAppEvent: async (name, properties) => {
             if (!tracker || stopped)
