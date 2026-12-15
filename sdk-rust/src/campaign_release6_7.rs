@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::CustdClient;
+use crate::company_domains::CompanyDomainRecord;
 use crate::measurement::null_as_empty;
 use crate::transport::{Method, percent_encode};
 
@@ -321,14 +322,18 @@ pub struct CampaignContactLeadScoreList {
 // Inbound reply domains & message erasure
 // ---------------------------------------------------------------------------
 
-/// One tenant-registered inbound reply domain.
+/// One tenant-registered inbound reply domain. A proven company domain verifies it:
+/// `company_domain` names the one that covers it, or the one to prove, and while it is unverified
+/// `proof_record` is that company domain's one TXT record, which proves it and every name under it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CampaignInboundEmailDomain {
     pub uuid: String,
     pub domain: String,
-    pub verification_host: String,
-    pub verification_token: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_domain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub proof_record: Option<CompanyDomainRecord>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verified_at: Option<String>,
     pub emit_contact_event: bool,
@@ -716,7 +721,9 @@ impl CustdClient {
         )
     }
 
-    /// Verify DNS ownership of a company's inbound reply domain.
+    /// Verify a company's inbound reply domain once a proven company domain covers it. Until then
+    /// it returns the domain unverified (`verified_at` is `None`) with the company domain's
+    /// `proof_record` to publish; that is not an error. A verified domain is never checked again.
     pub fn verify_campaign_inbound_email_domain(
         &self,
         company_slug: &str,
