@@ -53,6 +53,7 @@ mod app_hosting_domains;
 mod app_item_runs;
 mod app_meetings;
 mod app_models;
+mod app_processing;
 mod app_profile;
 mod app_realtime;
 mod app_story;
@@ -408,6 +409,11 @@ pub use app_item_runs::{
     AppItemQuantity, AppItemQuantityKind, AppItemRun, AppItemRunCreateRequest, AppItemRunPage,
     AppItemSettingsRequest, AppModelCalculateRequest, AppModelCalculateResult, AppModelCopyRequest,
     AppModelInputOverride, AppModelVersionRequest,
+};
+pub use app_processing::{
+    AppProcessingCreateJobRequest, AppProcessingJob, AppProcessingJobList,
+    AppProcessingMergeCandidatesRequest, AppProcessingMode, AppProcessingStatus,
+    ProcessingMergeResult, ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
 };
 pub use app_profile::{
     ApplicationProfileAddress, ApplicationProfileFieldState, ApplicationProfileValue,

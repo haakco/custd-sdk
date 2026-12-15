@@ -205,6 +205,20 @@ import { redeemSiteAIOwnerHandoff, type SiteAIOwnerSession } from "./site-ai-own
 import { SDK_IDENTITY } from "./version.js";
 
 export {
+  APP_PROCESSING_MODES,
+  type AppProcessingCreateJobRequest,
+  type AppProcessingJob,
+  type AppProcessingJobList,
+  type AppProcessingMergeCandidatesRequest,
+  type AppProcessingMode,
+  type AppProcessingStatus,
+  PROCESSING_MERGE_STRATEGIES,
+  type ProcessingMergeResult,
+  type ProcessingMergeStats,
+  type ProcessingMergeStrategy,
+  threeWayMerge,
+} from "./admin-app-processing.js";
+export {
   APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS,
   APP_REALTIME_STATES,
   type AppRealtimeChange,

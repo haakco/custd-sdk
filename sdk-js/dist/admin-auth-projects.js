@@ -8,6 +8,7 @@
 // validates the named user as a live member of the machine caller's own
 // company. A human administrator's own token subject is the actor and leaves
 // the option unset.
+import { appProcessingPath, } from "./admin-app-processing.js";
 import { APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS, appRealtimePath, } from "./admin-app-realtime.js";
 import { appPath, } from "./admin-apps.js";
 /**
@@ -322,6 +323,28 @@ export class AuthProjectAdminClient {
      */
     getAppRealtimeStatus(slug, options) {
         return this.nonAdminRequest("GET", `${appRealtimePath(slug)}/status`, undefined, options);
+    }
+    /** Submit a file in an organisation for asynchronous asset processing. */
+    createAppProcessingJob(slug, request, options) {
+        return this.nonAdminRequest("POST", `${appProcessingPath(slug)}/jobs`, request, options);
+    }
+    /** List processing jobs for an organisation. */
+    listAppProcessingJobs(slug, organisationId, options) {
+        const query = new URLSearchParams({ organisationId });
+        return this.nonAdminRequest("GET", `${appProcessingPath(slug)}/jobs?${query.toString()}`, undefined, options);
+    }
+    /** Fetch one processing job by UUID for an organisation. */
+    getAppProcessingJob(slug, jobId, organisationId, options) {
+        const query = new URLSearchParams({ organisationId });
+        return this.nonAdminRequest("GET", `${appProcessingPath(slug)}/jobs/${encodeURIComponent(jobId)}?${query.toString()}`, undefined, options);
+    }
+    /** Read visible asset-processing readiness and worker count for an app. */
+    getAppProcessingStatus(slug, options) {
+        return this.nonAdminRequest("GET", `${appProcessingPath(slug)}/status`, undefined, options);
+    }
+    /** Record a merged candidate provenance result for split text/description selection. */
+    mergeAppProcessingCandidates(slug, request, options) {
+        return this.nonAdminRequest("POST", `${appProcessingPath(slug)}/candidates/merge`, request, options);
     }
     /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
     async deletePurchaseHandoffCredential(slug, clientId, options) {
