@@ -53,11 +53,14 @@ created by the subtree split inherit that same tag.
 
 ## Landing on main
 
-`main` takes only a pull request that contains the current `main` and whose `CI gate` check passed.
+`main` takes pull requests only (repository ruleset "main: pull requests only", since 2026-12-15): nobody pushes to it directly, admins included. A pull request merges when its `CI gate` check is green and it has no conflicts with `main`; it does not have to be up to date with `main`.
 
-- Every change reaches `main` through a pull request, version bumps and docs included. Never push to `main` directly. Without switching the shared checkout's branch: commit your paths, `git push origin HEAD:refs/heads/<topic>`, then `gh pr create --base main --head <topic>`.
-- Merge only a pull request that contains the current `origin/main` and is green on that tree. If `main` moved, merge `origin/main` into the branch and push, so CI proves the combined tree.
+- Open a pull request only when the change is ready to merge to `main`. Every pull request runs CI on the shared runners; keep work in progress on your branch and prove it locally until it is finished.
+- Every change reaches `main` through a pull request, version bumps and docs included. Without switching the shared checkout's branch: commit your paths, `git push origin HEAD:refs/heads/<topic>`, then `gh pr create --base main --head <topic>`.
+- The proof is the pull request's own CI run on its exact head. Do not merge `origin/main` in just to bring the branch up to date: that only costs another CI run. Merge it in only to resolve a conflict.
+- Poll GitHub at most once every 3 minutes per run, or let `gh pr merge <n> --merge --auto` wait for the checks. Every agent shares one GitHub API budget.
 - Merge with `gh pr merge <n> --merge` (`--auto` waits for the checks), then `git fetch origin` and `git merge --ff-only origin/main` in the checkout. Whoever merges owns a red `main` afterwards: fix it forward through the next pull request first.
+- Admins can force a merge only through a pull request (`gh pr merge <n> --merge --admin`), for an emergency. Agents run under an admin account, so they never use that override unless the operator asks for that merge in so many words.
 - A pull request pushed with `GITHUB_TOKEN` starts no CI run. Give it one with `gh workflow run ci.yml --ref <topic>`; `api-contract-sync.yml` already does this for its own branch.
 - A release bump lands through its pull request first; tag `v<VERSION>` on the merged commit on `main`.
 
