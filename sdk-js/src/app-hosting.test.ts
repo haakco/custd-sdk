@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AppHostingClient, type AppHostingStatus } from "./app-hosting";
+import { AppHostingClient, type AppHostingDomainList, type AppHostingStatus } from "./app-hosting";
 
 const env = { companySlug: "acme", projectEnvironmentUuid: "env-1" };
 
@@ -96,5 +96,39 @@ describe("AppHostingClient log history, database restore, and schedules", () => 
         body: undefined,
       },
     ]);
+  });
+});
+
+describe("AppHostingClient.domains", () => {
+  it("reads the company domain whose record proves a name, and a domain without one", async () => {
+    const list: AppHostingDomainList = {
+      domains: [
+        {
+          id: "d1",
+          hostname: "app.example.com",
+          target: "pages",
+          state: "proof_needed",
+          main: true,
+          companyDomain: "example.com",
+          records: [
+            {
+              purpose: "ownership",
+              type: "TXT",
+              name: "_custd-challenge.example.com",
+              value: "custd-domain-verification=tok",
+            },
+          ],
+        },
+        { id: "d2", hostname: "api.example.org", target: "server", state: "proof_needed", main: false, records: [] },
+      ],
+    };
+    const client = new AppHostingClient(async <T>() => JSON.parse(JSON.stringify(list)) as T);
+
+    const answer = await client.domains(env);
+
+    expect(answer.domains[0]?.companyDomain).toBe("example.com");
+    expect(answer.domains[0]?.records[0]?.name).toBe("_custd-challenge.example.com");
+    expect(answer.domains[1]?.companyDomain).toBeUndefined();
+    expect(answer.domains[1]?.records).toEqual([]);
   });
 });

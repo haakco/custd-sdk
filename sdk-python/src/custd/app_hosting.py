@@ -457,7 +457,12 @@ class AppHostingDomainRecord(TypedDict):
 
 
 class AppHostingDomain(TypedDict):
-    """One of the app's own domains, with the DNS records to add now."""
+    """One of the app's own domains, with the DNS records to add now.
+
+    ``companyDomain`` is the company domain that covers the name, or the one to prove first. In
+    ``proof_needed``, ``records`` carries that company domain's TXT record, which proves every name
+    under it; it is empty when the record is not known until the next check.
+    """
 
     id: str
     hostname: str
@@ -465,6 +470,7 @@ class AppHostingDomain(TypedDict):
     state: Literal["proof_needed", "dns_pending", "https_pending", "ready", "removing"]
     records: list[AppHostingDomainRecord]
     main: bool
+    companyDomain: NotRequired[str]
 
 
 class AppHostingDomainList(TypedDict):
@@ -561,7 +567,11 @@ class AppHostingClient:
         return self._call(AppHostingDomainList, "GET", env, "/domains")
 
     def add_domain(self, env: AppHostingEnvironment, request: AppHostingDomainRequest) -> AppHostingDomain:
-        """Add a domain and return the DNS record that proves its ownership."""
+        """Add a domain.
+
+        A name a proven company domain covers goes straight on to its routing records; otherwise
+        it returns the company domain's TXT record, which proves every name under it.
+        """
         return self._call(AppHostingDomain, "POST", env, "/domains", dict(request))
 
     def check_domain(self, env: AppHostingEnvironment, domain_id: str) -> AppHostingDomain:
