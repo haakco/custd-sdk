@@ -1,5 +1,6 @@
 import { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import { ClientSetupClient } from "./admin-client-setup.js";
+import { CompanyDomainAdminClient } from "./admin-company-domains.js";
 import { DataLabelAdminClient } from "./admin-data-labels.js";
 import { DataScopeAdminClient, validDataScopeCode } from "./admin-data-scopes.js";
 import { OffboardingClient, type OffboardingDownloadStream } from "./admin-offboarding.js";
@@ -4555,6 +4556,7 @@ class AdminNamespace {
   readonly managedAudit: ManagedAuditAdminClient;
   readonly protectedDomains: ProtectedDomainAdminClient;
   readonly protectedDomainSync: ProtectedDomainSyncClient;
+  readonly domains: CompanyDomainAdminClient;
 
   constructor(
     request: AdminRequester,
@@ -4612,6 +4614,7 @@ class AdminNamespace {
     this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);
     this.protectedDomains = new ProtectedDomainAdminClient(request);
     this.protectedDomainSync = new ProtectedDomainSyncClient(nonAdminRequest, conditionalRequest);
+    this.domains = new CompanyDomainAdminClient(nonAdminRequest);
   }
 }
 
@@ -5927,6 +5930,7 @@ function randomUUID(): string {
 
 export * from "./admin-accounting-evidence.js";
 export * from "./admin-campaign-email.js";
+export * from "./admin-company-domains.js";
 export * from "./admin-company-roles.js";
 export * from "./admin-email-relay.js";
 export * from "./admin-environment-policy.js";

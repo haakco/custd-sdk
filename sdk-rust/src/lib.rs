@@ -69,6 +69,7 @@ mod campaign_journeys;
 mod campaign_newsletters;
 mod campaign_release6_7;
 mod client;
+mod company_domains;
 mod company_roles;
 mod data_labels;
 mod data_scopes;
@@ -219,6 +220,14 @@ pub use app_story::{
 };
 pub use browser_login::BrowserLogin;
 pub use client::CustdClient;
+pub use company_domains::{
+    COMPANY_DOMAIN_NAME_INVALID_CODE, COMPANY_DOMAIN_NOT_FOUND_CODE,
+    COMPANY_DOMAIN_PLATFORM_NAME_CODE, COMPANY_DOMAIN_PROOF_METHOD_DNS,
+    COMPANY_DOMAIN_PROOF_METHOD_OPERATOR, COMPANY_DOMAIN_PUBLIC_SUFFIX_CODE,
+    COMPANY_DOMAIN_SCOPE_DOMAIN, COMPANY_DOMAIN_SCOPE_INVALID_CODE, COMPANY_DOMAIN_SCOPE_NAME,
+    COMPANY_DOMAIN_STATE_PROVEN, COMPANY_DOMAIN_STATE_UNPROVEN, CompanyDomain,
+    CompanyDomainCreateRequest, CompanyDomainList, CompanyDomainRecord,
+};
 pub use company_roles::{
     CompanyRole, CompanyRoleCreateRequest, CompanyRoleDeleteResult, CompanyRoleList,
     CompanyRolePermission, CompanyRoleUpdateRequest, Superuser, SuperuserList,

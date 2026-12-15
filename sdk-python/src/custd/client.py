@@ -1287,6 +1287,7 @@ class AdminClient:
         from .admin_audit import AuditAdminClient
         from .admin_auth_projects import AuthProjectAdminClient
         from .admin_campaign_email import CampaignEmailAdminClient
+        from .admin_company_domains import CompanyDomainAdminClient
         from .admin_company_roles import CompanyRoleAdminClient, SuperuserAdminClient
         from .admin_data_labels import DataLabelAdminClient
         from .admin_data_scopes import DataScopeAdminClient
@@ -1374,6 +1375,7 @@ class AdminClient:
         self.machine_access = MachineAccessAdminClient(self)
         self.protected_domains = ProtectedDomainAdminClient(self)
         self.protected_domain_sync = ProtectedDomainSyncClient(self)
+        self.domains = CompanyDomainAdminClient(self)
 
     def get_account(self) -> "Account":
         """Read the authenticated caller's account document from /api/v1/account/me."""
