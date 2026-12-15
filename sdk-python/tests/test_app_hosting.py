@@ -129,5 +129,42 @@ class AppHostingDomainTest(unittest.TestCase):
         self.assertEqual([], unknown["records"])
 
 
+class AppHostingDatabaseExportTest(unittest.TestCase):
+    def test_reads_source_label_captured_at_restorable_and_legacy_exports(self) -> None:
+        body = {
+            "exports": [
+                {
+                    "id": "exp-1",
+                    "status": "ready",
+                    "format": "pg_dump_custom",
+                    "restoreTool": "pg_restore",
+                    "downloadable": True,
+                    "sourceLabel": "scheduled-backup",
+                    "capturedAt": "2026-12-15T10:30:00Z",
+                    "restorable": True,
+                },
+                {
+                    "id": "exp-2",
+                    "status": "ready",
+                    "format": "pg_dump_custom",
+                    "restoreTool": "pg_restore",
+                    "downloadable": True,
+                },
+            ]
+        }
+
+        def transport(method: str, url: str, payload: Any, headers: Any, timeout: Any) -> dict[str, Any]:
+            return {"status": 200, "body": body}
+
+        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        full, legacy = hosting.database_exports(ENV)["exports"]
+        self.assertEqual("scheduled-backup", full.get("sourceLabel"))
+        self.assertEqual("2026-12-15T10:30:00Z", full.get("capturedAt"))
+        self.assertTrue(full.get("restorable"))
+        self.assertNotIn("sourceLabel", legacy)
+        self.assertNotIn("capturedAt", legacy)
+        self.assertNotIn("restorable", legacy)
+
+
 if __name__ == "__main__":
     unittest.main()
