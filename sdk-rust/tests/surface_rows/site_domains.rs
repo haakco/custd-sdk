@@ -1,7 +1,7 @@
 use custd_sdk::{
     SiteBrowserCollector, SiteBrowserCollectorRequest, SiteCheckSettingsRequest,
-    SiteDomainCreateRequest, SiteDomainListWithUptimePaths, SiteDomainWithUptimePath,
-    SiteNextActions, SitePortfolioSummary,
+    SiteDomainCreateRequest, SiteDomainListWithUptimePaths, SiteDomainSettingsRequest,
+    SiteDomainWithUptimePath, SiteNextActions, SitePortfolioSummary,
 };
 
 use super::{body, round_trip};
@@ -51,6 +51,18 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/site-domains/{domainUuid}/verify",
             "/api/v1/site-domains/d-1/verify?companySlug=acme",
             |c| drop(c.custd.verify_site_domain("d-1", Some("acme"))),
+            round_trip::<SiteDomainWithUptimePath>,
+        ),
+        row(
+            "admin-api PUT /api/v1/site-domains/{domainUuid}/settings",
+            "/api/v1/site-domains/d-1/settings?companySlug=acme",
+            |c| {
+                drop(c.custd.update_site_domain_settings(
+                    "d-1",
+                    &SiteDomainSettingsRequest::default(),
+                    Some("acme"),
+                ))
+            },
             round_trip::<SiteDomainWithUptimePath>,
         ),
         row(

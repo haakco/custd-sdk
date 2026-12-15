@@ -1796,6 +1796,10 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api PUT /api/v1/site-domains/{domainUuid}/checks": RouteCase(
         f"/api/v1/site-domains/{U}/checks", lambda c: c.admin.site_domains.set_check_mode(U, "warm")
     ),
+    "admin-api PUT /api/v1/site-domains/{domainUuid}/settings": RouteCase(
+        f"/api/v1/site-domains/{U}/settings",
+        lambda c: c.admin.site_domains.update_settings(U, {"watch": "uptime", "addressKind": "temporary"}),
+    ),
     "admin-api PUT /api/v1/site-domains/{domainUuid}/search/{provider}": RouteCase(
         f"/api/v1/site-domains/{U}/search/google",
         lambda c: c.admin.site_domains.connect_search(U, "google", {"property": "sc-domain:example.com"}),

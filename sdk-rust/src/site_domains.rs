@@ -33,6 +33,9 @@ pub struct SiteDomainRecord<C> {
     /// Absent from a server older than the field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watch: Option<SiteDomainWatch>,
+    /// Absent from a server older than the field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address_kind: Option<SiteDomainAddressKind>,
 }
 
 pub type SiteDomainListResponse = SiteDomainList<SiteDomain>;
@@ -255,6 +258,18 @@ pub struct SiteDomainCreateRequest {
     /// Omitted, the server watches the domain as a website.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watch: Option<SiteDomainWatch>,
+    /// Omitted, the server treats the domain as canonical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address_kind: Option<SiteDomainAddressKind>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteDomainSettingsRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch: Option<SiteDomainWatch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address_kind: Option<SiteDomainAddressKind>,
 }
 
 /// What Custd checks about a domain.
@@ -262,6 +277,9 @@ pub struct SiteDomainCreateRequest {
 pub enum SiteDomainWatch {
     #[serde(rename = "website")]
     Website,
+    /// Availability and TLS probes only, without audits or RUM.
+    #[serde(rename = "uptime")]
+    Uptime,
     /// DNS only, for a domain with no website.
     #[serde(rename = "records")]
     Records,
@@ -272,7 +290,27 @@ impl SiteDomainWatch {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Website => "website",
+            Self::Uptime => "uptime",
             Self::Records => "records",
+        }
+    }
+}
+
+/// Whether a domain is canonical or a temporary platform address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDomainAddressKind {
+    #[serde(rename = "canonical")]
+    Canonical,
+    #[serde(rename = "temporary")]
+    Temporary,
+}
+
+impl SiteDomainAddressKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Canonical => "canonical",
+            Self::Temporary => "temporary",
         }
     }
 }
@@ -578,6 +616,21 @@ impl CustdClient {
             company_slug,
         );
         self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Update how Custd watches a domain and whether it is canonical or temporary.
+    pub fn update_site_domain_settings(
+        &self,
+        domain_uuid: &str,
+        request: &SiteDomainSettingsRequest,
+        company_slug: Option<&str>,
+    ) -> Result<SiteDomain> {
+        let path = api_path(
+            format!("{SITE_DOMAINS}/{}/settings", percent_encode(domain_uuid)),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
     }
 
     /// Attest that the tenant controls a domain, verifying it and its subdomains.

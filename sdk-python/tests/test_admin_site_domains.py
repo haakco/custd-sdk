@@ -148,6 +148,7 @@ class SiteDomainRoutesTest(unittest.TestCase):
         domains.create({"siteUuid": SITE, "host": "www.example.com"}, company_slug="acme")
         domains.get(DOMAIN, company_slug="acme")
         domains.verify(DOMAIN)
+        domains.update_settings(DOMAIN, {"watch": "uptime", "addressKind": "temporary"})
         domains.request_audit(DOMAIN)
         domains.set_check_mode(DOMAIN, "paused")
         domains.attest(DOMAIN)
@@ -159,6 +160,7 @@ class SiteDomainRoutesTest(unittest.TestCase):
                 ("POST", f"{BASE}?companySlug=acme", {"siteUuid": SITE, "host": "www.example.com"}),
                 ("GET", f"{BASE}/{DOMAIN}?companySlug=acme", None),
                 ("POST", f"{BASE}/{DOMAIN}/verify", None),
+                ("PUT", f"{BASE}/{DOMAIN}/settings", {"watch": "uptime", "addressKind": "temporary"}),
                 ("POST", f"{BASE}/{DOMAIN}/audit", None),
                 ("PUT", f"{BASE}/{DOMAIN}/checks", {"mode": "paused"}),
                 ("POST", f"{BASE}/{DOMAIN}/attestation", None),
