@@ -120,9 +120,22 @@ until its expiry. The API enforces current company membership and tenant scope.
 ## Validation
 
 CI runs on `main` pushes and pull requests. A newer revision cancels older
-validation runs for the same branch or pull request. Version tags do not start
-a duplicate full test suite. Tagged publication stays independent in
-`release-mirrors.yml`, so canceling CI does not interrupt a partially published release.
+validation runs for the same pull request or branch; runs on `main` are never
+cancelled. Version tags do not start a duplicate full test suite. Tagged
+publication stays independent in `release-mirrors.yml`, so canceling CI does not
+interrupt a partially published release.
+
+**CI gate (2026-12-15).** The final `CI gate` job runs on every run
+(`if: always()`), needs every other CI job, and fails when any of them failed or
+was cancelled. It always reports under that one name, so it is the check branch
+protection requires. A job added to `ci.yml` must be added to its `needs`. The
+API contract sync pull request is pushed with `GITHUB_TOKEN`, which starts no
+pull request run, so `api-contract-sync.yml` dispatches `ci.yml` on its branch
+after each push.
+
+**Superseded runs stop holding runners (2026-12-15).** When a pull request is
+merged or closed, `cancel-closed-pr-runs.yml` cancels every queued or running CI
+run on its branch. Runs on `main` and on tags are never touched.
 
 Install the pinned local toolchain:
 
