@@ -8,7 +8,9 @@ use HaakCo\Custd\Fields;
 
 /**
  * One of the app's own domains, with the DNS records to add now. target is pages or server; state is proof_needed, dns_pending,
- * https_pending, ready or removing.
+ * https_pending, ready or removing. companyDomain is the company domain that covers the name, or the one to prove first. In
+ * proof_needed, records carries that company domain's TXT record, which proves every name under it; records is empty when the
+ * record is not known until the next check.
  */
 final readonly class Domain
 {
@@ -20,6 +22,7 @@ final readonly class Domain
         public string $state,
         public array $records,
         public bool $main,
+        public ?string $companyDomain = null,
     ) {
     }
 
@@ -32,6 +35,7 @@ final readonly class Domain
             Fields::string($payload, 'state'),
             array_map(DomainRecord::fromPayload(...), Fields::optionalObjects($payload, 'records') ?? []),
             Fields::boolean($payload, 'main'),
+            Fields::optionalString($payload, 'companyDomain'),
         );
     }
 }

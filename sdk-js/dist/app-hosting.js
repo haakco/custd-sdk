@@ -115,7 +115,10 @@ export class AppHostingClient {
     domains(env, options) {
         return this.request("GET", `${appHostingPath(env)}/domains`, undefined, options);
     }
-    /** Adds a domain and returns the DNS record that proves its ownership. */
+    /**
+     * Adds a domain. A name a proven company domain covers goes straight on to its routing records; otherwise it
+     * returns the company domain's TXT record, which proves every name under it.
+     */
     addDomain(env, input, options) {
         return this.request("POST", `${appHostingPath(env)}/domains`, input, options);
     }

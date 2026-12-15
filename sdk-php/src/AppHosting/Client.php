@@ -129,7 +129,10 @@ final class Client
         return DomainList::fromPayload($this->http->object('GET', $environment->path().'/domains'));
     }
 
-    /** Add a domain and get the DNS record that proves its ownership. */
+    /**
+     * Add a domain. A name a proven company domain covers goes straight on to its routing records; otherwise it
+     * returns the company domain's TXT record, which proves every name under it.
+     */
     public function addDomain(Environment $environment, DomainRequest $request): Domain
     {
         return Domain::fromPayload($this->http->object('POST', $environment->path().'/domains', [], $request->serialise()));

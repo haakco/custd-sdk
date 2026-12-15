@@ -374,7 +374,11 @@ export type AppHostingDomainRequest = { hostname: string; target: AppHostingDoma
 /** One DNS record to add. */
 export type AppHostingDomainRecord = { purpose: "ownership" | "routing"; type: string; name: string; value: string };
 
-/** One of the app's own domains, with the DNS records to add now. */
+/**
+ * One of the app's own domains, with the DNS records to add now. In `proof_needed`, `records` carries the
+ * company domain's TXT record, which proves every name under it; it is empty when the record is not known until
+ * the next check.
+ */
 export type AppHostingDomain = {
   id: string;
   hostname: string;
@@ -382,6 +386,8 @@ export type AppHostingDomain = {
   state: "proof_needed" | "dns_pending" | "https_pending" | "ready" | "removing";
   records: AppHostingDomainRecord[];
   main: boolean;
+  /** The company domain that covers the name, or the one to prove first. */
+  companyDomain?: string;
 };
 
 /** The app's own domains, oldest first. */
@@ -502,7 +508,10 @@ export class AppHostingClient {
     return this.request("GET", `${appHostingPath(env)}/domains`, undefined, options);
   }
 
-  /** Adds a domain and returns the DNS record that proves its ownership. */
+  /**
+   * Adds a domain. A name a proven company domain covers goes straight on to its routing records; otherwise it
+   * returns the company domain's TXT record, which proves every name under it.
+   */
   addDomain(
     env: AppHostingEnvironment,
     input: AppHostingDomainRequest,

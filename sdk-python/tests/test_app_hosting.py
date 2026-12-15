@@ -87,5 +87,47 @@ class AppHostingRemovalTest(unittest.TestCase):
         )
 
 
+class AppHostingDomainTest(unittest.TestCase):
+    def test_reads_the_company_domain_and_a_domain_without_one(self) -> None:
+        body = {
+            "domains": [
+                {
+                    "id": "d1",
+                    "hostname": "app.example.com",
+                    "target": "pages",
+                    "state": "proof_needed",
+                    "main": True,
+                    "companyDomain": "example.com",
+                    "records": [
+                        {
+                            "purpose": "ownership",
+                            "type": "TXT",
+                            "name": "_custd-challenge.example.com",
+                            "value": "custd-domain-verification=tok",
+                        }
+                    ],
+                },
+                {
+                    "id": "d2",
+                    "hostname": "api.example.org",
+                    "target": "server",
+                    "state": "proof_needed",
+                    "main": False,
+                    "records": [],
+                },
+            ]
+        }
+
+        def transport(method: str, url: str, payload: Any, headers: Any, timeout: Any) -> dict[str, Any]:
+            return {"status": 200, "body": body}
+
+        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        covered, unknown = hosting.domains(ENV)["domains"]
+        self.assertEqual("example.com", covered.get("companyDomain"))
+        self.assertEqual("_custd-challenge.example.com", covered["records"][0]["name"])
+        self.assertNotIn("companyDomain", unknown)
+        self.assertEqual([], unknown["records"])
+
+
 if __name__ == "__main__":
     unittest.main()
