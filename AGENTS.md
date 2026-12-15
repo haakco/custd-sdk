@@ -51,6 +51,16 @@ created by the subtree split inherit that same tag.
   every manifest against `VERSION` on each run. If you add a new published package,
   add it to that test.
 
+## Landing on main
+
+`main` takes only a pull request that contains the current `main` and whose `CI gate` check passed.
+
+- Every change reaches `main` through a pull request, version bumps and docs included. Never push to `main` directly. Without switching the shared checkout's branch: commit your paths, `git push origin HEAD:refs/heads/<topic>`, then `gh pr create --base main --head <topic>`.
+- Merge only a pull request that contains the current `origin/main` and is green on that tree. If `main` moved, merge `origin/main` into the branch and push, so CI proves the combined tree.
+- Merge with `gh pr merge <n> --merge` (`--auto` waits for the checks), then `git fetch origin` and `git merge --ff-only origin/main` in the checkout. Whoever merges owns a red `main` afterwards: fix it forward through the next pull request first.
+- A pull request pushed with `GITHUB_TOKEN` starts no CI run. Give it one with `gh workflow run ci.yml --ref <topic>`; `api-contract-sync.yml` already does this for its own branch.
+- A release bump lands through its pull request first; tag `v<VERSION>` on the merged commit on `main`.
+
 ## Required Checks
 
 Run before committing:
