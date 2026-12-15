@@ -20,6 +20,7 @@ mod company_roles;
 mod data_labels;
 mod data_scopes;
 mod data_spaces;
+mod domain_releases;
 mod error_issues;
 mod event_types;
 mod hand_written;
@@ -188,6 +189,7 @@ pub fn platform_admin_rows() -> Vec<Row> {
     rows.extend(oauth_clients::rows());
     rows.extend(protected_domains::rows());
     rows.extend(company_domains::rows());
+    rows.extend(domain_releases::rows());
     rows.extend(machine_access::rows());
     rows.extend(system_operations::rows());
     rows.extend(storage_usage::rows());

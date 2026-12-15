@@ -138,6 +138,11 @@ export class CampaignEmailAdminClient {
     createInboundEmailDomain(companySlug, body) {
         return this.apiRequest("POST", inboundDomainsPath(companySlug), body);
     }
+    /**
+     * Verifies the domain once a proven company domain covers it. Until then it returns the domain
+     * unverified (no `verifiedAt`) with the company domain's `proofRecord` to publish; that is not an
+     * error. A verified domain is never checked again.
+     */
     verifyInboundEmailDomain(companySlug, domainId) {
         return this.apiRequest("POST", `${inboundDomainsPath(companySlug)}/${encodeURIComponent(domainId)}/verify`);
     }

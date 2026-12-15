@@ -296,6 +296,16 @@ export const operatorRows: RowArea = {
       params: { domainUuid: "u-1" },
       call: (c) => c.custd.admin.domains.withdrawApproval("u-1"),
     },
+    {
+      id: "admin-api GET /api/v1/admin/domain-holders",
+      query: { name: "www.example.com" },
+      call: (c) => c.custd.admin.domainReleases.listDomainHolders("www.example.com"),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/domain-releases",
+      call: (c) =>
+        c.custd.admin.domainReleases.releaseDomain({ name: "www.example.com", companySlug: "acme", reason: "r" }),
+    },
   ],
   decoded: [
     "admin-api GET /api/v1/admin/protected-domains",
@@ -311,6 +321,8 @@ export const operatorRows: RowArea = {
     "admin-api POST /api/v1/domains/{domainUuid}/check",
     "admin-api POST /api/v1/domains/{domainUuid}/approval",
     "admin-api DELETE /api/v1/domains/{domainUuid}/approval",
+    "admin-api GET /api/v1/admin/domain-holders",
+    "admin-api POST /api/v1/admin/domain-releases",
     "admin-api GET /api/v1/admin/accounting/evidence",
     "admin-api GET /api/v1/admin/bootstrap",
     "admin-api GET /api/v1/admin/environment-policy",

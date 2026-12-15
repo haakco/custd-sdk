@@ -3,6 +3,7 @@
  * the email journeys that contacts follow.
  */
 
+import type { CompanyDomainRecord } from "./admin-company-domains.js";
 import type { CampaignEmailSelection } from "./admin-email-relay.js";
 import type { RequestOptions } from "./index.js";
 
@@ -318,11 +319,16 @@ export type CampaignEmailAddressCheckResponse = {
   results: CampaignEmailAddressCheckResult[];
 };
 
+/**
+ * A registered inbound reply domain. A proven company domain verifies it: `companyDomain` names the
+ * one that covers it, or the one to prove, and while it is unverified `proofRecord` is that company
+ * domain's one TXT record, which proves it and every name under it.
+ */
 export type CampaignInboundEmailDomain = {
   uuid: string;
   domain: string;
-  verificationHost: string;
-  verificationToken: string;
+  companyDomain?: string;
+  proofRecord?: CompanyDomainRecord;
   verifiedAt?: string;
   emitContactEvent: boolean;
   deliverWebhook: boolean;
@@ -722,6 +728,11 @@ export class CampaignEmailAdminClient {
     return this.apiRequest("POST", inboundDomainsPath(companySlug), body);
   }
 
+  /**
+   * Verifies the domain once a proven company domain covers it. Until then it returns the domain
+   * unverified (no `verifiedAt`) with the company domain's `proofRecord` to publish; that is not an
+   * error. A verified domain is never checked again.
+   */
   verifyInboundEmailDomain(companySlug: string, domainId: string): Promise<CampaignInboundEmailDomain> {
     return this.apiRequest("POST", `${inboundDomainsPath(companySlug)}/${encodeURIComponent(domainId)}/verify`);
   }

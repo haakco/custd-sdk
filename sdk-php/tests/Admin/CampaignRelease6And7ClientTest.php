@@ -81,8 +81,7 @@ final class CampaignRelease6And7ClientTest extends TestCase
 
     public function test_address_checks_and_inbound_email_operations(): void
     {
-        $domainJson = '{"uuid":"dom-1","domain":"reply.acme.test","verificationHost":"_custd-inbound.reply.acme.test",'
-            . '"verificationToken":"custd-inbound-verify=abc","verifiedAt":"2026-12-11T10:00:00Z",'
+        $domainJson = '{"uuid":"dom-1","domain":"reply.acme.test","verifiedAt":"2026-12-11T10:00:00Z",'
             . '"emitContactEvent":true,"deliverWebhook":false,"retentionDays":14,"revokedAt":null,'
             . '"createdAt":"2026-12-11T09:00:00Z","updatedAt":"2026-12-11T10:00:00Z"}';
 
@@ -90,7 +89,10 @@ final class CampaignRelease6And7ClientTest extends TestCase
             ['status' => 200, 'body' => '{"results":[{"input":"Info@Acme.Test","normalizedEmail":"info@acme.test","status":"valid","reason":"mx_found","isRole":true,"checkedAt":"2026-12-11T10:00:00Z"},{"input":"bad","status":"invalid","reason":"syntax","isRole":false,"checkedAt":"2026-12-11T10:00:00Z"}]}'],
             ['status' => 200, 'body' => '{"domains":[' . $domainJson . ']}'],
             ['status' => 201, 'body' => $domainJson],
-            ['status' => 200, 'body' => $domainJson],
+            ['status' => 200, 'body' => '{"uuid":"dom-1","domain":"reply.acme.test","companyDomain":"acme.test",'
+                . '"proofRecord":{"type":"TXT","name":"_custd-challenge.acme.test","value":"custd-domain-verification=abc"},'
+                . '"emitContactEvent":true,"deliverWebhook":false,"retentionDays":14,'
+                . '"createdAt":"2026-12-11T09:00:00Z","updatedAt":"2026-12-11T09:00:00Z"}'],
             ['status' => 204, 'body' => ''],
             ['status' => 200, 'body' => '{"deleted":3}'],
         ];
@@ -119,8 +121,13 @@ final class CampaignRelease6And7ClientTest extends TestCase
         );
         self::assertSame('dom-1', $created->uuid);
 
-        $verified = $client->verifyInboundEmailDomain('acme/sub', 'dom/1');
-        self::assertSame('2026-12-11T10:00:00Z', $verified->verifiedAt);
+        self::assertSame('2026-12-11T10:00:00Z', $created->verifiedAt);
+        self::assertNull($created->proofRecord);
+
+        $unverified = $client->verifyInboundEmailDomain('acme/sub', 'dom/1');
+        self::assertNull($unverified->verifiedAt);
+        self::assertSame('acme.test', $unverified->companyDomain);
+        self::assertSame('_custd-challenge.acme.test', $unverified->proofRecord?->name);
 
         $client->revokeInboundEmailDomain('acme/sub', 'dom/1');
 

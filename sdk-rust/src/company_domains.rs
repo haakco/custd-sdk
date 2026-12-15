@@ -43,7 +43,7 @@ pub const COMPANY_DOMAIN_SCOPE_INVALID_CODE: &str = "company_domain_scope_invali
 pub const COMPANY_DOMAIN_NOT_FOUND_CODE: &str = "company_domain_not_found";
 
 /// The one DNS record that proves a domain; `type` is always TXT.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CompanyDomainRecord {
     pub r#type: String,
     pub name: String,

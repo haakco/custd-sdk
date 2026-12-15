@@ -341,8 +341,12 @@ class CampaignRelease6And7OperationsTest(unittest.TestCase):
         domain: dict[str, Any] = {
             "uuid": "dom/1",
             "domain": "reply.example.test",
-            "verificationHost": "_custd-inbound.reply.example.test",
-            "verificationToken": "custd-inbound-verify=tok",
+            "companyDomain": "example.test",
+            "proofRecord": {
+                "type": "TXT",
+                "name": "_custd-challenge.example.test",
+                "value": "custd-domain-verification=tok",
+            },
             "emitContactEvent": True,
             "deliverWebhook": True,
             "retentionDays": 30,
