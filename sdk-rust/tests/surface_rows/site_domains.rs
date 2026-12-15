@@ -66,18 +66,6 @@ pub fn rows() -> Vec<Row> {
             round_trip::<SiteDomainWithUptimePath>,
         ),
         row(
-            "admin-api POST /api/v1/site-domains/{domainUuid}/approval",
-            "/api/v1/site-domains/d-1/approval?companySlug=acme",
-            |c| drop(c.custd.approve_site_domain("d-1", Some("acme"))),
-            round_trip::<SiteDomainWithUptimePath>,
-        ),
-        row(
-            "admin-api DELETE /api/v1/site-domains/{domainUuid}/approval",
-            "/api/v1/site-domains/d-1/approval?companySlug=acme",
-            |c| drop(c.custd.withdraw_site_domain_approval("d-1", Some("acme"))),
-            round_trip::<SiteDomainWithUptimePath>,
-        ),
-        row(
             "admin-api POST /api/v1/site-domains/{domainUuid}/audit",
             "/api/v1/site-domains/d-1/audit?companySlug=acme",
             |c| drop(c.custd.request_site_audit("d-1", Some("acme"))),

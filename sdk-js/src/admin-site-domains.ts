@@ -234,10 +234,17 @@ export type SiteDomainCreateRequest = {
   watch?: SiteDomainWatch;
 };
 
-/** How to prove control: publish either the DNS TXT record or the well-known file. */
+/**
+ * How to prove control: publish either the DNS TXT record or the well-known file. The record proves
+ * the company domain `dnsRecordDomain` and every name under it, once for the whole company; the file
+ * proves this host alone. The DNS fields are absent when the company has no domain to prove for the
+ * host yet.
+ */
 export type SiteDomainVerification = {
-  dnsRecordName: string;
-  dnsRecordValue: string;
+  dnsRecordName?: string;
+  dnsRecordValue?: string;
+  /** The company domain the record proves, covering this host and every name under that domain. */
+  dnsRecordDomain?: string;
   fileUrl: string;
   fileContent: string;
 };
@@ -257,8 +264,10 @@ export type SiteDomainOwnership = {
   lastCheckedAt?: string;
   lastCheckFailure?: string;
   instructions: SiteDomainVerification;
-  /** The parent domain whose verification covers this one; set only when verifiedBy is "parent". */
-  verifiedViaDomainUuid?: string;
+  /** The company domain whose proof verifies this domain; set when verifiedBy is "dns", "operator" or "parent". */
+  companyDomainUuid?: string;
+  /** That company domain's name. */
+  companyDomain?: string;
   attestation?: SiteDomainAttestation;
 };
 
@@ -1676,16 +1685,6 @@ export class SiteDomainAdminClient {
   /** Stops tracking a keyword and removes its observations. */
   untrackKeyword(domainUuid: string, keywordUuid: string, options?: SiteDomainRequestOptions): Promise<void> {
     return this.send("DELETE", rankingKeywordPath(domainUuid, keywordUuid), {}, undefined, options);
-  }
-
-  /** Approves a domain as a HaakCo system administrator, which verifies it (verifiedBy "operator"). */
-  approve(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomain> {
-    return this.send("POST", `${domainPath(domainUuid)}/approval`, {}, undefined, options);
-  }
-
-  /** Withdraws a system administrator's approval; the domain stays verified only by its own proof. */
-  withdrawApproval(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomain> {
-    return this.send("DELETE", `${domainPath(domainUuid)}/approval`, {}, undefined, options);
   }
 
   /** Queues a public uptime check for a verified domain with active checks and returns the domain. */

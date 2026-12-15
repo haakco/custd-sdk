@@ -535,21 +535,6 @@
       ]
     },
     {
-      "id": "admin-api DELETE /api/v1/site-domains/{domainUuid}/approval",
-      "service": "admin-api",
-      "method": "DELETE",
-      "path": "/api/v1/site-domains/{domainUuid}/approval",
-      "sdk": "required",
-      "operationId": "withdrawSiteDomainApproval",
-      "query": [
-        {
-          "name": "companySlug",
-          "required": false
-        }
-      ],
-      "example": "examples/withdrawSiteDomainApproval.json"
-    },
-    {
       "id": "admin-api DELETE /api/v1/site-domains/{domainUuid}/attestation",
       "service": "admin-api",
       "method": "DELETE",
@@ -7425,21 +7410,6 @@
       "sdk": "required",
       "operationId": "checkSiteAIKey",
       "example": "examples/checkSiteAIKey.json"
-    },
-    {
-      "id": "admin-api POST /api/v1/site-domains/{domainUuid}/approval",
-      "service": "admin-api",
-      "method": "POST",
-      "path": "/api/v1/site-domains/{domainUuid}/approval",
-      "sdk": "required",
-      "operationId": "approveSiteDomain",
-      "query": [
-        {
-          "name": "companySlug",
-          "required": false
-        }
-      ],
-      "example": "examples/approveSiteDomain.json"
     },
     {
       "id": "admin-api POST /api/v1/site-domains/{domainUuid}/attestation",

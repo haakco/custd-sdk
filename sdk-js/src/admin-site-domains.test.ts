@@ -238,6 +238,16 @@ describe("site domain admin client", () => {
     });
   });
 
+  it("names the company domain whose record verifies a domain", async () => {
+    const { client } = newClient(respond(200, recorded.companyDomainVerifiedDomain), respond(200, recorded.domain));
+    const covered = await client.admin.siteDomains.get(recorded.companyDomainVerifiedDomain.domainUuid);
+    expect(covered.ownership.companyDomain).toBe("example.com");
+    expect(covered.ownership.companyDomainUuid).toBe("0198a3b2-0000-7000-8000-000000000a01");
+    expect(covered.ownership.instructions.dnsRecordDomain).toBe("example.com");
+    const attested = await client.admin.siteDomains.get(domainUuid);
+    expect(attested.ownership.instructions.dnsRecordName).toBeUndefined();
+  });
+
   it("sends and returns what a domain is watched for", async () => {
     const { client, fetchImpl } = newClient(respond(201, { ...recorded.domain, watch: "records" }));
     const domain = await client.admin.siteDomains.create({ host: "mail.example.com", watch: "records" });

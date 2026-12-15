@@ -87,6 +87,13 @@ pub struct SiteHTTPPathExpectations {
 pub struct SiteDomainOwnership {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attestation: Option<SiteDomainAttestation>,
+    /// That company domain's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_domain: Option<String>,
+    /// The company domain whose proof verifies this domain, set when `verified_by` is
+    /// dns, operator or parent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_domain_uuid: Option<String>,
     pub instructions: SiteDomainVerification,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_check_failure: Option<String>,
@@ -97,8 +104,6 @@ pub struct SiteDomainOwnership {
     pub verified_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verified_by: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub verified_via_domain_uuid: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -208,8 +213,14 @@ pub struct SiteDomainAttestation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteDomainVerification {
-    pub dns_record_name: String,
-    pub dns_record_value: String,
+    /// The company domain the record proves, covering this host and every name under that
+    /// domain. The DNS fields are absent when the company has no domain to prove for the host yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dns_record_domain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dns_record_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dns_record_value: Option<String>,
     pub file_content: String,
     pub file_url: String,
 }
@@ -591,34 +602,6 @@ impl CustdClient {
     ) -> Result<SiteDomain> {
         let path = api_path(
             format!("{SITE_DOMAINS}/{}/attestation", percent_encode(domain_uuid)),
-            &[],
-            company_slug,
-        );
-        self.call(Method::Delete, &path, NO_BODY)
-    }
-
-    /// Mark a domain verified on a HaakCo system administrator's confirmation.
-    pub fn approve_site_domain(
-        &self,
-        domain_uuid: &str,
-        company_slug: Option<&str>,
-    ) -> Result<SiteDomain> {
-        let path = api_path(
-            format!("{SITE_DOMAINS}/{}/approval", percent_encode(domain_uuid)),
-            &[],
-            company_slug,
-        );
-        self.call(Method::Post, &path, NO_BODY)
-    }
-
-    /// Withdraw a HaakCo system administrator's approval of a domain.
-    pub fn withdraw_site_domain_approval(
-        &self,
-        domain_uuid: &str,
-        company_slug: Option<&str>,
-    ) -> Result<SiteDomain> {
-        let path = api_path(
-            format!("{SITE_DOMAINS}/{}/approval", percent_encode(domain_uuid)),
             &[],
             company_slug,
         );

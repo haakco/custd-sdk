@@ -658,8 +658,6 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api POST /api/v1/site-domains/{domainUuid}/status-page/updates', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->statusPage()->postUpdate(self::A, new SD\SiteStatusUpdateRequest(self::B, 'Investigating'))],
             ['admin-api PUT /api/v1/site-domains/keyword-lists', 'PUT', [], fn (CustdClient $c) => $c->adminSiteDomains()->webData()->saveKeywordList(new SD\SiteKeywordListRequest('List', ['custd']))],
             ['admin-api POST /api/v1/admin/workflow-timings/observations:batch', 'POST', [], fn (CustdClient $c) => $c->adminWorkflowTimings()->appendBatch(self::A, [$obs])],
-            ['admin-api POST /api/v1/site-domains/{domainUuid}/approval', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->approve(self::A)],
-            ['admin-api DELETE /api/v1/site-domains/{domainUuid}/approval', 'DELETE', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->withdrawApproval(self::A)],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/uptime-check', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->requestUptimeCheck(self::A)],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/incidents/{incidentUuid}/acknowledgment', 'POST', ['domainUuid' => self::A, 'incidentUuid' => self::B], fn (CustdClient $c) => $c->adminSiteDomains()->acknowledgeIncident(self::A, self::B)],
             ['admin-api GET /api/v1/site-domains/{domainUuid}/finding-dismissals', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->listFindingDismissals(self::A)],

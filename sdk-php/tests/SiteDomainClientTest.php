@@ -17,6 +17,7 @@ use HaakCo\Custd\Admin\SiteDomain\SiteDNSMatch;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSRecordType;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainWatch;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainChecks;
+use HaakCo\Custd\Admin\SiteDomain\SiteDomainOwnership;
 use HaakCo\Custd\Admin\SiteDomain\SiteChromeUx;
 use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingInput;
 use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncRequest;
@@ -372,6 +373,18 @@ final class SiteDomainClientTest extends TestCase
         ], $calls);
     }
 
+    public function testInstructionsWithoutACompanyDomainHaveNoRecord(): void
+    {
+        $fixture = json_decode((string) file_get_contents(__DIR__ . '/../../contract-fixtures/site-insights.json'));
+        self::assertInstanceOf(\stdClass::class, $fixture);
+
+        $ownership = SiteDomainOwnership::fromPayload($fixture->domain->ownership);
+        self::assertNull($ownership->instructions->dnsRecordName);
+        self::assertNull($ownership->instructions->dnsRecordDomain);
+        self::assertNull($ownership->companyDomainUuid);
+        self::assertSame('https://example.com/.well-known/custd-verification.txt', $ownership->instructions->fileUrl);
+    }
+
     public function testRegistrationWithUnknownExpiryKeepsRegistryEvidence(): void
     {
         $fixture = json_decode((string) file_get_contents(__DIR__ . '/../../contract-fixtures/site-insights.json'));
@@ -562,7 +575,10 @@ final class SiteDomainClientTest extends TestCase
         $domain = $domains->list("s-1")->domains[0];
         self::assertTrue($domain->ownership->verified);
         self::assertSame("dns", $domain->ownership->verifiedBy);
-        self::assertSame("custd-verification=tok", $domain->ownership->instructions->dnsRecordValue);
+        self::assertSame("custd-domain-verification=tok", $domain->ownership->instructions->dnsRecordValue);
+        self::assertSame("example.com", $domain->ownership->instructions->dnsRecordDomain);
+        self::assertSame("cd-1", $domain->ownership->companyDomainUuid);
+        self::assertSame("example.com", $domain->ownership->companyDomain);
         self::assertNull($domain->audit->requestedAt);
         self::assertSame(1, $domain->audit->lastSummary?->high);
 
@@ -640,9 +656,12 @@ final class SiteDomainClientTest extends TestCase
                 "verified" => true,
                 "verifiedAt" => "2026-11-10T08:00:00Z",
                 "verifiedBy" => "dns",
+                "companyDomainUuid" => "cd-1",
+                "companyDomain" => "example.com",
                 "instructions" => [
-                    "dnsRecordName" => "_custd-verification.www.example.com",
-                    "dnsRecordValue" => "custd-verification=tok",
+                    "dnsRecordName" => "_custd-challenge.example.com",
+                    "dnsRecordValue" => "custd-domain-verification=tok",
+                    "dnsRecordDomain" => "example.com",
                     "fileUrl" => "https://www.example.com/.well-known/custd-verification.txt",
                     "fileContent" => "tok",
                 ],

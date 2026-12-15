@@ -605,8 +605,11 @@ More reads and controls on the same client:
 - Search value: `getFindingSearchImpact(domainUuid, findingUuid, days?)` compares a fixed
   finding's page in search before and after the fix, and `getSearchValue(domainUuid, goals, days?)`
   credits up to five goal event types to search landing pages. Unmeasured numbers are absent.
-- Approval (system administrators): `approve(domainUuid)` verifies a domain (`verifiedBy: "operator"`),
-  `withdrawApproval(domainUuid)` removes it.
+- Ownership: a host is verified by DNS through a proven company domain that covers it
+  (`admin.domains`); `ownership.companyDomainUuid` and `ownership.companyDomain` name it, and
+  `ownership.instructions.dnsRecordDomain` is the company domain the TXT record proves. The DNS
+  instruction fields are absent when the company has no domain to prove for the host yet. Staff
+  approve the company domain, not the Site domain.
 - Uptime: `requestUptimeCheck(domainUuid)` queues a public check; `acknowledgeIncident(domainUuid, incidentUuid)`
   marks an open incident as seen (`acknowledgedAt`).
 - Finding dismissals: `listFindingDismissals`, `dismissFinding(domainUuid, { findingUuid, scope: "rule" | "url", reason })`,

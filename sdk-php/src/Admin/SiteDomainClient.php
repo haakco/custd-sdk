@@ -522,18 +522,6 @@ final class SiteDomainClient
         );
     }
 
-    /** Mark the domain verified on a HaakCo system administrator's confirmation. */
-    public function approve(string $domainUuid, ?string $companySlug = null): SiteDomain
-    {
-        return SiteDomain::fromPayload($this->send('POST', self::item($domainUuid) . '/approval', [], $companySlug));
-    }
-
-    /** Withdraw a HaakCo system administrator's approval of the domain. */
-    public function withdrawApproval(string $domainUuid, ?string $companySlug = null): SiteDomain
-    {
-        return SiteDomain::fromPayload($this->send('DELETE', self::item($domainUuid) . '/approval', [], $companySlug));
-    }
-
     public function listFindingDismissals(string $domainUuid, ?string $companySlug = null): SiteFindingDismissalList
     {
         return SiteFindingDismissalList::fromPayload(

@@ -1908,12 +1908,6 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/producer-provisioning/{clientId}": RouteCase(
         f"/api/v1/producer-provisioning/{U}", lambda c: c.provisioning.producers.get(U)
     ),
-    "admin-api POST /api/v1/site-domains/{domainUuid}/approval": RouteCase(
-        f"/api/v1/site-domains/{U}/approval", lambda c: c.admin.site_domains.approve(U)
-    ),
-    "admin-api DELETE /api/v1/site-domains/{domainUuid}/approval": RouteCase(
-        f"/api/v1/site-domains/{U}/approval", lambda c: c.admin.site_domains.withdraw_approval(U)
-    ),
     "admin-api POST /api/v1/site-domains/{domainUuid}/uptime-check": RouteCase(
         f"/api/v1/site-domains/{U}/uptime-check", lambda c: c.admin.site_domains.request_uptime_check(U)
     ),

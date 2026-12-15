@@ -254,6 +254,16 @@ class SiteDomainResponsesTest(unittest.TestCase):
         self.assertEqual(3, domain["checks"]["openIncident"]["failedChecks"])
         self.assertEqual(840, domain["checks"]["warming"]["unwarmedResponseMs"])
 
+    def test_decodes_the_company_domain_that_verifies_a_domain(self) -> None:
+        domains, _ = site_domains(200, FIXTURES["companyDomainVerifiedDomain"])
+        ownership = domains.get(DOMAIN)["ownership"]
+        self.assertEqual("0198a3b2-0000-7000-8000-000000000a01", ownership.get("companyDomainUuid"))
+        self.assertEqual("example.com", ownership.get("companyDomain"))
+        self.assertEqual("example.com", ownership["instructions"].get("dnsRecordDomain"))
+
+        domains, _ = site_domains(200, FIXTURES["domain"])
+        self.assertNotIn("dnsRecordName", domains.get(DOMAIN)["ownership"]["instructions"])
+
     def test_decodes_lists_with_absent_optional_fields(self) -> None:
         domains, _ = site_domains(200, FIXTURES["domainList"])
         self.assertEqual(DOMAIN, domains.list(SITE)["domains"][0]["domainUuid"])

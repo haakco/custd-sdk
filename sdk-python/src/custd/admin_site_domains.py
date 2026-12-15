@@ -228,8 +228,8 @@ SITE_CHECK_MODE_WARM: SiteCheckMode = "warm"
 # down is an open incident (two or more failed checks in a row).
 SiteUptimeStatus = Literal["unknown", "up", "failing", "down", "paused"]
 
-# SiteDomainVerifiedBy is how a domain's control was proven; parent means a verified parent
-# domain covers it (ownership.verifiedViaDomainUuid names it).
+# SiteDomainVerifiedBy is how a domain's control was proven. dns, operator and parent name the
+# company domain whose proof covers it (ownership.companyDomainUuid and ownership.companyDomain).
 SiteDomainVerifiedBy = Literal["dns", "file", "attested", "parent", "operator"]
 
 # SiteDomainWatch is what Custd checks; records reads DNS only, for a domain with no website.
@@ -456,12 +456,18 @@ class SiteDomainCreateRequest(TypedDict):
 
 
 class SiteDomainVerification(TypedDict):
-    """How to prove control: publish the DNS TXT record or the well-known file. Either is enough."""
+    """How to prove control: publish the DNS TXT record or the well-known file. Either is enough.
 
-    dnsRecordName: str
-    dnsRecordValue: str
+    The record proves the company domain ``dnsRecordDomain`` and every name under it, once for the
+    whole company; the file proves this host alone. The DNS fields are absent when the company has
+    no domain to prove for the host yet.
+    """
+
     fileUrl: str
     fileContent: str
+    dnsRecordName: NotRequired[str]
+    dnsRecordValue: NotRequired[str]
+    dnsRecordDomain: NotRequired[str]
 
 
 class SiteDomainAttestation(TypedDict):
@@ -474,8 +480,8 @@ class SiteDomainAttestation(TypedDict):
 class SiteDomainOwnership(TypedDict):
     """The proof of control and what the last check saw.
 
-    ``verifiedViaDomainUuid`` is the parent domain whose verification covers this one, set only
-    when ``verifiedBy`` is ``parent``.
+    ``companyDomainUuid`` is the company domain whose proof verifies this one and
+    ``companyDomain`` its name, set when ``verifiedBy`` is ``dns``, ``operator`` or ``parent``.
     """
 
     verified: bool
@@ -484,7 +490,8 @@ class SiteDomainOwnership(TypedDict):
     verifiedBy: NotRequired[SiteDomainVerifiedBy]
     lastCheckedAt: NotRequired[str]
     lastCheckFailure: NotRequired[str]
-    verifiedViaDomainUuid: NotRequired[str]
+    companyDomainUuid: NotRequired[str]
+    companyDomain: NotRequired[str]
     attestation: NotRequired[SiteDomainAttestation]
 
 
@@ -1801,15 +1808,6 @@ class SiteDomainAdminClient:
             query["days"] = str(days)
         path = _domain_path(domain_uuid) + "/search-value"
         return cast(SiteSearchValue, self._request("GET", path, query, company_slug))
-
-    def approve(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDomain:
-        """Approve the domain for checks and audits on the tenant's behalf."""
-        path = _domain_path(domain_uuid) + "/approval"
-        return cast(SiteDomain, self._request("POST", path, {}, company_slug))
-
-    def withdraw_approval(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDomain:
-        path = _domain_path(domain_uuid) + "/approval"
-        return cast(SiteDomain, self._request("DELETE", path, {}, company_slug))
 
     def request_uptime_check(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDomain:
         """Run the domain's uptime check on the scheduler's next tick."""

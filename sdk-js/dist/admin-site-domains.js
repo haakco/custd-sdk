@@ -694,14 +694,6 @@ export class SiteDomainAdminClient {
     untrackKeyword(domainUuid, keywordUuid, options) {
         return this.send("DELETE", rankingKeywordPath(domainUuid, keywordUuid), {}, undefined, options);
     }
-    /** Approves a domain as a HaakCo system administrator, which verifies it (verifiedBy "operator"). */
-    approve(domainUuid, options) {
-        return this.send("POST", `${domainPath(domainUuid)}/approval`, {}, undefined, options);
-    }
-    /** Withdraws a system administrator's approval; the domain stays verified only by its own proof. */
-    withdrawApproval(domainUuid, options) {
-        return this.send("DELETE", `${domainPath(domainUuid)}/approval`, {}, undefined, options);
-    }
     /** Queues a public uptime check for a verified domain with active checks and returns the domain. */
     requestUptimeCheck(domainUuid, options) {
         return this.send("POST", `${domainPath(domainUuid)}/uptime-check`, {}, undefined, options);

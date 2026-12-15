@@ -2139,11 +2139,6 @@ const baselineRows: Row[] = [
       }),
   },
   {
-    id: "admin-api DELETE /api/v1/site-domains/{domainUuid}/approval",
-    params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.withdrawApproval("domainUuid-1", { companySlug: "acme" }),
-  },
-  {
     id: "admin-api DELETE /api/v1/site-domains/{domainUuid}/finding-dismissals/{dismissalUuid}",
     params: { domainUuid: "domainUuid-1", dismissalUuid: "dismissalUuid-1" },
     call: (c) => c.custd.admin.siteDomains.restoreFinding("domainUuid-1", "dismissalUuid-1", { companySlug: "acme" }),
@@ -2183,11 +2178,6 @@ const baselineRows: Row[] = [
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/private-uptime",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.getPrivateUptime("domainUuid-1", { companySlug: "acme" }),
-  },
-  {
-    id: "admin-api POST /api/v1/site-domains/{domainUuid}/approval",
-    params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.approve("domainUuid-1", { companySlug: "acme" }),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/finding-dismissals",
