@@ -1288,6 +1288,7 @@ class AdminClient:
         from .admin_company_roles import CompanyRoleAdminClient, SuperuserAdminClient
         from .admin_data_labels import DataLabelAdminClient
         from .admin_data_scopes import DataScopeAdminClient
+        from .admin_domain_releases import DomainReleaseAdminClient
         from .admin_machine_access import MachineAccessAdminClient
         from .admin_notifications import (
             EmailRelayAdminClient,
@@ -1373,6 +1374,7 @@ class AdminClient:
         self.protected_domains = ProtectedDomainAdminClient(self)
         self.protected_domain_sync = ProtectedDomainSyncClient(self)
         self.domains = CompanyDomainAdminClient(self)
+        self.domain_releases = DomainReleaseAdminClient(self)
 
     def get_account(self) -> "Account":
         """Read the authenticated caller's account document from /api/v1/account/me."""

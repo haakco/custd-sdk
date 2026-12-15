@@ -332,6 +332,11 @@ final class CustdClient
         return new Admin\CompanyDomainClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
+    public function adminDomainReleases(): Admin\DomainReleaseClient
+    {
+        return new Admin\DomainReleaseClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
     public function adminMeasurementWork(): Admin\MeasurementWorkClient
     {
         return new Admin\MeasurementWorkClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);

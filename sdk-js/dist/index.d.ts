@@ -3,6 +3,7 @@ import { ClientSetupClient } from "./admin-client-setup.js";
 import { CompanyDomainAdminClient } from "./admin-company-domains.js";
 import { DataLabelAdminClient } from "./admin-data-labels.js";
 import { DataScopeAdminClient } from "./admin-data-scopes.js";
+import { DomainReleaseAdminClient } from "./admin-domain-releases.js";
 import { OffboardingClient, type OffboardingDownloadStream } from "./admin-offboarding.js";
 import { PredictionAdminClient } from "./admin-predictions.js";
 import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
@@ -2149,6 +2150,7 @@ declare class AdminNamespace {
     readonly protectedDomains: ProtectedDomainAdminClient;
     readonly protectedDomainSync: ProtectedDomainSyncClient;
     readonly domains: CompanyDomainAdminClient;
+    readonly domainReleases: DomainReleaseAdminClient;
     constructor(request: AdminRequester, nonAdminRequest: NonAdminRequester, conditionalRequest: ConditionalRequester, offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>, subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>, auditExportDownload: AdminAuditDownloader, campaignContactCSVRequest?: CampaignContactCSVRequester);
 }
 declare class ProvisioningNamespace {
@@ -2367,6 +2369,7 @@ export * from "./admin-accounting-evidence.js";
 export * from "./admin-campaign-email.js";
 export * from "./admin-company-domains.js";
 export * from "./admin-company-roles.js";
+export * from "./admin-domain-releases.js";
 export * from "./admin-email-relay.js";
 export * from "./admin-environment-policy.js";
 export * from "./admin-error-issues.js";
