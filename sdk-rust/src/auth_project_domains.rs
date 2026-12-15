@@ -16,8 +16,6 @@ pub struct AuthDomainBinding {
     pub certificate_expires_at: Option<String>,
     pub created_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dns_proof: Option<AuthDomainDNSProof>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dns_target: Option<String>,
     pub environment_id: String,
     pub host: String,
@@ -28,17 +26,8 @@ pub struct AuthDomainBinding {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observed_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub site_domain_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot_ref: Option<String>,
     pub status: AuthDomainBindingStatus,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AuthDomainDNSProof {
-    pub record_name: String,
-    pub record_value: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,11 +69,12 @@ pub struct AuthDomainImageOverrideStatus {
     pub state: String,
 }
 
+/// Reserve `host`; a proven company domain of the same company (the domain itself or a parent of
+/// it) must cover it.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthDomainBindRequest {
     pub host: String,
-    pub site_domain_id: String,
 }
 
 /// Reserve a platform-generated issuer hostname (`<label>.auth.custd.com`).
@@ -234,7 +224,8 @@ impl CustdClient {
         self.call(Method::Get, &path, NO_BODY)
     }
 
-    /// Reserve a verified hostname for the environment.
+    /// Reserve a hostname a proven company domain covers for the environment. An uncovered host
+    /// is refused with 422 `auth_domain_unverified`.
     pub fn bind_auth_project_domain(
         &self,
         project_id: &str,

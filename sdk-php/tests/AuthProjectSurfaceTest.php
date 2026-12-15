@@ -109,7 +109,7 @@ final class AuthProjectSurfaceTest extends TestCase
             "host" => "auth.example.test",
             "issuer" => "https://auth.example.test/",
             "status" => "active",
-            "dnsProof" => ["recordName" => "_custd-auth.auth.example.test", "recordValue" => "ownership-proof"],
+            "dnsTarget" => "edge.custd.com",
             "createdAt" => "2026-11-20T00:00:00Z",
         ], $calls);
 
@@ -125,7 +125,7 @@ final class AuthProjectSurfaceTest extends TestCase
         self::assertSame("environment-1", $binding->environmentId);
         self::assertSame("https://auth.example.test/", $binding->issuer);
         self::assertSame("active", $binding->status);
-        self::assertSame("_custd-auth.auth.example.test", $binding->dnsProof->recordName);
+        self::assertSame("edge.custd.com", $binding->dnsTarget);
         self::assertNull($binding->certificateExpiresAt);
         // An older Custd that publishes no admission leaves every new field null
         // rather than failing the read.
@@ -135,7 +135,32 @@ final class AuthProjectSurfaceTest extends TestCase
         self::assertNull($binding->images);
     }
 
-    public function testMintsEnvironmentAuthDomainWithLabelAndOptionalSiteDomainId(): void
+    public function testBindsEnvironmentAuthDomainByHostAlone(): void
+    {
+        $calls = [];
+        $client = $this->clientWithResponse([
+            "environmentId" => "environment-1",
+            "host" => "auth.example.test",
+            "issuer" => "https://auth.example.test/",
+            "status" => "pending",
+            "dnsTarget" => "edge.custd.com",
+            "createdAt" => "2026-11-20T00:00:00Z",
+        ], $calls);
+
+        $binding = $client->adminAuthProjects()->bindEnvironmentAuthDomain(
+            "project-1",
+            "environment-1",
+            new \HaakCo\Custd\Admin\AuthProject\BindAuthDomainRequest("auth.example.test"),
+            new RequestOptions(self::OWNING_USER),
+        );
+
+        self::assertSame("PUT", $calls[0]["method"]);
+        self::assertSame(self::BASE . "/domain", $calls[0]["url"]);
+        self::assertSame(["host" => "auth.example.test"], $calls[0]["body"]);
+        self::assertSame("edge.custd.com", $binding->dnsTarget);
+    }
+
+    public function testMintsEnvironmentAuthDomainWithLabel(): void
     {
         $calls = [];
         $client = $this->clientWithResponse([
@@ -165,8 +190,6 @@ final class AuthProjectSurfaceTest extends TestCase
         self::assertSame(self::BASE . "/domain/mint", $calls[0]["url"]);
         self::assertSame(["label" => "acme-app"], $calls[0]["body"]);
         self::assertSame("acme-app.auth.custd.com", $binding->hostname);
-        self::assertNull($binding->siteDomainId);
-        self::assertNull($binding->dnsProof);
     }
 
     public function testAdmitsEnvironmentAuthDomainAndReadsAdmission(): void
@@ -186,7 +209,7 @@ final class AuthProjectSurfaceTest extends TestCase
                 "convergence" => "drifted",
                 "source" => "release-default",
             ],
-            "dnsProof" => ["recordName" => "_custd-auth.auth.example.test", "recordValue" => "ownership-proof"],
+            "dnsTarget" => "edge.custd.com",
             "createdAt" => "2026-11-20T00:00:00Z",
         ], $calls);
 

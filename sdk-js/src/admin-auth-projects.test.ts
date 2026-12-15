@@ -631,7 +631,34 @@ describe("realm brand logo", () => {
 });
 
 describe("realm auth domain", () => {
-  it("mints a platform-generated issuer hostname using label and omits optional siteDomainId", async () => {
+  it("binds a hostname by host alone", async () => {
+    const fetchImpl = mockFetch({
+      environmentId: "environment-1",
+      host: "auth.example.com",
+      issuer: "https://auth.example.com/",
+      status: "pending",
+      lifecycle: "unclaimed",
+      intentRevision: 1,
+      images: { expected: {}, running: {}, source: "release-default", convergence: "converged" },
+      dnsTarget: "edge.custd.com",
+      createdAt: "2026-11-19T09:00:00Z",
+    });
+
+    const binding = await newClient(fetchImpl).admin.authProjects.bindEnvironmentAuthDomain(
+      "project-1",
+      "environment-1",
+      { host: "auth.example.com" },
+      { owningUserUuid: owningUser },
+    );
+
+    const { url, init } = sentRequest(fetchImpl);
+    expect(url).toBe("http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1/domain");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(String(init.body))).toEqual({ host: "auth.example.com" });
+    expect(binding.dnsTarget).toBe("edge.custd.com");
+  });
+
+  it("mints a platform-generated issuer hostname using label", async () => {
     const fetchImpl = mockFetch({
       environmentId: "environment-1",
       host: "acme-app.auth.custd.com",
@@ -657,7 +684,5 @@ describe("realm auth domain", () => {
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual({ label: "acme-app" });
     expect(binding.host).toBe("acme-app.auth.custd.com");
-    expect(binding.siteDomainId).toBeUndefined();
-    expect(binding.dnsProof).toBeUndefined();
   });
 });

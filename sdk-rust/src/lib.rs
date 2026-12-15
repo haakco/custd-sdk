@@ -443,9 +443,9 @@ pub use auth_project_directories::{
 };
 pub use auth_project_domains::{
     AuthDomainBindRequest, AuthDomainBinding, AuthDomainBindingLifecycle, AuthDomainBindingStatus,
-    AuthDomainDNSProof, AuthDomainImageOverrideSetRequest, AuthDomainImageOverrideStatus,
-    AuthDomainImageSet, AuthDomainImages, AuthDomainImagesConvergence, AuthDomainImagesSource,
-    AuthDomainMintRequest, AuthProjectBrandLogo,
+    AuthDomainImageOverrideSetRequest, AuthDomainImageOverrideStatus, AuthDomainImageSet,
+    AuthDomainImages, AuthDomainImagesConvergence, AuthDomainImagesSource, AuthDomainMintRequest,
+    AuthProjectBrandLogo,
 };
 pub use auth_project_releases::{
     AuthProjectAppCacheRule, AuthProjectAppCacheRuleMode, AuthProjectAppCreateReleaseRequest,

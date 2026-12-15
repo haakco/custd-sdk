@@ -754,7 +754,41 @@ class AuthProjectRealmProvisionTest(unittest.TestCase):
 
         self.assertEqual([], transport.calls)
 
-    def test_mint_environment_domain_sends_label_and_accepts_omitted_site_domain_id(self) -> None:
+    def test_bind_environment_domain_sends_host_only(self) -> None:
+        client, transport = client_with(
+            [
+                {
+                    "environmentId": "environment-1",
+                    "host": "auth.example.com",
+                    "issuer": "https://auth.example.com/",
+                    "status": "pending",
+                    "lifecycle": "unclaimed",
+                    "intentRevision": 1,
+                    "images": {
+                        "expected": {},
+                        "running": {},
+                        "convergence": "converged",
+                        "source": "release-default",
+                    },
+                    "dnsTarget": "edge.custd.com",
+                    "createdAt": "2026-11-19T09:00:00Z",
+                }
+            ]
+        )
+
+        binding = client.admin.auth_projects.bind_environment_domain(
+            "project-1",
+            "environment-1",
+            {"host": "auth.example.com"},
+            {"owning_user_uuid": OWNING_USER},
+        )
+
+        self.assertEqual("PUT", transport.calls[0]["method"])
+        self.assertEqual(f"{BASE}/domain", transport.calls[0]["url"])
+        self.assertEqual({"host": "auth.example.com"}, transport.calls[0]["payload"])
+        self.assertEqual("edge.custd.com", binding["dnsTarget"])
+
+    def test_mint_environment_domain_sends_label(self) -> None:
         client, transport = client_with(
             [
                 {
@@ -786,8 +820,6 @@ class AuthProjectRealmProvisionTest(unittest.TestCase):
         self.assertEqual(f"{BASE}/domain/mint", transport.calls[0]["url"])
         self.assertEqual({"label": "acme-app"}, transport.calls[0]["payload"])
         self.assertEqual("acme-app.auth.custd.com", binding["host"])
-        self.assertNotIn("siteDomainId", binding)
-        self.assertNotIn("dnsProof", binding)
 
 
 if __name__ == "__main__":

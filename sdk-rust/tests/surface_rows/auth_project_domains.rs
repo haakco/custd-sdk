@@ -21,7 +21,7 @@ pub fn rows() -> Vec<Row> {
                 drop(c.custd.bind_auth_project_domain(
                     "p-1",
                     "e-1",
-                    &body::<AuthDomainBindRequest>(r#"{"host":"x","siteDomainId":"x"}"#),
+                    &body::<AuthDomainBindRequest>(r#"{"host":"x"}"#),
                 ))
             },
             round_trip::<AuthDomainBinding>,

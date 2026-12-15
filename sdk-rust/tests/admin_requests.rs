@@ -853,7 +853,52 @@ fn app_hosting_log_history_database_restore_and_schedules() {
 }
 
 #[test]
-fn mint_auth_project_domain_sends_label_and_accepts_omitted_site_domain_id() {
+fn bind_auth_project_domain_sends_host_only() {
+    let response = json!({
+        "environmentId": "environment-1",
+        "host": "auth.example.com",
+        "issuer": "https://auth.example.com/",
+        "status": "pending",
+        "lifecycle": "unclaimed",
+        "intentRevision": 1,
+        "images": {
+            "expected": {},
+            "running": {},
+            "convergence": "converged",
+            "source": "release-default"
+        },
+        "dnsTarget": "edge.custd.com",
+        "createdAt": "2026-11-19T09:00:00Z"
+    })
+    .to_string();
+    let server = FakeServer::start(vec![answer(200, &response)]);
+    let client = CustdClient::new(&server.base_url, "admin-token");
+
+    let binding = client
+        .bind_auth_project_domain(
+            "project-1",
+            "environment-1",
+            &custd_sdk::AuthDomainBindRequest {
+                host: "auth.example.com".to_owned(),
+            },
+        )
+        .expect("domain bound");
+
+    let received = server.next();
+    assert_eq!(received.method, "PUT");
+    assert_eq!(
+        received.target,
+        "/api/v1/admin/auth-projects/project-1/environments/environment-1/domain"
+    );
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&received.body).unwrap(),
+        json!({"host": "auth.example.com"})
+    );
+    assert_eq!(binding.dns_target.as_deref(), Some("edge.custd.com"));
+}
+
+#[test]
+fn mint_auth_project_domain_sends_label() {
     let response = json!({
         "environmentId": "environment-1",
         "host": "acme-app.auth.custd.com",
@@ -894,6 +939,4 @@ fn mint_auth_project_domain_sends_label_and_accepts_omitted_site_domain_id() {
         json!({"label": "acme-app"})
     );
     assert_eq!(binding.host, "acme-app.auth.custd.com");
-    assert_eq!(binding.site_domain_id, None);
-    assert_eq!(binding.dns_proof, None);
 }
