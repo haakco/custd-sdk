@@ -2,6 +2,7 @@
   "maximal": {
     "domains": [
       {
+        "companyDomain": "example",
         "hostname": "example",
         "id": "0198a3b2-0000-7000-8000-000000000001",
         "main": true,
