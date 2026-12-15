@@ -109,6 +109,14 @@ function m(e, t, n) {
 	let i = e;
 	n === t.length - 1 ? i[r] === null && (i[r] = []) : m(i[r], t, n + 1);
 }
+Object.freeze({ status: {
+	loading: "loading",
+	fresh: "fresh",
+	empty: "empty",
+	stale: "stale",
+	offline: "offline",
+	error: "error"
+}.loading });
 // src/index.ts
 var te = class {
 	constructor() {

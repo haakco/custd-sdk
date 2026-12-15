@@ -1,5 +1,5 @@
 import { AppItemsClient } from "./app-items.js";
-import type { AppWebSocketFactory } from "./app-push.js";
+import { AppPushChannel, type AppWebSocketFactory } from "./app-push.js";
 import { BrowserSignIn, type CustdDiscoveryDocument, type CustdDiscoverySignIn, type SignInStorage } from "./browser-sign-in.js";
 import { type BrowserIdentityMode, type BrowserTracker, type BrowserTrackerConfig } from "./browser-tracker.js";
 import { ErrorCaptureClient, type ErrorCaptureConfig } from "./error-capture.js";
@@ -74,6 +74,8 @@ export type HostedApp<TEvents extends AppEventMap = AppEventMap> = {
     signIn?: BrowserSignIn;
     /** Present when app data is enabled: create, read and change the app's items. */
     appItems?: AppItemsClient;
+    /** Shared realtime WebSocket channel for item watches and app realtime channels, when push is enabled. */
+    pushChannel?: AppPushChannel;
     /** Capabilities the discovery file enabled that could not start. The app keeps working. */
     problems: HostedAppError[];
     /** Sends a typed app event through the tracker. Never rejects. */

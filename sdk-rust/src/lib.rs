@@ -54,6 +54,7 @@ mod app_item_runs;
 mod app_meetings;
 mod app_models;
 mod app_profile;
+mod app_realtime;
 mod app_story;
 mod audit_accounting;
 mod auth_project_client_releases;
@@ -93,6 +94,8 @@ mod privacy;
 mod producers;
 mod protected_domains;
 mod public_routes;
+#[cfg(feature = "realtime")]
+mod realtime;
 mod reporting;
 mod reporting_packs;
 mod retention;
@@ -410,6 +413,11 @@ pub use app_profile::{
     ApplicationProfileAddress, ApplicationProfileFieldState, ApplicationProfileValue,
     ApplicationProfileValuesRequest, CurrentApplicationProfile,
 };
+pub use app_realtime::{
+    AppRealtimeChange, AppRealtimeGrant, AppRealtimeGrantRequest, AppRealtimeLimits,
+    AppRealtimePublishBatch, AppRealtimePublishResult, AppRealtimeState, AppRealtimeStatus,
+    AppRealtimeWindowCounts,
+};
 pub use audit_accounting::{
     AccountingEvidence, AccountingEvidenceCreateRequest, AccountingEvidenceKind,
     AccountingEvidenceListResponse, AccountingEvidenceResponse, AccountingEvidenceUnit,
@@ -700,6 +708,11 @@ pub use public_routes::{
     get_site_config, read_app_host_discovery, read_auth_domain_monitoring_inventory,
     read_public_status_page, read_shared_site_report, subscribe_to_status_page,
     unsubscribe_app_alert_email, unsubscribe_from_status_page,
+};
+#[cfg(feature = "realtime")]
+pub use realtime::{
+    APP_REALTIME_PATH, ChannelChange, RealtimeChannelConfig, RealtimeChannelSubscriber,
+    app_realtime_url,
 };
 pub use reporting::{
     CompletedRunExportAdjustmentSection, CompletedRunExportAnnotationsActionsSection,

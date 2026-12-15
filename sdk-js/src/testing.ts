@@ -14,4 +14,10 @@ export {
   memorySignInStorage,
   signInWithFake,
 } from "./testing/fake-custd.js";
+export {
+  createFakeRealtimeChannel,
+  FakeRealtimeChannel,
+  type FakeRealtimeChannelOptions,
+  FakeWebSocket,
+} from "./testing/fake-realtime.js";
 export { FakeCustdProblem } from "./testing/fake-results.js";

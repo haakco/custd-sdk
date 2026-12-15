@@ -1,3 +1,4 @@
+import { type AppRealtimeGrant, type AppRealtimeGrantRequest, type AppRealtimePublishBatch, type AppRealtimePublishResult, type AppRealtimeStatus } from "./admin-app-realtime.js";
 import type { AppRelease, AppReleaseCreateRequest, AppReleaseList, AppReleasePromotion, AppReleaseUploadedFile } from "./admin-app-releases.js";
 import type { AppAuditEventBatch, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppServerCredential, AppServerCredentialList, AppUsageBatch, AppWriteResult } from "./admin-app-writes.js";
 import { type AppCreateRequest, type AppCreation, type AppDeployCredential, type AppDeployCredentialList, type AppListResponse, type AppNativeSignInRequest, type AppOverview, type AppSignInRequest, type AppSummary, type PurchaseHandoffCredential, type PurchaseHandoffCredentialList } from "./admin-apps.js";
@@ -838,7 +839,8 @@ export declare class AuthProjectRealmProvisionError extends Error {
 type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 export declare class AuthProjectAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
+    private readonly nonAdminRequest;
+    constructor(request: AdminRequester, nonAdminRequest?: AdminRequester);
     /**
      * List up to 100 environments the named owning user owns or operates. Pass the
      * previous page's `nextAfter` as `after` for the next page.
@@ -963,6 +965,22 @@ export declare class AuthProjectAdminClient {
      * Call it with the app's server credential. A rejection means Custd could not answer, never a refusal.
      */
     checkAppPrincipalAuthority(slug: string, request: AppPrincipalAuthorityRequest, options?: RequestOptions): Promise<AppPrincipalAuthorityDecision>;
+    /**
+     * Publish a batch of channel revision changes for the app. Call it with the app's server
+     * credential holding `apps.realtime.publish`. Applies a short default timeout when no `signal`
+     * is passed so publishing never blocks an app write.
+     */
+    publishAppRealtimeChanges(slug: string, batch: AppRealtimePublishBatch, options?: RequestOptions): Promise<AppRealtimePublishResult>;
+    /**
+     * Mint a short-lived listen-only grant for up to 16 channels. Call it with the app's server
+     * credential holding `apps.realtime.publish` and hand the grant to the client.
+     */
+    createAppRealtimeGrant(slug: string, request: AppRealtimeGrantRequest, options?: RequestOptions): Promise<AppRealtimeGrant>;
+    /**
+     * Read visible realtime live-update state for the app. Callable with an app server credential
+     * holding `apps.realtime.publish` or by a signed-in member allowed to read the app.
+     */
+    getAppRealtimeStatus(slug: string, options?: RequestOptions): Promise<AppRealtimeStatus>;
     /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
     deletePurchaseHandoffCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void>;
     /** Read the environment's authentication hostname, its state and the CNAME target it needs. */
