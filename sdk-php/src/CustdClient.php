@@ -490,12 +490,6 @@ final class CustdClient
         return new App\AppProfileClient($this->baseUrl, $accessToken, $this->adminHttpClient);
     }
 
-    /** The message archive of the tenant user authenticated by this client. */
-    public function appMessages(): App\AppMessageClient
-    {
-        return new App\AppMessageClient($this->baseUrl, $this->authToken(...), $this->adminHttpClient);
-    }
-
     /** The routes that take no client credential, such as a hosted app's discovery document. */
     public function publicReads(): App\PublicReadClient
     {

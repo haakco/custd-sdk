@@ -12,7 +12,6 @@ import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient, type SubjectExportDownloadStream } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
 import { AppHostingClient } from "./app-hosting.js";
-import { AppMessageClient } from "./app-messages.js";
 import {
   type CustdDownloadStream,
   responseDownloadStream,
@@ -3302,7 +3301,6 @@ export class LocalStorageQueueStorage implements QueueStorage {
 }
 
 export * from "./app-hosting.js";
-export * from "./app-messages.js";
 
 export class CustdClient {
   public readonly admin: AdminNamespace;
@@ -3311,7 +3309,6 @@ export class CustdClient {
   public readonly schemas: SchemaNamespace;
   public readonly analytics: AnalyticsEventClient;
   public readonly appHosting: AppHostingClient;
-  public readonly appMessages: AppMessageClient;
   public readonly parsers: ParserClient;
   public readonly measurement: MeasurementClient;
   public readonly ingestOperations: IngestOperationsClient;
@@ -3389,15 +3386,6 @@ export class CustdClient {
     );
     this.appHosting = new AppHostingClient((method, path, body, options) =>
       this.apiRequest(method, path, body, options),
-    );
-    this.appMessages = new AppMessageClient(
-      (method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers),
-      async (path, options) => {
-        const response = await this.apiDownloadResponse(path, options);
-        if (options?.metadata) options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
-        if (!response.ok) throw await responseRequestError(response, "request_failed");
-        return response;
-      },
     );
     this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
     this.measurement = new MeasurementClient((method, path, body, options) =>

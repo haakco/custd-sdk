@@ -17,7 +17,6 @@ import { installBrowserGlobals } from "./browser-globals.test-helper";
 import { CustdClient, type SubjectInsightRequest } from "./index";
 import { auditFilter, type Clients, dto, type Row, type RowArea, usageWindow } from "./surface-conformance.test-helper";
 import { appHostingRows } from "./surface-rows-app-hosting.test-helper";
-import { appMessageRows } from "./surface-rows-app-messages.test-helper";
 import { appWriteRows } from "./surface-rows-app-writes.test-helper";
 import { coreRows } from "./surface-rows-core.test-helper";
 import { ingestRows } from "./surface-rows-ingest.test-helper";
@@ -2454,7 +2453,6 @@ const areas: RowArea[] = [
   coreRows,
   appHostingRows,
   appWriteRows,
-  appMessageRows,
   storefrontRows,
   ingestRows,
   measurementRows,
@@ -2522,9 +2520,6 @@ describe("route conformance", () => {
 const unsentQueryReasons: Record<string, Record<string, string>> = {
   "admin-api GET /api/v1/admin/data-scope-grants": {
     clientId: "names a machine principal; listGrants sends it for kind machine and userUuid for kind human",
-  },
-  "admin-api GET /api/v1/app/messages/{messageUuid}/context": {
-    after: "excludes before; context sends it when the caller pages newer messages",
   },
 };
 

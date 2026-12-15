@@ -8,7 +8,6 @@ mod analytics_events;
 mod analytics_reads;
 mod app_hosting;
 mod app_item_runs;
-mod app_messages;
 mod app_profile;
 mod audit_accounting;
 mod auth_project_directories;
@@ -150,7 +149,6 @@ pub fn admin_rows() -> Vec<Row> {
     rows.extend(auth_projects::rows());
     rows.extend(auth_project_domains::rows());
     rows.extend(app_profile::rows());
-    rows.extend(app_messages::rows());
     rows.extend(app_hosting::rows());
     rows.extend(storefront::rows());
     rows.extend(auth_project_directories::rows());

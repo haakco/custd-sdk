@@ -1033,9 +1033,6 @@ class CustdClient:
         from .app_hosting import AppHostingClient
 
         self.app_hosting = AppHostingClient(self, recorded_admin_transport)
-        from .app_messages import AppMessageClient
-
-        self.app_messages = AppMessageClient(self, recorded_admin_transport)
         from .storefront import StorefrontClient
 
         self.storefronts = StorefrontClient(self, recorded_admin_transport)
@@ -2950,15 +2947,12 @@ def _send_admin(
     request = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            archive_media = method == "GET" and "/api/v1/app/messages/" in url and "/media/" in url
-            is_binary = (
-                archive_media or "/artifacts/" in url or (method == "GET" and url.endswith("/api/v1/app/profile/photo"))
-            )
+            is_binary = "/artifacts/" in url or (method == "GET" and url.endswith("/api/v1/app/profile/photo"))
             if headers.get("Accept") == "text/csv":
                 is_binary = True
                 limit = 1024 * 1024
             else:
-                limit = 10 * 1024 * 1024 if archive_media else 64 * 1024 * 1024
+                limit = 64 * 1024 * 1024
             declared = response.headers.get("Content-Length") if is_binary else None
             if declared is not None and declared.isdigit() and int(declared) > limit:
                 raise RequestError(f"custd: binary admin response exceeds {limit} bytes")

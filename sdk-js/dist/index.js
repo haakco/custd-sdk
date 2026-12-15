@@ -12,7 +12,6 @@ import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
 import { AppHostingClient } from "./app-hosting.js";
-import { AppMessageClient } from "./app-messages.js";
 import { responseDownloadStream, verifiedResponseDownloadStream, } from "./download-stream.js";
 import { isLocalHostname } from "./secure-url.js";
 import { StorefrontClient } from "./storefront.js";
@@ -229,7 +228,6 @@ export class LocalStorageQueueStorage {
     }
 }
 export * from "./app-hosting.js";
-export * from "./app-messages.js";
 export class CustdClient {
     constructor(config) {
         this.queue = [];
@@ -271,14 +269,6 @@ export class CustdClient {
         this.schemas = new SchemaNamespace((method, path, body) => this.apiRequest(method, path, body));
         this.analytics = new AnalyticsEventClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.appHosting = new AppHostingClient((method, path, body, options) => this.apiRequest(method, path, body, options));
-        this.appMessages = new AppMessageClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), async (path, options) => {
-            const response = await this.apiDownloadResponse(path, options);
-            if (options?.metadata)
-                options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
-            if (!response.ok)
-                throw await responseRequestError(response, "request_failed");
-            return response;
-        });
         this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.measurement = new MeasurementClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.ingestOperations = new IngestOperationsClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), this.actingCompanySlug);

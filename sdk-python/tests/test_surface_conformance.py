@@ -726,85 +726,6 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/storefronts/shop/invoices/invoice-1/credit-note",
         lambda c: c.storefronts.issue_credit_note("shop", "invoice-1", {"reason": "Duplicate sale"}),
     ),
-    "admin-api GET /api/v1/app/messages/connector": RouteCase(
-        "/api/v1/app/messages/connector", lambda c: c.app_messages.get_connector()
-    ),
-    "admin-api POST /api/v1/app/messages/connector/control": RouteCase(
-        "/api/v1/app/messages/connector/control", lambda c: c.app_messages.control_connector({"action": "pause"})
-    ),
-    "admin-api POST /api/v1/app/messages/connector/enroll": RouteCase(
-        "/api/v1/app/messages/connector/enroll", lambda c: c.app_messages.enroll_connector()
-    ),
-    "admin-api POST /api/v1/app/messages/connector/report": RouteCase(
-        "/api/v1/app/messages/connector/report",
-        lambda c: c.app_messages.report_connector({"connectionState": "syncing", "pendingMedia": 0}),
-    ),
-    "admin-api GET /api/v1/app/messages/connector/session": RouteCase(
-        "/api/v1/app/messages/connector/session", lambda c: c.app_messages.connector_session()
-    ),
-    "admin-api POST /api/v1/app/messages/mutations": RouteCase(
-        "/api/v1/app/messages/mutations",
-        lambda c: c.app_messages.mutate({"source": "whatsapp", "sourceGeneration": 2, "mutations": []}),
-    ),
-    "admin-api GET /api/v1/app/messages/session": RouteCase(
-        "/api/v1/app/messages/session", lambda c: c.app_messages.session()
-    ),
-    "admin-api POST /api/v1/app/messages/batch": RouteCase(
-        "/api/v1/app/messages/batch", lambda c: c.app_messages.import_batch({"source": "sms", "messages": []})
-    ),
-    "admin-api POST /api/v1/app/messages/search": RouteCase(
-        "/api/v1/app/messages/search", lambda c: c.app_messages.search({"query": "test"})
-    ),
-    "admin-api GET /api/v1/app/messages/{messageUuid}": RouteCase(
-        f"/api/v1/app/messages/{U}", lambda c: c.app_messages.get(U)
-    ),
-    "admin-api GET /api/v1/app/messages/{messageUuid}/context": RouteCase(
-        f"/api/v1/app/messages/{U}/context",
-        lambda c: c.app_messages.context({"messageUuid": U, "limit": 10, "before": "older"}),
-    ),
-    "admin-api GET /api/v1/app/messages/coverage": RouteCase(
-        "/api/v1/app/messages/coverage", lambda c: c.app_messages.coverage()
-    ),
-    "admin-api GET /api/v1/app/messages/people": RouteCase(
-        "/api/v1/app/messages/people", lambda c: c.app_messages.people({"query": "ann", "limit": 10})
-    ),
-    "admin-api GET /api/v1/app/messages/chats": RouteCase(
-        "/api/v1/app/messages/chats", lambda c: c.app_messages.chats({"query": "fam", "limit": 10})
-    ),
-    "admin-api POST /api/v1/app/messages/observations": RouteCase(
-        "/api/v1/app/messages/observations",
-        lambda c: c.app_messages.observe({"source": "whatsapp", "sourceGeneration": 2, "observations": []}),
-    ),
-    "admin-api POST /api/v1/app/messages/people/address-book": RouteCase(
-        "/api/v1/app/messages/people/address-book",
-        lambda c: c.app_messages.import_address_book(
-            {"cards": [{"displayName": "Ann", "phones": ["+27821234567"], "emails": ["ann@example.com"]}]}
-        ),
-    ),
-    "admin-api POST /api/v1/app/messages/contacts": RouteCase(
-        "/api/v1/app/messages/contacts",
-        lambda c: c.app_messages.record_contacts({"source": "whatsapp", "contacts": [], "chatNames": []}),
-    ),
-    "admin-api POST /api/v1/app/messages/aliases": RouteCase(
-        "/api/v1/app/messages/aliases",
-        lambda c: c.app_messages.link_aliases(
-            {"source": "whatsapp", "aliases": [{"address": "1@s.whatsapp.net", "alias": "2@lid"}]}
-        ),
-    ),
-    "admin-api DELETE /api/v1/app/messages/sources/{source}": RouteCase(
-        "/api/v1/app/messages/sources/sms", lambda c: c.app_messages.delete_source("sms")
-    ),
-    "admin-api PUT /api/v1/app/messages/{messageUuid}/media": RouteCase(
-        f"/api/v1/app/messages/{U}/media", lambda c: c.app_messages.upload_media({"messageUuid": U, "image": b"jpeg"})
-    ),
-    "admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}": RouteCase(
-        f"/api/v1/app/messages/{U}/media/{U}",
-        lambda c: c.app_messages.download_media({"messageUuid": U, "mediaUuid": U}),
-    ),
-    "admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}/thumbnail": RouteCase(
-        f"/api/v1/app/messages/{U}/media/{U}/thumbnail",
-        lambda c: c.app_messages.download_thumbnail({"messageUuid": U, "mediaUuid": U}),
-    ),
     "admin-api GET /api/v1/public-status-pages/{key}": RouteCase(
         "/api/v1/public-status-pages/page-key", lambda c: read_public_status_page(BASE_URL, "page-key")
     ),
@@ -3380,10 +3301,6 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/protected-domains/export": ("data", "names"),
     "admin-api GET /api/v1/domains": ("domains",),
     "admin-api GET /api/v1/admin/superusers": ("superusers",),
-    "admin-api GET /api/v1/app/messages/coverage": ("chats",),
-    "admin-api GET /api/v1/app/messages/people": ("people",),
-    "admin-api GET /api/v1/app/messages/chats": ("chats",),
-    "admin-api POST /api/v1/app/messages/observations": ("results",),
     "admin-api GET /api/v1/admin/audit/events": ("events",),
     "admin-api GET /api/v1/admin/reporting-packs/audit-events": ("events",),
     "admin-api GET /api/v1/admin/usage/me": ("rows",),
@@ -3566,9 +3483,6 @@ USAGE_WINDOW: Any = {"meterSlug": "events", "start": "2026-11-01T00:00:00Z", "en
 _RESERVATIONS = "/api/v1/data-spaces/{slug}/producer-reservations"
 _SITE_DOMAINS = "/api/v1/site-domains"
 QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
-    "admin-api GET /api/v1/app/messages/{messageUuid}/context": (
-        lambda c: c.app_messages.context({"messageUuid": U, "after": "newer"})
-    ),
     "admin-api GET /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/threshold-events": (
         lambda c: c.admin.predictions.list_threshold_events("acme", U, page_size=10)
     ),

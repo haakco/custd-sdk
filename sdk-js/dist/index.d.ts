@@ -12,7 +12,6 @@ import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient, type SubjectExportDownloadStream } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
 import { AppHostingClient } from "./app-hosting.js";
-import { AppMessageClient } from "./app-messages.js";
 import { type CustdDownloadStream } from "./download-stream.js";
 import { StorefrontClient } from "./storefront.js";
 export { AUTH_PROJECT_DOMAIN_CONVERGENCES, AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS, AUTH_PROJECT_DOMAIN_IMAGE_SOURCES, AUTH_PROJECT_DOMAIN_LIFECYCLES, AUTH_PROJECT_DOMAIN_STATUSES, type AuthProjectAppLink, type AuthProjectAppLinkList, type AuthProjectBrandLogo, type AuthProjectDomainBinding, type AuthProjectDomainBindRequest, type AuthProjectDomainConvergence, type AuthProjectDomainDNSProof, type AuthProjectDomainImageComponent, type AuthProjectDomainImageOverride, type AuthProjectDomainImageOverrideRequest, type AuthProjectDomainImageSet, type AuthProjectDomainImageSource, type AuthProjectDomainImages, type AuthProjectDomainLifecycle, type AuthProjectDomainMintRequest, type AuthProjectDomainStatus, } from "./admin-auth-project-domain.js";
@@ -1913,7 +1912,6 @@ export declare class LocalStorageQueueStorage implements QueueStorage {
     clear(): void;
 }
 export * from "./app-hosting.js";
-export * from "./app-messages.js";
 export declare class CustdClient {
     readonly admin: AdminNamespace;
     readonly provisioning: ProvisioningNamespace;
@@ -1921,7 +1919,6 @@ export declare class CustdClient {
     readonly schemas: SchemaNamespace;
     readonly analytics: AnalyticsEventClient;
     readonly appHosting: AppHostingClient;
-    readonly appMessages: AppMessageClient;
     readonly parsers: ParserClient;
     readonly measurement: MeasurementClient;
     readonly ingestOperations: IngestOperationsClient;

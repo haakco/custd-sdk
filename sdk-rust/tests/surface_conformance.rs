@@ -597,11 +597,7 @@ fn carried_by_the_link(row: &Row, name: &str) -> bool {
 }
 
 /// Declared query parameters a row cannot send together with the others, with the reason.
-const UNSENT_QUERY: &[(&str, &str, &str)] = &[(
-    "admin-api GET /api/v1/app/messages/{messageUuid}/context",
-    "after",
-    "excludes before; app_message_context sends it when the caller pages newer messages",
-)];
+const UNSENT_QUERY: &[(&str, &str, &str)] = &[];
 
 fn unsent_by_design(row: &Row, name: &str) -> bool {
     UNSENT_QUERY

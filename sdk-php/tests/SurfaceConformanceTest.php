@@ -32,7 +32,6 @@ use HaakCo\Custd\Admin\TimePlan as TP;
 use HaakCo\Custd\Admin\WorkflowTiming as WT;
 use HaakCo\Custd\Analytics\AnalyticsEventsQueryRequest;
 use HaakCo\Custd\Analytics\RangeQueryRequest;
-use HaakCo\Custd\App;
 use HaakCo\Custd\App\AppProfilePhoto;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\ErrorTracking as ET;
@@ -334,28 +333,6 @@ final class SurfaceConformanceTest extends TestCase
             ['billing GET /api/v1/storefronts/{storefront}/purchases/{invoice}', 'GET', ['storefront' => 'shop', 'invoice' => 'invoice-1'], fn (CustdClient $c) => $c->storefronts()->getPurchase('shop', 'invoice-1')],
             ['billing POST /api/v1/storefronts/{storefront}/purchases/{invoice}/payment', 'POST', ['storefront' => 'shop', 'invoice' => 'invoice-1'], fn (CustdClient $c) => $c->storefronts()->startPayment('shop', 'invoice-1')],
             ['billing POST /api/v1/storefronts/{storefront}/invoices/{invoice}/credit-note', 'POST', ['storefront' => 'shop', 'invoice' => 'invoice-1'], fn (CustdClient $c) => $c->storefronts()->issueCreditNote('shop', 'invoice-1', new SF\AdjustmentRequest('Duplicate sale'))],
-            ['admin-api GET /api/v1/app/messages/connector', 'GET', [], fn (CustdClient $c) => $c->appMessages()->getConnector()],
-            ['admin-api POST /api/v1/app/messages/connector/control', 'POST', [], fn (CustdClient $c) => $c->appMessages()->controlConnector(new App\AppMessageConnectorControl(App\AppMessageConnectorAction::Pause))],
-            ['admin-api POST /api/v1/app/messages/connector/enroll', 'POST', [], fn (CustdClient $c) => $c->appMessages()->enrollConnector()],
-            ['admin-api POST /api/v1/app/messages/connector/report', 'POST', [], fn (CustdClient $c) => $c->appMessages()->reportConnector(new App\AppMessageConnectorReport(App\AppMessageConnectorConnection::Syncing, 0))],
-            ['admin-api GET /api/v1/app/messages/connector/session', 'GET', [], fn (CustdClient $c) => $c->appMessages()->connectorSession()],
-            ['admin-api POST /api/v1/app/messages/mutations', 'POST', [], fn (CustdClient $c) => $c->appMessages()->mutate(new App\AppMessageMutationBatch(App\AppMessageSource::WhatsApp, [], 2))],
-            ['admin-api GET /api/v1/app/messages/session', 'GET', [], fn (CustdClient $c) => $c->appMessages()->session()],
-            ['admin-api POST /api/v1/app/messages/batch', 'POST', [], fn (CustdClient $c) => $c->appMessages()->import(new App\AppMessageBatchRequest(App\AppMessageSource::Sms, []))],
-            ['admin-api POST /api/v1/app/messages/search', 'POST', [], fn (CustdClient $c) => $c->appMessages()->search(new App\AppMessageSearchRequest(query: 'test'))],
-            ['admin-api GET /api/v1/app/messages/{messageUuid}', 'GET', ['messageUuid' => self::A], fn (CustdClient $c) => $c->appMessages()->get(self::A)],
-            ['admin-api GET /api/v1/app/messages/{messageUuid}/context', 'GET', ['messageUuid' => self::A], fn (CustdClient $c) => $c->appMessages()->context(new App\AppMessageContextRequest(self::A, 10, 'older'))],
-            ['admin-api DELETE /api/v1/app/messages/sources/{source}', 'DELETE', ['source' => 'sms'], fn (CustdClient $c) => $c->appMessages()->deleteSource(App\AppMessageSource::Sms)],
-            ['admin-api PUT /api/v1/app/messages/{messageUuid}/media', 'PUT', ['messageUuid' => self::A], fn (CustdClient $c) => $c->appMessages()->uploadMedia(new App\AppMessageMediaUpload(self::A, 'jpeg'))],
-            ['admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}', 'GET', ['messageUuid' => self::A, 'mediaUuid' => self::B], fn (CustdClient $c) => $c->appMessages()->downloadMedia(new App\AppMessageMediaRef(self::A, self::B))],
-            ['admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}/thumbnail', 'GET', ['messageUuid' => self::A, 'mediaUuid' => self::B], fn (CustdClient $c) => $c->appMessages()->downloadThumbnail(new App\AppMessageMediaRef(self::A, self::B))],
-            ['admin-api GET /api/v1/app/messages/coverage', 'GET', [], fn (CustdClient $c) => $c->appMessages()->coverage()],
-            ['admin-api GET /api/v1/app/messages/people', 'GET', [], fn (CustdClient $c) => $c->appMessages()->people(new App\AppMessagePeopleRequest('ann', 10))],
-            ['admin-api GET /api/v1/app/messages/chats', 'GET', [], fn (CustdClient $c) => $c->appMessages()->chats(new App\AppMessageChatsRequest('fam', 10))],
-            ['admin-api POST /api/v1/app/messages/observations', 'POST', [], fn (CustdClient $c) => $c->appMessages()->observe(new App\AppMessageObservationBatch(App\AppMessageSource::WhatsApp, [], 2))],
-            ['admin-api POST /api/v1/app/messages/people/address-book', 'POST', [], fn (CustdClient $c) => $c->appMessages()->importAddressBook(new App\AppMessageAddressBookRequest([new App\AppMessageAddressBookCard('Ann', ['+27821234567'], ['ann@example.com'])]))],
-            ['admin-api POST /api/v1/app/messages/contacts', 'POST', [], fn (CustdClient $c) => $c->appMessages()->recordContacts(new App\AppMessageContactBatch(App\AppMessageSource::WhatsApp, sourceGeneration: 2))],
-            ['admin-api POST /api/v1/app/messages/aliases', 'POST', [], fn (CustdClient $c) => $c->appMessages()->linkAliases(new App\AppMessageAliasBatch(App\AppMessageSource::WhatsApp, [new App\AppMessageAlias('27820000000@s.whatsapp.net', '1234@lid')], 2))],
             ['admin-api GET /api/v1/admin/site-insights/tasks', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->getSiteInsightsTasks()],
             ['admin-api GET /api/v1/site-domains', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->list()],
             ['admin-api GET /api/v1/site-domains/{domainUuid}', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->get(self::A)],
