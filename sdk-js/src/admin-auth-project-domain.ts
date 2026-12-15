@@ -57,8 +57,11 @@ export const AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS = {
 export type AuthProjectDomainImageComponent =
   (typeof AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS)[keyof typeof AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS];
 
-/** Reserve a verified Site domain's hostname for the environment. */
-export type AuthProjectDomainBindRequest = { siteDomainId: string; host: string };
+/**
+ * Reserve a hostname for the environment. The host must be covered by a proven company domain of the
+ * same company (the domain itself or a parent of it), proven by its `_custd-challenge.<domain>` TXT record.
+ */
+export type AuthProjectDomainBindRequest = { host: string };
 
 /** Reserve a platform-generated issuer hostname (<label>.auth.custd.com). Operators only. */
 export type AuthProjectDomainMintRequest = { label: string };
@@ -96,14 +99,10 @@ export type AuthProjectDomainImages = {
   override?: AuthProjectDomainImageOverride;
 };
 
-/** The TXT record that proves the hostname. */
-export type AuthProjectDomainDNSProof = { recordName: string; recordValue: string };
-
-/** An environment's authentication hostname, its state and the DNS records it needs. */
+/** An environment's authentication hostname, its state and the CNAME target it needs. */
 export type AuthProjectDomainBinding = {
   environmentId: string;
   slotRef?: string;
-  siteDomainId?: string;
   host: string;
   issuer: string;
   status: AuthProjectDomainStatus;
@@ -111,7 +110,6 @@ export type AuthProjectDomainBinding = {
   intentRevision: number;
   images: AuthProjectDomainImages;
   dnsTarget?: string;
-  dnsProof?: AuthProjectDomainDNSProof;
   createdAt: string;
   observedAt?: string;
   certificateExpiresAt?: string;

@@ -290,11 +290,11 @@ export class AuthProjectAdminClient {
         const path = `${appPath(slug)}/purchase-handoff-credentials/${encodeURIComponent(clientId)}`;
         await this.request("DELETE", path, undefined, options);
     }
-    /** Read the environment's authentication hostname, its state and the DNS records it needs. */
+    /** Read the environment's authentication hostname, its state and the CNAME target it needs. */
     getEnvironmentAuthDomain(projectId, environmentId, options) {
         return this.authDomainRequest("GET", projectId, environmentId, "", undefined, options);
     }
-    /** Reserve a verified hostname for the environment. */
+    /** Reserve a hostname a proven company domain covers for the environment. An uncovered host is refused with 422 auth_domain_unverified. */
     bindEnvironmentAuthDomain(projectId, environmentId, body, options) {
         return this.authDomainRequest("PUT", projectId, environmentId, "", body, options);
     }

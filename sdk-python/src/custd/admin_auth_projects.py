@@ -1492,7 +1492,7 @@ class AuthProjectAdminClient:
         body: AuthDomainBindRequest,
         options: AdminRequestOptions | None = None,
     ) -> AuthDomainBinding:
-        """Reserve ``host`` under an attested Site domain as the environment's issuer."""
+        """Reserve ``host`` as the environment's issuer; a proven company domain must cover it."""
         return self._domain_request("PUT", project_id, environment_id, "", dict(body), options)
 
     def mint_environment_domain(

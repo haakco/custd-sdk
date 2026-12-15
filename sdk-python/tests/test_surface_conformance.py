@@ -1981,7 +1981,7 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/environments/{U}/domain",
-        lambda c: c.admin.auth_projects.bind_environment_domain(U, U, {"host": "auth.example.com", "siteDomainId": U}),
+        lambda c: c.admin.auth_projects.bind_environment_domain(U, U, {"host": "auth.example.com"}),
     ),
     "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/mint": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/environments/{U}/domain/mint",

@@ -33,7 +33,6 @@ export {
   type AuthProjectDomainBinding,
   type AuthProjectDomainBindRequest,
   type AuthProjectDomainConvergence,
-  type AuthProjectDomainDNSProof,
   type AuthProjectDomainImageComponent,
   type AuthProjectDomainImageOverride,
   type AuthProjectDomainImageOverrideRequest,

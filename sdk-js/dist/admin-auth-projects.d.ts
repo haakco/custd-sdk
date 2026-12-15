@@ -965,9 +965,9 @@ export declare class AuthProjectAdminClient {
     checkAppPrincipalAuthority(slug: string, request: AppPrincipalAuthorityRequest, options?: RequestOptions): Promise<AppPrincipalAuthorityDecision>;
     /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
     deletePurchaseHandoffCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void>;
-    /** Read the environment's authentication hostname, its state and the DNS records it needs. */
+    /** Read the environment's authentication hostname, its state and the CNAME target it needs. */
     getEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
-    /** Reserve a verified hostname for the environment. */
+    /** Reserve a hostname a proven company domain covers for the environment. An uncovered host is refused with 422 auth_domain_unverified. */
     bindEnvironmentAuthDomain(projectId: string, environmentId: string, body: AuthProjectDomainBindRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Reserve a platform-generated issuer hostname (<label>.auth.custd.com) for an installed environment. Operators only. */
     mintEnvironmentAuthDomain(projectId: string, environmentId: string, body: AuthProjectDomainMintRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;

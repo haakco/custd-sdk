@@ -22,11 +22,6 @@ AuthDomainImageConvergence = Literal["converged", "drifted", "not-running", "unv
 AuthDomainImageSource = Literal["release-default", "override", "undeclared"]
 
 
-class AuthDomainDNSProof(TypedDict):
-    recordName: str
-    recordValue: str
-
-
 class AuthDomainImageSet(TypedDict, total=False):
     gateway: str
     hydra: str
@@ -66,16 +61,15 @@ class AuthDomainBinding(TypedDict):
     createdAt: str
     images: AuthDomainImages
     certificateExpiresAt: NotRequired[str]
-    dnsProof: NotRequired[AuthDomainDNSProof]
     dnsTarget: NotRequired[str]
     observedAt: NotRequired[str]
-    siteDomainId: NotRequired[str]
     slotRef: NotRequired[str]
 
 
 class AuthDomainBindRequest(TypedDict):
+    """Reserve ``host``; a proven company domain of the same company must cover it."""
+
     host: str
-    siteDomainId: str
 
 
 class AuthDomainMintRequest(TypedDict):
