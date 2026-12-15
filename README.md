@@ -119,15 +119,23 @@ until its expiry. The API enforces current company membership and tenant scope.
 
 ## Validation
 
-CI runs on `main` pushes and pull requests. A newer revision cancels older
-validation runs for the same pull request or branch; runs on `main` are never
-cancelled. Version tags do not start a duplicate full test suite. Tagged
-publication stays independent in `release-mirrors.yml`, so canceling CI does not
-interrupt a partially published release.
+CI runs on pull requests, on dispatch and nightly on `main` (2026-12-16). A
+merge does not run CI again on `main`: the pull request's own run is the proof.
+A first `changes` job (`scripts/select-ci-jobs.sh`, proved by
+`scripts/test-select-ci-jobs.sh`) selects the SDK jobs a change can affect, so a
+Go-only change runs no PHP, Python, JavaScript or Rust job. Shared inputs
+(contract fixtures, examples, `VERSION`, workflows, scripts, toolchain) and any
+path no rule names run every job; a change to a version file also runs the PHP
+version sync test. A dispatch and the nightly run run every job, and the nightly
+run saves the Go, Composer and Cargo caches pull requests restore. A newer
+revision cancels older validation runs for the same pull request or branch; runs
+on `main` are never cancelled. Version tags do not start a duplicate full test
+suite. Tagged publication stays independent in `release-mirrors.yml`, so
+canceling CI does not interrupt a partially published release.
 
 **CI gate (2026-12-15).** The final `CI gate` job runs on every run
 (`if: always()`), needs every other CI job, and fails when any of them failed or
-was cancelled. It always reports under that one name, so it is the check branch
+was cancelled; a job the selector skipped counts as passed. It always reports under that one name, so it is the check branch
 protection requires. A job added to `ci.yml` must be added to its `needs`. The
 API contract sync pull request is pushed with `GITHUB_TOKEN`, which starts no
 pull request run, so `api-contract-sync.yml` dispatches `ci.yml` on its branch
