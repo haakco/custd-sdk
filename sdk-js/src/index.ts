@@ -203,6 +203,19 @@ import {
 import { redeemSiteAIOwnerHandoff, type SiteAIOwnerSession } from "./site-ai-owner.js";
 import { SDK_IDENTITY } from "./version.js";
 
+export {
+  APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS,
+  APP_REALTIME_STATES,
+  type AppRealtimeChange,
+  type AppRealtimeGrant,
+  type AppRealtimeGrantRequest,
+  type AppRealtimeLimits,
+  type AppRealtimePublishBatch,
+  type AppRealtimePublishResult,
+  type AppRealtimeState,
+  type AppRealtimeStatus,
+  type AppRealtimeWindowCounts,
+} from "./admin-app-realtime.js";
 export type {
   AppRelease,
   AppReleaseCacheMode,
@@ -1063,6 +1076,28 @@ export {
   type AnalyticsQuerySource,
   type AnalyticsRangeQuerySource,
 } from "./analytics-events.js";
+export {
+  APP_CHANNEL_WATCH_MODES,
+  APP_LIVE_DEFAULT_INTERVAL_MS,
+  APP_LIVE_PUSHED_INTERVAL_MS,
+  type AppChannelChangeEvent,
+  type AppChannelChangeReason,
+  type AppChannelWatchHandle,
+  type AppChannelWatchMode,
+  type AppChannelWatchState,
+  type WatchChannelOptions,
+  watchChannel,
+} from "./app-live.js";
+export {
+  APP_REALTIME_PATH,
+  type AppChannelPushEvents,
+  type AppChannelPushTarget,
+  AppPushChannel,
+  type AppWebSocket,
+  type AppWebSocketFactory,
+  appRealtimeUrl,
+  globalWebSocketFactory,
+} from "./app-push.js";
 export {
   APPLICATION_IDENTITY_SCOPES,
   type ApplicationIdentityAddressClaim,
@@ -4577,7 +4612,7 @@ class AdminNamespace {
     this.privacyErasures = new PrivacyErasureClient(request);
     this.timePlans = new TimePlanAdminClient(request);
     this.usage = new UsageAdminClient(request);
-    this.authProjects = new AuthProjectAdminClient(request);
+    this.authProjects = new AuthProjectAdminClient(request, nonAdminRequest);
     this.workflowTimings = new WorkflowTimingAdminClient(request);
     this.users = new AdminUserAdminClient(request);
     this.uncertaintyModels = new UncertaintyModelAdminClient(request);

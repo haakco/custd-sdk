@@ -8,6 +8,7 @@
 // validates the named user as a live member of the machine caller's own
 // company. A human administrator's own token subject is the actor and leaves
 // the option unset.
+import { APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS, appRealtimePath, } from "./admin-app-realtime.js";
 import { appPath, } from "./admin-apps.js";
 /**
  * Raised when every step ran but the provider registrations are not known to
@@ -36,8 +37,9 @@ export class AuthProjectRealmProvisionError extends Error {
     }
 }
 export class AuthProjectAdminClient {
-    constructor(request) {
+    constructor(request, nonAdminRequest) {
         this.request = request;
+        this.nonAdminRequest = nonAdminRequest ?? request;
     }
     /**
      * List up to 100 environments the named owning user owns or operates. Pass the
@@ -284,6 +286,42 @@ export class AuthProjectAdminClient {
     checkAppPrincipalAuthority(slug, request, options) {
         const path = `${appPath(slug)}/principal-authority`;
         return this.request("POST", path, request, options);
+    }
+    /**
+     * Publish a batch of channel revision changes for the app. Call it with the app's server
+     * credential holding `apps.realtime.publish`. Applies a short default timeout when no `signal`
+     * is passed so publishing never blocks an app write.
+     */
+    async publishAppRealtimeChanges(slug, batch, options) {
+        const path = `${appRealtimePath(slug)}/changes`;
+        if (options?.signal) {
+            return this.nonAdminRequest("POST", path, batch, options);
+        }
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS);
+        try {
+            return await this.nonAdminRequest("POST", path, batch, {
+                ...options,
+                signal: controller.signal,
+            });
+        }
+        finally {
+            clearTimeout(timer);
+        }
+    }
+    /**
+     * Mint a short-lived listen-only grant for up to 16 channels. Call it with the app's server
+     * credential holding `apps.realtime.publish` and hand the grant to the client.
+     */
+    createAppRealtimeGrant(slug, request, options) {
+        return this.nonAdminRequest("POST", `${appRealtimePath(slug)}/grants`, request, options);
+    }
+    /**
+     * Read visible realtime live-update state for the app. Callable with an app server credential
+     * holding `apps.realtime.publish` or by a signed-in member allowed to read the app.
+     */
+    getAppRealtimeStatus(slug, options) {
+        return this.nonAdminRequest("GET", `${appRealtimePath(slug)}/status`, undefined, options);
     }
     /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
     async deletePurchaseHandoffCredential(slug, clientId, options) {

@@ -1,0 +1,160 @@
+//! App realtime live updates server routes (`/api/v1/app-realtime/{slug}/...`).
+//!
+//! The app server publishes channel revision changes and mints short-lived
+//! listen-only grants for its clients. Clients subscribe on Custd's realtime
+//! WebSocket using those grants and refetch from the app's own API when told.
+
+use crate::Result;
+use crate::api_path::{NO_BODY, api_path};
+use crate::client::CustdClient;
+use crate::transport::{Method, percent_encode};
+use serde::{Deserialize, Serialize};
+
+/// Health state of an app's realtime live updates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppRealtimeState {
+    #[serde(rename = "idle")]
+    Idle,
+    #[serde(rename = "live")]
+    Live,
+    #[serde(rename = "limited")]
+    Limited,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+}
+
+impl AppRealtimeState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Idle => "idle",
+            Self::Live => "live",
+            Self::Limited => "limited",
+            Self::Unavailable => "unavailable",
+        }
+    }
+}
+
+/// One channel revision change published by the app server (`revision > 0`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRealtimeChange {
+    pub channel: String,
+    pub revision: i64,
+}
+
+/// 1 to 100 channel changes published together.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRealtimePublishBatch {
+    pub changes: Vec<AppRealtimeChange>,
+}
+
+/// Number of changes accepted by the server (`202`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRealtimePublishResult {
+    pub accepted: i64,
+}
+
+/// Request for a short-lived listen-only grant (1 to 16 channels, 60 to 900 seconds).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRealtimeGrantRequest {
+    pub channels: Vec<String>,
+    pub ttl_seconds: u32,
+}
+
+/// Opaque listen-only grant handed to a browser or native client.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRealtimeGrant {
+    pub token: String,
+    /// RFC 3339 timestamp when the grant expires.
+    pub expires_at: String,
+}
+
+/// Event counts over the last hour and last 24 hours.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRealtimeWindowCounts {
+    pub last_hour: i64,
+    #[serde(rename = "last24Hours")]
+    pub last_24_hours: i64,
+}
+
+/// Active publish, grant and subscription limits for an app environment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRealtimeLimits {
+    pub changes_per_batch: i64,
+    pub publish_rate_per_app: i64,
+    pub publish_burst_per_app: i64,
+    pub publish_rate_per_tenant: i64,
+    pub grant_rate_per_app: i64,
+    pub channels_per_grant: i64,
+    pub min_grant_ttl_seconds: i64,
+    pub max_grant_ttl_seconds: i64,
+    pub max_channel_subscriptions: i64,
+}
+
+/// Visible realtime live-update state for an app environment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppRealtimeStatus {
+    pub state: AppRealtimeState,
+    /// RFC 3339 timestamp of the last published change; absent when never published.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_published_at: Option<String>,
+    pub accepted: AppRealtimeWindowCounts,
+    pub rate_limited: AppRealtimeWindowCounts,
+    pub refused: AppRealtimeWindowCounts,
+    pub connections: i64,
+    pub subscriptions: i64,
+    pub limits: AppRealtimeLimits,
+}
+
+impl CustdClient {
+    /// Publish a batch of channel revision changes for the app. Call it with the
+    /// app's server credential holding `apps.realtime.publish`.
+    pub fn publish_app_realtime_changes(
+        &self,
+        slug: &str,
+        batch: &AppRealtimePublishBatch,
+    ) -> Result<AppRealtimePublishResult> {
+        let path = api_path(
+            format!("/api/v1/app-realtime/{}/changes", percent_encode(slug)),
+            &[],
+            None,
+        );
+        self.call(Method::Post, &path, Some(batch))
+    }
+
+    /// Mint a short-lived listen-only grant for up to 16 channels. Call it with
+    /// the app's server credential holding `apps.realtime.publish` and hand the
+    /// grant to the client.
+    pub fn create_app_realtime_grant(
+        &self,
+        slug: &str,
+        request: &AppRealtimeGrantRequest,
+    ) -> Result<AppRealtimeGrant> {
+        let path = api_path(
+            format!("/api/v1/app-realtime/{}/grants", percent_encode(slug)),
+            &[],
+            None,
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Read visible realtime live-update state for the app. Callable with an app
+    /// server credential holding `apps.realtime.publish` or by a signed-in member
+    /// allowed to read the app.
+    pub fn get_app_realtime_status(&self, slug: &str) -> Result<AppRealtimeStatus> {
+        let path = api_path(
+            format!("/api/v1/app-realtime/{}/status", percent_encode(slug)),
+            &[],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+}

@@ -479,3 +479,82 @@ class AppPrincipalAuthorityDecision(TypedDict):
 
     authorized: bool
     reason: AppPrincipalAuthorityReason
+
+
+AppRealtimeState = Literal["idle", "live", "limited", "unavailable"]
+
+APP_REALTIME_STATE_IDLE: AppRealtimeState = "idle"
+APP_REALTIME_STATE_LIVE: AppRealtimeState = "live"
+APP_REALTIME_STATE_LIMITED: AppRealtimeState = "limited"
+APP_REALTIME_STATE_UNAVAILABLE: AppRealtimeState = "unavailable"
+
+# Recommended short timeout (seconds) when publishing channel changes so publishing never blocks
+# an app's own write path.
+APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT: float = 2.0
+
+
+class AppRealtimeChange(TypedDict):
+    """One channel revision change published by the app server (``revision > 0``)."""
+
+    channel: str
+    revision: int
+
+
+class AppRealtimePublishBatch(TypedDict):
+    """1 to 100 channel changes published together."""
+
+    changes: list[AppRealtimeChange]
+
+
+class AppRealtimePublishResult(TypedDict):
+    """Number of changes accepted by the server (202)."""
+
+    accepted: int
+
+
+class AppRealtimeGrantRequest(TypedDict):
+    """Request for a short-lived listen-only grant (1 to 16 channels, 60 to 900 seconds)."""
+
+    channels: list[str]
+    ttlSeconds: int
+
+
+class AppRealtimeGrant(TypedDict):
+    """Opaque listen-only grant handed to a browser or native client."""
+
+    token: str
+    expiresAt: str
+
+
+class AppRealtimeWindowCounts(TypedDict):
+    """Event counts over the last hour and last 24 hours."""
+
+    lastHour: int
+    last24Hours: int
+
+
+class AppRealtimeLimits(TypedDict):
+    """Active publish, grant and subscription limits for an app environment."""
+
+    changesPerBatch: int
+    publishRatePerApp: int
+    publishBurstPerApp: int
+    publishRatePerTenant: int
+    grantRatePerApp: int
+    channelsPerGrant: int
+    minGrantTtlSeconds: int
+    maxGrantTtlSeconds: int
+    maxChannelSubscriptions: int
+
+
+class AppRealtimeStatus(TypedDict):
+    """Visible realtime live-update state for an app environment."""
+
+    state: AppRealtimeState
+    lastPublishedAt: NotRequired[str]
+    accepted: AppRealtimeWindowCounts
+    rateLimited: AppRealtimeWindowCounts
+    refused: AppRealtimeWindowCounts
+    connections: int
+    subscriptions: int
+    limits: AppRealtimeLimits

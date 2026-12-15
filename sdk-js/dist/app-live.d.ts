@@ -1,5 +1,6 @@
+import type { AppRealtimeGrant } from "./admin-app-realtime.js";
 import type { AppConditionalRead, AppItemError } from "./app-items.js";
-import type { AppPushChannel, AppPushTarget } from "./app-push.js";
+import { AppPushChannel, type AppPushTarget, type AppWebSocketFactory } from "./app-push.js";
 export declare const APP_LIVE_STATUSES: {
     /** No answer yet. */
     readonly loading: "loading";
@@ -81,4 +82,73 @@ export declare class AppLiveRegistry {
     /** Polls every watched read of this link now, after a change made through it. */
     refreshToken(token: string): void;
 }
+/** Delivery mode of a watched realtime channel. */
+export declare const APP_CHANNEL_WATCH_MODES: {
+    /** Opening or authenticating the push connection. */
+    readonly connecting: "connecting";
+    /** Push subscription is active; only the slow safety poll runs. */
+    readonly live: "live";
+    /** Push is down, unavailable, or grant failed; periodic polling is carrying updates. */
+    readonly polling: "polling";
+};
+export type AppChannelWatchMode = (typeof APP_CHANNEL_WATCH_MODES)[keyof typeof APP_CHANNEL_WATCH_MODES];
+/** Why a channel watch asked the caller to re-read from the app's own API. */
+export type AppChannelChangeReason = "subscribed" | "pushed" | "poll" | "safety_poll" | "refresh";
+/** Notification handed to `watchChannel`'s `onChange` callback. */
+export type AppChannelChangeEvent = {
+    channel: string;
+    reason: AppChannelChangeReason;
+    revision?: number;
+};
+/** Current delivery mode and newest revision observed on a watched channel. */
+export type AppChannelWatchState = {
+    mode: AppChannelWatchMode;
+    lastRevision?: number;
+};
+/** Control handle returned by `watchChannel`. */
+export type AppChannelWatchHandle = {
+    /** Stops watching the channel and closes the socket when no watches remain. */
+    stop: () => void;
+    /** Runs `onChange` immediately. */
+    refresh: () => void;
+    /** Returns the current delivery mode and newest observed revision. */
+    getState: () => AppChannelWatchState;
+};
+/** Configuration for `watchChannel`. */
+export type WatchChannelOptions = {
+    /** Channel name the app server publishes to, e.g. `"run.42"`. */
+    channel: string;
+    /** Fetches a short-lived listen-only grant from the app's own API. */
+    getGrant: () => Promise<AppRealtimeGrant>;
+    /** Called whenever the channel may have changed (push, reconnect, safety poll, or fallback poll). */
+    onChange: (event: AppChannelChangeEvent) => void | Promise<void>;
+    /** Optional listener notified when delivery mode switches between push (`live`) and polling (`polling`). */
+    onStateChange?: (state: AppChannelWatchState) => void;
+    /** Realtime WebSocket URL (`wss://.../api/v1/realtime`). Overrides `apiBaseUrl`. */
+    realtimeUrl?: string;
+    /** Custd API base URL; derives `realtimeUrl` via `appRealtimeUrl(apiBaseUrl)`. */
+    apiBaseUrl?: string;
+    /** Optional Site key for browser hello; omitted for grant-only connections. */
+    siteKey?: string;
+    /** Optional shared `AppPushChannel` so multiple watches reuse one WebSocket. */
+    pushChannel?: AppPushChannel;
+    /** WebSocket factory; defaults to `globalWebSocketFactory()`. Pass `null` to poll only. */
+    webSocket?: AppWebSocketFactory | null;
+    /** Polling interval while push is down or unavailable. Default 5000ms. */
+    pollIntervalMs?: number;
+    /** Safety poll interval while push is live. Default 60000ms. */
+    safetyPollIntervalMs?: number;
+    /** Longest wait between retries when `onChange` rejects. Default 60000ms. */
+    maxBackoffMs?: number;
+    /** Optional RNG for jittered reconnect/grant-retry backoff (deterministic tests). */
+    random?: () => number;
+};
+/**
+ * Watches an app realtime channel, combining push (`AppPushChannel`) with periodic polling fallback.
+ *
+ * Push replaces the fast polling timer while keeping a 60-second safety poll. Whenever the socket
+ * is down or `getGrant` fails, polling takes over automatically and the socket/grant retries with
+ * jittered backoff. Closing the last watch closes the socket cleanly (`1000`).
+ */
+export declare function watchChannel(options: WatchChannelOptions): AppChannelWatchHandle;
 export {};

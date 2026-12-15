@@ -100,7 +100,8 @@ export class AppItemsClient {
         this.fetchImpl = config.fetch ?? ((input, init) => globalThis.fetch(input, init));
         this.userToken = config.userToken;
         const createSocket = config.webSocket === undefined ? (config.fetch ? undefined : globalWebSocketFactory()) : config.webSocket;
-        this.live = new AppLiveRegistry(createSocket ? new AppPushChannel(appRealtimeUrl(this.baseUrl), this.siteKey, createSocket) : undefined);
+        this.live = new AppLiveRegistry(config.pushChannel ??
+            (createSocket ? new AppPushChannel(appRealtimeUrl(this.baseUrl), this.siteKey, createSocket) : undefined));
     }
     /** Builds the client from a hosted app's discovery file. */
     static fromDiscovery(discovery, options = {}) {
@@ -110,6 +111,7 @@ export class AppItemsClient {
             fetch: options.fetch,
             userToken: options.userToken,
             webSocket: options.webSocket,
+            pushChannel: options.pushChannel,
         });
     }
     /**

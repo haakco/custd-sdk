@@ -153,6 +153,14 @@ export {
 } from "./account-menu.js";
 export { CustdAccountMenuItem, type CustdAccountMenuItemProps } from "./account-menu-item.js";
 export {
+  CUSTD_CHANNEL_STATUSES,
+  type CustdChannelResult,
+  type CustdChannelState,
+  type CustdChannelStatus,
+  type UseChannelOptions,
+  useChannel,
+} from "./app-channel.js";
+export {
   CUSTD_APP_LIVE_IDLE,
   type CustdAppItemAccess,
   type CustdAppLiveResult,
