@@ -3339,6 +3339,25 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api DELETE /api/v1/protected-domains/{name}": RouteCase(
         "/api/v1/protected-domains/absa.co.za", lambda c: c.admin.protected_domain_sync.remove("absa.co.za", {})
     ),
+    "admin-api GET /api/v1/domains": RouteCase("/api/v1/domains", lambda c: c.admin.domains.list()),
+    "admin-api POST /api/v1/domains": RouteCase(
+        "/api/v1/domains", lambda c: c.admin.domains.add({"name": "example.com"})
+    ),
+    "admin-api GET /api/v1/domains/{domainUuid}": RouteCase(
+        "/api/v1/domains/u-1", lambda c: c.admin.domains.get("u-1")
+    ),
+    "admin-api DELETE /api/v1/domains/{domainUuid}": RouteCase(
+        "/api/v1/domains/u-1", lambda c: c.admin.domains.remove("u-1")
+    ),
+    "admin-api POST /api/v1/domains/{domainUuid}/check": RouteCase(
+        "/api/v1/domains/u-1/check", lambda c: c.admin.domains.check("u-1")
+    ),
+    "admin-api POST /api/v1/domains/{domainUuid}/approval": RouteCase(
+        "/api/v1/domains/u-1/approval", lambda c: c.admin.domains.approve("u-1")
+    ),
+    "admin-api DELETE /api/v1/domains/{domainUuid}/approval": RouteCase(
+        "/api/v1/domains/u-1/approval", lambda c: c.admin.domains.withdraw_approval("u-1")
+    ),
     "admin-api GET /api/v1/admin/superusers": RouteCase(
         "/api/v1/admin/superusers", lambda c: c.admin.superusers.list()
     ),
@@ -3359,6 +3378,7 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/protected-domains/held": ("heldNames",),
     "admin-api GET /api/v1/admin/protected-domain-exceptions": ("exceptions",),
     "admin-api GET /api/v1/protected-domains/export": ("data", "names"),
+    "admin-api GET /api/v1/domains": ("domains",),
     "admin-api GET /api/v1/admin/superusers": ("superusers",),
     "admin-api GET /api/v1/app/messages/coverage": ("chats",),
     "admin-api GET /api/v1/app/messages/people": ("people",),

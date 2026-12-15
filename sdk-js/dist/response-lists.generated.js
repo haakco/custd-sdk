@@ -551,6 +551,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/data-spaces/{slug}/producer-reservations": ["reservations"],
     "GET /api/v1/data-spaces/{slug}/signing-status": ["producers", "producers[].keyFingerprints"],
     "GET /api/v1/data-spaces/usage": ["dataSpaces"],
+    "GET /api/v1/domains": ["domains"],
     "GET /api/v1/error-issues": ["issues", "issues[].environments"],
     "GET /api/v1/error-issues/{issueUuid}": [
         "issue.environments",

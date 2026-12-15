@@ -16,6 +16,7 @@ mod auth_project_domains;
 mod auth_project_releases;
 mod auth_projects;
 mod campaign_email;
+mod company_domains;
 mod company_roles;
 mod data_labels;
 mod data_scopes;
@@ -188,6 +189,7 @@ pub fn platform_admin_rows() -> Vec<Row> {
     rows.extend(company_roles::rows());
     rows.extend(oauth_clients::rows());
     rows.extend(protected_domains::rows());
+    rows.extend(company_domains::rows());
     rows.extend(machine_access::rows());
     rows.extend(system_operations::rows());
     rows.extend(storage_usage::rows());
