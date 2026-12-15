@@ -232,8 +232,9 @@ SiteUptimeStatus = Literal["unknown", "up", "failing", "down", "paused"]
 # company domain whose proof covers it (ownership.companyDomainUuid and ownership.companyDomain).
 SiteDomainVerifiedBy = Literal["dns", "file", "attested", "parent", "operator"]
 
-# SiteDomainWatch is what Custd checks; records reads DNS only, for a domain with no website.
-SiteDomainWatch = Literal["website", "records"]
+# SiteDomainWatch is what Custd checks; uptime runs availability and TLS only; records reads DNS only.
+SiteDomainWatch = Literal["website", "uptime", "records"]
+SiteDomainAddressKind = Literal["canonical", "temporary"]
 
 # SiteSearchProvider is a search engine Custd imports a domain's search numbers from. Google
 # imports through Custd's service account, which the client adds as a (Restricted) user on its
@@ -453,6 +454,14 @@ class SiteDomainCreateRequest(TypedDict):
     host: str
     siteUuid: NotRequired[str]
     watch: NotRequired[SiteDomainWatch]
+    addressKind: NotRequired[SiteDomainAddressKind]
+
+
+class SiteDomainSettingsRequest(TypedDict, total=False):
+    """Settings to update how Custd watches a claimed domain."""
+
+    watch: SiteDomainWatch
+    addressKind: SiteDomainAddressKind
 
 
 class SiteDomainVerification(TypedDict):
@@ -672,6 +681,7 @@ class SiteDomain(TypedDict):
     createdAt: str
     # Absent from a server older than the field.
     watch: NotRequired[SiteDomainWatch]
+    addressKind: NotRequired[SiteDomainAddressKind]
 
 
 class SiteDomainList(TypedDict):
@@ -870,6 +880,13 @@ class SiteDomainAdminClient:
         ``ownership.lastCheckFailure``.
         """
         return cast(SiteDomain, self._request("POST", _domain_path(domain_uuid) + "/verify", {}, company_slug))
+
+    def update_settings(
+        self, domain_uuid: str, settings: SiteDomainSettingsRequest, *, company_slug: str | None = None
+    ) -> SiteDomain:
+        """Update how Custd watches this domain and whether it is canonical or temporary."""
+        path = _domain_path(domain_uuid) + "/settings"
+        return cast(SiteDomain, self._request("PUT", path, {}, company_slug, dict(settings)))
 
     def attest(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDomain:
         """Record this credential's attestation that it controls the domain.

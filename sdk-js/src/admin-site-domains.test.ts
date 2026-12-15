@@ -266,6 +266,7 @@ describe("site domain admin client", () => {
       respond(200, recorded.domain),
       respond(200, recorded.domain),
       respond(200, recorded.domain),
+      respond(200, recorded.domain),
       respond(200, recorded.pendingDomain),
       respond(202, recorded.domain),
       respond(200, recorded.findingList),
@@ -287,6 +288,9 @@ describe("site domain admin client", () => {
     expect((await domains.get(domainUuid)).ownership.attestation?.clientId).toBe("awthy-site-broker");
     expect((await domains.verify(domainUuid)).ownership.verified).toBe(true);
     expect((await domains.attest(domainUuid)).ownership.verifiedBy).toBe("attested");
+    expect((await domains.updateSettings(domainUuid, { watch: "uptime", addressKind: "temporary" })).domainUuid).toBe(
+      domainUuid,
+    );
     expect((await domains.unattest(domainUuid)).ownership.lastCheckFailure).toBe("no TXT record found");
     expect((await domains.requestAudit(domainUuid)).audit.lastSummary?.high).toBe(1);
     const findings = await domains.listFindings(domainUuid, "all");
@@ -313,6 +317,7 @@ describe("site domain admin client", () => {
       `GET ${item}`,
       `POST ${item}/verify`,
       `POST ${item}/attestation`,
+      `PUT ${item}/settings`,
       `DELETE ${item}/attestation`,
       `POST ${item}/audit`,
       `GET ${item}/findings?state=all`,
@@ -327,9 +332,9 @@ describe("site domain admin client", () => {
       `DELETE ${item}?companySlug=acme`,
     ]);
     expect(calls[0]?.body).toEqual({ siteUuid, host: "www.example.com" });
-    expect(calls[8]?.body).toEqual({ mode: "warm" });
-    expect(calls[11]?.body).toEqual({ memberUuids: ["0198a3b2-0000-7000-8000-000000000200"] });
-    expect(calls[14]?.body).toEqual({ property: "sc-domain:example.com" });
+    expect(calls[9]?.body).toEqual({ mode: "warm" });
+    expect(calls[12]?.body).toEqual({ memberUuids: ["0198a3b2-0000-7000-8000-000000000200"] });
+    expect(calls[15]?.body).toEqual({ property: "sc-domain:example.com" });
   });
 
   it("surfaces the not-verified problem code when an audit is refused", async () => {

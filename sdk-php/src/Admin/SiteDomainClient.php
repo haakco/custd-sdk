@@ -31,6 +31,7 @@ use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSHistory;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomain;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainList;
+use HaakCo\Custd\Admin\SiteDomain\UpdateSiteDomainSettingsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncResponse;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingImpact;
@@ -260,6 +261,17 @@ final class SiteDomainClient
     public function verify(string $domainUuid, ?string $companySlug = null): SiteDomain
     {
         return SiteDomain::fromPayload($this->send('POST', self::item($domainUuid) . '/verify', [], $companySlug));
+    }
+
+    /** Update how Custd watches this domain and whether it is canonical or temporary. */
+    public function updateSettings(
+        string $domainUuid,
+        UpdateSiteDomainSettingsRequest $request,
+        ?string $companySlug = null,
+    ): SiteDomain {
+        return SiteDomain::fromPayload(
+            $this->send('PUT', self::item($domainUuid) . '/settings', [], $companySlug, $request->serialise())
+        );
     }
 
     /**

@@ -253,11 +253,12 @@ pub use site_dns::{
 pub use site_domains::{
     SiteBrowserCollector, SiteBrowserCollectorRequest, SiteBrowserCollectorRequestMode,
     SiteCheckSettingsRequest, SiteChromeUX, SiteChromeUXObservation, SiteDomain,
-    SiteDomainAttestation, SiteDomainAudit, SiteDomainChecks, SiteDomainChecksMode,
-    SiteDomainCreateRequest, SiteDomainListResponse, SiteDomainListWithUptimePaths,
-    SiteDomainOwnership, SiteDomainVerification, SiteDomainWatch, SiteDomainWithUptimePath,
-    SiteFindingCounts, SiteHTTPExpectations, SiteHTTPJSONExpectation, SiteHTTPPathExpectations,
-    SiteIncident, SiteNextAction, SiteNextActionSeverity, SiteNextActionTarget, SiteNextActions,
+    SiteDomainAddressKind, SiteDomainAttestation, SiteDomainAudit, SiteDomainChecks,
+    SiteDomainChecksMode, SiteDomainCreateRequest, SiteDomainListResponse,
+    SiteDomainListWithUptimePaths, SiteDomainOwnership, SiteDomainSettingsRequest,
+    SiteDomainVerification, SiteDomainWatch, SiteDomainWithUptimePath, SiteFindingCounts,
+    SiteHTTPExpectations, SiteHTTPJSONExpectation, SiteHTTPPathExpectations, SiteIncident,
+    SiteNextAction, SiteNextActionSeverity, SiteNextActionTarget, SiteNextActions,
     SitePortfolioDomain, SitePortfolioSummary, SiteRegistrationExpiry, SiteSummary, SiteTLS,
     SiteUptime, SiteUptimeStatus, SiteWarming,
 };

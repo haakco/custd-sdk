@@ -16,6 +16,8 @@ use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSMatch;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSRecordType;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainWatch;
+use HaakCo\Custd\Admin\SiteDomain\SiteDomainAddressKind;
+use HaakCo\Custd\Admin\SiteDomain\UpdateSiteDomainSettingsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainChecks;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainOwnership;
 use HaakCo\Custd\Admin\SiteDomain\SiteChromeUx;
@@ -602,10 +604,22 @@ final class SiteDomainClientTest extends TestCase
         self::assertNull($domain->checks->warming->warmedResponseMs);
         self::assertSame(2, $domain->checks->openIncident?->failedChecks);
 
+        $updated = $domains->updateSettings(
+            "d-1",
+            new UpdateSiteDomainSettingsRequest(SiteDomainWatch::UPTIME, SiteDomainAddressKind::TEMPORARY),
+            "acme",
+        );
+        self::assertSame(["watch" => "uptime", "addressKind" => "temporary"], $calls[1]["body"]);
+        self::assertSame("d-1", $updated->domainUuid);
+
         $incident = $domains->listIncidents("d-1")->incidents[0];
         self::assertSame("2026-11-12T10:20:00Z", $incident->resolvedAt);
         self::assertSame(
-            ["PUT " . self::BASE . "/d-1/checks?companySlug=acme", "GET " . self::BASE . "/d-1/incidents"],
+            [
+                "PUT " . self::BASE . "/d-1/checks?companySlug=acme",
+                "PUT " . self::BASE . "/d-1/settings?companySlug=acme",
+                "GET " . self::BASE . "/d-1/incidents",
+            ],
             array_map(fn (array $call): string => $call["method"] . " " . $call["url"], $calls),
         );
     }

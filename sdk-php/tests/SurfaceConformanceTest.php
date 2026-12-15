@@ -337,6 +337,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api GET /api/v1/site-domains', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->list()],
             ['admin-api GET /api/v1/site-domains/{domainUuid}', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->get(self::A)],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/verify', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->verify(self::A)],
+            ['admin-api PUT /api/v1/site-domains/{domainUuid}/settings', 'PUT', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->updateSettings(self::A, new SD\UpdateSiteDomainSettingsRequest(SD\SiteDomainWatch::UPTIME, SD\SiteDomainAddressKind::TEMPORARY))],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/attestation', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->attest(self::A)],
             ['admin-api DELETE /api/v1/site-domains/{domainUuid}/attestation', 'DELETE', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->unattest(self::A)],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/audit', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->requestAudit(self::A)],

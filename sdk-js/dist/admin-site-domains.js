@@ -228,6 +228,10 @@ export class SiteDomainAdminClient {
     delete(domainUuid, options) {
         return this.send("DELETE", domainPath(domainUuid), {}, undefined, options);
     }
+    /** Updates how Custd watches this domain and whether it is canonical or temporary. */
+    updateSettings(domainUuid, body, options) {
+        return this.send("PUT", `${domainPath(domainUuid)}/settings`, {}, body, options);
+    }
     /** Chooses how a domain is checked. It works before verification, so a domain can be paused before its first check. */
     setCheckMode(domainUuid, mode, options) {
         return this.send("PUT", `${domainPath(domainUuid)}/checks`, {}, { mode }, options);

@@ -126,8 +126,10 @@ export type SiteRuleId = (typeof SiteRule)[keyof typeof SiteRule];
 export type SiteDomainRequestOptions = RequestOptions & {
     companySlug?: string;
 };
-/** records reads DNS only, for a domain with no website. */
-export type SiteDomainWatch = "website" | "records";
+/** uptime runs availability and TLS probes only; records reads DNS only, for a domain with no website. */
+export type SiteDomainWatch = "website" | "uptime" | "records";
+/** canonical is a live address; temporary is an interim platform or staging subdomain. */
+export type SiteDomainAddressKind = "canonical" | "temporary";
 export type SiteDomainCreateRequest = {
     /**
      * The Site the host belongs to. Omitted, a site-bound credential gets its own Site and anyone
@@ -139,6 +141,12 @@ export type SiteDomainCreateRequest = {
     host: string;
     /** Omitted, the server watches the domain as a website. */
     watch?: SiteDomainWatch;
+    /** Omitted, the server treats the domain as canonical. */
+    addressKind?: SiteDomainAddressKind;
+};
+export type SiteDomainSettingsRequest = {
+    watch?: SiteDomainWatch;
+    addressKind?: SiteDomainAddressKind;
 };
 /**
  * How to prove control: publish either the DNS TXT record or the well-known file. The record proves
@@ -413,6 +421,8 @@ export type SiteDomain = {
     host: string;
     /** Absent from a server older than the field. */
     watch?: SiteDomainWatch;
+    /** Absent from a server older than the field. */
+    addressKind?: SiteDomainAddressKind;
     ownership: SiteDomainOwnership;
     audit: SiteDomainAudit;
     checks: SiteDomainChecks;
@@ -686,6 +696,8 @@ export declare class SiteDomainAdminClient {
     syncExternalFindings(domainUuid: string, body: SiteExternalFindingsSyncRequest, options?: SiteDomainRequestOptions): Promise<SiteExternalFindingsSyncResponse>;
     /** Removes a domain and its findings. */
     delete(domainUuid: string, options?: SiteDomainRequestOptions): Promise<void>;
+    /** Updates how Custd watches this domain and whether it is canonical or temporary. */
+    updateSettings(domainUuid: string, body: SiteDomainSettingsRequest, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
     /** Chooses how a domain is checked. It works before verification, so a domain can be paused before its first check. */
     setCheckMode(domainUuid: string, mode: SiteCheckMode, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
     /** Lists a domain's recent outages, newest first (at most twenty). */

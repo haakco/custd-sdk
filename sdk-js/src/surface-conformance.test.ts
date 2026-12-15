@@ -1593,6 +1593,11 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.siteDomains.verify("domainUuid-1", { companySlug: "acme" }),
   },
   {
+    id: "admin-api PUT /api/v1/site-domains/{domainUuid}/settings",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.updateSettings("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/wording-compare",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.compareWording("domainUuid-1", dto(), { companySlug: "acme" }),

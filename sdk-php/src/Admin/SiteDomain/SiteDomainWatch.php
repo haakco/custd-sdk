@@ -11,6 +11,8 @@ namespace HaakCo\Custd\Admin\SiteDomain;
 final class SiteDomainWatch
 {
     public const WEBSITE = 'website';
+    /** Availability and TLS probes only, without audits or RUM. */
+    public const UPTIME = 'uptime';
     /** DNS only, for a domain with no website. */
     public const RECORDS = 'records';
 }
