@@ -351,7 +351,11 @@ final class CampaignEmailClient
         );
     }
 
-    /** Verify DNS ownership of an inbound reply email domain. */
+    /**
+     * Verify an inbound reply email domain once a proven company domain covers it. Until then it returns the
+     * domain unverified (`verifiedAt` null) with the company domain's `proofRecord` to publish; that is not an
+     * error. A verified domain is never checked again.
+     */
     public function verifyInboundEmailDomain(string $companySlug, string $domainId): InboundEmailDomain
     {
         return InboundEmailDomain::fromPayload(

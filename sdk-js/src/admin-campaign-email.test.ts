@@ -281,8 +281,8 @@ describe("campaign email release 6 and 7 operations", () => {
     const domain = {
       uuid: "dom/1",
       domain: "reply.example.test",
-      verificationHost: "_custd-inbound.reply.example.test",
-      verificationToken: "custd-inbound-verify=tok",
+      companyDomain: "example.test",
+      proofRecord: { type: "TXT", name: "_custd-challenge.example.test", value: "custd-domain-verification=tok" },
       emitContactEvent: true,
       deliverWebhook: true,
       retentionDays: 30,
@@ -293,7 +293,7 @@ describe("campaign email release 6 and 7 operations", () => {
       [200, { results: null }],
       [200, { domains: null }],
       [201, domain],
-      [200, { ...domain, verifiedAt: "2026-12-10T01:00:00Z" }],
+      [200, domain],
       [204, null],
       [200, { deleted: 2 }],
     );
@@ -303,9 +303,9 @@ describe("campaign email release 6 and 7 operations", () => {
     });
     expect(await campaignEmail.listInboundEmailDomains(company)).toEqual({ domains: [] });
     expect(await campaignEmail.createInboundEmailDomain(company, { domain: "reply.example.test" })).toEqual(domain);
-    expect(await campaignEmail.verifyInboundEmailDomain(company, "dom/1")).toMatchObject({
-      verifiedAt: "2026-12-10T01:00:00Z",
-    });
+    const unverified = await campaignEmail.verifyInboundEmailDomain(company, "dom/1");
+    expect(unverified.verifiedAt).toBeUndefined();
+    expect(unverified.proofRecord).toEqual(domain.proofRecord);
     expect(await campaignEmail.revokeInboundEmailDomain(company, "dom/1")).toBeUndefined();
     expect(await campaignEmail.eraseInboundEmailMessages(company, { email: "a@example.test" })).toEqual({
       deleted: 2,

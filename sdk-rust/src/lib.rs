@@ -75,6 +75,7 @@ mod data_scopes;
 mod data_spaces;
 mod device;
 mod discovery;
+mod domain_releases;
 mod error;
 mod error_issues;
 mod event_types;
@@ -551,6 +552,17 @@ pub use data_spaces::{
     DataSpaceUsageRow, DataSpaceUsageSummary, ProducerReservation, ProducerReservationClaimRequest,
     ProducerReservationCreateRequest, ProducerReservationListResponse, ProducerReservationStatus,
     SigningProducerState, SigningProducerStatus, SigningRefusalCounts,
+};
+pub use domain_releases::{
+    DOMAIN_HOLDERS_UNAVAILABLE_CODE, DOMAIN_HOLDING_IN_USE_DNS_POINTS_HERE,
+    DOMAIN_HOLDING_IN_USE_MAIL_ROUTES_HERE, DOMAIN_HOLDING_IN_USE_PEOPLE_SIGN_IN,
+    DOMAIN_HOLDING_IN_USE_RESOLVER_UNAVAILABLE, DOMAIN_HOLDING_STATE_HELD,
+    DOMAIN_HOLDING_STATE_RELEASED, DOMAIN_HOLDING_STATE_RELEASING, DOMAIN_HOLDING_SURFACE_APP,
+    DOMAIN_HOLDING_SURFACE_COMPANY_DOMAIN, DOMAIN_HOLDING_SURFACE_REPLY_EMAIL,
+    DOMAIN_HOLDING_SURFACE_SIGN_IN, DOMAIN_IN_USE_CODE, DOMAIN_NOT_HELD_CODE,
+    DOMAIN_RELEASE_REASON_REQUIRED_CODE, DOMAIN_RELEASE_UNAVAILABLE_CODE,
+    DOMAIN_ROUTE_UNKNOWN_CODE, DomainHolderList, DomainHolding, DomainRelease,
+    DomainReleaseRequest,
 };
 pub use error_issues::{
     ErrorIssue, ErrorIssueDetail, ErrorIssueDetailWithCompanyName, ErrorIssueEvent,

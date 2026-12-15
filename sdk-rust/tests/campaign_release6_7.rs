@@ -276,16 +276,18 @@ fn lead_scoring_and_inbound_domains_cover_crud_and_erasure() {
     let domain = json!({
         "uuid": "dom/1",
         "domain": "replies.example.test",
-        "verificationHost": "_custd-inbound.replies.example.test",
-        "verificationToken": "custd-inbound-verify=abc",
+        "companyDomain": "example.test",
+        "proofRecord": {
+            "type": "TXT",
+            "name": "_custd-challenge.example.test",
+            "value": "custd-domain-verification=abc",
+        },
         "emitContactEvent": true,
         "deliverWebhook": true,
         "retentionDays": 30,
         "createdAt": "2026-12-11T10:00:00Z",
         "updatedAt": "2026-12-11T10:00:00Z",
     });
-    let mut verified_domain = domain.clone();
-    verified_domain["verifiedAt"] = json!("2026-12-11T10:05:00Z");
 
     let server = FakeServer::start(vec![
         answer(200, &json!({"rules": [rule]}).to_string()),
@@ -298,7 +300,7 @@ fn lead_scoring_and_inbound_domains_cover_crud_and_erasure() {
         ),
         answer(200, &json!({"domains": [domain]}).to_string()),
         answer(201, &domain.to_string()),
-        answer(200, &verified_domain.to_string()),
+        answer(200, &domain.to_string()),
         answer(204, ""),
         answer(200, r#"{"deleted":4}"#),
     ]);
@@ -366,10 +368,15 @@ fn lead_scoring_and_inbound_domains_cover_crud_and_erasure() {
             },
         )
         .unwrap();
-    let verified = client
+    let unverified = client
         .verify_campaign_inbound_email_domain(COMPANY, "dom/1")
         .unwrap();
-    assert!(verified.verified_at.is_some());
+    assert!(unverified.verified_at.is_none());
+    assert_eq!(unverified.company_domain.as_deref(), Some("example.test"));
+    assert_eq!(
+        unverified.proof_record.map(|record| record.name).as_deref(),
+        Some("_custd-challenge.example.test")
+    );
     client
         .revoke_campaign_inbound_email_domain(COMPANY, "dom/1")
         .unwrap();

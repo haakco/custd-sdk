@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.158.0";
+    public const VERSION = "3.159.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -330,6 +330,11 @@ final class CustdClient
     public function adminDomains(): Admin\CompanyDomainClient
     {
         return new Admin\CompanyDomainClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    public function adminDomainReleases(): Admin\DomainReleaseClient
+    {
+        return new Admin\DomainReleaseClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
     public function adminMeasurementWork(): Admin\MeasurementWorkClient

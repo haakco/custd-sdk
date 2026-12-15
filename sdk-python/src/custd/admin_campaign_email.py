@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from typing import Literal, NotRequired, TypedDict
 
 from ._wire import answer, decode, exchange, request
+from .admin_company_domains import CompanyDomainRecord
 from .admin_notifications import CampaignTestSelection
 from .campaign_email_types import CampaignEmailRevision, CampaignRenderResult
 from .client import AdminClient, RequestError, quote_path
@@ -348,10 +349,17 @@ class CampaignEmailAddressCheckResponse(TypedDict):
 
 
 class CampaignInboundEmailDomain(TypedDict):
+    """A registered inbound reply domain.
+
+    A proven company domain verifies it: ``companyDomain`` names the one that covers it, or the one to
+    prove, and while it is unverified ``proofRecord`` is that company domain's one TXT record, which
+    proves it and every name under it.
+    """
+
     uuid: str
     domain: str
-    verificationHost: str
-    verificationToken: str
+    companyDomain: NotRequired[str]
+    proofRecord: NotRequired[CompanyDomainRecord]
     verifiedAt: NotRequired[str]
     emitContactEvent: bool
     deliverWebhook: bool
@@ -895,7 +903,11 @@ class CampaignEmailAdminClient:
         )
 
     def verify_inbound_email_domain(self, company_slug: str, domain_id: str) -> CampaignInboundEmailDomain:
-        """Verify DNS TXT ownership for a registered inbound reply domain."""
+        """Verify the domain once a proven company domain covers it.
+
+        Until then it returns the domain unverified (no ``verifiedAt``) with the company domain's
+        ``proofRecord`` to publish; that is not an error. A verified domain is never checked again.
+        """
         path = f"{_inbound_domains_path(company_slug)}/{quote_path(domain_id)}/verify"
         return decode(CampaignInboundEmailDomain, request(self._admin, "POST", path))
 

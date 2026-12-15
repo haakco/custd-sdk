@@ -3273,6 +3273,16 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api DELETE /api/v1/domains/{domainUuid}/approval": RouteCase(
         "/api/v1/domains/u-1/approval", lambda c: c.admin.domains.withdraw_approval("u-1")
     ),
+    "admin-api GET /api/v1/admin/domain-holders": RouteCase(
+        "/api/v1/admin/domain-holders",
+        lambda c: c.admin.domain_releases.list_domain_holders("www.example.com"),
+    ),
+    "admin-api POST /api/v1/admin/domain-releases": RouteCase(
+        "/api/v1/admin/domain-releases",
+        lambda c: c.admin.domain_releases.release_domain(
+            {"name": "www.example.com", "companySlug": "acme", "reason": "r"}
+        ),
+    ),
     "admin-api GET /api/v1/admin/superusers": RouteCase(
         "/api/v1/admin/superusers", lambda c: c.admin.superusers.list()
     ),
@@ -3294,6 +3304,8 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/protected-domain-exceptions": ("exceptions",),
     "admin-api GET /api/v1/protected-domains/export": ("data", "names"),
     "admin-api GET /api/v1/domains": ("domains",),
+    "admin-api GET /api/v1/admin/domain-holders": ("holders",),
+    "admin-api POST /api/v1/admin/domain-releases": ("holdings",),
     "admin-api GET /api/v1/admin/superusers": ("superusers",),
     "admin-api GET /api/v1/admin/audit/events": ("events",),
     "admin-api GET /api/v1/admin/reporting-packs/audit-events": ("events",),

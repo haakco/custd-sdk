@@ -2,6 +2,7 @@
  * Campaign email: published revisions and their rendering, scheduled runs, recipient permission, and
  * the email journeys that contacts follow.
  */
+import type { CompanyDomainRecord } from "./admin-company-domains.js";
 import type { CampaignEmailSelection } from "./admin-email-relay.js";
 import type { RequestOptions } from "./index.js";
 type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
@@ -311,11 +312,16 @@ export type CampaignEmailAddressCheckResult = {
 export type CampaignEmailAddressCheckResponse = {
     results: CampaignEmailAddressCheckResult[];
 };
+/**
+ * A registered inbound reply domain. A proven company domain verifies it: `companyDomain` names the
+ * one that covers it, or the one to prove, and while it is unverified `proofRecord` is that company
+ * domain's one TXT record, which proves it and every name under it.
+ */
 export type CampaignInboundEmailDomain = {
     uuid: string;
     domain: string;
-    verificationHost: string;
-    verificationToken: string;
+    companyDomain?: string;
+    proofRecord?: CompanyDomainRecord;
     verifiedAt?: string;
     emitContactEvent: boolean;
     deliverWebhook: boolean;
@@ -555,6 +561,11 @@ export declare class CampaignEmailAdminClient {
     checkEmailAddresses(companySlug: string, body: CampaignEmailAddressCheckRequest): Promise<CampaignEmailAddressCheckResponse>;
     listInboundEmailDomains(companySlug: string): Promise<CampaignInboundEmailDomainList>;
     createInboundEmailDomain(companySlug: string, body: CampaignInboundEmailDomainCreateRequest): Promise<CampaignInboundEmailDomain>;
+    /**
+     * Verifies the domain once a proven company domain covers it. Until then it returns the domain
+     * unverified (no `verifiedAt`) with the company domain's `proofRecord` to publish; that is not an
+     * error. A verified domain is never checked again.
+     */
     verifyInboundEmailDomain(companySlug: string, domainId: string): Promise<CampaignInboundEmailDomain>;
     revokeInboundEmailDomain(companySlug: string, domainId: string): Promise<void>;
     eraseInboundEmailMessages(companySlug: string, body: CampaignInboundEmailEraseRequest): Promise<CampaignInboundEmailEraseResponse>;

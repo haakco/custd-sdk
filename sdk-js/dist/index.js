@@ -3,6 +3,7 @@ import { ClientSetupClient } from "./admin-client-setup.js";
 import { CompanyDomainAdminClient } from "./admin-company-domains.js";
 import { DataLabelAdminClient } from "./admin-data-labels.js";
 import { DataScopeAdminClient, validDataScopeCode } from "./admin-data-scopes.js";
+import { DomainReleaseAdminClient } from "./admin-domain-releases.js";
 import { OffboardingClient } from "./admin-offboarding.js";
 import { PredictionAdminClient } from "./admin-predictions.js";
 import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
@@ -1189,6 +1190,7 @@ class AdminNamespace {
         this.protectedDomains = new ProtectedDomainAdminClient(request);
         this.protectedDomainSync = new ProtectedDomainSyncClient(nonAdminRequest, conditionalRequest);
         this.domains = new CompanyDomainAdminClient(nonAdminRequest);
+        this.domainReleases = new DomainReleaseAdminClient(request);
     }
 }
 class ProvisioningNamespace {
@@ -2257,6 +2259,7 @@ export * from "./admin-accounting-evidence.js";
 export * from "./admin-campaign-email.js";
 export * from "./admin-company-domains.js";
 export * from "./admin-company-roles.js";
+export * from "./admin-domain-releases.js";
 export * from "./admin-email-relay.js";
 export * from "./admin-environment-policy.js";
 export * from "./admin-error-issues.js";
