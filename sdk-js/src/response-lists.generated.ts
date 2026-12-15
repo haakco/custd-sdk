@@ -14,6 +14,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/audit/events/{eventId}": ["actorRoles", "changes"],
   "GET /api/v1/admin/audit/events/export": ["events", "events[].actorRoles", "events[].changes"],
   "GET /api/v1/admin/auth-projects": ["emptyProjects", "projects"],
+  "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/account-webhooks": ["eventTypes"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/app-links": ["links"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/capability": [
     "identityModes",
@@ -32,11 +33,13 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     ["sessions"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/invitations": ["invitations"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/organisations": ["organisations"],
+  "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions": ["permissions"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals": ["principals"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/{providerSubject}/audiences": [
     "audiences",
   ],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/releases": ["releases"],
+  "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles": ["roles", "roles[].permissions"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/status": [
     "clientSync.clientIds",
     "clientSync.registrations",
@@ -122,6 +125,9 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/privacy/erasures": ["requests"],
   "GET /api/v1/admin/privacy/identifiers/{companySlug}": ["mappings"],
   "GET /api/v1/admin/privacy/rules": ["rules"],
+  "GET /api/v1/admin/protected-domain-exceptions": ["exceptions"],
+  "GET /api/v1/admin/protected-domains": ["protectedDomains"],
+  "GET /api/v1/admin/protected-domains/held": ["heldNames"],
   "GET /api/v1/admin/reporting-packs/audit-events": ["events"],
   "GET /api/v1/admin/reporting-packs/drafts": [
     "drafts",
@@ -616,6 +622,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/producer-provisioning": ["producers", "producers[].allowedEnvironments", "producers[].scopes"],
   "GET /api/v1/producer-provisioning/{clientId}": ["allowedEnvironments", "scopes"],
   "GET /api/v1/producer-provisioning/{clientId}/signing-keys": ["keyFingerprints", "publicKeys"],
+  "GET /api/v1/protected-domains/export": ["names"],
   "GET /api/v1/reporting/dashboards": ["dashboards", "dashboards[].exportFormats", "dashboards[].interactions"],
   "GET /api/v1/reporting/dashboards/{key}": [
     "executive.actions",
@@ -841,6 +848,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/profile":
     ["fields", "missingRequired"],
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/preview": ["changes", "sideEffects"],
+  "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/import": ["results"],
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/releases": [
     "manifest.files",
     "manifest.routing.cache",
@@ -857,6 +865,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "manifest.routing.shareableRoutes",
     "manifest.routing.spaFallbacks",
   ],
+  "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles": ["permissions"],
   "POST /api/v1/admin/bootstrap": ["warnings"],
   "POST /api/v1/admin/campaign-email-runs": ["deliveries"],
   "POST /api/v1/admin/campaign-email-runs/{runId}/cancel": ["deliveries"],
@@ -1633,6 +1642,12 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "POST /api/v1/site-domains/{domainUuid}/status-page/updates": ["updates"],
   "POST /api/v1/site-domains/ai-settings/keys": ["keys"],
   "POST /api/v1/site-domains/ai-settings/keys/{keyUuid}/check": ["keys"],
+  "PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/account-webhooks": ["eventTypes"],
+  "PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/memberships/{membershipId}/roles": [
+    "permissions",
+    "roles",
+  ],
+  "PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles/{roleId}": ["permissions"],
   "PUT /api/v1/admin/company-roles/{roleSlug}": ["permissions"],
   "PUT /api/v1/admin/machine-access": ["areas"],
   "PUT /api/v1/admin/machine-access/clients/{clientId}": ["areas"],

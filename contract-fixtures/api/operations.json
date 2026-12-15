@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-14",
     "sha256": {
-      "admin-api.openapi.yaml": "b27a9fac3217671468c7032aea6f5d0f09efe47c1d4c520484713a42fea5ea13",
+      "admin-api.openapi.yaml": "d94eebcd5e920764831f93b0b73f668815085e843186a61e2e33b07a94720122",
       "analytics-api.openapi.yaml": "d3ef87a69a0ce37c1972913a8c4861ce2f489337bcfc364d2cbf7d5890fda95d",
-      "api-operations.json": "933aad70fb39f6984daeba5391e32cbadd982a3cddb634141cc952ec56a47e3e"
+      "api-operations.json": "f2a08362537c069ef1f33b50ef71025b23a90a8510f98c61f334010929fd979b"
     }
   },
   "operations": [
@@ -146,6 +146,22 @@
       "example": "examples/clearAuthProjectDomainImageOverride.json"
     },
     {
+      "id": "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions/{permissionSlug}",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions/{permissionSlug}",
+      "sdk": "required",
+      "operationId": "deleteAuthProjectPermission"
+    },
+    {
+      "id": "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles/{roleId}",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles/{roleId}",
+      "sdk": "required",
+      "operationId": "deleteAuthProjectRole"
+    },
+    {
       "id": "admin-api DELETE /api/v1/admin/company-roles/{roleSlug}",
       "service": "admin-api",
       "method": "DELETE",
@@ -248,6 +264,22 @@
         }
       ],
       "example": "examples/revokePrivacyConsent.json"
+    },
+    {
+      "id": "admin-api DELETE /api/v1/admin/protected-domain-exceptions/{uuid}",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/admin/protected-domain-exceptions/{uuid}",
+      "sdk": "required",
+      "operationId": "deleteProtectedDomainException"
+    },
+    {
+      "id": "admin-api DELETE /api/v1/admin/protected-domains/{uuid}",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/admin/protected-domains/{uuid}",
+      "sdk": "required",
+      "operationId": "deleteProtectedDomain"
     },
     {
       "id": "admin-api DELETE /api/v1/admin/retention/policies/{tenantSlug}",
@@ -435,6 +467,14 @@
       "path": "/api/v1/producer-provisioning/{clientId}",
       "sdk": "required",
       "operationId": "revokeProducer"
+    },
+    {
+      "id": "admin-api DELETE /api/v1/protected-domains/{name}",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/protected-domains/{name}",
+      "sdk": "required",
+      "operationId": "removeProtectedDomain"
     },
     {
       "id": "admin-api DELETE /api/v1/site-ai-owner/keys/{keyUuid}",
@@ -820,6 +860,10 @@
           "required": false
         },
         {
+          "name": "changesOnly",
+          "required": false
+        },
+        {
           "name": "limit",
           "required": false
         },
@@ -891,6 +935,10 @@
           "required": false
         },
         {
+          "name": "changesOnly",
+          "required": false
+        },
+        {
           "name": "format",
           "required": false
         }
@@ -930,6 +978,15 @@
         }
       ],
       "example": "examples/listAuthProjects.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/account-webhooks",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/account-webhooks",
+      "sdk": "required",
+      "operationId": "getAuthProjectAccountWebhook",
+      "example": "examples/getAuthProjectAccountWebhook.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/app-links",
@@ -1037,6 +1094,15 @@
       "example": "examples/listAuthEnvironmentOrganisations.json"
     },
     {
+      "id": "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions",
+      "sdk": "required",
+      "operationId": "listAuthProjectPermissions",
+      "example": "examples/listAuthProjectPermissions.json"
+    },
+    {
       "id": "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals",
       "service": "admin-api",
       "method": "GET",
@@ -1084,6 +1150,21 @@
         }
       ],
       "example": "examples/listAuthProjectAppReleases.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles",
+      "sdk": "required",
+      "operationId": "listAuthProjectRoles",
+      "query": [
+        {
+          "name": "organisationId",
+          "required": false
+        }
+      ],
+      "example": "examples/listAuthProjectRoles.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/status",
@@ -1891,6 +1972,65 @@
         }
       ],
       "example": "examples/getPrivacyRules.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/protected-domain-exceptions",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/protected-domain-exceptions",
+      "sdk": "required",
+      "operationId": "listProtectedDomainExceptions",
+      "query": [
+        {
+          "name": "search",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "required": false
+        },
+        {
+          "name": "offset",
+          "required": false
+        }
+      ],
+      "example": "examples/listProtectedDomainExceptions.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/protected-domains",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/protected-domains",
+      "sdk": "required",
+      "operationId": "listProtectedDomains",
+      "query": [
+        {
+          "name": "search",
+          "required": false
+        },
+        {
+          "name": "source",
+          "required": false
+        },
+        {
+          "name": "limit",
+          "required": false
+        },
+        {
+          "name": "offset",
+          "required": false
+        }
+      ],
+      "example": "examples/listProtectedDomains.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/protected-domains/held",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/protected-domains/held",
+      "sdk": "required",
+      "operationId": "listHeldProtectedDomains",
+      "example": "examples/listHeldProtectedDomains.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/reporting-packs/audit-events",
@@ -3268,6 +3408,15 @@
       "example": "examples/getProducerSigningKeys.json"
     },
     {
+      "id": "admin-api GET /api/v1/protected-domains/export",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/protected-domains/export",
+      "sdk": "required",
+      "operationId": "exportProtectedDomains",
+      "example": "examples/exportProtectedDomains.json"
+    },
+    {
       "id": "admin-api GET /api/v1/public-status-pages/{key}",
       "service": "admin-api",
       "method": "GET",
@@ -4557,6 +4706,15 @@
       "reason": "browser CORS preflight"
     },
     {
+      "id": "admin-api PATCH /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/organisations/{organisationId}",
+      "service": "admin-api",
+      "method": "PATCH",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/organisations/{organisationId}",
+      "sdk": "required",
+      "operationId": "updateAuthProjectOrganisation",
+      "example": "examples/updateAuthProjectOrganisation.json"
+    },
+    {
       "id": "admin-api PATCH /api/v1/admin/data-label-values/{valueUuid}",
       "service": "admin-api",
       "method": "PATCH",
@@ -5209,6 +5367,15 @@
       "example": "examples/previewAuthProject.json"
     },
     {
+      "id": "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/import",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/import",
+      "sdk": "required",
+      "operationId": "importApplicationPrincipals",
+      "example": "examples/importApplicationPrincipals.json"
+    },
+    {
       "id": "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/{providerSubject}/audiences/grant",
       "service": "admin-api",
       "method": "POST",
@@ -5267,6 +5434,15 @@
       "sdk": "required",
       "operationId": "verifyAuthProjectAppRelease",
       "example": "examples/verifyAuthProjectAppRelease.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles",
+      "sdk": "required",
+      "operationId": "createAuthProjectRole",
+      "example": "examples/createAuthProjectRole.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/bootstrap",
@@ -6176,6 +6352,24 @@
       "sdk": "required",
       "operationId": "mapPrivacyIdentifier",
       "example": "examples/mapPrivacyIdentifier.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/admin/protected-domain-exceptions",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/admin/protected-domain-exceptions",
+      "sdk": "required",
+      "operationId": "createProtectedDomainException",
+      "example": "examples/createProtectedDomainException.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/admin/protected-domains",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/admin/protected-domains",
+      "sdk": "required",
+      "operationId": "createProtectedDomain",
+      "example": "examples/createProtectedDomain.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/reporting-packs/drafts",
@@ -7383,6 +7577,15 @@
       "example": "examples/rotateProducerSecret.json"
     },
     {
+      "id": "admin-api POST /api/v1/protected-domains",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/protected-domains",
+      "sdk": "required",
+      "operationId": "addProtectedDomain",
+      "example": "examples/addProtectedDomain.json"
+    },
+    {
       "id": "admin-api POST /api/v1/public-status-pages/{key}/confirm-subscription",
       "service": "admin-api",
       "method": "POST",
@@ -8016,6 +8219,14 @@
       "reason": "private mutual-TLS auth-domain actuator transport"
     },
     {
+      "id": "admin-api POST /auth-slots/rebind-directory",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/auth-slots/rebind-directory",
+      "sdk": "excluded",
+      "reason": "private mutual-TLS auth-domain actuator transport"
+    },
+    {
       "id": "admin-api POST /auth-slots/stop",
       "service": "admin-api",
       "method": "POST",
@@ -8112,6 +8323,14 @@
       "reason": "infrastructure, debug or private internal transport"
     },
     {
+      "id": "admin-api POST /internal/apps/server-credential-binding",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/apps/server-credential-binding",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
       "id": "admin-api POST /internal/auth-domains/activation",
       "service": "admin-api",
       "method": "POST",
@@ -8156,6 +8375,22 @@
       "service": "admin-api",
       "method": "POST",
       "path": "/internal/bootstrap/human-admin/rebind",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "admin-api POST /internal/files/authorize",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/files/authorize",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "admin-api POST /internal/protected-domains/check",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/protected-domains/check",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
     },
@@ -8312,6 +8547,15 @@
       "reason": "OAuth 2.0 dynamic client registration protocol endpoint"
     },
     {
+      "id": "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/account-webhooks",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/account-webhooks",
+      "sdk": "required",
+      "operationId": "upsertAuthProjectAccountWebhook",
+      "example": "examples/upsertAuthProjectAccountWebhook.json"
+    },
+    {
       "id": "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain",
       "service": "admin-api",
       "method": "PUT",
@@ -8328,6 +8572,33 @@
       "sdk": "required",
       "operationId": "setAuthProjectDomainImageOverride",
       "example": "examples/setAuthProjectDomainImageOverride.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/memberships/{membershipId}/roles",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/memberships/{membershipId}/roles",
+      "sdk": "required",
+      "operationId": "setAuthProjectMembershipRoles",
+      "example": "examples/setAuthProjectMembershipRoles.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions/{permissionSlug}",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions/{permissionSlug}",
+      "sdk": "required",
+      "operationId": "upsertAuthProjectPermission",
+      "example": "examples/upsertAuthProjectPermission.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles/{roleId}",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles/{roleId}",
+      "sdk": "required",
+      "operationId": "updateAuthProjectRole",
+      "example": "examples/updateAuthProjectRole.json"
     },
     {
       "id": "admin-api PUT /api/v1/admin/company-roles/{roleSlug}",
