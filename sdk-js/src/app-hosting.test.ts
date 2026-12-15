@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { AppHostingClient, type AppHostingDomainList, type AppHostingStatus } from "./app-hosting";
+import {
+  AppHostingClient,
+  type AppHostingDatabaseExportList,
+  type AppHostingDomainList,
+  type AppHostingStatus,
+} from "./app-hosting";
 
 const env = { companySlug: "acme", projectEnvironmentUuid: "env-1" };
 
@@ -130,5 +135,41 @@ describe("AppHostingClient.domains", () => {
     expect(answer.domains[0]?.records[0]?.name).toBe("_custd-challenge.example.com");
     expect(answer.domains[1]?.companyDomain).toBeUndefined();
     expect(answer.domains[1]?.records).toEqual([]);
+  });
+});
+
+describe("AppHostingClient.databaseExports", () => {
+  it("reads sourceLabel, capturedAt, and restorable and decodes older exports without them", async () => {
+    const list: AppHostingDatabaseExportList = {
+      exports: [
+        {
+          id: "exp-1",
+          status: "ready",
+          format: "pg_dump_custom",
+          restoreTool: "pg_restore",
+          downloadable: true,
+          sourceLabel: "scheduled-backup",
+          capturedAt: "2026-12-15T10:30:00Z",
+          restorable: true,
+        },
+        {
+          id: "exp-2",
+          status: "ready",
+          format: "pg_dump_custom",
+          restoreTool: "pg_restore",
+          downloadable: true,
+        },
+      ],
+    };
+    const client = new AppHostingClient(async <T>() => JSON.parse(JSON.stringify(list)) as T);
+
+    const answer = await client.databaseExports(env);
+
+    expect(answer.exports[0]?.sourceLabel).toBe("scheduled-backup");
+    expect(answer.exports[0]?.capturedAt).toBe("2026-12-15T10:30:00Z");
+    expect(answer.exports[0]?.restorable).toBe(true);
+    expect(answer.exports[1]?.sourceLabel).toBeUndefined();
+    expect(answer.exports[1]?.capturedAt).toBeUndefined();
+    expect(answer.exports[1]?.restorable).toBeUndefined();
   });
 });

@@ -171,13 +171,16 @@ export type AppHostingDatabaseExport = {
   requestedAt?: string;
   completedAt?: string;
   expiresAt?: string;
+  capturedAt?: string;
   sizeBytes?: number;
   failureReason?: string;
+  sourceLabel?: string;
   id: string;
   status: string;
   format: string;
   restoreTool: string;
   downloadable: boolean;
+  restorable?: boolean;
 };
 
 /** The app's database exports, newest first. */

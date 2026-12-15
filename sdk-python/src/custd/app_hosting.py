@@ -418,11 +418,14 @@ class AppHostingDatabaseExport(TypedDict):
     format: str
     restoreTool: str
     downloadable: bool
+    restorable: NotRequired[bool]
     requestedAt: NotRequired[str]
     completedAt: NotRequired[str]
     expiresAt: NotRequired[str]
+    capturedAt: NotRequired[str]
     sizeBytes: NotRequired[int]
     failureReason: NotRequired[str]
+    sourceLabel: NotRequired[str]
 
 
 class AppHostingDatabaseExportList(TypedDict):

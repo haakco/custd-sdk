@@ -20,6 +20,9 @@ final readonly class DatabaseExport
         public ?string $expiresAt = null,
         public ?int $sizeBytes = null,
         public ?string $failureReason = null,
+        public ?string $sourceLabel = null,
+        public ?string $capturedAt = null,
+        public bool $restorable = false,
     ) {
     }
 
@@ -36,6 +39,9 @@ final readonly class DatabaseExport
             Fields::optionalString($payload, 'expiresAt'),
             Fields::optionalInteger($payload, 'sizeBytes'),
             Fields::optionalString($payload, 'failureReason'),
+            Fields::optionalString($payload, 'sourceLabel'),
+            Fields::optionalString($payload, 'capturedAt'),
+            Fields::optionalBoolean($payload, 'restorable') ?? false,
         );
     }
 }
