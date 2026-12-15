@@ -1,0 +1,58 @@
+name: Tag on merge
+
+# A merge that raises VERSION releases itself: scripts/tag-version-on-merge.sh tags `v<VERSION>` on the newest
+# proven merge carrying it and dispatches release-mirrors.yml on the tag (a tag pushed with GITHUB_TOKEN starts
+# no workflow). A merge that leaves VERSION alone releases nothing. A merge no pull request run tested waits for
+# CI on main, which the script starts; that run's end wakes this workflow again. Tagging by hand stays the
+# fallback (AGENTS.md).
+on:
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One tagger at a time; GitHub keeps only the newest pending run, so the newest merge wins.
+concurrency:
+  group: tag-on-merge
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    runs-on: haakco-build
+    # The proof lookup waits at most a few minutes for GitHub to list a merge's pull request and run.
+    timeout-minutes: 10
+    # Pushes the tag and dispatches CI and Release Mirrors; reads everything else.
+    permissions:
+      contents: write
+      actions: write
+      pull-requests: read
+    container:
+      image: ghcr.io/haakco/actions-runner:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Always the trusted default-branch tagger, never pull request code. Full history without blobs: it walks
+      # main's first-parent line since the newest tag and reads VERSION at each merge.
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          ref: main
+          fetch-depth: 0
+          fetch-tags: true
+          filter: blob:none
+      - name: Tag a raised VERSION once its merge is proven
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash scripts/tag-version-on-merge.sh

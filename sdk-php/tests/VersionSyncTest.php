@@ -165,6 +165,11 @@ final class VersionSyncTest extends TestCase
             $this->runReleaseGuard($guard, "2.5.0", "v2.4.0"),
             "a tag that differs from VERSION must fail the guard"
         );
+        self::assertNotSame(
+            0,
+            $this->runReleaseGuard($guard, "2.5.0", "v2.5.0", "refs/heads/v2.5.0"),
+            "a dispatch on a branch, even one named like the tag, must fail the guard"
+        );
     }
 
     /**
@@ -195,7 +200,7 @@ final class VersionSyncTest extends TestCase
      * Run the extracted guard shell in a temporary checkout whose VERSION is the
      * given source of truth, under the given tag ref, and return its exit code.
      */
-    private function runReleaseGuard(string $guard, string $version, string $refName): int
+    private function runReleaseGuard(string $guard, string $version, string $refName, ?string $ref = null): int
     {
         $dir = sys_get_temp_dir() . "/custd-release-guard-" . bin2hex(random_bytes(6));
         mkdir($dir);
@@ -204,6 +209,7 @@ final class VersionSyncTest extends TestCase
 
         $environment = getenv();
         $environment["GITHUB_REF_NAME"] = $refName;
+        $environment["GITHUB_REF"] = $ref ?? "refs/tags/" . $refName;
         $process = proc_open(
             ["bash", $dir . "/guard.sh"],
             [1 => ["pipe", "w"], 2 => ["pipe", "w"]],
