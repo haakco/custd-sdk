@@ -1,6 +1,6 @@
 {
   "name": "@haakco/custd-sdk",
-  "version": "3.154.0",
+  "version": "3.155.0",
   "type": "module",
   "engines": {
     "node": ">=24 <27"
