@@ -6,6 +6,7 @@ namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\Impersonation\ImpersonationSession;
 use HaakCo\Custd\Admin\Impersonation\ImpersonationSessionCreateRequest;
+use HaakCo\Custd\Admin\Impersonation\ImpersonationSessionEnd;
 use HaakCo\Custd\Admin\Impersonation\ImpersonationSessionListResponse;
 
 /**
@@ -40,16 +41,16 @@ final class ImpersonationClient
     /**
      * End the operator's own impersonation session.
      */
-    public function stopImpersonation(string $impersonationSessionUuid): ImpersonationSession
+    public function stopImpersonation(string $impersonationSessionUuid): ImpersonationSessionEnd
     {
-        return ImpersonationSession::fromPayload($this->http->object('POST', '/api/v1/admin/impersonation-sessions/' . rawurlencode($impersonationSessionUuid) . '/stop', [], null));
+        return ImpersonationSessionEnd::fromPayload($this->http->object('POST', '/api/v1/admin/impersonation-sessions/' . rawurlencode($impersonationSessionUuid) . '/stop', [], null));
     }
 
     /**
      * End another operator's impersonation session.
      */
-    public function terminateImpersonation(string $impersonationSessionUuid): ImpersonationSession
+    public function terminateImpersonation(string $impersonationSessionUuid): ImpersonationSessionEnd
     {
-        return ImpersonationSession::fromPayload($this->http->object('POST', '/api/v1/admin/impersonation-sessions/' . rawurlencode($impersonationSessionUuid) . '/terminate', [], null));
+        return ImpersonationSessionEnd::fromPayload($this->http->object('POST', '/api/v1/admin/impersonation-sessions/' . rawurlencode($impersonationSessionUuid) . '/terminate', [], null));
     }
 }

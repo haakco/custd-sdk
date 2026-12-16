@@ -1,5 +1,12 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { AppHostingClient, type AppHostingStatus } from "./app-hosting";
+import {
+  AppHostingClient,
+  type AppHostingDatabaseExportList,
+  type AppHostingDeclaration,
+  type AppHostingDomainList,
+  type AppHostingStatus,
+} from "./app-hosting";
 
 const env = { companySlug: "acme", projectEnvironmentUuid: "env-1" };
 
@@ -26,5 +33,178 @@ describe("AppHostingClient.remove", () => {
 
     expect(sent).toEqual(["DELETE /app-hosting/companies/acme/environments/env-1?confirm=env-1"]);
     expect(answer.removal?.reference).toBe("ref-1");
+  });
+});
+
+describe("AppHostingClient log history, database restore, and schedules", () => {
+  it("sends log-history query, database restore body, and schedule actions", async () => {
+    const sent: Array<{ method: string; path: string; body?: unknown }> = [];
+    const client = new AppHostingClient(async <T>(method: string, path: string, body?: unknown) => {
+      sent.push({ method, path, body });
+      return {} as T;
+    });
+
+    await client.getAppHostingLogHistory(env, {
+      start: "2026-12-08T10:00:00Z",
+      end: "2026-12-08T11:00:00Z",
+      limit: 50,
+    });
+    expect(() => client.requestAppHostingDatabaseRestore(env, { exportId: " ", confirm: true })).toThrow(/export id/);
+    await client.requestAppHostingDatabaseRestore(env, { exportId: "exp-1", confirm: true });
+    expect(() => client.getAppHostingDatabaseRestore(env, " ")).toThrow(/restore id/);
+    await client.getAppHostingDatabaseRestore(env, "res-1");
+    await client.listAppHostingSchedules(env);
+    expect(() => client.getAppHostingScheduleRunLog(env, " ")).toThrow(/run name/);
+    await client.getAppHostingScheduleRunLog(env, "run-1");
+    expect(() => client.pauseAppHostingSchedule(env, " ")).toThrow(/key/);
+    await client.pauseAppHostingSchedule(env, "cleanup");
+    await client.resumeAppHostingSchedule(env, "cleanup");
+    await client.runAppHostingScheduleNow(env, "cleanup");
+
+    expect(sent).toEqual([
+      {
+        method: "GET",
+        path: "/app-hosting/companies/acme/environments/env-1/log-history?start=2026-12-08T10%3A00%3A00Z&end=2026-12-08T11%3A00%3A00Z&limit=50",
+        body: undefined,
+      },
+      {
+        method: "POST",
+        path: "/app-hosting/companies/acme/environments/env-1/database-restores",
+        body: { exportId: "exp-1", confirm: true },
+      },
+      {
+        method: "GET",
+        path: "/app-hosting/companies/acme/environments/env-1/database-restores/res-1",
+        body: undefined,
+      },
+      {
+        method: "GET",
+        path: "/app-hosting/companies/acme/environments/env-1/schedules",
+        body: undefined,
+      },
+      {
+        method: "GET",
+        path: "/app-hosting/companies/acme/environments/env-1/schedules/runs/run-1/log",
+        body: undefined,
+      },
+      {
+        method: "POST",
+        path: "/app-hosting/companies/acme/environments/env-1/schedules/cleanup/pause",
+        body: undefined,
+      },
+      {
+        method: "POST",
+        path: "/app-hosting/companies/acme/environments/env-1/schedules/cleanup/resume",
+        body: undefined,
+      },
+      {
+        method: "POST",
+        path: "/app-hosting/companies/acme/environments/env-1/schedules/cleanup/run",
+        body: undefined,
+      },
+    ]);
+  });
+});
+
+describe("AppHostingClient.domains", () => {
+  it("reads the company domain whose record proves a name, and a domain without one", async () => {
+    const list: AppHostingDomainList = {
+      domains: [
+        {
+          id: "d1",
+          hostname: "app.example.com",
+          target: "pages",
+          state: "proof_needed",
+          main: true,
+          companyDomain: "example.com",
+          records: [
+            {
+              purpose: "ownership",
+              type: "TXT",
+              name: "_custd-challenge.example.com",
+              value: "custd-domain-verification=tok",
+            },
+          ],
+        },
+        { id: "d2", hostname: "api.example.org", target: "server", state: "proof_needed", main: false, records: [] },
+      ],
+    };
+    const client = new AppHostingClient(async <T>() => JSON.parse(JSON.stringify(list)) as T);
+
+    const answer = await client.domains(env);
+
+    expect(answer.domains[0]?.companyDomain).toBe("example.com");
+    expect(answer.domains[0]?.records[0]?.name).toBe("_custd-challenge.example.com");
+    expect(answer.domains[1]?.companyDomain).toBeUndefined();
+    expect(answer.domains[1]?.records).toEqual([]);
+  });
+});
+
+describe("AppHostingClient.databaseExports", () => {
+  it("reads sourceLabel, capturedAt, and restorable and decodes older exports without them", async () => {
+    const list: AppHostingDatabaseExportList = {
+      exports: [
+        {
+          id: "exp-1",
+          status: "ready",
+          format: "pg_dump_custom",
+          restoreTool: "pg_restore",
+          downloadable: true,
+          sourceLabel: "scheduled-backup",
+          capturedAt: "2026-12-15T10:30:00Z",
+          restorable: true,
+        },
+        {
+          id: "exp-2",
+          status: "ready",
+          format: "pg_dump_custom",
+          restoreTool: "pg_restore",
+          downloadable: true,
+        },
+      ],
+    };
+    const client = new AppHostingClient(async <T>() => JSON.parse(JSON.stringify(list)) as T);
+
+    const answer = await client.databaseExports(env);
+
+    expect(answer.exports[0]?.sourceLabel).toBe("scheduled-backup");
+    expect(answer.exports[0]?.capturedAt).toBe("2026-12-15T10:30:00Z");
+    expect(answer.exports[0]?.restorable).toBe(true);
+    expect(answer.exports[1]?.sourceLabel).toBeUndefined();
+    expect(answer.exports[1]?.capturedAt).toBeUndefined();
+    expect(answer.exports[1]?.restorable).toBeUndefined();
+  });
+});
+
+describe("AppHostingClient org databases and nvme_managed storage", () => {
+  it("loads the contract fixture and routes all 8 org-database methods", async () => {
+    const fixture = JSON.parse(
+      readFileSync(new URL("../../contract-fixtures/app-hosting.json", import.meta.url), "utf8"),
+    ) as {
+      declaration: AppHostingDeclaration;
+      scopedRestoreRequest: { recoveryTargetTime?: string; confirm: boolean };
+      retireRequest: { retainDays?: number; confirm: boolean };
+    };
+    expect(fixture.declaration.database?.perOrganisation).toBe(true);
+    expect(fixture.declaration.storage?.[0]?.mountPath).toBe("/data/scratch");
+
+    const calls: string[] = [];
+    const client = new AppHostingClient(async <T>(method: string, path: string) => {
+      calls.push(`${method} ${path}`);
+      return {} as T;
+    });
+
+    await client.listAppHostingOrgDatabases(env);
+    expect(() => client.ensureAppHostingOrgDatabase(env, " ")).toThrow(/organisation uuid/);
+    await client.ensureAppHostingOrgDatabase(env, "org-1");
+    await client.getAppHostingOrgDatabase(env, "org-1");
+    await client.startAppHostingOrgDatabaseFleetMigration(env, "5");
+    await client.getAppHostingOrgDatabaseFleetMigration(env, "mig-1");
+    await client.retryAppHostingOrgDatabaseFleetMigration(env, "mig-1");
+    await client.restoreAppHostingOrgDatabase(env, "org-1", fixture.scopedRestoreRequest);
+    await client.retireAppHostingOrgDatabase(env, "org-1", fixture.retireRequest);
+
+    expect(calls).toHaveLength(8);
+    expect(calls[7]).toBe("POST /app-hosting/companies/acme/environments/env-1/org-databases/org-1/retire");
   });
 });

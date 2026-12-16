@@ -14,7 +14,11 @@ use HaakCo\Custd\Admin\SiteDomain\SiteLighthousePages;
 use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReportRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReports;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailCheck;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailComplaintRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailComplaints;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailSendersRequest;
+use HaakCo\Custd\Admin\SiteDomain\SitePostmasterReadingRequest;
+use HaakCo\Custd\Admin\SiteDomain\SitePostmasterSummary;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestination;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestinationList;
 use HaakCo\Custd\Admin\SiteDomain\SiteAlertDestinationRequest;
@@ -27,6 +31,9 @@ use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSHistory;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomain;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainList;
+use HaakCo\Custd\Admin\SiteDomain\UpdateSiteDomainSettingsRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncResponse;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingImpact;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingList;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingState;
@@ -232,8 +239,9 @@ final class SiteDomainClient
     }
 
     /**
-     * List one site's domains. A site-bound credential (site_domains.manage) may pass null and
-     * gets its own Site's domains; naming another Site is refused as not found.
+     * List one Site's domains, or with null every Site's in one request; each domain names its
+     * siteUuid. A site-bound credential (site_domains.manage) always gets only its own Site's
+     * domains; naming another Site is refused as not found.
      */
     public function list(?string $siteUuid = null, ?string $companySlug = null): SiteDomainList
     {
@@ -254,6 +262,17 @@ final class SiteDomainClient
     public function verify(string $domainUuid, ?string $companySlug = null): SiteDomain
     {
         return SiteDomain::fromPayload($this->send('POST', self::item($domainUuid) . '/verify', [], $companySlug));
+    }
+
+    /** Update how Custd watches this domain and whether it is canonical or temporary. */
+    public function updateSettings(
+        string $domainUuid,
+        UpdateSiteDomainSettingsRequest $request,
+        ?string $companySlug = null,
+    ): SiteDomain {
+        return SiteDomain::fromPayload(
+            $this->send('PUT', self::item($domainUuid) . '/settings', [], $companySlug, $request->serialise())
+        );
     }
 
     /**
@@ -305,6 +324,17 @@ final class SiteDomainClient
 
         return SiteFindingList::fromPayload(
             $this->send('GET', self::item($domainUuid) . '/findings', $query, $companySlug)
+        );
+    }
+
+    /** Replaces the active external findings reported for a domain by one reporter. */
+    public function syncExternalFindings(
+        string $domainUuid,
+        SiteExternalFindingsSyncRequest $request,
+        ?string $companySlug = null,
+    ): SiteExternalFindingsSyncResponse {
+        return SiteExternalFindingsSyncResponse::fromPayload(
+            $this->send('PUT', self::item($domainUuid) . '/external-findings', [], $companySlug, $request->toPayload())
         );
     }
 
@@ -444,6 +474,44 @@ final class SiteDomainClient
         );
     }
 
+    /** Read mail complaint summaries kept for a domain over the last 90 days. */
+    public function getMailComplaints(string $domainUuid, ?string $companySlug = null): SiteMailComplaints
+    {
+        return SiteMailComplaints::fromPayload(
+            $this->send('GET', self::item($domainUuid) . '/mail-complaints', [], $companySlug)
+        );
+    }
+
+    /** Keep one mail complaint summary report; sending it again changes nothing. A conflict under the same key is refused (409). */
+    public function addMailComplaint(
+        string $domainUuid,
+        SiteMailComplaintRequest $request,
+        ?string $companySlug = null,
+    ): SiteMailComplaints {
+        return SiteMailComplaints::fromPayload(
+            $this->send('POST', self::item($domainUuid) . '/mail-complaints', [], $companySlug, $request->toPayload())
+        );
+    }
+
+    /** Read Google Postmaster Tools spam-rate summary and freshness for a domain. */
+    public function getMailPostmaster(string $domainUuid, ?string $companySlug = null): SitePostmasterSummary
+    {
+        return SitePostmasterSummary::fromPayload(
+            $this->send('GET', self::item($domainUuid) . '/mail-postmaster', [], $companySlug)
+        );
+    }
+
+    /** Record one daily Google Postmaster Tools spam-rate reading for a domain. */
+    public function addMailPostmasterReading(
+        string $domainUuid,
+        SitePostmasterReadingRequest $request,
+        ?string $companySlug = null,
+    ): SitePostmasterSummary {
+        return SitePostmasterSummary::fromPayload(
+            $this->send('POST', self::item($domainUuid) . '/mail-postmaster', [], $companySlug, $request->toPayload())
+        );
+    }
+
     /** Read the domain's sending addresses and the latest check of them and its mail servers. */
     public function getMailCheck(string $domainUuid, ?string $companySlug = null): SiteMailCheck
     {
@@ -465,18 +533,6 @@ final class SiteDomainClient
         return SiteMailCheck::fromPayload(
             $this->send('PUT', self::item($domainUuid) . '/mail-senders', [], $companySlug, $request->toPayload())
         );
-    }
-
-    /** Mark the domain verified on a HaakCo system administrator's confirmation. */
-    public function approve(string $domainUuid, ?string $companySlug = null): SiteDomain
-    {
-        return SiteDomain::fromPayload($this->send('POST', self::item($domainUuid) . '/approval', [], $companySlug));
-    }
-
-    /** Withdraw a HaakCo system administrator's approval of the domain. */
-    public function withdrawApproval(string $domainUuid, ?string $companySlug = null): SiteDomain
-    {
-        return SiteDomain::fromPayload($this->send('DELETE', self::item($domainUuid) . '/approval', [], $companySlug));
     }
 
     public function listFindingDismissals(string $domainUuid, ?string $companySlug = null): SiteFindingDismissalList

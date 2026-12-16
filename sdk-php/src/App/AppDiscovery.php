@@ -28,12 +28,14 @@ final readonly class AppDiscovery
         public ?AppDiscoverySignIn $signIn = null,
         public ?string $pageViewSchemaVersion = null,
         public ?string $appServerUrl = null,
+        public ?AppDiscoveryNativeSignIn $nativeSignIn = null,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
         $signIn = Fields::optionalObject($payload, 'signIn');
+        $nativeSignIn = Fields::optionalObject($payload, 'nativeSignIn');
 
         return new self(
             Fields::string($payload, 'apiBaseUrl'),
@@ -47,6 +49,7 @@ final readonly class AppDiscovery
             $signIn === null ? null : AppDiscoverySignIn::fromPayload($signIn),
             Fields::optionalString($payload, 'pageViewSchemaVersion'),
             Fields::optionalString($payload, 'appServerUrl'),
+            $nativeSignIn === null ? null : AppDiscoveryNativeSignIn::fromPayload($nativeSignIn),
         );
     }
 }

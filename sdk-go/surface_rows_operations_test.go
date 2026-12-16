@@ -23,7 +23,7 @@ var operationsSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/mint",
 		path: "/api/v1/admin/auth-projects/a1/environments/a2/domain/mint",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.AuthProjects.MintDomain(context.Background(), "a1", "a2", MintAuthDomainRequest{}, AuthProjectRequestOptions{IdempotencyKey: "k1"})
+			_, err := e.client.Admin.AuthProjects.MintDomain(context.Background(), "a1", "a2", MintAuthDomainRequest{Label: "acme"}, AuthProjectRequestOptions{IdempotencyKey: "k1"})
 			return err
 		},
 	},
@@ -144,22 +144,6 @@ var operationsSurfaceRows = []surfaceRow{
 		path: "/api/v1/admin/storage-usage",
 		call: func(e *surfaceEnv) error {
 			_, err := e.client.Admin.Usage.ListStorageUsage(context.Background())
-			return err
-		},
-	},
-	{
-		id:   "admin-api POST /api/v1/site-domains/{domainUuid}/approval",
-		path: "/api/v1/site-domains/a1/approval",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.SiteDomains.Approve(context.Background(), "", "a1")
-			return err
-		},
-	},
-	{
-		id:   "admin-api DELETE /api/v1/site-domains/{domainUuid}/approval",
-		path: "/api/v1/site-domains/a1/approval",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.SiteDomains.RevokeApproval(context.Background(), "", "a1")
 			return err
 		},
 	},

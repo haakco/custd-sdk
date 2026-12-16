@@ -28,6 +28,9 @@ pub struct HostedAppDiscovery {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub capabilities: Vec<String>,
     pub sign_in: Option<HostedAppSignIn>,
+    /// The app's second public client for desktop and CLI sign-in, when it declared one.
+    #[serde(default)]
+    pub native_sign_in: Option<HostedNativeSignIn>,
     /// The origins the app's Site accepts; send one as [`crate::AppClient`]'s `origin`.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub allowed_origins: Vec<String>,
@@ -47,6 +50,25 @@ pub struct HostedAppSignIn {
     pub client_id: String,
     pub audience: String,
     pub redirect_uri: String,
+}
+
+/// A hosted app's native sign-in registration: the second public client its desktop and CLI
+/// clients use. `redirect_uris` is the exact declared list (port-less loopback callbacks, which
+/// the provider matches on any port, plus the custom-scheme callback when one is claimed).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostedNativeSignIn {
+    pub issuer: String,
+    pub authorization_endpoint: String,
+    pub token_endpoint: String,
+    pub end_session_endpoint: Option<String>,
+    pub device_endpoint: Option<String>,
+    pub client_id: String,
+    pub audience: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub redirect_uris: Vec<String>,
+    #[serde(default)]
+    pub custom_scheme: Option<String>,
 }
 
 /// Reads the discovery file of the app at `app_origin`, such as `https://counter.apps.custd.com`.

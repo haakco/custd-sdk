@@ -16,6 +16,7 @@ use HaakCo\Custd\Admin\Measurement\MeasurementProjectCreateRequest;
 use HaakCo\Custd\Admin\Measurement\MeasurementSeriesCreateRequest;
 use HaakCo\Custd\Admin\Measurement\MeasurementTargetCreateRequest;
 use HaakCo\Custd\Admin\OAuth\OAuthClientCreateRequest;
+use HaakCo\Custd\Admin\OAuth\OAuthClientRolesRequest;
 use HaakCo\Custd\Admin\Prediction\MeasurementPredictionDefinitionCreateRequest;
 use HaakCo\Custd\Admin\Prediction\MeasurementPredictionRunNowRequest;
 use HaakCo\Custd\Admin\Site\SiteCreateRequest;
@@ -267,6 +268,45 @@ final class AdminClientTest extends TestCase
         $this->assertSame("secret", $created->clientSecret);
         // A listed client is an OAuthClientRecord, which has no secret field at all.
         $this->assertArrayNotHasKey("clientSecret", get_object_vars($list->clients[0]));
+    }
+
+    public function testOAuthClientRolesCreateAndSetRoles(): void
+    {
+        $record = '{"clientId":"acme-reader","companySlug":"acme","profile":"","scopes":null,'
+            . '"roles":["tenant_analyst"],"permissions":["events.read"]}';
+        $calls = [];
+        $client = new CustdClient("http://localhost:8080", "admin-token", [
+            "admin_http_client" => function (string $method, string $url, ?array $body) use (&$calls, $record): array {
+                $calls[] = compact("method", "url", "body");
+                return ["status" => 200, "body" => $record];
+            },
+        ]);
+
+        $client->adminOAuthClients()->create(
+            new OAuthClientCreateRequest(
+                clientId: "acme-reader",
+                companySlug: "acme",
+                profile: "",
+                scopes: [],
+                roles: ["tenant_analyst"],
+                permissions: ["events.read"],
+            ),
+            "create-acme-reader",
+        );
+        $updated = $client->adminOAuthClients()->setRoles(
+            "acme-reader",
+            new OAuthClientRolesRequest(roles: ["tenant_analyst"], permissions: ["events.read"]),
+        );
+        $client->adminOAuthClients()->setRoles("acme-reader", new OAuthClientRolesRequest(roles: ["tenant_analyst"], capabilities: []));
+
+        $this->assertSame(["tenant_analyst"], $calls[0]["body"]["roles"]);
+        $this->assertSame(["events.read"], $calls[0]["body"]["permissions"]);
+        $this->assertSame("PUT", $calls[1]["method"]);
+        $this->assertSame("http://localhost:8080/api/v1/admin/oauth-clients/acme-reader/roles", $calls[1]["url"]);
+        $this->assertSame(["roles" => ["tenant_analyst"], "permissions" => ["events.read"]], $calls[1]["body"]);
+        $this->assertSame(["roles" => ["tenant_analyst"], "capabilities" => []], $calls[2]["body"]);
+        $this->assertSame(["tenant_analyst"], $updated->roles);
+        $this->assertSame(["events.read"], $updated->permissions);
     }
 
     public function testAdminSitesManageBrowserSites(): void

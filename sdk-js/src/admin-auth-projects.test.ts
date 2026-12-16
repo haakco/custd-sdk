@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AuthProjectDomainStatus } from "./admin-auth-project-domain";
 import type { ApplicationPrincipalExport, AuthProjectDesiredState } from "./admin-auth-projects";
 import { CustdClient } from "./index";
 
@@ -627,5 +628,86 @@ describe("realm brand logo", () => {
     expect(part.name).toBe("logo.png");
     expect(part.size).toBe(4);
     expect(init.headers).not.toHaveProperty("Content-Type");
+  });
+});
+
+describe("realm auth domain", () => {
+  it("reads a sign-in domain paused because its CNAME was removed", async () => {
+    const fetchImpl = mockFetch({
+      environmentId: "environment-1",
+      host: "auth.example.com",
+      issuer: "https://auth.example.com/",
+      status: "dns-removed",
+      lifecycle: "paused",
+      intentRevision: 2,
+      images: { expected: {}, running: {}, source: "release-default", convergence: "not-running" },
+      dnsTarget: "edge.custd.com",
+      createdAt: "2026-11-19T09:00:00Z",
+    });
+
+    const binding = await newClient(fetchImpl).admin.authProjects.getEnvironmentAuthDomain(
+      "project-1",
+      "environment-1",
+      { owningUserUuid: owningUser },
+    );
+
+    const status: AuthProjectDomainStatus = "dns-removed";
+    expect(binding.status).toBe(status);
+    expect(binding.lifecycle).toBe("paused");
+  });
+
+  it("binds a hostname by host alone", async () => {
+    const fetchImpl = mockFetch({
+      environmentId: "environment-1",
+      host: "auth.example.com",
+      issuer: "https://auth.example.com/",
+      status: "pending",
+      lifecycle: "unclaimed",
+      intentRevision: 1,
+      images: { expected: {}, running: {}, source: "release-default", convergence: "converged" },
+      dnsTarget: "edge.custd.com",
+      createdAt: "2026-11-19T09:00:00Z",
+    });
+
+    const binding = await newClient(fetchImpl).admin.authProjects.bindEnvironmentAuthDomain(
+      "project-1",
+      "environment-1",
+      { host: "auth.example.com" },
+      { owningUserUuid: owningUser },
+    );
+
+    const { url, init } = sentRequest(fetchImpl);
+    expect(url).toBe("http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1/domain");
+    expect(init.method).toBe("PUT");
+    expect(JSON.parse(String(init.body))).toEqual({ host: "auth.example.com" });
+    expect(binding.dnsTarget).toBe("edge.custd.com");
+  });
+
+  it("mints a platform-generated issuer hostname using label", async () => {
+    const fetchImpl = mockFetch({
+      environmentId: "environment-1",
+      host: "acme-app.auth.custd.com",
+      issuer: "https://acme-app.auth.custd.com/",
+      status: "pending",
+      lifecycle: "unclaimed",
+      intentRevision: 1,
+      images: { expected: {}, running: {}, source: "release-default", convergence: "converged" },
+      createdAt: "2026-11-19T09:00:00Z",
+    });
+
+    const binding = await newClient(fetchImpl).admin.authProjects.mintEnvironmentAuthDomain(
+      "project-1",
+      "environment-1",
+      { label: "acme-app" },
+      { owningUserUuid: owningUser },
+    );
+
+    const { url, init } = sentRequest(fetchImpl);
+    expect(url).toBe(
+      "http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1/domain/mint",
+    );
+    expect(init.method).toBe("POST");
+    expect(JSON.parse(String(init.body))).toEqual({ label: "acme-app" });
+    expect(binding.host).toBe("acme-app.auth.custd.com");
   });
 });

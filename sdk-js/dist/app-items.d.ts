@@ -2,7 +2,7 @@ import { type AppAlertDeliveryList, type AppAlertRule, type AppAlertRuleSpec, ty
 import { type AppLiveWatch, type AppLiveWatchOptions } from "./app-live.js";
 import { type AppMeeting, type AppMeetingAdvanceRequest, type AppMeetingCreate, type AppMeetingMinutes, type AppMeetingMinutesUpdate, type AppPlanMeetingSummary } from "./app-meetings.js";
 import { type AppModelCalculateRequest, type AppModelCalculateResult, type AppModelCopyRequest, type AppModelCreate, type AppModelRun, type AppModelRunRequest, type AppModelVersionCreateRequest, type AppUncertaintyModel } from "./app-models.js";
-import { type AppWebSocketFactory } from "./app-push.js";
+import { AppPushChannel, type AppWebSocketFactory } from "./app-push.js";
 export declare const APP_ITEM_SITE_KEY_HEADER = "X-Custd-Site-Key";
 /** Carries the signed-in user's access token beside the link token. */
 export declare const APP_ITEM_USER_TOKEN_HEADER = "X-Custd-User-Token";
@@ -633,6 +633,8 @@ export type AppItemsClientConfig = {
      * reads on polling only. Without push, or while it is down, watched reads poll as before.
      */
     webSocket?: AppWebSocketFactory | null;
+    /** Optional pre-built push channel shared with other watches on the same hosted app. */
+    pushChannel?: AppPushChannel;
 };
 export declare class AppItemsClient {
     private readonly baseUrl;
@@ -645,7 +647,7 @@ export declare class AppItemsClient {
     static fromDiscovery(discovery: {
         apiBaseUrl: string;
         browserKey: string;
-    }, options?: Pick<AppItemsClientConfig, "fetch" | "userToken" | "webSocket">): AppItemsClient;
+    }, options?: Pick<AppItemsClientConfig, "fetch" | "userToken" | "webSocket" | "pushChannel">): AppItemsClient;
     /**
      * Creates an item with the Site key; a signed-in creator owns it at once. Keep both tokens:
      * they are shown this once.

@@ -148,6 +148,7 @@ class SiteDomainRoutesTest(unittest.TestCase):
         domains.create({"siteUuid": SITE, "host": "www.example.com"}, company_slug="acme")
         domains.get(DOMAIN, company_slug="acme")
         domains.verify(DOMAIN)
+        domains.update_settings(DOMAIN, {"watch": "uptime", "addressKind": "temporary"})
         domains.request_audit(DOMAIN)
         domains.set_check_mode(DOMAIN, "paused")
         domains.attest(DOMAIN)
@@ -159,6 +160,7 @@ class SiteDomainRoutesTest(unittest.TestCase):
                 ("POST", f"{BASE}?companySlug=acme", {"siteUuid": SITE, "host": "www.example.com"}),
                 ("GET", f"{BASE}/{DOMAIN}?companySlug=acme", None),
                 ("POST", f"{BASE}/{DOMAIN}/verify", None),
+                ("PUT", f"{BASE}/{DOMAIN}/settings", {"watch": "uptime", "addressKind": "temporary"}),
                 ("POST", f"{BASE}/{DOMAIN}/audit", None),
                 ("PUT", f"{BASE}/{DOMAIN}/checks", {"mode": "paused"}),
                 ("POST", f"{BASE}/{DOMAIN}/attestation", None),
@@ -253,6 +255,16 @@ class SiteDomainResponsesTest(unittest.TestCase):
         self.assertEqual("down", domain["checks"]["uptime"]["status"])
         self.assertEqual(3, domain["checks"]["openIncident"]["failedChecks"])
         self.assertEqual(840, domain["checks"]["warming"]["unwarmedResponseMs"])
+
+    def test_decodes_the_company_domain_that_verifies_a_domain(self) -> None:
+        domains, _ = site_domains(200, FIXTURES["companyDomainVerifiedDomain"])
+        ownership = domains.get(DOMAIN)["ownership"]
+        self.assertEqual("0198a3b2-0000-7000-8000-000000000a01", ownership.get("companyDomainUuid"))
+        self.assertEqual("example.com", ownership.get("companyDomain"))
+        self.assertEqual("example.com", ownership["instructions"].get("dnsRecordDomain"))
+
+        domains, _ = site_domains(200, FIXTURES["domain"])
+        self.assertNotIn("dnsRecordName", domains.get(DOMAIN)["ownership"]["instructions"])
 
     def test_decodes_lists_with_absent_optional_fields(self) -> None:
         domains, _ = site_domains(200, FIXTURES["domainList"])

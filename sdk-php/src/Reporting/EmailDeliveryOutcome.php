@@ -13,4 +13,5 @@ final class EmailDeliveryOutcome
     public const DEFERRED = 'deferred';
     public const REMOTE_ACCEPTED = 'remote_accepted';
     public const TERMINAL_FAILURE = 'terminal_failure';
+    public const SPAM_COMPLAINT = 'spam_complaint';
 }

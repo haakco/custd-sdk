@@ -3,10 +3,11 @@ use custd_sdk::{
     SiteDmarcReportRequest, SiteDmarcReports, SiteDnsCheck, SiteDnsExpectationList,
     SiteDnsExpectationsRequest, SiteDnsHistory, SiteDomainWithUptimePath, SiteHeartbeatCreate,
     SiteHeartbeatCredential, SiteHeartbeatList, SiteIncident, SiteIncidentListResponse,
-    SiteMailCheck, SiteMailSendersRequest, SiteMaintenanceWindow, SiteMaintenanceWindowRequest,
-    SiteMaintenanceWindows, SitePrivateUptimeCredential, SitePrivateUptimeMonitor,
-    SitePrivateUptimeMonitorCreate, SitePrivateUptimeWork, SiteProbeListResponse,
-    SiteProbesRequest, SiteUptimeHistory,
+    SiteMailCheck, SiteMailComplaintRequest, SiteMailComplaints, SiteMailSendersRequest,
+    SiteMaintenanceWindow, SiteMaintenanceWindowRequest, SiteMaintenanceWindows,
+    SitePostmasterReadingRequest, SitePostmasterSummary, SitePrivateUptimeCredential,
+    SitePrivateUptimeMonitor, SitePrivateUptimeMonitorCreate, SitePrivateUptimeWork,
+    SiteProbeListResponse, SiteProbesRequest, SiteUptimeHistory,
 };
 
 use super::{body, round_trip};
@@ -242,6 +243,46 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/site-domains/d-1/mail-check?companySlug=acme",
             |c| drop(c.custd.request_site_mail_check("d-1", Some("acme"))),
             round_trip::<SiteMailCheck>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/{domainUuid}/mail-complaints",
+            "/api/v1/site-domains/d-1/mail-complaints?companySlug=acme",
+            |c| drop(c.custd.get_site_mail_complaints("d-1", Some("acme"))),
+            round_trip::<SiteMailComplaints>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/{domainUuid}/mail-complaints",
+            "/api/v1/site-domains/d-1/mail-complaints?companySlug=acme",
+            |c| {
+                drop(c.custd.add_site_mail_complaint(
+                    "d-1",
+                    &body::<SiteMailComplaintRequest>(
+                        r#"{"reportKey":"yahoo-1","provider":"yahoo","incidents":3,"reportedDomains":["mail.example.com"],"reportedAt":"2026-12-12T09:30:00Z"}"#,
+                    ),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<SiteMailComplaints>,
+        ),
+        row(
+            "admin-api GET /api/v1/site-domains/{domainUuid}/mail-postmaster",
+            "/api/v1/site-domains/d-1/mail-postmaster?companySlug=acme",
+            |c| drop(c.custd.get_site_mail_postmaster("d-1", Some("acme"))),
+            round_trip::<SitePostmasterSummary>,
+        ),
+        row(
+            "admin-api POST /api/v1/site-domains/{domainUuid}/mail-postmaster",
+            "/api/v1/site-domains/d-1/mail-postmaster?companySlug=acme",
+            |c| {
+                drop(c.custd.add_site_mail_postmaster_reading(
+                    "d-1",
+                    &body::<SitePostmasterReadingRequest>(
+                        r#"{"metricDate":"2026-12-11","status":"ok","spamRate":0.002,"polledAt":"2026-12-12T10:00:00Z"}"#,
+                    ),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<SitePostmasterSummary>,
         ),
         row(
             "admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders",

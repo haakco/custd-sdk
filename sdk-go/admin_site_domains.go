@@ -35,6 +35,14 @@ type AdminSiteDomainCreate struct {
 	Host     string `json:"host"`
 	// Watch defaults to AdminSiteDomainWatchWebsite on the server when empty.
 	Watch AdminSiteDomainWatch `json:"watch,omitempty"`
+	// AddressKind defaults to AdminSiteDomainAddressKindCanonical on the server when empty.
+	AddressKind AdminSiteDomainAddressKind `json:"addressKind,omitempty"`
+}
+
+// AdminSiteDomainSettings updates a claimed domain's watch mode and/or addressKind.
+type AdminSiteDomainSettings struct {
+	Watch       *AdminSiteDomainWatch       `json:"watch,omitempty"`
+	AddressKind *AdminSiteDomainAddressKind `json:"addressKind,omitempty"`
 }
 
 // AdminSiteDomainWatch is what Custd checks about a domain.
@@ -43,17 +51,32 @@ type AdminSiteDomainWatch string
 // The values of AdminSiteDomain.Watch.
 const (
 	AdminSiteDomainWatchWebsite AdminSiteDomainWatch = "website"
+	// AdminSiteDomainWatchUptime runs scheduled availability and TLS checks without audits or RUM.
+	AdminSiteDomainWatchUptime AdminSiteDomainWatch = "uptime"
 	// AdminSiteDomainWatchRecords reads DNS only, for a domain with no website.
 	AdminSiteDomainWatchRecords AdminSiteDomainWatch = "records"
 )
 
+// AdminSiteDomainAddressKind classifies whether a domain is canonical or a temporary address.
+type AdminSiteDomainAddressKind string
+
+// The values of AdminSiteDomain.AddressKind.
+const (
+	AdminSiteDomainAddressKindCanonical AdminSiteDomainAddressKind = "canonical"
+	AdminSiteDomainAddressKindTemporary AdminSiteDomainAddressKind = "temporary"
+)
+
 // AdminSiteDomainVerification tells the tenant how to prove control: publish either
-// the DNS TXT record or the well-known file. Either one is enough.
+// the DNS TXT record or the well-known file. Either one is enough. The record proves the
+// company domain DNSRecordDomain and every name under it, once for the whole company; the
+// file proves this host alone. The DNS fields are empty when the company has no domain to
+// prove for the host yet.
 type AdminSiteDomainVerification struct {
-	DNSRecordName  string `json:"dnsRecordName"`
-	DNSRecordValue string `json:"dnsRecordValue"`
-	FileURL        string `json:"fileUrl"`
-	FileContent    string `json:"fileContent"`
+	DNSRecordName   string `json:"dnsRecordName,omitempty"`
+	DNSRecordValue  string `json:"dnsRecordValue,omitempty"`
+	DNSRecordDomain string `json:"dnsRecordDomain,omitempty"`
+	FileURL         string `json:"fileUrl"`
+	FileContent     string `json:"fileContent"`
 }
 
 // AdminSiteDomainAttestation records which credential vouched for a domain, and when.
@@ -82,11 +105,12 @@ type AdminSiteDomainOwnership struct {
 	LastCheckedAt    *time.Time                  `json:"lastCheckedAt,omitempty"`
 	LastCheckFailure string                      `json:"lastCheckFailure,omitempty"`
 	Instructions     AdminSiteDomainVerification `json:"instructions"`
-	// VerifiedViaDomainUUID is the parent domain whose verification covers this one, set only
-	// when VerifiedBy is "parent".
-	VerifiedViaDomainUUID string `json:"verifiedViaDomainUuid,omitempty"`
-	// Attestation is a broker's standing attestation of this domain. It verifies the domain
-	// unless the domain's own DNS or file proof already does.
+	// CompanyDomainUUID and CompanyDomain name the company domain whose proof verifies this
+	// one, set when VerifiedBy is "dns", "operator" or "parent".
+	CompanyDomainUUID string `json:"companyDomainUuid,omitempty"`
+	CompanyDomain     string `json:"companyDomain,omitempty"`
+	// Attestation is a broker's standing attestation of this domain. It verifies this one host
+	// unless its own file proof already does.
 	Attestation *AdminSiteDomainAttestation `json:"attestation,omitempty"`
 }
 
@@ -113,17 +137,18 @@ type AdminSiteDomainAudit struct {
 // control, its latest audit and its uptime, certificate and warming checks. Only a
 // verified domain is audited or checked. Watch is empty from a server older than the field.
 type AdminSiteDomain struct {
-	DomainUUID string                   `json:"domainUuid"`
-	SiteUUID   string                   `json:"siteUuid"`
-	Host       string                   `json:"host"`
-	Watch      AdminSiteDomainWatch     `json:"watch"`
-	Ownership  AdminSiteDomainOwnership `json:"ownership"`
-	Audit      AdminSiteDomainAudit     `json:"audit"`
-	Checks     AdminSiteDomainChecks    `json:"checks"`
-	CreatedAt  time.Time                `json:"createdAt"`
+	DomainUUID  string                     `json:"domainUuid"`
+	SiteUUID    string                     `json:"siteUuid"`
+	Host        string                     `json:"host"`
+	Watch       AdminSiteDomainWatch       `json:"watch"`
+	AddressKind AdminSiteDomainAddressKind `json:"addressKind"`
+	Ownership   AdminSiteDomainOwnership   `json:"ownership"`
+	Audit       AdminSiteDomainAudit       `json:"audit"`
+	Checks      AdminSiteDomainChecks      `json:"checks"`
+	CreatedAt   time.Time                  `json:"createdAt"`
 }
 
-// AdminSiteDomainList lists one site's domains.
+// AdminSiteDomainList lists one Site's domains, or every Site's the caller can see.
 type AdminSiteDomainList struct {
 	Domains []AdminSiteDomain `json:"domains"`
 }
@@ -190,8 +215,9 @@ func (c *SiteDomainAdminClient) Create(ctx context.Context, req AdminSiteDomainC
 	return &domain, err
 }
 
-// List returns one site's domains. A site-bound credential (site_domains.manage) may pass an
-// empty siteUUID and gets its own Site's domains; naming another Site is a not-found error.
+// List returns one Site's domains, or with an empty siteUUID every Site's in one request; each
+// domain names its SiteUUID. A site-bound credential (site_domains.manage) always gets only its
+// own Site's domains; naming another Site is a not-found error.
 func (c *SiteDomainAdminClient) List(ctx context.Context, siteUUID string) (*AdminSiteDomainList, error) {
 	var domains AdminSiteDomainList
 	path := siteDomainsPath
@@ -215,6 +241,15 @@ func (c *SiteDomainAdminClient) Get(ctx context.Context, domainUUID string) (*Ad
 func (c *SiteDomainAdminClient) Verify(ctx context.Context, domainUUID string) (*AdminSiteDomain, error) {
 	var domain AdminSiteDomain
 	err := c.request(ctx, http.MethodPost, siteDomainPath(domainUUID)+"/verify", nil, &domain)
+	return &domain, err
+}
+
+// UpdateSettings updates how Custd watches a claimed domain and whether it is canonical or temporary.
+func (c *SiteDomainAdminClient) UpdateSettings(
+	ctx context.Context, domainUUID string, req AdminSiteDomainSettings,
+) (*AdminSiteDomain, error) {
+	var domain AdminSiteDomain
+	err := c.request(ctx, http.MethodPut, siteDomainPath(domainUUID)+"/settings", req, &domain)
 	return &domain, err
 }
 

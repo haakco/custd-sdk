@@ -12,9 +12,11 @@ final readonly class SystemStorageStatus
         public int $attributedStorageBytes,
         public int $effectiveLimitBytes,
         public string $measuredAt,
+        public bool $observed,
         public float $percentUsed,
         public int $retainedLogicalBytes,
         public int $tenantCount,
+        public ?string $reason = null,
     ) {
     }
 
@@ -24,9 +26,11 @@ final readonly class SystemStorageStatus
             Fields::integer($payload, 'attributedStorageBytes'),
             Fields::integer($payload, 'effectiveLimitBytes'),
             Fields::string($payload, 'measuredAt'),
+            Fields::boolean($payload, 'observed'),
             Fields::number($payload, 'percentUsed'),
             Fields::integer($payload, 'retainedLogicalBytes'),
             Fields::integer($payload, 'tenantCount'),
+            Fields::optionalString($payload, 'reason'),
         );
     }
 }

@@ -111,6 +111,13 @@ export type AppSignInMode = (typeof APP_SIGN_IN_MODES)[keyof typeof APP_SIGN_IN_
  */
 export type AppSignInRequest = { mode: AppSignInMode; expectedRevision: number };
 
+/**
+ * Declare or remove an app's native sign-in client: its second public client (no secret, PKCE,
+ * refresh rotation, device grant) for desktop and CLI clients, made against the environment
+ * revision Auth Project Status reports. Enabled needs hosted web sign-in on.
+ */
+export type AppNativeSignInRequest = { enabled: boolean; customScheme?: string; expectedRevision: number };
+
 export function appPath(slug: string): string {
   return `/apps/${encodeURIComponent(slug)}`;
 }

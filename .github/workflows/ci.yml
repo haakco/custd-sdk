@@ -1,21 +1,65 @@
 name: CI
 
+# A pull request's own run is the proof; main does not run CI again after a merge. A dispatch
+# runs every job: api-contract-sync.yml uses it for its pull request (pushed with GITHUB_TOKEN,
+# which starts no pull_request run), and the release tagger for a merge no pull request run tested.
+# The nightly run on main runs every job, catches drift no commit causes, and saves the caches
+# pull requests restore (a pull request's own cache saves are visible only to that pull request).
 on:
-  push:
-    branches: [main]
   pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 1 * * *"
 
 permissions:
   contents: read
 
-# A newer branch/PR revision replaces obsolete validation work. Tagged
-# publication stays independent in release-mirrors.yml.
+# A newer pull request or branch revision replaces obsolete validation work. Runs on main
+# (nightly, or a dispatched merge validation) are never cancelled. Tagged publication stays
+# independent in release-mirrors.yml.
 concurrency:
   group: sdk-ci-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # Which SDK jobs this change can affect (scripts/select-ci-jobs.sh). A job it cannot affect is
+  # skipped and never asks for a runner; the gate counts a skipped job as passed.
+  changes:
+    runs-on: haakco-build
+    timeout-minutes: 5
+    container:
+      image: ghcr.io/haakco/actions-runner:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    outputs:
+      go: ${{ steps.select.outputs.go }}
+      js: ${{ steps.select.outputs.js }}
+      python: ${{ steps.select.outputs.python }}
+      php: ${{ steps.select.outputs.php }}
+      rust: ${{ steps.select.outputs.rust }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          # The selector diffs from the merge base; trees are enough for file names.
+          fetch-depth: 0
+          filter: blob:none
+      - name: Select jobs
+        id: select
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash scripts/select-ci-jobs.sh "$BASE_SHA" "$HEAD_SHA"
+
   go:
+    needs: [changes]
+    if: needs.changes.outputs.go == 'true'
     runs-on: haakco-build
     container:
       image: ghcr.io/haakco/actions-runner:2
@@ -40,6 +84,8 @@ jobs:
         run: cd sdk-go && go test ./...
 
   js:
+    needs: [changes]
+    if: needs.changes.outputs.js == 'true'
     runs-on: haakco-build
     container:
       image: ghcr.io/haakco/actions-runner:2
@@ -86,6 +132,8 @@ jobs:
         run: git diff --exit-code -- sdk-react/dist
 
   python:
+    needs: [changes]
+    if: needs.changes.outputs.python == 'true'
     runs-on: haakco-build
     container:
       image: ghcr.io/haakco/actions-runner:2
@@ -110,6 +158,8 @@ jobs:
         run: cd sdk-python && python3 -m unittest discover -s tests
 
   php:
+    needs: [changes]
+    if: needs.changes.outputs.php == 'true'
     runs-on: haakco-build
     container:
       image: ghcr.io/haakco/actions-runner:2
@@ -165,6 +215,8 @@ jobs:
         run: composer test
 
   php-analysis:
+    needs: [changes]
+    if: needs.changes.outputs.php == 'true'
     runs-on: haakco-build
     container:
       image: ghcr.io/haakco/actions-runner:2
@@ -202,6 +254,8 @@ jobs:
         run: cd sdk-php && composer format-check
 
   php-laravel:
+    needs: [changes]
+    if: needs.changes.outputs.php == 'true'
     runs-on: haakco-build
     container:
       image: ghcr.io/haakco/actions-runner:2
@@ -237,6 +291,8 @@ jobs:
         run: cd laravel-package && composer test
 
   php-wordpress:
+    needs: [changes]
+    if: needs.changes.outputs.php == 'true'
     runs-on: haakco-build
     container:
       image: ghcr.io/haakco/actions-runner:2
@@ -272,6 +328,8 @@ jobs:
         run: cd wordpress-plugin && composer test
 
   rust:
+    needs: [changes]
+    if: needs.changes.outputs.rust == 'true'
     runs-on: haakco-build
     container:
       image: ghcr.io/haakco/actions-runner:2
@@ -290,6 +348,19 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
             | sh -s -- -y --profile minimal --default-toolchain 1.100.1 --component clippy,rustfmt
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      # Downloaded crates and build output live in the Actions cache, outside the runner pod. The
+      # nightly run on main saves the copy pull requests restore.
+      - name: Cache Cargo downloads and build output
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            sdk-rust/target
+          key: ${{ runner.os }}-custd-sdk-cargo-1.100.1-${{ hashFiles('sdk-rust/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-custd-sdk-cargo-1.100.1-
       - name: Check Rust SDK format
         run: cd sdk-rust && cargo fmt --check
       - name: Lint Rust SDK
@@ -340,10 +411,45 @@ jobs:
         run: bash scripts/check-sdk-version-identity.sh
       - name: Check SDK route coverage against the Custd snapshot
         run: python3 scripts/check-sdk-surface.py
+      - name: Test the CI job selector
+        run: bash scripts/test-select-ci-jobs.sh
       - name: Test release mirror publisher
         run: bash scripts/test-publish-release-mirror.sh
       - name: Test Infisical Docker wrapper
         run: node --test scripts/test-infisical-docker.mjs
+      - name: Test the tag-on-merge release tagger
+        run: bash scripts/test-tag-version-on-merge.sh
+
+  # The one required check. It runs on every run, needs every job, and fails when any of them
+  # failed or was cancelled; a job the selector skipped counts as passed. A job added above must
+  # be added to `needs`.
+  ci-gate:
+    name: CI gate
+    if: always()
+    needs: [changes, go, js, python, php, php-analysis, php-laravel, php-wordpress, rust, workflows]
+    runs-on: haakco-build
+    timeout-minutes: 5
+    container:
+      image: ghcr.io/haakco/actions-runner:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Every job passed
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "- \(.key): \(.value.result)"' <<< "$RESULTS" >> "$GITHUB_STEP_SUMMARY"
+          failed="$(jq -r 'to_entries[] | select(.value.result == "failure" or .value.result == "cancelled") | "\(.key): \(.value.result)"' <<< "$RESULTS")"
+          if [[ -n "$failed" ]]; then
+            printf 'CI failed:\n%s\n' "$failed" >&2
+            exit 1
+          fi
+          echo 'Every job passed.'
 
 # Release publishing is not here on purpose. The publish jobs used to need these
 # test jobs, so a runner failure in any of them silently withheld a tagged

@@ -16,8 +16,6 @@ pub struct AuthDomainBinding {
     pub certificate_expires_at: Option<String>,
     pub created_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub dns_proof: Option<AuthDomainDNSProof>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub dns_target: Option<String>,
     pub environment_id: String,
     pub host: String,
@@ -28,17 +26,8 @@ pub struct AuthDomainBinding {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observed_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub site_domain_id: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot_ref: Option<String>,
     pub status: AuthDomainBindingStatus,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AuthDomainDNSProof {
-    pub record_name: String,
-    pub record_value: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -80,17 +69,19 @@ pub struct AuthDomainImageOverrideStatus {
     pub state: String,
 }
 
+/// Reserve `host`; a proven company domain of the same company (the domain itself or a parent of
+/// it) must cover it.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthDomainBindRequest {
     pub host: String,
-    pub site_domain_id: String,
 }
 
+/// Reserve a platform-generated issuer hostname (`<label>.auth.custd.com`).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthDomainMintRequest {
-    pub site_domain_id: String,
+    pub label: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -124,6 +115,9 @@ pub enum AuthDomainBindingLifecycle {
     Retiring,
     #[serde(rename = "retired")]
     Retired,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainBindingLifecycle {
@@ -135,6 +129,7 @@ impl AuthDomainBindingLifecycle {
             Self::Paused => "paused",
             Self::Retiring => "retiring",
             Self::Retired => "retired",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -151,6 +146,13 @@ pub enum AuthDomainBindingStatus {
     Disabled,
     #[serde(rename = "releasing")]
     Releasing,
+    /// The sign-in domain's CNAME was removed, so sign-in on it is paused; it resumes on its own
+    /// when the CNAME returns.
+    #[serde(rename = "dns-removed")]
+    DnsRemoved,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainBindingStatus {
@@ -162,6 +164,8 @@ impl AuthDomainBindingStatus {
             Self::ProofWithdrawn => "proof-withdrawn",
             Self::Disabled => "disabled",
             Self::Releasing => "releasing",
+            Self::DnsRemoved => "dns-removed",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -178,6 +182,9 @@ pub enum AuthDomainImagesConvergence {
     Unverified,
     #[serde(rename = "rolling-out")]
     RollingOut,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainImagesConvergence {
@@ -189,6 +196,7 @@ impl AuthDomainImagesConvergence {
             Self::NotRunning => "not-running",
             Self::Unverified => "unverified",
             Self::RollingOut => "rolling-out",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -201,6 +209,9 @@ pub enum AuthDomainImagesSource {
     Override,
     #[serde(rename = "undeclared")]
     Undeclared,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainImagesSource {
@@ -210,6 +221,7 @@ impl AuthDomainImagesSource {
             Self::ReleaseDefault => "release-default",
             Self::Override => "override",
             Self::Undeclared => "undeclared",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -233,7 +245,8 @@ impl CustdClient {
         self.call(Method::Get, &path, NO_BODY)
     }
 
-    /// Reserve a verified hostname for the environment.
+    /// Reserve a hostname a proven company domain covers for the environment. An uncovered host
+    /// is refused with 422 `auth_domain_unverified`.
     pub fn bind_auth_project_domain(
         &self,
         project_id: &str,
@@ -288,7 +301,7 @@ impl CustdClient {
         self.call(Method::Post, &path, NO_BODY)
     }
 
-    /// Reserve a platform-generated issuer hostname for an installed environment.
+    /// Reserve a platform-generated issuer hostname (`<label>.auth.custd.com`) for an installed environment.
     pub fn mint_auth_project_domain(
         &self,
         project_id: &str,

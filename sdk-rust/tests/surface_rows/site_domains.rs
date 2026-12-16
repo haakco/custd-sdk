@@ -1,7 +1,7 @@
 use custd_sdk::{
     SiteBrowserCollector, SiteBrowserCollectorRequest, SiteCheckSettingsRequest,
-    SiteDomainCreateRequest, SiteDomainListWithUptimePaths, SiteDomainWithUptimePath,
-    SiteNextActions, SitePortfolioSummary,
+    SiteDomainCreateRequest, SiteDomainListWithUptimePaths, SiteDomainSettingsRequest,
+    SiteDomainWithUptimePath, SiteNextActions, SitePortfolioSummary,
 };
 
 use super::{body, round_trip};
@@ -54,6 +54,18 @@ pub fn rows() -> Vec<Row> {
             round_trip::<SiteDomainWithUptimePath>,
         ),
         row(
+            "admin-api PUT /api/v1/site-domains/{domainUuid}/settings",
+            "/api/v1/site-domains/d-1/settings?companySlug=acme",
+            |c| {
+                drop(c.custd.update_site_domain_settings(
+                    "d-1",
+                    &SiteDomainSettingsRequest::default(),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<SiteDomainWithUptimePath>,
+        ),
+        row(
             "admin-api POST /api/v1/site-domains/{domainUuid}/attestation",
             "/api/v1/site-domains/d-1/attestation?companySlug=acme",
             |c| drop(c.custd.attest_site_domain("d-1", Some("acme"))),
@@ -63,18 +75,6 @@ pub fn rows() -> Vec<Row> {
             "admin-api DELETE /api/v1/site-domains/{domainUuid}/attestation",
             "/api/v1/site-domains/d-1/attestation?companySlug=acme",
             |c| drop(c.custd.unattest_site_domain("d-1", Some("acme"))),
-            round_trip::<SiteDomainWithUptimePath>,
-        ),
-        row(
-            "admin-api POST /api/v1/site-domains/{domainUuid}/approval",
-            "/api/v1/site-domains/d-1/approval?companySlug=acme",
-            |c| drop(c.custd.approve_site_domain("d-1", Some("acme"))),
-            round_trip::<SiteDomainWithUptimePath>,
-        ),
-        row(
-            "admin-api DELETE /api/v1/site-domains/{domainUuid}/approval",
-            "/api/v1/site-domains/d-1/approval?companySlug=acme",
-            |c| drop(c.custd.withdraw_site_domain_approval("d-1", Some("acme"))),
             round_trip::<SiteDomainWithUptimePath>,
         ),
         row(

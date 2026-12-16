@@ -48,6 +48,7 @@ if TYPE_CHECKING:
     from .admin_oauth_admissions import (
         OAuthClient,
         OAuthClientListResponse,
+        OAuthClientRolesRequest,
         OAuthClientSecretResponse,
         OAuthClientUpdateScopesRequest,
     )
@@ -1032,9 +1033,6 @@ class CustdClient:
         from .app_hosting import AppHostingClient
 
         self.app_hosting = AppHostingClient(self, recorded_admin_transport)
-        from .app_messages import AppMessageClient
-
-        self.app_messages = AppMessageClient(self, recorded_admin_transport)
         from .storefront import StorefrontClient
 
         self.storefronts = StorefrontClient(self, recorded_admin_transport)
@@ -1286,8 +1284,11 @@ class AdminClient:
         from .admin_audit import AuditAdminClient
         from .admin_auth_projects import AuthProjectAdminClient
         from .admin_campaign_email import CampaignEmailAdminClient
+        from .admin_company_domains import CompanyDomainAdminClient
+        from .admin_company_roles import CompanyRoleAdminClient, SuperuserAdminClient
         from .admin_data_labels import DataLabelAdminClient
         from .admin_data_scopes import DataScopeAdminClient
+        from .admin_domain_releases import DomainReleaseAdminClient
         from .admin_machine_access import MachineAccessAdminClient
         from .admin_notifications import (
             EmailRelayAdminClient,
@@ -1312,6 +1313,7 @@ class AdminClient:
         from .admin_predictions import PredictionAdminClient
         from .admin_privacy import PrivacyAdminClient
         from .admin_privacy_erasures import PrivacyErasureClient
+        from .admin_protected_domains import ProtectedDomainAdminClient, ProtectedDomainSyncClient
         from .admin_reporting_packs import ReportingPacksAdminClient
         from .admin_retention import RetentionClient
         from .admin_schema_actions import SchemaActionAdminClient
@@ -1348,6 +1350,8 @@ class AdminClient:
         self.impersonation = ImpersonationAdminClient(self)
         self.oauth_client_admissions = OAuthClientAdmissionAdminClient(self)
         self.uncertainty_models = UncertaintyModelAdminClient(self)
+        self.company_roles = CompanyRoleAdminClient(self)
+        self.superusers = SuperuserAdminClient(self)
         self.privacy = PrivacyAdminClient(self)
         self.ingest = IngestAdminClient(self)
         self.system = SystemAdminClient(self)
@@ -1367,6 +1371,10 @@ class AdminClient:
         self.campaign_email = CampaignEmailAdminClient(self)
         self.schema_actions = SchemaActionAdminClient(self)
         self.machine_access = MachineAccessAdminClient(self)
+        self.protected_domains = ProtectedDomainAdminClient(self)
+        self.protected_domain_sync = ProtectedDomainSyncClient(self)
+        self.domains = CompanyDomainAdminClient(self)
+        self.domain_releases = DomainReleaseAdminClient(self)
 
     def get_account(self) -> "Account":
         """Read the authenticated caller's account document from /api/v1/account/me."""
@@ -2181,6 +2189,10 @@ class OAuthClientCreateRequest(TypedDict):
     environment: NotRequired[str]
     purposeProfile: NotRequired[str]
     siteUuid: NotRequired[str]
+    # A tenant machine credential without a purposeProfile sends role slugs instead of scopes, and
+    # optionally the subset of their permissions it may use.
+    roles: NotRequired[list[str]]
+    permissions: NotRequired[list[str]]
 
 
 class OAuthClientLoginSetup(TypedDict):
@@ -2206,6 +2218,8 @@ class OAuthClientCreateResponse(TypedDict):
     clientSecret: NotRequired[str]
     purposeProfile: NotRequired[str]
     loginSetup: NotRequired[OAuthClientLoginSetup]
+    roles: NotRequired[list[str]]
+    permissions: NotRequired[list[str]]
 
 
 class OAuthClientAdminClient:
@@ -2242,6 +2256,22 @@ class OAuthClientAdminClient:
 
         path = f"/oauth-clients/{quote_path(client_id)}/scopes"
         return oauth_client_with_scopes(self._admin.request("PATCH", path, dict(request), options))
+
+    def set_roles(
+        self, client_id: str, request: "OAuthClientRolesRequest", options: AdminRequestOptions | None = None
+    ) -> "OAuthClient":
+        """Replace the roles, and optionally the permission narrowing and capabilities, of a tenant
+        machine credential.
+
+        Roles are re-resolved at each token issue, so editing a role changes the credential within
+        one token lifetime. A caller cannot give a credential a role or permission it does not hold
+        itself. ``capabilities`` is sent only when it is not None, so an empty list clears them.
+        """
+        from .admin_oauth_admissions import oauth_client_with_scopes
+
+        body = {key: value for key, value in request.items() if value is not None}
+        path = f"/oauth-clients/{quote_path(client_id)}/roles"
+        return oauth_client_with_scopes(self._admin.request("PUT", path, body, options))
 
     def replace_unknown_secret(self, client_id: str, options: AdminRequestOptions) -> "OAuthClientSecretResponse":
         """Issue a new secret when the current one is lost. The Idempotency-Key makes a retry safe;
@@ -2919,15 +2949,12 @@ def _send_admin(
     request = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            archive_media = method == "GET" and "/api/v1/app/messages/" in url and "/media/" in url
-            is_binary = (
-                archive_media or "/artifacts/" in url or (method == "GET" and url.endswith("/api/v1/app/profile/photo"))
-            )
+            is_binary = "/artifacts/" in url or (method == "GET" and url.endswith("/api/v1/app/profile/photo"))
             if headers.get("Accept") == "text/csv":
                 is_binary = True
                 limit = 1024 * 1024
             else:
-                limit = 10 * 1024 * 1024 if archive_media else 64 * 1024 * 1024
+                limit = 64 * 1024 * 1024
             declared = response.headers.get("Content-Length") if is_binary else None
             if declared is not None and declared.isdigit() and int(declared) > limit:
                 raise RequestError(f"custd: binary admin response exceeds {limit} bytes")

@@ -33,6 +33,9 @@ pub struct SiteDomainRecord<C> {
     /// Absent from a server older than the field.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watch: Option<SiteDomainWatch>,
+    /// Absent from a server older than the field.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address_kind: Option<SiteDomainAddressKind>,
 }
 
 pub type SiteDomainListResponse = SiteDomainList<SiteDomain>;
@@ -87,6 +90,13 @@ pub struct SiteHTTPPathExpectations {
 pub struct SiteDomainOwnership {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attestation: Option<SiteDomainAttestation>,
+    /// That company domain's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_domain: Option<String>,
+    /// The company domain whose proof verifies this domain, set when `verified_by` is
+    /// dns, operator or parent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_domain_uuid: Option<String>,
     pub instructions: SiteDomainVerification,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_check_failure: Option<String>,
@@ -97,8 +107,6 @@ pub struct SiteDomainOwnership {
     pub verified_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub verified_by: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub verified_via_domain_uuid: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -208,8 +216,14 @@ pub struct SiteDomainAttestation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteDomainVerification {
-    pub dns_record_name: String,
-    pub dns_record_value: String,
+    /// The company domain the record proves, covering this host and every name under that
+    /// domain. The DNS fields are absent when the company has no domain to prove for the host yet.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dns_record_domain: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dns_record_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dns_record_value: Option<String>,
     pub file_content: String,
     pub file_url: String,
 }
@@ -244,6 +258,18 @@ pub struct SiteDomainCreateRequest {
     /// Omitted, the server watches the domain as a website.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub watch: Option<SiteDomainWatch>,
+    /// Omitted, the server treats the domain as canonical.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address_kind: Option<SiteDomainAddressKind>,
+}
+
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteDomainSettingsRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub watch: Option<SiteDomainWatch>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub address_kind: Option<SiteDomainAddressKind>,
 }
 
 /// What Custd checks about a domain.
@@ -251,6 +277,9 @@ pub struct SiteDomainCreateRequest {
 pub enum SiteDomainWatch {
     #[serde(rename = "website")]
     Website,
+    /// Availability and TLS probes only, without audits or RUM.
+    #[serde(rename = "uptime")]
+    Uptime,
     /// DNS only, for a domain with no website.
     #[serde(rename = "records")]
     Records,
@@ -261,7 +290,27 @@ impl SiteDomainWatch {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Website => "website",
+            Self::Uptime => "uptime",
             Self::Records => "records",
+        }
+    }
+}
+
+/// Whether a domain is canonical or a temporary platform address.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDomainAddressKind {
+    #[serde(rename = "canonical")]
+    Canonical,
+    #[serde(rename = "temporary")]
+    Temporary,
+}
+
+impl SiteDomainAddressKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Canonical => "canonical",
+            Self::Temporary => "temporary",
         }
     }
 }
@@ -473,7 +522,8 @@ impl SiteNextActionSeverity {
 }
 
 impl CustdClient {
-    /// List a Site's domains.
+    /// List a Site's domains, or with `None` every Site's in one request; each domain names its
+    /// `site_uuid`. A site-bound credential always gets only its own Site's.
     pub fn list_site_domains(
         &self,
         site_uuid: Option<&str>,
@@ -569,6 +619,21 @@ impl CustdClient {
         self.call(Method::Post, &path, NO_BODY)
     }
 
+    /// Update how Custd watches a domain and whether it is canonical or temporary.
+    pub fn update_site_domain_settings(
+        &self,
+        domain_uuid: &str,
+        request: &SiteDomainSettingsRequest,
+        company_slug: Option<&str>,
+    ) -> Result<SiteDomain> {
+        let path = api_path(
+            format!("{SITE_DOMAINS}/{}/settings", percent_encode(domain_uuid)),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
     /// Attest that the tenant controls a domain, verifying it and its subdomains.
     pub fn attest_site_domain(
         &self,
@@ -591,34 +656,6 @@ impl CustdClient {
     ) -> Result<SiteDomain> {
         let path = api_path(
             format!("{SITE_DOMAINS}/{}/attestation", percent_encode(domain_uuid)),
-            &[],
-            company_slug,
-        );
-        self.call(Method::Delete, &path, NO_BODY)
-    }
-
-    /// Mark a domain verified on a HaakCo system administrator's confirmation.
-    pub fn approve_site_domain(
-        &self,
-        domain_uuid: &str,
-        company_slug: Option<&str>,
-    ) -> Result<SiteDomain> {
-        let path = api_path(
-            format!("{SITE_DOMAINS}/{}/approval", percent_encode(domain_uuid)),
-            &[],
-            company_slug,
-        );
-        self.call(Method::Post, &path, NO_BODY)
-    }
-
-    /// Withdraw a HaakCo system administrator's approval of a domain.
-    pub fn withdraw_site_domain_approval(
-        &self,
-        domain_uuid: &str,
-        company_slug: Option<&str>,
-    ) -> Result<SiteDomain> {
-        let path = api_path(
-            format!("{SITE_DOMAINS}/{}/approval", percent_encode(domain_uuid)),
             &[],
             company_slug,
         );

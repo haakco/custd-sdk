@@ -23,7 +23,13 @@ from urllib.parse import parse_qsl, urlsplit
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from custd import CustdClient, RequestError, SiteDMARCReportRequest
+from custd import (
+    CustdClient,
+    RequestError,
+    SiteDMARCReportRequest,
+    SiteMailComplaintRequest,
+    SitePostmasterReadingRequest,
+)
 from custd.admin_site_status_page import (
     confirm_public_status_page_subscription,
     read_public_status_page,
@@ -218,6 +224,21 @@ DMARC_REPORT: SiteDMARCReportRequest = {
     "sources": [],
 }
 
+MAIL_COMPLAINT_REPORT: SiteMailComplaintRequest = {
+    "reportKey": "yahoo-1",
+    "provider": "yahoo",
+    "incidents": 3,
+    "reportedDomains": ["mail.example.com"],
+    "reportedAt": "2026-12-12T09:30:00Z",
+}
+
+POSTMASTER_READING: SitePostmasterReadingRequest = {
+    "metricDate": "2026-12-11",
+    "status": "ok",
+    "spamRate": 0.002,
+    "polledAt": "2026-12-12T10:00:00Z",
+}
+
 ROUTES: dict[str, RouteCase] = {
     f"app-delivery PUT {APP_HOSTING_ROUTE}/declaration": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/declaration",
@@ -330,6 +351,40 @@ ROUTES: dict[str, RouteCase] = {
     f"app-delivery POST {APP_HOSTING_ROUTE}/github/repository": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/github/repository",
         lambda c: c.app_hosting.select_repository(APP_HOSTING_ENV, {"installationId": 7, "repositoryId": 9}),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/log-history": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/log-history",
+        lambda c: c.app_hosting.log_history(
+            APP_HOSTING_ENV, {"start": "2026-12-08T10:00:00Z", "end": "2026-12-08T11:00:00Z", "limit": 50}
+        ),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/database-restores": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/database-restores",
+        lambda c: c.app_hosting.request_database_restore(APP_HOSTING_ENV, {"exportId": "exp-1", "confirm": True}),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/database-restores/{{restoreId}}": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/database-restores/res-1",
+        lambda c: c.app_hosting.database_restore(APP_HOSTING_ENV, "res-1"),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/schedules": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules",
+        lambda c: c.app_hosting.schedules(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/schedules/runs/{{runName}}/log": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/runs/run-1/log",
+        lambda c: c.app_hosting.schedule_run_log(APP_HOSTING_ENV, "run-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/schedules/{{key}}/pause": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/pause",
+        lambda c: c.app_hosting.pause_schedule(APP_HOSTING_ENV, "cleanup"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/schedules/{{key}}/resume": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/resume",
+        lambda c: c.app_hosting.resume_schedule(APP_HOSTING_ENV, "cleanup"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/schedules/{{key}}/run": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/run",
+        lambda c: c.app_hosting.run_schedule_now(APP_HOSTING_ENV, "cleanup"),
     ),
     "billing DELETE /api/v1/billing/merchant": RouteCase(
         "/api/v1/billing/merchant",
@@ -670,85 +725,6 @@ ROUTES: dict[str, RouteCase] = {
     "billing POST /api/v1/storefronts/{storefront}/invoices/{invoice}/credit-note": RouteCase(
         "/api/v1/storefronts/shop/invoices/invoice-1/credit-note",
         lambda c: c.storefronts.issue_credit_note("shop", "invoice-1", {"reason": "Duplicate sale"}),
-    ),
-    "admin-api GET /api/v1/app/messages/connector": RouteCase(
-        "/api/v1/app/messages/connector", lambda c: c.app_messages.get_connector()
-    ),
-    "admin-api POST /api/v1/app/messages/connector/control": RouteCase(
-        "/api/v1/app/messages/connector/control", lambda c: c.app_messages.control_connector({"action": "pause"})
-    ),
-    "admin-api POST /api/v1/app/messages/connector/enroll": RouteCase(
-        "/api/v1/app/messages/connector/enroll", lambda c: c.app_messages.enroll_connector()
-    ),
-    "admin-api POST /api/v1/app/messages/connector/report": RouteCase(
-        "/api/v1/app/messages/connector/report",
-        lambda c: c.app_messages.report_connector({"connectionState": "syncing", "pendingMedia": 0}),
-    ),
-    "admin-api GET /api/v1/app/messages/connector/session": RouteCase(
-        "/api/v1/app/messages/connector/session", lambda c: c.app_messages.connector_session()
-    ),
-    "admin-api POST /api/v1/app/messages/mutations": RouteCase(
-        "/api/v1/app/messages/mutations",
-        lambda c: c.app_messages.mutate({"source": "whatsapp", "sourceGeneration": 2, "mutations": []}),
-    ),
-    "admin-api GET /api/v1/app/messages/session": RouteCase(
-        "/api/v1/app/messages/session", lambda c: c.app_messages.session()
-    ),
-    "admin-api POST /api/v1/app/messages/batch": RouteCase(
-        "/api/v1/app/messages/batch", lambda c: c.app_messages.import_batch({"source": "sms", "messages": []})
-    ),
-    "admin-api POST /api/v1/app/messages/search": RouteCase(
-        "/api/v1/app/messages/search", lambda c: c.app_messages.search({"query": "test"})
-    ),
-    "admin-api GET /api/v1/app/messages/{messageUuid}": RouteCase(
-        f"/api/v1/app/messages/{U}", lambda c: c.app_messages.get(U)
-    ),
-    "admin-api GET /api/v1/app/messages/{messageUuid}/context": RouteCase(
-        f"/api/v1/app/messages/{U}/context",
-        lambda c: c.app_messages.context({"messageUuid": U, "limit": 10, "before": "older"}),
-    ),
-    "admin-api GET /api/v1/app/messages/coverage": RouteCase(
-        "/api/v1/app/messages/coverage", lambda c: c.app_messages.coverage()
-    ),
-    "admin-api GET /api/v1/app/messages/people": RouteCase(
-        "/api/v1/app/messages/people", lambda c: c.app_messages.people({"query": "ann", "limit": 10})
-    ),
-    "admin-api GET /api/v1/app/messages/chats": RouteCase(
-        "/api/v1/app/messages/chats", lambda c: c.app_messages.chats({"query": "fam", "limit": 10})
-    ),
-    "admin-api POST /api/v1/app/messages/observations": RouteCase(
-        "/api/v1/app/messages/observations",
-        lambda c: c.app_messages.observe({"source": "whatsapp", "sourceGeneration": 2, "observations": []}),
-    ),
-    "admin-api POST /api/v1/app/messages/people/address-book": RouteCase(
-        "/api/v1/app/messages/people/address-book",
-        lambda c: c.app_messages.import_address_book(
-            {"cards": [{"displayName": "Ann", "phones": ["+27821234567"], "emails": ["ann@example.com"]}]}
-        ),
-    ),
-    "admin-api POST /api/v1/app/messages/contacts": RouteCase(
-        "/api/v1/app/messages/contacts",
-        lambda c: c.app_messages.record_contacts({"source": "whatsapp", "contacts": [], "chatNames": []}),
-    ),
-    "admin-api POST /api/v1/app/messages/aliases": RouteCase(
-        "/api/v1/app/messages/aliases",
-        lambda c: c.app_messages.link_aliases(
-            {"source": "whatsapp", "aliases": [{"address": "1@s.whatsapp.net", "alias": "2@lid"}]}
-        ),
-    ),
-    "admin-api DELETE /api/v1/app/messages/sources/{source}": RouteCase(
-        "/api/v1/app/messages/sources/sms", lambda c: c.app_messages.delete_source("sms")
-    ),
-    "admin-api PUT /api/v1/app/messages/{messageUuid}/media": RouteCase(
-        f"/api/v1/app/messages/{U}/media", lambda c: c.app_messages.upload_media({"messageUuid": U, "image": b"jpeg"})
-    ),
-    "admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}": RouteCase(
-        f"/api/v1/app/messages/{U}/media/{U}",
-        lambda c: c.app_messages.download_media({"messageUuid": U, "mediaUuid": U}),
-    ),
-    "admin-api GET /api/v1/app/messages/{messageUuid}/media/{mediaUuid}/thumbnail": RouteCase(
-        f"/api/v1/app/messages/{U}/media/{U}/thumbnail",
-        lambda c: c.app_messages.download_thumbnail({"messageUuid": U, "mediaUuid": U}),
     ),
     "admin-api GET /api/v1/public-status-pages/{key}": RouteCase(
         "/api/v1/public-status-pages/page-key", lambda c: read_public_status_page(BASE_URL, "page-key")
@@ -1267,6 +1243,22 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/site-domains/{domainUuid}/mail-check": RouteCase(
         f"/api/v1/site-domains/{U}/mail-check",
         lambda c: c.admin.site_domains.request_mail_check(U),
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/mail-complaints": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-complaints",
+        lambda c: c.admin.site_domains.get_mail_complaints(U),
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/mail-complaints": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-complaints",
+        lambda c: c.admin.site_domains.add_mail_complaint(U, MAIL_COMPLAINT_REPORT),
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/mail-postmaster": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-postmaster",
+        lambda c: c.admin.site_domains.get_mail_postmaster(U),
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/mail-postmaster": RouteCase(
+        f"/api/v1/site-domains/{U}/mail-postmaster",
+        lambda c: c.admin.site_domains.add_mail_postmaster_reading(U, POSTMASTER_READING),
     ),
     "admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders": RouteCase(
         f"/api/v1/site-domains/{U}/mail-senders",
@@ -1804,6 +1796,10 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api PUT /api/v1/site-domains/{domainUuid}/checks": RouteCase(
         f"/api/v1/site-domains/{U}/checks", lambda c: c.admin.site_domains.set_check_mode(U, "warm")
     ),
+    "admin-api PUT /api/v1/site-domains/{domainUuid}/settings": RouteCase(
+        f"/api/v1/site-domains/{U}/settings",
+        lambda c: c.admin.site_domains.update_settings(U, {"watch": "uptime", "addressKind": "temporary"}),
+    ),
     "admin-api PUT /api/v1/site-domains/{domainUuid}/search/{provider}": RouteCase(
         f"/api/v1/site-domains/{U}/search/google",
         lambda c: c.admin.site_domains.connect_search(U, "google", {"property": "sc-domain:example.com"}),
@@ -1916,12 +1912,6 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/producer-provisioning/{clientId}": RouteCase(
         f"/api/v1/producer-provisioning/{U}", lambda c: c.provisioning.producers.get(U)
     ),
-    "admin-api POST /api/v1/site-domains/{domainUuid}/approval": RouteCase(
-        f"/api/v1/site-domains/{U}/approval", lambda c: c.admin.site_domains.approve(U)
-    ),
-    "admin-api DELETE /api/v1/site-domains/{domainUuid}/approval": RouteCase(
-        f"/api/v1/site-domains/{U}/approval", lambda c: c.admin.site_domains.withdraw_approval(U)
-    ),
     "admin-api POST /api/v1/site-domains/{domainUuid}/uptime-check": RouteCase(
         f"/api/v1/site-domains/{U}/uptime-check", lambda c: c.admin.site_domains.request_uptime_check(U)
     ),
@@ -1939,6 +1929,10 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/site-domains/{domainUuid}/finding-dismissals": RouteCase(
         f"/api/v1/site-domains/{U}/finding-dismissals",
         lambda c: c.admin.site_domains.dismiss_finding(U, {"findingUuid": U, "reason": "known", "scope": "rule"}),
+    ),
+    "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings": RouteCase(
+        f"/api/v1/site-domains/{U}/external-findings",
+        lambda c: c.admin.site_domains.sync_external_findings(U, {"reporter": "awthy", "findings": []}),
     ),
     "admin-api DELETE /api/v1/site-domains/{domainUuid}/finding-dismissals/{dismissalUuid}": RouteCase(
         f"/api/v1/site-domains/{U}/finding-dismissals/{U}", lambda c: c.admin.site_domains.restore_finding(U, U)
@@ -1991,11 +1985,11 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/environments/{U}/domain",
-        lambda c: c.admin.auth_projects.bind_environment_domain(U, U, {"host": "auth.example.com", "siteDomainId": U}),
+        lambda c: c.admin.auth_projects.bind_environment_domain(U, U, {"host": "auth.example.com"}),
     ),
     "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/mint": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/environments/{U}/domain/mint",
-        lambda c: c.admin.auth_projects.mint_environment_domain(U, U, {"siteDomainId": U}),
+        lambda c: c.admin.auth_projects.mint_environment_domain(U, U, {"label": "acme-app"}),
     ),
     "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/admit": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/environments/{U}/domain/admit",
@@ -2443,6 +2437,10 @@ ROUTES: dict[str, RouteCase] = {
         lambda c: c.admin.oauth_clients.update_scopes(
             "client-1", {"companySlug": "acme", "profile": "producer", "scopes": ["events.write"]}
         ),
+    ),
+    "admin-api PUT /api/v1/admin/oauth-clients/{clientId}/roles": RouteCase(
+        "/api/v1/admin/oauth-clients/client-1/roles",
+        lambda c: c.admin.oauth_clients.set_roles("client-1", {"roles": ["tenant_analyst"]}),
     ),
     "admin-api POST /api/v1/admin/oauth-clients/{clientId}/replace-unknown-secret": RouteCase(
         "/api/v1/admin/oauth-clients/client-1/replace-unknown-secret",
@@ -3022,6 +3020,116 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/campaign-email/signup-forms/acme",
         lambda c: c.admin.campaign_email.set_signup_form("acme", {"enabled": False}),
     ),
+    "notification-api POST /api/v1/campaign-email/address-checks/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/address-checks/acme",
+        lambda c: c.admin.campaign_email.check_email_addresses("acme", {"addresses": ["a@example.test"]}),
+    ),
+    "notification-api GET /api/v1/campaign-email/inbound-domains/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/inbound-domains/acme",
+        lambda c: c.admin.campaign_email.list_inbound_email_domains("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/inbound-domains/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/inbound-domains/acme",
+        lambda c: c.admin.campaign_email.create_inbound_email_domain("acme", {"domain": "reply.example.test"}),
+    ),
+    "notification-api POST /api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}/verify": RouteCase(
+        f"/api/v1/campaign-email/inbound-domains/acme/{U}/verify",
+        lambda c: c.admin.campaign_email.verify_inbound_email_domain("acme", U),
+    ),
+    "notification-api DELETE /api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}": RouteCase(
+        f"/api/v1/campaign-email/inbound-domains/acme/{U}",
+        lambda c: c.admin.campaign_email.revoke_inbound_email_domain("acme", U),
+    ),
+    "notification-api POST /api/v1/campaign-email/inbound-messages/{companySlug}/erase": RouteCase(
+        "/api/v1/campaign-email/inbound-messages/acme/erase",
+        lambda c: c.admin.campaign_email.erase_inbound_email_messages("acme", {"email": "a@example.test"}),
+    ),
+    "notification-api GET /api/v1/campaign-email/tracking-settings/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/tracking-settings/acme",
+        lambda c: c.admin.campaign_email.get_tracking_settings("acme"),
+    ),
+    "notification-api PUT /api/v1/campaign-email/tracking-settings/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/tracking-settings/acme",
+        lambda c: c.admin.campaign_email.update_tracking_settings(
+            "acme",
+            {
+                "trackingEnabled": True,
+                "openTrackingEnabled": True,
+                "clickTrackingEnabled": True,
+                "brandedBaseUrl": "https://track.example.test",
+                "archiveEnabled": False,
+                "archiveRetentionDays": 30,
+            },
+        ),
+    ),
+    "notification-api GET /api/v1/campaign-email/tracking-metrics/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/tracking-metrics/acme",
+        lambda c: c.admin.campaign_email.get_tracking_metrics("acme"),
+    ),
+    "notification-api GET /api/v1/campaign-email/archives/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/archives/acme",
+        lambda c: c.admin.campaign_email.list_message_archives("acme"),
+    ),
+    "notification-api GET /api/v1/campaign-email/archives/{companySlug}/{deliveryUuid}": RouteCase(
+        f"/api/v1/campaign-email/archives/acme/{U}",
+        lambda c: c.admin.campaign_email.get_message_archive("acme", U),
+    ),
+    "notification-api POST /api/v1/campaign-email/archives/{companySlug}/erase": RouteCase(
+        "/api/v1/campaign-email/archives/acme/erase",
+        lambda c: c.admin.campaign_email.erase_message_archives("acme", {"deliveryUuid": U}),
+    ),
+    "notification-api GET /api/v1/campaign-email/lead-scoring/rules/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/lead-scoring/rules/acme",
+        lambda c: c.admin.campaign_email.list_lead_score_rules("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/lead-scoring/rules/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/lead-scoring/rules/acme",
+        lambda c: c.admin.campaign_email.create_lead_score_rule(
+            "acme", {"name": "Trial", "triggerKind": "event", "eventName": "trial.started", "points": 10}
+        ),
+    ),
+    "notification-api PUT /api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}": RouteCase(
+        f"/api/v1/campaign-email/lead-scoring/rules/acme/{U}",
+        lambda c: c.admin.campaign_email.update_lead_score_rule(
+            "acme", U, {"name": "Trial", "triggerKind": "event", "eventName": "trial.started", "points": 20}
+        ),
+    ),
+    "notification-api DELETE /api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}": RouteCase(
+        f"/api/v1/campaign-email/lead-scoring/rules/acme/{U}",
+        lambda c: c.admin.campaign_email.delete_lead_score_rule("acme", U),
+    ),
+    "notification-api GET /api/v1/campaign-email/lead-scoring/scores/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/lead-scoring/scores/acme",
+        lambda c: c.admin.campaign_email.list_lead_scores("acme"),
+    ),
+    "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/crm-connectors/acme",
+        lambda c: c.admin.campaign_email.list_crm_connectors("acme"),
+    ),
+    "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}": RouteCase(
+        "/api/v1/campaign-email/crm-connectors/acme",
+        lambda c: c.admin.campaign_email.create_crm_connector(
+            "acme", {"name": "CRM", "endpointUrl": "https://crm.example.test/sync"}
+        ),
+    ),
+    "notification-api PUT /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}": RouteCase(
+        f"/api/v1/campaign-email/crm-connectors/acme/{U}",
+        lambda c: c.admin.campaign_email.update_crm_connector(
+            "acme", U, {"name": "CRM", "endpointUrl": "https://crm.example.test/sync"}
+        ),
+    ),
+    "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/revoke": RouteCase(
+        f"/api/v1/campaign-email/crm-connectors/acme/{U}/revoke",
+        lambda c: c.admin.campaign_email.revoke_crm_connector("acme", U),
+    ),
+    "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/sync": RouteCase(
+        f"/api/v1/campaign-email/crm-connectors/acme/{U}/sync",
+        lambda c: c.admin.campaign_email.queue_crm_sync("acme", U, {"email": "a@example.test"}),
+    ),
+    "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries": RouteCase(
+        f"/api/v1/campaign-email/crm-connectors/acme/{U}/deliveries",
+        lambda c: c.admin.campaign_email.list_crm_sync_deliveries("acme", U),
+    ),
     "admin-api POST /api/v1/admin/campaign-email-revisions/{revision}/render": RouteCase(
         "/api/v1/admin/campaign-email-revisions/a1/render", lambda c: c.admin.campaign_email.render_revision("a1", {})
     ),
@@ -3101,14 +3209,116 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api PUT /api/v1/notification-destinations/{eventSlug}": RouteCase(
         "/api/v1/notification-destinations/a1", lambda c: c.admin.notification_destinations.put("a1", {})
     ),
+    "admin-api GET /api/v1/admin/company-roles": RouteCase(
+        "/api/v1/admin/company-roles", lambda c: c.admin.company_roles.list()
+    ),
+    "admin-api POST /api/v1/admin/company-roles": RouteCase(
+        "/api/v1/admin/company-roles",
+        lambda c: c.admin.company_roles.create({"slug": "support", "name": "Support"}),
+    ),
+    "admin-api GET /api/v1/admin/company-roles/{roleSlug}": RouteCase(
+        "/api/v1/admin/company-roles/support", lambda c: c.admin.company_roles.get("support")
+    ),
+    "admin-api PUT /api/v1/admin/company-roles/{roleSlug}": RouteCase(
+        "/api/v1/admin/company-roles/support", lambda c: c.admin.company_roles.update("support", {"name": "Support"})
+    ),
+    "admin-api DELETE /api/v1/admin/company-roles/{roleSlug}": RouteCase(
+        "/api/v1/admin/company-roles/support", lambda c: c.admin.company_roles.delete("support")
+    ),
+    "admin-api GET /api/v1/admin/protected-domains": RouteCase(
+        "/api/v1/admin/protected-domains",
+        lambda c: c.admin.protected_domains.list(search="a", source="ranking", limit=1, offset=1),
+    ),
+    "admin-api POST /api/v1/admin/protected-domains": RouteCase(
+        "/api/v1/admin/protected-domains", lambda c: c.admin.protected_domains.add({})
+    ),
+    "admin-api GET /api/v1/admin/protected-domains/held": RouteCase(
+        "/api/v1/admin/protected-domains/held", lambda c: c.admin.protected_domains.list_held_names()
+    ),
+    "admin-api DELETE /api/v1/admin/protected-domains/{uuid}": RouteCase(
+        "/api/v1/admin/protected-domains/u-1", lambda c: c.admin.protected_domains.remove("u-1", "r")
+    ),
+    "admin-api GET /api/v1/admin/protected-domain-exceptions": RouteCase(
+        "/api/v1/admin/protected-domain-exceptions",
+        lambda c: c.admin.protected_domains.list_exceptions(search="a", limit=1, offset=1),
+    ),
+    "admin-api POST /api/v1/admin/protected-domain-exceptions": RouteCase(
+        "/api/v1/admin/protected-domain-exceptions", lambda c: c.admin.protected_domains.allow_exception({})
+    ),
+    "admin-api DELETE /api/v1/admin/protected-domain-exceptions/{uuid}": RouteCase(
+        "/api/v1/admin/protected-domain-exceptions/u-1",
+        lambda c: c.admin.protected_domains.withdraw_exception("u-1", "r"),
+    ),
+    "admin-api GET /api/v1/protected-domains/export": RouteCase(
+        "/api/v1/protected-domains/export", lambda c: c.admin.protected_domain_sync.export()
+    ),
+    "admin-api POST /api/v1/protected-domains": RouteCase(
+        "/api/v1/protected-domains", lambda c: c.admin.protected_domain_sync.add({})
+    ),
+    "admin-api DELETE /api/v1/protected-domains/{name}": RouteCase(
+        "/api/v1/protected-domains/absa.co.za", lambda c: c.admin.protected_domain_sync.remove("absa.co.za", {})
+    ),
+    "admin-api GET /api/v1/domains": RouteCase("/api/v1/domains", lambda c: c.admin.domains.list()),
+    "admin-api POST /api/v1/domains": RouteCase(
+        "/api/v1/domains", lambda c: c.admin.domains.add({"name": "example.com"})
+    ),
+    "admin-api GET /api/v1/domains/{domainUuid}": RouteCase(
+        "/api/v1/domains/u-1", lambda c: c.admin.domains.get("u-1")
+    ),
+    "admin-api DELETE /api/v1/domains/{domainUuid}": RouteCase(
+        "/api/v1/domains/u-1", lambda c: c.admin.domains.remove("u-1")
+    ),
+    "admin-api POST /api/v1/domains/{domainUuid}/check": RouteCase(
+        "/api/v1/domains/u-1/check", lambda c: c.admin.domains.check("u-1")
+    ),
+    "admin-api POST /api/v1/domains/{domainUuid}/approval": RouteCase(
+        "/api/v1/domains/u-1/approval", lambda c: c.admin.domains.approve("u-1")
+    ),
+    "admin-api DELETE /api/v1/domains/{domainUuid}/approval": RouteCase(
+        "/api/v1/domains/u-1/approval", lambda c: c.admin.domains.withdraw_approval("u-1")
+    ),
+    "admin-api GET /api/v1/domains/{domainUuid}/take-over": RouteCase(
+        "/api/v1/domains/u-1/take-over", lambda c: c.admin.domains.preview_takeover("u-1")
+    ),
+    "admin-api POST /api/v1/domains/{domainUuid}/take-over": RouteCase(
+        "/api/v1/domains/u-1/take-over", lambda c: c.admin.domains.take_over("u-1")
+    ),
+    "admin-api GET /api/v1/admin/domain-holders": RouteCase(
+        "/api/v1/admin/domain-holders",
+        lambda c: c.admin.domain_releases.list_domain_holders("www.example.com"),
+    ),
+    "admin-api POST /api/v1/admin/domain-releases": RouteCase(
+        "/api/v1/admin/domain-releases",
+        lambda c: c.admin.domain_releases.release_domain(
+            {"name": "www.example.com", "companySlug": "acme", "reason": "r"}
+        ),
+    ),
+    "admin-api GET /api/v1/admin/superusers": RouteCase(
+        "/api/v1/admin/superusers", lambda c: c.admin.superusers.list()
+    ),
+    "admin-api PUT /api/v1/admin/superusers/{userUuid}": RouteCase(
+        "/api/v1/admin/superusers/a1", lambda c: c.admin.superusers.grant("a1")
+    ),
+    "admin-api DELETE /api/v1/admin/superusers/{userUuid}": RouteCase(
+        "/api/v1/admin/superusers/a1", lambda c: c.admin.superusers.remove("a1")
+    ),
 }
 
 # A JSON null list in the minimal example must come back as []. Operation ID -> path to the list.
 NULL_LISTS: dict[str, tuple[str, ...]] = {
-    "admin-api GET /api/v1/app/messages/coverage": ("chats",),
-    "admin-api GET /api/v1/app/messages/people": ("people",),
-    "admin-api GET /api/v1/app/messages/chats": ("chats",),
-    "admin-api POST /api/v1/app/messages/observations": ("results",),
+    "admin-api GET /api/v1/admin/company-roles": ("roles",),
+    "admin-api GET /api/v1/admin/impersonation-sessions": ("sessions",),
+    "admin-api GET /api/v1/admin/scheduled-tasks/{taskName}": ("runs",),
+    "admin-api GET /api/v1/admin/protected-domains": ("protectedDomains",),
+    "admin-api GET /api/v1/admin/protected-domains/held": ("heldNames",),
+    "admin-api GET /api/v1/admin/protected-domain-exceptions": ("exceptions",),
+    "admin-api GET /api/v1/protected-domains/export": ("data", "names"),
+    "admin-api GET /api/v1/domains": ("domains",),
+    "admin-api GET /api/v1/domains/{domainUuid}/take-over": ("holdings",),
+    "admin-api POST /api/v1/domains/{domainUuid}/take-over": ("holdings",),
+    "admin-api GET /api/v1/admin/domain-holders": ("holders",),
+    "admin-api POST /api/v1/admin/domain-releases": ("holdings",),
+    "admin-api GET /api/v1/admin/superusers": ("superusers",),
     "admin-api GET /api/v1/admin/audit/events": ("events",),
     "admin-api GET /api/v1/admin/reporting-packs/audit-events": ("events",),
     "admin-api GET /api/v1/admin/usage/me": ("rows",),
@@ -3258,6 +3468,15 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/runs": ("runs",),
     "admin-api GET /api/v1/admin/measurement/projects": ("projects",),
     "analytics-api GET /api/v1/reporting/outputs": ("outputs",),
+    "notification-api POST /api/v1/campaign-email/address-checks/{companySlug}": ("results",),
+    "notification-api GET /api/v1/campaign-email/inbound-domains/{companySlug}": ("domains",),
+    "notification-api GET /api/v1/campaign-email/archives/{companySlug}": ("items",),
+    "notification-api GET /api/v1/campaign-email/lead-scoring/rules/{companySlug}": ("rules",),
+    "notification-api GET /api/v1/campaign-email/lead-scoring/scores/{companySlug}": ("scores",),
+    "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}": ("connectors",),
+    "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries": (
+        "deliveries",
+    ),
 }
 
 
@@ -3276,14 +3495,12 @@ AUDIT_FILTERS: Any = {
     "resourceId": "r",
     "outcome": "success",
     "correlationId": "c",
+    "environmentId": "e",
 }
 USAGE_WINDOW: Any = {"meterSlug": "events", "start": "2026-11-01T00:00:00Z", "end": "2026-11-02T00:00:00Z", "limit": 1}
 _RESERVATIONS = "/api/v1/data-spaces/{slug}/producer-reservations"
 _SITE_DOMAINS = "/api/v1/site-domains"
 QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
-    "admin-api GET /api/v1/app/messages/{messageUuid}/context": (
-        lambda c: c.app_messages.context({"messageUuid": U, "after": "newer"})
-    ),
     "admin-api GET /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/threshold-events": (
         lambda c: c.admin.predictions.list_threshold_events("acme", U, page_size=10)
     ),
@@ -3472,6 +3689,18 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     "admin-api GET /api/v1/admin/usage/export": lambda c: c.admin.usage.export_usage(USAGE_WINDOW),
     "admin-api GET /api/v1/error-issues": lambda c: c.admin.error_issues.list(
         site_uuid=U, state="open", sort="last_seen", limit=10, cursor="next"
+    ),
+    "notification-api GET /api/v1/campaign-email/tracking-metrics/{companySlug}": (
+        lambda c: c.admin.campaign_email.get_tracking_metrics("acme", delivery_uuid=U, run_id=U, journey_id=U)
+    ),
+    "notification-api GET /api/v1/campaign-email/archives/{companySlug}": (
+        lambda c: c.admin.campaign_email.list_message_archives("acme", recipient="a@example.test", delivery_uuid=U)
+    ),
+    "notification-api GET /api/v1/campaign-email/lead-scoring/scores/{companySlug}": (
+        lambda c: c.admin.campaign_email.list_lead_scores("acme", email="a@example.test", limit=10)
+    ),
+    "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries": (
+        lambda c: c.admin.campaign_email.list_crm_sync_deliveries("acme", U, limit=10)
     ),
 }
 

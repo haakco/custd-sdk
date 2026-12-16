@@ -1,0 +1,48 @@
+name: Publish Knowledge
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  packages: read
+concurrency:
+  group: publish-knowledge-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: vars.CUSTD_KNOWLEDGE_PUBLISH_ENABLED != 'false'
+    runs-on: haakco-build
+    container:
+      image: ghcr.io/haakco/actions-runner:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user root
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 1
+      - name: Publish
+        shell: bash
+        env:
+          CUSTD_KNOWLEDGE_API_URL: ${{ vars.CUSTD_KNOWLEDGE_API_URL || 'https://custd.com' }}
+          CUSTD_OAUTH_TOKEN_URL: ${{ vars.CUSTD_OAUTH_TOKEN_URL || 'https://auth.custd.com/oauth2/token' }}
+          CUSTD_KNOWLEDGE_CLIENT_ID: ${{ secrets.CUSTD_KNOWLEDGE_CLIENT_ID }}
+          CUSTD_KNOWLEDGE_CLIENT_SECRET: ${{ secrets.CUSTD_KNOWLEDGE_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail; [ -n "$CUSTD_KNOWLEDGE_CLIENT_ID" ] && [ -n "$CUSTD_KNOWLEDGE_CLIENT_SECRET" ] || exit 0
+          case "$(uname -m)" in x86_64|amd64) a=amd64 ;; aarch64|arm64) a=arm64 ;; *) exit 1 ;; esac
+          bin_dir="${RUNNER_TEMP:-/tmp}/custdctl-bin"; dl=https://github.com/haakco/custd-downloads/releases/latest/download
+          curl -fsSL --create-dirs --max-time 30 -o "$bin_dir/custdctl" "$dl/custdctl-linux-$a"
+          chmod +x "$bin_dir/custdctl"; export PATH="$bin_dir:$PATH"
+          b64="$(printf '%s:%s' "$CUSTD_KNOWLEDGE_CLIENT_ID" "$CUSTD_KNOWLEDGE_CLIENT_SECRET" | base64 | tr -d '\r\n')"
+          CUSTD_KNOWLEDGE_TOKEN="$(printf 'header = "Authorization: Basic %s"\n' "$b64" | \
+            curl --config - -fsS --max-time 15 "$CUSTD_OAUTH_TOKEN_URL" \
+              --data-urlencode 'grant_type=client_credentials' --data-urlencode 'audience=custd' \
+              --data-urlencode 'scope=knowledge.read knowledge.write' | \
+            jq -er '.access_token | select(type == "string" and length > 0)')"
+          unset b64 CUSTD_KNOWLEDGE_CLIENT_ID CUSTD_KNOWLEDGE_CLIENT_SECRET; export CUSTD_KNOWLEDGE_TOKEN
+          custdctl knowledge publish --api-url "$CUSTD_KNOWLEDGE_API_URL" --collection custd-sdk --kind docs --root docs --root archive/docs/plans --json
+          custdctl knowledge code index --api-url "$CUSTD_KNOWLEDGE_API_URL" --collection custd-sdk-code --root . --exclude node_modules/ --exclude vendor/ --exclude dist/ --exclude build/

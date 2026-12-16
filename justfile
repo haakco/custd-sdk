@@ -1,6 +1,6 @@
 set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 
-test: infisical-test test-go test-js test-python test-php test-rust test-release-mirrors
+test: infisical-test test-go test-js test-python test-php test-rust test-release-mirrors test-tag-on-merge
 
 check: test sdk-version-identity surface-check lint-workflows lint-markdown diff-check
 
@@ -77,6 +77,9 @@ test-rust:
 
 test-release-mirrors:
   bash scripts/test-publish-release-mirror.sh
+
+test-tag-on-merge:
+  bash scripts/test-tag-version-on-merge.sh
 
 # Repository-isolated developer Infisical profile (Docker required).
 infisical-login:

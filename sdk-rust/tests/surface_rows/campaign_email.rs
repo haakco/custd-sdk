@@ -371,5 +371,269 @@ pub fn rows() -> Vec<Row> {
             |c| drop(c.custd.cancel_campaign_email_run("r-1", Some("acme"))),
             round_trip::<CampaignRunStatus>,
         ),
+        row(
+            "notification-api POST /api/v1/campaign-email/address-checks/{companySlug}",
+            "/api/v1/campaign-email/address-checks/acme",
+            |c| {
+                drop(c.custd.check_campaign_email_addresses(
+                    "acme",
+                    &custd_sdk::CampaignEmailAddressCheckRequest {
+                        addresses: vec!["sam@example.test".to_owned()],
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignEmailAddressCheckResponse>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/tracking-settings/{companySlug}",
+            "/api/v1/campaign-email/tracking-settings/acme",
+            |c| drop(c.custd.get_campaign_tracking_settings("acme")),
+            round_trip::<custd_sdk::CampaignTrackingSettings>,
+        ),
+        row(
+            "notification-api PUT /api/v1/campaign-email/tracking-settings/{companySlug}",
+            "/api/v1/campaign-email/tracking-settings/acme",
+            |c| {
+                drop(c.custd.update_campaign_tracking_settings(
+                    "acme",
+                    &custd_sdk::CampaignTrackingSettingsRequest {
+                        tracking_enabled: true,
+                        open_tracking_enabled: true,
+                        click_tracking_enabled: true,
+                        branded_base_url: "https://track.example.test".to_owned(),
+                        archive_enabled: true,
+                        archive_retention_days: 30,
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignTrackingSettings>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/tracking-metrics/{companySlug}",
+            "/api/v1/campaign-email/tracking-metrics/acme?deliveryUuid=d-1&runId=r-1&journeyId=j-1",
+            |c| {
+                drop(c.custd.get_campaign_tracking_metrics(
+                    "acme",
+                    &custd_sdk::CampaignTrackingMetricsQuery {
+                        delivery_uuid: Some("d-1".to_owned()),
+                        run_id: Some("r-1".to_owned()),
+                        journey_id: Some("j-1".to_owned()),
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignTrackingSummary>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/archives/{companySlug}",
+            "/api/v1/campaign-email/archives/acme?recipient=sam%40example.test&deliveryUuid=d-1",
+            |c| {
+                drop(c.custd.list_campaign_message_archives(
+                    "acme",
+                    &custd_sdk::CampaignMessageArchiveQuery {
+                        recipient: Some("sam@example.test".to_owned()),
+                        delivery_uuid: Some("d-1".to_owned()),
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignMessageArchiveList>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/archives/{companySlug}/{deliveryUuid}",
+            "/api/v1/campaign-email/archives/acme/d-1",
+            |c| drop(c.custd.get_campaign_message_archive("acme", "d-1")),
+            round_trip::<custd_sdk::CampaignMessageArchiveDetail>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/archives/{companySlug}/erase",
+            "/api/v1/campaign-email/archives/acme/erase",
+            |c| {
+                drop(c.custd.erase_campaign_message_archives(
+                    "acme",
+                    &custd_sdk::CampaignMessageArchiveEraseRequest {
+                        recipient_email: Some("sam@example.test".to_owned()),
+                        delivery_uuid: None,
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignMessageArchiveEraseResponse>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/lead-scoring/rules/{companySlug}",
+            "/api/v1/campaign-email/lead-scoring/rules/acme",
+            |c| drop(c.custd.list_campaign_lead_score_rules("acme")),
+            round_trip::<custd_sdk::CampaignLeadScoreRuleList>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/lead-scoring/rules/{companySlug}",
+            "/api/v1/campaign-email/lead-scoring/rules/acme",
+            |c| {
+                drop(c.custd.create_campaign_lead_score_rule(
+                    "acme",
+                    &body::<custd_sdk::CampaignLeadScoreRuleRequest>(
+                        r#"{"name":"Trial started","triggerKind":"event","eventName":"trial.started","points":10}"#,
+                    ),
+                ))
+            },
+            round_trip::<custd_sdk::CampaignLeadScoreRule>,
+        ),
+        row(
+            "notification-api PUT /api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}",
+            "/api/v1/campaign-email/lead-scoring/rules/acme/rule-1",
+            |c| {
+                drop(c.custd.update_campaign_lead_score_rule(
+                    "acme",
+                    "rule-1",
+                    &body::<custd_sdk::CampaignLeadScoreRuleRequest>(
+                        r#"{"name":"Trial started","triggerKind":"event","eventName":"trial.started","points":15}"#,
+                    ),
+                ))
+            },
+            round_trip::<custd_sdk::CampaignLeadScoreRule>,
+        ),
+        bodiless(
+            "notification-api DELETE /api/v1/campaign-email/lead-scoring/rules/{companySlug}/{ruleId}",
+            "/api/v1/campaign-email/lead-scoring/rules/acme/rule-1",
+            |c| drop(c.custd.delete_campaign_lead_score_rule("acme", "rule-1")),
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/lead-scoring/scores/{companySlug}",
+            "/api/v1/campaign-email/lead-scoring/scores/acme?email=sam%40example.test&limit=10",
+            |c| {
+                drop(c.custd.list_campaign_lead_scores(
+                    "acme",
+                    &custd_sdk::CampaignLeadScoresQuery {
+                        email: Some("sam@example.test".to_owned()),
+                        limit: Some(10),
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignContactLeadScoreList>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/inbound-domains/{companySlug}",
+            "/api/v1/campaign-email/inbound-domains/acme",
+            |c| drop(c.custd.list_campaign_inbound_email_domains("acme")),
+            round_trip::<custd_sdk::CampaignInboundEmailDomainList>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/inbound-domains/{companySlug}",
+            "/api/v1/campaign-email/inbound-domains/acme",
+            |c| {
+                drop(c.custd.create_campaign_inbound_email_domain(
+                    "acme",
+                    &custd_sdk::CampaignInboundEmailDomainCreateRequest {
+                        domain: "replies.example.test".to_owned(),
+                        emit_contact_event: Some(true),
+                        deliver_webhook: Some(true),
+                        retention_days: Some(30),
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignInboundEmailDomain>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}/verify",
+            "/api/v1/campaign-email/inbound-domains/acme/dom-1/verify",
+            |c| {
+                drop(
+                    c.custd
+                        .verify_campaign_inbound_email_domain("acme", "dom-1"),
+                )
+            },
+            round_trip::<custd_sdk::CampaignInboundEmailDomain>,
+        ),
+        bodiless(
+            "notification-api DELETE /api/v1/campaign-email/inbound-domains/{companySlug}/{domainId}",
+            "/api/v1/campaign-email/inbound-domains/acme/dom-1",
+            |c| {
+                drop(
+                    c.custd
+                        .revoke_campaign_inbound_email_domain("acme", "dom-1"),
+                )
+            },
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/inbound-messages/{companySlug}/erase",
+            "/api/v1/campaign-email/inbound-messages/acme/erase",
+            |c| {
+                drop(c.custd.erase_campaign_inbound_email_messages(
+                    "acme",
+                    &custd_sdk::CampaignInboundEmailEraseRequest {
+                        message_uuid: None,
+                        email: Some("sam@example.test".to_owned()),
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignInboundEmailEraseResponse>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}",
+            "/api/v1/campaign-email/crm-connectors/acme",
+            |c| drop(c.custd.list_campaign_crm_connectors("acme")),
+            round_trip::<custd_sdk::CampaignCrmConnectorList>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}",
+            "/api/v1/campaign-email/crm-connectors/acme",
+            |c| {
+                drop(c.custd.create_campaign_crm_connector(
+                    "acme",
+                    &custd_sdk::CampaignCrmConnectorRequest {
+                        name: "HubSpot".to_owned(),
+                        endpoint_url: "https://crm.example.test/sync".to_owned(),
+                        ..Default::default()
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignCrmConnector>,
+        ),
+        row(
+            "notification-api PUT /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}",
+            "/api/v1/campaign-email/crm-connectors/acme/c-1",
+            |c| {
+                drop(c.custd.update_campaign_crm_connector(
+                    "acme",
+                    "c-1",
+                    &custd_sdk::CampaignCrmConnectorRequest {
+                        name: "HubSpot".to_owned(),
+                        endpoint_url: "https://crm.example.test/sync".to_owned(),
+                        ..Default::default()
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignCrmConnector>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/revoke",
+            "/api/v1/campaign-email/crm-connectors/acme/c-1/revoke",
+            |c| drop(c.custd.revoke_campaign_crm_connector("acme", "c-1")),
+            round_trip::<custd_sdk::CampaignCrmConnector>,
+        ),
+        row(
+            "notification-api POST /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/sync",
+            "/api/v1/campaign-email/crm-connectors/acme/c-1/sync",
+            |c| {
+                drop(c.custd.queue_campaign_crm_sync(
+                    "acme",
+                    "c-1",
+                    &custd_sdk::CampaignCrmSyncRequest {
+                        email: "sam@example.test".to_owned(),
+                        idempotency_key: Some("sync-1".to_owned()),
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignCrmSyncDelivery>,
+        ),
+        row(
+            "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries",
+            "/api/v1/campaign-email/crm-connectors/acme/c-1/deliveries?limit=25",
+            |c| {
+                drop(
+                    c.custd
+                        .list_campaign_crm_sync_deliveries("acme", "c-1", Some(25)),
+                )
+            },
+            round_trip::<custd_sdk::CampaignCrmSyncDeliveryList>,
+        ),
     ]
 }

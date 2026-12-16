@@ -1,4 +1,4 @@
-"""A company's admissions of OAuth clients, and the OAuth client scope and secret-recovery DTOs.
+"""A company's admissions of OAuth clients, and the OAuth client scope, role and secret-recovery DTOs.
 
 Approval is a decision about the snapshot a review returned: approve and revoke carry the
 ``expectedRevision`` they decided on, and a changed admission answers 409 so the caller reviews
@@ -79,6 +79,20 @@ class OAuthClientUpdateScopesRequest(TypedDict):
     scopes: list[str]
 
 
+class OAuthClientRolesRequest(TypedDict):
+    """The roles a tenant machine credential holds.
+
+    ``permissions`` narrows the credential to that subset of its roles' permissions; omitted means
+    the whole roles. ``capabilities`` are its own capabilities that are not role permissions, today
+    only ``site_domains.attest``: None or omitted leaves them unchanged, a list (even empty)
+    replaces them.
+    """
+
+    roles: list[str]
+    permissions: NotRequired[list[str]]
+    capabilities: NotRequired[list[str] | None]
+
+
 class OAuthClient(TypedDict):
     clientId: str
     companySlug: str
@@ -86,6 +100,9 @@ class OAuthClient(TypedDict):
     environment: NotRequired[str]
     profile: NotRequired[str]
     purposeProfile: NotRequired[str]
+    # Role slugs a tenant machine credential holds, and the subset of their permissions it may use.
+    roles: NotRequired[list[str]]
+    permissions: NotRequired[list[str]]
     # When the client was created; an override saved for an earlier client of the same ID does not apply to it.
     createdAt: NotRequired[str]
 

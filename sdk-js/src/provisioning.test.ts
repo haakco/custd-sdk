@@ -287,4 +287,30 @@ describe("CustdClient provisioning", () => {
       ["http://localhost:8080/api/v1/producer-provisioning/custd%2Fagency%20store", "DELETE"],
     ]);
   });
+
+  it("supports the site-insights-attesting producer scope template", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          clientId: "custd-agency-store-001-site",
+          clientSecret: "once",
+          companySlug: "agency-store-001",
+          producerSlug: "site",
+          scopes: ["site_domains.manage", "site_domains.attest"],
+        }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "broker-token" });
+
+    const created = await client.provisioning.producers.provision({
+      companySlug: "agency-store-001",
+      producerSlug: "site",
+      scopeTemplate: "site-insights-attesting",
+    });
+
+    expect(JSON.parse(String(fetchMock.mock.calls[0][1]?.body ?? "")).scopeTemplate).toBe("site-insights-attesting");
+    expect(created.scopes).toEqual(["site_domains.manage", "site_domains.attest"]);
+  });
 });

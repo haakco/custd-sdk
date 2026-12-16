@@ -17,6 +17,8 @@ SiteAIUsagePeriod = Literal["day", "month", "previous-month"]
 SiteAIKeyStatus = Literal["checking", "in-use", "scheduled", "standby", "expired", "refused", "unchecked"]
 # Why an unchecked key's check could not finish.
 SiteAIKeyCheckFailure = Literal["provider-unavailable", "unusable-response", "key-unreadable"]
+# Why the provider refused a key: not valid, not allowed to use the model, or no credit.
+SiteAIKeyRefusal = Literal["key-rejected", "access-denied", "no-credit"]
 # Set when the tenant must act on its keys.
 SiteAIKeyAttention = Literal["key-expiring", "no-usable-key"]
 
@@ -31,6 +33,7 @@ class SiteAIKey(TypedDict):
     activeUntil: NotRequired[str]
     verifiedAt: NotRequired[str]
     refusedAt: NotRequired[str]
+    refusalReason: NotRequired[SiteAIKeyRefusal]
     checkFailure: NotRequired[SiteAIKeyCheckFailure]
     status: SiteAIKeyStatus
 

@@ -2,8 +2,7 @@
 //! pause, resume and retry, notification replay, a forced privacy erasure and managed-audit producer
 //! provisioning.
 //!
-//! Retention runs follow the admin-api OpenAPI document; the other shapes
-//! follow the admin-api handler and service types, because their operations name no response schema.
+//! Request and response shapes follow the admin-api OpenAPI document.
 
 use std::collections::BTreeMap;
 
@@ -15,7 +14,7 @@ use crate::client::CustdClient;
 use crate::measurement::null_as_empty;
 use crate::privacy::PrivacyErasureResponse;
 use crate::producers::{ProducerProvisionRequest, ProducerProvisionResponse};
-use crate::system_operations::{ScheduledTaskRunResponse, ScheduledTaskRunResponseSummary};
+use crate::system_operations::ScheduledTaskRunResponse;
 use crate::transport::{Method, percent_encode};
 
 const IMPERSONATION_SESSIONS: &str = "/api/v1/admin/impersonation-sessions";
@@ -147,7 +146,52 @@ pub struct ScheduledTaskSummary {
     pub running_runs: i64,
     pub failed_runs: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub latest_run: Option<ScheduledTaskRunResponseSummary>,
+    pub latest_run: Option<ScheduledTaskRunSummary>,
+}
+
+/// One scheduled task run. The proof counts are absent when the task does not report them.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduledTaskRunSummary {
+    pub run_uuid: String,
+    pub task_name: String,
+    pub scheduled_for: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
+    pub duration_ms: i64,
+    pub trigger: String,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worker_id: Option<String>,
+    pub items_total: i64,
+    pub items_completed: i64,
+    pub items_failed: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub jobs_compacted: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rows_compacted: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes_compacted: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sources_retired: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes_retired: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regional_trend_reads: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regional_trend_items: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regional_trend_failures: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hacker_news_reads: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hacker_news_items: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hacker_news_failures: Option<i64>,
 }
 
 /// One scheduled task and its recent runs.
@@ -155,7 +199,7 @@ pub struct ScheduledTaskSummary {
 pub struct ScheduledTaskDetailResponse {
     pub task: ScheduledTaskSummary,
     #[serde(default, deserialize_with = "null_as_empty")]
-    pub runs: Vec<ScheduledTaskRunResponseSummary>,
+    pub runs: Vec<ScheduledTaskRunSummary>,
 }
 
 /// Why a delivery is replayed; the server records it with the replay.

@@ -72,13 +72,12 @@ pub struct StorageAlertRuleListResponse {
     pub rules: Vec<StorageAlertRule>,
 }
 
+/// Watches a tenant's storage against a percent of its limit. Who hears about a crossing is the
+/// tenant's notification destination for the `storage_alert_triggered` event.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorageAlertRule {
-    pub channel: StorageAlertRuleChannel,
     pub created_at: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email_recipient: Option<String>,
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub evaluation: Option<StorageAlertEvaluation>,
@@ -102,8 +101,6 @@ pub struct StorageAlertEvaluation {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorageAlertRuleCreateRequest {
-    pub channel: StorageAlertRuleChannel,
-    pub email_recipient: String,
     pub enabled: bool,
     pub metric: String,
     pub threshold_percent: i64,
@@ -119,7 +116,7 @@ pub struct StorageAlertEventListResponse {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StorageAlertEvent {
-    pub channel: StorageAlertRuleChannel,
+    pub channel: StorageAlertChannel,
     pub delivery: StorageAlertDelivery,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email_recipient: Option<String>,
@@ -195,20 +192,24 @@ pub struct UsageTotal {
     pub unit: String,
 }
 
+/// How one storage alert event was delivered.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum StorageAlertRuleChannel {
+pub enum StorageAlertChannel {
     #[serde(rename = "email")]
     Email,
     #[serde(rename = "webhook")]
     Webhook,
+    #[serde(rename = "slack")]
+    Slack,
 }
 
-impl StorageAlertRuleChannel {
+impl StorageAlertChannel {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Email => "email",
             Self::Webhook => "webhook",
+            Self::Slack => "slack",
         }
     }
 }

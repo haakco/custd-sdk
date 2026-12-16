@@ -1,0 +1,51 @@
+version: 1
+collections:
+  - name: custd-sdk
+    kind: docs
+    visibility: tenant
+    roots:
+      - docs
+      - archive/docs/plans
+    excludes:
+      - .git/**
+      - node_modules/**
+      - vendor/**
+    docClasses:
+      - className: plan-active
+        displayLabel: Active Plan
+        pathGlobs: ["docs/plans/**"]
+        rankingWeight: 1
+        searchByDefault: true
+        sortOrder: 10
+      - className: plan-archived
+        displayLabel: Archived Plan
+        pathGlobs: ["archive/docs/plans/**"]
+        rankingWeight: 0.75
+        searchByDefault: true
+        sortOrder: 20
+      - className: runbook
+        displayLabel: Runbook
+        pathGlobs: ["docs/operations/**"]
+        rankingWeight: 1
+        searchByDefault: true
+        sortOrder: 30
+      - className: doc
+        displayLabel: Documentation
+        pathGlobs: ["**"]
+        rankingWeight: 1
+        searchByDefault: true
+        sortOrder: 100
+  - name: custd-sdk-code
+    kind: code
+    visibility: tenant
+    roots:
+      - .
+    languages:
+      - go
+      - ts
+    excludes:
+      - .git/**
+      - node_modules/**
+      - vendor/**
+      - dist/**
+      - build/**

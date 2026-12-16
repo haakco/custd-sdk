@@ -108,7 +108,7 @@ final class AuthProjectClient
     /** Reconciliation is already running; read the domain again once it finishes. */
     public const AUTH_DOMAIN_BUSY_CODE = "auth_domain_busy";
 
-    /** The named Site domain's control is not proven, so it cannot source a hostname. */
+    /** No proven company domain covers the host; the problem names the company domain to prove first. */
     public const AUTH_DOMAIN_UNVERIFIED_CODE = "auth_domain_unverified";
 
     /** This deployment cannot provision authentication domains at all. */
@@ -417,7 +417,10 @@ final class AuthProjectClient
         return AuthDomainBinding::fromPayload($this->call("POST", $path, null, $options));
     }
 
-    /** Reserve a verified hostname for the environment. Sending the same binding again is safe. */
+    /**
+     * Reserve a hostname a proven company domain covers for the environment. An uncovered
+     * host is refused with 422 auth_domain_unverified. Sending the same binding again is safe.
+     */
     public function bindEnvironmentAuthDomain(
         string $projectId,
         string $environmentId,
@@ -428,7 +431,7 @@ final class AuthProjectClient
     }
 
     /**
-     * Reserve a platform-generated issuer hostname (env-<environment uuid>.issuers.custd.com) for an
+     * Reserve a platform-generated issuer hostname (<label>.auth.custd.com) for an
      * installed environment. System administrators and the platform operator only.
      */
     public function mintEnvironmentAuthDomain(
@@ -440,7 +443,7 @@ final class AuthProjectClient
         return $this->authDomain("POST", $projectId, $environmentId, "/mint", $request->serialise(), $options);
     }
 
-    /** Request a new DNS and route check without changing the TXT challenge. */
+    /** Request a new DNS and route check without changing the reservation. */
     public function retryEnvironmentAuthDomain(string $projectId, string $environmentId, ?RequestOptions $options = null): AuthDomainBinding
     {
         return $this->authDomain("POST", $projectId, $environmentId, "/retry", null, $options);
@@ -529,6 +532,12 @@ final class AuthProjectClient
     public function releases(): AuthProjectReleaseClient
     {
         return new AuthProjectReleaseClient($this->baseUrl, $this->token, $this->transport);
+    }
+
+    /** Publish an environment's downloadable client releases. */
+    public function clientReleases(): AuthProjectClientReleaseClient
+    {
+        return new AuthProjectClientReleaseClient($this->baseUrl, $this->token, $this->transport);
     }
 
     /** @param array<string, mixed>|null $body */

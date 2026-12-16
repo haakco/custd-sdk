@@ -3,17 +3,16 @@
 mod support;
 
 use custd_sdk::{
-    APP_MESSAGE_DIRECTION_INCOMING, APP_MESSAGE_IMPORT_SUPPRESSED, APP_MESSAGE_MUTATION_SUPERSEDED,
-    AppClient, AppItemRunCreateRequest, AppMessageConnectorBatch, AppMessageInput,
-    AppMessageMediaRef, AppMessageMediaUpload, AppMessageMutation, AppMessageMutationBatch,
-    AppMessageMutationKind, AppMessageSource, AuditEventExport, AuditEventQuery, AuditEventsFormat,
-    AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectDesiredState,
-    AuthProjectDirectoryRequest, CampaignDraftSource, CampaignSignupFormRequest, CustdClient,
-    EmailRelayView, ImageFile, OffboardingDownload, PreviewOwnedCampaignEmailDraftRequest,
-    PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
-    SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
-    SubjectExportScope, get_private_uptime_work, read_auth_domain_monitoring_inventory,
-    read_shared_site_report, redeem_site_ai_owner_handoff,
+    AppClient, AppItemRunCreateRequest, AuditEventExport, AuditEventQuery, AuditEventsFormat,
+    AuthDirectoryAction, AuthDomainBindingStatus, AuthProjectBrandMode, AuthProjectBrandPalette,
+    AuthProjectDesiredState, AuthProjectDirectoryRequest, CampaignDraftSource,
+    CampaignSignupFormRequest, CustdClient, EmailRelayView, ImageFile, OAuthClientCreateRequest,
+    OAuthClientRolesRequest, OffboardingDownload, OffboardingRequestBody,
+    PreviewOwnedCampaignEmailDraftRequest, PreviewOwnedCampaignEmailRevisionRequest,
+    PublishOwnedCampaignEmailRevisionRequest, SiteAIConsentAction, SiteAIConsentRequest,
+    SiteAIOwnerHandoffResponse, SiteMonitorDestination, SubjectExportScope,
+    get_private_uptime_work, read_auth_domain_monitoring_inventory, read_shared_site_report,
+    redeem_site_ai_owner_handoff,
 };
 use serde_json::json;
 use support::{Answer, FakeServer, answer};
@@ -232,6 +231,24 @@ fn idempotent_writes_send_the_idempotency_key() {
     );
     assert_eq!(received.header("idempotency-key"), Some("key-0001"));
     assert_eq!(received.header("authorization"), Some("Bearer t"));
+}
+
+#[test]
+fn an_offboarding_request_sends_its_idempotency_key() {
+    let server = FakeServer::start(vec![answer(
+        202,
+        r#"{"requestUuid":"r-1","requestedAt":"2026-12-12T00:00:00Z","state":"requested"}"#,
+    )]);
+    let client = CustdClient::new(&server.base_url, "t");
+    let request = OffboardingRequestBody {
+        confirmation: "acme".to_owned(),
+    };
+
+    drop(client.request_offboarding(&request, Some("key-0002")));
+
+    let received = server.next();
+    assert_eq!(received.target, "/api/v1/admin/offboarding");
+    assert_eq!(received.header("idempotency-key"), Some("key-0002"));
 }
 
 #[test]
@@ -663,119 +680,6 @@ fn a_site_monitor_sends_only_its_write_token_to_its_report_path() {
 }
 
 #[test]
-fn archive_originals_may_be_pdf_but_thumbnails_stay_images() {
-    let pdf = || Answer {
-        status: 200,
-        headers: vec![("Content-Type", "application/pdf")],
-        body: "%PDF-1.7".to_owned(),
-    };
-    let server = FakeServer::start(vec![pdf(), pdf()]);
-    let client = CustdClient::new(&server.base_url, "t");
-    let reference = AppMessageMediaRef {
-        message_uuid: "m-1".to_owned(),
-        media_uuid: "f-1".to_owned(),
-    };
-
-    let original = client.download_app_message_media(&reference).unwrap();
-    let thumbnail = client.download_app_message_thumbnail(&reference);
-
-    assert_eq!(
-        (original.content_type.as_str(), original.image.as_slice()),
-        ("application/pdf", b"%PDF-1.7".as_slice())
-    );
-    assert!(thumbnail.is_err(), "a PDF thumbnail was accepted");
-}
-
-#[test]
-fn connector_writes_are_bound_to_the_source_generation() {
-    const MESSAGE: &str = "0195f0a0-0000-4000-8000-000000000001";
-    let server = FakeServer::start(vec![
-        answer(
-            200,
-            r#"{"results":[{"externalId":"wa-1","status":"suppressed"}]}"#,
-        ),
-        answer(
-            200,
-            r#"{"results":[{"externalId":"wa-1","operationId":"op-1","status":"superseded"}]}"#,
-        ),
-        answer(
-            201,
-            r#"{"mediaUuid":"0195f0a0-0000-4000-8000-000000000002","contentType":"image/png","byteCount":3,"ocrStatus":"pending","thumbnail":{"status":"pending"}}"#,
-        ),
-    ]);
-    let client = CustdClient::new(&server.base_url, "connector");
-    let imported = client
-        .import_app_connector_messages(&AppMessageConnectorBatch {
-            source: AppMessageSource::WhatsApp,
-            source_generation: 7,
-            messages: vec![AppMessageInput {
-                external_id: "wa-1".to_owned(),
-                thread_id: None,
-                sender: None,
-                participants: vec![],
-                timestamp: "2026-12-01T00:00:00Z".to_owned(),
-                direction: APP_MESSAGE_DIRECTION_INCOMING.to_owned(),
-                text: "hi".to_owned(),
-            }],
-        })
-        .unwrap();
-    let mutated = client
-        .mutate_app_messages(&AppMessageMutationBatch {
-            source: AppMessageSource::WhatsApp,
-            source_generation: 7,
-            mutations: vec![AppMessageMutation {
-                external_id: "wa-1".to_owned(),
-                operation_id: "op-1".to_owned(),
-                kind: AppMessageMutationKind::Revoke,
-                revision: 1,
-                text: None,
-                provider_message_id: Some("STANZA".to_owned()),
-                chat_address: Some("27820000000@s.whatsapp.net".to_owned()),
-                author_address: None,
-            }],
-        })
-        .unwrap();
-    let media = client
-        .upload_app_connector_media(
-            AppMessageMediaUpload {
-                message_uuid: MESSAGE.to_owned(),
-                image: b"png".to_vec(),
-            },
-            7,
-        )
-        .unwrap();
-    let refused = client.upload_app_connector_media(
-        AppMessageMediaUpload {
-            message_uuid: MESSAGE.to_owned(),
-            image: b"png".to_vec(),
-        },
-        0,
-    );
-
-    assert_eq!(imported.results[0].status, APP_MESSAGE_IMPORT_SUPPRESSED);
-    assert_eq!(mutated.results[0].status, APP_MESSAGE_MUTATION_SUPERSEDED);
-    assert_eq!(media.byte_count, 3);
-    assert!(refused.is_err(), "a non-positive generation was sent");
-    let batch: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
-    assert_eq!(batch["sourceGeneration"], json!(7));
-    let mutation: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
-    assert_eq!(
-        mutation["mutations"][0],
-        json!({
-            "externalId": "wa-1", "operationId": "op-1", "kind": "revoke", "revision": 1,
-            "providerMessageId": "STANZA", "chatAddress": "27820000000@s.whatsapp.net",
-        })
-    );
-    let upload = server.next();
-    assert_eq!(
-        upload.target,
-        format!("/api/v1/app/messages/{MESSAGE}/media")
-    );
-    assert_eq!(upload.header("x-custd-source-generation"), Some("7"));
-    assert_eq!(upload.body, "png");
-}
-
-#[test]
 fn app_hosting_removal_names_the_environment_and_reads_the_receipt() {
     let status = r#"{"state":"removing","declaredRevision":1,"appliedRevision":1,"attempts":0,"deployPending":false,"removalRequested":true,"running":false,"removal":{"reference":"ref-1","dataRecoverableUntil":"2027-01-01T00:00:00Z"}}"#;
     let server = FakeServer::start(vec![answer(202, status)]);
@@ -801,5 +705,321 @@ fn app_hosting_removal_names_the_environment_and_reads_the_receipt() {
     assert_eq!(
         receipt.data_recoverable_until.as_deref(),
         Some("2027-01-01T00:00:00Z")
+    );
+}
+
+#[test]
+fn oauth_client_roles_are_sent_on_create_and_set_roles() {
+    let record = r#"{"clientId":"acme-reader","companySlug":"acme","profile":"","scopes":null,"roles":["tenant_analyst"],"permissions":["events.read"]}"#;
+    let server = FakeServer::start(vec![
+        answer(201, record),
+        answer(200, record),
+        answer(200, record),
+    ]);
+    let client = CustdClient::new(&server.base_url, "t");
+    let roles = vec!["tenant_analyst".to_owned()];
+    let permissions = vec!["events.read".to_owned()];
+
+    client
+        .create_oauth_client(
+            &OAuthClientCreateRequest {
+                client_id: "acme-reader".to_owned(),
+                company_slug: "acme".to_owned(),
+                roles: roles.clone(),
+                permissions: permissions.clone(),
+                ..Default::default()
+            },
+            "key-0001",
+        )
+        .expect("client created");
+    let created = serde_json::from_str::<serde_json::Value>(&server.next().body).unwrap();
+    assert_eq!(created["roles"], json!(["tenant_analyst"]));
+    assert_eq!(created["permissions"], json!(["events.read"]));
+
+    let updated = client
+        .set_oauth_client_roles(
+            "acme-reader",
+            &OAuthClientRolesRequest {
+                roles: roles.clone(),
+                permissions: permissions.clone(),
+                capabilities: None,
+            },
+        )
+        .expect("roles set");
+    let received = server.next();
+    assert_eq!(received.method, "PUT");
+    assert_eq!(
+        received.target,
+        "/api/v1/admin/oauth-clients/acme-reader/roles"
+    );
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&received.body).unwrap(),
+        json!({"roles": ["tenant_analyst"], "permissions": ["events.read"]})
+    );
+    assert_eq!(updated.roles, roles);
+    assert_eq!(updated.permissions, permissions);
+
+    client
+        .set_oauth_client_roles(
+            "acme-reader",
+            &OAuthClientRolesRequest {
+                roles,
+                capabilities: Some(Vec::new()),
+                ..Default::default()
+            },
+        )
+        .expect("capabilities cleared");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&server.next().body).unwrap(),
+        json!({"roles": ["tenant_analyst"], "capabilities": []})
+    );
+}
+
+#[test]
+fn app_hosting_log_history_database_restore_and_schedules() {
+    let server = FakeServer::start(vec![
+        answer(
+            200,
+            r#"{"start":"2026-12-08T10:00:00Z","end":"2026-12-08T11:00:00Z","entries":[],"excludedEntries":2,"readable":true,"truncated":false}"#,
+        ),
+        answer(
+            201,
+            r#"{"id":"res-1","status":"queued","phase":"pending","isOpen":true,"holdsWriters":false}"#,
+        ),
+        answer(204, ""),
+    ]);
+    let client = CustdClient::new(&server.base_url, "t");
+    let env = custd_sdk::AppHostingEnvironment {
+        company_slug: "acme".into(),
+        project_environment_uuid: "env-1".into(),
+    };
+
+    let history = client
+        .app_hosting_log_history(
+            &env,
+            &custd_sdk::AppHostingLogHistoryQuery {
+                start: Some("2026-12-08T10:00:00Z".into()),
+                end: Some("2026-12-08T11:00:00Z".into()),
+                limit: Some(50),
+            },
+        )
+        .expect("log history");
+    assert!(history.readable);
+    assert_eq!(history.excluded_entries, 2);
+    let log_req = server.next();
+    assert_eq!(log_req.method, "GET");
+    assert_eq!(
+        log_req.target,
+        "/api/v1/app-hosting/companies/acme/environments/env-1/log-history?start=2026-12-08T10%3A00%3A00Z&end=2026-12-08T11%3A00%3A00Z&limit=50"
+    );
+
+    assert!(
+        client
+            .request_app_hosting_database_restore(
+                &env,
+                &custd_sdk::AppHostingDatabaseRestoreRequest {
+                    export_id: " ".into(),
+                    confirm: true,
+                },
+            )
+            .is_err()
+    );
+    let restore = client
+        .request_app_hosting_database_restore(
+            &env,
+            &custd_sdk::AppHostingDatabaseRestoreRequest {
+                export_id: "exp-1".into(),
+                confirm: true,
+            },
+        )
+        .expect("restore");
+    assert_eq!(restore.id, "res-1");
+    let restore_req = server.next();
+    assert_eq!(restore_req.method, "POST");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&restore_req.body).unwrap(),
+        json!({"exportId": "exp-1", "confirm": true})
+    );
+
+    assert!(client.pause_app_hosting_schedule(&env, " ").is_err());
+    client
+        .pause_app_hosting_schedule(&env, "cleanup")
+        .expect("paused");
+    let pause_req = server.next();
+    assert_eq!(pause_req.method, "POST");
+    assert_eq!(
+        pause_req.target,
+        "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/pause"
+    );
+}
+
+#[test]
+fn bind_auth_project_domain_sends_host_only() {
+    let response = json!({
+        "environmentId": "environment-1",
+        "host": "auth.example.com",
+        "issuer": "https://auth.example.com/",
+        "status": "pending",
+        "lifecycle": "unclaimed",
+        "intentRevision": 1,
+        "images": {
+            "expected": {},
+            "running": {},
+            "convergence": "converged",
+            "source": "release-default"
+        },
+        "dnsTarget": "edge.custd.com",
+        "createdAt": "2026-11-19T09:00:00Z"
+    })
+    .to_string();
+    let server = FakeServer::start(vec![answer(200, &response)]);
+    let client = CustdClient::new(&server.base_url, "admin-token");
+
+    let binding = client
+        .bind_auth_project_domain(
+            "project-1",
+            "environment-1",
+            &custd_sdk::AuthDomainBindRequest {
+                host: "auth.example.com".to_owned(),
+            },
+        )
+        .expect("domain bound");
+
+    let received = server.next();
+    assert_eq!(received.method, "PUT");
+    assert_eq!(
+        received.target,
+        "/api/v1/admin/auth-projects/project-1/environments/environment-1/domain"
+    );
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&received.body).unwrap(),
+        json!({"host": "auth.example.com"})
+    );
+    assert_eq!(binding.dns_target.as_deref(), Some("edge.custd.com"));
+}
+
+#[test]
+fn auth_domain_binding_decodes_dns_removed() {
+    let binding: custd_sdk::AuthDomainBinding = serde_json::from_value(json!({
+        "environmentId": "environment-1",
+        "host": "auth.example.com",
+        "issuer": "https://auth.example.com/",
+        "status": "dns-removed",
+        "lifecycle": "paused",
+        "intentRevision": 2,
+        "images": {"expected": {}, "running": {}, "convergence": "not-running", "source": "release-default"},
+        "createdAt": "2026-11-19T09:00:00Z"
+    }))
+    .expect("binding decodes");
+
+    assert_eq!(binding.status, AuthDomainBindingStatus::DnsRemoved);
+    assert_eq!(binding.status.as_str(), "dns-removed");
+}
+
+/// A value a newer Custd adds must not fail the whole binding: a client released before it still reads
+/// the host and the rest, and sees the value as unknown.
+#[test]
+fn auth_domain_binding_decodes_values_a_newer_custd_adds() {
+    let binding: custd_sdk::AuthDomainBinding = serde_json::from_value(json!({
+        "environmentId": "environment-1",
+        "host": "auth.example.com",
+        "issuer": "https://auth.example.com/",
+        "status": "added-later",
+        "lifecycle": "added-later",
+        "intentRevision": 2,
+        "images": {"expected": {}, "running": {}, "convergence": "added-later", "source": "added-later"},
+        "createdAt": "2026-11-19T09:00:00Z"
+    }))
+    .expect("binding decodes");
+
+    assert_eq!(binding.host, "auth.example.com");
+    assert_eq!(binding.status, AuthDomainBindingStatus::Unknown);
+    assert_eq!(binding.status.as_str(), "unknown");
+    assert_eq!(
+        binding.lifecycle,
+        custd_sdk::AuthDomainBindingLifecycle::Unknown
+    );
+    assert_eq!(
+        binding.images.convergence,
+        custd_sdk::AuthDomainImagesConvergence::Unknown
+    );
+    assert_eq!(
+        binding.images.source,
+        custd_sdk::AuthDomainImagesSource::Unknown
+    );
+}
+
+#[test]
+fn mint_auth_project_domain_sends_label() {
+    let response = json!({
+        "environmentId": "environment-1",
+        "host": "acme-app.auth.custd.com",
+        "issuer": "https://acme-app.auth.custd.com/",
+        "status": "pending",
+        "lifecycle": "unclaimed",
+        "intentRevision": 1,
+        "images": {
+            "expected": {},
+            "running": {},
+            "convergence": "converged",
+            "source": "release-default"
+        },
+        "createdAt": "2026-11-19T09:00:00Z"
+    })
+    .to_string();
+    let server = FakeServer::start(vec![answer(200, &response)]);
+    let client = CustdClient::new(&server.base_url, "admin-token");
+
+    let binding = client
+        .mint_auth_project_domain(
+            "project-1",
+            "environment-1",
+            &custd_sdk::AuthDomainMintRequest {
+                label: "acme-app".to_owned(),
+            },
+        )
+        .expect("domain minted");
+
+    let received = server.next();
+    assert_eq!(received.method, "POST");
+    assert_eq!(
+        received.target,
+        "/api/v1/admin/auth-projects/project-1/environments/environment-1/domain/mint"
+    );
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&received.body).unwrap(),
+        json!({"label": "acme-app"})
+    );
+    assert_eq!(binding.host, "acme-app.auth.custd.com");
+}
+
+#[test]
+fn site_domains_list_without_a_site_reads_every_site() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../contract-fixtures/site-insights.json")).unwrap();
+    let mut other = fixture["domain"].clone();
+    other["siteUuid"] = json!("0198a3b2-0000-7000-8000-0000000000ff");
+    let response = json!({"domains": [fixture["domain"], other]}).to_string();
+    let server = FakeServer::start(vec![answer(200, &response)]);
+    let client = CustdClient::new(&server.base_url, "t");
+
+    let listed = client
+        .list_site_domains(None, None)
+        .expect("every site's domains");
+
+    let received = server.next();
+    assert_eq!(received.method, "GET");
+    assert_eq!(received.target, "/api/v1/site-domains");
+    let sites: Vec<_> = listed
+        .domains
+        .iter()
+        .map(|d| d.site_uuid.as_str())
+        .collect();
+    assert_eq!(
+        sites,
+        [
+            fixture["domain"]["siteUuid"].as_str().unwrap(),
+            "0198a3b2-0000-7000-8000-0000000000ff"
+        ]
     );
 }

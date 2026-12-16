@@ -14,4 +14,5 @@ final class NotificationDestinationEvent
     public const SITE_FINDING_OPENED = 'site_finding_opened';
     public const SITE_INCIDENT = 'site_incident';
     public const SITE_AI_ALLOWANCE = 'site_ai_allowance';
+    public const STORAGE_ALERT_TRIGGERED = 'storage_alert_triggered';
 }

@@ -1,0 +1,226 @@
+<?php
+
+declare(strict_types=1);
+
+namespace HaakCo\Custd\Tests;
+
+use HaakCo\Custd\Auth\FileNativeTokenStore;
+use HaakCo\Custd\Auth\MemoryNativeTokenStore;
+use HaakCo\Custd\Auth\NativeDeviceInstructions;
+use HaakCo\Custd\Auth\NativeSignIn;
+use HaakCo\Custd\Auth\NativeStoredTokens;
+use HaakCo\Custd\Auth\NativeTokenStore;
+use PHPUnit\Framework\TestCase;
+
+final class NativeSignInTest extends TestCase
+{
+    private const NATIVE = [
+        'issuer' => 'https://issuer.example.com',
+        'authorizationEndpoint' => 'https://issuer.example.com/oauth2/authorize',
+        'tokenEndpoint' => 'https://issuer.example.com/oauth2/token',
+        'endSessionEndpoint' => 'https://issuer.example.com/oauth2/logout',
+        'deviceEndpoint' => 'https://issuer.example.com/oauth2/device_authorization',
+        'clientId' => 'native-client-1',
+        'audience' => 'app-native',
+        'redirectUris' => ['http://localhost/callback'],
+        'customScheme' => 'donewhen',
+    ];
+
+    private const TOKEN_BODY = '{"access_token":"access-1","refresh_token":"refresh-1","expires_in":3600}';
+
+    /**
+     * @param list<array{status: int, body: string}> $devicePolls
+     * @param list<array{method: string, url: string, form: array<string, mixed>}> $calls
+     */
+    private function fakeTransport(array &$devicePolls, array &$calls): callable
+    {
+        $transport = static function (string $method, string $url, mixed $body, string $bearer, array $headers) use (&$devicePolls, &$calls): array {
+            parse_str(is_string($body) ? $body : '', $form);
+            $calls[] = ['method' => $method, 'url' => $url, 'form' => $form];
+            if (str_ends_with($url, '/.well-known/custd.json')) {
+                return ['status' => 200, 'body' => (string) json_encode(['nativeSignIn' => self::NATIVE])];
+            }
+            if (str_contains($url, 'device_authorization')) {
+                return ['status' => 200, 'body' => '{"device_code":"device-1","user_code":"ABCD-EFGH","verification_uri":"https://issuer.example.com/device","expires_in":600,"interval":1}'];
+            }
+            if (($form['grant_type'] ?? '') === 'refresh_token' && ($form['refresh_token'] ?? '') === 'refresh-dead') {
+                return ['status' => 400, 'body' => '{"error":"invalid_grant"}'];
+            }
+            if (($form['grant_type'] ?? '') === 'urn:ietf:params:oauth:grant-type:device_code') {
+                $next = array_shift($devicePolls);
+
+                return is_array($next) ? $next : ['status' => 200, 'body' => self::TOKEN_BODY];
+            }
+
+            return ['status' => 200, 'body' => self::TOKEN_BODY];
+        };
+
+        return $transport;
+    }
+
+    private function session(NativeTokenStore $store, callable $transport): NativeSignIn
+    {
+        $now = 1000.0;
+
+        return new NativeSignIn(
+            \HaakCo\Custd\App\AppDiscoveryNativeSignIn::fromPayload((object) self::NATIVE),
+            $store,
+            $transport,
+            static fn (): float => $now,
+            static function (float $seconds): void {
+            },
+        );
+    }
+
+    public function testOpenReadsTheDiscoveryBlock(): void
+    {
+        $polls = [];
+        $calls = [];
+        $transport = $this->fakeTransport($polls, $calls);
+
+        $entry = NativeSignIn::open('https://app.example.com/', new MemoryNativeTokenStore(), $transport);
+
+        self::assertSame('native-client-1', $entry->registration->clientId);
+    }
+
+    public function testOpenWithoutNativeSignInDeclaredRefuses(): void
+    {
+        $transport = static fn (string $method, string $url, mixed $body, string $bearer, array $headers): array => ['status' => 200, 'body' => '{}'];
+
+        $this->expectException(\RuntimeException::class);
+        NativeSignIn::open('https://app.example.com', new MemoryNativeTokenStore(), $transport);
+    }
+
+    public function testSignInRefreshesAStoredCredentialBeforeAnyDeviceFlow(): void
+    {
+        $polls = [];
+        $calls = [];
+        $transport = $this->fakeTransport($polls, $calls);
+        $store = new MemoryNativeTokenStore();
+        $store->save('native-client-1', new NativeStoredTokens('old', 'refresh-0', 1.0));
+        $announced = [];
+
+        $token = $this->session($store, $transport)->signIn(static function (NativeDeviceInstructions $i) use (&$announced): void {
+            $announced[] = $i;
+        });
+
+        self::assertSame('access-1', $token);
+        self::assertSame([], $announced);
+        self::assertSame('refresh_token', $calls[count($calls) - 1]['form']['grant_type']);
+    }
+
+    public function testDeviceFlowPollsThroughPendingUntilTheTokenLands(): void
+    {
+        $polls = [['status' => 400, 'body' => '{"error":"authorization_pending"}']];
+        $calls = [];
+        $transport = $this->fakeTransport($polls, $calls);
+        $shown = [];
+
+        $token = $this->session(new MemoryNativeTokenStore(), $transport)->signInDevice(
+            static function (NativeDeviceInstructions $i) use (&$shown): void {
+                $shown[] = $i;
+            }
+        );
+
+        self::assertSame('access-1', $token);
+        self::assertSame('ABCD-EFGH', $shown[0]->userCode);
+    }
+
+    public function testSignInWithADeadRefreshFallsBackToTheDeviceFlow(): void
+    {
+        $polls = [];
+        $calls = [];
+        $transport = $this->fakeTransport($polls, $calls);
+        $store = new MemoryNativeTokenStore();
+        $store->save('native-client-1', new NativeStoredTokens('old', 'refresh-dead', 1.0));
+
+        $token = $this->session($store, $transport)->signIn(static function (NativeDeviceInstructions $i): void {
+        });
+
+        self::assertSame('access-1', $token);
+    }
+
+    public function testSignInRefusesBeforeAnnouncingWhenTheStoreCannotWrite(): void
+    {
+        $polls = [];
+        $calls = [];
+        $transport = $this->fakeTransport($polls, $calls);
+        $store = new class () implements NativeTokenStore {
+            public function load(string $account): ?NativeStoredTokens
+            {
+                return null;
+            }
+
+            public function save(string $account, NativeStoredTokens $tokens): void
+            {
+                throw new \RuntimeException('custd: no writable store');
+            }
+
+            public function clear(string $account): void
+            {
+            }
+        };
+        $announced = [];
+
+        try {
+            $this->session($store, $transport)->signIn(static function (NativeDeviceInstructions $i) use (&$announced): void {
+                $announced[] = $i;
+            });
+            self::fail('sign-in should have refused');
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame([], $announced);
+    }
+
+    public function testAccessTokenRefreshesOnlyNearExpiry(): void
+    {
+        $polls = [];
+        $calls = [];
+        $transport = $this->fakeTransport($polls, $calls);
+        $store = new MemoryNativeTokenStore();
+        $entry = $this->session($store, $transport);
+
+        $store->save('native-client-1', new NativeStoredTokens('fresh', 'refresh-0', 4600.0));
+        self::assertSame('fresh', $entry->accessToken());
+        self::assertSame([], $calls);
+
+        $store->save('native-client-1', new NativeStoredTokens('stale', 'refresh-0', 1.0));
+        self::assertSame('access-1', $entry->accessToken());
+        $refreshCalls = array_filter($calls, static fn (array $call): bool => ($call['form']['grant_type'] ?? '') === 'refresh_token');
+        self::assertCount(1, $refreshCalls);
+    }
+
+    public function testSignOutClearsTheStoredCredential(): void
+    {
+        $polls = [];
+        $calls = [];
+        $transport = $this->fakeTransport($polls, $calls);
+        $store = new MemoryNativeTokenStore();
+        $store->save('native-client-1', new NativeStoredTokens('fresh', 'refresh-0', 4600.0));
+        $entry = $this->session($store, $transport);
+
+        self::assertTrue($entry->isSignedIn());
+        $entry->signOut();
+        self::assertFalse($entry->isSignedIn());
+    }
+
+    public function testFileStoreRoundTripsOwnerOnly(): void
+    {
+        $path = sys_get_temp_dir() . '/custd-native-test-' . uniqid('', true) . '/tokens.json';
+        $store = new FileNativeTokenStore($path);
+
+        self::assertNull($store->load('native-client-1'));
+        $store->save('native-client-1', new NativeStoredTokens('access', 'refresh', 123.5));
+        $loaded = $store->load('native-client-1');
+        self::assertNotNull($loaded);
+        self::assertSame('refresh', $loaded->refreshToken);
+        self::assertSame(0600, fileperms($path) & 0777);
+
+        $store->clear('native-client-1');
+        self::assertNull($store->load('native-client-1'));
+
+        unlink($path);
+        rmdir(dirname($path));
+    }
+}

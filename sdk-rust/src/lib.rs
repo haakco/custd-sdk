@@ -12,11 +12,11 @@
 //! - [`CustdClient`] also runs measurement predictions, decisions and project changes, time plans,
 //!   workflow timings, uncertainty models and reporting packs (Admin API), and the tenant's
 //!   reporting, event queries, measurement reads and prepared-data receipts (Analytics API).
-//! - [`CustdClient`] also administers the platform and the tenant: tenants, users and roles, OAuth
-//!   clients and admissions, impersonation, jobs and scheduled tasks, row-level
-//!   security, storage and usage, audit and accounting, privacy, retention, offboarding, subject
-//!   exports, data labels and scopes, event types and schemas, campaign email, the email relay,
-//!   notifications, error issues and the tenant manifest.
+//! - [`CustdClient`] also administers the platform and the tenant: tenants, users and roles,
+//!   company roles and superusers, OAuth clients and admissions, impersonation, jobs and scheduled
+//!   tasks, row-level security, storage and usage, audit and accounting, privacy, retention,
+//!   offboarding, subject exports, data labels and scopes, event types and schemas, campaign
+//!   email, the email relay, notifications, error issues and the tenant manifest.
 //! - [`CustdClient`] also sends events and raw lines, manages event schemas and parsers, and runs
 //!   the ingest operations: monitoring, diagnostics and generated-data cleanup plans and jobs.
 //! - [`SiteCollector`] collects events and captures errors with a Site's public write key.
@@ -33,6 +33,8 @@
 //! - [`read_hosted_app_discovery`] reads a hosted app's `/.well-known/custd.json`.
 //! - [`BrowserLogin`] signs in to a hosted application with a configured loopback callback.
 //! - [`DeviceLogin`] signs a person in with the RFC 8628 device flow, the same way `custdctl` does.
+//! - [`NativeSignIn`] runs the whole native session for a hosted app's desktop or CLI client:
+//!   discovery, browser or device sign-in, keychain storage, refresh and sign-out.
 //!
 //! Every call is blocking. Every request reports this release in `X-Custd-Sdk`.
 
@@ -50,12 +52,13 @@ mod app_hosting;
 mod app_hosting_domains;
 mod app_item_runs;
 mod app_meetings;
-mod app_message_merge;
-mod app_messages;
 mod app_models;
+mod app_processing;
 mod app_profile;
+mod app_realtime;
 mod app_story;
 mod audit_accounting;
+mod auth_project_client_releases;
 mod auth_project_directories;
 mod auth_project_domains;
 mod auth_project_releases;
@@ -64,12 +67,16 @@ mod browser_login;
 mod campaign_email;
 mod campaign_journeys;
 mod campaign_newsletters;
+mod campaign_release6_7;
 mod client;
+mod company_domains;
+mod company_roles;
 mod data_labels;
 mod data_scopes;
 mod data_spaces;
 mod device;
 mod discovery;
+mod domain_releases;
 mod error;
 mod error_issues;
 mod event_types;
@@ -79,13 +86,17 @@ mod measurement;
 mod measurement_predictions;
 mod measurement_projects;
 mod measurement_reads;
+mod native_sign_in;
 mod notifications;
 mod oauth_clients;
 mod offboarding;
 mod parsers;
 mod privacy;
 mod producers;
+mod protected_domains;
 mod public_routes;
+#[cfg(feature = "realtime")]
+mod realtime;
 mod reporting;
 mod reporting_packs;
 mod retention;
@@ -100,6 +111,8 @@ mod site_findings;
 mod site_insights_admin;
 mod site_keywords;
 mod site_mail;
+mod site_mail_complaints;
+mod site_mail_postmaster;
 mod site_monitor_reports;
 mod site_monitors;
 mod site_pages;
@@ -137,20 +150,33 @@ pub use app_alerts::{
     AppAlertWebhookCreated,
 };
 pub use app_hosting::{
-    APP_HOSTING_DATABASE_EXPORT_NOT_FOUND_CODE, APP_HOSTING_DATABASE_EXPORT_REFUSED_CODE,
-    APP_HOSTING_ENVIRONMENT_LIMIT_REACHED_CODE, APP_HOSTING_INVALID_LIMIT_CODE,
-    APP_HOSTING_NO_DATABASE_CODE, APP_HOSTING_REMOVAL_NOT_CONFIRMED_CODE, AppHostingBucket,
-    AppHostingBucketStatus, AppHostingDatabase, AppHostingDatabaseExport,
-    AppHostingDatabaseExportDownload, AppHostingDatabaseExportList, AppHostingDatabaseStatus,
-    AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingEnvVar, AppHostingEnvironment,
+    APP_HOSTING_CONFIRM_REQUIRED_CODE, APP_HOSTING_DATABASE_EXPORT_NOT_FOUND_CODE,
+    APP_HOSTING_DATABASE_EXPORT_REFUSED_CODE, APP_HOSTING_DATABASE_RESTORE_NOT_CONFIRMED_CODE,
+    APP_HOSTING_DATABASE_RESTORE_NOT_FOUND_CODE, APP_HOSTING_DATABASE_RESTORE_REFUSED_CODE,
+    APP_HOSTING_ENVIRONMENT_LIMIT_REACHED_CODE, APP_HOSTING_HOSTING_CONFLICT_CODE,
+    APP_HOSTING_INVALID_LIMIT_CODE, APP_HOSTING_INVALID_LOG_HISTORY_RANGE_CODE,
+    APP_HOSTING_INVALID_SCHEDULE_KEY_CODE, APP_HOSTING_INVALID_SCHEDULE_RUN_CODE,
+    APP_HOSTING_LOG_HISTORY_RANGE_TOO_LONG_CODE, APP_HOSTING_LOG_HISTORY_TOO_OLD_CODE,
+    APP_HOSTING_NO_DATABASE_CODE, APP_HOSTING_NOT_PER_ORG_DATABASE_CODE,
+    APP_HOSTING_NOT_PROVISIONED_CODE, APP_HOSTING_ORG_DB_NOT_READY_CODE,
+    APP_HOSTING_REMOVAL_NOT_CONFIRMED_CODE, AppHostingBucket, AppHostingBucketStatus,
+    AppHostingDatabase, AppHostingDatabaseBackup, AppHostingDatabaseExport,
+    AppHostingDatabaseExportDownload, AppHostingDatabaseExportList, AppHostingDatabaseRestore,
+    AppHostingDatabaseRestoreRequest, AppHostingDatabaseStatus, AppHostingDeclaration,
+    AppHostingDeclarationResponse, AppHostingEnvVar, AppHostingEnvironment,
     AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList,
-    AppHostingEnvironmentSummary, AppHostingGitHubCallback, AppHostingGitHubCallbackRequest,
-    AppHostingGitHubConnect, AppHostingGitHubConnection, AppHostingGitHubInstallation,
-    AppHostingGitHubRepository, AppHostingGitHubRepositoryRequest,
-    AppHostingGitHubRepositorySelection, AppHostingGitHubShownRepository, AppHostingLogEntry,
-    AppHostingLogs, AppHostingPool, AppHostingPoolBudget, AppHostingRemovalReceipt,
-    AppHostingResourceStatus, AppHostingSecretEnv, AppHostingSelectedRepository, AppHostingServer,
-    AppHostingServerResources, AppHostingStatus,
+    AppHostingEnvironmentSummary, AppHostingFleetMigration, AppHostingFleetMigrationTarget,
+    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
+    AppHostingGitHubConnection, AppHostingGitHubInstallation, AppHostingGitHubRepository,
+    AppHostingGitHubRepositoryRequest, AppHostingGitHubRepositorySelection,
+    AppHostingGitHubShownRepository, AppHostingLogEntry, AppHostingLogHistory,
+    AppHostingLogHistoryQuery, AppHostingLogs, AppHostingOrgDatabase, AppHostingOrgDatabaseList,
+    AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest, AppHostingPool,
+    AppHostingPoolBudget, AppHostingRemovalReceipt, AppHostingResourceStatus, AppHostingSchedule,
+    AppHostingScheduleJob, AppHostingScheduleJobs, AppHostingScheduleRun,
+    AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore,
+    AppHostingSecretEnv, AppHostingSelectedRepository, AppHostingServer, AppHostingServerResources,
+    AppHostingStatus, AppHostingStorageVolume,
 };
 pub use app_hosting_domains::{
     AppHostingDomain, AppHostingDomainList, AppHostingDomainRecord, AppHostingDomainRequest,
@@ -159,36 +185,6 @@ pub use app_meetings::{
     APP_ITEM_MEETING_STEP_REFUSED, AppMeeting, AppMeetingAction, AppMeetingAdjustment,
     AppMeetingAllocationChange, AppMeetingBlock, AppMeetingBlockCreate, AppMeetingCreate,
     AppMeetingMinutes, AppMeetingMinutesUpdate, AppMeetingSummary, AppPlanMeetingSummary,
-};
-pub use app_message_merge::{
-    APP_MESSAGE_ALIAS_INVALID, APP_MESSAGE_ALIAS_LINKED, APP_MESSAGE_MAX_ALIAS_BATCH_ITEMS,
-    AppMessageAddressBookCard, AppMessageAddressBookRequest, AppMessageAddressBookResponse,
-    AppMessageAlias, AppMessageAliasBatch, AppMessageAliasBatchResponse, AppMessageAliasResult,
-    AppMessageAttachmentCoverage, AppMessageAttachmentExtraction, AppMessageChat,
-    AppMessageChatCoverage, AppMessageChatKind, AppMessageChatName, AppMessageChatSources,
-    AppMessageChatsRequest, AppMessageChatsResponse, AppMessageConflictCoverage, AppMessageContact,
-    AppMessageContactBatch, AppMessageContactBatchResponse, AppMessageCoverageReport,
-    AppMessageCoverageSummary, AppMessageObservation, AppMessageObservationBatch,
-    AppMessageObservationBatchResponse, AppMessageObservationResult, AppMessagePeopleRequest,
-    AppMessagePeopleResponse, AppMessagePerson, AppMessageSourceCoverage,
-    AppMessageThumbnailCoverage,
-};
-pub use app_messages::{
-    APP_MESSAGE_DIRECTION_INCOMING, APP_MESSAGE_DIRECTION_OUTGOING, APP_MESSAGE_IMPORT_ACCEPTED,
-    APP_MESSAGE_IMPORT_ALREADY_ACCEPTED, APP_MESSAGE_IMPORT_INVALID, APP_MESSAGE_IMPORT_SUPPRESSED,
-    APP_MESSAGE_MAX_BATCH_BYTES, APP_MESSAGE_MAX_BATCH_ITEMS, APP_MESSAGE_MUTATION_ALREADY_APPLIED,
-    APP_MESSAGE_MUTATION_APPLIED, APP_MESSAGE_MUTATION_INVALID, APP_MESSAGE_MUTATION_SUPERSEDED,
-    AppMessage, AppMessageAttachmentFilter, AppMessageAttachmentPageMatch, AppMessageAuthor,
-    AppMessageBatchRequest, AppMessageBatchResponse, AppMessageConnectorAction,
-    AppMessageConnectorBatch, AppMessageConnectorConnection, AppMessageConnectorControl,
-    AppMessageConnectorEnrollment, AppMessageConnectorReport, AppMessageConnectorState,
-    AppMessageConnectorStatus, AppMessageContextRequest, AppMessageContextResponse,
-    AppMessageConversation, AppMessageDeleteSourceResponse, AppMessageImportResult,
-    AppMessageInput, AppMessageMedia, AppMessageMediaMetadata, AppMessageMediaRef,
-    AppMessageMediaThumbnail, AppMessageMediaUpload, AppMessageMutation, AppMessageMutationBatch,
-    AppMessageMutationBatchResponse, AppMessageMutationKind, AppMessageMutationResult,
-    AppMessageReadResponse, AppMessageSearchRequest, AppMessageSearchResponse, AppMessageSession,
-    AppMessageSource, AppMessageThumbnailStatus,
 };
 pub use app_models::{
     AppModelHistogram, AppModelPercentiles, AppModelQuantityError, AppModelQuantityResult,
@@ -202,12 +198,27 @@ pub use app_story::{
 };
 pub use browser_login::BrowserLogin;
 pub use client::CustdClient;
+pub use company_domains::{
+    COMPANY_DOMAIN_NAME_INVALID_CODE, COMPANY_DOMAIN_NOT_FOUND_CODE,
+    COMPANY_DOMAIN_PLATFORM_NAME_CODE, COMPANY_DOMAIN_PROOF_METHOD_DNS,
+    COMPANY_DOMAIN_PROOF_METHOD_OPERATOR, COMPANY_DOMAIN_PUBLIC_SUFFIX_CODE,
+    COMPANY_DOMAIN_SCOPE_DOMAIN, COMPANY_DOMAIN_SCOPE_INVALID_CODE, COMPANY_DOMAIN_SCOPE_NAME,
+    COMPANY_DOMAIN_STATE_PROVEN, COMPANY_DOMAIN_STATE_UNPROVEN, CompanyDomain,
+    CompanyDomainCreateRequest, CompanyDomainList, CompanyDomainRecord, DOMAIN_PROOF_MISSING_CODE,
+    DOMAIN_TAKEOVER_REFUSED_CODE, DomainTakeover, TAKEOVER_REFUSAL_OPERATOR_PROVEN,
+    TAKEOVER_REFUSAL_RECORD_PUBLISHED, TAKEOVER_REFUSAL_RESOLVER_UNAVAILABLE, TakeoverHolding,
+};
+pub use company_roles::{
+    CompanyRole, CompanyRoleCreateRequest, CompanyRoleDeleteResult, CompanyRoleList,
+    CompanyRolePermission, CompanyRoleUpdateRequest, Superuser, SuperuserList,
+};
 pub use device::{
     DeviceInstructions, DeviceLogin, DeviceLoginError, DeviceRefreshError, DeviceToken,
     device_user_code_groups,
 };
 pub use discovery::{
-    HOSTED_APP_DISCOVERY_PATH, HostedAppDiscovery, HostedAppSignIn, read_hosted_app_discovery,
+    HOSTED_APP_DISCOVERY_PATH, HostedAppDiscovery, HostedAppSignIn, HostedNativeSignIn,
+    read_hosted_app_discovery,
 };
 pub use error::{ApiError, Error, Problem};
 pub use measurement::{
@@ -221,10 +232,13 @@ pub use measurement::{
     MeasurementTarget, MeasurementTargetCreate, ProjectComplete, ProjectEstimate,
     ProjectEstimateCreate, ProjectEstimateList, ProjectEstimateStatus,
 };
+pub use native_sign_in::{
+    KeyringTokenStore, MemoryTokenStore, NativeSignIn, StoredTokens, TokenStore,
+};
 pub use site_analytics::{
     SiteAIAnswerSample, SiteAIAnswerSampleProduct, SiteAIConsentAction, SiteAIConsentRequest,
-    SiteAIKey, SiteAIKeyAttention, SiteAIKeyCheckFailure, SiteAIKeyRequest, SiteAIKeyStatus,
-    SiteAIMode, SiteAIPage, SiteAIProvider, SiteAISettings, SiteAISettingsRequest,
+    SiteAIKey, SiteAIKeyAttention, SiteAIKeyCheckFailure, SiteAIKeyRefusal, SiteAIKeyRequest,
+    SiteAIKeyStatus, SiteAIMode, SiteAIPage, SiteAIProvider, SiteAISettings, SiteAISettingsRequest,
     SiteAITenantUsage, SiteAIUsageRow, SiteAIVisibility, SiteAnalyticsConnection,
     SiteAnalyticsConnectionProvider, SiteAnalyticsConnectionRequest, SiteAnalyticsConnectionStatus,
     SiteAnalyticsReport, SiteAnalyticsRow, SiteAnalyticsUnavailable,
@@ -247,16 +261,18 @@ pub use site_dns::{
 pub use site_domains::{
     SiteBrowserCollector, SiteBrowserCollectorRequest, SiteBrowserCollectorRequestMode,
     SiteCheckSettingsRequest, SiteChromeUX, SiteChromeUXObservation, SiteDomain,
-    SiteDomainAttestation, SiteDomainAudit, SiteDomainChecks, SiteDomainChecksMode,
-    SiteDomainCreateRequest, SiteDomainListResponse, SiteDomainListWithUptimePaths,
-    SiteDomainOwnership, SiteDomainVerification, SiteDomainWatch, SiteDomainWithUptimePath,
-    SiteFindingCounts, SiteHTTPExpectations, SiteHTTPJSONExpectation, SiteHTTPPathExpectations,
-    SiteIncident, SiteNextAction, SiteNextActionSeverity, SiteNextActionTarget, SiteNextActions,
+    SiteDomainAddressKind, SiteDomainAttestation, SiteDomainAudit, SiteDomainChecks,
+    SiteDomainChecksMode, SiteDomainCreateRequest, SiteDomainListResponse,
+    SiteDomainListWithUptimePaths, SiteDomainOwnership, SiteDomainSettingsRequest,
+    SiteDomainVerification, SiteDomainWatch, SiteDomainWithUptimePath, SiteFindingCounts,
+    SiteHTTPExpectations, SiteHTTPJSONExpectation, SiteHTTPPathExpectations, SiteIncident,
+    SiteNextAction, SiteNextActionSeverity, SiteNextActionTarget, SiteNextActions,
     SitePortfolioDomain, SitePortfolioSummary, SiteRegistrationExpiry, SiteSummary, SiteTLS,
     SiteUptime, SiteUptimeStatus, SiteWarming,
 };
 pub use site_findings::{
     SiteAuditDelta, SiteAuditDeltaRun, SiteAuditPage, SiteAuditPageIndexability, SiteAuditPageList,
+    SiteExternalFindingInput, SiteExternalFindingsSyncRequest, SiteExternalFindingsSyncResponse,
     SiteFinding, SiteFindingDismissal, SiteFindingDismissalRequest,
     SiteFindingDismissalRequestScope, SiteFindingDismissals, SiteFindingHistory,
     SiteFindingListResponse, SiteFindingSuggestion, SiteFindingsState, SiteGeneratedFix,
@@ -274,6 +290,13 @@ pub use site_keywords::{
 pub use site_mail::{
     MailCheck, SiteMailCheck, SiteMailCheckKind, SiteMailCheckResult, SiteMailSender,
     SiteMailSendersRequest, SiteMailSnapshot, SiteMailSubject,
+};
+pub use site_mail_complaints::{
+    MailComplaintProvider, SiteMailComplaintDay, SiteMailComplaintRecord, SiteMailComplaintRequest,
+    SiteMailComplaints,
+};
+pub use site_mail_postmaster::{
+    SitePostmasterDay, SitePostmasterReadingRequest, SitePostmasterStatus, SitePostmasterSummary,
 };
 pub use site_monitors::{
     SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest, SiteDeliveryCache,
@@ -347,16 +370,17 @@ pub use admin_actions::{
     ImpersonationSession, ImpersonationSessionCreateRequest, ImpersonationSessionListResponse,
     ImpersonationSessionState, NotificationDeliveryReplayRequest, PrivacyErasureForceResponse,
     RetentionRun, RetentionRunListResponse, RetentionRunPreview, RetentionStoreBreakdown,
-    ScheduledTaskSummary,
+    ScheduledTaskDetailResponse, ScheduledTaskRunSummary, ScheduledTaskSummary,
 };
 pub use admin_apps::{
     APP_AUDIT_REPLAY_CHANGED_CODE, APP_SERVER_CREDENTIAL_LIMIT_CODE, APP_USAGE_METER_LIMIT_CODE,
     AppAuditEvent, AppAuditEventBatch, AppAuditOutcome, AppCreateRequest, AppCreation,
     AppDeployCredential, AppDeployCredentialList, AppDeployCredentialSummary, AppListResponse,
-    AppOverview, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppReason,
-    AppReleaseSummary, AppReleaseSummaryState, AppServerCredential, AppServerCredentialList,
-    AppSignInRequest, AppSignInRequestMode, AppSummary, AppSummaryStatus, AppUsageBatch,
-    AppUsageFact, AppWriteResult, PurchaseHandoffCredential, PurchaseHandoffCredentialList,
+    AppNativeSignInRequest, AppOverview, AppPrincipalAuthorityDecision,
+    AppPrincipalAuthorityRequest, AppReason, AppReleaseSummary, AppReleaseSummaryState,
+    AppServerCredential, AppServerCredentialList, AppSignInRequest, AppSignInRequestMode,
+    AppSummary, AppSummaryStatus, AppUsageBatch, AppUsageFact, AppWriteResult,
+    PurchaseHandoffCredential, PurchaseHandoffCredentialList,
 };
 pub use admin_sites::{
     Site, SiteConfigResponse, SiteCreateRequest, SiteCreateResponse, SiteIdentityMode,
@@ -394,9 +418,19 @@ pub use app_item_runs::{
     AppItemSettingsRequest, AppModelCalculateRequest, AppModelCalculateResult, AppModelCopyRequest,
     AppModelInputOverride, AppModelVersionRequest,
 };
+pub use app_processing::{
+    AppProcessingCreateJobRequest, AppProcessingJob, AppProcessingJobList,
+    AppProcessingMergeCandidatesRequest, AppProcessingMode, AppProcessingStatus,
+    ProcessingMergeResult, ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
+};
 pub use app_profile::{
     ApplicationProfileAddress, ApplicationProfileFieldState, ApplicationProfileValue,
     ApplicationProfileValuesRequest, CurrentApplicationProfile,
+};
+pub use app_realtime::{
+    AppRealtimeChange, AppRealtimeGrant, AppRealtimeGrantRequest, AppRealtimeLimits,
+    AppRealtimePublishBatch, AppRealtimePublishResult, AppRealtimeState, AppRealtimeStatus,
+    AppRealtimeWindowCounts,
 };
 pub use audit_accounting::{
     AccountingEvidence, AccountingEvidenceCreateRequest, AccountingEvidenceKind,
@@ -404,6 +438,12 @@ pub use audit_accounting::{
     AuditChange, AuditDomainHistory, AuditEvent, AuditEventOutcome, AuditEventQuery,
     AuditEventsFormat, AuditEventsScope, AuditListCursor, AuditListResponse,
     AuditNetworkDisclosure, AuditNetworkDisclosureIpAddressState, AuditRetentionDisclosure,
+};
+pub use auth_project_client_releases::{
+    AuthProjectClientRelease, AuthProjectClientReleaseFile, AuthProjectClientReleaseList,
+    AuthProjectClientReleaseManifest, AuthProjectClientReleaseState,
+    AuthProjectClientReleaseSummary, AuthProjectClientReleaseUploadedFile,
+    AuthProjectCreateClientReleaseRequest,
 };
 pub use auth_project_directories::{
     ApplicationIdentityTrait, ApplicationMembershipChoice, ApplicationMembershipContext,
@@ -426,9 +466,9 @@ pub use auth_project_directories::{
 };
 pub use auth_project_domains::{
     AuthDomainBindRequest, AuthDomainBinding, AuthDomainBindingLifecycle, AuthDomainBindingStatus,
-    AuthDomainDNSProof, AuthDomainImageOverrideSetRequest, AuthDomainImageOverrideStatus,
-    AuthDomainImageSet, AuthDomainImages, AuthDomainImagesConvergence, AuthDomainImagesSource,
-    AuthDomainMintRequest, AuthProjectBrandLogo,
+    AuthDomainImageOverrideSetRequest, AuthDomainImageOverrideStatus, AuthDomainImageSet,
+    AuthDomainImages, AuthDomainImagesConvergence, AuthDomainImagesSource, AuthDomainMintRequest,
+    AuthProjectBrandLogo,
 };
 pub use auth_project_releases::{
     AuthProjectAppCacheRule, AuthProjectAppCacheRuleMode, AuthProjectAppCreateReleaseRequest,
@@ -455,7 +495,7 @@ pub use auth_projects::{
     AuthProjectEnvironmentOffboardRequest, AuthProjectEnvironmentOffboarding,
     AuthProjectHostedSignIn, AuthProjectHosting, AuthProjectHostingIngestTarget,
     AuthProjectHostingRemoval, AuthProjectHostingStatus, AuthProjectListResponse,
-    AuthProjectOperation, AuthProjectPreview, AuthProjectProfileField,
+    AuthProjectNativeSignIn, AuthProjectOperation, AuthProjectPreview, AuthProjectProfileField,
     AuthProjectProfileFieldEditableBy, AuthProjectReleasedResources, AuthProjectSocialCallbackURL,
     AuthProjectSocialProvider, AuthProjectSocialProviderMode, AuthProjectSocialProviderProvider,
     AuthProjectSocialProviderStatus, AuthProjectSocialProviderStatusState, AuthProjectSocialSignIn,
@@ -485,6 +525,22 @@ pub use campaign_journeys::{
 pub use campaign_newsletters::{
     CampaignNewsletter, CampaignNewsletterList, CampaignNewsletterRequest,
 };
+pub use campaign_release6_7::{
+    CampaignContactLeadScore, CampaignContactLeadScoreList, CampaignCrmConnector,
+    CampaignCrmConnectorList, CampaignCrmConnectorRequest, CampaignCrmSyncDelivery,
+    CampaignCrmSyncDeliveryList, CampaignCrmSyncDeliveryState, CampaignCrmSyncRequest,
+    CampaignEmailAddressCheckReason, CampaignEmailAddressCheckRequest,
+    CampaignEmailAddressCheckResponse, CampaignEmailAddressCheckResult,
+    CampaignEmailAddressCheckStatus, CampaignInboundEmailDomain,
+    CampaignInboundEmailDomainCreateRequest, CampaignInboundEmailDomainList,
+    CampaignInboundEmailEraseRequest, CampaignInboundEmailEraseResponse, CampaignLeadScoreRule,
+    CampaignLeadScoreRuleList, CampaignLeadScoreRuleRequest, CampaignLeadScoreTriggerKind,
+    CampaignLeadScoresQuery, CampaignMessageArchiveDetail, CampaignMessageArchiveEraseRequest,
+    CampaignMessageArchiveEraseResponse, CampaignMessageArchiveItem, CampaignMessageArchiveList,
+    CampaignMessageArchiveQuery, CampaignTrackingCounts, CampaignTrackingMetricsQuery,
+    CampaignTrackingSettings, CampaignTrackingSettingsRequest, CampaignTrackingStepSummary,
+    CampaignTrackingSummary,
+};
 pub use client::{ResponseMetadata, record_metadata};
 pub use data_labels::{
     DataLabelAssignmentListResponse, DataLabelCatalogueAssignment, DataLabelCatalogueDataset,
@@ -510,6 +566,17 @@ pub use data_spaces::{
     DataSpaceUsageRow, DataSpaceUsageSummary, ProducerReservation, ProducerReservationClaimRequest,
     ProducerReservationCreateRequest, ProducerReservationListResponse, ProducerReservationStatus,
     SigningProducerState, SigningProducerStatus, SigningRefusalCounts,
+};
+pub use domain_releases::{
+    DOMAIN_HOLDERS_UNAVAILABLE_CODE, DOMAIN_HOLDING_IN_USE_DNS_POINTS_HERE,
+    DOMAIN_HOLDING_IN_USE_MAIL_ROUTES_HERE, DOMAIN_HOLDING_IN_USE_PEOPLE_SIGN_IN,
+    DOMAIN_HOLDING_IN_USE_RESOLVER_UNAVAILABLE, DOMAIN_HOLDING_STATE_HELD,
+    DOMAIN_HOLDING_STATE_RELEASED, DOMAIN_HOLDING_STATE_RELEASING, DOMAIN_HOLDING_SURFACE_APP,
+    DOMAIN_HOLDING_SURFACE_COMPANY_DOMAIN, DOMAIN_HOLDING_SURFACE_REPLY_EMAIL,
+    DOMAIN_HOLDING_SURFACE_SIGN_IN, DOMAIN_IN_USE_CODE, DOMAIN_NOT_HELD_CODE,
+    DOMAIN_RELEASE_REASON_REQUIRED_CODE, DOMAIN_RELEASE_UNAVAILABLE_CODE,
+    DOMAIN_ROUTE_UNKNOWN_CODE, DomainHolderList, DomainHolding, DomainRelease,
+    DomainReleaseRequest,
 };
 pub use error_issues::{
     ErrorIssue, ErrorIssueDetail, ErrorIssueDetailWithCompanyName, ErrorIssueEvent,
@@ -611,7 +678,8 @@ pub use oauth_clients::{
     OAuthClientAdmissionMutationResponse, OAuthClientAdmissionReviewRequest,
     OAuthClientAdmissionReviewResponse, OAuthClientAdmissionRevokeRequest,
     OAuthClientCreateRequest, OAuthClientCreateResponse, OAuthClientListResponse,
-    OAuthClientLoginSetup, OAuthClientSecretResponse, OAuthClientUpdateScopesRequest,
+    OAuthClientLoginSetup, OAuthClientRolesRequest, OAuthClientSecretResponse,
+    OAuthClientUpdateScopesRequest,
 };
 pub use offboarding::{
     OffboardingCancelRequest, OffboardingExecuteRequest, OffboardingExportResponse,
@@ -637,12 +705,28 @@ pub use producers::{
     ProducerProvisionRequest, ProducerProvisionResponse, ProducerSecretRotationResponse,
     ProducerSigningKeysResponse, ProducerSigningKeysUpdateRequest,
 };
+pub use protected_domains::{
+    DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE,
+    PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE,
+    PROTECTED_DOMAIN_NOT_FOUND_CODE, PROTECTED_DOMAIN_RANKING_CODE,
+    PROTECTED_DOMAIN_SOURCE_OPERATOR, PROTECTED_DOMAIN_SOURCE_RANKING, ProtectedDomain,
+    ProtectedDomainAddRequest, ProtectedDomainException, ProtectedDomainExceptionList,
+    ProtectedDomainExceptionListQuery, ProtectedDomainExceptionRequest, ProtectedDomainExport,
+    ProtectedDomainExportName, ProtectedDomainHeldName, ProtectedDomainHeldNameList,
+    ProtectedDomainList, ProtectedDomainListQuery, ProtectedDomainSyncAddRequest,
+    ProtectedDomainSyncRemoveRequest,
+};
 pub use public_routes::{
     AppAlertUnsubscribePage, AuthDomainMonitoringInventory, SiteStatusSubscriptionRequest,
     SiteStatusSubscriptionToken, confirm_status_page_subscription, get_app_alert_unsubscribe_page,
     get_site_config, read_app_host_discovery, read_auth_domain_monitoring_inventory,
     read_public_status_page, read_shared_site_report, subscribe_to_status_page,
     unsubscribe_app_alert_email, unsubscribe_from_status_page,
+};
+#[cfg(feature = "realtime")]
+pub use realtime::{
+    APP_REALTIME_PATH, ChannelChange, RealtimeChannelConfig, RealtimeChannelSubscriber,
+    app_realtime_url,
 };
 pub use reporting::{
     CompletedRunExportAdjustmentSection, CompletedRunExportAnnotationsActionsSection,
@@ -738,8 +822,8 @@ pub use site_monitor_reports::{
     SiteMonitorDestination, get_private_uptime_work, submit_private_uptime, submit_site_heartbeat,
 };
 pub use storage_usage::{
-    StorageAlertDelivery, StorageAlertEvaluation, StorageAlertEvent, StorageAlertEventListResponse,
-    StorageAlertMeasurement, StorageAlertRule, StorageAlertRuleChannel,
+    StorageAlertChannel, StorageAlertDelivery, StorageAlertEvaluation, StorageAlertEvent,
+    StorageAlertEventListResponse, StorageAlertMeasurement, StorageAlertRule,
     StorageAlertRuleCreateRequest, StorageAlertRuleListResponse, StorageUsageBreakdown,
     StorageUsageSummary, TenantStorageUsage, UsageResponse, UsageRow, UsageTotal,
 };
@@ -815,7 +899,8 @@ pub use uncertainty_models::{
     UncertaintyModelVersionSummary,
 };
 pub use uploads::{
-    AuditEventExport, ImageFile, OffboardingDownload, ReportExportDownload, SubjectExportDownload,
+    AuditEventExport, ClientReleaseFileTarget, ImageFile, OffboardingDownload,
+    ReportExportDownload, SubjectExportDownload,
 };
 pub use workflow_timings::{
     WorkflowTimingAttemptProjection, WorkflowTimingContributionEntry, WorkflowTimingDeclaration,

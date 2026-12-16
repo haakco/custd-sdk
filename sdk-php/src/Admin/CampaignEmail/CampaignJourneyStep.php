@@ -23,6 +23,11 @@ final readonly class CampaignJourneyStep
         public ?string $event = null,
         public ?string $segmentId = null,
         public ?string $otherwise = null,
+        public ?int $minScore = null,
+        public ?string $messageTitle = null,
+        public ?string $messageBody = null,
+        public ?string $webhookEvent = null,
+        public ?string $connectorId = null,
     ) {
     }
 
@@ -40,6 +45,11 @@ final readonly class CampaignJourneyStep
             Fields::optionalString($payload, 'event'),
             Fields::optionalString($payload, 'segmentId'),
             Fields::optionalString($payload, 'otherwise'),
+            Fields::optionalInteger($payload, 'minScore'),
+            Fields::optionalString($payload, 'messageTitle'),
+            Fields::optionalString($payload, 'messageBody'),
+            Fields::optionalString($payload, 'webhookEvent'),
+            Fields::optionalString($payload, 'connectorId'),
         );
     }
 
@@ -55,6 +65,11 @@ final readonly class CampaignJourneyStep
             'event' => $this->event,
             'segmentId' => $this->segmentId,
             'otherwise' => $this->otherwise,
+            'minScore' => $this->minScore,
+            'messageTitle' => $this->messageTitle,
+            'messageBody' => $this->messageBody,
+            'webhookEvent' => $this->webhookEvent,
+            'connectorId' => $this->connectorId,
         ], static fn (mixed $value): bool => $value !== null);
     }
 }

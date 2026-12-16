@@ -10,7 +10,7 @@ from typing import Literal, NotRequired, TypedDict
 
 CanonicalUnit = Literal["W", "kW", "Wh", "kWh", "V", "A", "L", "Cel", "By", "1"]
 PreparedDataNextActionKind = Literal["none", "poll", "retry", "rotate", "escalate"]
-RenderedEmailDeliveryOutcome = Literal["deferred", "remote_accepted", "terminal_failure"]
+RenderedEmailDeliveryOutcome = Literal["deferred", "remote_accepted", "terminal_failure", "spam_complaint"]
 RenderedEmailDeliveryRoute = Literal["shared_pool", "dedicated", "mailbox"]
 RenderedUnit = Literal[
     "currency_per_unit",

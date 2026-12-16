@@ -60,6 +60,8 @@ import type {
 } from "./admin-site-insights.js";
 import type { SiteReferringDomains } from "./admin-site-links.js";
 import type { SiteMailCheck, SiteMailSendersRequest } from "./admin-site-mail.js";
+import type { SiteMailComplaintRequest, SiteMailComplaints } from "./admin-site-mail-complaints.js";
+import type { SitePostmasterReadingRequest, SitePostmasterSummary } from "./admin-site-mail-postmaster.js";
 import type {
   PrivateUptimeCredential,
   PrivateUptimeMonitor,
@@ -216,8 +218,11 @@ export type SiteRuleId = (typeof SiteRule)[keyof typeof SiteRule];
 /** Per-call options. `companySlug` names the tenant when a system administrator acts for one. */
 export type SiteDomainRequestOptions = RequestOptions & { companySlug?: string };
 
-/** records reads DNS only, for a domain with no website. */
-export type SiteDomainWatch = "website" | "records";
+/** uptime runs availability and TLS probes only; records reads DNS only, for a domain with no website. */
+export type SiteDomainWatch = "website" | "uptime" | "records";
+
+/** canonical is a live address; temporary is an interim platform or staging subdomain. */
+export type SiteDomainAddressKind = "canonical" | "temporary";
 
 export type SiteDomainCreateRequest = {
   /**
@@ -230,12 +235,26 @@ export type SiteDomainCreateRequest = {
   host: string;
   /** Omitted, the server watches the domain as a website. */
   watch?: SiteDomainWatch;
+  /** Omitted, the server treats the domain as canonical. */
+  addressKind?: SiteDomainAddressKind;
 };
 
-/** How to prove control: publish either the DNS TXT record or the well-known file. */
+export type SiteDomainSettingsRequest = {
+  watch?: SiteDomainWatch;
+  addressKind?: SiteDomainAddressKind;
+};
+
+/**
+ * How to prove control: publish either the DNS TXT record or the well-known file. The record proves
+ * the company domain `dnsRecordDomain` and every name under it, once for the whole company; the file
+ * proves this host alone. The DNS fields are absent when the company has no domain to prove for the
+ * host yet.
+ */
 export type SiteDomainVerification = {
-  dnsRecordName: string;
-  dnsRecordValue: string;
+  dnsRecordName?: string;
+  dnsRecordValue?: string;
+  /** The company domain the record proves, covering this host and every name under that domain. */
+  dnsRecordDomain?: string;
   fileUrl: string;
   fileContent: string;
 };
@@ -255,8 +274,10 @@ export type SiteDomainOwnership = {
   lastCheckedAt?: string;
   lastCheckFailure?: string;
   instructions: SiteDomainVerification;
-  /** The parent domain whose verification covers this one; set only when verifiedBy is "parent". */
-  verifiedViaDomainUuid?: string;
+  /** The company domain whose proof verifies this domain; set when verifiedBy is "dns", "operator" or "parent". */
+  companyDomainUuid?: string;
+  /** That company domain's name. */
+  companyDomain?: string;
   attestation?: SiteDomainAttestation;
 };
 
@@ -522,6 +543,8 @@ export type SiteDomain = {
   host: string;
   /** Absent from a server older than the field. */
   watch?: SiteDomainWatch;
+  /** Absent from a server older than the field. */
+  addressKind?: SiteDomainAddressKind;
   ownership: SiteDomainOwnership;
   audit: SiteDomainAudit;
   checks: SiteDomainChecks;
@@ -570,6 +593,32 @@ export type SiteFinding = {
 /** A domain's findings, most severe first. */
 export type SiteFindingList = {
   findings: SiteFinding[];
+};
+
+/** One external finding reported for a domain. */
+export type SiteExternalFindingInput = {
+  rule: string;
+  url: string;
+  severity: SiteFindingSeverity;
+  title: string;
+  evidence: string;
+  fix: string;
+  source: string;
+};
+
+/** Replaces the active external findings reported for a domain by one reporter. */
+export type SiteExternalFindingsSyncRequest = {
+  reporter: string;
+  findings: SiteExternalFindingInput[];
+};
+
+/** Summary of external findings synced for a domain by one reporter. */
+export type SiteExternalFindingsSyncResponse = {
+  reporter: string;
+  activeCount: number;
+  openedCount: number;
+  fixedCount: number;
+  syncedAt: string;
 };
 
 export const SITE_FINDING_DISMISSAL_SCOPES = {
@@ -812,6 +861,34 @@ export class SiteDomainAdminClient {
     return this.send("POST", `${domainPath(domainUuid)}/dmarc-reports`, {}, body, options);
   }
 
+  /** Reads mail complaint summaries kept for a domain over the last 90 days. */
+  getMailComplaints(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteMailComplaints> {
+    return this.send("GET", `${domainPath(domainUuid)}/mail-complaints`, {}, undefined, options);
+  }
+
+  /** Keeps one mail complaint summary report; sending it again changes nothing. A conflict under the same key is refused (409). */
+  addMailComplaint(
+    domainUuid: string,
+    body: SiteMailComplaintRequest,
+    options?: SiteDomainRequestOptions,
+  ): Promise<SiteMailComplaints> {
+    return this.send("POST", `${domainPath(domainUuid)}/mail-complaints`, {}, body, options);
+  }
+
+  /** Reads Google Postmaster Tools spam-rate summary and freshness for a domain. */
+  getMailPostmaster(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SitePostmasterSummary> {
+    return this.send("GET", `${domainPath(domainUuid)}/mail-postmaster`, {}, undefined, options);
+  }
+
+  /** Records one daily Google Postmaster Tools spam-rate reading for a domain. */
+  addMailPostmasterReading(
+    domainUuid: string,
+    body: SitePostmasterReadingRequest,
+    options?: SiteDomainRequestOptions,
+  ): Promise<SitePostmasterSummary> {
+    return this.send("POST", `${domainPath(domainUuid)}/mail-postmaster`, {}, body, options);
+  }
+
   /** Reads the domain's sending addresses and the latest check of them and its mail servers. */
   getMailCheck(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteMailCheck> {
     return this.send("GET", `${domainPath(domainUuid)}/mail-check`, {}, undefined, options);
@@ -836,7 +913,10 @@ export class SiteDomainAdminClient {
     return this.send("POST", siteDomainsPath, {}, body, options);
   }
 
-  /** Lists one Site's domains. A site-bound credential may omit siteUuid for its own Site. */
+  /**
+   * Lists one Site's domains, or without siteUuid every Site's in one request; each domain names its
+   * siteUuid. A site-bound credential always gets only its own Site's.
+   */
   list(siteUuid?: string, options?: SiteDomainRequestOptions): Promise<SiteDomainList> {
     return this.send("GET", siteDomainsPath, { siteUuid }, undefined, options);
   }
@@ -881,9 +961,27 @@ export class SiteDomainAdminClient {
     return this.send("GET", `${domainPath(domainUuid)}/findings`, { state }, undefined, options);
   }
 
+  /** Replaces the active external findings reported for a domain by one reporter. */
+  syncExternalFindings(
+    domainUuid: string,
+    body: SiteExternalFindingsSyncRequest,
+    options?: SiteDomainRequestOptions,
+  ): Promise<SiteExternalFindingsSyncResponse> {
+    return this.send("PUT", `${domainPath(domainUuid)}/external-findings`, {}, body, options);
+  }
+
   /** Removes a domain and its findings. */
   delete(domainUuid: string, options?: SiteDomainRequestOptions): Promise<void> {
     return this.send("DELETE", domainPath(domainUuid), {}, undefined, options);
+  }
+
+  /** Updates how Custd watches this domain and whether it is canonical or temporary. */
+  updateSettings(
+    domainUuid: string,
+    body: SiteDomainSettingsRequest,
+    options?: SiteDomainRequestOptions,
+  ): Promise<SiteDomain> {
+    return this.send("PUT", `${domainPath(domainUuid)}/settings`, {}, body, options);
   }
 
   /** Chooses how a domain is checked. It works before verification, so a domain can be paused before its first check. */
@@ -1611,16 +1709,6 @@ export class SiteDomainAdminClient {
   /** Stops tracking a keyword and removes its observations. */
   untrackKeyword(domainUuid: string, keywordUuid: string, options?: SiteDomainRequestOptions): Promise<void> {
     return this.send("DELETE", rankingKeywordPath(domainUuid, keywordUuid), {}, undefined, options);
-  }
-
-  /** Approves a domain as a HaakCo system administrator, which verifies it (verifiedBy "operator"). */
-  approve(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomain> {
-    return this.send("POST", `${domainPath(domainUuid)}/approval`, {}, undefined, options);
-  }
-
-  /** Withdraws a system administrator's approval; the domain stays verified only by its own proof. */
-  withdrawApproval(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomain> {
-    return this.send("DELETE", `${domainPath(domainUuid)}/approval`, {}, undefined, options);
   }
 
   /** Queues a public uptime check for a verified domain with active checks and returns the domain. */

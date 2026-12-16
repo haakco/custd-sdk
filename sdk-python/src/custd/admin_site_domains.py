@@ -67,6 +67,8 @@ from .admin_site_insights import (
 )
 from .admin_site_links import SiteReferringDomains
 from .admin_site_mail import SiteMailCheck, SiteMailSendersRequest
+from .admin_site_mail_complaints import SiteMailComplaintRequest, SiteMailComplaints
+from .admin_site_mail_postmaster import SitePostmasterReadingRequest, SitePostmasterSummary
 from .admin_site_monitoring import (
     PrivateUptimeCreateRequest,
     PrivateUptimeCredential,
@@ -74,6 +76,8 @@ from .admin_site_monitoring import (
     PrivateUptimeWork,
     SiteBrowserCollector,
     SiteBrowserCollectorRequest,
+    SiteExternalFindingsSyncRequest,
+    SiteExternalFindingsSyncResponse,
     SiteFindingDismissal,
     SiteFindingDismissalRequest,
     SiteFindingDismissals,
@@ -224,12 +228,13 @@ SITE_CHECK_MODE_WARM: SiteCheckMode = "warm"
 # down is an open incident (two or more failed checks in a row).
 SiteUptimeStatus = Literal["unknown", "up", "failing", "down", "paused"]
 
-# SiteDomainVerifiedBy is how a domain's control was proven; parent means a verified parent
-# domain covers it (ownership.verifiedViaDomainUuid names it).
+# SiteDomainVerifiedBy is how a domain's control was proven. dns, operator and parent name the
+# company domain whose proof covers it (ownership.companyDomainUuid and ownership.companyDomain).
 SiteDomainVerifiedBy = Literal["dns", "file", "attested", "parent", "operator"]
 
-# SiteDomainWatch is what Custd checks; records reads DNS only, for a domain with no website.
-SiteDomainWatch = Literal["website", "records"]
+# SiteDomainWatch is what Custd checks; uptime runs availability and TLS only; records reads DNS only.
+SiteDomainWatch = Literal["website", "uptime", "records"]
+SiteDomainAddressKind = Literal["canonical", "temporary"]
 
 # SiteSearchProvider is a search engine Custd imports a domain's search numbers from. Google
 # imports through Custd's service account, which the client adds as a (Restricted) user on its
@@ -449,15 +454,29 @@ class SiteDomainCreateRequest(TypedDict):
     host: str
     siteUuid: NotRequired[str]
     watch: NotRequired[SiteDomainWatch]
+    addressKind: NotRequired[SiteDomainAddressKind]
+
+
+class SiteDomainSettingsRequest(TypedDict, total=False):
+    """Settings to update how Custd watches a claimed domain."""
+
+    watch: SiteDomainWatch
+    addressKind: SiteDomainAddressKind
 
 
 class SiteDomainVerification(TypedDict):
-    """How to prove control: publish the DNS TXT record or the well-known file. Either is enough."""
+    """How to prove control: publish the DNS TXT record or the well-known file. Either is enough.
 
-    dnsRecordName: str
-    dnsRecordValue: str
+    The record proves the company domain ``dnsRecordDomain`` and every name under it, once for the
+    whole company; the file proves this host alone. The DNS fields are absent when the company has
+    no domain to prove for the host yet.
+    """
+
     fileUrl: str
     fileContent: str
+    dnsRecordName: NotRequired[str]
+    dnsRecordValue: NotRequired[str]
+    dnsRecordDomain: NotRequired[str]
 
 
 class SiteDomainAttestation(TypedDict):
@@ -470,8 +489,8 @@ class SiteDomainAttestation(TypedDict):
 class SiteDomainOwnership(TypedDict):
     """The proof of control and what the last check saw.
 
-    ``verifiedViaDomainUuid`` is the parent domain whose verification covers this one, set only
-    when ``verifiedBy`` is ``parent``.
+    ``companyDomainUuid`` is the company domain whose proof verifies this one and
+    ``companyDomain`` its name, set when ``verifiedBy`` is ``dns``, ``operator`` or ``parent``.
     """
 
     verified: bool
@@ -480,7 +499,8 @@ class SiteDomainOwnership(TypedDict):
     verifiedBy: NotRequired[SiteDomainVerifiedBy]
     lastCheckedAt: NotRequired[str]
     lastCheckFailure: NotRequired[str]
-    verifiedViaDomainUuid: NotRequired[str]
+    companyDomainUuid: NotRequired[str]
+    companyDomain: NotRequired[str]
     attestation: NotRequired[SiteDomainAttestation]
 
 
@@ -661,6 +681,7 @@ class SiteDomain(TypedDict):
     createdAt: str
     # Absent from a server older than the field.
     watch: NotRequired[SiteDomainWatch]
+    addressKind: NotRequired[SiteDomainAddressKind]
 
 
 class SiteDomainList(TypedDict):
@@ -845,7 +866,10 @@ class SiteDomainAdminClient:
         return cast(SiteDomain, self._request("POST", SITE_DOMAINS_PATH, {}, company_slug, payload))
 
     def list(self, site_uuid: str | None = None, *, company_slug: str | None = None) -> SiteDomainList:
-        """Return one Site's domains. A site-bound credential may omit site_uuid for its own Site."""
+        """Return one Site's domains, or without site_uuid every Site's in one request.
+
+        Each domain names its ``siteUuid``. A site-bound credential always gets only its own Site's.
+        """
         query = {"siteUuid": site_uuid} if site_uuid else {}
         return cast(SiteDomainList, self._request("GET", SITE_DOMAINS_PATH, query, company_slug))
 
@@ -859,6 +883,13 @@ class SiteDomainAdminClient:
         ``ownership.lastCheckFailure``.
         """
         return cast(SiteDomain, self._request("POST", _domain_path(domain_uuid) + "/verify", {}, company_slug))
+
+    def update_settings(
+        self, domain_uuid: str, settings: SiteDomainSettingsRequest, *, company_slug: str | None = None
+    ) -> SiteDomain:
+        """Update how Custd watches this domain and whether it is canonical or temporary."""
+        path = _domain_path(domain_uuid) + "/settings"
+        return cast(SiteDomain, self._request("PUT", path, {}, company_slug, dict(settings)))
 
     def attest(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDomain:
         """Record this credential's attestation that it controls the domain.
@@ -1439,6 +1470,30 @@ class SiteDomainAdminClient:
         path = _domain_path(domain_uuid) + "/dmarc-reports"
         return cast(SiteDMARCReports, self._request("POST", path, {}, company_slug, dict(request)))
 
+    def get_mail_complaints(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteMailComplaints:
+        """Return mail complaint summaries kept for a domain over the last 90 days."""
+        path = _domain_path(domain_uuid) + "/mail-complaints"
+        return cast(SiteMailComplaints, self._request("GET", path, {}, company_slug))
+
+    def add_mail_complaint(
+        self, domain_uuid: str, request: SiteMailComplaintRequest, *, company_slug: str | None = None
+    ) -> SiteMailComplaints:
+        """Keep one mail complaint summary report; sending it again changes nothing. A conflict is refused (409)."""
+        path = _domain_path(domain_uuid) + "/mail-complaints"
+        return cast(SiteMailComplaints, self._request("POST", path, {}, company_slug, dict(request)))
+
+    def get_mail_postmaster(self, domain_uuid: str, *, company_slug: str | None = None) -> SitePostmasterSummary:
+        """Return Google Postmaster Tools spam-rate summary and freshness for a domain."""
+        path = _domain_path(domain_uuid) + "/mail-postmaster"
+        return cast(SitePostmasterSummary, self._request("GET", path, {}, company_slug))
+
+    def add_mail_postmaster_reading(
+        self, domain_uuid: str, request: SitePostmasterReadingRequest, *, company_slug: str | None = None
+    ) -> SitePostmasterSummary:
+        """Record one daily Google Postmaster Tools spam-rate reading for a domain."""
+        path = _domain_path(domain_uuid) + "/mail-postmaster"
+        return cast(SitePostmasterSummary, self._request("POST", path, {}, company_slug, dict(request)))
+
     def get_mail_check(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteMailCheck:
         """Return the domain's sending addresses and the latest check of them and its mail servers."""
         path = _domain_path(domain_uuid) + "/mail-check"
@@ -1774,15 +1829,6 @@ class SiteDomainAdminClient:
         path = _domain_path(domain_uuid) + "/search-value"
         return cast(SiteSearchValue, self._request("GET", path, query, company_slug))
 
-    def approve(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDomain:
-        """Approve the domain for checks and audits on the tenant's behalf."""
-        path = _domain_path(domain_uuid) + "/approval"
-        return cast(SiteDomain, self._request("POST", path, {}, company_slug))
-
-    def withdraw_approval(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDomain:
-        path = _domain_path(domain_uuid) + "/approval"
-        return cast(SiteDomain, self._request("DELETE", path, {}, company_slug))
-
     def request_uptime_check(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDomain:
         """Run the domain's uptime check on the scheduler's next tick."""
         path = _domain_path(domain_uuid) + "/uptime-check"
@@ -1808,6 +1854,13 @@ class SiteDomainAdminClient:
     ) -> SiteFindingDismissal:
         path = _domain_path(domain_uuid) + "/finding-dismissals"
         return cast(SiteFindingDismissal, self._request("POST", path, {}, company_slug, dict(request)))
+
+    def sync_external_findings(
+        self, domain_uuid: str, request: SiteExternalFindingsSyncRequest, *, company_slug: str | None = None
+    ) -> SiteExternalFindingsSyncResponse:
+        """Replace one reporter's open findings for the domain; findings no longer sent are fixed."""
+        path = _domain_path(domain_uuid) + "/external-findings"
+        return cast(SiteExternalFindingsSyncResponse, self._request("PUT", path, {}, company_slug, dict(request)))
 
     def restore_finding(self, domain_uuid: str, dismissal_uuid: str, *, company_slug: str | None = None) -> None:
         """Remove a dismissal so its finding reports again."""

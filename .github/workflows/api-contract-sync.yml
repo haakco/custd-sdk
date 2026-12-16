@@ -6,7 +6,8 @@ name: API Contract Sync
 # A failed fetch fails the run before anything is written; an unchanged snapshot opens nothing.
 # SDK coverage gaps the new snapshot exposes go in the pull request body, not the run status:
 # they are the work the pull request asks for. ci.yml does not start for a pull request pushed
-# with GITHUB_TOKEN, and its surface check omits --complete, so read the body before merging.
+# with GITHUB_TOKEN, so this workflow dispatches it on the branch after each push; that run
+# reports the required CI gate. Its surface check omits --complete, so read the body before merging.
 
 on:
   schedule:
@@ -24,6 +25,7 @@ jobs:
   sync:
     runs-on: haakco-build
     permissions:
+      actions: write
       contents: write
       pull-requests: write
     container:
@@ -107,6 +109,7 @@ jobs:
           else
             git commit --quiet -m "chore(contract): refresh the API snapshot from Custd's published contract"
             git push origin "HEAD:refs/heads/$BRANCH"
+            gh workflow run ci.yml --ref "$BRANCH"
           fi
           {
             echo "Automated refresh of \`contract-fixtures/api\` from $SOURCE."

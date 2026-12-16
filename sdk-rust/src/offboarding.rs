@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
-use crate::client::CustdClient;
+use crate::client::{CustdClient, IDEMPOTENCY_KEY};
 use crate::measurement::null_as_empty;
 use crate::tenants::{TenantOffboardingReceipt, TenantOffboardingReceiptFinalState};
 use crate::transport::{Method, percent_encode};
@@ -179,13 +179,19 @@ impl CustdClient {
         self.call(Method::Post, &path, Some(request))
     }
 
-    /// Request tenant offboarding.
+    /// Request tenant offboarding. Repeat a request with the same `idempotency_key` to receive the
+    /// original answer instead of a second request.
     pub fn request_offboarding(
         &self,
         request: &OffboardingRequestBody,
+        idempotency_key: Option<&str>,
     ) -> Result<OffboardingRequestResponse> {
         let path = api_path("/api/v1/admin/offboarding".to_owned(), &[], None);
-        self.call(Method::Post, &path, Some(request))
+        let headers: Vec<(&'static str, &str)> = idempotency_key
+            .map(|key| (IDEMPOTENCY_KEY, key))
+            .into_iter()
+            .collect();
+        self.call_with_headers(Method::Post, &path, &headers, Some(request))
     }
 
     /// Get tenant offboarding request.

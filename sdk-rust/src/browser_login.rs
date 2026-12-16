@@ -42,7 +42,7 @@ impl BrowserLogin {
         self.run_with(&UreqTransport::new(), LOGIN_TIMEOUT, announce)
     }
 
-    fn run_with(
+    pub(crate) fn run_with(
         &self,
         transport: &dyn Transport,
         timeout: Duration,

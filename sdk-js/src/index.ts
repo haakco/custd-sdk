@@ -1,7 +1,9 @@
 import { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import { ClientSetupClient } from "./admin-client-setup.js";
+import { CompanyDomainAdminClient } from "./admin-company-domains.js";
 import { DataLabelAdminClient } from "./admin-data-labels.js";
 import { DataScopeAdminClient, validDataScopeCode } from "./admin-data-scopes.js";
+import { DomainReleaseAdminClient } from "./admin-domain-releases.js";
 import { OffboardingClient, type OffboardingDownloadStream } from "./admin-offboarding.js";
 import { PredictionAdminClient } from "./admin-predictions.js";
 import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
@@ -11,7 +13,6 @@ import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient, type SubjectExportDownloadStream } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
 import { AppHostingClient } from "./app-hosting.js";
-import { AppMessageClient } from "./app-messages.js";
 import {
   type CustdDownloadStream,
   responseDownloadStream,
@@ -33,7 +34,6 @@ export {
   type AuthProjectDomainBinding,
   type AuthProjectDomainBindRequest,
   type AuthProjectDomainConvergence,
-  type AuthProjectDomainDNSProof,
   type AuthProjectDomainImageComponent,
   type AuthProjectDomainImageOverride,
   type AuthProjectDomainImageOverrideRequest,
@@ -144,6 +144,7 @@ export type {
 } from "./admin-campaign-email.js";
 export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
 
+import { CompanyRoleAdminClient, SuperuserAdminClient } from "./admin-company-roles.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -156,6 +157,11 @@ import { AdminMeasurementNamespace } from "./admin-measurement-projects.js";
 import { NotificationDestinationAdminClient } from "./admin-notification-destinations.js";
 import { NotificationWebhookAdminClient } from "./admin-notification-webhooks.js";
 import { OAuthClientAdmissionAdminClient } from "./admin-oauth-client-admissions.js";
+import {
+  type ConditionalRequester,
+  ProtectedDomainAdminClient,
+  ProtectedDomainSyncClient,
+} from "./admin-protected-domains.js";
 import { RlsAdminClient } from "./admin-rls.js";
 import { SdkUsageAdminClient } from "./admin-sdk-usage.js";
 import type { SiteAIOwnerHandoff } from "./admin-site-ai.js";
@@ -166,6 +172,7 @@ import { UsageAdminClient } from "./admin-usage.js";
 import { AdminUserAdminClient } from "./admin-users.js";
 import { WorkflowTimingAdminClient } from "./admin-workflow-timings.js";
 import { AnalyticsEventClient } from "./analytics-events.js";
+import type { AppConditionalRead } from "./app-items.js";
 import { BackendLifecycleClient } from "./backend-lifecycle.js";
 import { IngestOperationsClient } from "./ingest-operations.js";
 import { MeasurementClient } from "./measurement.js";
@@ -197,6 +204,33 @@ import {
 import { redeemSiteAIOwnerHandoff, type SiteAIOwnerSession } from "./site-ai-owner.js";
 import { SDK_IDENTITY } from "./version.js";
 
+export {
+  APP_PROCESSING_MODES,
+  type AppProcessingCreateJobRequest,
+  type AppProcessingJob,
+  type AppProcessingJobList,
+  type AppProcessingMergeCandidatesRequest,
+  type AppProcessingMode,
+  type AppProcessingStatus,
+  PROCESSING_MERGE_STRATEGIES,
+  type ProcessingMergeResult,
+  type ProcessingMergeStats,
+  type ProcessingMergeStrategy,
+  threeWayMerge,
+} from "./admin-app-processing.js";
+export {
+  APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS,
+  APP_REALTIME_STATES,
+  type AppRealtimeChange,
+  type AppRealtimeGrant,
+  type AppRealtimeGrantRequest,
+  type AppRealtimeLimits,
+  type AppRealtimePublishBatch,
+  type AppRealtimePublishResult,
+  type AppRealtimeState,
+  type AppRealtimeStatus,
+  type AppRealtimeWindowCounts,
+} from "./admin-app-realtime.js";
 export type {
   AppRelease,
   AppReleaseCacheMode,
@@ -245,6 +279,7 @@ export {
   type AppDeployCredentialList,
   type AppDeployCredentialSummary,
   type AppListResponse,
+  type AppNativeSignInRequest,
   type AppOverview,
   type AppReason,
   type AppReasonCode,
@@ -356,6 +391,16 @@ export {
   type PrincipalAudience,
   type PrincipalAudiences,
 } from "./admin-auth-projects.js";
+export type {
+  ClientRelease,
+  ClientReleaseFile,
+  ClientReleaseList,
+  ClientReleaseManifest,
+  ClientReleaseState,
+  ClientReleaseSummary,
+  ClientReleaseUploadedFile,
+  CreateClientReleaseRequest,
+} from "./admin-client-releases.js";
 export {
   type ClientSetupApplyAndWaitOptions,
   type ClientSetupApplyAndWaitResult,
@@ -497,6 +542,7 @@ export type {
   SiteAIKey,
   SiteAIKeyAttention,
   SiteAIKeyCheckFailure,
+  SiteAIKeyRefusal,
   SiteAIKeyRequest,
   SiteAIKeyStatus,
   SiteAIMode,
@@ -591,6 +637,7 @@ export {
   type SiteDNSRecordType,
   type SiteDNSSnapshot,
   type SiteDomain,
+  type SiteDomainAddressKind,
   SiteDomainAdminClient,
   type SiteDomainAttestation,
   type SiteDomainAudit,
@@ -599,10 +646,14 @@ export {
   type SiteDomainList,
   type SiteDomainOwnership,
   type SiteDomainRequestOptions,
+  type SiteDomainSettingsRequest,
   type SiteDomainVerification,
   type SiteDomainVerifiedBy,
   type SiteDomainWatch,
   type SiteErrorAlertRoute,
+  type SiteExternalFindingInput,
+  type SiteExternalFindingsSyncRequest,
+  type SiteExternalFindingsSyncResponse,
   type SiteFinding,
   type SiteFindingDismissal,
   type SiteFindingDismissalRequest,
@@ -764,6 +815,20 @@ export type {
   SiteMailSnapshot,
   SiteMailSubject,
 } from "./admin-site-mail.js";
+export type {
+  MailComplaintProvider,
+  SiteMailComplaintDay,
+  SiteMailComplaintRecord,
+  SiteMailComplaintRequest,
+  SiteMailComplaints,
+} from "./admin-site-mail-complaints.js";
+export type {
+  SitePostmasterDay,
+  SitePostmasterReadingRequest,
+  SitePostmasterReadingStatus,
+  SitePostmasterStatus,
+  SitePostmasterSummary,
+} from "./admin-site-mail-postmaster.js";
 export {
   PRIVATE_UPTIME_FAILURES,
   PRIVATE_UPTIME_STATUSES,
@@ -1028,6 +1093,28 @@ export {
   type AnalyticsQuerySource,
   type AnalyticsRangeQuerySource,
 } from "./analytics-events.js";
+export {
+  APP_CHANNEL_WATCH_MODES,
+  APP_LIVE_DEFAULT_INTERVAL_MS,
+  APP_LIVE_PUSHED_INTERVAL_MS,
+  type AppChannelChangeEvent,
+  type AppChannelChangeReason,
+  type AppChannelWatchHandle,
+  type AppChannelWatchMode,
+  type AppChannelWatchState,
+  type WatchChannelOptions,
+  watchChannel,
+} from "./app-live.js";
+export {
+  APP_REALTIME_PATH,
+  type AppChannelPushEvents,
+  type AppChannelPushTarget,
+  AppPushChannel,
+  type AppWebSocket,
+  type AppWebSocketFactory,
+  appRealtimeUrl,
+  globalWebSocketFactory,
+} from "./app-push.js";
 export {
   APPLICATION_IDENTITY_SCOPES,
   type ApplicationIdentityAddressClaim,
@@ -1402,6 +1489,7 @@ export type ProducerProvisionCreate = {
     | "managed-audit-reporting-subject-insight"
     | "managed-audit-event-read"
     | "site-insights"
+    | "site-insights-attesting"
     | "site-insights-read"
     | "site-ai-read"
     | "hosting-email-delivery"
@@ -1718,7 +1806,8 @@ export type AdminOAuthClientCreate = {
   /**
    * Custd derives the least-privilege scope set from `purposeProfile` and sets
    * the matching client profile, so a caller states its intent rather than the
-   * scope vocabulary. Pass `scopes` explicitly only when no purpose profile fits.
+   * scope vocabulary. A tenant machine credential with no purpose profile sends `roles` instead;
+   * `scopes` remains for platform profiles.
    */
   scopes?: string[];
   environment?: string;
@@ -1726,6 +1815,14 @@ export type AdminOAuthClientCreate = {
   purposeProfile?: string;
   /** Binds a browser sign-in client to one Site. */
   siteUuid?: string;
+  /**
+   * Role slugs, built-in or company-defined, a tenant machine credential holds. A tenant
+   * credential without a `purposeProfile` sends `roles` instead of `scopes`; `scopes` and
+   * `profile` remain for platform profiles.
+   */
+  roles?: string[];
+  /** Narrows the credential to this subset of its roles' permissions; omitted means the whole roles. */
+  permissions?: string[];
 };
 
 export type AdminOAuthClient = {
@@ -1735,6 +1832,10 @@ export type AdminOAuthClient = {
   environment?: string;
   profile?: string;
   purposeProfile?: string;
+  /** Role slugs a tenant machine credential holds. */
+  roles?: string[];
+  /** The subset of the roles' permissions the credential may use; absent means the whole roles. */
+  permissions?: string[];
   /** RFC 3339 creation time; tells apart two clients issued the same ID. */
   createdAt?: string;
 };
@@ -1758,6 +1859,10 @@ export type AdminOAuthClientCreateResponse = {
   scopes: string[];
   profile: string;
   purposeProfile?: string;
+  /** Role slugs a tenant machine credential holds. */
+  roles?: string[];
+  /** The subset of the roles' permissions the credential may use; absent means the whole roles. */
+  permissions?: string[];
   clientSecret?: string;
   loginSetup?: AdminOAuthClientLoginSetup;
 };
@@ -1841,6 +1946,18 @@ export type AdminOAuthClientUpdateScopesRequest = {
   scopes: string[];
 };
 
+/** Replaces the roles a tenant machine credential holds. */
+export type AdminOAuthClientRolesRequest = {
+  roles: string[];
+  /** Narrows the credential to this subset of its roles' permissions; omitted means the whole roles. */
+  permissions?: string[];
+  /**
+   * The credential's own capabilities that are not role permissions, today only
+   * `site_domains.attest`. Omitted leaves them unchanged; an array, even empty, replaces them.
+   */
+  capabilities?: string[];
+};
+
 export type AdminSchemaIssue = {
   code?: string;
   path?: string;
@@ -1850,7 +1967,7 @@ export type AdminSchemaIssue = {
 export type AdminSchemaValidateRequest = {
   tenantSlug: string;
   eventTypeSlug: string;
-  dialect: "jsonschema" | "avro";
+  dialect: "jsonschema";
   schemaJson: string;
 };
 
@@ -1872,7 +1989,7 @@ export type AdminSchemaRegisterRequest = {
   tenantSlug: string;
   eventTypeSlug: string;
   version: string;
-  dialect: "jsonschema" | "avro";
+  dialect: "jsonschema";
   schemaJson: string;
   checksum: string;
   enabled: boolean;
@@ -1881,7 +1998,7 @@ export type AdminSchemaRegisterRequest = {
 export type AdminSchemaDryRunRequest = {
   tenantSlug: string;
   eventTypeSlug: string;
-  dialect: "jsonschema" | "avro";
+  dialect: "jsonschema";
   schemaJson: string;
   samples: unknown[];
 };
@@ -2027,13 +2144,12 @@ export type AdminStorageAlertEvaluation = {
   firedAt?: string;
 };
 
+/** A storage alert rule. Who hears about a crossing is the storage_alert_triggered notification destination. */
 export type AdminStorageAlertRule = {
   ruleId: string;
   tenantSlug: string;
   metric: string;
   thresholdPercent: number;
-  channel: "email" | "webhook";
-  emailRecipient?: string;
   enabled: boolean;
   evaluation?: AdminStorageAlertEvaluation;
   createdAt: string;
@@ -2043,9 +2159,6 @@ export type AdminStorageAlertRule = {
 export type AdminStorageAlertRuleCreateRequest = {
   metric: string;
   thresholdPercent: number;
-  channel: "email" | "webhook";
-  /** Where an email-channel rule sends its alert. */
-  emailRecipient?: string;
   enabled: boolean;
 };
 
@@ -2068,7 +2181,7 @@ export type AdminStorageAlertEvent = {
   tenantSlug: string;
   ruleId?: string;
   metric: string;
-  channel: "email" | "webhook";
+  channel: "email" | "webhook" | "slack";
   emailRecipient?: string;
   triggeredAt: string;
   measurement: AdminStorageAlertMeasurement;
@@ -3126,7 +3239,7 @@ export type ReportingEmailDeliveryRoute = "shared_pool" | "dedicated" | "mailbox
 /** The delivery outcome of one email recipient, by opaque recipient id. */
 export type ReportingEmailDeliveryRecipient = {
   recipientId: string;
-  outcome: "deferred" | "remote_accepted" | "terminal_failure";
+  outcome: "deferred" | "remote_accepted" | "terminal_failure" | "spam_complaint";
   occurredAt: string;
   deliveryRoute?: ReportingEmailDeliveryRoute;
 };
@@ -3239,7 +3352,6 @@ export class LocalStorageQueueStorage implements QueueStorage {
 }
 
 export * from "./app-hosting.js";
-export * from "./app-messages.js";
 
 export class CustdClient {
   public readonly admin: AdminNamespace;
@@ -3248,7 +3360,6 @@ export class CustdClient {
   public readonly schemas: SchemaNamespace;
   public readonly analytics: AnalyticsEventClient;
   public readonly appHosting: AppHostingClient;
-  public readonly appMessages: AppMessageClient;
   public readonly parsers: ParserClient;
   public readonly measurement: MeasurementClient;
   public readonly ingestOperations: IngestOperationsClient;
@@ -3304,6 +3415,7 @@ export class CustdClient {
     this.admin = new AdminNamespace(
       (method, path, body, options) => this.adminRequest(method, path, body, options),
       (method, path, body, options) => this.apiRequest(method, path, body, options),
+      (path, etag, options) => this.conditionalRequest(path, etag, options),
       (path, options) => this.verifiedDownload(path, "offboarding download", options),
       (path, options) => this.verifiedDownload(path, "subject export download", options),
       (path, options) => this.auditExportDownload(path, options),
@@ -3325,15 +3437,6 @@ export class CustdClient {
     );
     this.appHosting = new AppHostingClient((method, path, body, options) =>
       this.apiRequest(method, path, body, options),
-    );
-    this.appMessages = new AppMessageClient(
-      (method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers),
-      async (path, options) => {
-        const response = await this.apiDownloadResponse(path, options);
-        if (options?.metadata) options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
-        if (!response.ok) throw await responseRequestError(response, "request_failed");
-        return response;
-      },
     );
     this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
     this.measurement = new MeasurementClient((method, path, body, options) =>
@@ -3754,7 +3857,30 @@ export class CustdClient {
     options?: RequestOptions,
     headers?: Record<string, string>,
   ): Promise<T> {
-    const response = await this.apiResponse(method, path, body, options, headers);
+    return this.readApiResponse(method, path, await this.apiResponse(method, path, body, options, headers), options);
+  }
+
+  // conditionalRequest reads a route that answers 304 while the caller's ETag still holds.
+  private async conditionalRequest<T>(
+    path: string,
+    etag: string | undefined,
+    options?: RequestOptions,
+  ): Promise<AppConditionalRead<T>> {
+    const response = await this.apiResponse("GET", path, undefined, options, etag ? { "If-None-Match": etag } : {});
+    if (response.status === 304 && etag) {
+      if (options?.metadata) options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
+      return { status: "not_modified", etag };
+    }
+    const data = await this.readApiResponse<T>("GET", path, response, options);
+    return { status: "modified", data, etag: response.headers.get("ETag") };
+  }
+
+  private async readApiResponse<T>(
+    method: string,
+    path: string,
+    response: Response,
+    options?: RequestOptions,
+  ): Promise<T> {
     const requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
     if (options?.metadata) options.metadata.requestId = requestId;
 
@@ -4449,6 +4575,8 @@ class AdminNamespace {
   readonly workflowTimings: WorkflowTimingAdminClient;
   readonly users: AdminUserAdminClient;
   readonly uncertaintyModels: UncertaintyModelAdminClient;
+  readonly companyRoles: CompanyRoleAdminClient;
+  readonly superusers: SuperuserAdminClient;
   readonly impersonation: ImpersonationAdminClient;
   readonly system: SystemAdminClient;
   readonly environmentPolicy: EnvironmentPolicyAdminClient;
@@ -4465,10 +4593,15 @@ class AdminNamespace {
   readonly eventTypes: EventTypeAdminClient;
   readonly errorIssues: ErrorIssueAdminClient;
   readonly managedAudit: ManagedAuditAdminClient;
+  readonly protectedDomains: ProtectedDomainAdminClient;
+  readonly protectedDomainSync: ProtectedDomainSyncClient;
+  readonly domains: CompanyDomainAdminClient;
+  readonly domainReleases: DomainReleaseAdminClient;
 
   constructor(
     request: AdminRequester,
     nonAdminRequest: NonAdminRequester,
+    conditionalRequest: ConditionalRequester,
     offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>,
     subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>,
     auditExportDownload: AdminAuditDownloader,
@@ -4497,10 +4630,12 @@ class AdminNamespace {
     this.privacyErasures = new PrivacyErasureClient(request);
     this.timePlans = new TimePlanAdminClient(request);
     this.usage = new UsageAdminClient(request);
-    this.authProjects = new AuthProjectAdminClient(request);
+    this.authProjects = new AuthProjectAdminClient(request, nonAdminRequest);
     this.workflowTimings = new WorkflowTimingAdminClient(request);
     this.users = new AdminUserAdminClient(request);
     this.uncertaintyModels = new UncertaintyModelAdminClient(request);
+    this.companyRoles = new CompanyRoleAdminClient(request);
+    this.superusers = new SuperuserAdminClient(request);
     this.impersonation = new ImpersonationAdminClient(request);
     this.system = new SystemAdminClient(request);
     this.environmentPolicy = new EnvironmentPolicyAdminClient(request);
@@ -4517,6 +4652,10 @@ class AdminNamespace {
     this.eventTypes = new EventTypeAdminClient(request);
     this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest);
     this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);
+    this.protectedDomains = new ProtectedDomainAdminClient(request);
+    this.protectedDomainSync = new ProtectedDomainSyncClient(nonAdminRequest, conditionalRequest);
+    this.domains = new CompanyDomainAdminClient(nonAdminRequest);
+    this.domainReleases = new DomainReleaseAdminClient(request);
   }
 }
 
@@ -4873,6 +5012,20 @@ class AdminOAuthClientNamespace {
       body,
       mutationOptions(options),
     );
+  }
+
+  /**
+   * Replaces the roles, and optionally the permission narrowing and capabilities, of a tenant
+   * machine credential. Roles are re-resolved at each token issue, so editing a role changes the
+   * credential within one token lifetime. A caller cannot give a credential a role or permission it
+   * does not hold itself.
+   */
+  setRoles(
+    clientId: string,
+    body: AdminOAuthClientRolesRequest,
+    options: RequestOptions = {},
+  ): Promise<AdminOAuthClient> {
+    return this.request("PUT", `/oauth-clients/${encodeURIComponent(clientId)}/roles`, body, options);
   }
 }
 
@@ -5818,6 +5971,9 @@ function randomUUID(): string {
 
 export * from "./admin-accounting-evidence.js";
 export * from "./admin-campaign-email.js";
+export * from "./admin-company-domains.js";
+export * from "./admin-company-roles.js";
+export * from "./admin-domain-releases.js";
 export * from "./admin-email-relay.js";
 export * from "./admin-environment-policy.js";
 export * from "./admin-error-issues.js";
@@ -5830,6 +5986,32 @@ export * from "./admin-measurement-projects.js";
 export * from "./admin-notification-destinations.js";
 export * from "./admin-notification-webhooks.js";
 export * from "./admin-oauth-client-admissions.js";
+export {
+  DOMAIN_CHECK_UNAVAILABLE_CODE,
+  DOMAIN_PROTECTED_CODE,
+  PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE,
+  PROTECTED_DOMAIN_NAME_INVALID_CODE,
+  PROTECTED_DOMAIN_NOT_FOUND_CODE,
+  PROTECTED_DOMAIN_RANKING_CODE,
+  type ProtectedDomain,
+  type ProtectedDomainAddRequest,
+  ProtectedDomainAdminClient,
+  type ProtectedDomainException,
+  type ProtectedDomainExceptionList,
+  type ProtectedDomainExceptionListQuery,
+  type ProtectedDomainExceptionRequest,
+  type ProtectedDomainExport,
+  type ProtectedDomainExportName,
+  type ProtectedDomainHeldName,
+  type ProtectedDomainHeldNameList,
+  type ProtectedDomainList,
+  type ProtectedDomainListQuery,
+  ProtectedDomainSource,
+  ProtectedDomainSurface,
+  type ProtectedDomainSyncAddRequest,
+  ProtectedDomainSyncClient,
+  type ProtectedDomainSyncRemoveRequest,
+} from "./admin-protected-domains.js";
 export * from "./admin-rls.js";
 export * from "./admin-sdk-usage.js";
 export type {

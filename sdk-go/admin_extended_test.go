@@ -137,7 +137,7 @@ func TestRetentionAdminClientLifecycle(t *testing.T) {
 }
 
 func TestStorageAlertAdminClientLifecycle(t *testing.T) {
-	doer := newCaptureDoer(http.StatusOK, `{"rules":[{"ruleId":"rule-1","tenantSlug":"acme","metric":"ingest_bytes","thresholdPercent":80,"channel":"webhook","enabled":true,"createdAt":"2026-07-31T10:00:00Z","updatedAt":"2026-07-31T10:00:00Z","evaluation":{"breached":true,"measuredValue":85,"evaluatedAt":"2026-07-31T10:00:00Z"}}]}`)
+	doer := newCaptureDoer(http.StatusOK, `{"rules":[{"ruleId":"rule-1","tenantSlug":"acme","metric":"ingest_bytes","thresholdPercent":80,"enabled":true,"createdAt":"2026-07-31T10:00:00Z","updatedAt":"2026-07-31T10:00:00Z","evaluation":{"breached":true,"measuredValue":85,"evaluatedAt":"2026-07-31T10:00:00Z"}}]}`)
 	client := newAdminTestClient(t, doer, "http://localhost:8080/")
 
 	list, err := client.Admin.StorageAlerts.ListRules(context.Background(), "acme")
@@ -153,12 +153,10 @@ func TestStorageAlertAdminClientLifecycle(t *testing.T) {
 	}
 
 	doer.status = http.StatusCreated
-	doer.body = `{"ruleId":"rule-2","tenantSlug":"acme","metric":"ingest_bytes","thresholdPercent":90,"channel":"email","enabled":true}`
+	doer.body = `{"ruleId":"rule-2","tenantSlug":"acme","metric":"ingest_bytes","thresholdPercent":90,"enabled":true}`
 	created, err := client.Admin.StorageAlerts.CreateRule(context.Background(), "acme", StorageAlertRuleCreateRequest{
 		Metric:           "ingest_bytes",
 		ThresholdPercent: 90,
-		Channel:          "email",
-		EmailRecipient:   "ops@example.com",
 		Enabled:          true,
 	})
 	if err != nil {
@@ -234,6 +232,7 @@ func TestAuditAdminClientLifecycle(t *testing.T) {
 		Outcome:            AuditOutcomeSuccess,
 		CorrelationID:      "req-1",
 		EnvironmentID:      "01957abc-0000-7000-8000-0000000000e1",
+		ChangesOnly:        true,
 	}, "csv", &exported)
 	if err != nil {
 		t.Fatalf("ExportEvents error: %v", err)
@@ -242,7 +241,7 @@ func TestAuditAdminClientLifecycle(t *testing.T) {
 		export.ByteSize != int64(exported.Len()) {
 		t.Fatalf("export = %+v, wrote %q", export, exported.String())
 	}
-	if doer.requests[2].URL != "http://localhost:8080/api/v1/admin/audit/events/export?action=tenant.create&actorKind=user&actorReference=actor-0123456789ab&affectedTenantSlug=acme&correlationId=req-1&environmentId=01957abc-0000-7000-8000-0000000000e1&format=csv&outcome=success&resourceId=acme&resourceType=tenant&scope=global&since=2026-07-01T00%3A00%3A00Z&until=2026-08-01T00%3A00%3A00Z" {
+	if doer.requests[2].URL != "http://localhost:8080/api/v1/admin/audit/events/export?action=tenant.create&actorKind=user&actorReference=actor-0123456789ab&affectedTenantSlug=acme&changesOnly=true&correlationId=req-1&environmentId=01957abc-0000-7000-8000-0000000000e1&format=csv&outcome=success&resourceId=acme&resourceType=tenant&scope=global&since=2026-07-01T00%3A00%3A00Z&until=2026-08-01T00%3A00%3A00Z" {
 		t.Fatalf("ExportEvents URL = %s", doer.requests[2].URL)
 	}
 

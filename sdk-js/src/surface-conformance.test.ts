@@ -17,7 +17,6 @@ import { installBrowserGlobals } from "./browser-globals.test-helper";
 import { CustdClient, type SubjectInsightRequest } from "./index";
 import { auditFilter, type Clients, dto, type Row, type RowArea, usageWindow } from "./surface-conformance.test-helper";
 import { appHostingRows } from "./surface-rows-app-hosting.test-helper";
-import { appMessageRows } from "./surface-rows-app-messages.test-helper";
 import { appWriteRows } from "./surface-rows-app-writes.test-helper";
 import { coreRows } from "./surface-rows-core.test-helper";
 import { ingestRows } from "./surface-rows-ingest.test-helper";
@@ -777,6 +776,26 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.siteDomains.requestMailCheck("domainUuid-1", { companySlug: "acme" }),
   },
   {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/mail-complaints",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getMailComplaints("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/mail-complaints",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.addMailComplaint("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/mail-postmaster",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getMailPostmaster("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/mail-postmaster",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.addMailPostmasterReading("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.setMailSenders("domainUuid-1", dto(), { companySlug: "acme" }),
@@ -1055,6 +1074,11 @@ const baselineRows: Row[] = [
     id: "admin-api PATCH /api/v1/admin/oauth-clients/{clientId}/scopes",
     params: { clientId: "clientId-1" },
     call: (c) => c.custd.admin.oauthClients.updateScopes("clientId-1", dto()),
+  },
+  {
+    id: "admin-api PUT /api/v1/admin/oauth-clients/{clientId}/roles",
+    params: { clientId: "clientId-1" },
+    call: (c) => c.custd.admin.oauthClients.setRoles("clientId-1", dto()),
   },
   { id: "admin-api PATCH /api/v1/app/item", call: (c) => c.items.updateSettings({ item: "item-1" }, dto()) },
   {
@@ -1567,6 +1591,11 @@ const baselineRows: Row[] = [
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/verify",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.verify("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api PUT /api/v1/site-domains/{domainUuid}/settings",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.updateSettings("domainUuid-1", dto(), { companySlug: "acme" }),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/wording-compare",
@@ -2115,11 +2144,6 @@ const baselineRows: Row[] = [
       }),
   },
   {
-    id: "admin-api DELETE /api/v1/site-domains/{domainUuid}/approval",
-    params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.withdrawApproval("domainUuid-1", { companySlug: "acme" }),
-  },
-  {
     id: "admin-api DELETE /api/v1/site-domains/{domainUuid}/finding-dismissals/{dismissalUuid}",
     params: { domainUuid: "domainUuid-1", dismissalUuid: "dismissalUuid-1" },
     call: (c) => c.custd.admin.siteDomains.restoreFinding("domainUuid-1", "dismissalUuid-1", { companySlug: "acme" }),
@@ -2161,14 +2185,19 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.siteDomains.getPrivateUptime("domainUuid-1", { companySlug: "acme" }),
   },
   {
-    id: "admin-api POST /api/v1/site-domains/{domainUuid}/approval",
-    params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.approve("domainUuid-1", { companySlug: "acme" }),
-  },
-  {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/finding-dismissals",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.dismissFinding("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) =>
+      c.custd.admin.siteDomains.syncExternalFindings(
+        "domainUuid-1",
+        { reporter: "awthy", findings: [] },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/heartbeats",
@@ -2419,7 +2448,6 @@ const areas: RowArea[] = [
   coreRows,
   appHostingRows,
   appWriteRows,
-  appMessageRows,
   storefrontRows,
   ingestRows,
   measurementRows,
@@ -2487,9 +2515,6 @@ describe("route conformance", () => {
 const unsentQueryReasons: Record<string, Record<string, string>> = {
   "admin-api GET /api/v1/admin/data-scope-grants": {
     clientId: "names a machine principal; listGrants sends it for kind machine and userUuid for kind human",
-  },
-  "admin-api GET /api/v1/app/messages/{messageUuid}/context": {
-    after: "excludes before; context sends it when the caller pages newer messages",
   },
 };
 

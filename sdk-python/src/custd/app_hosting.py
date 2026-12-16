@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from typing import Literal, NotRequired, TypedDict, TypeVar
+from urllib.parse import urlencode
 
 from .client import AdminTransport, CustdClient, _decode_dto, problem_request_error, quote_path
 
@@ -20,6 +21,32 @@ DATABASE_EXPORT_REFUSED_CODE = "database_export_refused"
 """Hosting's refusal of an export or download, in its own words."""
 DATABASE_EXPORT_NOT_FOUND_CODE = "database_export_not_found"
 """A download of an export the app does not have."""
+LOG_HISTORY_RANGE_TOO_LONG_CODE = "log_history_range_too_long"
+"""A log-history window longer than six hours."""
+LOG_HISTORY_TOO_OLD_CODE = "log_history_too_old"
+"""A log-history window older than 30 days."""
+INVALID_LOG_HISTORY_RANGE_CODE = "invalid_log_history_range"
+"""Malformed start, end or limit parameters on a log-history request."""
+DATABASE_RESTORE_NOT_CONFIRMED_CODE = "database_restore_not_confirmed"
+"""A database restore without confirm: true."""
+DATABASE_RESTORE_REFUSED_CODE = "database_restore_refused"
+"""Hosting's refusal of a database restore, in its own words."""
+DATABASE_RESTORE_NOT_FOUND_CODE = "database_restore_not_found"
+"""A read of a database restore the app does not have."""
+NOT_PROVISIONED_CODE = "not_provisioned"
+"""The app's environment has not been created yet."""
+INVALID_SCHEDULE_KEY_CODE = "invalid_schedule_key"
+"""A malformed scheduled job key."""
+INVALID_SCHEDULE_RUN_CODE = "invalid_schedule_run"
+"""A malformed scheduled job run name."""
+HOSTING_CONFLICT_CODE = "hosting_conflict"
+"""An active conflicting run prevents queuing an immediate schedule run."""
+NOT_PER_ORGANISATION_DATABASE_CODE = "not_per_organisation_database"
+"""Org-database endpoints require database.perOrganisation = true in the declaration."""
+ORG_DATABASE_NOT_READY_CODE = "org_database_not_ready"
+"""The organisation database is not yet provisioned for that operation."""
+CONFIRM_REQUIRED_CODE = "confirm_required"
+"""A destructive org-database operation requires confirm: true."""
 
 
 class AppHostingEnvironment(TypedDict):
@@ -49,6 +76,16 @@ class AppHostingSecretEnv(TypedDict):
     name: str
 
 
+class AppHostingSchedule(TypedDict):
+    """Named recurring job run from the app's release bundle with the server's environment."""
+
+    key: str
+    command: list[str]
+    cron: str
+    timezone: NotRequired[str]
+    timeoutSeconds: NotRequired[int]
+
+
 class AppHostingServer(TypedDict):
     """The app server. runCommand starts it, run in sourceRoot (omitted for the repository root).
 
@@ -66,11 +103,14 @@ class AppHostingServer(TypedDict):
     resources: AppHostingServerResources
     port: int
     sourceRoot: NotRequired[str]
+    sourceExclude: NotRequired[list[str]]
     buildCommand: NotRequired[list[str]]
     runtimeVersion: NotRequired[str]
+    packageSize: NotRequired[Literal["1x", "2x", "3x"]]
     systemPackages: NotRequired[list[str]]
     env: NotRequired[list[AppHostingEnvVar]]
     secrets: NotRequired[list[AppHostingSecretEnv]]
+    schedules: NotRequired[list[AppHostingSchedule]]
 
 
 class AppHostingDatabase(TypedDict):
@@ -79,6 +119,15 @@ class AppHostingDatabase(TypedDict):
     engine: Literal["postgres"]
     extensions: NotRequired[list[str]]
     migrationCommand: NotRequired[list[str]]
+    perOrganisation: NotRequired[bool]
+
+
+class AppHostingStorageVolume(TypedDict):
+    """One managed NVMe storage volume mounted under /data/*."""
+
+    key: str
+    mountPath: str
+    sizeMib: int
 
 
 class AppHostingBucket(TypedDict):
@@ -91,6 +140,73 @@ class AppHostingDeclaration(TypedDict):
     server: AppHostingServer
     database: NotRequired[AppHostingDatabase]
     bucket: NotRequired[AppHostingBucket]
+    storage: NotRequired[list[AppHostingStorageVolume]]
+
+
+class AppHostingOrgDatabase(TypedDict):
+    companyUuid: str
+    projectEnvironmentUuid: str
+    organisationUuid: str
+    databaseKey: str
+    state: str
+    readyForTraffic: bool
+    currentRelease: str
+    targetRelease: str
+    createdAt: str
+    updatedAt: str
+    hostingDatabaseUuid: NotRequired[str]
+    lastMigrationRunName: NotRequired[str]
+    lastMigrationExitCode: NotRequired[int]
+    failureReason: NotRequired[str]
+    retiredAt: NotRequired[str]
+    dropAfter: NotRequired[str]
+
+
+class AppHostingOrgDatabaseList(TypedDict):
+    orgDatabases: list[AppHostingOrgDatabase]
+
+
+class AppHostingFleetMigrationTarget(TypedDict):
+    migrationUuid: str
+    organisationUuid: str
+    databaseKey: str
+    state: str
+    updatedAt: str
+    hostingRunName: NotRequired[str]
+    exitCode: NotRequired[int]
+    failureReason: NotRequired[str]
+
+
+class AppHostingFleetMigration(TypedDict):
+    migrationUuid: str
+    companyUuid: str
+    projectEnvironmentUuid: str
+    releaseVersion: str
+    state: str
+    totalCount: int
+    completedCount: int
+    failedCount: int
+    startedAt: str
+    updatedAt: str
+    targets: list[AppHostingFleetMigrationTarget]
+    completedAt: NotRequired[str]
+
+
+class AppHostingOrgDatabaseRestoreRequest(TypedDict):
+    confirm: bool
+    recoveryTargetTime: NotRequired[str]
+
+
+class AppHostingScopedDatabaseRestore(TypedDict):
+    uuid: str
+    databaseUuid: str
+    status: str
+    recoveryTargetTime: NotRequired[str]
+
+
+class AppHostingOrgDatabaseRetireRequest(TypedDict):
+    confirm: bool
+    retainDays: NotRequired[int]
 
 
 class AppHostingDeclarationResponse(TypedDict):
@@ -150,12 +266,103 @@ class AppHostingLogs(TypedDict):
     detail: NotRequired[str]
 
 
+class AppHostingDatabaseBackup(TypedDict):
+    state: str
+    lastSuccessAt: NotRequired[str]
+    detail: NotRequired[str]
+
+
 class AppHostingDatabaseStatus(TypedDict):
     name: str
     engine: str
     extensions: list[str]
+    backup: NotRequired[AppHostingDatabaseBackup]
     retirementStatus: NotRequired[str]
     retirementFailure: NotRequired[str]
+
+
+class AppHostingLogHistoryQuery(TypedDict):
+    start: NotRequired[str]
+    end: NotRequired[str]
+    limit: NotRequired[int]
+
+
+class AppHostingLogHistory(TypedDict):
+    start: str
+    end: str
+    entries: list[AppHostingLogEntry]
+    excludedEntries: int
+    readable: bool
+    truncated: bool
+    detail: NotRequired[str]
+
+
+class AppHostingDatabaseRestoreRequest(TypedDict):
+    exportId: str
+    confirm: bool
+
+
+class AppHostingDatabaseRestore(TypedDict):
+    id: str
+    status: str
+    phase: str
+    isOpen: bool
+    holdsWriters: bool
+    requestedAt: NotRequired[str]
+    completedAt: NotRequired[str]
+    failure: NotRequired[str]
+
+
+class AppHostingScheduleJob(TypedDict):
+    key: str
+    name: str
+    schedule: str
+    timezone: str
+    concurrencyPolicy: str
+    activeRuns: int
+    suspended: bool
+    lastScheduledAt: NotRequired[str]
+    lastSucceededAt: NotRequired[str]
+
+
+class AppHostingScheduleRun(TypedDict):
+    name: str
+    kind: str
+    status: str
+    command: NotRequired[str]
+    durationSeconds: NotRequired[int]
+    finishedAt: NotRequired[str]
+    image: NotRequired[str]
+    message: NotRequired[str]
+    observedAt: NotRequired[str]
+    processKey: NotRequired[str]
+    reason: NotRequired[str]
+    release: NotRequired[str]
+    retryOf: NotRequired[str]
+    revision: NotRequired[str]
+    scheduledAt: NotRequired[str]
+    startedAt: NotRequired[str]
+
+
+class AppHostingScheduleJobs(TypedDict):
+    source: str
+    jobs: list[AppHostingScheduleJob]
+    runs: list[AppHostingScheduleRun]
+    detail: NotRequired[str]
+
+
+class AppHostingScheduleRunLog(TypedDict):
+    source: str
+    output: str
+    name: str
+    detail: NotRequired[str]
+
+
+class AppHostingScheduleRunAccepted(TypedDict):
+    scheduleKey: str
+    runToken: str
+    runName: str
+    message: str
 
 
 class AppHostingBucketStatus(TypedDict):
@@ -293,11 +500,14 @@ class AppHostingDatabaseExport(TypedDict):
     format: str
     restoreTool: str
     downloadable: bool
+    restorable: NotRequired[bool]
     requestedAt: NotRequired[str]
     completedAt: NotRequired[str]
     expiresAt: NotRequired[str]
+    capturedAt: NotRequired[str]
     sizeBytes: NotRequired[int]
     failureReason: NotRequired[str]
+    sourceLabel: NotRequired[str]
 
 
 class AppHostingDatabaseExportList(TypedDict):
@@ -332,7 +542,12 @@ class AppHostingDomainRecord(TypedDict):
 
 
 class AppHostingDomain(TypedDict):
-    """One of the app's own domains, with the DNS records to add now."""
+    """One of the app's own domains, with the DNS records to add now.
+
+    ``companyDomain`` is the company domain that covers the name, or the one to prove first. In
+    ``proof_needed``, ``records`` carries that company domain's TXT record, which proves every name
+    under it; it is empty when the record is not known until the next check.
+    """
 
     id: str
     hostname: str
@@ -340,6 +555,7 @@ class AppHostingDomain(TypedDict):
     state: Literal["proof_needed", "dns_pending", "https_pending", "ready", "removing"]
     records: list[AppHostingDomainRecord]
     main: bool
+    companyDomain: NotRequired[str]
 
 
 class AppHostingDomainList(TypedDict):
@@ -436,7 +652,11 @@ class AppHostingClient:
         return self._call(AppHostingDomainList, "GET", env, "/domains")
 
     def add_domain(self, env: AppHostingEnvironment, request: AppHostingDomainRequest) -> AppHostingDomain:
-        """Add a domain and return the DNS record that proves its ownership."""
+        """Add a domain.
+
+        A name a proven company domain covers goes straight on to its routing records; otherwise
+        it returns the company domain's TXT record, which proves every name under it.
+        """
         return self._call(AppHostingDomain, "POST", env, "/domains", dict(request))
 
     def check_domain(self, env: AppHostingEnvironment, domain_id: str) -> AppHostingDomain:
@@ -473,6 +693,124 @@ class AppHostingClient:
         self, env: AppHostingEnvironment, request: AppHostingGitHubRepositoryRequest
     ) -> AppHostingGitHubRepositorySelection:
         return self._call(AppHostingGitHubRepositorySelection, "POST", env, "/github/repository", dict(request))
+
+    def log_history(
+        self, env: AppHostingEnvironment, query: AppHostingLogHistoryQuery | None = None
+    ) -> AppHostingLogHistory:
+        """Retained container log lines for one window."""
+        suffix = "/log-history"
+        if query:
+            params: dict[str, str] = {}
+            start = (query.get("start") or "").strip()
+            end = (query.get("end") or "").strip()
+            limit = query.get("limit")
+            if start:
+                params["start"] = start
+            if end:
+                params["end"] = end
+            if limit is not None and limit > 0:
+                params["limit"] = str(limit)
+            if params:
+                suffix = f"{suffix}?{urlencode(params)}"
+        return self._call(AppHostingLogHistory, "GET", env, suffix)
+
+    def request_database_restore(
+        self, env: AppHostingEnvironment, request: AppHostingDatabaseRestoreRequest
+    ) -> AppHostingDatabaseRestore:
+        """Overwrite the app's live database from one finished export; confirm must be True."""
+        export_id = request["exportId"].strip()
+        if not export_id:
+            raise ValueError("custd: app hosting database restore needs an export id")
+        return self._call(
+            AppHostingDatabaseRestore,
+            "POST",
+            env,
+            "/database-restores",
+            {"exportId": export_id, "confirm": request["confirm"]},
+        )
+
+    def database_restore(self, env: AppHostingEnvironment, restore_id: str) -> AppHostingDatabaseRestore:
+        """Read one database restore operation's status and phase."""
+        restore = restore_id.strip()
+        if not restore:
+            raise ValueError("custd: app hosting database restore needs a restore id")
+        return self._call(AppHostingDatabaseRestore, "GET", env, f"/database-restores/{quote_path(restore)}")
+
+    def schedules(self, env: AppHostingEnvironment) -> AppHostingScheduleJobs:
+        """List each declared scheduled job's current state and recent runs."""
+        return self._call(AppHostingScheduleJobs, "GET", env, "/schedules")
+
+    def schedule_run_log(self, env: AppHostingEnvironment, run_name: str) -> AppHostingScheduleRunLog:
+        """Read one scheduled job run's container output on demand."""
+        run = run_name.strip()
+        if not run:
+            raise ValueError("custd: app hosting schedule run log needs a run name")
+        return self._call(AppHostingScheduleRunLog, "GET", env, f"/schedules/runs/{quote_path(run)}/log")
+
+    def pause_schedule(self, env: AppHostingEnvironment, key: str) -> None:
+        """Pause future scheduled runs of one declared job."""
+        self._exchange("POST", self._path(env, f"{_schedule_suffix(key)}/pause"))
+
+    def resume_schedule(self, env: AppHostingEnvironment, key: str) -> None:
+        """Resume future scheduled runs of one paused declared job."""
+        self._exchange("POST", self._path(env, f"{_schedule_suffix(key)}/resume"))
+
+    def run_schedule_now(self, env: AppHostingEnvironment, key: str) -> AppHostingScheduleRunAccepted:
+        """Queue an immediate run of one declared job."""
+        return self._call(AppHostingScheduleRunAccepted, "POST", env, f"{_schedule_suffix(key)}/run")
+
+    def list_org_databases(self, env: AppHostingEnvironment) -> AppHostingOrgDatabaseList:
+        """List every per-organisation PostgreSQL database in the project environment."""
+        return self._call(AppHostingOrgDatabaseList, "GET", env, "/org-databases")
+
+    def ensure_org_database(self, env: AppHostingEnvironment, organisation_uuid: str) -> AppHostingOrgDatabase:
+        """Provision and migrate one organisation's dedicated PostgreSQL database."""
+        org = _require_org_id(organisation_uuid)
+        return self._call(AppHostingOrgDatabase, "POST", env, "/org-databases", {"organisationUuid": org})
+
+    def org_database(self, env: AppHostingEnvironment, organisation_uuid: str) -> AppHostingOrgDatabase:
+        """Return one organisation database with live traffic readiness."""
+        org = _require_org_id(organisation_uuid)
+        return self._call(AppHostingOrgDatabase, "GET", env, f"/org-databases/{quote_path(org)}")
+
+    def start_org_database_fleet_migration(
+        self, env: AppHostingEnvironment, release_version: str = ""
+    ) -> AppHostingFleetMigration:
+        """Run database migrations across active organisation databases."""
+        payload: dict[str, object] = {"releaseVersion": release_version.strip()} if release_version.strip() else {}
+        return self._call(AppHostingFleetMigration, "POST", env, "/org-databases/migrate", payload)
+
+    def org_database_fleet_migration(
+        self, env: AppHostingEnvironment, migration_uuid: str
+    ) -> AppHostingFleetMigration:
+        """Read a tracked fleet migration and its target statuses."""
+        mig = _require_migration_id(migration_uuid)
+        return self._call(AppHostingFleetMigration, "GET", env, f"/org-databases/migrations/{quote_path(mig)}")
+
+    def retry_org_database_fleet_migration(
+        self, env: AppHostingEnvironment, migration_uuid: str
+    ) -> AppHostingFleetMigration:
+        """Retry only failed or incomplete targets in a fleet migration."""
+        mig = _require_migration_id(migration_uuid)
+        return self._call(AppHostingFleetMigration, "POST", env, f"/org-databases/migrations/{quote_path(mig)}/retry")
+
+    def restore_org_database(
+        self, env: AppHostingEnvironment, organisation_uuid: str, request: AppHostingOrgDatabaseRestoreRequest
+    ) -> AppHostingScopedDatabaseRestore:
+        """Trigger a scoped PITR restore of a single organisation database."""
+        org = _require_org_id(organisation_uuid)
+        return self._call(
+            AppHostingScopedDatabaseRestore, "POST", env, f"/org-databases/{quote_path(org)}/restore", dict(request)
+        )
+
+    def retire_org_database(
+        self, env: AppHostingEnvironment, organisation_uuid: str, request: AppHostingOrgDatabaseRetireRequest
+    ) -> AppHostingOrgDatabase:
+        """Schedule one organisation database for Hosting retirement after retention."""
+        org = _require_org_id(organisation_uuid)
+        return self._call(
+            AppHostingOrgDatabase, "POST", env, f"/org-databases/{quote_path(org)}/retire", dict(request)
+        )
 
     def _call(
         self,
@@ -519,8 +857,29 @@ def _domain_suffix(domain_id: str) -> str:
     return f"/domains/{quote_path(domain)}"
 
 
+def _schedule_suffix(key: str) -> str:
+    trimmed = key.strip()
+    if not trimmed:
+        raise ValueError("custd: app hosting schedule needs a key")
+    return f"/schedules/{quote_path(trimmed)}"
+
+
 def _limit_path(company_slug: str) -> str:
     company = company_slug.strip()
     if not company:
         raise ValueError("custd: app hosting needs a company slug")
     return f"/api/v1/app-hosting/companies/{quote_path(company)}/environment-limit"
+
+
+def _require_org_id(organisation_uuid: str) -> str:
+    org = organisation_uuid.strip()
+    if not org:
+        raise ValueError("custd: org database needs an organisation uuid")
+    return org
+
+
+def _require_migration_id(migration_uuid: str) -> str:
+    mig = migration_uuid.strip()
+    if not mig:
+        raise ValueError("custd: org database fleet migration needs a migration uuid")
+    return mig

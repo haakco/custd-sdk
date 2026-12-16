@@ -17,14 +17,10 @@ AppReleaseState = Literal["pending", "verified"]
 AppSignInMode = Literal["off", "invite_only", "open"]
 AppStatus = Literal["needs_attention", "removal_unfinished", "live", "not_deployed", "paused", "offboarded"]
 AuthDomainBindingLifecycle = Literal["unclaimed", "admitted", "paused", "retiring", "retired"]
-AuthDomainBindingStatus = Literal["pending", "active", "proof-withdrawn", "disabled", "releasing"]
+# "dns-removed": the sign-in domain's CNAME was removed, so sign-in on it is paused until the CNAME returns.
+AuthDomainBindingStatus = Literal["pending", "active", "proof-withdrawn", "disabled", "releasing", "dns-removed"]
 AuthDomainImageConvergence = Literal["converged", "drifted", "not-running", "unverified", "rolling-out"]
 AuthDomainImageSource = Literal["release-default", "override", "undeclared"]
-
-
-class AuthDomainDNSProof(TypedDict):
-    recordName: str
-    recordValue: str
 
 
 class AuthDomainImageSet(TypedDict, total=False):
@@ -66,22 +62,21 @@ class AuthDomainBinding(TypedDict):
     createdAt: str
     images: AuthDomainImages
     certificateExpiresAt: NotRequired[str]
-    dnsProof: NotRequired[AuthDomainDNSProof]
     dnsTarget: NotRequired[str]
     observedAt: NotRequired[str]
-    siteDomainId: NotRequired[str]
     slotRef: NotRequired[str]
 
 
 class AuthDomainBindRequest(TypedDict):
+    """Reserve ``host``; a proven company domain of the same company must cover it."""
+
     host: str
-    siteDomainId: str
 
 
 class AuthDomainMintRequest(TypedDict):
-    """Mint the env-<environment uuid> issuer host under an attested Site domain."""
+    """Reserve a platform-generated issuer host (<label>.auth.custd.com)."""
 
-    siteDomainId: str
+    label: str
 
 
 class AuthDomainImageOverrideRequest(TypedDict):
@@ -301,6 +296,82 @@ class AppSignInRequest(TypedDict):
     expectedRevision: int
 
 
+class AppNativeSignInRequest(TypedDict):
+    """Declare or remove an app's native sign-in client, at the read revision."""
+
+    enabled: bool
+    expectedRevision: int
+    customScheme: NotRequired[str]
+
+
+ClientReleaseState = Literal["pending", "verified", "withdrawn"]
+
+
+class ClientReleaseFile(TypedDict):
+    """One downloadable artifact of a client release."""
+
+    os: str
+    arch: str
+    name: str
+    sha256: str
+    size: int
+
+
+class ClientReleaseManifest(TypedDict):
+    """The whole stored contract of one client release."""
+
+    schema: int
+    releaseId: str
+    releaseVersion: str
+    createdAt: str
+    files: list[ClientReleaseFile]
+    minimumVersion: NotRequired[str]
+
+
+class ClientReleaseSummary(TypedDict):
+    """One client release in a list, without its file manifest."""
+
+    releaseId: str
+    version: str
+    state: ClientReleaseState
+    fileCount: int
+    totalBytes: int
+    createdAt: str
+    minimumVersion: NotRequired[str]
+    verifiedAt: NotRequired[str]
+    withdrawnAt: NotRequired[str]
+
+
+class ClientRelease(ClientReleaseSummary):
+    """One stored client release with its manifest."""
+
+    manifest: ClientReleaseManifest
+
+
+class ClientReleaseList(TypedDict):
+    """An environment's most recent client releases, newest first."""
+
+    releases: list[ClientReleaseSummary]
+
+
+class CreateClientReleaseRequest(TypedDict):
+    """A new client release: its version and files. The server assigns id and time."""
+
+    version: str
+    files: list[ClientReleaseFile]
+    minimumVersion: NotRequired[str]
+
+
+class ClientReleaseUploadedFile(TypedDict):
+    """The receipt for one stored client-release file."""
+
+    os: str
+    arch: str
+    name: str
+    sha256: str
+    size: int
+
+
 PurchaseHandoffCredential = AppDeployCredential
 PurchaseHandoffCredentialList = AppDeployCredentialList
 
@@ -409,3 +480,82 @@ class AppPrincipalAuthorityDecision(TypedDict):
 
     authorized: bool
     reason: AppPrincipalAuthorityReason
+
+
+AppRealtimeState = Literal["idle", "live", "limited", "unavailable"]
+
+APP_REALTIME_STATE_IDLE: AppRealtimeState = "idle"
+APP_REALTIME_STATE_LIVE: AppRealtimeState = "live"
+APP_REALTIME_STATE_LIMITED: AppRealtimeState = "limited"
+APP_REALTIME_STATE_UNAVAILABLE: AppRealtimeState = "unavailable"
+
+# Recommended short timeout (seconds) when publishing channel changes so publishing never blocks
+# an app's own write path.
+APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT: float = 2.0
+
+
+class AppRealtimeChange(TypedDict):
+    """One channel revision change published by the app server (``revision > 0``)."""
+
+    channel: str
+    revision: int
+
+
+class AppRealtimePublishBatch(TypedDict):
+    """1 to 100 channel changes published together."""
+
+    changes: list[AppRealtimeChange]
+
+
+class AppRealtimePublishResult(TypedDict):
+    """Number of changes accepted by the server (202)."""
+
+    accepted: int
+
+
+class AppRealtimeGrantRequest(TypedDict):
+    """Request for a short-lived listen-only grant (1 to 16 channels, 60 to 900 seconds)."""
+
+    channels: list[str]
+    ttlSeconds: int
+
+
+class AppRealtimeGrant(TypedDict):
+    """Opaque listen-only grant handed to a browser or native client."""
+
+    token: str
+    expiresAt: str
+
+
+class AppRealtimeWindowCounts(TypedDict):
+    """Event counts over the last hour and last 24 hours."""
+
+    lastHour: int
+    last24Hours: int
+
+
+class AppRealtimeLimits(TypedDict):
+    """Active publish, grant and subscription limits for an app environment."""
+
+    changesPerBatch: int
+    publishRatePerApp: int
+    publishBurstPerApp: int
+    publishRatePerTenant: int
+    grantRatePerApp: int
+    channelsPerGrant: int
+    minGrantTtlSeconds: int
+    maxGrantTtlSeconds: int
+    maxChannelSubscriptions: int
+
+
+class AppRealtimeStatus(TypedDict):
+    """Visible realtime live-update state for an app environment."""
+
+    state: AppRealtimeState
+    lastPublishedAt: NotRequired[str]
+    accepted: AppRealtimeWindowCounts
+    rateLimited: AppRealtimeWindowCounts
+    refused: AppRealtimeWindowCounts
+    connections: int
+    subscriptions: int
+    limits: AppRealtimeLimits

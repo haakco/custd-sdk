@@ -14,6 +14,8 @@ import urllib.parse
 import uuid
 from typing import Any, Literal, NotRequired, TypedDict, cast
 
+from ._wire import decode as _wire_decode
+from ._wire import request as _wire_request
 from .admin_auth_project_hosting import (
     AppAuditEventBatch,
     AppCreateRequest,
@@ -21,9 +23,15 @@ from .admin_auth_project_hosting import (
     AppDeployCredential,
     AppDeployCredentialList,
     AppListResponse,
+    AppNativeSignInRequest,
     AppOverview,
     AppPrincipalAuthorityDecision,
     AppPrincipalAuthorityRequest,
+    AppRealtimeGrant,
+    AppRealtimeGrantRequest,
+    AppRealtimePublishBatch,
+    AppRealtimePublishResult,
+    AppRealtimeStatus,
     AppRelease,
     AppReleaseCreateRequest,
     AppReleaseList,
@@ -41,8 +49,19 @@ from .admin_auth_project_hosting import (
     AuthDomainMintRequest,
     AuthProjectAppLinkList,
     AuthProjectBrandLogo,
+    ClientRelease,
+    ClientReleaseList,
+    ClientReleaseUploadedFile,
+    CreateClientReleaseRequest,
     PurchaseHandoffCredential,
     PurchaseHandoffCredentialList,
+)
+from .app_processing import (
+    AppProcessingCreateJobRequest,
+    AppProcessingJob,
+    AppProcessingJobList,
+    AppProcessingMergeCandidatesRequest,
+    AppProcessingStatus,
 )
 from .app_profile import ApplicationProfileAddress
 from .client import AdminClient, AdminRequestOptions
@@ -376,12 +395,20 @@ class AuthProjectHostingIngestTarget(TypedDict):
     scopeUuid: str
 
 
+class AuthProjectNativeSignIn(TypedDict):
+    """A hosted app's native sign-in declaration for desktop and CLI clients."""
+
+    enabled: bool
+    customScheme: NotRequired[str]
+
+
 class AuthProjectHosting(TypedDict):
     """Whether Custd hosts the environment's application, and what that hosting may do."""
 
     mode: str
     capabilities: list[str] | None
     ingestTarget: NotRequired[AuthProjectHostingIngestTarget]
+    nativeSignIn: NotRequired[AuthProjectNativeSignIn]
 
 
 class AuthProjectSocialProvider(TypedDict):
@@ -551,12 +578,22 @@ class AuthProjectHostedSignIn(TypedDict):
     postLogoutRedirectUri: str
 
 
+class AuthProjectHostedNativeSignIn(TypedDict):
+    """The derived native public client of a hosted app."""
+
+    audience: str
+    clientId: str
+    redirectUris: list[str]
+    customScheme: NotRequired[str]
+
+
 class AuthProjectHostingStatus(TypedDict):
     """Where a hosted environment serves, and the sign-in its hosted application uses."""
 
     host: str
     origin: str
     signIn: NotRequired[AuthProjectHostedSignIn]
+    nativeSignIn: NotRequired[AuthProjectHostedNativeSignIn]
 
 
 class AuthProjectStatus(TypedDict):
@@ -1469,7 +1506,7 @@ class AuthProjectAdminClient:
         body: AuthDomainBindRequest,
         options: AdminRequestOptions | None = None,
     ) -> AuthDomainBinding:
-        """Reserve ``host`` under an attested Site domain as the environment's issuer."""
+        """Reserve ``host`` as the environment's issuer; a proven company domain must cover it."""
         return self._domain_request("PUT", project_id, environment_id, "", dict(body), options)
 
     def mint_environment_domain(
@@ -1479,7 +1516,7 @@ class AuthProjectAdminClient:
         body: AuthDomainMintRequest,
         options: AdminRequestOptions | None = None,
     ) -> AuthDomainBinding:
-        """Reserve the Custd-derived issuer host; platform operators only."""
+        """Reserve a platform-generated issuer host (<label>.auth.custd.com); platform operators only."""
         return self._domain_request("POST", project_id, environment_id, "/mint", dict(body), options)
 
     def admit_environment_domain(
@@ -1694,6 +1731,117 @@ class AuthProjectAdminClient:
         path = f"{_app_path(slug)}/principal-authority"
         return cast(AppPrincipalAuthorityDecision, self._admin.request("POST", path, dict(request)))
 
+    def publish_app_realtime_changes(
+        self,
+        slug: str,
+        batch: AppRealtimePublishBatch,
+        options: AdminRequestOptions | None = None,
+    ) -> AppRealtimePublishResult:
+        """Publish channel revision changes for the app.
+
+        Call it with the app's server credential holding ``apps.realtime.publish``.
+        """
+        path = f"/api/v1/app-realtime/{_segment(slug)}/changes"
+        return _wire_decode(
+            AppRealtimePublishResult,
+            _wire_request(self._admin, "POST", path, body=dict(batch), options=options),
+        )
+
+    def create_app_realtime_grant(
+        self,
+        slug: str,
+        request: AppRealtimeGrantRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AppRealtimeGrant:
+        """Mint a short-lived listen-only grant for up to 16 channels.
+
+        Call it with the app's server credential holding ``apps.realtime.publish``.
+        """
+        path = f"/api/v1/app-realtime/{_segment(slug)}/grants"
+        return _wire_decode(
+            AppRealtimeGrant,
+            _wire_request(self._admin, "POST", path, body=dict(request), options=options),
+        )
+
+    def get_app_realtime_status(
+        self,
+        slug: str,
+        options: AdminRequestOptions | None = None,
+    ) -> AppRealtimeStatus:
+        """Read visible realtime live-update state for the app."""
+        path = f"/api/v1/app-realtime/{_segment(slug)}/status"
+        return _wire_decode(
+            AppRealtimeStatus,
+            _wire_request(self._admin, "GET", path, options=options),
+        )
+
+    def create_app_processing_job(
+        self,
+        slug: str,
+        request: AppProcessingCreateJobRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingJob:
+        """Submit a file in an organisation for asynchronous asset processing."""
+        path = f"/api/v1/app-processing/{_segment(slug)}/jobs"
+        return _wire_decode(
+            AppProcessingJob,
+            _wire_request(self._admin, "POST", path, body=dict(request), options=options),
+        )
+
+    def list_app_processing_jobs(
+        self,
+        slug: str,
+        organisation_id: str,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingJobList:
+        """List processing jobs for an organisation."""
+        query = urllib.parse.urlencode({"organisationId": organisation_id})
+        path = f"/api/v1/app-processing/{_segment(slug)}/jobs?{query}"
+        return _wire_decode(
+            AppProcessingJobList,
+            _wire_request(self._admin, "GET", path, options=options),
+        )
+
+    def get_app_processing_job(
+        self,
+        slug: str,
+        job_id: str,
+        organisation_id: str,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingJob:
+        """Fetch one processing job by UUID for an organisation."""
+        query = urllib.parse.urlencode({"organisationId": organisation_id})
+        path = f"/api/v1/app-processing/{_segment(slug)}/jobs/{_segment(job_id)}?{query}"
+        return _wire_decode(
+            AppProcessingJob,
+            _wire_request(self._admin, "GET", path, options=options),
+        )
+
+    def get_app_processing_status(
+        self,
+        slug: str,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingStatus:
+        """Read visible asset-processing readiness and worker count for an app."""
+        path = f"/api/v1/app-processing/{_segment(slug)}/status"
+        return _wire_decode(
+            AppProcessingStatus,
+            _wire_request(self._admin, "GET", path, options=options),
+        )
+
+    def merge_app_processing_candidates(
+        self,
+        slug: str,
+        request: AppProcessingMergeCandidatesRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingJob:
+        """Record a merged candidate provenance result for split selection."""
+        path = f"/api/v1/app-processing/{_segment(slug)}/candidates/merge"
+        return _wire_decode(
+            AppProcessingJob,
+            _wire_request(self._admin, "POST", path, body=dict(request), options=options),
+        )
+
     def pause_app(self, slug: str, options: AdminRequestOptions | None = None) -> AppSummary:
         return self._app_action(slug, "pause", None, options)
 
@@ -1708,6 +1856,77 @@ class AuthProjectAdminClient:
     ) -> AppSummary:
         """Change who may sign in; off pauses login and keeps accounts and the directory."""
         return self._app_action(slug, "sign-in", dict(body), options)
+
+    def set_app_native_sign_in(
+        self, slug: str, body: AppNativeSignInRequest, options: AdminRequestOptions | None = None
+    ) -> AppSummary:
+        """Declare or remove the app's native sign-in client for desktop and CLI clients."""
+        return self._app_action(slug, "native-sign-in", dict(body), options)
+
+    def list_client_releases(
+        self,
+        project_id: str,
+        environment_id: str,
+        limit: int | None = None,
+        options: AdminRequestOptions | None = None,
+    ) -> ClientReleaseList:
+        """List the environment's downloadable client releases, newest first."""
+        path = _client_releases_path(project_id, environment_id)
+        if limit is not None:
+            path += "?" + urllib.parse.urlencode({"limit": limit})
+        releases = self._admin.request("GET", path, None, options).get("releases") or []
+        return ClientReleaseList(releases=releases)
+
+    def create_client_release(
+        self,
+        project_id: str,
+        environment_id: str,
+        body: CreateClientReleaseRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> ClientRelease:
+        """Create a pending downloadable client release from its manifest."""
+        path = _client_releases_path(project_id, environment_id)
+        return cast(ClientRelease, self._admin.request("POST", path, dict(body), options))
+
+    def upload_client_release_file(
+        self,
+        project_id: str,
+        environment_id: str,
+        release_id: str,
+        os_name: str,
+        arch: str,
+        name: str,
+        data: bytes,
+        options: AdminRequestOptions | None = None,
+    ) -> ClientReleaseUploadedFile:
+        """Store one manifest file; bytes whose size or sha256 differ are refused."""
+        path = (
+            _client_release_path(project_id, environment_id, release_id)
+            + "/files/"
+            + _path_segment(os_name)
+            + "/"
+            + _path_segment(arch)
+            + "/"
+            + _path_segment(name)
+        )
+        return cast(
+            ClientReleaseUploadedFile,
+            self._admin.upload("POST", path, data, "application/octet-stream", options),
+        )
+
+    def verify_client_release(
+        self, project_id: str, environment_id: str, release_id: str, options: AdminRequestOptions | None = None
+    ) -> ClientRelease:
+        """Read every file back and mark the release verified when all match the manifest."""
+        path = _client_release_path(project_id, environment_id, release_id) + "/verify"
+        return cast(ClientRelease, self._admin.request("POST", path, None, options))
+
+    def withdraw_client_release(
+        self, project_id: str, environment_id: str, release_id: str, options: AdminRequestOptions | None = None
+    ) -> ClientRelease:
+        """Stop offering a withdrawn release; latest falls back to the newest good version."""
+        path = _client_release_path(project_id, environment_id, release_id) + "/withdraw"
+        return cast(ClientRelease, self._admin.request("POST", path, None, options))
 
     def _app_action(
         self, slug: str, action: str, body: dict[str, Any] | None, options: AdminRequestOptions | None
@@ -1883,6 +2102,18 @@ def _principal_audiences_path(target: ApplicationPrincipalTarget) -> str:
 
 def _release_path(project_id: str, environment_id: str, release_id: str) -> str:
     return f"{_environment_path(project_id, environment_id)}/releases/{_segment(release_id)}"
+
+
+def _client_releases_path(project_id: str, environment_id: str) -> str:
+    return f"{_environment_path(project_id, environment_id)}/client-releases"
+
+
+def _client_release_path(project_id: str, environment_id: str, release_id: str) -> str:
+    return f"{_client_releases_path(project_id, environment_id)}/{_segment(release_id)}"
+
+
+def _path_segment(value: str) -> str:
+    return urllib.parse.quote(value, safe="")
 
 
 def _brand_logo_form(filename: str, data: bytes) -> tuple[bytes, str]:

@@ -96,6 +96,8 @@ type AdminClient struct {
 	AuthProjects             *AuthProjectAdminClient
 	DataScopes               *DataScopeAdminClient
 	UncertaintyModels        *UncertaintyModelAdminClient
+	CompanyRoles             *CompanyRoleAdminClient
+	Superusers               *SuperuserAdminClient
 	CampaignEmail            *CampaignEmailAdminClient
 	EmailRelay               *EmailRelayAdminClient
 	SDKUsage                 *SDKUsageAdminClient
@@ -106,6 +108,10 @@ type AdminClient struct {
 	RLS                      *RLSAdminClient
 	ErrorIssues              *ErrorIssueAdminClient
 	ManagedAudit             *ManagedAuditAdminClient
+	ProtectedDomains         *ProtectedDomainAdminClient
+	ProtectedDomainSync      *ProtectedDomainSyncClient
+	Domains                  *CompanyDomainAdminClient
+	DomainReleases           *DomainReleaseAdminClient
 	Ingest                   *IngestAdminClient
 
 	// Surfaces added for custdctl parity (M6.2). Each returns
@@ -163,6 +169,8 @@ func newAdminClient(client *CustdClient) *AdminClient {
 	admin.AuthProjects = &AuthProjectAdminClient{admin: admin}
 	admin.DataScopes = newDataScopeAdminClient(admin)
 	admin.UncertaintyModels = &UncertaintyModelAdminClient{admin: admin}
+	admin.CompanyRoles = &CompanyRoleAdminClient{admin: admin}
+	admin.Superusers = &SuperuserAdminClient{admin: admin}
 	admin.CampaignEmail = &CampaignEmailAdminClient{admin: admin}
 	admin.EmailRelay = &EmailRelayAdminClient{admin: admin}
 	admin.SDKUsage = &SDKUsageAdminClient{admin: admin}
@@ -173,6 +181,10 @@ func newAdminClient(client *CustdClient) *AdminClient {
 	admin.RLS = &RLSAdminClient{admin: admin}
 	admin.ErrorIssues = &ErrorIssueAdminClient{admin: admin}
 	admin.ManagedAudit = &ManagedAuditAdminClient{admin: admin}
+	admin.ProtectedDomains = &ProtectedDomainAdminClient{admin: admin}
+	admin.ProtectedDomainSync = &ProtectedDomainSyncClient{admin: admin}
+	admin.Domains = &CompanyDomainAdminClient{admin: admin}
+	admin.DomainReleases = &DomainReleaseAdminClient{admin: admin}
 	admin.Ingest = &IngestAdminClient{admin: admin}
 	admin.Impersonation = &ImpersonationAdminClient{admin: admin}
 	admin.Webhooks = &NotificationWebhookAdminClient{admin: admin}
@@ -337,6 +349,26 @@ func (c *OAuthClientAdminClient) UpdateScopes(
 	return &out, err
 }
 
+// SetRoles replaces the roles, and optionally the permission narrowing and capabilities, of a
+// tenant machine credential. Roles are re-resolved at each token issue, so editing a role
+// changes the credential within one token lifetime. A caller cannot give a credential a role
+// or permission it does not hold itself.
+func (c *OAuthClientAdminClient) SetRoles(
+	ctx context.Context,
+	clientID string,
+	req AdminOAuthClientRolesRequest,
+) (*AdminOAuthClient, error) {
+	var out AdminOAuthClient
+	err := c.admin.request(
+		ctx,
+		http.MethodPut,
+		"/oauth-clients/"+url.PathEscape(clientID)+"/roles",
+		req,
+		&out,
+	)
+	return &out, err
+}
+
 func (c *SiteAdminClient) Create(ctx context.Context, req AdminSiteCreate) (*AdminSiteCreateResponse, error) {
 	var site AdminSiteCreateResponse
 	err := c.admin.request(ctx, http.MethodPost, "/sites", req, &site)
@@ -394,7 +426,7 @@ func (c *SchemaAdminClient) Register(
 	return &schema, nil
 }
 
-// Validate runs the stateless dialect validator (jsonschema or avro).
+// Validate runs the stateless JSON Schema validator.
 func (c *SchemaAdminClient) Validate(
 	ctx context.Context,
 	req AdminSchemaValidateRequest,

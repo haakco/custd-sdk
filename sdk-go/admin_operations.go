@@ -97,8 +97,10 @@ type AuthDomainImageOverrideStatus struct {
 	State             string     `json:"state"`
 }
 
+// MintAuthDomainRequest names the readable subdomain label for a platform-generated issuer
+// hostname (<label>.auth.custd.com).
 type MintAuthDomainRequest struct {
-	SiteDomainID string `json:"siteDomainId"`
+	Label string `json:"label"`
 }
 
 type AppItemEnvironmentLink struct {
@@ -136,6 +138,14 @@ const (
 type AppSignInRequest struct {
 	ExpectedRevision int64         `json:"expectedRevision"`
 	Mode             AppSignInMode `json:"mode"`
+}
+
+// AppNativeSignInRequest declares or removes an app's native sign-in client: its second
+// public client for desktop and CLI clients. Enabled needs hosted web sign-in on.
+type AppNativeSignInRequest struct {
+	Enabled          bool   `json:"enabled"`
+	CustomScheme     string `json:"customScheme,omitempty"`
+	ExpectedRevision int64  `json:"expectedRevision"`
 }
 
 type StorageLimitUpdateRequest struct {
@@ -568,7 +578,7 @@ func (c *AuthProjectAdminClient) ClearDomainImageOverride(ctx context.Context, p
 	return &out, err
 }
 
-// MintDomain reserves a platform-generated issuer hostname for an installed environment.
+// MintDomain reserves a platform-generated issuer hostname (<label>.auth.custd.com) for an installed environment.
 func (c *AuthProjectAdminClient) MintDomain(ctx context.Context, projectID string, environmentID string, req MintAuthDomainRequest, options AuthProjectRequestOptions) (*AuthDomainBinding, error) {
 	var out AuthDomainBinding
 	err := c.admin.requestWithHeaders(ctx, http.MethodPost, "/auth-projects/"+url.PathEscape(projectID)+"/environments/"+url.PathEscape(environmentID)+"/domain/mint", req, &out, authProjectHeaders(options))
@@ -616,6 +626,16 @@ func (c *AuthProjectAdminClient) RepairApp(ctx context.Context, slug string, opt
 	}
 	var out AppSummary
 	err := c.admin.requestWithHeaders(ctx, http.MethodPost, "/apps/"+url.PathEscape(slug)+"/repair", nil, &out, authProjectHeaders(options))
+	return &out, err
+}
+
+// SetAppNativeSignIn declares or removes an app's native sign-in client.
+func (c *AuthProjectAdminClient) SetAppNativeSignIn(ctx context.Context, slug string, req AppNativeSignInRequest, options AuthProjectRequestOptions) (*AppSummary, error) {
+	if err := requireAuthProjectIdempotencyKey(options); err != nil {
+		return nil, err
+	}
+	var out AppSummary
+	err := c.admin.requestWithHeaders(ctx, http.MethodPost, "/apps/"+url.PathEscape(slug)+"/native-sign-in", req, &out, authProjectHeaders(options))
 	return &out, err
 }
 
@@ -685,20 +705,6 @@ func (c *TimePlanAdminClient) ListRunPredictions(ctx context.Context, companySlu
 func (c *UsageAdminClient) ListStorageUsage(ctx context.Context) (*StorageUsageSummary, error) {
 	var out StorageUsageSummary
 	err := c.admin.request(ctx, http.MethodGet, "/storage-usage", nil, &out)
-	return &out, err
-}
-
-// Approve marks a domain verified on a HaakCo system administrator's confirmation.
-func (c *SiteDomainAdminClient) Approve(ctx context.Context, companySlug string, domainUUID string) (*AdminSiteDomain, error) {
-	var out AdminSiteDomain
-	err := c.request(ctx, http.MethodPost, siteQueryPath("/site-domains/"+url.PathEscape(domainUUID)+"/approval", url.Values{companySlugQueryParameter: {companySlug}}), nil, &out)
-	return &out, err
-}
-
-// RevokeApproval withdraws a HaakCo system administrator's approval of a domain.
-func (c *SiteDomainAdminClient) RevokeApproval(ctx context.Context, companySlug string, domainUUID string) (*AdminSiteDomain, error) {
-	var out AdminSiteDomain
-	err := c.request(ctx, http.MethodDelete, siteQueryPath("/site-domains/"+url.PathEscape(domainUUID)+"/approval", url.Values{companySlugQueryParameter: {companySlug}}), nil, &out)
 	return &out, err
 }
 

@@ -154,6 +154,22 @@ export class SiteDomainAdminClient {
     addDMARCReport(domainUuid, body, options) {
         return this.send("POST", `${domainPath(domainUuid)}/dmarc-reports`, {}, body, options);
     }
+    /** Reads mail complaint summaries kept for a domain over the last 90 days. */
+    getMailComplaints(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/mail-complaints`, {}, undefined, options);
+    }
+    /** Keeps one mail complaint summary report; sending it again changes nothing. A conflict under the same key is refused (409). */
+    addMailComplaint(domainUuid, body, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/mail-complaints`, {}, body, options);
+    }
+    /** Reads Google Postmaster Tools spam-rate summary and freshness for a domain. */
+    getMailPostmaster(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/mail-postmaster`, {}, undefined, options);
+    }
+    /** Records one daily Google Postmaster Tools spam-rate reading for a domain. */
+    addMailPostmasterReading(domainUuid, body, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/mail-postmaster`, {}, body, options);
+    }
     /** Reads the domain's sending addresses and the latest check of them and its mail servers. */
     getMailCheck(domainUuid, options) {
         return this.send("GET", `${domainPath(domainUuid)}/mail-check`, {}, undefined, options);
@@ -170,7 +186,10 @@ export class SiteDomainAdminClient {
     create(body, options) {
         return this.send("POST", siteDomainsPath, {}, body, options);
     }
-    /** Lists one Site's domains. A site-bound credential may omit siteUuid for its own Site. */
+    /**
+     * Lists one Site's domains, or without siteUuid every Site's in one request; each domain names its
+     * siteUuid. A site-bound credential always gets only its own Site's.
+     */
     list(siteUuid, options) {
         return this.send("GET", siteDomainsPath, { siteUuid }, undefined, options);
     }
@@ -204,9 +223,17 @@ export class SiteDomainAdminClient {
     listFindings(domainUuid, state, options) {
         return this.send("GET", `${domainPath(domainUuid)}/findings`, { state }, undefined, options);
     }
+    /** Replaces the active external findings reported for a domain by one reporter. */
+    syncExternalFindings(domainUuid, body, options) {
+        return this.send("PUT", `${domainPath(domainUuid)}/external-findings`, {}, body, options);
+    }
     /** Removes a domain and its findings. */
     delete(domainUuid, options) {
         return this.send("DELETE", domainPath(domainUuid), {}, undefined, options);
+    }
+    /** Updates how Custd watches this domain and whether it is canonical or temporary. */
+    updateSettings(domainUuid, body, options) {
+        return this.send("PUT", `${domainPath(domainUuid)}/settings`, {}, body, options);
     }
     /** Chooses how a domain is checked. It works before verification, so a domain can be paused before its first check. */
     setCheckMode(domainUuid, mode, options) {
@@ -673,14 +700,6 @@ export class SiteDomainAdminClient {
     /** Stops tracking a keyword and removes its observations. */
     untrackKeyword(domainUuid, keywordUuid, options) {
         return this.send("DELETE", rankingKeywordPath(domainUuid, keywordUuid), {}, undefined, options);
-    }
-    /** Approves a domain as a HaakCo system administrator, which verifies it (verifiedBy "operator"). */
-    approve(domainUuid, options) {
-        return this.send("POST", `${domainPath(domainUuid)}/approval`, {}, undefined, options);
-    }
-    /** Withdraws a system administrator's approval; the domain stays verified only by its own proof. */
-    withdrawApproval(domainUuid, options) {
-        return this.send("DELETE", `${domainPath(domainUuid)}/approval`, {}, undefined, options);
     }
     /** Queues a public uptime check for a verified domain with active checks and returns the domain. */
     requestUptimeCheck(domainUuid, options) {

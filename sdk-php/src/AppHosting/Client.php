@@ -129,7 +129,10 @@ final class Client
         return DomainList::fromPayload($this->http->object('GET', $environment->path().'/domains'));
     }
 
-    /** Add a domain and get the DNS record that proves its ownership. */
+    /**
+     * Add a domain. A name a proven company domain covers goes straight on to its routing records; otherwise it
+     * returns the company domain's TXT record, which proves every name under it.
+     */
     public function addDomain(Environment $environment, DomainRequest $request): Domain
     {
         return Domain::fromPayload($this->http->object('POST', $environment->path().'/domains', [], $request->serialise()));
@@ -196,6 +199,177 @@ final class Client
     public function selectRepository(Environment $environment, GitHubRepositoryRequest $request): GitHubRepositorySelection
     {
         return GitHubRepositorySelection::fromPayload($this->http->object('POST', $environment->path().'/github/repository', [], $request->serialise()));
+    }
+
+    /** Read retained server container log lines for one window. */
+    public function logHistory(Environment $environment, LogHistoryQuery $query = new LogHistoryQuery()): LogHistory
+    {
+        return LogHistory::fromPayload($this->http->object('GET', $environment->path().'/log-history', $query->parameters()));
+    }
+
+    /** Overwrite the app's live database from one finished export; confirm must be true. */
+    public function requestDatabaseRestore(Environment $environment, DatabaseRestoreRequest $request): DatabaseRestore
+    {
+        return DatabaseRestore::fromPayload($this->http->object('POST', $environment->path().'/database-restores', [], $request->serialise()));
+    }
+
+    /** Read one database restore operation's status and phase. */
+    public function databaseRestore(Environment $environment, string $restoreId): DatabaseRestore
+    {
+        $restore = trim($restoreId);
+        if ($restore === '') {
+            throw new \InvalidArgumentException('custd: app hosting database restore needs a restore id');
+        }
+
+        return DatabaseRestore::fromPayload($this->http->object('GET', $environment->path().'/database-restores/'.rawurlencode($restore)));
+    }
+
+    /** List each declared scheduled job's current state and recent runs. */
+    public function schedules(Environment $environment): ScheduleJobs
+    {
+        return ScheduleJobs::fromPayload($this->http->object('GET', $environment->path().'/schedules'));
+    }
+
+    /** Read one scheduled job run's container output on demand. */
+    public function scheduleRunLog(Environment $environment, string $runName): ScheduleRunLog
+    {
+        $run = trim($runName);
+        if ($run === '') {
+            throw new \InvalidArgumentException('custd: app hosting schedule run log needs a run name');
+        }
+
+        return ScheduleRunLog::fromPayload($this->http->object('GET', $environment->path().'/schedules/runs/'.rawurlencode($run).'/log'));
+    }
+
+    /** Pause future scheduled runs of one declared job. */
+    public function pauseSchedule(Environment $environment, string $key): void
+    {
+        $this->http->none('POST', self::schedulePath($environment, $key).'/pause');
+    }
+
+    /** Resume future scheduled runs of one paused declared job. */
+    public function resumeSchedule(Environment $environment, string $key): void
+    {
+        $this->http->none('POST', self::schedulePath($environment, $key).'/resume');
+    }
+
+    /** Queue an immediate run of one declared job. */
+    public function runScheduleNow(Environment $environment, string $key): ScheduleRunAccepted
+    {
+        return ScheduleRunAccepted::fromPayload($this->http->object('POST', self::schedulePath($environment, $key).'/run'));
+    }
+
+    /** List every per-organisation PostgreSQL database in the project environment. */
+    public function listOrgDatabases(Environment $environment): OrgDatabaseList
+    {
+        return OrgDatabaseList::fromPayload($this->http->object('GET', $environment->path().'/org-databases'));
+    }
+
+    /** Provision and migrate one organisation's dedicated PostgreSQL database. */
+    public function ensureOrgDatabase(Environment $environment, string $organisationUuid): OrgDatabase
+    {
+        $org = self::requireSegment($organisationUuid, 'organisation uuid', 'org database');
+
+        return OrgDatabase::fromPayload(
+            $this->http->object('POST', $environment->path().'/org-databases', [], ['organisationUuid' => $org]),
+        );
+    }
+
+    /** Read one organisation database with live traffic readiness. */
+    public function orgDatabase(Environment $environment, string $organisationUuid): OrgDatabase
+    {
+        return OrgDatabase::fromPayload($this->http->object('GET', self::orgDatabasePath($environment, $organisationUuid)));
+    }
+
+    /** Run database migrations across every active organisation database. */
+    public function startOrgDatabaseFleetMigration(Environment $environment, string $releaseVersion = ''): FleetMigration
+    {
+        $body = [];
+        $trimmed = trim($releaseVersion);
+        if ($trimmed !== '') {
+            $body['releaseVersion'] = $trimmed;
+        }
+
+        return FleetMigration::fromPayload($this->http->object('POST', $environment->path().'/org-databases/migrate', [], $body));
+    }
+
+    /** Read one tracked fleet migration and its target statuses. */
+    public function orgDatabaseFleetMigration(Environment $environment, string $migrationUuid): FleetMigration
+    {
+        return FleetMigration::fromPayload($this->http->object('GET', self::fleetMigrationPath($environment, $migrationUuid)));
+    }
+
+    /** Retry only failed or incomplete targets in one fleet migration. */
+    public function retryOrgDatabaseFleetMigration(Environment $environment, string $migrationUuid): FleetMigration
+    {
+        return FleetMigration::fromPayload(
+            $this->http->object('POST', self::fleetMigrationPath($environment, $migrationUuid).'/retry'),
+        );
+    }
+
+    /** Trigger a single-organisation scoped PITR restore. */
+    public function restoreOrgDatabase(
+        Environment $environment,
+        string $organisationUuid,
+        OrgDatabaseRestoreRequest $request,
+    ): ScopedDatabaseRestore {
+        return ScopedDatabaseRestore::fromPayload(
+            $this->http->object(
+                'POST',
+                self::orgDatabasePath($environment, $organisationUuid, 'org database restore').'/restore',
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    /** Retire one organisation database after retention days. */
+    public function retireOrgDatabase(
+        Environment $environment,
+        string $organisationUuid,
+        OrgDatabaseRetireRequest $request,
+    ): OrgDatabase {
+        return OrgDatabase::fromPayload(
+            $this->http->object(
+                'POST',
+                self::orgDatabasePath($environment, $organisationUuid, 'org database retire').'/retire',
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    private static function requireSegment(string $value, string $noun, string $context): string
+    {
+        $trimmed = trim($value);
+        if ($trimmed === '') {
+            throw new \InvalidArgumentException("custd: {$context} needs a {$noun}");
+        }
+
+        return $trimmed;
+    }
+
+    private static function orgDatabasePath(
+        Environment $environment,
+        string $organisationUuid,
+        string $context = 'org database',
+    ): string {
+        return $environment->path().'/org-databases/'.rawurlencode(self::requireSegment($organisationUuid, 'organisation uuid', $context));
+    }
+
+    private static function fleetMigrationPath(Environment $environment, string $migrationUuid): string
+    {
+        return $environment->path().'/org-databases/migrations/'.rawurlencode(self::requireSegment($migrationUuid, 'migration uuid', 'org database fleet migration'));
+    }
+
+    private static function schedulePath(Environment $environment, string $key): string
+    {
+        $trimmed = trim($key);
+        if ($trimmed === '') {
+            throw new \InvalidArgumentException('custd: app hosting schedule needs a key');
+        }
+
+        return $environment->path().'/schedules/'.rawurlencode($trimmed);
     }
 
     private static function domainPath(Environment $environment, string $domainId): string

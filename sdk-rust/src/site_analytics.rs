@@ -344,6 +344,9 @@ pub struct SiteAIKey {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub check_failure: Option<SiteAIKeyCheckFailure>,
     pub provider: SiteAIProvider,
+    /// Why the provider refused the key; absent when the reason is unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal_reason: Option<SiteAIKeyRefusal>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refused_at: Option<String>,
     pub status: SiteAIKeyStatus,
@@ -393,6 +396,20 @@ pub enum SiteAIKeyCheckFailure {
     UnusableResponse,
     #[serde(rename = "key-unreadable")]
     KeyUnreadable,
+}
+
+/// Why the provider refused a key.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteAIKeyRefusal {
+    /// The provider does not accept the key. Remove it and add a new key.
+    #[serde(rename = "key-rejected")]
+    KeyRejected,
+    /// The key may not use the model. Check its project, permissions or region.
+    #[serde(rename = "access-denied")]
+    AccessDenied,
+    /// The key's account has no credit or reached its spend limit.
+    #[serde(rename = "no-credit")]
+    NoCredit,
 }
 
 /// Asks the tenant to act on its keys.

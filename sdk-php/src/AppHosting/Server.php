@@ -22,6 +22,8 @@ final readonly class Server
      * @param list<SecretEnv> $secrets
      * @param list<string> $systemPackages
      * @param list<string> $buildCommand
+     * @param list<Schedule> $schedules
+     * @param list<string> $sourceExclude
      */
     public function __construct(
         public string $repositorySelectionUuid,
@@ -36,6 +38,9 @@ final readonly class Server
         public array $secrets = [],
         public array $systemPackages = [],
         public array $buildCommand = [],
+        public array $schedules = [],
+        public ?string $packageSize = null,
+        public array $sourceExclude = [],
     ) {
     }
 
@@ -54,6 +59,9 @@ final readonly class Server
             array_map(SecretEnv::fromPayload(...), Fields::optionalObjects($payload, 'secrets') ?? []),
             Fields::optionalStrings($payload, 'systemPackages') ?? [],
             Fields::optionalStrings($payload, 'buildCommand') ?? [],
+            array_map(Schedule::fromPayload(...), Fields::optionalObjects($payload, 'schedules') ?? []),
+            Fields::optionalString($payload, 'packageSize'),
+            Fields::optionalStrings($payload, 'sourceExclude') ?? [],
         );
     }
 
@@ -85,6 +93,15 @@ final readonly class Server
         }
         if ($this->systemPackages !== []) {
             $payload['systemPackages'] = $this->systemPackages;
+        }
+        if ($this->schedules !== []) {
+            $payload['schedules'] = array_map(static fn (Schedule $schedule): array => $schedule->serialise(), $this->schedules);
+        }
+        if ($this->packageSize !== null) {
+            $payload['packageSize'] = $this->packageSize;
+        }
+        if ($this->sourceExclude !== []) {
+            $payload['sourceExclude'] = $this->sourceExclude;
         }
 
         return $payload;

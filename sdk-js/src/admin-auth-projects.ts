@@ -9,6 +9,23 @@
 // company. A human administrator's own token subject is the actor and leaves
 // the option unset.
 
+import {
+  type AppProcessingCreateJobRequest,
+  type AppProcessingJob,
+  type AppProcessingJobList,
+  type AppProcessingMergeCandidatesRequest,
+  type AppProcessingStatus,
+  appProcessingPath,
+} from "./admin-app-processing.js";
+import {
+  APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS,
+  type AppRealtimeGrant,
+  type AppRealtimeGrantRequest,
+  type AppRealtimePublishBatch,
+  type AppRealtimePublishResult,
+  type AppRealtimeStatus,
+  appRealtimePath,
+} from "./admin-app-realtime.js";
 import type {
   AppRelease,
   AppReleaseCreateRequest,
@@ -31,6 +48,7 @@ import {
   type AppDeployCredential,
   type AppDeployCredentialList,
   type AppListResponse,
+  type AppNativeSignInRequest,
   type AppOverview,
   type AppSignInRequest,
   type AppSummary,
@@ -46,6 +64,12 @@ import type {
   AuthProjectDomainImageOverrideRequest,
   AuthProjectDomainMintRequest,
 } from "./admin-auth-project-domain.js";
+import type {
+  ClientRelease,
+  ClientReleaseList,
+  ClientReleaseUploadedFile,
+  CreateClientReleaseRequest,
+} from "./admin-client-releases.js";
 import type { ApplicationProfileAddress } from "./app-account.js";
 import type { RequestOptions } from "./index.js";
 
@@ -951,7 +975,14 @@ export class AuthProjectRealmProvisionError extends Error {
 type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 
 export class AuthProjectAdminClient {
-  constructor(private readonly request: AdminRequester) {}
+  private readonly nonAdminRequest: AdminRequester;
+
+  constructor(
+    private readonly request: AdminRequester,
+    nonAdminRequest?: AdminRequester,
+  ) {
+    this.nonAdminRequest = nonAdminRequest ?? request;
+  }
 
   /**
    * List up to 100 environments the named owning user owns or operates. Pass the
@@ -1171,6 +1202,70 @@ export class AuthProjectAdminClient {
     return this.request<AppReleasePromotion>("POST", path, undefined, options);
   }
 
+  /** Read the environment's most recent client releases. Omit `limit` for the server default. */
+  listClientReleases(
+    projectId: string,
+    environmentId: string,
+    limit?: number,
+    options?: RequestOptions,
+  ): Promise<ClientReleaseList> {
+    const path = clientReleasesPath(projectId, environmentId);
+    return this.request<ClientReleaseList>("GET", limit ? `${path}?limit=${limit}` : path, undefined, options);
+  }
+
+  /** Record a new, pending client release from its manifest. */
+  createClientRelease(
+    projectId: string,
+    environmentId: string,
+    body: CreateClientReleaseRequest,
+    options?: RequestOptions,
+  ): Promise<ClientRelease> {
+    return this.request<ClientRelease>("POST", clientReleasesPath(projectId, environmentId), body, options);
+  }
+
+  /**
+   * Store one manifest file of a pending client release as its raw bytes, addressed by operating
+   * system, architecture and file name. The server refuses bytes whose size or sha256 differ
+   * from the manifest.
+   */
+  uploadClientReleaseFile(
+    projectId: string,
+    environmentId: string,
+    releaseId: string,
+    os: string,
+    arch: string,
+    name: string,
+    bytes: Uint8Array,
+    options?: RequestOptions,
+  ): Promise<ClientReleaseUploadedFile> {
+    const path =
+      `${clientReleasePath(projectId, environmentId, releaseId)}/files/` +
+      `${encodeURIComponent(os)}/${encodeURIComponent(arch)}/${encodeURIComponent(name)}`;
+    return this.request<ClientReleaseUploadedFile>("POST", path, bytes, options);
+  }
+
+  /** Read every file back and mark the release verified when all of them match the manifest. */
+  verifyClientRelease(
+    projectId: string,
+    environmentId: string,
+    releaseId: string,
+    options?: RequestOptions,
+  ): Promise<ClientRelease> {
+    const path = `${clientReleasePath(projectId, environmentId, releaseId)}/verify`;
+    return this.request<ClientRelease>("POST", path, undefined, options);
+  }
+
+  /** Stop offering a withdrawn release; latest falls back to the newest good version. */
+  withdrawClientRelease(
+    projectId: string,
+    environmentId: string,
+    releaseId: string,
+    options?: RequestOptions,
+  ): Promise<ClientRelease> {
+    const path = `${clientReleasePath(projectId, environmentId, releaseId)}/withdraw`;
+    return this.request<ClientRelease>("POST", path, undefined, options);
+  }
+
   /**
    * Create an app with hosting, traffic, error capture and app data on; `signIn` also turns on
    * invite-only sign-in. Repeating the same body and Idempotency-Key finishes a create that did
@@ -1240,6 +1335,11 @@ export class AuthProjectAdminClient {
     return this.request<AppSummary>("POST", `${appPath(slug)}/sign-in`, body, requireIdempotencyKey(options));
   }
 
+  /** Declare or remove the app's native sign-in client for desktop and CLI clients. */
+  setAppNativeSignIn(slug: string, body: AppNativeSignInRequest, options?: RequestOptions): Promise<AppSummary> {
+    return this.request<AppSummary>("POST", `${appPath(slug)}/native-sign-in`, body, requireIdempotencyKey(options));
+  }
+
   /** Remove a deploy credential. Repeating a delete that failed part-way finishes it. */
   async deleteAppDeployCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void> {
     const path = `${appPath(slug)}/deploy-credentials/${encodeURIComponent(clientId)}`;
@@ -1291,13 +1391,114 @@ export class AuthProjectAdminClient {
     return this.request<AppPrincipalAuthorityDecision>("POST", path, request, options);
   }
 
+  /**
+   * Publish a batch of channel revision changes for the app. Call it with the app's server
+   * credential holding `apps.realtime.publish`. Applies a short default timeout when no `signal`
+   * is passed so publishing never blocks an app write.
+   */
+  async publishAppRealtimeChanges(
+    slug: string,
+    batch: AppRealtimePublishBatch,
+    options?: RequestOptions,
+  ): Promise<AppRealtimePublishResult> {
+    const path = `${appRealtimePath(slug)}/changes`;
+    if (options?.signal) {
+      return this.nonAdminRequest<AppRealtimePublishResult>("POST", path, batch, options);
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS);
+    try {
+      return await this.nonAdminRequest<AppRealtimePublishResult>("POST", path, batch, {
+        ...options,
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * Mint a short-lived listen-only grant for up to 16 channels. Call it with the app's server
+   * credential holding `apps.realtime.publish` and hand the grant to the client.
+   */
+  createAppRealtimeGrant(
+    slug: string,
+    request: AppRealtimeGrantRequest,
+    options?: RequestOptions,
+  ): Promise<AppRealtimeGrant> {
+    return this.nonAdminRequest<AppRealtimeGrant>("POST", `${appRealtimePath(slug)}/grants`, request, options);
+  }
+
+  /**
+   * Read visible realtime live-update state for the app. Callable with an app server credential
+   * holding `apps.realtime.publish` or by a signed-in member allowed to read the app.
+   */
+  getAppRealtimeStatus(slug: string, options?: RequestOptions): Promise<AppRealtimeStatus> {
+    return this.nonAdminRequest<AppRealtimeStatus>("GET", `${appRealtimePath(slug)}/status`, undefined, options);
+  }
+
+  /** Submit a file in an organisation for asynchronous asset processing. */
+  createAppProcessingJob(
+    slug: string,
+    request: AppProcessingCreateJobRequest,
+    options?: RequestOptions,
+  ): Promise<AppProcessingJob> {
+    return this.nonAdminRequest<AppProcessingJob>("POST", `${appProcessingPath(slug)}/jobs`, request, options);
+  }
+
+  /** List processing jobs for an organisation. */
+  listAppProcessingJobs(slug: string, organisationId: string, options?: RequestOptions): Promise<AppProcessingJobList> {
+    const query = new URLSearchParams({ organisationId });
+    return this.nonAdminRequest<AppProcessingJobList>(
+      "GET",
+      `${appProcessingPath(slug)}/jobs?${query.toString()}`,
+      undefined,
+      options,
+    );
+  }
+
+  /** Fetch one processing job by UUID for an organisation. */
+  getAppProcessingJob(
+    slug: string,
+    jobId: string,
+    organisationId: string,
+    options?: RequestOptions,
+  ): Promise<AppProcessingJob> {
+    const query = new URLSearchParams({ organisationId });
+    return this.nonAdminRequest<AppProcessingJob>(
+      "GET",
+      `${appProcessingPath(slug)}/jobs/${encodeURIComponent(jobId)}?${query.toString()}`,
+      undefined,
+      options,
+    );
+  }
+
+  /** Read visible asset-processing readiness and worker count for an app. */
+  getAppProcessingStatus(slug: string, options?: RequestOptions): Promise<AppProcessingStatus> {
+    return this.nonAdminRequest<AppProcessingStatus>("GET", `${appProcessingPath(slug)}/status`, undefined, options);
+  }
+
+  /** Record a merged candidate provenance result for split text/description selection. */
+  mergeAppProcessingCandidates(
+    slug: string,
+    request: AppProcessingMergeCandidatesRequest,
+    options?: RequestOptions,
+  ): Promise<AppProcessingJob> {
+    return this.nonAdminRequest<AppProcessingJob>(
+      "POST",
+      `${appProcessingPath(slug)}/candidates/merge`,
+      request,
+      options,
+    );
+  }
+
   /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
   async deletePurchaseHandoffCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void> {
     const path = `${appPath(slug)}/purchase-handoff-credentials/${encodeURIComponent(clientId)}`;
     await this.request<null>("DELETE", path, undefined, options);
   }
 
-  /** Read the environment's authentication hostname, its state and the DNS records it needs. */
+  /** Read the environment's authentication hostname, its state and the CNAME target it needs. */
   getEnvironmentAuthDomain(
     projectId: string,
     environmentId: string,
@@ -1306,7 +1507,7 @@ export class AuthProjectAdminClient {
     return this.authDomainRequest("GET", projectId, environmentId, "", undefined, options);
   }
 
-  /** Reserve a verified hostname for the environment. */
+  /** Reserve a hostname a proven company domain covers for the environment. An uncovered host is refused with 422 auth_domain_unverified. */
   bindEnvironmentAuthDomain(
     projectId: string,
     environmentId: string,
@@ -1316,7 +1517,7 @@ export class AuthProjectAdminClient {
     return this.authDomainRequest("PUT", projectId, environmentId, "", body, options);
   }
 
-  /** Reserve a platform-generated issuer hostname for an installed environment. Operators only. */
+  /** Reserve a platform-generated issuer hostname (<label>.auth.custd.com) for an installed environment. Operators only. */
   mintEnvironmentAuthDomain(
     projectId: string,
     environmentId: string,
@@ -1772,6 +1973,14 @@ function appReleasesPath(projectId: string, environmentId: string): string {
 
 function appReleasePath(projectId: string, environmentId: string, releaseId: string): string {
   return `${appReleasesPath(projectId, environmentId)}/${encodeURIComponent(releaseId)}`;
+}
+
+function clientReleasesPath(projectId: string, environmentId: string): string {
+  return `${environmentDesiredStatePath(projectId, environmentId)}/client-releases`;
+}
+
+function clientReleasePath(projectId: string, environmentId: string, releaseId: string): string {
+  return `${clientReleasesPath(projectId, environmentId)}/${encodeURIComponent(releaseId)}`;
 }
 
 // applicationPrincipalPath addresses one application principal inside one

@@ -12,8 +12,8 @@ pub fn rows() -> Vec<Row> {
     vec![
         row(
             "admin-api GET /api/v1/admin/event-types",
-            "/api/v1/admin/event-types",
-            |c| drop(c.custd.list_event_types()),
+            "/api/v1/admin/event-types?companySlug=acme",
+            |c| drop(c.custd.list_event_types(Some("acme"))),
             round_trip::<EventTypeConfigListResponse>,
         ),
         bodiless(

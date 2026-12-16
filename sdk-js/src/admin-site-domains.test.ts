@@ -128,6 +128,136 @@ describe("site domain admin client", () => {
     expect(sent(fetchImpl, 1)).toEqual({ url, method: "GET", body: undefined });
   });
 
+  it("adds and reads mail complaint reports", async () => {
+    const result = {
+      domainUuid,
+      lastReceivedAt: "2026-12-12T10:00:00Z",
+      totalIncidents: 3,
+      days: [{ date: "2026-12-12", reports: 1, incidents: 3 }],
+      recent: [
+        {
+          reportKey: "yahoo-1",
+          provider: "yahoo" as const,
+          incidents: 3,
+          reportedDomains: ["mail.example.com"],
+          reportedAt: "2026-12-12T09:30:00Z",
+          receivedAt: "2026-12-12T10:00:00Z",
+        },
+      ],
+    };
+    const { client, fetchImpl } = newClient(respond(200, result), respond(200, result));
+    const report = {
+      reportKey: "yahoo-1",
+      provider: "yahoo" as const,
+      incidents: 3,
+      reportedDomains: ["mail.example.com"],
+      reportedAt: "2026-12-12T09:30:00Z",
+    };
+    const url = `${base}/site-domains/${domainUuid}/mail-complaints?companySlug=acme`;
+
+    await client.admin.siteDomains.addMailComplaint(domainUuid, report, { companySlug: "acme" });
+    expect(await client.admin.siteDomains.getMailComplaints(domainUuid, { companySlug: "acme" })).toEqual(result);
+    expect(sent(fetchImpl, 0)).toEqual({ url, method: "POST", body: report });
+    expect(sent(fetchImpl, 1)).toEqual({ url, method: "GET", body: undefined });
+  });
+
+  it("adds and reads Google Postmaster readings", async () => {
+    const result = {
+      domainUuid,
+      status: "ok" as const,
+      stale: false,
+      lastPolledAt: "2026-12-12T10:00:00Z",
+      latestMetricDate: "2026-12-11",
+      latestSpamRate: 0.002,
+      days: [
+        {
+          date: "2026-12-11",
+          status: "ok" as const,
+          spamRate: 0.002,
+          polledAt: "2026-12-12T10:00:00Z",
+        },
+      ],
+    };
+    const { client, fetchImpl } = newClient(respond(200, result), respond(200, result));
+    const reading = {
+      metricDate: "2026-12-11",
+      status: "ok" as const,
+      spamRate: 0.002,
+      polledAt: "2026-12-12T10:00:00Z",
+    };
+    const url = `${base}/site-domains/${domainUuid}/mail-postmaster?companySlug=acme`;
+
+    await client.admin.siteDomains.addMailPostmasterReading(domainUuid, reading, { companySlug: "acme" });
+    expect(await client.admin.siteDomains.getMailPostmaster(domainUuid, { companySlug: "acme" })).toEqual(result);
+    expect(sent(fetchImpl, 0)).toEqual({ url, method: "POST", body: reading });
+    expect(sent(fetchImpl, 1)).toEqual({ url, method: "GET", body: undefined });
+  });
+
+  it("syncs external findings for a reporter", async () => {
+    const finding = {
+      rule: "awthy.weak-2fa",
+      url: "https://www.example.com/wp-login.php",
+      severity: "high" as const,
+      title: "Admin accounts without 2FA",
+      evidence: "2 administrator accounts lack 2FA",
+      fix: "Require 2FA for administrators",
+      source: "awthy",
+    };
+    const response = {
+      reporter: "awthy",
+      activeCount: 1,
+      openedCount: 1,
+      fixedCount: 0,
+      syncedAt: "2026-12-11T20:00:00Z",
+    };
+    const cleared = {
+      reporter: "awthy",
+      activeCount: 0,
+      openedCount: 0,
+      fixedCount: 1,
+      syncedAt: "2026-12-11T20:05:00Z",
+    };
+    const { client, fetchImpl } = newClient(respond(200, response), respond(200, cleared));
+    const url = `${base}/site-domains/${domainUuid}/external-findings`;
+
+    expect(
+      await client.admin.siteDomains.syncExternalFindings(domainUuid, { reporter: "awthy", findings: [finding] }),
+    ).toEqual(response);
+    expect(
+      await client.admin.siteDomains.syncExternalFindings(
+        domainUuid,
+        { reporter: "awthy", findings: [] },
+        { companySlug: "acme" },
+      ),
+    ).toEqual(cleared);
+    expect(sent(fetchImpl, 0)).toEqual({ url, method: "PUT", body: { reporter: "awthy", findings: [finding] } });
+    expect(sent(fetchImpl, 1)).toEqual({
+      url: `${url}?companySlug=acme`,
+      method: "PUT",
+      body: { reporter: "awthy", findings: [] },
+    });
+  });
+
+  it("lists every Site's domains in one request when no Site is named", async () => {
+    const other = { ...recorded.domain, siteUuid: "0198a3b2-0000-7000-8000-0000000000ff" };
+    const { client, fetchImpl } = newClient(respond(200, { domains: [recorded.domain, other] }));
+
+    const listed = await client.admin.siteDomains.list();
+
+    expect(sent(fetchImpl, 0)).toEqual({ url: `${base}/site-domains`, method: "GET", body: undefined });
+    expect(listed.domains.map((domain) => domain.siteUuid)).toEqual([siteUuid, other.siteUuid]);
+  });
+
+  it("names the company domain whose record verifies a domain", async () => {
+    const { client } = newClient(respond(200, recorded.companyDomainVerifiedDomain), respond(200, recorded.domain));
+    const covered = await client.admin.siteDomains.get(recorded.companyDomainVerifiedDomain.domainUuid);
+    expect(covered.ownership.companyDomain).toBe("example.com");
+    expect(covered.ownership.companyDomainUuid).toBe("0198a3b2-0000-7000-8000-000000000a01");
+    expect(covered.ownership.instructions.dnsRecordDomain).toBe("example.com");
+    const attested = await client.admin.siteDomains.get(domainUuid);
+    expect(attested.ownership.instructions.dnsRecordName).toBeUndefined();
+  });
+
   it("sends and returns what a domain is watched for", async () => {
     const { client, fetchImpl } = newClient(respond(201, { ...recorded.domain, watch: "records" }));
     const domain = await client.admin.siteDomains.create({ host: "mail.example.com", watch: "records" });
@@ -143,6 +273,7 @@ describe("site domain admin client", () => {
     const { domains, fetchImpl } = sites(
       respond(201, recorded.pendingDomain),
       respond(200, recorded.domainList),
+      respond(200, recorded.domain),
       respond(200, recorded.domain),
       respond(200, recorded.domain),
       respond(200, recorded.domain),
@@ -167,6 +298,9 @@ describe("site domain admin client", () => {
     expect((await domains.get(domainUuid)).ownership.attestation?.clientId).toBe("awthy-site-broker");
     expect((await domains.verify(domainUuid)).ownership.verified).toBe(true);
     expect((await domains.attest(domainUuid)).ownership.verifiedBy).toBe("attested");
+    expect((await domains.updateSettings(domainUuid, { watch: "uptime", addressKind: "temporary" })).domainUuid).toBe(
+      domainUuid,
+    );
     expect((await domains.unattest(domainUuid)).ownership.lastCheckFailure).toBe("no TXT record found");
     expect((await domains.requestAudit(domainUuid)).audit.lastSummary?.high).toBe(1);
     const findings = await domains.listFindings(domainUuid, "all");
@@ -193,6 +327,7 @@ describe("site domain admin client", () => {
       `GET ${item}`,
       `POST ${item}/verify`,
       `POST ${item}/attestation`,
+      `PUT ${item}/settings`,
       `DELETE ${item}/attestation`,
       `POST ${item}/audit`,
       `GET ${item}/findings?state=all`,
@@ -207,9 +342,9 @@ describe("site domain admin client", () => {
       `DELETE ${item}?companySlug=acme`,
     ]);
     expect(calls[0]?.body).toEqual({ siteUuid, host: "www.example.com" });
-    expect(calls[8]?.body).toEqual({ mode: "warm" });
-    expect(calls[11]?.body).toEqual({ memberUuids: ["0198a3b2-0000-7000-8000-000000000200"] });
-    expect(calls[14]?.body).toEqual({ property: "sc-domain:example.com" });
+    expect(calls[9]?.body).toEqual({ mode: "warm" });
+    expect(calls[12]?.body).toEqual({ memberUuids: ["0198a3b2-0000-7000-8000-000000000200"] });
+    expect(calls[15]?.body).toEqual({ property: "sc-domain:example.com" });
   });
 
   it("surfaces the not-verified problem code when an audit is refused", async () => {

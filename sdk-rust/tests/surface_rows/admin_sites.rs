@@ -10,8 +10,8 @@ pub fn rows() -> Vec<Row> {
     vec![
         row(
             "admin-api GET /api/v1/admin/sites",
-            "/api/v1/admin/sites",
-            |c| drop(c.custd.list_sites()),
+            "/api/v1/admin/sites?companySlug=acme",
+            |c| drop(c.custd.list_sites(Some("acme"))),
             round_trip::<SiteListResponse>,
         ),
         row(

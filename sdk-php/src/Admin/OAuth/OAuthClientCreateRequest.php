@@ -7,7 +7,13 @@ namespace HaakCo\Custd\Admin\OAuth;
 final readonly class OAuthClientCreateRequest
 {
     /**
+     * A tenant machine credential without a purposeProfile sends $roles, the role slugs it holds,
+     * instead of $scopes; $permissions optionally narrows it to that subset of their permissions.
+     * $scopes and $profile remain for platform profiles.
+     *
      * @param list<string> $scopes
+     * @param list<string> $roles
+     * @param list<string> $permissions
      */
     public function __construct(
         public string $clientId,
@@ -17,6 +23,8 @@ final readonly class OAuthClientCreateRequest
         public ?string $environment = null,
         public ?string $purposeProfile = null,
         public ?string $siteUuid = null,
+        public array $roles = [],
+        public array $permissions = [],
     ) {
     }
 
@@ -37,6 +45,12 @@ final readonly class OAuthClientCreateRequest
         }
         if ($this->siteUuid !== null) {
             $body['siteUuid'] = $this->siteUuid;
+        }
+        if ($this->roles !== []) {
+            $body['roles'] = $this->roles;
+        }
+        if ($this->permissions !== []) {
+            $body['permissions'] = $this->permissions;
         }
 
         return $body;

@@ -1,6 +1,6 @@
 {
   "name": "@haakco/custd-sdk",
-  "version": "3.139.0",
+  "version": "3.163.1",
   "type": "module",
   "engines": {
     "node": ">=24 <27"
@@ -23,6 +23,11 @@
       "types": "./dist/browser-script.d.ts",
       "import": "./dist/browser-script.js",
       "default": "./dist/browser-script.js"
+    },
+    "./native": {
+      "types": "./dist/native.d.ts",
+      "import": "./dist/native.js",
+      "default": "./dist/native.js"
     },
     "./error-capture": {
       "types": "./dist/error-capture.d.ts",
@@ -60,5 +65,8 @@
     "type": "git",
     "url": "git+https://github.com/haakco/custd-sdk.git",
     "directory": "sdk-js"
+  },
+  "dependencies": {
+    "@napi-rs/keyring": "^2.1.2"
   }
 }

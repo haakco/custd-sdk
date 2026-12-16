@@ -213,9 +213,12 @@ pub struct SchemaActionEnableRequest {
 }
 
 impl CustdClient {
-    /// List event types.
-    pub fn list_event_types(&self) -> Result<EventTypeConfigListResponse> {
-        let path = api_path("/api/v1/admin/event-types".to_owned(), &[], None);
+    /// List event types; a system administrator names the tenant with `company_slug`.
+    pub fn list_event_types(
+        &self,
+        company_slug: Option<&str>,
+    ) -> Result<EventTypeConfigListResponse> {
+        let path = api_path("/api/v1/admin/event-types".to_owned(), &[], company_slug);
         self.call(Method::Get, &path, NO_BODY)
     }
 

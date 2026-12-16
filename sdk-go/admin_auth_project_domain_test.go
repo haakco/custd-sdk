@@ -15,7 +15,7 @@ func TestEnvironmentAuthDomainLifecycle(t *testing.T) {
 	const host = "auth.example.test"
 	const issuer = "https://" + host + "/"
 	options := AuthProjectRequestOptions{}
-	request := AuthProjectDomainBindRequest{Host: host, SiteDomainID: "site-domain-id"}
+	request := AuthProjectDomainBindRequest{Host: host}
 
 	for _, check := range []struct {
 		method string
@@ -24,6 +24,9 @@ func TestEnvironmentAuthDomainLifecycle(t *testing.T) {
 		call   func(*AuthProjectAdminClient) (*AuthDomainBinding, error)
 	}{
 		{http.MethodGet, "", AuthProjectDomainActive, func(c *AuthProjectAdminClient) (*AuthDomainBinding, error) {
+			return c.GetEnvironmentAuthDomain(ctx, projectID, environmentID, options)
+		}},
+		{http.MethodGet, "", AuthProjectDomainDNSRemoved, func(c *AuthProjectAdminClient) (*AuthDomainBinding, error) {
 			return c.GetEnvironmentAuthDomain(ctx, projectID, environmentID, options)
 		}},
 		{http.MethodPut, "", AuthProjectDomainPending, func(c *AuthProjectAdminClient) (*AuthDomainBinding, error) {
@@ -44,14 +47,13 @@ func TestEnvironmentAuthDomainLifecycle(t *testing.T) {
 	} {
 		t.Run(check.method+check.suffix, func(t *testing.T) {
 			doer := newCaptureDoer(http.StatusOK, `{
-				"environmentId":"environment/two","slotRef":"slot-a","siteDomainId":"site-domain-id",
+				"environmentId":"environment/two","slotRef":"slot-a",
 				"host":"`+host+`","issuer":"`+issuer+`","status":"`+string(check.status)+`",
 				"lifecycle":"admitted","intentRevision":7,
 				"images":{"expected":{"gateway":"registry.example.test/gateway:1","hydra":"registry.example.test/hydra:1"},
 					"running":{"gateway":"registry.example.test/gateway:0","hydra":"registry.example.test/hydra:0"},
 					"convergence":"drifted"},
 				"dnsTarget":"edge.example.test",
-				"dnsProof":{"recordName":"_custd-auth.auth.example.test","recordValue":"custd-auth=proof"},
 				"createdAt":"2026-11-19T09:00:00Z","observedAt":"2026-11-19T09:01:00Z",
 				"certificateExpiresAt":"2027-02-19T09:02:00Z"
 			}`)
@@ -67,14 +69,13 @@ func TestEnvironmentAuthDomainLifecycle(t *testing.T) {
 			assertAuthProjectRequest(t, sent, check.method, path+check.suffix, "", "")
 			if check.method == http.MethodPut {
 				body := decodeAuthProjectBody(t, sent)
-				if len(body) != 2 || body["host"] != host || body["siteDomainId"] != request.SiteDomainID {
+				if len(body) != 1 || body["host"] != host {
 					t.Fatalf("bind body = %+v", body)
 				}
 			} else if len(sent.Body) != 0 {
 				t.Fatalf("unexpected body for %s%s", check.method, check.suffix)
 			}
 			if binding.Status != check.status || binding.Issuer != issuer || binding.DNSTarget != "edge.example.test" ||
-				binding.DNSProof.RecordName != "_custd-auth.auth.example.test" || binding.DNSProof.RecordValue != "custd-auth=proof" ||
 				binding.CreatedAt.Format(time.RFC3339) != "2026-11-19T09:00:00Z" ||
 				binding.ObservedAt.Format(time.RFC3339) != "2026-11-19T09:01:00Z" ||
 				binding.CertificateExpiresAt.Format(time.RFC3339) != "2027-02-19T09:02:00Z" {
@@ -129,5 +130,50 @@ func TestEnvironmentAuthDomainAdmitRefusalsCarryProblemCodes(t *testing.T) {
 				t.Fatalf("err = %#v", err)
 			}
 		})
+	}
+}
+
+func TestMintEnvironmentAuthDomain(t *testing.T) {
+	ctx := t.Context()
+	doer := newCaptureDoer(http.StatusOK, `{
+		"environmentId":"environment/two",
+		"host":"acme-app.auth.custd.com",
+		"issuer":"https://acme-app.auth.custd.com/",
+		"status":"pending",
+		"lifecycle":"unclaimed",
+		"intentRevision":1,
+		"images":{"expected":{},"running":{},"source":"release-default","convergence":"converged"},
+		"createdAt":"2026-11-19T09:00:00Z"
+	}`)
+	client := newAdminTestClient(t, doer, "http://localhost:8080")
+
+	binding, err := client.Admin.AuthProjects.MintDomain(
+		ctx,
+		"project/one",
+		"environment/two",
+		MintAuthDomainRequest{Label: "acme-app"},
+		AuthProjectRequestOptions{},
+	)
+	if err != nil {
+		t.Fatalf("MintDomain: %v", err)
+	}
+	if len(doer.requests) != 1 {
+		t.Fatalf("requests made: %d", len(doer.requests))
+	}
+	sent := doer.requests[0]
+	assertAuthProjectRequest(
+		t,
+		sent,
+		http.MethodPost,
+		"http://localhost:8080/api/v1/admin/auth-projects/project%2Fone/environments/environment%2Ftwo/domain/mint",
+		"",
+		"",
+	)
+	body := decodeAuthProjectBody(t, sent)
+	if len(body) != 1 || body["label"] != "acme-app" {
+		t.Fatalf("mint body = %+v", body)
+	}
+	if binding.Host != "acme-app.auth.custd.com" {
+		t.Fatalf("binding = %+v", binding)
 	}
 }

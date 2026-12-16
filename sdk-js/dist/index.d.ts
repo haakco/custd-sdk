@@ -1,7 +1,9 @@
 import { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import { ClientSetupClient } from "./admin-client-setup.js";
+import { CompanyDomainAdminClient } from "./admin-company-domains.js";
 import { DataLabelAdminClient } from "./admin-data-labels.js";
 import { DataScopeAdminClient } from "./admin-data-scopes.js";
+import { DomainReleaseAdminClient } from "./admin-domain-releases.js";
 import { OffboardingClient, type OffboardingDownloadStream } from "./admin-offboarding.js";
 import { PredictionAdminClient } from "./admin-predictions.js";
 import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
@@ -11,16 +13,16 @@ import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient, type SubjectExportDownloadStream } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
 import { AppHostingClient } from "./app-hosting.js";
-import { AppMessageClient } from "./app-messages.js";
 import { type CustdDownloadStream } from "./download-stream.js";
 import { StorefrontClient } from "./storefront.js";
-export { AUTH_PROJECT_DOMAIN_CONVERGENCES, AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS, AUTH_PROJECT_DOMAIN_IMAGE_SOURCES, AUTH_PROJECT_DOMAIN_LIFECYCLES, AUTH_PROJECT_DOMAIN_STATUSES, type AuthProjectAppLink, type AuthProjectAppLinkList, type AuthProjectBrandLogo, type AuthProjectDomainBinding, type AuthProjectDomainBindRequest, type AuthProjectDomainConvergence, type AuthProjectDomainDNSProof, type AuthProjectDomainImageComponent, type AuthProjectDomainImageOverride, type AuthProjectDomainImageOverrideRequest, type AuthProjectDomainImageSet, type AuthProjectDomainImageSource, type AuthProjectDomainImages, type AuthProjectDomainLifecycle, type AuthProjectDomainMintRequest, type AuthProjectDomainStatus, } from "./admin-auth-project-domain.js";
+export { AUTH_PROJECT_DOMAIN_CONVERGENCES, AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS, AUTH_PROJECT_DOMAIN_IMAGE_SOURCES, AUTH_PROJECT_DOMAIN_LIFECYCLES, AUTH_PROJECT_DOMAIN_STATUSES, type AuthProjectAppLink, type AuthProjectAppLinkList, type AuthProjectBrandLogo, type AuthProjectDomainBinding, type AuthProjectDomainBindRequest, type AuthProjectDomainConvergence, type AuthProjectDomainImageComponent, type AuthProjectDomainImageOverride, type AuthProjectDomainImageOverrideRequest, type AuthProjectDomainImageSet, type AuthProjectDomainImageSource, type AuthProjectDomainImages, type AuthProjectDomainLifecycle, type AuthProjectDomainMintRequest, type AuthProjectDomainStatus, } from "./admin-auth-project-domain.js";
 export { ADMIN_USER_GLOBAL_STATES, ADMIN_USER_MEMBERSHIP_STATES, ADMIN_USER_ROLES, type AdminUser, AdminUserAdminClient, type AdminUserCreateRequest, type AdminUserDisableRequest, type AdminUserEnableRequest, type AdminUserGlobalState, type AdminUserListQuery, type AdminUserListResponse, type AdminUserMembershipCreateRequest, type AdminUserMembershipState, type AdminUserPasswordReset, type AdminUserRemovalRequest, type AdminUserRole, type AdminUserScope, type AdminUserUpdateRequest, } from "./admin-users.js";
 export { WORKFLOW_TIMING_FACT_KINDS, WORKFLOW_TIMING_STATES, WorkflowTimingAdminClient, type WorkflowTimingAttempt, type WorkflowTimingBatchResult, type WorkflowTimingContribution, type WorkflowTimingDeclaration, type WorkflowTimingDefinition, type WorkflowTimingDefinitionList, type WorkflowTimingDimensionDefinition, type WorkflowTimingDurationHistory, type WorkflowTimingDurationHistoryEntry, type WorkflowTimingDurationProjection, type WorkflowTimingEvaluation, type WorkflowTimingEvaluationArtifact, type WorkflowTimingExcludedStep, type WorkflowTimingExpectation, type WorkflowTimingFact, type WorkflowTimingFactKind, type WorkflowTimingObservation, type WorkflowTimingObservationResult, type WorkflowTimingOutcomeCounts, type WorkflowTimingPrediction, type WorkflowTimingProjectionStatus, type WorkflowTimingProvenance, type WorkflowTimingRebuildResult, type WorkflowTimingReconcileResult, type WorkflowTimingRevision, type WorkflowTimingRun, type WorkflowTimingRunDuration, type WorkflowTimingRunFact, type WorkflowTimingRunList, type WorkflowTimingRunListQuery, type WorkflowTimingRunProjection, type WorkflowTimingRunSummary, type WorkflowTimingRunTiming, type WorkflowTimingState, type WorkflowTimingStepDeclaration, type WorkflowTimingStepDefinition, type WorkflowTimingStepDuration, type WorkflowTimingStepFact, } from "./admin-workflow-timings.js";
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import { type CampaignContactCSVRequester, type CampaignDraftPreviewResult, CampaignEmailAdminClient, type CampaignEmailRenderResult, type CampaignEmailRevision, type PreviewOwnedCampaignEmailDraftRequest, type PreviewOwnedCampaignEmailRevisionRequest, type PublishOwnedCampaignEmailRevisionRequest, type SendingConnectionRequest, type SendingStream } from "./admin-campaign-email.js";
 export type { CampaignAudienceList, CampaignAudienceListCreateRequest, CampaignAudienceListResponse, CampaignAudienceSegment, CampaignAudienceSegmentDraft, CampaignAudienceSegmentList, CampaignContactCSVExport, CampaignContactCSVImport, CampaignContactCSVRefusal, CampaignContactField, CampaignContactFieldList, CampaignContactProfile, CampaignContactProfileDetail, CampaignContactProfileUpdate, CampaignContactValue, CampaignEmailSignupForm, SendingConnectionRequest, SendingStream, } from "./admin-campaign-email.js";
 export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
+import { CompanyRoleAdminClient, SuperuserAdminClient } from "./admin-company-roles.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -33,6 +35,7 @@ import { AdminMeasurementNamespace } from "./admin-measurement-projects.js";
 import { NotificationDestinationAdminClient } from "./admin-notification-destinations.js";
 import { NotificationWebhookAdminClient } from "./admin-notification-webhooks.js";
 import { OAuthClientAdmissionAdminClient } from "./admin-oauth-client-admissions.js";
+import { type ConditionalRequester, ProtectedDomainAdminClient, ProtectedDomainSyncClient } from "./admin-protected-domains.js";
 import { RlsAdminClient } from "./admin-rls.js";
 import { SdkUsageAdminClient } from "./admin-sdk-usage.js";
 import type { SiteAIOwnerHandoff } from "./admin-site-ai.js";
@@ -51,10 +54,13 @@ import { PublicReadClient } from "./public-reads.js";
 import type { CompletedRunExportRequest, ReportingDashboardCatalogue, ReportingDashboardGeneration, ReportingDashboardGenerationRequest, ReportingDraftPreviewRequest } from "./reporting-catalogue.js";
 import { type EventSchemaDocument, type EventSchemaRegisterRequest, type EventSchemaStateResult, type EventSchemaVersionList, type RegisteredEventType, type RegisteredEventTypeList } from "./schema-registry.js";
 import { type SiteAIOwnerSession } from "./site-ai-owner.js";
+export { APP_PROCESSING_MODES, type AppProcessingCreateJobRequest, type AppProcessingJob, type AppProcessingJobList, type AppProcessingMergeCandidatesRequest, type AppProcessingMode, type AppProcessingStatus, PROCESSING_MERGE_STRATEGIES, type ProcessingMergeResult, type ProcessingMergeStats, type ProcessingMergeStrategy, threeWayMerge, } from "./admin-app-processing.js";
+export { APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS, APP_REALTIME_STATES, type AppRealtimeChange, type AppRealtimeGrant, type AppRealtimeGrantRequest, type AppRealtimeLimits, type AppRealtimePublishBatch, type AppRealtimePublishResult, type AppRealtimeState, type AppRealtimeStatus, type AppRealtimeWindowCounts, } from "./admin-app-realtime.js";
 export type { AppRelease, AppReleaseCacheMode, AppReleaseCacheRule, AppReleaseCreateRequest, AppReleaseFile, AppReleaseFramingMode, AppReleaseHeaderRule, AppReleaseList, AppReleaseManifest, AppReleasePromotion, AppReleaseResponseHeader, AppReleaseRouting, AppReleaseShareableRoute, AppReleaseSiteCard, AppReleaseSpaFallback, AppReleaseState, AppReleaseSummary, AppReleaseUploadedFile, } from "./admin-app-releases.js";
 export { APP_AUDIT_OUTCOMES, APP_PRINCIPAL_AUTHORITY_REASONS, APP_WRITE_PROBLEM_CODES, type AppAuditEvent, type AppAuditEventBatch, type AppAuditOutcome, type AppPrincipalAuthorityDecision, type AppPrincipalAuthorityReason, type AppPrincipalAuthorityRequest, type AppServerCredential, type AppServerCredentialList, type AppUsageBatch, type AppUsageFact, type AppWriteProblemCode, type AppWriteResult, } from "./admin-app-writes.js";
-export { APP_ERROR_CODES, APP_REASON_CODES, APP_SIGN_IN_MODES, APP_STATUSES, type AppCreateRequest, type AppCreation, type AppDeployCredential, type AppDeployCredentialList, type AppDeployCredentialSummary, type AppListResponse, type AppOverview, type AppReason, type AppReasonCode, type AppSignInMode, type AppSignInRequest, type AppStatus, type AppSummary, type AppTrafficReporting, type PurchaseHandoffCredential, type PurchaseHandoffCredentialList, } from "./admin-apps.js";
+export { APP_ERROR_CODES, APP_REASON_CODES, APP_SIGN_IN_MODES, APP_STATUSES, type AppCreateRequest, type AppCreation, type AppDeployCredential, type AppDeployCredentialList, type AppDeployCredentialSummary, type AppListResponse, type AppNativeSignInRequest, type AppOverview, type AppReason, type AppReasonCode, type AppSignInMode, type AppSignInRequest, type AppStatus, type AppSummary, type AppTrafficReporting, type PurchaseHandoffCredential, type PurchaseHandoffCredentialList, } from "./admin-apps.js";
 export { type ApplicationIdentityTrait, type ApplicationIdentityTraitsStatus, type ApplicationIdentityTraitValue, type ApplicationMembershipChoice, type ApplicationMembershipContext, type ApplicationMembershipRevocation, type ApplicationMembershipRevokeRequest, type ApplicationPrincipalErasure, type ApplicationPrincipalErasureRequest, type ApplicationPrincipalExport, type ApplicationPrincipalIdentityExport, type ApplicationPrincipalListItem, type ApplicationPrincipalListQuery, type ApplicationPrincipalListResponse, type ApplicationPrincipalMembershipView, type ApplicationPrincipalProfile, type ApplicationPrincipalProfileValueView, type ApplicationPrincipalSuspension, type ApplicationPrincipalTarget, type ApplicationProfileField, type ApplicationProfileValue, type ApplicationProfileValuesRequest, type ApplicationSession, type ApplicationSessionInventory, type ApplicationSessionRevocation, type ApplicationSessionRevokeRequest, type ApplicationSessionsRevokeAllRequest, type AudienceGrant, type AudienceGrantRequest, type AuthEmptyProject, type AuthEnvironmentClientCleanup, type AuthEnvironmentHostingRemoval, type AuthEnvironmentHostingWithdrawal, type AuthEnvironmentRetainedResources, AuthProjectAdminClient, type AuthProjectApplicationSessionPolicy, type AuthProjectAudienceBinding, type AuthProjectBrandMode, type AuthProjectBrandPalette, type AuthProjectCapability, type AuthProjectChange, type AuthProjectClientRegistration, type AuthProjectClientSync, type AuthProjectClientSyncRegistration, type AuthProjectClientSyncReport, type AuthProjectClientSyncRequest, type AuthProjectConfiguredState, type AuthProjectCreateRequest, type AuthProjectCreation, type AuthProjectDeletion, type AuthProjectDeletionRequest, type AuthProjectDesiredState, type AuthProjectDesiredStateRequest, type AuthProjectDirectoryAction, type AuthProjectDirectoryCapacity, type AuthProjectDirectoryRequest, type AuthProjectDirectoryStatus, type AuthProjectDirectoryView, type AuthProjectEnvironmentCreateRequest, type AuthProjectEnvironmentDeletion, type AuthProjectEnvironmentDeletionRequest, type AuthProjectEnvironmentOffboarding, type AuthProjectEnvironmentOffboardRequest, type AuthProjectEnvironmentOrganisation, type AuthProjectEnvironmentOrganisationList, type AuthProjectEnvironmentReleasedResources, type AuthProjectHostedSignIn, type AuthProjectHosting, type AuthProjectHostingCapability, type AuthProjectHostingIngestTarget, type AuthProjectHostingMode, type AuthProjectHostingRemoval, type AuthProjectHostingStatus, type AuthProjectIdentityMode, type AuthProjectInvitation, type AuthProjectInvitationIssued, type AuthProjectInvitationIssueRequest, type AuthProjectInvitationListResponse, type AuthProjectInvitationRedeliveryRequest, type AuthProjectInvitationRevocationRequest, type AuthProjectListResponse, type AuthProjectOperation, type AuthProjectPreview, type AuthProjectProfileField, AuthProjectRealmNotConvergedError, AuthProjectRealmProvisionError, type AuthProjectRealmProvisionReceipt, type AuthProjectRealmProvisionRequest, type AuthProjectRealmStep, type AuthProjectReleasedResources, type AuthProjectSocialProvider, type AuthProjectSocialProviderName, type AuthProjectSocialSignIn, type AuthProjectSocialSignInStatus, type AuthProjectStatus, type AuthProjectSummary, type PrincipalAudience, type PrincipalAudiences, } from "./admin-auth-projects.js";
+export type { ClientRelease, ClientReleaseFile, ClientReleaseList, ClientReleaseManifest, ClientReleaseState, ClientReleaseSummary, ClientReleaseUploadedFile, CreateClientReleaseRequest, } from "./admin-client-releases.js";
 export { type ClientSetupApplyAndWaitOptions, type ClientSetupApplyAndWaitResult, type ClientSetupApplyOptions, type ClientSetupApplyResponse, ClientSetupClient, type ClientSetupEventTypeDesiredState, type ClientSetupManifest, type ClientSetupOAuthClientDesiredState, type ClientSetupOAuthPurposeProfile, type ClientSetupOperationPending, type ClientSetupOperationStatus, type ClientSetupPrivacyDesiredState, type ClientSetupPrivacyRule, type ClientSetupReadinessResponse, type ClientSetupReportingPackDesiredState, type ClientSetupResourceStatus, type ClientSetupRetentionDesiredState, type ClientSetupSchemaDesiredState, validateClientSetupManifest, } from "./admin-client-setup.js";
 export { DataLabelAdminClient, type DataLabelAssignmentListResponse, type DataLabelCatalogue, type DataLabelCatalogueAssignment, type DataLabelCatalogueDataset, type DataLabelCataloguePack, type DataLabelCatalogueResponse, type DataLabelDefinition, type DataLabelDefinitionCreateRequest, type DataLabelDefinitionListResponse, type DataLabelDefinitionUpdateRequest, type DataLabelPropagationPolicy, type DataLabelSensitivity, type DataLabelUsage, type DataLabelUsageListResponse, type DataLabelValue, type DataLabelValueCreateRequest, type DataLabelValueUpdateRequest, type DescriptiveDataLabel, type EventTypeDataLabelDefault, type EventTypeDataLabelDefaultRequest, type SchemaFieldDataLabelAssignment, type SchemaFieldDataLabelAssignmentRequest, } from "./admin-data-labels.js";
 export { type DataScope, type DataScopeAction, DataScopeAdminClient, type DataScopeCreateRequest, type DataScopeGrant, type DataScopeGrantListResponse, type DataScopeGrantTarget, type DataScopeGrantTargetKind, type DataScopeListResponse, type DataScopePrincipalKind, type DataScopePrincipalRef, type DataScopeResource, type DataScopeResourceCreateRequest, type DataScopeResourceListResponse, type DataScopeResourceUpdateRequest, type DataScopeStatus, type DataScopeUpdateRequest, validDataScopeCode, validDataScopeName, } from "./admin-data-scopes.js";
@@ -62,17 +68,19 @@ export { type OffboardingAcknowledgeResponse, type OffboardingCancelRequest, Off
 export { type PredictionActivateRequest, PredictionAdminClient, type PredictionDefinition, type PredictionDefinitionCreateRequest, type PredictionDefinitionListResponse, type PredictionDefinitionUpdateRequest, type PredictionEvaluationSummary, type PredictionOutcomeListResponse, type PredictionOutcomeSummary, type PredictionPauseRequest, type PredictionProjectKind, type PredictionRunListResponse, type PredictionRunNowRequest, type PredictionRunSummary, type PredictionSignalSource, type PredictionSignalSourceCreateRequest, type PredictionSignalSourceListResponse, type PredictionThresholdEvent, type PredictionThresholdEventListResponse, type PredictionVersion, type PredictionVersionPublishRequest, } from "./admin-predictions.js";
 export { type PrivacyErasure, PrivacyErasureClient, type PrivacyErasureCreateRequest, PrivacyErasureError, type PrivacyErasureListResponse, type PrivacyErasureRetryClassification, type PrivacyErasureSelector, type PrivacyErasureState, type PrivacyErasureWaitOptions, } from "./admin-privacy-erasures.js";
 export { type RetentionClass, RetentionClient, type RetentionPolicy, type RetentionPolicyListResponse, type RetentionPolicyUpsertRequest, type RetentionRun, type RetentionRunPreview, type RetentionRunsListResponse, type RetentionRunsPage, type RetentionScope, type RetentionStoreBreakdown, } from "./admin-retention.js";
-export type { SiteAIConsentRequest, SiteAIKey, SiteAIKeyAttention, SiteAIKeyCheckFailure, SiteAIKeyRequest, SiteAIKeyStatus, SiteAIMode, SiteAIOwnerHandoff, SiteAIOwnerHandoffRequest, SiteAIPlatformUsage, SiteAIProduct, SiteAIProvider, SiteAISettings, SiteAISettingsRequest, SiteAITenantUsage, SiteAIUsage, SiteAIUsagePeriod, SiteAIUsageRow, } from "./admin-site-ai.js";
+export type { SiteAIConsentRequest, SiteAIKey, SiteAIKeyAttention, SiteAIKeyCheckFailure, SiteAIKeyRefusal, SiteAIKeyRequest, SiteAIKeyStatus, SiteAIMode, SiteAIOwnerHandoff, SiteAIOwnerHandoffRequest, SiteAIPlatformUsage, SiteAIProduct, SiteAIProvider, SiteAISettings, SiteAISettingsRequest, SiteAITenantUsage, SiteAIUsage, SiteAIUsagePeriod, SiteAIUsageRow, } from "./admin-site-ai.js";
 export { SITE_ANALYTICS_CONNECTION_NOT_FOUND_CODE, SITE_ANALYTICS_PROPERTY_INVALID_CODE, SITE_ANALYTICS_PROVIDER_GA4, type SiteAnalyticsConnection, type SiteAnalyticsConnectionRequest, type SiteAnalyticsReport, type SiteAnalyticsRow, type SiteAnalyticsUnavailable, SiteAnalyticsUnavailableReport, } from "./admin-site-analytics.js";
 export { SITE_AUDIT_PAGES_DEFAULT_LIMIT, SITE_AUDIT_PAGES_MAX_LIMIT, SITE_LIGHTHOUSE_MAX_EXTRA_PAGES, SITE_LIGHTHOUSE_PAGE_NOT_EXTRA_CODE, type SiteAuditDelta, type SiteAuditPage, SiteAuditPageIndexability, type SiteAuditPageList, SiteAuditRun, type SiteLighthousePages, type SiteLighthouseRequestOptions, } from "./admin-site-audit-pages.js";
 export { SITE_CAMPAIGN_LINK_LIMIT_CODE, SITE_CAMPAIGN_LINK_TAKEN_CODE, SITE_CAMPAIGN_LINKS_MAX, type SiteCampaignLink, type SiteCampaignLinkList, type SiteCampaignLinkRequest, } from "./admin-site-campaign-links.js";
 export type { DMARCDay, DMARCDisposition, DMARCSource, DMARCSourceTotals, DMARCTotals, SiteDMARCReportRequest, SiteDMARCReports, } from "./admin-site-dmarc.js";
-export { type DNSExpectation, SITE_BROWSER_COLLECTOR_MODES, SITE_DOMAIN_NOT_VERIFIED_CODE, SITE_FINDING_DISMISSAL_SCOPES, SITE_SEARCH_CONNECTION_NOT_FOUND_CODE, SITE_SEARCH_NOT_CONFIGURED_CODE, SITE_SEARCH_RETRY_NOT_FAILING_CODE, type SiteAlertDestination, type SiteAlertDestinationList, type SiteAlertDestinationRequest, type SiteAuditSummary, type SiteBrowserCollector, type SiteBrowserCollectorMode, type SiteBrowserCollectorRequest, type SiteCheckMode, type SiteChromeUX, type SiteChromeUXObservation, type SiteDNSAnswer, type SiteDNSAnswerState, type SiteDNSAnswerStatus, type SiteDNSCheck, type SiteDNSCheckState, type SiteDNSExpectation, type SiteDNSExpectationList, type SiteDNSExpectationResult, type SiteDNSExpectationsRequest, type SiteDNSHistory, type SiteDNSLookup, type SiteDNSMatch, type SiteDNSOutcome, type SiteDNSPeriod, type SiteDNSPurpose, type SiteDNSRecord, type SiteDNSRecordKind, type SiteDNSRecordType, type SiteDNSSnapshot, type SiteDomain, SiteDomainAdminClient, type SiteDomainAttestation, type SiteDomainAudit, type SiteDomainChecks, type SiteDomainCreateRequest, type SiteDomainList, type SiteDomainOwnership, type SiteDomainRequestOptions, type SiteDomainVerification, type SiteDomainVerifiedBy, type SiteDomainWatch, type SiteErrorAlertRoute, type SiteFinding, type SiteFindingDismissal, type SiteFindingDismissalRequest, type SiteFindingDismissalScope, type SiteFindingDismissals, type SiteFindingHistory, type SiteFindingList, type SiteFindingSeverity, type SiteFindingState, type SiteFindingSuggestion, type SiteIncident, type SiteIncidentList, type SiteProbe, type SiteProbeDetail, type SiteProbeList, type SiteProbeSpec, type SiteRegistration, SiteRule, type SiteRuleId, type SiteSearchAccount, type SiteSearchConnection, type SiteSearchConnectionRequest, type SiteSearchConnectionStatus, type SiteSearchDay, type SiteSearchPerformance, type SiteSearchPerformanceOptions, type SiteSearchProvider, type SiteSearchQueryKind, type SiteSearchRow, type SiteSearchSource, type SiteSearchTotals, type SiteTLS, type SiteUptime, type SiteUptimeStatus, type SiteWarming, } from "./admin-site-domains.js";
+export { type DNSExpectation, SITE_BROWSER_COLLECTOR_MODES, SITE_DOMAIN_NOT_VERIFIED_CODE, SITE_FINDING_DISMISSAL_SCOPES, SITE_SEARCH_CONNECTION_NOT_FOUND_CODE, SITE_SEARCH_NOT_CONFIGURED_CODE, SITE_SEARCH_RETRY_NOT_FAILING_CODE, type SiteAlertDestination, type SiteAlertDestinationList, type SiteAlertDestinationRequest, type SiteAuditSummary, type SiteBrowserCollector, type SiteBrowserCollectorMode, type SiteBrowserCollectorRequest, type SiteCheckMode, type SiteChromeUX, type SiteChromeUXObservation, type SiteDNSAnswer, type SiteDNSAnswerState, type SiteDNSAnswerStatus, type SiteDNSCheck, type SiteDNSCheckState, type SiteDNSExpectation, type SiteDNSExpectationList, type SiteDNSExpectationResult, type SiteDNSExpectationsRequest, type SiteDNSHistory, type SiteDNSLookup, type SiteDNSMatch, type SiteDNSOutcome, type SiteDNSPeriod, type SiteDNSPurpose, type SiteDNSRecord, type SiteDNSRecordKind, type SiteDNSRecordType, type SiteDNSSnapshot, type SiteDomain, type SiteDomainAddressKind, SiteDomainAdminClient, type SiteDomainAttestation, type SiteDomainAudit, type SiteDomainChecks, type SiteDomainCreateRequest, type SiteDomainList, type SiteDomainOwnership, type SiteDomainRequestOptions, type SiteDomainSettingsRequest, type SiteDomainVerification, type SiteDomainVerifiedBy, type SiteDomainWatch, type SiteErrorAlertRoute, type SiteExternalFindingInput, type SiteExternalFindingsSyncRequest, type SiteExternalFindingsSyncResponse, type SiteFinding, type SiteFindingDismissal, type SiteFindingDismissalRequest, type SiteFindingDismissalScope, type SiteFindingDismissals, type SiteFindingHistory, type SiteFindingList, type SiteFindingSeverity, type SiteFindingState, type SiteFindingSuggestion, type SiteIncident, type SiteIncidentList, type SiteProbe, type SiteProbeDetail, type SiteProbeList, type SiteProbeSpec, type SiteRegistration, SiteRule, type SiteRuleId, type SiteSearchAccount, type SiteSearchConnection, type SiteSearchConnectionRequest, type SiteSearchConnectionStatus, type SiteSearchDay, type SiteSearchPerformance, type SiteSearchPerformanceOptions, type SiteSearchProvider, type SiteSearchQueryKind, type SiteSearchRow, type SiteSearchSource, type SiteSearchTotals, type SiteTLS, type SiteUptime, type SiteUptimeStatus, type SiteWarming, } from "./admin-site-domains.js";
 export { SITE_INSIGHTS_EXPORT_SCHEMA, SITE_INSIGHTS_EXPORT_SEARCH_METRICS_MAX_LIMIT, type SiteInsightsExport, type SiteInsightsMonitoringExport, type SiteInsightsReportsExport, type SiteInsightsSearchExport, type SiteInsightsSiteExport, type SiteSearchMetricDay, SiteSearchMetricDimension, type SiteSearchMetricPage, type SiteSearchMetricsQuery, } from "./admin-site-export.js";
 export { type IndexNowState, type IndexNowSubmission, type IndexNowSubmissionRequest, IndexNowSubmissionStatus, SITE_CHOICE_REQUIRED_CODE, SITE_INDEXNOW_DOMAIN_UNVERIFIED_CODE, SITE_INDEXNOW_KEY_UNVERIFIED_CODE, SITE_INDEXNOW_LIMIT_CODE, SITE_INDEXNOW_NOT_ENABLED_CODE, SITE_INDEXNOW_URLS_INVALID_CODE, SITE_PAGE_NOT_ON_DOMAIN_CODE, SITE_PAGE_NOT_READ_CODE, SITE_PAGE_RECHECK_LIMIT_CODE, SITE_PAGE_RECHECK_READ_LIMIT, SITE_SEARCH_INSPECTION_LIMIT_CODE, SITE_SEARCH_INSPECTION_NOT_CONNECTED_CODE, SITE_SEARCH_INSPECTION_URL_INVALID_CODE, type SiteGeneratedFix, SiteGeneratedFormat, type SiteHreflangLink, type SiteLighthouseDiagnostics, type SiteLighthouseHistory, type SiteLighthouseLCPElement, type SiteLighthouseMetrics, type SiteLighthouseOpportunity, type SiteLighthouseOpportunityItem, type SiteLighthousePageComparison, type SiteLighthouseProfile, type SiteLighthouseRun, type SiteLighthouseScores, type SiteMarket, type SiteObservedWording, type SitePageCheckRequest, type SitePageCheckResponse, SitePageCheckScope, type SitePageFacts, type SitePageFinding, type SitePageHeading, type SitePageOpenGraph, type SitePageReadability, type SitePageRecheck, type SitePageRecheckList, SitePageRecheckState, type SitePageRobots, type SitePageTwitter, type SitePageWordingQuery, type SitePhraseUse, type SiteProjectContext, type SiteProjectContextRequest, type SiteRemedy, SiteRemedyKind, type SiteReport, type SiteReportAudit, type SiteReportCertificate, type SiteReportFinding, type SiteReportSearch, type SiteReportShare, type SiteReportShareCreated, type SiteReportShareList, type SiteReportShareRequest, type SiteReportSpeed, type SiteReportUptime, type SiteResponseHour, type SiteRobotsRule, type SiteRobotsTestRequest, type SiteRobotsTestResponse, type SiteSearchDimension, type SiteSearchInspection, type SiteSearchInspectionList, type SiteSearchInspectionStatus, type SiteSearchInspectionSummary, type SiteSearchRowPage, type SiteSearchRowsQuery, type SiteSearchSitemapInspections, type SiteSearchUnavailable, type SiteUptimeDay, type SiteUptimeHistory, type SiteUptimeWindow, type SiteUptimeWindows, type SiteWordingCompare, type SiteWordingCompareRequest, type SiteWordingObservation, type SiteWordingObservationState, } from "./admin-site-insights.js";
 export { SiteInsightsAdminClient, type SiteInsightsBacklog, type SiteInsightsTaskList, SiteInsightsTaskName, type SiteInsightsTaskStatus, } from "./admin-site-insights-tasks.js";
 export { type SiteDomainAuthority, SiteLinkSource, SiteLinkSourceStatus, type SiteLinkSourceTotal, type SiteLostLinks, type SiteLostReferringDomain, type SiteReferringDomain, type SiteReferringDomains, } from "./admin-site-links.js";
 export type { MailCheck, SiteMailCheck, SiteMailCheckKind, SiteMailCheckResult, SiteMailSender, SiteMailSendersRequest, SiteMailSnapshot, SiteMailSubject, } from "./admin-site-mail.js";
+export type { MailComplaintProvider, SiteMailComplaintDay, SiteMailComplaintRecord, SiteMailComplaintRequest, SiteMailComplaints, } from "./admin-site-mail-complaints.js";
+export type { SitePostmasterDay, SitePostmasterReadingRequest, SitePostmasterReadingStatus, SitePostmasterStatus, SitePostmasterSummary, } from "./admin-site-mail-postmaster.js";
 export { PRIVATE_UPTIME_FAILURES, PRIVATE_UPTIME_STATUSES, type PrivateUptimeCredential, type PrivateUptimeFailure, type PrivateUptimeMonitor, type PrivateUptimeReport, type PrivateUptimeStatus, type PrivateUptimeWork, SITE_HEARTBEAT_OUTCOMES, SITE_HEARTBEAT_STATUSES, type SiteHeartbeatCreateRequest, type SiteHeartbeatCredential, type SiteHeartbeatList, type SiteHeartbeatMonitor, type SiteHeartbeatOutcome, type SiteHeartbeatReceipt, type SiteHeartbeatReport, type SiteHeartbeatSchedule, type SiteHeartbeatStatus, type SiteMaintenanceWindow, type SiteMaintenanceWindowRequest, type SiteMaintenanceWindows, } from "./admin-site-monitors.js";
 export { SITE_NEXT_ACTIONS_MAX, type SiteFindingCounts, type SiteNextAction, SiteNextActionKind, SiteNextActionPlace, type SiteNextActions, type SiteNextActionTarget, SiteNotChecked, type SitePortfolioDomain, type SitePortfolioSummary, } from "./admin-site-next-actions.js";
 export { type SitePageLinkSource, SitePageLinkSourceWhere, SitePageQueriesState, type SitePageQuery, type SitePageQueryWindow, type SitePageSearchQueries, type SiteTitleOption, SiteTitleTemplate, } from "./admin-site-page-queries.js";
@@ -88,6 +96,8 @@ export { TenantStorageClient, type TenantStorageListResponse, type TenantStorage
 export { type TimePlan, TimePlanAdminClient, type TimePlanAllocation, type TimePlanAllocationBasis, type TimePlanAllocationPreview, type TimePlanAnnotation, type TimePlanAnnotationField, type TimePlanAnnotationInput, type TimePlanAnnotationListResponse, type TimePlanAnnotationSchema, type TimePlanAnnotationType, type TimePlanCalculationChange, type TimePlanCalculationReceipt, type TimePlanCommandRequest, type TimePlanCommandResult, type TimePlanCorrectedCommand, type TimePlanCreatedRun, type TimePlanDefinition, type TimePlanDefinitionBlock, type TimePlanDraftRequest, type TimePlanDraftRevisionRequest, type TimePlanHistoryResponse, type TimePlanListResponse, type TimePlanRedactionRequest, type TimePlanRevisionRequest, type TimePlanRun, type TimePlanRunBlock, type TimePlanRunRequest, type TimePlanStoredDefinition, type TimePlanThresholdCue, type TimePlanThresholdCueSeverity, type TimePlanTransition, type TimePlanVersion, validateTimePlanDefinition, } from "./admin-timeplans.js";
 export { USAGE_DEFAULT_LIMIT, USAGE_MAX_LIMIT, UsageAdminClient, type UsageCompletenessState, type UsageQuery, type UsageReport, type UsageRow, type UsageTotal, } from "./admin-usage.js";
 export { ANALYTICS_MAX_LABEL_FILTERS, ANALYTICS_MAX_RANGE_DAYS, ANALYTICS_RANGE_GROUP_BY, AnalyticsEventClient, type AnalyticsEventQueryRequest, type AnalyticsEventQueryResponse, type AnalyticsEventRangeBucket, type AnalyticsEventRangeQueryRequest, type AnalyticsEventRangeQueryResponse, type AnalyticsEventRow, type AnalyticsEventSourceSummary, type AnalyticsEventTiming, type AnalyticsLabelFilter, type AnalyticsQuerySource, type AnalyticsRangeQuerySource, } from "./analytics-events.js";
+export { APP_CHANNEL_WATCH_MODES, APP_LIVE_DEFAULT_INTERVAL_MS, APP_LIVE_PUSHED_INTERVAL_MS, type AppChannelChangeEvent, type AppChannelChangeReason, type AppChannelWatchHandle, type AppChannelWatchMode, type AppChannelWatchState, type WatchChannelOptions, watchChannel, } from "./app-live.js";
+export { APP_REALTIME_PATH, type AppChannelPushEvents, type AppChannelPushTarget, AppPushChannel, type AppWebSocket, type AppWebSocketFactory, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 export { APPLICATION_IDENTITY_SCOPES, type ApplicationIdentityAddressClaim, type ApplicationIdentityClaims, parseApplicationIdentityClaims, readApplicationIdentityClaims, } from "./application-identity-claims.js";
 export { BackendLifecycleClient, type BackendLifecycleDownloader, type BackendLifecycleRequester, type CompleteOffboardingOptions, type CompleteOffboardingResult, createVerifiedOffboardingExportReceiver, type OneTimeCredentialSecret, type PersistOffboardingExport, type PersistOneTimeCredentialSecret, type ReceiveAndVerifyOffboardingExport, type RotateCredentialOptions, type RotateCredentialResult, type VerifiedExportReceiverOptions, type VerifyZeroState, type ZeroStateReconciliationOptions, type ZeroStateReconciliationResult, } from "./backend-lifecycle.js";
 export { BrowserSignIn, type BrowserSignInConfig, type BrowserSignInEndpoints, type CustdDiscoveryDocument, type CustdDiscoverySignIn, createSignInCodeChallenge, DEFAULT_SIGN_IN_SCOPES, SIGN_IN_ERROR_CODES, SIGN_IN_STATUSES, type SignInCompletion, type SignInDiscoveryOptions, SignInError, type SignInErrorCode, type SignInRestoreResult, type SignInSession, type SignInStart, type SignInStartOptions, type SignInState, type SignInStatus, type SignInStorage, type SignOutOptions, type SignOutResult, signInConfigFromDiscovery, } from "./browser-sign-in.js";
@@ -312,7 +322,7 @@ export type ProducerProvisionCreate = {
     displayName?: string;
     environment?: string;
     scopes?: string[];
-    scopeTemplate?: "events" | "schemas" | "managed-audit" | "managed-audit-reporting-read" | "managed-audit-reporting-subject-insight" | "managed-audit-event-read" | "site-insights" | "site-insights-read" | "site-ai-read" | "hosting-email-delivery" | "hosting-panel-read" | "hosting-campaign-render";
+    scopeTemplate?: "events" | "schemas" | "managed-audit" | "managed-audit-reporting-read" | "managed-audit-reporting-subject-insight" | "managed-audit-event-read" | "site-insights" | "site-insights-attesting" | "site-insights-read" | "site-ai-read" | "hosting-email-delivery" | "hosting-panel-read" | "hosting-campaign-render";
     /** Restricts the producer to these environments; omitted or empty allows every environment. */
     allowedEnvironments?: string[];
 };
@@ -597,7 +607,8 @@ export type AdminOAuthClientCreate = {
     /**
      * Custd derives the least-privilege scope set from `purposeProfile` and sets
      * the matching client profile, so a caller states its intent rather than the
-     * scope vocabulary. Pass `scopes` explicitly only when no purpose profile fits.
+     * scope vocabulary. A tenant machine credential with no purpose profile sends `roles` instead;
+     * `scopes` remains for platform profiles.
      */
     scopes?: string[];
     environment?: string;
@@ -605,6 +616,14 @@ export type AdminOAuthClientCreate = {
     purposeProfile?: string;
     /** Binds a browser sign-in client to one Site. */
     siteUuid?: string;
+    /**
+     * Role slugs, built-in or company-defined, a tenant machine credential holds. A tenant
+     * credential without a `purposeProfile` sends `roles` instead of `scopes`; `scopes` and
+     * `profile` remain for platform profiles.
+     */
+    roles?: string[];
+    /** Narrows the credential to this subset of its roles' permissions; omitted means the whole roles. */
+    permissions?: string[];
 };
 export type AdminOAuthClient = {
     clientId: string;
@@ -613,6 +632,10 @@ export type AdminOAuthClient = {
     environment?: string;
     profile?: string;
     purposeProfile?: string;
+    /** Role slugs a tenant machine credential holds. */
+    roles?: string[];
+    /** The subset of the roles' permissions the credential may use; absent means the whole roles. */
+    permissions?: string[];
     /** RFC 3339 creation time; tells apart two clients issued the same ID. */
     createdAt?: string;
 };
@@ -634,6 +657,10 @@ export type AdminOAuthClientCreateResponse = {
     scopes: string[];
     profile: string;
     purposeProfile?: string;
+    /** Role slugs a tenant machine credential holds. */
+    roles?: string[];
+    /** The subset of the roles' permissions the credential may use; absent means the whole roles. */
+    permissions?: string[];
     clientSecret?: string;
     loginSetup?: AdminOAuthClientLoginSetup;
 };
@@ -706,6 +733,17 @@ export type AdminOAuthClientUpdateScopesRequest = {
     profile?: string;
     scopes: string[];
 };
+/** Replaces the roles a tenant machine credential holds. */
+export type AdminOAuthClientRolesRequest = {
+    roles: string[];
+    /** Narrows the credential to this subset of its roles' permissions; omitted means the whole roles. */
+    permissions?: string[];
+    /**
+     * The credential's own capabilities that are not role permissions, today only
+     * `site_domains.attest`. Omitted leaves them unchanged; an array, even empty, replaces them.
+     */
+    capabilities?: string[];
+};
 export type AdminSchemaIssue = {
     code?: string;
     path?: string;
@@ -714,7 +752,7 @@ export type AdminSchemaIssue = {
 export type AdminSchemaValidateRequest = {
     tenantSlug: string;
     eventTypeSlug: string;
-    dialect: "jsonschema" | "avro";
+    dialect: "jsonschema";
     schemaJson: string;
 };
 export type AdminSchemaValidateResult = {
@@ -733,7 +771,7 @@ export type AdminSchemaRegisterRequest = {
     tenantSlug: string;
     eventTypeSlug: string;
     version: string;
-    dialect: "jsonschema" | "avro";
+    dialect: "jsonschema";
     schemaJson: string;
     checksum: string;
     enabled: boolean;
@@ -741,7 +779,7 @@ export type AdminSchemaRegisterRequest = {
 export type AdminSchemaDryRunRequest = {
     tenantSlug: string;
     eventTypeSlug: string;
-    dialect: "jsonschema" | "avro";
+    dialect: "jsonschema";
     schemaJson: string;
     samples: unknown[];
 };
@@ -865,13 +903,12 @@ export type AdminStorageAlertEvaluation = {
     breached: boolean;
     firedAt?: string;
 };
+/** A storage alert rule. Who hears about a crossing is the storage_alert_triggered notification destination. */
 export type AdminStorageAlertRule = {
     ruleId: string;
     tenantSlug: string;
     metric: string;
     thresholdPercent: number;
-    channel: "email" | "webhook";
-    emailRecipient?: string;
     enabled: boolean;
     evaluation?: AdminStorageAlertEvaluation;
     createdAt: string;
@@ -880,9 +917,6 @@ export type AdminStorageAlertRule = {
 export type AdminStorageAlertRuleCreateRequest = {
     metric: string;
     thresholdPercent: number;
-    channel: "email" | "webhook";
-    /** Where an email-channel rule sends its alert. */
-    emailRecipient?: string;
     enabled: boolean;
 };
 export type AdminStorageAlertRuleListResponse = {
@@ -905,7 +939,7 @@ export type AdminStorageAlertEvent = {
     tenantSlug: string;
     ruleId?: string;
     metric: string;
-    channel: "email" | "webhook";
+    channel: "email" | "webhook" | "slack";
     emailRecipient?: string;
     triggeredAt: string;
     measurement: AdminStorageAlertMeasurement;
@@ -1832,7 +1866,7 @@ export type ReportingEmailDeliveryRoute = "shared_pool" | "dedicated" | "mailbox
 /** The delivery outcome of one email recipient, by opaque recipient id. */
 export type ReportingEmailDeliveryRecipient = {
     recipientId: string;
-    outcome: "deferred" | "remote_accepted" | "terminal_failure";
+    outcome: "deferred" | "remote_accepted" | "terminal_failure" | "spam_complaint";
     occurredAt: string;
     deliveryRoute?: ReportingEmailDeliveryRoute;
 };
@@ -1883,7 +1917,6 @@ export declare class LocalStorageQueueStorage implements QueueStorage {
     clear(): void;
 }
 export * from "./app-hosting.js";
-export * from "./app-messages.js";
 export declare class CustdClient {
     readonly admin: AdminNamespace;
     readonly provisioning: ProvisioningNamespace;
@@ -1891,7 +1924,6 @@ export declare class CustdClient {
     readonly schemas: SchemaNamespace;
     readonly analytics: AnalyticsEventClient;
     readonly appHosting: AppHostingClient;
-    readonly appMessages: AppMessageClient;
     readonly parsers: ParserClient;
     readonly measurement: MeasurementClient;
     readonly ingestOperations: IngestOperationsClient;
@@ -1954,6 +1986,8 @@ export declare class CustdClient {
     private verifiedDownload;
     private auditExportDownload;
     private apiRequest;
+    private conditionalRequest;
+    private readApiResponse;
     private apiResponse;
     private campaignContactCSVResponse;
     private publicRead;
@@ -2099,6 +2133,8 @@ declare class AdminNamespace {
     readonly workflowTimings: WorkflowTimingAdminClient;
     readonly users: AdminUserAdminClient;
     readonly uncertaintyModels: UncertaintyModelAdminClient;
+    readonly companyRoles: CompanyRoleAdminClient;
+    readonly superusers: SuperuserAdminClient;
     readonly impersonation: ImpersonationAdminClient;
     readonly system: SystemAdminClient;
     readonly environmentPolicy: EnvironmentPolicyAdminClient;
@@ -2115,7 +2151,11 @@ declare class AdminNamespace {
     readonly eventTypes: EventTypeAdminClient;
     readonly errorIssues: ErrorIssueAdminClient;
     readonly managedAudit: ManagedAuditAdminClient;
-    constructor(request: AdminRequester, nonAdminRequest: NonAdminRequester, offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>, subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>, auditExportDownload: AdminAuditDownloader, campaignContactCSVRequest?: CampaignContactCSVRequester);
+    readonly protectedDomains: ProtectedDomainAdminClient;
+    readonly protectedDomainSync: ProtectedDomainSyncClient;
+    readonly domains: CompanyDomainAdminClient;
+    readonly domainReleases: DomainReleaseAdminClient;
+    constructor(request: AdminRequester, nonAdminRequest: NonAdminRequester, conditionalRequest: ConditionalRequester, offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>, subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>, auditExportDownload: AdminAuditDownloader, campaignContactCSVRequest?: CampaignContactCSVRequester);
 }
 declare class ProvisioningNamespace {
     readonly dataSpaces: ProvisioningDataSpaceNamespace;
@@ -2213,6 +2253,13 @@ declare class AdminOAuthClientNamespace {
      */
     replaceUnknownSecret(clientId: string, options?: RequestOptions): Promise<AdminOAuthClientSecretResponse>;
     updateScopes(clientId: string, body: AdminOAuthClientUpdateScopesRequest, options?: RequestOptions): Promise<AdminOAuthClient>;
+    /**
+     * Replaces the roles, and optionally the permission narrowing and capabilities, of a tenant
+     * machine credential. Roles are re-resolved at each token issue, so editing a role changes the
+     * credential within one token lifetime. A caller cannot give a credential a role or permission it
+     * does not hold itself.
+     */
+    setRoles(clientId: string, body: AdminOAuthClientRolesRequest, options?: RequestOptions): Promise<AdminOAuthClient>;
 }
 declare class AdminSiteNamespace {
     private readonly request;
@@ -2324,6 +2371,9 @@ export declare function withRetry<T>(options: Required<RetryOptions>, op: () => 
 export declare function createEventId(): string;
 export * from "./admin-accounting-evidence.js";
 export * from "./admin-campaign-email.js";
+export * from "./admin-company-domains.js";
+export * from "./admin-company-roles.js";
+export * from "./admin-domain-releases.js";
 export * from "./admin-email-relay.js";
 export * from "./admin-environment-policy.js";
 export * from "./admin-error-issues.js";
@@ -2336,6 +2386,7 @@ export * from "./admin-measurement-projects.js";
 export * from "./admin-notification-destinations.js";
 export * from "./admin-notification-webhooks.js";
 export * from "./admin-oauth-client-admissions.js";
+export { DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE, PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE, PROTECTED_DOMAIN_NOT_FOUND_CODE, PROTECTED_DOMAIN_RANKING_CODE, type ProtectedDomain, type ProtectedDomainAddRequest, ProtectedDomainAdminClient, type ProtectedDomainException, type ProtectedDomainExceptionList, type ProtectedDomainExceptionListQuery, type ProtectedDomainExceptionRequest, type ProtectedDomainExport, type ProtectedDomainExportName, type ProtectedDomainHeldName, type ProtectedDomainHeldNameList, type ProtectedDomainList, type ProtectedDomainListQuery, ProtectedDomainSource, ProtectedDomainSurface, type ProtectedDomainSyncAddRequest, ProtectedDomainSyncClient, type ProtectedDomainSyncRemoveRequest, } from "./admin-protected-domains.js";
 export * from "./admin-rls.js";
 export * from "./admin-sdk-usage.js";
 export type { SiteRegionalTrendMarket, SiteRegionalTrendMatch, SiteRegionalTrends, SiteTechnicalTrends, } from "./admin-site-regional-trends.js";

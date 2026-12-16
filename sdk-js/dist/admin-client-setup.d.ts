@@ -17,7 +17,7 @@ export type ClientSetupSchemaDesiredState = {
     eventTypeSlug: string;
     version: string;
     schemaJson: Record<string, unknown>;
-    dialect?: "jsonschema" | "avro";
+    dialect?: "jsonschema";
     enabled: boolean;
 };
 export type ClientSetupPrivacyRule = {

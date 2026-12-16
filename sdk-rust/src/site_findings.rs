@@ -1,4 +1,5 @@
-//! A domain's audit findings, dismissals, audited pages and the change since the last audit.
+//! A domain's audit findings, dismissals, external findings, audited pages and the change since
+//! the last audit.
 //!
 //! Request and response shapes follow the admin-api OpenAPI document. A system administrator
 //! names the tenant with `company_slug`, sent as `?companySlug=`; a tenant credential passes `None`.
@@ -101,6 +102,40 @@ pub struct SiteFindingDismissalRequest {
     pub finding_uuid: String,
     pub reason: String,
     pub scope: SiteFindingDismissalRequestScope,
+}
+
+/// One open finding an integration reports. `rule` starts `external.<reporter>.`; `url` is on the
+/// domain's own host; `severity` is `high`, `medium`, `low` or `info`; `source` is an HTTPS page
+/// explaining why the finding matters.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteExternalFindingInput {
+    pub rule: String,
+    pub url: String,
+    pub severity: String,
+    pub title: String,
+    pub evidence: String,
+    pub fix: String,
+    pub source: String,
+}
+
+/// A reporter's complete set of open findings for one domain; an empty list clears them.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteExternalFindingsSyncRequest {
+    pub reporter: String,
+    pub findings: Vec<SiteExternalFindingInput>,
+}
+
+/// What an external findings sync changed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteExternalFindingsSyncResponse {
+    pub reporter: String,
+    pub active_count: i64,
+    pub opened_count: i64,
+    pub fixed_count: i64,
+    pub synced_at: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -343,6 +378,24 @@ impl CustdClient {
             company_slug,
         );
         self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Replace one reporter's open findings for the domain; findings no longer sent are fixed.
+    pub fn sync_site_external_findings(
+        &self,
+        domain_uuid: &str,
+        request: &SiteExternalFindingsSyncRequest,
+        company_slug: Option<&str>,
+    ) -> Result<SiteExternalFindingsSyncResponse> {
+        let path = api_path(
+            format!(
+                "{SITE_DOMAINS}/{}/external-findings",
+                percent_encode(domain_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
     }
 
     /// Restore an audit finding to active reporting if it is still observed.

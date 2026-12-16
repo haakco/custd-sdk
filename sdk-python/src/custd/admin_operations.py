@@ -46,7 +46,7 @@ ErrorIssueSort = Literal["recent", "frequent"]
 ErrorIssueState = Literal["open", "resolved", "ignored"]
 ErrorIssueStateFilter = Literal["open", "resolved", "ignored", "all"]
 RLSExecuteOutcome = Literal["attempted", "success", "failure"]
-StorageAlertChannel = Literal["email", "webhook"]
+StorageAlertChannel = Literal["email", "webhook", "slack"]
 SystemHealthStatus = Literal["healthy", "degraded", "failing", "unknown"]
 TenantManifestOperationState = Literal["pending", "success", "failure", "unknown"]
 
@@ -330,9 +330,9 @@ class StorageAlertEvaluation(TypedDict):
 
 
 class StorageAlertRule(TypedDict):
-    channel: StorageAlertChannel
+    """Who hears about a crossing is the storage_alert_triggered notification destination."""
+
     createdAt: str
-    emailRecipient: NotRequired[str]
     enabled: bool
     evaluation: NotRequired[StorageAlertEvaluation]
     metric: str
@@ -453,7 +453,9 @@ class SystemStorageStatus(TypedDict):
     attributedStorageBytes: int
     effectiveLimitBytes: int
     measuredAt: str
+    observed: bool
     percentUsed: float
+    reason: NotRequired[str]
     retainedLogicalBytes: int
     tenantCount: int
 
@@ -798,8 +800,6 @@ class ScheduledTaskRunResponse(TypedDict):
 
 
 class StorageAlertRuleCreateRequest(TypedDict):
-    channel: StorageAlertChannel
-    emailRecipient: str
     enabled: bool
     metric: str
     thresholdPercent: int

@@ -13,7 +13,10 @@ use HaakCo\Custd\Fields;
  */
 final readonly class SiteDomain
 {
-    /** @param SiteDomainWatch::*|null $watch null from a server older than the field */
+    /**
+     * @param SiteDomainWatch::*|null $watch null from a server older than the field
+     * @param SiteDomainAddressKind::*|null $addressKind null from a server older than the field
+     */
     public function __construct(
         public string $domainUuid,
         public string $siteUuid,
@@ -23,6 +26,7 @@ final readonly class SiteDomain
         public SiteDomainChecks $checks,
         public string $createdAt,
         public ?string $watch = null,
+        public ?string $addressKind = null,
     ) {
     }
 
@@ -37,6 +41,7 @@ final readonly class SiteDomain
             SiteDomainChecks::fromPayload(Fields::object($payload, 'checks')),
             Fields::string($payload, 'createdAt'),
             Fields::optionalString($payload, 'watch'),
+            Fields::optionalString($payload, 'addressKind'),
         );
     }
 }

@@ -12,6 +12,32 @@ export const APP_HOSTING_PROBLEM_CODES = {
     databaseExportRefused: "database_export_refused",
     /** A download of an export the app does not have. */
     databaseExportNotFound: "database_export_not_found",
+    /** A log-history window longer than six hours. */
+    logHistoryRangeTooLong: "log_history_range_too_long",
+    /** A log-history window older than 30 days. */
+    logHistoryTooOld: "log_history_too_old",
+    /** Malformed start, end or limit parameters on a log-history request. */
+    invalidLogHistoryRange: "invalid_log_history_range",
+    /** A database restore without confirm: true. */
+    databaseRestoreNotConfirmed: "database_restore_not_confirmed",
+    /** Hosting's refusal of a database restore, in its words. */
+    databaseRestoreRefused: "database_restore_refused",
+    /** A read of a database restore the app does not have. */
+    databaseRestoreNotFound: "database_restore_not_found",
+    /** The app's environment has not been created yet. */
+    notProvisioned: "not_provisioned",
+    /** A malformed scheduled job key. */
+    invalidScheduleKey: "invalid_schedule_key",
+    /** A malformed scheduled job run name. */
+    invalidScheduleRun: "invalid_schedule_run",
+    /** An active conflicting run prevents queuing an immediate schedule run. */
+    hostingConflict: "hosting_conflict",
+    /** Org-database endpoints require database.perOrganisation = true in the declaration. */
+    notPerOrganisationDatabase: "not_per_organisation_database",
+    /** The organisation database is not yet provisioned for that operation. */
+    orgDatabaseNotReady: "org_database_not_ready",
+    /** A destructive org-database operation requires confirm: true. */
+    confirmRequired: "confirm_required",
 };
 /** A project environment's server-side app: declaration, deploys, removal, read-back and GitHub. */
 export class AppHostingClient {
@@ -95,7 +121,10 @@ export class AppHostingClient {
     domains(env, options) {
         return this.request("GET", `${appHostingPath(env)}/domains`, undefined, options);
     }
-    /** Adds a domain and returns the DNS record that proves its ownership. */
+    /**
+     * Adds a domain. A name a proven company domain covers goes straight on to its routing records; otherwise it
+     * returns the company domain's TXT record, which proves every name under it.
+     */
     addDomain(env, input, options) {
         return this.request("POST", `${appHostingPath(env)}/domains`, input, options);
     }
@@ -135,6 +164,107 @@ export class AppHostingClient {
     selectRepository(env, input, options) {
         return this.request("POST", `${appHostingPath(env)}/github/repository`, input, options);
     }
+    /** Retained container log lines for one window. */
+    getAppHostingLogHistory(env, query = {}, options) {
+        const params = new URLSearchParams();
+        if (query.start !== undefined && query.start.trim() !== "")
+            params.set("start", query.start.trim());
+        if (query.end !== undefined && query.end.trim() !== "")
+            params.set("end", query.end.trim());
+        if (query.limit !== undefined && query.limit > 0)
+            params.set("limit", String(query.limit));
+        const encoded = params.toString();
+        const suffix = encoded ? `/log-history?${encoded}` : "/log-history";
+        return this.request("GET", `${appHostingPath(env)}${suffix}`, undefined, options);
+    }
+    /** Overwrites the app's live database from one finished export; confirm must be true. */
+    requestAppHostingDatabaseRestore(env, input, options) {
+        const exportId = input.exportId.trim();
+        if (!exportId)
+            throw new Error("custd: app hosting database restore needs an export id");
+        return this.request("POST", `${appHostingPath(env)}/database-restores`, { exportId, confirm: input.confirm }, options);
+    }
+    /** Reads one database restore operation's status and phase. */
+    getAppHostingDatabaseRestore(env, restoreId, options) {
+        const id = restoreId.trim();
+        if (!id)
+            throw new Error("custd: app hosting database restore needs a restore id");
+        return this.request("GET", `${appHostingPath(env)}/database-restores/${encodeURIComponent(id)}`, undefined, options);
+    }
+    /** Lists each declared scheduled job's current state and recent runs. */
+    listAppHostingSchedules(env, options) {
+        return this.request("GET", `${appHostingPath(env)}/schedules`, undefined, options);
+    }
+    /** Reads one scheduled job run's container output on demand. */
+    getAppHostingScheduleRunLog(env, runName, options) {
+        const name = runName.trim();
+        if (!name)
+            throw new Error("custd: app hosting schedule run log needs a run name");
+        return this.request("GET", `${appHostingPath(env)}/schedules/runs/${encodeURIComponent(name)}/log`, undefined, options);
+    }
+    /** Pauses future scheduled runs of one declared job. */
+    pauseAppHostingSchedule(env, key, options) {
+        return this.request("POST", `${appHostingSchedulePath(env, key)}/pause`, undefined, options);
+    }
+    /** Resumes future scheduled runs of one paused declared job. */
+    resumeAppHostingSchedule(env, key, options) {
+        return this.request("POST", `${appHostingSchedulePath(env, key)}/resume`, undefined, options);
+    }
+    /** Queues an immediate run of one declared job. */
+    runAppHostingScheduleNow(env, key, options) {
+        return this.request("POST", `${appHostingSchedulePath(env, key)}/run`, undefined, options);
+    }
+    /** Lists every per-organisation PostgreSQL database in the project environment. */
+    listAppHostingOrgDatabases(env, options) {
+        return this.request("GET", `${appHostingPath(env)}/org-databases`, undefined, options);
+    }
+    /** Provisions and migrates one organisation's dedicated PostgreSQL database. */
+    ensureAppHostingOrgDatabase(env, organisationUuid, options) {
+        const org = requireOrgDatabaseUuid(organisationUuid);
+        return this.request("POST", `${appHostingPath(env)}/org-databases`, { organisationUuid: org }, options);
+    }
+    /** Returns one organisation database with live traffic readiness. */
+    getAppHostingOrgDatabase(env, organisationUuid, options) {
+        const org = requireOrgDatabaseUuid(organisationUuid);
+        return this.request("GET", `${appHostingPath(env)}/org-databases/${encodeURIComponent(org)}`, undefined, options);
+    }
+    /** Runs database migrations across active organisation databases. */
+    startAppHostingOrgDatabaseFleetMigration(env, releaseVersion, options) {
+        const rel = releaseVersion?.trim();
+        return this.request("POST", `${appHostingPath(env)}/org-databases/migrate`, rel ? { releaseVersion: rel } : {}, options);
+    }
+    /** Reads a tracked fleet migration and its target statuses. */
+    getAppHostingOrgDatabaseFleetMigration(env, migrationUuid, options) {
+        const mig = requireOrgMigrationUuid(migrationUuid);
+        return this.request("GET", `${appHostingPath(env)}/org-databases/migrations/${encodeURIComponent(mig)}`, undefined, options);
+    }
+    /** Retries only failed or incomplete targets in a fleet migration. */
+    retryAppHostingOrgDatabaseFleetMigration(env, migrationUuid, options) {
+        const mig = requireOrgMigrationUuid(migrationUuid);
+        return this.request("POST", `${appHostingPath(env)}/org-databases/migrations/${encodeURIComponent(mig)}/retry`, undefined, options);
+    }
+    /** Triggers a scoped PITR restore of a single organisation database. */
+    restoreAppHostingOrgDatabase(env, organisationUuid, request, options) {
+        const org = requireOrgDatabaseUuid(organisationUuid);
+        return this.request("POST", `${appHostingPath(env)}/org-databases/${encodeURIComponent(org)}/restore`, request, options);
+    }
+    /** Schedules one organisation database for Hosting retirement after retention. */
+    retireAppHostingOrgDatabase(env, organisationUuid, request, options) {
+        const org = requireOrgDatabaseUuid(organisationUuid);
+        return this.request("POST", `${appHostingPath(env)}/org-databases/${encodeURIComponent(org)}/retire`, request, options);
+    }
+}
+function requireOrgDatabaseUuid(value) {
+    const trimmed = value.trim();
+    if (!trimmed)
+        throw new Error("custd: org database needs an organisation uuid");
+    return trimmed;
+}
+function requireOrgMigrationUuid(value) {
+    const trimmed = value.trim();
+    if (!trimmed)
+        throw new Error("custd: org database fleet migration needs a migration uuid");
+    return trimmed;
 }
 function appHostingCompanyPath(companySlug) {
     const company = companySlug.trim();
@@ -153,6 +283,12 @@ function appHostingDomainPath(env, domainId) {
     if (!id)
         throw new Error("custd: app hosting domain needs an id");
     return `${appHostingPath(env)}/domains/${encodeURIComponent(id)}`;
+}
+function appHostingSchedulePath(env, key) {
+    const trimmed = key.trim();
+    if (!trimmed)
+        throw new Error("custd: app hosting schedule needs a key");
+    return `${appHostingPath(env)}/schedules/${encodeURIComponent(trimmed)}`;
 }
 function appHostingPath(env) {
     const company = env.companySlug.trim();

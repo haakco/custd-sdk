@@ -28,7 +28,9 @@ pub struct AppHostingDomainRecord {
 }
 
 /// One of the app's own domains, with the DNS records to add now. `state` is proof_needed,
-/// dns_pending, https_pending, ready or removing.
+/// dns_pending, https_pending, ready or removing. In proof_needed, `records` carries the company
+/// domain's TXT record, which proves every name under it; it is empty when the record is not known
+/// until the next check.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingDomain {
@@ -39,6 +41,9 @@ pub struct AppHostingDomain {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub records: Vec<AppHostingDomainRecord>,
     pub main: bool,
+    /// The company domain that covers the name, or the one to prove first.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub company_domain: Option<String>,
 }
 
 /// The app's own domains, oldest first.
@@ -55,7 +60,9 @@ impl CustdClient {
         self.call(Method::Get, &app_hosting_path(env, "/domains")?, NO_BODY)
     }
 
-    /// Add a domain and get the DNS record that proves its ownership.
+    /// Add a domain. A name a proven company domain covers goes straight on to its routing
+    /// records; otherwise it returns the company domain's TXT record, which proves every name
+    /// under it.
     pub fn add_app_hosting_domain(
         &self,
         env: &AppHostingEnvironment,

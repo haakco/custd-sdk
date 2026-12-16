@@ -16,16 +16,26 @@ use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSMatch;
 use HaakCo\Custd\Admin\SiteDomain\SiteDNSRecordType;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainWatch;
+use HaakCo\Custd\Admin\SiteDomain\SiteDomainAddressKind;
+use HaakCo\Custd\Admin\SiteDomain\UpdateSiteDomainSettingsRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainChecks;
+use HaakCo\Custd\Admin\SiteDomain\SiteDomainOwnership;
 use HaakCo\Custd\Admin\SiteDomain\SiteChromeUx;
+use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingInput;
+use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteFindingSeverity;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingState;
 use HaakCo\Custd\Admin\SiteDomain\DMARCDisposition;
 use HaakCo\Custd\Admin\SiteDomain\DMARCSource;
+use HaakCo\Custd\Admin\SiteDomain\MailComplaintProvider;
 use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReportRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailCheckKind;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailCheckResult;
+use HaakCo\Custd\Admin\SiteDomain\SiteMailComplaintRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailSender;
 use HaakCo\Custd\Admin\SiteDomain\SiteMailSendersRequest;
+use HaakCo\Custd\Admin\SiteDomain\SitePostmasterReadingRequest;
+use HaakCo\Custd\Admin\SiteDomain\SitePostmasterStatus;
 use HaakCo\Custd\Admin\SiteDomain\SiteProbeSpec;
 use HaakCo\Custd\Admin\SiteDomain\SiteRule;
 use HaakCo\Custd\Admin\SiteDomain\SiteSearchConnectionStatus;
@@ -159,6 +169,167 @@ final class SiteDomainClientTest extends TestCase
         ], $calls);
     }
 
+    public function testMailComplaintsAddAndRead(): void
+    {
+        $calls = [];
+        $transport = static function (string $method, string $url, ?array $request) use (&$calls): array {
+            $calls[] = [$method, $url, $request];
+
+            return ['status' => 200, 'body' => json_encode([
+                'domainUuid' => 'd-1',
+                'lastReceivedAt' => '2026-12-12T10:00:00Z',
+                'totalIncidents' => 3,
+                'days' => [['date' => '2026-12-12', 'reports' => 1, 'incidents' => 3]],
+                'recent' => [[
+                    'reportKey' => 'yahoo-1',
+                    'provider' => 'yahoo',
+                    'incidents' => 3,
+                    'reportedDomains' => ['mail.example.com'],
+                    'reportedAt' => '2026-12-12T09:30:00Z',
+                    'receivedAt' => '2026-12-12T10:00:00Z',
+                ]],
+            ], JSON_THROW_ON_ERROR)];
+        };
+        $domains = (new CustdClient('http://localhost:8080', 'token', ['admin_http_client' => $transport]))
+            ->adminSiteDomains();
+
+        $report = new SiteMailComplaintRequest(
+            'yahoo-1',
+            MailComplaintProvider::YAHOO,
+            3,
+            ['mail.example.com'],
+            '2026-12-12T09:30:00Z',
+        );
+        $domains->addMailComplaint('d-1', $report, 'acme');
+        $read = $domains->getMailComplaints('d-1', 'acme');
+        self::assertSame('2026-12-12T10:00:00Z', $read->lastReceivedAt);
+        self::assertSame(3, $read->totalIncidents);
+        self::assertSame([3, 'yahoo', ['mail.example.com']], [
+            $read->days[0]->incidents,
+            $read->recent[0]->provider,
+            $read->recent[0]->reportedDomains,
+        ]);
+        $url = self::BASE . '/d-1/mail-complaints?companySlug=acme';
+        self::assertSame([
+            ['POST', $url, [
+                'reportKey' => 'yahoo-1',
+                'provider' => 'yahoo',
+                'incidents' => 3,
+                'reportedDomains' => ['mail.example.com'],
+                'reportedAt' => '2026-12-12T09:30:00Z',
+            ]],
+            ['GET', $url, null],
+        ], $calls);
+    }
+
+    public function testMailPostmasterAddAndRead(): void
+    {
+        $calls = [];
+        $transport = static function (string $method, string $url, ?array $request) use (&$calls): array {
+            $calls[] = [$method, $url, $request];
+
+            return ['status' => 200, 'body' => json_encode([
+                'domainUuid' => 'd-1',
+                'status' => 'ok',
+                'stale' => false,
+                'lastPolledAt' => '2026-12-12T10:00:00Z',
+                'latestMetricDate' => '2026-12-11',
+                'latestSpamRate' => 0.002,
+                'days' => [[
+                    'date' => '2026-12-11',
+                    'status' => 'ok',
+                    'spamRate' => 0.002,
+                    'polledAt' => '2026-12-12T10:00:00Z',
+                ]],
+            ], JSON_THROW_ON_ERROR)];
+        };
+        $domains = (new CustdClient('http://localhost:8080', 'token', ['admin_http_client' => $transport]))
+            ->adminSiteDomains();
+
+        $reading = new SitePostmasterReadingRequest(
+            '2026-12-11',
+            SitePostmasterStatus::OK,
+            '2026-12-12T10:00:00Z',
+            0.002,
+        );
+        $domains->addMailPostmasterReading('d-1', $reading, 'acme');
+        $read = $domains->getMailPostmaster('d-1', 'acme');
+        self::assertSame('ok', $read->status);
+        self::assertFalse($read->stale);
+        self::assertSame(0.002, $read->latestSpamRate);
+        self::assertSame('2026-12-11', $read->days[0]->date);
+        $url = self::BASE . '/d-1/mail-postmaster?companySlug=acme';
+        self::assertSame([
+            ['POST', $url, [
+                'metricDate' => '2026-12-11',
+                'status' => 'ok',
+                'polledAt' => '2026-12-12T10:00:00Z',
+                'spamRate' => 0.002,
+            ]],
+            ['GET', $url, null],
+        ], $calls);
+    }
+
+    public function testSyncExternalFindings(): void
+    {
+        $calls = [];
+        $transport = static function (string $method, string $url, ?array $request) use (&$calls): array {
+            $calls[] = [$method, $url, $request];
+            $empty = ($request['findings'] ?? []) === [];
+
+            return ['status' => 200, 'body' => json_encode([
+                'reporter' => 'awthy',
+                'activeCount' => $empty ? 0 : 1,
+                'openedCount' => $empty ? 0 : 1,
+                'fixedCount' => $empty ? 1 : 0,
+                'syncedAt' => $empty ? '2026-12-11T20:05:00Z' : '2026-12-11T20:00:00Z',
+            ], JSON_THROW_ON_ERROR)];
+        };
+        $domains = (new CustdClient('http://localhost:8080', 'token', ['admin_http_client' => $transport]))
+            ->adminSiteDomains();
+
+        $finding = new SiteExternalFindingInput(
+            rule: 'awthy.weak-2fa',
+            url: 'https://www.example.com/wp-login.php',
+            severity: SiteFindingSeverity::HIGH,
+            title: 'Admin accounts without 2FA',
+            evidence: '2 administrator accounts lack 2FA',
+            fix: 'Require 2FA for administrators',
+            source: 'awthy',
+        );
+
+        $synced = $domains->syncExternalFindings('d/1', new SiteExternalFindingsSyncRequest('awthy', [$finding]));
+        self::assertSame('awthy', $synced->reporter);
+        self::assertSame(1, $synced->activeCount);
+        self::assertSame(1, $synced->openedCount);
+        self::assertSame(0, $synced->fixedCount);
+        self::assertSame('2026-12-11T20:00:00Z', $synced->syncedAt);
+
+        $cleared = $domains->syncExternalFindings('d/1', new SiteExternalFindingsSyncRequest('awthy', []), 'acme');
+        self::assertSame(0, $cleared->activeCount);
+        self::assertSame(1, $cleared->fixedCount);
+
+        $url = self::BASE . '/d%2F1/external-findings';
+        self::assertSame([
+            ['PUT', $url, [
+                'reporter' => 'awthy',
+                'findings' => [[
+                    'rule' => 'awthy.weak-2fa',
+                    'url' => 'https://www.example.com/wp-login.php',
+                    'severity' => 'high',
+                    'title' => 'Admin accounts without 2FA',
+                    'evidence' => '2 administrator accounts lack 2FA',
+                    'fix' => 'Require 2FA for administrators',
+                    'source' => 'awthy',
+                ]],
+            ]],
+            ['PUT', $url . '?companySlug=acme', [
+                'reporter' => 'awthy',
+                'findings' => [],
+            ]],
+        ], $calls);
+    }
+
     public function testWatchIsSentOnlyWhenNamed(): void
     {
         self::assertSame(
@@ -202,6 +373,18 @@ final class SiteDomainClientTest extends TestCase
             ['GET', $url, null],
             ['PUT', $url, ['probes' => []]],
         ], $calls);
+    }
+
+    public function testInstructionsWithoutACompanyDomainHaveNoRecord(): void
+    {
+        $fixture = json_decode((string) file_get_contents(__DIR__ . '/../../contract-fixtures/site-insights.json'));
+        self::assertInstanceOf(\stdClass::class, $fixture);
+
+        $ownership = SiteDomainOwnership::fromPayload($fixture->domain->ownership);
+        self::assertNull($ownership->instructions->dnsRecordName);
+        self::assertNull($ownership->instructions->dnsRecordDomain);
+        self::assertNull($ownership->companyDomainUuid);
+        self::assertSame('https://example.com/.well-known/custd-verification.txt', $ownership->instructions->fileUrl);
     }
 
     public function testRegistrationWithUnknownExpiryKeepsRegistryEvidence(): void
@@ -394,7 +577,10 @@ final class SiteDomainClientTest extends TestCase
         $domain = $domains->list("s-1")->domains[0];
         self::assertTrue($domain->ownership->verified);
         self::assertSame("dns", $domain->ownership->verifiedBy);
-        self::assertSame("custd-verification=tok", $domain->ownership->instructions->dnsRecordValue);
+        self::assertSame("custd-domain-verification=tok", $domain->ownership->instructions->dnsRecordValue);
+        self::assertSame("example.com", $domain->ownership->instructions->dnsRecordDomain);
+        self::assertSame("cd-1", $domain->ownership->companyDomainUuid);
+        self::assertSame("example.com", $domain->ownership->companyDomain);
         self::assertNull($domain->audit->requestedAt);
         self::assertSame(1, $domain->audit->lastSummary?->high);
 
@@ -418,10 +604,22 @@ final class SiteDomainClientTest extends TestCase
         self::assertNull($domain->checks->warming->warmedResponseMs);
         self::assertSame(2, $domain->checks->openIncident?->failedChecks);
 
+        $updated = $domains->updateSettings(
+            "d-1",
+            new UpdateSiteDomainSettingsRequest(SiteDomainWatch::UPTIME, SiteDomainAddressKind::TEMPORARY),
+            "acme",
+        );
+        self::assertSame(["watch" => "uptime", "addressKind" => "temporary"], $calls[1]["body"]);
+        self::assertSame("d-1", $updated->domainUuid);
+
         $incident = $domains->listIncidents("d-1")->incidents[0];
         self::assertSame("2026-11-12T10:20:00Z", $incident->resolvedAt);
         self::assertSame(
-            ["PUT " . self::BASE . "/d-1/checks?companySlug=acme", "GET " . self::BASE . "/d-1/incidents"],
+            [
+                "PUT " . self::BASE . "/d-1/checks?companySlug=acme",
+                "PUT " . self::BASE . "/d-1/settings?companySlug=acme",
+                "GET " . self::BASE . "/d-1/incidents",
+            ],
             array_map(fn (array $call): string => $call["method"] . " " . $call["url"], $calls),
         );
     }
@@ -472,9 +670,12 @@ final class SiteDomainClientTest extends TestCase
                 "verified" => true,
                 "verifiedAt" => "2026-11-10T08:00:00Z",
                 "verifiedBy" => "dns",
+                "companyDomainUuid" => "cd-1",
+                "companyDomain" => "example.com",
                 "instructions" => [
-                    "dnsRecordName" => "_custd-verification.www.example.com",
-                    "dnsRecordValue" => "custd-verification=tok",
+                    "dnsRecordName" => "_custd-challenge.example.com",
+                    "dnsRecordValue" => "custd-domain-verification=tok",
+                    "dnsRecordDomain" => "example.com",
                     "fileUrl" => "https://www.example.com/.well-known/custd-verification.txt",
                     "fileContent" => "tok",
                 ],

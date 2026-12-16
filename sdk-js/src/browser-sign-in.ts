@@ -22,6 +22,8 @@ export type CustdDiscoverySignIn = {
 /** The parts of `/.well-known/custd.json` that sign-in reads. */
 export type CustdDiscoveryDocument = {
   signIn?: CustdDiscoverySignIn;
+  /** The app's native sign-in registration, present only when it declared one. */
+  nativeSignIn?: import("./native-sign-in.js").CustdDiscoveryNativeSignIn;
   /** Where the app's own server answers; absent when the app has no server. */
   appServerUrl?: string;
 };

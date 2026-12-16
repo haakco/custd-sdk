@@ -19,6 +19,7 @@ NotificationDestinationEventSlug = Literal[
     "site_finding_opened",
     "site_incident",
     "site_ai_allowance",
+    "storage_alert_triggered",
 ]
 NotificationEventSlug = Literal[
     "email_relay_test_send",
@@ -30,6 +31,7 @@ NotificationEventSlug = Literal[
     "site_finding_opened",
     "site_incident",
     "site_ai_allowance",
+    "storage_alert_triggered",
     "site_status_page_confirm",
     "site_status_page_update",
 ]

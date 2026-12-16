@@ -253,7 +253,11 @@ pub struct SystemStorageStatus {
     pub attributed_storage_bytes: i64,
     pub effective_limit_bytes: i64,
     pub measured_at: String,
+    #[serde(default)]
+    pub observed: bool,
     pub percent_used: f64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     pub retained_logical_bytes: i64,
     pub tenant_count: i64,
 }

@@ -1,5 +1,6 @@
 """Site Insights monitoring: heartbeats, private uptime, maintenance windows, finding
-dismissals and the browser collector, all under ``/api/v1/site-domains/{domainUuid}``.
+dismissals, external findings and the browser collector, all under
+``/api/v1/site-domains/{domainUuid}``.
 
 A credential (``token``) is returned only when a monitor is created or rotated; store it
 then, because no read returns it again. Closed string sets are Literal aliases; a value a newer
@@ -8,7 +9,10 @@ server adds still decodes.
 
 from __future__ import annotations
 
-from typing import Literal, NotRequired, TypedDict
+from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
+
+if TYPE_CHECKING:
+    from .admin_site_insights import SiteFindingSeverity
 
 PrivateUptimeFailure = Literal["dns", "connection", "tls", "timeout"]
 PrivateUptimeStatus = Literal["unknown", "up", "down"]
@@ -147,6 +151,34 @@ class SiteFindingDismissal(TypedDict):
 
 class SiteFindingDismissals(TypedDict):
     dismissals: list[SiteFindingDismissal]
+
+
+class SiteExternalFindingInput(TypedDict):
+    """One open finding an integration reports. ``rule`` starts ``external.<reporter>.``; ``url``
+    is on the domain's own host; ``source`` is an HTTPS page explaining why it matters."""
+
+    rule: str
+    url: str
+    severity: SiteFindingSeverity
+    title: str
+    evidence: str
+    fix: str
+    source: str
+
+
+class SiteExternalFindingsSyncRequest(TypedDict):
+    """A reporter's complete set of open findings for one domain; an empty list clears them."""
+
+    reporter: str
+    findings: list[SiteExternalFindingInput]
+
+
+class SiteExternalFindingsSyncResponse(TypedDict):
+    reporter: str
+    activeCount: int
+    openedCount: int
+    fixedCount: int
+    syncedAt: str
 
 
 class SiteBrowserCollectorRequest(TypedDict):

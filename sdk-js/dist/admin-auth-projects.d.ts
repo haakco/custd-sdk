@@ -1,7 +1,10 @@
+import { type AppProcessingCreateJobRequest, type AppProcessingJob, type AppProcessingJobList, type AppProcessingMergeCandidatesRequest, type AppProcessingStatus } from "./admin-app-processing.js";
+import { type AppRealtimeGrant, type AppRealtimeGrantRequest, type AppRealtimePublishBatch, type AppRealtimePublishResult, type AppRealtimeStatus } from "./admin-app-realtime.js";
 import type { AppRelease, AppReleaseCreateRequest, AppReleaseList, AppReleasePromotion, AppReleaseUploadedFile } from "./admin-app-releases.js";
 import type { AppAuditEventBatch, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppServerCredential, AppServerCredentialList, AppUsageBatch, AppWriteResult } from "./admin-app-writes.js";
-import { type AppCreateRequest, type AppCreation, type AppDeployCredential, type AppDeployCredentialList, type AppListResponse, type AppOverview, type AppSignInRequest, type AppSummary, type PurchaseHandoffCredential, type PurchaseHandoffCredentialList } from "./admin-apps.js";
+import { type AppCreateRequest, type AppCreation, type AppDeployCredential, type AppDeployCredentialList, type AppListResponse, type AppNativeSignInRequest, type AppOverview, type AppSignInRequest, type AppSummary, type PurchaseHandoffCredential, type PurchaseHandoffCredentialList } from "./admin-apps.js";
 import type { AuthProjectAppLinkList, AuthProjectBrandLogo, AuthProjectDomainBinding, AuthProjectDomainBindRequest, AuthProjectDomainImageOverrideRequest, AuthProjectDomainMintRequest } from "./admin-auth-project-domain.js";
+import type { ClientRelease, ClientReleaseList, ClientReleaseUploadedFile, CreateClientReleaseRequest } from "./admin-client-releases.js";
 import type { ApplicationProfileAddress } from "./app-account.js";
 import type { RequestOptions } from "./index.js";
 /** How an environment's identity boundary is shared. Custd owns both values. */
@@ -837,7 +840,8 @@ export declare class AuthProjectRealmProvisionError extends Error {
 type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 export declare class AuthProjectAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
+    private readonly nonAdminRequest;
+    constructor(request: AdminRequester, nonAdminRequest?: AdminRequester);
     /**
      * List up to 100 environments the named owning user owns or operates. Pass the
      * previous page's `nextAfter` as `after` for the next page.
@@ -899,6 +903,20 @@ export declare class AuthProjectAdminClient {
     verifyAppRelease(projectId: string, environmentId: string, releaseId: string, options?: RequestOptions): Promise<AppRelease>;
     /** Make a verified release the one the environment's host serves. */
     promoteAppRelease(projectId: string, environmentId: string, releaseId: string, options?: RequestOptions): Promise<AppReleasePromotion>;
+    /** Read the environment's most recent client releases. Omit `limit` for the server default. */
+    listClientReleases(projectId: string, environmentId: string, limit?: number, options?: RequestOptions): Promise<ClientReleaseList>;
+    /** Record a new, pending client release from its manifest. */
+    createClientRelease(projectId: string, environmentId: string, body: CreateClientReleaseRequest, options?: RequestOptions): Promise<ClientRelease>;
+    /**
+     * Store one manifest file of a pending client release as its raw bytes, addressed by operating
+     * system, architecture and file name. The server refuses bytes whose size or sha256 differ
+     * from the manifest.
+     */
+    uploadClientReleaseFile(projectId: string, environmentId: string, releaseId: string, os: string, arch: string, name: string, bytes: Uint8Array, options?: RequestOptions): Promise<ClientReleaseUploadedFile>;
+    /** Read every file back and mark the release verified when all of them match the manifest. */
+    verifyClientRelease(projectId: string, environmentId: string, releaseId: string, options?: RequestOptions): Promise<ClientRelease>;
+    /** Stop offering a withdrawn release; latest falls back to the newest good version. */
+    withdrawClientRelease(projectId: string, environmentId: string, releaseId: string, options?: RequestOptions): Promise<ClientRelease>;
     /**
      * Create an app with hosting, traffic, error capture and app data on; `signIn` also turns on
      * invite-only sign-in. Repeating the same body and Idempotency-Key finishes a create that did
@@ -925,6 +943,8 @@ export declare class AuthProjectAdminClient {
     repairApp(slug: string, options?: RequestOptions): Promise<AppSummary>;
     /** Change who may sign in to the app. Only the project owner may. */
     setAppSignIn(slug: string, body: AppSignInRequest, options?: RequestOptions): Promise<AppSummary>;
+    /** Declare or remove the app's native sign-in client for desktop and CLI clients. */
+    setAppNativeSignIn(slug: string, body: AppNativeSignInRequest, options?: RequestOptions): Promise<AppSummary>;
     /** Remove a deploy credential. Repeating a delete that failed part-way finishes it. */
     deleteAppDeployCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void>;
     /** List the app's server credentials, newest first. */
@@ -946,13 +966,39 @@ export declare class AuthProjectAdminClient {
      * Call it with the app's server credential. A rejection means Custd could not answer, never a refusal.
      */
     checkAppPrincipalAuthority(slug: string, request: AppPrincipalAuthorityRequest, options?: RequestOptions): Promise<AppPrincipalAuthorityDecision>;
+    /**
+     * Publish a batch of channel revision changes for the app. Call it with the app's server
+     * credential holding `apps.realtime.publish`. Applies a short default timeout when no `signal`
+     * is passed so publishing never blocks an app write.
+     */
+    publishAppRealtimeChanges(slug: string, batch: AppRealtimePublishBatch, options?: RequestOptions): Promise<AppRealtimePublishResult>;
+    /**
+     * Mint a short-lived listen-only grant for up to 16 channels. Call it with the app's server
+     * credential holding `apps.realtime.publish` and hand the grant to the client.
+     */
+    createAppRealtimeGrant(slug: string, request: AppRealtimeGrantRequest, options?: RequestOptions): Promise<AppRealtimeGrant>;
+    /**
+     * Read visible realtime live-update state for the app. Callable with an app server credential
+     * holding `apps.realtime.publish` or by a signed-in member allowed to read the app.
+     */
+    getAppRealtimeStatus(slug: string, options?: RequestOptions): Promise<AppRealtimeStatus>;
+    /** Submit a file in an organisation for asynchronous asset processing. */
+    createAppProcessingJob(slug: string, request: AppProcessingCreateJobRequest, options?: RequestOptions): Promise<AppProcessingJob>;
+    /** List processing jobs for an organisation. */
+    listAppProcessingJobs(slug: string, organisationId: string, options?: RequestOptions): Promise<AppProcessingJobList>;
+    /** Fetch one processing job by UUID for an organisation. */
+    getAppProcessingJob(slug: string, jobId: string, organisationId: string, options?: RequestOptions): Promise<AppProcessingJob>;
+    /** Read visible asset-processing readiness and worker count for an app. */
+    getAppProcessingStatus(slug: string, options?: RequestOptions): Promise<AppProcessingStatus>;
+    /** Record a merged candidate provenance result for split text/description selection. */
+    mergeAppProcessingCandidates(slug: string, request: AppProcessingMergeCandidatesRequest, options?: RequestOptions): Promise<AppProcessingJob>;
     /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
     deletePurchaseHandoffCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void>;
-    /** Read the environment's authentication hostname, its state and the DNS records it needs. */
+    /** Read the environment's authentication hostname, its state and the CNAME target it needs. */
     getEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
-    /** Reserve a verified hostname for the environment. */
+    /** Reserve a hostname a proven company domain covers for the environment. An uncovered host is refused with 422 auth_domain_unverified. */
     bindEnvironmentAuthDomain(projectId: string, environmentId: string, body: AuthProjectDomainBindRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
-    /** Reserve a platform-generated issuer hostname for an installed environment. Operators only. */
+    /** Reserve a platform-generated issuer hostname (<label>.auth.custd.com) for an installed environment. Operators only. */
     mintEnvironmentAuthDomain(projectId: string, environmentId: string, body: AuthProjectDomainMintRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Claim installed capacity for a reserved realm. A replay returns the same claim. */
     admitEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;

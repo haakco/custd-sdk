@@ -1,7 +1,9 @@
 import { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import { ClientSetupClient } from "./admin-client-setup.js";
+import { CompanyDomainAdminClient } from "./admin-company-domains.js";
 import { DataLabelAdminClient } from "./admin-data-labels.js";
 import { DataScopeAdminClient, validDataScopeCode } from "./admin-data-scopes.js";
+import { DomainReleaseAdminClient } from "./admin-domain-releases.js";
 import { OffboardingClient } from "./admin-offboarding.js";
 import { PredictionAdminClient } from "./admin-predictions.js";
 import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
@@ -11,7 +13,6 @@ import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
 import { AppHostingClient } from "./app-hosting.js";
-import { AppMessageClient } from "./app-messages.js";
 import { responseDownloadStream, verifiedResponseDownloadStream, } from "./download-stream.js";
 import { isLocalHostname } from "./secure-url.js";
 import { StorefrontClient } from "./storefront.js";
@@ -21,6 +22,7 @@ export { WORKFLOW_TIMING_FACT_KINDS, WORKFLOW_TIMING_STATES, WorkflowTimingAdmin
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import { CampaignEmailAdminClient, } from "./admin-campaign-email.js";
 export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
+import { CompanyRoleAdminClient, SuperuserAdminClient } from "./admin-company-roles.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
@@ -33,6 +35,7 @@ import { AdminMeasurementNamespace } from "./admin-measurement-projects.js";
 import { NotificationDestinationAdminClient } from "./admin-notification-destinations.js";
 import { NotificationWebhookAdminClient } from "./admin-notification-webhooks.js";
 import { OAuthClientAdmissionAdminClient } from "./admin-oauth-client-admissions.js";
+import { ProtectedDomainAdminClient, ProtectedDomainSyncClient, } from "./admin-protected-domains.js";
 import { RlsAdminClient } from "./admin-rls.js";
 import { SdkUsageAdminClient } from "./admin-sdk-usage.js";
 import { SystemAdminClient } from "./admin-system.js";
@@ -52,6 +55,8 @@ import { emptyApiNullLists } from "./response-lists.js";
 import { eventSchemaPath, schemaRegistryPath, } from "./schema-registry.js";
 import { redeemSiteAIOwnerHandoff } from "./site-ai-owner.js";
 import { SDK_IDENTITY } from "./version.js";
+export { APP_PROCESSING_MODES, PROCESSING_MERGE_STRATEGIES, threeWayMerge, } from "./admin-app-processing.js";
+export { APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS, APP_REALTIME_STATES, } from "./admin-app-realtime.js";
 export { APP_AUDIT_OUTCOMES, APP_PRINCIPAL_AUTHORITY_REASONS, APP_WRITE_PROBLEM_CODES, } from "./admin-app-writes.js";
 export { APP_ERROR_CODES, APP_REASON_CODES, APP_SIGN_IN_MODES, APP_STATUSES, } from "./admin-apps.js";
 export { AuthProjectAdminClient, AuthProjectRealmNotConvergedError, AuthProjectRealmProvisionError, } from "./admin-auth-projects.js";
@@ -85,6 +90,8 @@ export { TenantStorageClient, } from "./admin-tenant-storage.js";
 export { TimePlanAdminClient, validateTimePlanDefinition, } from "./admin-timeplans.js";
 export { USAGE_DEFAULT_LIMIT, USAGE_MAX_LIMIT, UsageAdminClient, } from "./admin-usage.js";
 export { ANALYTICS_MAX_LABEL_FILTERS, ANALYTICS_MAX_RANGE_DAYS, ANALYTICS_RANGE_GROUP_BY, AnalyticsEventClient, } from "./analytics-events.js";
+export { APP_CHANNEL_WATCH_MODES, APP_LIVE_DEFAULT_INTERVAL_MS, APP_LIVE_PUSHED_INTERVAL_MS, watchChannel, } from "./app-live.js";
+export { APP_REALTIME_PATH, AppPushChannel, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 export { APPLICATION_IDENTITY_SCOPES, parseApplicationIdentityClaims, readApplicationIdentityClaims, } from "./application-identity-claims.js";
 export { BackendLifecycleClient, createVerifiedOffboardingExportReceiver, } from "./backend-lifecycle.js";
 export { BrowserSignIn, createSignInCodeChallenge, DEFAULT_SIGN_IN_SCOPES, SIGN_IN_ERROR_CODES, SIGN_IN_STATUSES, SignInError, signInConfigFromDiscovery, } from "./browser-sign-in.js";
@@ -226,7 +233,6 @@ export class LocalStorageQueueStorage {
     }
 }
 export * from "./app-hosting.js";
-export * from "./app-messages.js";
 export class CustdClient {
     constructor(config) {
         this.queue = [];
@@ -261,21 +267,13 @@ export class CustdClient {
         this.flushOnOnline = config.queue?.flushOnOnline ?? true;
         this.compressionEnabled = config.compression?.enabled ?? true;
         this.compressionThresholdBytes = config.compression?.thresholdBytes ?? 1024;
-        this.admin = new AdminNamespace((method, path, body, options) => this.adminRequest(method, path, body, options), (method, path, body, options) => this.apiRequest(method, path, body, options), (path, options) => this.verifiedDownload(path, "offboarding download", options), (path, options) => this.verifiedDownload(path, "subject export download", options), (path, options) => this.auditExportDownload(path, options), (method, path, body) => this.campaignContactCSVResponse(method, path, body));
+        this.admin = new AdminNamespace((method, path, body, options) => this.adminRequest(method, path, body, options), (method, path, body, options) => this.apiRequest(method, path, body, options), (path, etag, options) => this.conditionalRequest(path, etag, options), (path, options) => this.verifiedDownload(path, "offboarding download", options), (path, options) => this.verifiedDownload(path, "subject export download", options), (path, options) => this.auditExportDownload(path, options), (method, path, body) => this.campaignContactCSVResponse(method, path, body));
         this.provisioning = new ProvisioningNamespace((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.reporting = new ReportingNamespace((method, path, body, options) => this.apiRequest(method, path, body, options), (path, options) => this.apiDownload(path, options));
         this.storefronts = new StorefrontClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.schemas = new SchemaNamespace((method, path, body) => this.apiRequest(method, path, body));
         this.analytics = new AnalyticsEventClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.appHosting = new AppHostingClient((method, path, body, options) => this.apiRequest(method, path, body, options));
-        this.appMessages = new AppMessageClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), async (path, options) => {
-            const response = await this.apiDownloadResponse(path, options);
-            if (options?.metadata)
-                options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
-            if (!response.ok)
-                throw await responseRequestError(response, "request_failed");
-            return response;
-        });
         this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.measurement = new MeasurementClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.ingestOperations = new IngestOperationsClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), this.actingCompanySlug);
@@ -635,7 +633,20 @@ export class CustdClient {
         return responseDownloadStream(await this.adminDownload(path, "audit export", options), "audit export");
     }
     async apiRequest(method, path, body, options, headers) {
-        const response = await this.apiResponse(method, path, body, options, headers);
+        return this.readApiResponse(method, path, await this.apiResponse(method, path, body, options, headers), options);
+    }
+    // conditionalRequest reads a route that answers 304 while the caller's ETag still holds.
+    async conditionalRequest(path, etag, options) {
+        const response = await this.apiResponse("GET", path, undefined, options, etag ? { "If-None-Match": etag } : {});
+        if (response.status === 304 && etag) {
+            if (options?.metadata)
+                options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
+            return { status: "not_modified", etag };
+        }
+        const data = await this.readApiResponse("GET", path, response, options);
+        return { status: "modified", data, etag: response.headers.get("ETag") };
+    }
+    async readApiResponse(method, path, response, options) {
         const requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
         if (options?.metadata)
             options.metadata.requestId = requestId;
@@ -1131,7 +1142,7 @@ class SchemaNamespace {
     }
 }
 class AdminNamespace {
-    constructor(request, nonAdminRequest, offboardingDownload, subjectExportDownload, auditExportDownload, campaignContactCSVRequest) {
+    constructor(request, nonAdminRequest, conditionalRequest, offboardingDownload, subjectExportDownload, auditExportDownload, campaignContactCSVRequest) {
         this.dataLabels = new DataLabelAdminClient(request);
         this.dataScopes = new DataScopeAdminClient(request);
         this.tenants = new AdminTenantNamespace(request);
@@ -1155,10 +1166,12 @@ class AdminNamespace {
         this.privacyErasures = new PrivacyErasureClient(request);
         this.timePlans = new TimePlanAdminClient(request);
         this.usage = new UsageAdminClient(request);
-        this.authProjects = new AuthProjectAdminClient(request);
+        this.authProjects = new AuthProjectAdminClient(request, nonAdminRequest);
         this.workflowTimings = new WorkflowTimingAdminClient(request);
         this.users = new AdminUserAdminClient(request);
         this.uncertaintyModels = new UncertaintyModelAdminClient(request);
+        this.companyRoles = new CompanyRoleAdminClient(request);
+        this.superusers = new SuperuserAdminClient(request);
         this.impersonation = new ImpersonationAdminClient(request);
         this.system = new SystemAdminClient(request);
         this.environmentPolicy = new EnvironmentPolicyAdminClient(request);
@@ -1175,6 +1188,10 @@ class AdminNamespace {
         this.eventTypes = new EventTypeAdminClient(request);
         this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest);
         this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);
+        this.protectedDomains = new ProtectedDomainAdminClient(request);
+        this.protectedDomainSync = new ProtectedDomainSyncClient(nonAdminRequest, conditionalRequest);
+        this.domains = new CompanyDomainAdminClient(nonAdminRequest);
+        this.domainReleases = new DomainReleaseAdminClient(request);
     }
 }
 class ProvisioningNamespace {
@@ -1416,6 +1433,15 @@ class AdminOAuthClientNamespace {
     }
     updateScopes(clientId, body, options = {}) {
         return this.request("PATCH", `/oauth-clients/${encodeURIComponent(clientId)}/scopes`, body, mutationOptions(options));
+    }
+    /**
+     * Replaces the roles, and optionally the permission narrowing and capabilities, of a tenant
+     * machine credential. Roles are re-resolved at each token issue, so editing a role changes the
+     * credential within one token lifetime. A caller cannot give a credential a role or permission it
+     * does not hold itself.
+     */
+    setRoles(clientId, body, options = {}) {
+        return this.request("PUT", `/oauth-clients/${encodeURIComponent(clientId)}/roles`, body, options);
     }
 }
 function mutationOptions(options) {
@@ -2232,6 +2258,9 @@ function randomUUID() {
 }
 export * from "./admin-accounting-evidence.js";
 export * from "./admin-campaign-email.js";
+export * from "./admin-company-domains.js";
+export * from "./admin-company-roles.js";
+export * from "./admin-domain-releases.js";
 export * from "./admin-email-relay.js";
 export * from "./admin-environment-policy.js";
 export * from "./admin-error-issues.js";
@@ -2244,6 +2273,7 @@ export * from "./admin-measurement-projects.js";
 export * from "./admin-notification-destinations.js";
 export * from "./admin-notification-webhooks.js";
 export * from "./admin-oauth-client-admissions.js";
+export { DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE, PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE, PROTECTED_DOMAIN_NOT_FOUND_CODE, PROTECTED_DOMAIN_RANKING_CODE, ProtectedDomainAdminClient, ProtectedDomainSource, ProtectedDomainSurface, ProtectedDomainSyncClient, } from "./admin-protected-domains.js";
 export * from "./admin-rls.js";
 export * from "./admin-sdk-usage.js";
 export * from "./admin-system.js";

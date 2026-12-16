@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.139.0";
+    public const VERSION = "3.163.1";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -317,6 +317,26 @@ final class CustdClient
         return new Admin\OAuthClientAdmissionClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
+    public function adminProtectedDomains(): Admin\ProtectedDomainClient
+    {
+        return new Admin\ProtectedDomainClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    public function protectedDomainSync(): Admin\ProtectedDomainSyncClient
+    {
+        return new Admin\ProtectedDomainSyncClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    public function adminDomains(): Admin\CompanyDomainClient
+    {
+        return new Admin\CompanyDomainClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    public function adminDomainReleases(): Admin\DomainReleaseClient
+    {
+        return new Admin\DomainReleaseClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
     public function adminMeasurementWork(): Admin\MeasurementWorkClient
     {
         return new Admin\MeasurementWorkClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
@@ -335,6 +355,16 @@ final class CustdClient
     public function adminUncertaintyModels(): Admin\UncertaintyModelClient
     {
         return new Admin\UncertaintyModelClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    public function adminCompanyRoles(): Admin\CompanyRoleClient
+    {
+        return new Admin\CompanyRoleClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    public function adminSuperusers(): Admin\SuperuserClient
+    {
+        return new Admin\SuperuserClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
     public function adminReportingGenerations(): Admin\ReportingGenerationClient
@@ -463,12 +493,6 @@ final class CustdClient
     public function appProfile(string|callable $accessToken): App\AppProfileClient
     {
         return new App\AppProfileClient($this->baseUrl, $accessToken, $this->adminHttpClient);
-    }
-
-    /** The message archive of the tenant user authenticated by this client. */
-    public function appMessages(): App\AppMessageClient
-    {
-        return new App\AppMessageClient($this->baseUrl, $this->authToken(...), $this->adminHttpClient);
     }
 
     /** The routes that take no client credential, such as a hosted app's discovery document. */

@@ -183,6 +183,16 @@ var siteDomainSurfaceRows = []surfaceRow{
 		},
 	},
 	{
+		id:   "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings",
+		path: "/api/v1/site-domains/a1/external-findings",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.Admin.SiteDomains.SyncExternalFindings(
+				context.Background(), "a1", AdminSiteExternalFindingsSyncRequest{Reporter: "awthy"},
+			)
+			return err
+		},
+	},
+	{
 		id:   "admin-api PUT /api/v1/site-domains/{domainUuid}/indexnow",
 		path: "/api/v1/site-domains/a1/indexnow",
 		call: func(e *surfaceEnv) error {
@@ -348,6 +358,38 @@ var siteDomainSurfaceRows = []surfaceRow{
 		path: "/api/v1/site-domains/a1/mail-check",
 		call: func(e *surfaceEnv) error {
 			_, err := e.client.Admin.SiteDomains.RequestMailCheck(context.Background(), "a1")
+			return err
+		},
+	},
+	{
+		id:   "admin-api GET /api/v1/site-domains/{domainUuid}/mail-complaints",
+		path: "/api/v1/site-domains/a1/mail-complaints",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.Admin.SiteDomains.MailComplaints(context.Background(), "a1")
+			return err
+		},
+	},
+	{
+		id:   "admin-api POST /api/v1/site-domains/{domainUuid}/mail-complaints",
+		path: "/api/v1/site-domains/a1/mail-complaints",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.Admin.SiteDomains.AddMailComplaint(context.Background(), "a1", AdminSiteMailComplaintRequest{})
+			return err
+		},
+	},
+	{
+		id:   "admin-api GET /api/v1/site-domains/{domainUuid}/mail-postmaster",
+		path: "/api/v1/site-domains/a1/mail-postmaster",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.Admin.SiteDomains.MailPostmaster(context.Background(), "a1")
+			return err
+		},
+	},
+	{
+		id:   "admin-api POST /api/v1/site-domains/{domainUuid}/mail-postmaster",
+		path: "/api/v1/site-domains/a1/mail-postmaster",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.Admin.SiteDomains.AddMailPostmasterReading(context.Background(), "a1", AdminSitePostmasterReadingRequest{})
 			return err
 		},
 	},
@@ -1010,6 +1052,14 @@ var siteDomainSurfaceRows = []surfaceRow{
 		path: "/api/v1/site-domains/a1/attestation",
 		call: func(e *surfaceEnv) error {
 			_, err := e.client.Admin.SiteDomains.Unattest(context.Background(), "a1")
+			return err
+		},
+	},
+	{
+		id:   "admin-api PUT /api/v1/site-domains/{domainUuid}/settings",
+		path: "/api/v1/site-domains/a1/settings",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.Admin.SiteDomains.UpdateSettings(context.Background(), "a1", AdminSiteDomainSettings{})
 			return err
 		},
 	},

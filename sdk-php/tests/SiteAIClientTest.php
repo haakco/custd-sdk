@@ -6,6 +6,7 @@ namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\Admin\SiteDomain\SiteAIConsentRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIKeyAttention;
+use HaakCo\Custd\Admin\SiteDomain\SiteAIKeyRefusal;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIKeyRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIKeyStatus;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIMode;
@@ -36,6 +37,7 @@ final class SiteAIClientTest extends TestCase
         self::assertSame('2027-01-01T00:00:00Z', $settings->keys[0]->activeUntil);
         self::assertSame(SiteAIKeyStatus::REFUSED, $settings->keys[1]->status);
         self::assertNotNull($settings->keys[1]->refusedAt);
+        self::assertSame(SiteAIKeyRefusal::NO_CREDIT, $settings->keys[1]->refusalReason);
         self::assertTrue($settings->ownKeyAvailable);
         self::assertSame('terms-v1', $settings->acceptedTermsVersion);
         self::assertStringNotContainsString('apiKey', json_encode($settings, JSON_THROW_ON_ERROR));

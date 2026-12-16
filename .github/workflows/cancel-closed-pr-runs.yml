@@ -1,0 +1,51 @@
+name: Cancel a closed pull request's runs
+
+# A merged or closed pull request's CI runs, and the CI runs dispatched on its branch, prove a tree
+# nobody will merge. Left running they hold the shared haakco-build runners, so they are cancelled
+# as soon as the pull request closes. Runs on main and on tags are never touched.
+on:
+  pull_request:
+    types: [closed]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: cancel-closed-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  cancel:
+    name: Cancel the closed pull request's runs
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref != 'main'
+    runs-on: haakco-build
+    timeout-minutes: 3
+    container:
+      image: ghcr.io/haakco/actions-runner:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user root
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Cancel queued and running CI runs on the branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+        run: |
+          set -euo pipefail
+          ids=$(gh run list -R "$REPO" --workflow ci.yml --branch "$BRANCH" --limit 50 \
+            --json databaseId,status,event \
+            --jq '.[] | select(.status != "completed") | select(.event == "pull_request" or .event == "workflow_dispatch") | .databaseId')
+          if [[ -z "$ids" ]]; then
+            echo "No active CI runs on $BRANCH."
+            exit 0
+          fi
+          for id in $ids; do
+            echo "Cancelling run $id on $BRANCH"
+            gh run cancel -R "$REPO" "$id" || echo "Run $id had already finished."
+          done
