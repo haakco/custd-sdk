@@ -402,6 +402,7 @@ final class AuthProjectSurfaceTest extends TestCase
                 "slug" => "acme",
                 "name" => "Acme",
                 "identityPoolId" => "pool-1",
+                "mfaRequired" => true,
             ]],
         ], $calls);
 
@@ -410,6 +411,7 @@ final class AuthProjectSurfaceTest extends TestCase
         self::assertInstanceOf(EnvironmentOrganisationList::class, $list);
         self::assertSame([self::BASE . "/organisations"], array_column($calls, "url"));
         self::assertSame("pool-1", $list->organisations[0]->identityPoolId);
+        self::assertTrue($list->organisations[0]->mfaRequired);
     }
 
     public function testReconcilesEnvironmentClients(): void
