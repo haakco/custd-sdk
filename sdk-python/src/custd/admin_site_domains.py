@@ -856,7 +856,10 @@ class SiteDomainAdminClient:
         return cast(SiteDomain, self._request("POST", SITE_DOMAINS_PATH, {}, company_slug, payload))
 
     def list(self, site_uuid: str | None = None, *, company_slug: str | None = None) -> SiteDomainList:
-        """Return one Site's domains. A site-bound credential may omit site_uuid for its own Site."""
+        """Return one Site's domains, or without site_uuid every Site's in one request.
+
+        Each domain names its ``siteUuid``. A site-bound credential always gets only its own Site's.
+        """
         query = {"siteUuid": site_uuid} if site_uuid else {}
         return cast(SiteDomainList, self._request("GET", SITE_DOMAINS_PATH, query, company_slug))
 

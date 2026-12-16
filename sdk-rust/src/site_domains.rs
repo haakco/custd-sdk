@@ -484,7 +484,8 @@ impl SiteNextActionSeverity {
 }
 
 impl CustdClient {
-    /// List a Site's domains.
+    /// List a Site's domains, or with `None` every Site's in one request; each domain names its
+    /// `site_uuid`. A site-bound credential always gets only its own Site's.
     pub fn list_site_domains(
         &self,
         site_uuid: Option<&str>,
