@@ -672,7 +672,10 @@ export declare class SiteDomainAdminClient {
     setMailSenders(domainUuid: string, body: SiteMailSendersRequest, options?: SiteDomainRequestOptions): Promise<SiteMailCheck>;
     /** Claims a host for a Site and returns the verification instructions. */
     create(body: SiteDomainCreateRequest, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
-    /** Lists one Site's domains. A site-bound credential may omit siteUuid for its own Site. */
+    /**
+     * Lists one Site's domains, or without siteUuid every Site's in one request; each domain names its
+     * siteUuid. A site-bound credential always gets only its own Site's.
+     */
     list(siteUuid?: string, options?: SiteDomainRequestOptions): Promise<SiteDomainList>;
     get(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
     /**

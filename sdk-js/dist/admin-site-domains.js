@@ -186,7 +186,10 @@ export class SiteDomainAdminClient {
     create(body, options) {
         return this.send("POST", siteDomainsPath, {}, body, options);
     }
-    /** Lists one Site's domains. A site-bound credential may omit siteUuid for its own Site. */
+    /**
+     * Lists one Site's domains, or without siteUuid every Site's in one request; each domain names its
+     * siteUuid. A site-bound credential always gets only its own Site's.
+     */
     list(siteUuid, options) {
         return this.send("GET", siteDomainsPath, { siteUuid }, undefined, options);
     }
