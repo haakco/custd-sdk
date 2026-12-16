@@ -109,7 +109,7 @@ pub fn rows() -> Vec<Row> {
         ),
         row(
             "admin-api GET /api/v1/admin/audit/events/export",
-            "/api/v1/admin/audit/events/export?scope=tenant&affectedTenantSlug=acme&since=s-1&until=u-1&actorKind=k-1&actorReference=r-1&action=a-1&resourceType=t-1&resourceId=i-1&outcome=o-1&correlationId=c-1&environmentId=e-1&format=csv&companySlug=acme",
+            "/api/v1/admin/audit/events/export?scope=tenant&affectedTenantSlug=acme&since=s-1&until=u-1&actorKind=k-1&actorReference=r-1&action=a-1&resourceType=t-1&resourceId=i-1&outcome=o-1&correlationId=c-1&environmentId=e-1&changesOnly=true&format=csv&companySlug=acme",
             |c| {
                 drop::<Result<AuditEventExport, _>>(c.custd.export_audit_events(
                     &audit_query(),

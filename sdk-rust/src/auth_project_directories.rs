@@ -336,6 +336,7 @@ pub struct AuthProjectEnvironmentOrganisationList {
 #[serde(rename_all = "camelCase")]
 pub struct AuthProjectEnvironmentOrganisation {
     pub identity_pool_id: String,
+    pub mfa_required: bool,
     pub name: String,
     pub organisation_id: String,
     pub slug: String,

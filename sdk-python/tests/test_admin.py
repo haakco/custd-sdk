@@ -126,6 +126,7 @@ class AdminClientTest(unittest.TestCase):
             "outcome": "success",
             "correlationId": "req-1",
             "environmentId": "env-1",
+            "changesOnly": True,
             "limit": 50,
             "cursor": "next",
         }
@@ -156,7 +157,7 @@ class AdminClientTest(unittest.TestCase):
             {"contentType": "text/csv; charset=utf-8", "byteSize": len(csv), "requestId": "req-9"}, exported
         )
         self.assertEqual(
-            "http://localhost:8080/api/v1/admin/audit/events?scope=global&affectedTenantSlug=acme&since=2026-07-01T00%3A00%3A00Z&until=2026-08-01T00%3A00%3A00Z&actorKind=user&actorReference=actor-0123456789ab&action=tenant.create&resourceType=tenant&resourceId=acme&outcome=success&correlationId=req-1&environmentId=env-1&limit=50&cursor=next",
+            "http://localhost:8080/api/v1/admin/audit/events?scope=global&affectedTenantSlug=acme&since=2026-07-01T00%3A00%3A00Z&until=2026-08-01T00%3A00%3A00Z&actorKind=user&actorReference=actor-0123456789ab&action=tenant.create&resourceType=tenant&resourceId=acme&outcome=success&correlationId=req-1&environmentId=env-1&changesOnly=true&limit=50&cursor=next",
             transport.calls[0]["url"],
         )
         self.assertEqual(
@@ -166,6 +167,7 @@ class AdminClientTest(unittest.TestCase):
         self.assertEqual(export_urls[0].split("?")[0], "http://localhost:8080/api/v1/admin/audit/events/export")
         self.assertIn("environmentId=env-1", export_urls[0])
         self.assertIn("format=csv", export_urls[0])
+        self.assertIn("changesOnly=true", export_urls[0])
         self.assertNotIn("limit=50", export_urls[0])
         self.assertNotIn("cursor=next", export_urls[0])
 

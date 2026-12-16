@@ -686,6 +686,7 @@ class AuthProjectEnvironmentOrganisation(TypedDict):
     slug: str
     name: str
     identityPoolId: str
+    mfaRequired: bool
 
 
 class AuthProjectEnvironmentOrganisationList(TypedDict):

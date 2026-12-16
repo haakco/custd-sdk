@@ -516,6 +516,7 @@ export type AuthProjectEnvironmentOrganisation = {
     slug: string;
     name: string;
     identityPoolId: string;
+    mfaRequired: boolean;
 };
 /** The named list an environment's organisation read answers with. */
 export type AuthProjectEnvironmentOrganisationList = {

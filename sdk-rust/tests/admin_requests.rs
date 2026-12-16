@@ -432,6 +432,7 @@ fn audit_exports_stream_to_the_writer_with_their_metadata_and_realm_filter() {
     let client = CustdClient::new(&server.base_url, "t");
     let query = AuditEventQuery {
         environment_id: Some("env-1".to_owned()),
+        changes_only: true,
         ..AuditEventQuery::default()
     };
 
@@ -450,7 +451,7 @@ fn audit_exports_stream_to_the_writer_with_their_metadata_and_realm_filter() {
     );
     assert_eq!(
         server.next().target,
-        "/api/v1/admin/audit/events/export?environmentId=env-1&format=csv"
+        "/api/v1/admin/audit/events/export?environmentId=env-1&changesOnly=true&format=csv"
     );
 }
 

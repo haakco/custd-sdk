@@ -1024,6 +1024,8 @@ export type AdminAuditListOptions = {
     correlationId?: string;
     /** Only events attributed to this auth-project environment (realm). */
     environmentId?: string;
+    /** Leave out reads: actions ending in .read, .search or .access_granted. */
+    changesOnly?: boolean;
     limit?: number;
     cursor?: string;
 };

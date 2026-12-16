@@ -14,6 +14,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/audit/events/{eventId}": ["actorRoles", "changes"],
   "GET /api/v1/admin/audit/events/export": ["events", "events[].actorRoles", "events[].changes"],
   "GET /api/v1/admin/auth-projects": ["emptyProjects", "projects"],
+  "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/account-webhooks": ["eventTypes"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/app-links": ["links"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/capability": [
     "identityModes",
@@ -32,11 +33,13 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     ["sessions"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/invitations": ["invitations"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/organisations": ["organisations"],
+  "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions": ["permissions"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals": ["principals"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/{providerSubject}/audiences": [
     "audiences",
   ],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/releases": ["releases"],
+  "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles": ["roles", "roles[].permissions"],
   "GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/status": [
     "clientSync.clientIds",
     "clientSync.registrations",
@@ -506,12 +509,16 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/workflow-timings/runs/{runUuid}/prediction": ["run.warnings", "steps", "steps[].warnings"],
   "GET /api/v1/analytics/dashboard-summary": ["dogfood.metrics", "dogfood.sources", "loadedDays"],
   "GET /api/v1/app-hosting/companies/{companySlug}/environments": ["environments"],
+  "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-backup-sources": [
+    "sources",
+  ],
   "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-exports": ["exports"],
   "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/declaration": [
     "declaration.database.extensions",
     "declaration.database.migrationCommand",
     "declaration.server.buildCommand",
     "declaration.server.env",
+    "declaration.server.routes",
     "declaration.server.runCommand",
     "declaration.server.schedules",
     "declaration.server.schedules[].command",
@@ -845,6 +852,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/profile":
     ["fields", "missingRequired"],
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/preview": ["changes", "sideEffects"],
+  "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/import": ["results"],
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/releases": [
     "manifest.files",
     "manifest.routing.cache",
@@ -861,6 +869,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "manifest.routing.shareableRoutes",
     "manifest.routing.spaFallbacks",
   ],
+  "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles": ["permissions"],
   "POST /api/v1/admin/bootstrap": ["warnings"],
   "POST /api/v1/admin/campaign-email-runs": ["deliveries"],
   "POST /api/v1/admin/campaign-email-runs/{runId}/cancel": ["deliveries"],
@@ -1363,6 +1372,8 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   ],
   "POST /api/v1/analytics/query": ["results", "sources"],
   "POST /api/v1/analytics/query-range": ["buckets", "rows", "sources"],
+  "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-backup-sources/refresh":
+    ["sources"],
   "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains": ["records"],
   "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains/{domainId}/check": [
     "records",
@@ -1637,6 +1648,12 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "POST /api/v1/site-domains/{domainUuid}/status-page/updates": ["updates"],
   "POST /api/v1/site-domains/ai-settings/keys": ["keys"],
   "POST /api/v1/site-domains/ai-settings/keys/{keyUuid}/check": ["keys"],
+  "PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/account-webhooks": ["eventTypes"],
+  "PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/memberships/{membershipId}/roles": [
+    "permissions",
+    "roles",
+  ],
+  "PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles/{roleId}": ["permissions"],
   "PUT /api/v1/admin/company-roles/{roleSlug}": ["permissions"],
   "PUT /api/v1/admin/machine-access": ["areas"],
   "PUT /api/v1/admin/machine-access/clients/{clientId}": ["areas"],
@@ -1722,6 +1739,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "declaration.database.migrationCommand",
     "declaration.server.buildCommand",
     "declaration.server.env",
+    "declaration.server.routes",
     "declaration.server.runCommand",
     "declaration.server.schedules",
     "declaration.server.schedules[].command",

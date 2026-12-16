@@ -175,6 +175,7 @@ impl CustdClient {
                 ("outcome", query.outcome.clone()),
                 ("correlationId", query.correlation_id.clone()),
                 ("environmentId", query.environment_id.clone()),
+                ("changesOnly", query.changes_only.then(|| "true".to_owned())),
                 ("format", Some(format.as_str().to_owned())),
             ],
             company_slug,

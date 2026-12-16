@@ -14,6 +14,7 @@ final readonly class EnvironmentOrganisation
         public string $slug = '',
         public string $name = '',
         public string $identityPoolId = '',
+        public bool $mfaRequired = false,
     ) {
     }
 
@@ -26,6 +27,7 @@ final readonly class EnvironmentOrganisation
             Fields::string($object, 'slug'),
             Fields::string($object, 'name'),
             Fields::string($object, 'identityPoolId'),
+            Fields::boolean($object, 'mfaRequired'),
         );
     }
 }

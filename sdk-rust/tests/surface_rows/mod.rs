@@ -89,6 +89,7 @@ pub fn audit_query() -> AuditEventQuery {
         outcome: text("o-1"),
         correlation_id: text("c-1"),
         environment_id: text("e-1"),
+        changes_only: true,
         limit: Some(7),
         cursor: text("n-1"),
     }

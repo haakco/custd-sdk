@@ -361,6 +361,8 @@ pub struct AuditEventQuery {
     pub correlation_id: Option<String>,
     /// Optional auth-project environment (realm) filter.
     pub environment_id: Option<String>,
+    /// Leave out reads: actions ending in .read, .search or .access_granted.
+    pub changes_only: bool,
     /// Page size 1-1000. Defaults to 100 when zero.
     pub limit: Option<i64>,
     /// Opaque keyset cursor returned by the prior page.
@@ -389,6 +391,7 @@ impl CustdClient {
                 ("outcome", query.outcome.clone()),
                 ("correlationId", query.correlation_id.clone()),
                 ("environmentId", query.environment_id.clone()),
+                ("changesOnly", query.changes_only.then(|| "true".to_owned())),
                 ("limit", query.limit.map(|v| v.to_string())),
                 ("cursor", query.cursor.clone()),
             ],

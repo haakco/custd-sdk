@@ -63,6 +63,7 @@ final class AuditClientTest extends TestCase
             limit: 50,
             cursor: "next",
             environmentId: "env-1",
+            changesOnly: true,
         );
 
         $listed = $client->adminAudit()->listEvents($options);
@@ -88,11 +89,11 @@ final class AuditClientTest extends TestCase
         $this->assertSame("text/csv; charset=utf-8", $exported->contentType);
         $this->assertSame("req-export-1", $exported->requestId);
         $this->assertSame(61, $exported->byteSize);
-        $this->assertStringContainsString("&correlationId=req-1&environmentId=env-1&limit=50&cursor=next", $calls[0][1]);
+        $this->assertStringContainsString("&correlationId=req-1&environmentId=env-1&changesOnly=true&limit=50&cursor=next", $calls[0][1]);
         $this->assertStringNotContainsString("limit=50", $calls[2][1]);
         $this->assertStringNotContainsString("cursor=next", $calls[2][1]);
         $this->assertStringContainsString(
-            "/api/v1/admin/audit/events/export?scope=global&affectedTenantSlug=acme&since=2026-07-01T00%3A00%3A00Z&until=2026-08-01T00%3A00%3A00Z&actorKind=user&actorReference=actor-0123456789ab&action=tenant.create&resourceType=tenant&resourceId=acme&outcome=success&correlationId=req-1&environmentId=env-1&format=csv",
+            "/api/v1/admin/audit/events/export?scope=global&affectedTenantSlug=acme&since=2026-07-01T00%3A00%3A00Z&until=2026-08-01T00%3A00%3A00Z&actorKind=user&actorReference=actor-0123456789ab&action=tenant.create&resourceType=tenant&resourceId=acme&outcome=success&correlationId=req-1&environmentId=env-1&changesOnly=true&format=csv",
             $calls[2][1],
         );
     }
