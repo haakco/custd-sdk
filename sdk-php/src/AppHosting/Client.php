@@ -259,6 +259,109 @@ final class Client
         return ScheduleRunAccepted::fromPayload($this->http->object('POST', self::schedulePath($environment, $key).'/run'));
     }
 
+    /** List every per-organisation PostgreSQL database in the project environment. */
+    public function listOrgDatabases(Environment $environment): OrgDatabaseList
+    {
+        return OrgDatabaseList::fromPayload($this->http->object('GET', $environment->path().'/org-databases'));
+    }
+
+    /** Provision and migrate one organisation's dedicated PostgreSQL database. */
+    public function ensureOrgDatabase(Environment $environment, string $organisationUuid): OrgDatabase
+    {
+        $org = self::requireSegment($organisationUuid, 'organisation uuid', 'org database');
+
+        return OrgDatabase::fromPayload(
+            $this->http->object('POST', $environment->path().'/org-databases', [], ['organisationUuid' => $org]),
+        );
+    }
+
+    /** Read one organisation database with live traffic readiness. */
+    public function orgDatabase(Environment $environment, string $organisationUuid): OrgDatabase
+    {
+        return OrgDatabase::fromPayload($this->http->object('GET', self::orgDatabasePath($environment, $organisationUuid)));
+    }
+
+    /** Run database migrations across every active organisation database. */
+    public function startOrgDatabaseFleetMigration(Environment $environment, string $releaseVersion = ''): FleetMigration
+    {
+        $body = [];
+        $trimmed = trim($releaseVersion);
+        if ($trimmed !== '') {
+            $body['releaseVersion'] = $trimmed;
+        }
+
+        return FleetMigration::fromPayload($this->http->object('POST', $environment->path().'/org-databases/migrate', [], $body));
+    }
+
+    /** Read one tracked fleet migration and its target statuses. */
+    public function orgDatabaseFleetMigration(Environment $environment, string $migrationUuid): FleetMigration
+    {
+        return FleetMigration::fromPayload($this->http->object('GET', self::fleetMigrationPath($environment, $migrationUuid)));
+    }
+
+    /** Retry only failed or incomplete targets in one fleet migration. */
+    public function retryOrgDatabaseFleetMigration(Environment $environment, string $migrationUuid): FleetMigration
+    {
+        return FleetMigration::fromPayload(
+            $this->http->object('POST', self::fleetMigrationPath($environment, $migrationUuid).'/retry'),
+        );
+    }
+
+    /** Trigger a single-organisation scoped PITR restore. */
+    public function restoreOrgDatabase(
+        Environment $environment,
+        string $organisationUuid,
+        OrgDatabaseRestoreRequest $request,
+    ): ScopedDatabaseRestore {
+        return ScopedDatabaseRestore::fromPayload(
+            $this->http->object(
+                'POST',
+                self::orgDatabasePath($environment, $organisationUuid, 'org database restore').'/restore',
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    /** Retire one organisation database after retention days. */
+    public function retireOrgDatabase(
+        Environment $environment,
+        string $organisationUuid,
+        OrgDatabaseRetireRequest $request,
+    ): OrgDatabase {
+        return OrgDatabase::fromPayload(
+            $this->http->object(
+                'POST',
+                self::orgDatabasePath($environment, $organisationUuid, 'org database retire').'/retire',
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    private static function requireSegment(string $value, string $noun, string $context): string
+    {
+        $trimmed = trim($value);
+        if ($trimmed === '') {
+            throw new \InvalidArgumentException("custd: {$context} needs a {$noun}");
+        }
+
+        return $trimmed;
+    }
+
+    private static function orgDatabasePath(
+        Environment $environment,
+        string $organisationUuid,
+        string $context = 'org database',
+    ): string {
+        return $environment->path().'/org-databases/'.rawurlencode(self::requireSegment($organisationUuid, 'organisation uuid', $context));
+    }
+
+    private static function fleetMigrationPath(Environment $environment, string $migrationUuid): string
+    {
+        return $environment->path().'/org-databases/migrations/'.rawurlencode(self::requireSegment($migrationUuid, 'migration uuid', 'org database fleet migration'));
+    }
+
     private static function schedulePath(Environment $environment, string $key): string
     {
         $trimmed = trim($key);

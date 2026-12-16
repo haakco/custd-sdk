@@ -39,6 +39,12 @@ UNSHOWN_FIELDS: dict[str, str] = {
     "AuthProjectHostingStatus.nativeSignIn": (
         "the server sends it since native sign-in (Custd N1); the snapshot example predates that release"
     ),
+    "AppHostingDatabase.perOrganisation": (
+        "the server sends it in 1B-b per-organisation database mode; the snapshot example predates that release"
+    ),
+    "AppHostingDeclaration.storage": (
+        "the server sends managed storage volumes in 1B-b; the snapshot example predates that release"
+    ),
 }
 
 # Literal fields whose example value the SDK rightly does not admit. Keyed by "<DTO>.<field>".

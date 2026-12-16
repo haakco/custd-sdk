@@ -41,6 +41,12 @@ INVALID_SCHEDULE_RUN_CODE = "invalid_schedule_run"
 """A malformed scheduled job run name."""
 HOSTING_CONFLICT_CODE = "hosting_conflict"
 """An active conflicting run prevents queuing an immediate schedule run."""
+NOT_PER_ORGANISATION_DATABASE_CODE = "not_per_organisation_database"
+"""Org-database endpoints require database.perOrganisation = true in the declaration."""
+ORG_DATABASE_NOT_READY_CODE = "org_database_not_ready"
+"""The organisation database is not yet provisioned for that operation."""
+CONFIRM_REQUIRED_CODE = "confirm_required"
+"""A destructive org-database operation requires confirm: true."""
 
 
 class AppHostingEnvironment(TypedDict):
@@ -113,6 +119,15 @@ class AppHostingDatabase(TypedDict):
     engine: Literal["postgres"]
     extensions: NotRequired[list[str]]
     migrationCommand: NotRequired[list[str]]
+    perOrganisation: NotRequired[bool]
+
+
+class AppHostingStorageVolume(TypedDict):
+    """One managed NVMe storage volume mounted under /data/*."""
+
+    key: str
+    mountPath: str
+    sizeMib: int
 
 
 class AppHostingBucket(TypedDict):
@@ -125,6 +140,73 @@ class AppHostingDeclaration(TypedDict):
     server: AppHostingServer
     database: NotRequired[AppHostingDatabase]
     bucket: NotRequired[AppHostingBucket]
+    storage: NotRequired[list[AppHostingStorageVolume]]
+
+
+class AppHostingOrgDatabase(TypedDict):
+    companyUuid: str
+    projectEnvironmentUuid: str
+    organisationUuid: str
+    databaseKey: str
+    state: str
+    readyForTraffic: bool
+    currentRelease: str
+    targetRelease: str
+    createdAt: str
+    updatedAt: str
+    hostingDatabaseUuid: NotRequired[str]
+    lastMigrationRunName: NotRequired[str]
+    lastMigrationExitCode: NotRequired[int]
+    failureReason: NotRequired[str]
+    retiredAt: NotRequired[str]
+    dropAfter: NotRequired[str]
+
+
+class AppHostingOrgDatabaseList(TypedDict):
+    orgDatabases: list[AppHostingOrgDatabase]
+
+
+class AppHostingFleetMigrationTarget(TypedDict):
+    migrationUuid: str
+    organisationUuid: str
+    databaseKey: str
+    state: str
+    updatedAt: str
+    hostingRunName: NotRequired[str]
+    exitCode: NotRequired[int]
+    failureReason: NotRequired[str]
+
+
+class AppHostingFleetMigration(TypedDict):
+    migrationUuid: str
+    companyUuid: str
+    projectEnvironmentUuid: str
+    releaseVersion: str
+    state: str
+    totalCount: int
+    completedCount: int
+    failedCount: int
+    startedAt: str
+    updatedAt: str
+    targets: list[AppHostingFleetMigrationTarget]
+    completedAt: NotRequired[str]
+
+
+class AppHostingOrgDatabaseRestoreRequest(TypedDict):
+    confirm: bool
+    recoveryTargetTime: NotRequired[str]
+
+
+class AppHostingScopedDatabaseRestore(TypedDict):
+    uuid: str
+    databaseUuid: str
+    status: str
+    recoveryTargetTime: NotRequired[str]
+
+
+class AppHostingOrgDatabaseRetireRequest(TypedDict):
+    confirm: bool
+    retainDays: NotRequired[int]
 
 
 class AppHostingDeclarationResponse(TypedDict):
@@ -677,6 +759,59 @@ class AppHostingClient:
         """Queue an immediate run of one declared job."""
         return self._call(AppHostingScheduleRunAccepted, "POST", env, f"{_schedule_suffix(key)}/run")
 
+    def list_org_databases(self, env: AppHostingEnvironment) -> AppHostingOrgDatabaseList:
+        """List every per-organisation PostgreSQL database in the project environment."""
+        return self._call(AppHostingOrgDatabaseList, "GET", env, "/org-databases")
+
+    def ensure_org_database(self, env: AppHostingEnvironment, organisation_uuid: str) -> AppHostingOrgDatabase:
+        """Provision and migrate one organisation's dedicated PostgreSQL database."""
+        org = _require_org_id(organisation_uuid)
+        return self._call(AppHostingOrgDatabase, "POST", env, "/org-databases", {"organisationUuid": org})
+
+    def org_database(self, env: AppHostingEnvironment, organisation_uuid: str) -> AppHostingOrgDatabase:
+        """Return one organisation database with live traffic readiness."""
+        org = _require_org_id(organisation_uuid)
+        return self._call(AppHostingOrgDatabase, "GET", env, f"/org-databases/{quote_path(org)}")
+
+    def start_org_database_fleet_migration(
+        self, env: AppHostingEnvironment, release_version: str = ""
+    ) -> AppHostingFleetMigration:
+        """Run database migrations across active organisation databases."""
+        payload: dict[str, object] = {"releaseVersion": release_version.strip()} if release_version.strip() else {}
+        return self._call(AppHostingFleetMigration, "POST", env, "/org-databases/migrate", payload)
+
+    def org_database_fleet_migration(
+        self, env: AppHostingEnvironment, migration_uuid: str
+    ) -> AppHostingFleetMigration:
+        """Read a tracked fleet migration and its target statuses."""
+        mig = _require_migration_id(migration_uuid)
+        return self._call(AppHostingFleetMigration, "GET", env, f"/org-databases/migrations/{quote_path(mig)}")
+
+    def retry_org_database_fleet_migration(
+        self, env: AppHostingEnvironment, migration_uuid: str
+    ) -> AppHostingFleetMigration:
+        """Retry only failed or incomplete targets in a fleet migration."""
+        mig = _require_migration_id(migration_uuid)
+        return self._call(AppHostingFleetMigration, "POST", env, f"/org-databases/migrations/{quote_path(mig)}/retry")
+
+    def restore_org_database(
+        self, env: AppHostingEnvironment, organisation_uuid: str, request: AppHostingOrgDatabaseRestoreRequest
+    ) -> AppHostingScopedDatabaseRestore:
+        """Trigger a scoped PITR restore of a single organisation database."""
+        org = _require_org_id(organisation_uuid)
+        return self._call(
+            AppHostingScopedDatabaseRestore, "POST", env, f"/org-databases/{quote_path(org)}/restore", dict(request)
+        )
+
+    def retire_org_database(
+        self, env: AppHostingEnvironment, organisation_uuid: str, request: AppHostingOrgDatabaseRetireRequest
+    ) -> AppHostingOrgDatabase:
+        """Schedule one organisation database for Hosting retirement after retention."""
+        org = _require_org_id(organisation_uuid)
+        return self._call(
+            AppHostingOrgDatabase, "POST", env, f"/org-databases/{quote_path(org)}/retire", dict(request)
+        )
+
     def _call(
         self,
         dto: type[_DTO],
@@ -734,3 +869,17 @@ def _limit_path(company_slug: str) -> str:
     if not company:
         raise ValueError("custd: app hosting needs a company slug")
     return f"/api/v1/app-hosting/companies/{quote_path(company)}/environment-limit"
+
+
+def _require_org_id(organisation_uuid: str) -> str:
+    org = organisation_uuid.strip()
+    if not org:
+        raise ValueError("custd: org database needs an organisation uuid")
+    return org
+
+
+def _require_migration_id(migration_uuid: str) -> str:
+    mig = migration_uuid.strip()
+    if not mig:
+        raise ValueError("custd: org database fleet migration needs a migration uuid")
+    return mig

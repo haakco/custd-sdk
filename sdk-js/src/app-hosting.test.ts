@@ -1,7 +1,9 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   AppHostingClient,
   type AppHostingDatabaseExportList,
+  type AppHostingDeclaration,
   type AppHostingDomainList,
   type AppHostingStatus,
 } from "./app-hosting";
@@ -171,5 +173,38 @@ describe("AppHostingClient.databaseExports", () => {
     expect(answer.exports[1]?.sourceLabel).toBeUndefined();
     expect(answer.exports[1]?.capturedAt).toBeUndefined();
     expect(answer.exports[1]?.restorable).toBeUndefined();
+  });
+});
+
+describe("AppHostingClient org databases and nvme_managed storage", () => {
+  it("loads the contract fixture and routes all 8 org-database methods", async () => {
+    const fixture = JSON.parse(
+      readFileSync(new URL("../../contract-fixtures/app-hosting.json", import.meta.url), "utf8"),
+    ) as {
+      declaration: AppHostingDeclaration;
+      scopedRestoreRequest: { recoveryTargetTime?: string; confirm: boolean };
+      retireRequest: { retainDays?: number; confirm: boolean };
+    };
+    expect(fixture.declaration.database?.perOrganisation).toBe(true);
+    expect(fixture.declaration.storage?.[0]?.mountPath).toBe("/data/scratch");
+
+    const calls: string[] = [];
+    const client = new AppHostingClient(async <T>(method: string, path: string) => {
+      calls.push(`${method} ${path}`);
+      return {} as T;
+    });
+
+    await client.listAppHostingOrgDatabases(env);
+    expect(() => client.ensureAppHostingOrgDatabase(env, " ")).toThrow(/organisation uuid/);
+    await client.ensureAppHostingOrgDatabase(env, "org-1");
+    await client.getAppHostingOrgDatabase(env, "org-1");
+    await client.startAppHostingOrgDatabaseFleetMigration(env, "5");
+    await client.getAppHostingOrgDatabaseFleetMigration(env, "mig-1");
+    await client.retryAppHostingOrgDatabaseFleetMigration(env, "mig-1");
+    await client.restoreAppHostingOrgDatabase(env, "org-1", fixture.scopedRestoreRequest);
+    await client.retireAppHostingOrgDatabase(env, "org-1", fixture.retireRequest);
+
+    expect(calls).toHaveLength(8);
+    expect(calls[7]).toBe("POST /app-hosting/companies/acme/environments/env-1/org-databases/org-1/retire");
   });
 });

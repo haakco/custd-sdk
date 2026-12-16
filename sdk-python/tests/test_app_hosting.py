@@ -1,5 +1,6 @@
 """App hosting removal names what it removes, and its status carries the receipt."""
 
+import json
 import pathlib
 import sys
 import unittest
@@ -8,7 +9,7 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import CustdClient
-from custd.app_hosting import AppHostingClient
+from custd.app_hosting import AppHostingClient, AppHostingDeclaration
 
 ENV: Any = {"companySlug": "acme", "projectEnvironmentUuid": "env-1"}
 STATUS = {
@@ -164,6 +165,42 @@ class AppHostingDatabaseExportTest(unittest.TestCase):
         self.assertNotIn("sourceLabel", legacy)
         self.assertNotIn("capturedAt", legacy)
         self.assertNotIn("restorable", legacy)
+
+
+class AppHostingOrgDatabasesTest(unittest.TestCase):
+    def test_org_databases_and_storage_contract(self) -> None:
+        fixture_path = pathlib.Path(__file__).resolve().parents[2] / "contract-fixtures" / "app-hosting.json"
+        fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
+        decl: AppHostingDeclaration = fixture["declaration"]
+        self.assertTrue(decl["database"]["perOrganisation"])
+        self.assertEqual("/data/scratch", decl["storage"][0]["mountPath"])
+
+        calls: list[tuple[str, str]] = []
+
+        def transport(method: str, url: str, payload: Any, headers: Any, timeout: Any) -> dict[str, Any]:
+            calls.append((method, url))
+            if url.endswith("/org-databases") and method == "GET":
+                return {"status": 200, "body": fixture["orgDatabaseList"]}
+            if "/migrations/" in url or url.endswith("/migrate"):
+                return {"status": 200, "body": fixture["fleetMigration"]}
+            if url.endswith("/restore"):
+                return {"status": 202, "body": fixture["scopedRestore"]}
+            return {"status": 200, "body": fixture["orgDatabase"]}
+
+        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        with self.assertRaises(ValueError):
+            hosting.ensure_org_database(ENV, " ")
+        self.assertEqual(1, len(hosting.list_org_databases(ENV)["orgDatabases"]))
+        org = hosting.ensure_org_database(ENV, "org-1")
+        self.assertTrue(org["readyForTraffic"])
+        hosting.org_database(ENV, "org-1")
+        self.assertEqual("completed", hosting.start_org_database_fleet_migration(ENV, "5")["state"])
+        hosting.org_database_fleet_migration(ENV, "mig-1")
+        hosting.retry_org_database_fleet_migration(ENV, "mig-1")
+        restored = hosting.restore_org_database(ENV, "org-1", fixture["scopedRestoreRequest"])
+        self.assertEqual("queued", restored["status"])
+        hosting.retire_org_database(ENV, "org-1", fixture["retireRequest"])
+        self.assertEqual(8, len(calls))
 
 
 if __name__ == "__main__":
