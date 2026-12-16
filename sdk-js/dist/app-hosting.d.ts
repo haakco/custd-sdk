@@ -34,6 +34,12 @@ export declare const APP_HOSTING_PROBLEM_CODES: {
     readonly invalidScheduleRun: "invalid_schedule_run";
     /** An active conflicting run prevents queuing an immediate schedule run. */
     readonly hostingConflict: "hosting_conflict";
+    /** Org-database endpoints require database.perOrganisation = true in the declaration. */
+    readonly notPerOrganisationDatabase: "not_per_organisation_database";
+    /** The organisation database is not yet provisioned for that operation. */
+    readonly orgDatabaseNotReady: "org_database_not_ready";
+    /** A destructive org-database operation requires confirm: true. */
+    readonly confirmRequired: "confirm_required";
 };
 export type AppHostingProblemCode = (typeof APP_HOSTING_PROBLEM_CODES)[keyof typeof APP_HOSTING_PROBLEM_CODES];
 /** One company's project environment, which hosts the server-side app. */
@@ -100,6 +106,13 @@ export type AppHostingDatabase = {
     engine: "postgres";
     extensions?: string[];
     migrationCommand?: string[];
+    perOrganisation?: boolean;
+};
+/** One managed NVMe storage volume mounted under /data/*. */
+export type AppHostingStorageVolume = {
+    key: string;
+    mountPath: string;
+    sizeMib: number;
 };
 /** The environment's private bucket, sized in GiB. */
 export type AppHostingBucket = {
@@ -109,6 +122,7 @@ export type AppHostingBucket = {
 export type AppHostingDeclaration = {
     database?: AppHostingDatabase;
     bucket?: AppHostingBucket;
+    storage?: AppHostingStorageVolume[];
     server: AppHostingServer;
 };
 export type AppHostingDeclarationResponse = {
@@ -491,5 +505,80 @@ export declare class AppHostingClient {
     resumeAppHostingSchedule(env: AppHostingEnvironment, key: string, options?: RequestOptions): Promise<void>;
     /** Queues an immediate run of one declared job. */
     runAppHostingScheduleNow(env: AppHostingEnvironment, key: string, options?: RequestOptions): Promise<AppHostingScheduleRunAccepted>;
+    /** Lists every per-organisation PostgreSQL database in the project environment. */
+    listAppHostingOrgDatabases(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingOrgDatabaseList>;
+    /** Provisions and migrates one organisation's dedicated PostgreSQL database. */
+    ensureAppHostingOrgDatabase(env: AppHostingEnvironment, organisationUuid: string, options?: RequestOptions): Promise<AppHostingOrgDatabase>;
+    /** Returns one organisation database with live traffic readiness. */
+    getAppHostingOrgDatabase(env: AppHostingEnvironment, organisationUuid: string, options?: RequestOptions): Promise<AppHostingOrgDatabase>;
+    /** Runs database migrations across active organisation databases. */
+    startAppHostingOrgDatabaseFleetMigration(env: AppHostingEnvironment, releaseVersion?: string, options?: RequestOptions): Promise<AppHostingFleetMigration>;
+    /** Reads a tracked fleet migration and its target statuses. */
+    getAppHostingOrgDatabaseFleetMigration(env: AppHostingEnvironment, migrationUuid: string, options?: RequestOptions): Promise<AppHostingFleetMigration>;
+    /** Retries only failed or incomplete targets in a fleet migration. */
+    retryAppHostingOrgDatabaseFleetMigration(env: AppHostingEnvironment, migrationUuid: string, options?: RequestOptions): Promise<AppHostingFleetMigration>;
+    /** Triggers a scoped PITR restore of a single organisation database. */
+    restoreAppHostingOrgDatabase(env: AppHostingEnvironment, organisationUuid: string, request: AppHostingOrgDatabaseRestoreRequest, options?: RequestOptions): Promise<AppHostingScopedDatabaseRestore>;
+    /** Schedules one organisation database for Hosting retirement after retention. */
+    retireAppHostingOrgDatabase(env: AppHostingEnvironment, organisationUuid: string, request: AppHostingOrgDatabaseRetireRequest, options?: RequestOptions): Promise<AppHostingOrgDatabase>;
 }
+export type AppHostingOrgDatabase = {
+    companyUuid: string;
+    projectEnvironmentUuid: string;
+    organisationUuid: string;
+    databaseKey: string;
+    hostingDatabaseUuid?: string;
+    state: string;
+    readyForTraffic: boolean;
+    currentRelease: string;
+    targetRelease: string;
+    lastMigrationRunName?: string;
+    lastMigrationExitCode?: number;
+    failureReason?: string;
+    retiredAt?: string;
+    dropAfter?: string;
+    createdAt: string;
+    updatedAt: string;
+};
+export type AppHostingOrgDatabaseList = {
+    orgDatabases: AppHostingOrgDatabase[];
+};
+export type AppHostingFleetMigrationTarget = {
+    migrationUuid: string;
+    organisationUuid: string;
+    databaseKey: string;
+    state: string;
+    hostingRunName?: string;
+    exitCode?: number;
+    failureReason?: string;
+    updatedAt: string;
+};
+export type AppHostingFleetMigration = {
+    migrationUuid: string;
+    companyUuid: string;
+    projectEnvironmentUuid: string;
+    releaseVersion: string;
+    state: string;
+    totalCount: number;
+    completedCount: number;
+    failedCount: number;
+    startedAt: string;
+    completedAt?: string;
+    updatedAt: string;
+    targets: AppHostingFleetMigrationTarget[];
+};
+export type AppHostingOrgDatabaseRestoreRequest = {
+    recoveryTargetTime?: string;
+    confirm: boolean;
+};
+export type AppHostingScopedDatabaseRestore = {
+    uuid: string;
+    databaseUuid: string;
+    status: string;
+    recoveryTargetTime?: string;
+};
+export type AppHostingOrgDatabaseRetireRequest = {
+    retainDays?: number;
+    confirm: boolean;
+};
 export {};

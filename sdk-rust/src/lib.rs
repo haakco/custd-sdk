@@ -53,6 +53,7 @@ mod app_hosting_domains;
 mod app_item_runs;
 mod app_meetings;
 mod app_models;
+mod app_processing;
 mod app_profile;
 mod app_realtime;
 mod app_story;
@@ -149,28 +150,33 @@ pub use app_alerts::{
     AppAlertWebhookCreated,
 };
 pub use app_hosting::{
-    APP_HOSTING_DATABASE_EXPORT_NOT_FOUND_CODE, APP_HOSTING_DATABASE_EXPORT_REFUSED_CODE,
-    APP_HOSTING_DATABASE_RESTORE_NOT_CONFIRMED_CODE, APP_HOSTING_DATABASE_RESTORE_NOT_FOUND_CODE,
-    APP_HOSTING_DATABASE_RESTORE_REFUSED_CODE, APP_HOSTING_ENVIRONMENT_LIMIT_REACHED_CODE,
-    APP_HOSTING_HOSTING_CONFLICT_CODE, APP_HOSTING_INVALID_LIMIT_CODE,
-    APP_HOSTING_INVALID_LOG_HISTORY_RANGE_CODE, APP_HOSTING_INVALID_SCHEDULE_KEY_CODE,
-    APP_HOSTING_INVALID_SCHEDULE_RUN_CODE, APP_HOSTING_LOG_HISTORY_RANGE_TOO_LONG_CODE,
-    APP_HOSTING_LOG_HISTORY_TOO_OLD_CODE, APP_HOSTING_NO_DATABASE_CODE,
-    APP_HOSTING_NOT_PROVISIONED_CODE, APP_HOSTING_REMOVAL_NOT_CONFIRMED_CODE, AppHostingBucket,
-    AppHostingBucketStatus, AppHostingDatabase, AppHostingDatabaseBackup, AppHostingDatabaseExport,
+    APP_HOSTING_CONFIRM_REQUIRED_CODE, APP_HOSTING_DATABASE_EXPORT_NOT_FOUND_CODE,
+    APP_HOSTING_DATABASE_EXPORT_REFUSED_CODE, APP_HOSTING_DATABASE_RESTORE_NOT_CONFIRMED_CODE,
+    APP_HOSTING_DATABASE_RESTORE_NOT_FOUND_CODE, APP_HOSTING_DATABASE_RESTORE_REFUSED_CODE,
+    APP_HOSTING_ENVIRONMENT_LIMIT_REACHED_CODE, APP_HOSTING_HOSTING_CONFLICT_CODE,
+    APP_HOSTING_INVALID_LIMIT_CODE, APP_HOSTING_INVALID_LOG_HISTORY_RANGE_CODE,
+    APP_HOSTING_INVALID_SCHEDULE_KEY_CODE, APP_HOSTING_INVALID_SCHEDULE_RUN_CODE,
+    APP_HOSTING_LOG_HISTORY_RANGE_TOO_LONG_CODE, APP_HOSTING_LOG_HISTORY_TOO_OLD_CODE,
+    APP_HOSTING_NO_DATABASE_CODE, APP_HOSTING_NOT_PER_ORG_DATABASE_CODE,
+    APP_HOSTING_NOT_PROVISIONED_CODE, APP_HOSTING_ORG_DB_NOT_READY_CODE,
+    APP_HOSTING_REMOVAL_NOT_CONFIRMED_CODE, AppHostingBucket, AppHostingBucketStatus,
+    AppHostingDatabase, AppHostingDatabaseBackup, AppHostingDatabaseExport,
     AppHostingDatabaseExportDownload, AppHostingDatabaseExportList, AppHostingDatabaseRestore,
     AppHostingDatabaseRestoreRequest, AppHostingDatabaseStatus, AppHostingDeclaration,
     AppHostingDeclarationResponse, AppHostingEnvVar, AppHostingEnvironment,
     AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList,
-    AppHostingEnvironmentSummary, AppHostingGitHubCallback, AppHostingGitHubCallbackRequest,
-    AppHostingGitHubConnect, AppHostingGitHubConnection, AppHostingGitHubInstallation,
-    AppHostingGitHubRepository, AppHostingGitHubRepositoryRequest,
-    AppHostingGitHubRepositorySelection, AppHostingGitHubShownRepository, AppHostingLogEntry,
-    AppHostingLogHistory, AppHostingLogHistoryQuery, AppHostingLogs, AppHostingPool,
+    AppHostingEnvironmentSummary, AppHostingFleetMigration, AppHostingFleetMigrationTarget,
+    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
+    AppHostingGitHubConnection, AppHostingGitHubInstallation, AppHostingGitHubRepository,
+    AppHostingGitHubRepositoryRequest, AppHostingGitHubRepositorySelection,
+    AppHostingGitHubShownRepository, AppHostingLogEntry, AppHostingLogHistory,
+    AppHostingLogHistoryQuery, AppHostingLogs, AppHostingOrgDatabase, AppHostingOrgDatabaseList,
+    AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest, AppHostingPool,
     AppHostingPoolBudget, AppHostingRemovalReceipt, AppHostingResourceStatus, AppHostingSchedule,
     AppHostingScheduleJob, AppHostingScheduleJobs, AppHostingScheduleRun,
-    AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingSecretEnv,
-    AppHostingSelectedRepository, AppHostingServer, AppHostingServerResources, AppHostingStatus,
+    AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore,
+    AppHostingSecretEnv, AppHostingSelectedRepository, AppHostingServer, AppHostingServerResources,
+    AppHostingStatus, AppHostingStorageVolume,
 };
 pub use app_hosting_domains::{
     AppHostingDomain, AppHostingDomainList, AppHostingDomainRecord, AppHostingDomainRequest,
@@ -409,6 +415,11 @@ pub use app_item_runs::{
     AppItemQuantity, AppItemQuantityKind, AppItemRun, AppItemRunCreateRequest, AppItemRunPage,
     AppItemSettingsRequest, AppModelCalculateRequest, AppModelCalculateResult, AppModelCopyRequest,
     AppModelInputOverride, AppModelVersionRequest,
+};
+pub use app_processing::{
+    AppProcessingCreateJobRequest, AppProcessingJob, AppProcessingJobList,
+    AppProcessingMergeCandidatesRequest, AppProcessingMode, AppProcessingStatus,
+    ProcessingMergeResult, ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
 };
 pub use app_profile::{
     ApplicationProfileAddress, ApplicationProfileFieldState, ApplicationProfileValue,

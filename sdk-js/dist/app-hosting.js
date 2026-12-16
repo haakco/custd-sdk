@@ -32,6 +32,12 @@ export const APP_HOSTING_PROBLEM_CODES = {
     invalidScheduleRun: "invalid_schedule_run",
     /** An active conflicting run prevents queuing an immediate schedule run. */
     hostingConflict: "hosting_conflict",
+    /** Org-database endpoints require database.perOrganisation = true in the declaration. */
+    notPerOrganisationDatabase: "not_per_organisation_database",
+    /** The organisation database is not yet provisioned for that operation. */
+    orgDatabaseNotReady: "org_database_not_ready",
+    /** A destructive org-database operation requires confirm: true. */
+    confirmRequired: "confirm_required",
 };
 /** A project environment's server-side app: declaration, deploys, removal, read-back and GitHub. */
 export class AppHostingClient {
@@ -208,6 +214,57 @@ export class AppHostingClient {
     runAppHostingScheduleNow(env, key, options) {
         return this.request("POST", `${appHostingSchedulePath(env, key)}/run`, undefined, options);
     }
+    /** Lists every per-organisation PostgreSQL database in the project environment. */
+    listAppHostingOrgDatabases(env, options) {
+        return this.request("GET", `${appHostingPath(env)}/org-databases`, undefined, options);
+    }
+    /** Provisions and migrates one organisation's dedicated PostgreSQL database. */
+    ensureAppHostingOrgDatabase(env, organisationUuid, options) {
+        const org = requireOrgDatabaseUuid(organisationUuid);
+        return this.request("POST", `${appHostingPath(env)}/org-databases`, { organisationUuid: org }, options);
+    }
+    /** Returns one organisation database with live traffic readiness. */
+    getAppHostingOrgDatabase(env, organisationUuid, options) {
+        const org = requireOrgDatabaseUuid(organisationUuid);
+        return this.request("GET", `${appHostingPath(env)}/org-databases/${encodeURIComponent(org)}`, undefined, options);
+    }
+    /** Runs database migrations across active organisation databases. */
+    startAppHostingOrgDatabaseFleetMigration(env, releaseVersion, options) {
+        const rel = releaseVersion?.trim();
+        return this.request("POST", `${appHostingPath(env)}/org-databases/migrate`, rel ? { releaseVersion: rel } : {}, options);
+    }
+    /** Reads a tracked fleet migration and its target statuses. */
+    getAppHostingOrgDatabaseFleetMigration(env, migrationUuid, options) {
+        const mig = requireOrgMigrationUuid(migrationUuid);
+        return this.request("GET", `${appHostingPath(env)}/org-databases/migrations/${encodeURIComponent(mig)}`, undefined, options);
+    }
+    /** Retries only failed or incomplete targets in a fleet migration. */
+    retryAppHostingOrgDatabaseFleetMigration(env, migrationUuid, options) {
+        const mig = requireOrgMigrationUuid(migrationUuid);
+        return this.request("POST", `${appHostingPath(env)}/org-databases/migrations/${encodeURIComponent(mig)}/retry`, undefined, options);
+    }
+    /** Triggers a scoped PITR restore of a single organisation database. */
+    restoreAppHostingOrgDatabase(env, organisationUuid, request, options) {
+        const org = requireOrgDatabaseUuid(organisationUuid);
+        return this.request("POST", `${appHostingPath(env)}/org-databases/${encodeURIComponent(org)}/restore`, request, options);
+    }
+    /** Schedules one organisation database for Hosting retirement after retention. */
+    retireAppHostingOrgDatabase(env, organisationUuid, request, options) {
+        const org = requireOrgDatabaseUuid(organisationUuid);
+        return this.request("POST", `${appHostingPath(env)}/org-databases/${encodeURIComponent(org)}/retire`, request, options);
+    }
+}
+function requireOrgDatabaseUuid(value) {
+    const trimmed = value.trim();
+    if (!trimmed)
+        throw new Error("custd: org database needs an organisation uuid");
+    return trimmed;
+}
+function requireOrgMigrationUuid(value) {
+    const trimmed = value.trim();
+    if (!trimmed)
+        throw new Error("custd: org database fleet migration needs a migration uuid");
+    return trimmed;
 }
 function appHostingCompanyPath(companySlug) {
     const company = companySlug.trim();

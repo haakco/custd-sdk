@@ -1,3 +1,4 @@
+import { type AppProcessingCreateJobRequest, type AppProcessingJob, type AppProcessingJobList, type AppProcessingMergeCandidatesRequest, type AppProcessingStatus } from "./admin-app-processing.js";
 import { type AppRealtimeGrant, type AppRealtimeGrantRequest, type AppRealtimePublishBatch, type AppRealtimePublishResult, type AppRealtimeStatus } from "./admin-app-realtime.js";
 import type { AppRelease, AppReleaseCreateRequest, AppReleaseList, AppReleasePromotion, AppReleaseUploadedFile } from "./admin-app-releases.js";
 import type { AppAuditEventBatch, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppServerCredential, AppServerCredentialList, AppUsageBatch, AppWriteResult } from "./admin-app-writes.js";
@@ -981,6 +982,16 @@ export declare class AuthProjectAdminClient {
      * holding `apps.realtime.publish` or by a signed-in member allowed to read the app.
      */
     getAppRealtimeStatus(slug: string, options?: RequestOptions): Promise<AppRealtimeStatus>;
+    /** Submit a file in an organisation for asynchronous asset processing. */
+    createAppProcessingJob(slug: string, request: AppProcessingCreateJobRequest, options?: RequestOptions): Promise<AppProcessingJob>;
+    /** List processing jobs for an organisation. */
+    listAppProcessingJobs(slug: string, organisationId: string, options?: RequestOptions): Promise<AppProcessingJobList>;
+    /** Fetch one processing job by UUID for an organisation. */
+    getAppProcessingJob(slug: string, jobId: string, organisationId: string, options?: RequestOptions): Promise<AppProcessingJob>;
+    /** Read visible asset-processing readiness and worker count for an app. */
+    getAppProcessingStatus(slug: string, options?: RequestOptions): Promise<AppProcessingStatus>;
+    /** Record a merged candidate provenance result for split text/description selection. */
+    mergeAppProcessingCandidates(slug: string, request: AppProcessingMergeCandidatesRequest, options?: RequestOptions): Promise<AppProcessingJob>;
     /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
     deletePurchaseHandoffCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void>;
     /** Read the environment's authentication hostname, its state and the CNAME target it needs. */

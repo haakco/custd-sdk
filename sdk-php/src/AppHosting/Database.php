@@ -20,6 +20,7 @@ final readonly class Database
         public string $engine = 'postgres',
         public array $extensions = [],
         public array $migrationCommand = [],
+        public bool $perOrganisation = false,
     ) {
     }
 
@@ -29,6 +30,7 @@ final readonly class Database
             Fields::string($payload, 'engine'),
             Fields::optionalStrings($payload, 'extensions') ?? [],
             Fields::optionalStrings($payload, 'migrationCommand') ?? [],
+            Fields::optionalBoolean($payload, 'perOrganisation') ?? false,
         );
     }
 
@@ -41,6 +43,9 @@ final readonly class Database
         }
         if ($this->migrationCommand !== []) {
             $payload['migrationCommand'] = $this->migrationCommand;
+        }
+        if ($this->perOrganisation) {
+            $payload['perOrganisation'] = true;
         }
 
         return $payload;

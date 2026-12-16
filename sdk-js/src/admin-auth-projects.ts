@@ -10,6 +10,14 @@
 // the option unset.
 
 import {
+  type AppProcessingCreateJobRequest,
+  type AppProcessingJob,
+  type AppProcessingJobList,
+  type AppProcessingMergeCandidatesRequest,
+  type AppProcessingStatus,
+  appProcessingPath,
+} from "./admin-app-processing.js";
+import {
   APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS,
   type AppRealtimeGrant,
   type AppRealtimeGrantRequest,
@@ -1427,6 +1435,61 @@ export class AuthProjectAdminClient {
    */
   getAppRealtimeStatus(slug: string, options?: RequestOptions): Promise<AppRealtimeStatus> {
     return this.nonAdminRequest<AppRealtimeStatus>("GET", `${appRealtimePath(slug)}/status`, undefined, options);
+  }
+
+  /** Submit a file in an organisation for asynchronous asset processing. */
+  createAppProcessingJob(
+    slug: string,
+    request: AppProcessingCreateJobRequest,
+    options?: RequestOptions,
+  ): Promise<AppProcessingJob> {
+    return this.nonAdminRequest<AppProcessingJob>("POST", `${appProcessingPath(slug)}/jobs`, request, options);
+  }
+
+  /** List processing jobs for an organisation. */
+  listAppProcessingJobs(slug: string, organisationId: string, options?: RequestOptions): Promise<AppProcessingJobList> {
+    const query = new URLSearchParams({ organisationId });
+    return this.nonAdminRequest<AppProcessingJobList>(
+      "GET",
+      `${appProcessingPath(slug)}/jobs?${query.toString()}`,
+      undefined,
+      options,
+    );
+  }
+
+  /** Fetch one processing job by UUID for an organisation. */
+  getAppProcessingJob(
+    slug: string,
+    jobId: string,
+    organisationId: string,
+    options?: RequestOptions,
+  ): Promise<AppProcessingJob> {
+    const query = new URLSearchParams({ organisationId });
+    return this.nonAdminRequest<AppProcessingJob>(
+      "GET",
+      `${appProcessingPath(slug)}/jobs/${encodeURIComponent(jobId)}?${query.toString()}`,
+      undefined,
+      options,
+    );
+  }
+
+  /** Read visible asset-processing readiness and worker count for an app. */
+  getAppProcessingStatus(slug: string, options?: RequestOptions): Promise<AppProcessingStatus> {
+    return this.nonAdminRequest<AppProcessingStatus>("GET", `${appProcessingPath(slug)}/status`, undefined, options);
+  }
+
+  /** Record a merged candidate provenance result for split text/description selection. */
+  mergeAppProcessingCandidates(
+    slug: string,
+    request: AppProcessingMergeCandidatesRequest,
+    options?: RequestOptions,
+  ): Promise<AppProcessingJob> {
+    return this.nonAdminRequest<AppProcessingJob>(
+      "POST",
+      `${appProcessingPath(slug)}/candidates/merge`,
+      request,
+      options,
+    );
   }
 
   /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */

@@ -55,6 +55,7 @@ import { emptyApiNullLists } from "./response-lists.js";
 import { eventSchemaPath, schemaRegistryPath, } from "./schema-registry.js";
 import { redeemSiteAIOwnerHandoff } from "./site-ai-owner.js";
 import { SDK_IDENTITY } from "./version.js";
+export { APP_PROCESSING_MODES, PROCESSING_MERGE_STRATEGIES, threeWayMerge, } from "./admin-app-processing.js";
 export { APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS, APP_REALTIME_STATES, } from "./admin-app-realtime.js";
 export { APP_AUDIT_OUTCOMES, APP_PRINCIPAL_AUTHORITY_REASONS, APP_WRITE_PROBLEM_CODES, } from "./admin-app-writes.js";
 export { APP_ERROR_CODES, APP_REASON_CODES, APP_SIGN_IN_MODES, APP_STATUSES, } from "./admin-apps.js";

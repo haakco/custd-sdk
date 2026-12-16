@@ -56,6 +56,13 @@ from .admin_auth_project_hosting import (
     PurchaseHandoffCredential,
     PurchaseHandoffCredentialList,
 )
+from .app_processing import (
+    AppProcessingCreateJobRequest,
+    AppProcessingJob,
+    AppProcessingJobList,
+    AppProcessingMergeCandidatesRequest,
+    AppProcessingStatus,
+)
 from .app_profile import ApplicationProfileAddress
 from .client import AdminClient, AdminRequestOptions
 
@@ -1766,6 +1773,73 @@ class AuthProjectAdminClient:
         return _wire_decode(
             AppRealtimeStatus,
             _wire_request(self._admin, "GET", path, options=options),
+        )
+
+    def create_app_processing_job(
+        self,
+        slug: str,
+        request: AppProcessingCreateJobRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingJob:
+        """Submit a file in an organisation for asynchronous asset processing."""
+        path = f"/api/v1/app-processing/{_segment(slug)}/jobs"
+        return _wire_decode(
+            AppProcessingJob,
+            _wire_request(self._admin, "POST", path, body=dict(request), options=options),
+        )
+
+    def list_app_processing_jobs(
+        self,
+        slug: str,
+        organisation_id: str,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingJobList:
+        """List processing jobs for an organisation."""
+        query = urllib.parse.urlencode({"organisationId": organisation_id})
+        path = f"/api/v1/app-processing/{_segment(slug)}/jobs?{query}"
+        return _wire_decode(
+            AppProcessingJobList,
+            _wire_request(self._admin, "GET", path, options=options),
+        )
+
+    def get_app_processing_job(
+        self,
+        slug: str,
+        job_id: str,
+        organisation_id: str,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingJob:
+        """Fetch one processing job by UUID for an organisation."""
+        query = urllib.parse.urlencode({"organisationId": organisation_id})
+        path = f"/api/v1/app-processing/{_segment(slug)}/jobs/{_segment(job_id)}?{query}"
+        return _wire_decode(
+            AppProcessingJob,
+            _wire_request(self._admin, "GET", path, options=options),
+        )
+
+    def get_app_processing_status(
+        self,
+        slug: str,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingStatus:
+        """Read visible asset-processing readiness and worker count for an app."""
+        path = f"/api/v1/app-processing/{_segment(slug)}/status"
+        return _wire_decode(
+            AppProcessingStatus,
+            _wire_request(self._admin, "GET", path, options=options),
+        )
+
+    def merge_app_processing_candidates(
+        self,
+        slug: str,
+        request: AppProcessingMergeCandidatesRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingJob:
+        """Record a merged candidate provenance result for split selection."""
+        path = f"/api/v1/app-processing/{_segment(slug)}/candidates/merge"
+        return _wire_decode(
+            AppProcessingJob,
+            _wire_request(self._admin, "POST", path, body=dict(request), options=options),
         )
 
     def pause_app(self, slug: str, options: AdminRequestOptions | None = None) -> AppSummary:

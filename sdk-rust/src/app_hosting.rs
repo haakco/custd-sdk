@@ -41,6 +41,21 @@ pub const APP_HOSTING_INVALID_SCHEDULE_KEY_CODE: &str = "invalid_schedule_key";
 pub const APP_HOSTING_INVALID_SCHEDULE_RUN_CODE: &str = "invalid_schedule_run";
 /// An active conflicting run prevents queuing an immediate schedule run.
 pub const APP_HOSTING_HOSTING_CONFLICT_CODE: &str = "hosting_conflict";
+/// The environment is not configured with per-organisation PostgreSQL databases.
+pub const APP_HOSTING_NOT_PER_ORG_DATABASE_CODE: &str = "not_per_org_database";
+/// One organisation's dedicated database is not ready to serve application traffic.
+pub const APP_HOSTING_ORG_DB_NOT_READY_CODE: &str = "org_db_not_ready";
+/// A destructive database restore or retirement requires confirm=true.
+pub const APP_HOSTING_CONFIRM_REQUIRED_CODE: &str = "confirm_required";
+
+/// One managed NVMe-backed persistent storage volume mounted into the app container.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingStorageVolume {
+    pub key: String,
+    pub mount_path: String,
+    pub size_mib: i64,
+}
 
 /// One company's project environment.
 #[derive(Debug, Clone, Default)]
@@ -57,6 +72,12 @@ pub struct AppHostingDeclaration {
     pub database: Option<AppHostingDatabase>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub bucket: Option<AppHostingBucket>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub storage: Vec<AppHostingStorageVolume>,
     pub server: AppHostingServer,
 }
 
@@ -186,6 +207,112 @@ pub struct AppHostingDatabase {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub migration_command: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub per_organisation: Option<bool>,
+}
+
+/// One organisation's dedicated PostgreSQL database in a 1B-b app.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingOrgDatabase {
+    pub company_uuid: String,
+    pub project_environment_uuid: String,
+    pub organisation_uuid: String,
+    pub database_key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hosting_database_uuid: Option<String>,
+    pub state: String,
+    pub ready_for_traffic: bool,
+    #[serde(default)]
+    pub current_release: String,
+    #[serde(default)]
+    pub target_release: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_migration_run_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_migration_exit_code: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retired_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub drop_after: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// Every per-organisation database in one project environment.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingOrgDatabaseList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub org_databases: Vec<AppHostingOrgDatabase>,
+}
+
+/// One organisation's target state inside a fleet migration.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingFleetMigrationTarget {
+    pub migration_uuid: String,
+    pub organisation_uuid: String,
+    pub database_key: String,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hosting_run_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exit_code: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_reason: Option<String>,
+    pub updated_at: String,
+}
+
+/// Tracked release migration executed across active organisation databases.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingFleetMigration {
+    pub migration_uuid: String,
+    pub company_uuid: String,
+    pub project_environment_uuid: String,
+    pub release_version: String,
+    pub state: String,
+    pub total_count: i64,
+    pub completed_count: i64,
+    pub failed_count: i64,
+    pub started_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
+    pub updated_at: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub targets: Vec<AppHostingFleetMigrationTarget>,
+}
+
+/// Request to restore one organisation's database from PITR. `confirm` must be true.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingOrgDatabaseRestoreRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery_target_time: Option<String>,
+    pub confirm: bool,
+}
+
+/// Hosting scoped PITR restore receipt for one organisation database.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingScopedDatabaseRestore {
+    pub uuid: String,
+    pub database_uuid: String,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recovery_target_time: Option<String>,
+}
+
+/// Request to retire one organisation database with retention days. `confirm` must be true.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingOrgDatabaseRetireRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retain_days: Option<i64>,
+    pub confirm: bool,
 }
 
 /// The environment's private bucket, sized in GiB.
@@ -1034,6 +1161,179 @@ impl CustdClient {
     ) -> Result<AppHostingScheduleRunAccepted> {
         self.call(Method::Post, &schedule_path(env, key, "/run")?, NO_BODY)
     }
+
+    /// List every per-organisation PostgreSQL database in the project environment.
+    pub fn list_app_hosting_org_databases(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingOrgDatabaseList> {
+        self.call(
+            Method::Get,
+            &app_hosting_path(env, "/org-databases")?,
+            NO_BODY,
+        )
+    }
+
+    /// Provision and migrate one organisation's dedicated PostgreSQL database.
+    pub fn ensure_app_hosting_org_database(
+        &self,
+        env: &AppHostingEnvironment,
+        organisation_uuid: &str,
+    ) -> Result<AppHostingOrgDatabase> {
+        let org = organisation_uuid.trim();
+        if org.is_empty() {
+            return Err(Error::InvalidInput(
+                "org database needs an organisation uuid".into(),
+            ));
+        }
+        #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct EnsureOrgDatabaseBody<'a> {
+            organisation_uuid: &'a str,
+        }
+        self.call(
+            Method::Post,
+            &app_hosting_path(env, "/org-databases")?,
+            Some(&EnsureOrgDatabaseBody {
+                organisation_uuid: org,
+            }),
+        )
+    }
+
+    /// Read one organisation database with live traffic readiness.
+    pub fn app_hosting_org_database(
+        &self,
+        env: &AppHostingEnvironment,
+        organisation_uuid: &str,
+    ) -> Result<AppHostingOrgDatabase> {
+        self.call(
+            Method::Get,
+            &org_database_path(env, organisation_uuid, "")?,
+            NO_BODY,
+        )
+    }
+
+    /// Run database migrations across every active organisation database.
+    pub fn start_app_hosting_org_database_fleet_migration(
+        &self,
+        env: &AppHostingEnvironment,
+        release_version: Option<&str>,
+    ) -> Result<AppHostingFleetMigration> {
+        #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
+        struct FleetMigrationBody<'a> {
+            #[serde(skip_serializing_if = "Option::is_none")]
+            release_version: Option<&'a str>,
+        }
+        let version = release_version.map(str::trim).filter(|s| !s.is_empty());
+        self.call(
+            Method::Post,
+            &app_hosting_path(env, "/org-databases/migrate")?,
+            Some(&FleetMigrationBody {
+                release_version: version,
+            }),
+        )
+    }
+
+    /// Read one tracked fleet migration and its target statuses.
+    pub fn app_hosting_org_database_fleet_migration(
+        &self,
+        env: &AppHostingEnvironment,
+        migration_uuid: &str,
+    ) -> Result<AppHostingFleetMigration> {
+        self.call(
+            Method::Get,
+            &fleet_migration_path(env, migration_uuid, "")?,
+            NO_BODY,
+        )
+    }
+
+    /// Retry only failed or incomplete targets in one fleet migration.
+    pub fn retry_app_hosting_org_database_fleet_migration(
+        &self,
+        env: &AppHostingEnvironment,
+        migration_uuid: &str,
+    ) -> Result<AppHostingFleetMigration> {
+        self.call(
+            Method::Post,
+            &fleet_migration_path(env, migration_uuid, "/retry")?,
+            NO_BODY,
+        )
+    }
+
+    /// Trigger a single-organisation scoped PITR restore.
+    pub fn restore_app_hosting_org_database(
+        &self,
+        env: &AppHostingEnvironment,
+        organisation_uuid: &str,
+        request: &AppHostingOrgDatabaseRestoreRequest,
+    ) -> Result<AppHostingScopedDatabaseRestore> {
+        let payload = AppHostingOrgDatabaseRestoreRequest {
+            recovery_target_time: request
+                .recovery_target_time
+                .as_deref()
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_owned),
+            confirm: request.confirm,
+        };
+        self.call(
+            Method::Post,
+            &org_database_path(env, organisation_uuid, "/restore")?,
+            Some(&payload),
+        )
+    }
+
+    /// Retire one organisation database after retention days.
+    pub fn retire_app_hosting_org_database(
+        &self,
+        env: &AppHostingEnvironment,
+        organisation_uuid: &str,
+        request: &AppHostingOrgDatabaseRetireRequest,
+    ) -> Result<AppHostingOrgDatabase> {
+        self.call(
+            Method::Post,
+            &org_database_path(env, organisation_uuid, "/retire")?,
+            Some(request),
+        )
+    }
+}
+
+fn org_database_path(
+    env: &AppHostingEnvironment,
+    organisation_uuid: &str,
+    suffix: &str,
+) -> Result<String> {
+    let trimmed = organisation_uuid.trim();
+    if trimmed.is_empty() {
+        return Err(Error::InvalidInput(
+            "org database needs an organisation uuid".into(),
+        ));
+    }
+    app_hosting_path(
+        env,
+        &format!("/org-databases/{}{suffix}", percent_encode(trimmed)),
+    )
+}
+
+fn fleet_migration_path(
+    env: &AppHostingEnvironment,
+    migration_uuid: &str,
+    suffix: &str,
+) -> Result<String> {
+    let trimmed = migration_uuid.trim();
+    if trimmed.is_empty() {
+        return Err(Error::InvalidInput(
+            "org database fleet migration needs a migration uuid".into(),
+        ));
+    }
+    app_hosting_path(
+        env,
+        &format!(
+            "/org-databases/migrations/{}{suffix}",
+            percent_encode(trimmed)
+        ),
+    )
 }
 
 fn schedule_path(env: &AppHostingEnvironment, key: &str, action: &str) -> Result<String> {

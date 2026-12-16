@@ -30,6 +30,8 @@ final class ResponseFieldConformanceTest extends TestCase
         'ThresholdCue.remainingFractionBps' => 'a cue carries remainingMs or remainingFractionBps (a oneOf); the example shows remainingMs',
         'ProtectedDomainExport.etag' => 'the server sends it as the ETag response header, so no body example can show it',
         'HostingStatus.nativeSignIn' => 'the server sends it since native sign-in (Custd N1); the snapshot example predates that release',
+        'Database.perOrganisation' => 'the server sends it in 1B-b per-organisation database mode; the snapshot example predates that release',
+        'Declaration.storage' => 'the server sends managed storage volumes in 1B-b; the snapshot example predates that release',
     ];
 
     /** Operations whose example is not the body the SDK method decodes. */

@@ -13,6 +13,11 @@ use HaakCo\Custd\Admin\App\AppNativeSignInRequest;
 use HaakCo\Custd\Admin\App\AppOverview;
 use HaakCo\Custd\Admin\App\AppPrincipalAuthorityDecision;
 use HaakCo\Custd\Admin\App\AppPrincipalAuthorityRequest;
+use HaakCo\Custd\Admin\App\AppProcessingCreateJobRequest;
+use HaakCo\Custd\Admin\App\AppProcessingJob;
+use HaakCo\Custd\Admin\App\AppProcessingJobList;
+use HaakCo\Custd\Admin\App\AppProcessingMergeCandidatesRequest;
+use HaakCo\Custd\Admin\App\AppProcessingStatus;
 use HaakCo\Custd\Admin\App\AppRealtimeGrant;
 use HaakCo\Custd\Admin\App\AppRealtimeGrantRequest;
 use HaakCo\Custd\Admin\App\AppRealtimePublishBatch;
@@ -187,6 +192,31 @@ final class AppClient
     public function getRealtimeStatus(string $slug): AppRealtimeStatus
     {
         return AppRealtimeStatus::fromPayload($this->http->object('GET', '/api/v1/app-realtime/' . rawurlencode($slug) . '/status', [], null));
+    }
+
+    public function createProcessingJob(string $slug, AppProcessingCreateJobRequest $request): AppProcessingJob
+    {
+        return AppProcessingJob::fromPayload($this->http->object('POST', '/api/v1/app-processing/' . rawurlencode($slug) . '/jobs', [], $request->serialise()));
+    }
+
+    public function listProcessingJobs(string $slug, string $organisationId): AppProcessingJobList
+    {
+        return AppProcessingJobList::fromPayload($this->http->object('GET', '/api/v1/app-processing/' . rawurlencode($slug) . '/jobs', ['organisationId' => $organisationId], null));
+    }
+
+    public function getProcessingJob(string $slug, string $jobId, string $organisationId): AppProcessingJob
+    {
+        return AppProcessingJob::fromPayload($this->http->object('GET', '/api/v1/app-processing/' . rawurlencode($slug) . '/jobs/' . rawurlencode($jobId), ['organisationId' => $organisationId], null));
+    }
+
+    public function getProcessingStatus(string $slug): AppProcessingStatus
+    {
+        return AppProcessingStatus::fromPayload($this->http->object('GET', '/api/v1/app-processing/' . rawurlencode($slug) . '/status', [], null));
+    }
+
+    public function mergeProcessingCandidates(string $slug, AppProcessingMergeCandidatesRequest $request): AppProcessingJob
+    {
+        return AppProcessingJob::fromPayload($this->http->object('POST', '/api/v1/app-processing/' . rawurlencode($slug) . '/candidates/merge', [], $request->serialise()));
     }
 
     /**
