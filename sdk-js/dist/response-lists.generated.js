@@ -553,6 +553,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/data-spaces/{slug}/signing-status": ["producers", "producers[].keyFingerprints"],
     "GET /api/v1/data-spaces/usage": ["dataSpaces"],
     "GET /api/v1/domains": ["domains"],
+    "GET /api/v1/domains/{domainUuid}/take-over": ["holdings"],
     "GET /api/v1/error-issues": ["issues", "issues[].environments"],
     "GET /api/v1/error-issues/{issueUuid}": [
         "issue.environments",
@@ -1369,6 +1370,7 @@ export const API_RESPONSE_LISTS = {
     "POST /api/v1/campaign-email/contacts/{companySlug}/segments": ["predicates"],
     "POST /api/v1/campaign-email/journeys/{companySlug}": ["definition.steps", "emails"],
     "POST /api/v1/data-spaces/{slug}/sites/{siteUuid}/adopt": ["credentialClientIds"],
+    "POST /api/v1/domains/{domainUuid}/take-over": ["holdings"],
     "POST /api/v1/error-issues/{issueUuid}/state": ["environments"],
     "POST /api/v1/measurement/projects/{projectUuid}/decisions/{decisionUuid}/simulation-runs": ["variables", "warnings"],
     "POST /api/v1/measurement/projects/{projectUuid}/forecast-runs": [

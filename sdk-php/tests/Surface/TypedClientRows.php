@@ -33,6 +33,8 @@ final class TypedClientRows
             ['admin-api POST /api/v1/domains/{domainUuid}/check', 'POST', ['domainUuid' => 'u-1'], fn (CustdClient $c) => $c->adminDomains()->check('u-1')],
             ['admin-api POST /api/v1/domains/{domainUuid}/approval', 'POST', ['domainUuid' => 'u-1'], fn (CustdClient $c) => $c->adminDomains()->approve('u-1')],
             ['admin-api DELETE /api/v1/domains/{domainUuid}/approval', 'DELETE', ['domainUuid' => 'u-1'], fn (CustdClient $c) => $c->adminDomains()->withdrawApproval('u-1')],
+            ['admin-api GET /api/v1/domains/{domainUuid}/take-over', 'GET', ['domainUuid' => 'u-1'], fn (CustdClient $c) => $c->adminDomains()->previewTakeover('u-1')],
+            ['admin-api POST /api/v1/domains/{domainUuid}/take-over', 'POST', ['domainUuid' => 'u-1'], fn (CustdClient $c) => $c->adminDomains()->takeOver('u-1')],
             ['admin-api GET /api/v1/admin/domain-holders', 'GET', [], fn (CustdClient $c) => $c->adminDomainReleases()->listDomainHolders('www.example.com')],
             ['admin-api POST /api/v1/admin/domain-releases', 'POST', [], fn (CustdClient $c) => $c->adminDomainReleases()->releaseDomain(new \HaakCo\Custd\Admin\DomainRelease\DomainReleaseRequest('x', 'x', 'x'))],
             ['admin-api GET /api/v1/admin/apps', 'GET', [], fn (CustdClient $c) => $c->adminApps()->list()],

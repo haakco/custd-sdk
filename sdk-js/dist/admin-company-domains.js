@@ -20,6 +20,19 @@ export const COMPANY_DOMAIN_PLATFORM_NAME_CODE = "company_domain_platform_name";
 export const COMPANY_DOMAIN_SCOPE_INVALID_CODE = "company_domain_scope_invalid";
 /** A 404: the company has no such domain. */
 export const COMPANY_DOMAIN_NOT_FOUND_CODE = "company_domain_not_found";
+/** A 409: the company's own record is not found in DNS now; nothing was taken. */
+export const DOMAIN_PROOF_MISSING_CODE = "domain_proof_missing";
+/** A 409: another company holds names under the domain and none can be taken now. */
+export const DOMAIN_TAKEOVER_REFUSED_CODE = "domain_takeover_refused";
+/**
+ * Why one holding cannot be taken over now; absent means it can. `operator_proven` means HaakCo staff
+ * proved the holder's domain, so staff can release it; `resolver_unavailable` means DNS could not be read.
+ */
+export const TakeoverRefusal = {
+    RecordPublished: "record_published",
+    OperatorProven: "operator_proven",
+    ResolverUnavailable: "resolver_unavailable",
+};
 const domainsPath = "/domains";
 /** Needs `sites.manage`; approve and withdrawApproval need `platform.sites.approve`. */
 export class CompanyDomainAdminClient {
@@ -51,6 +64,18 @@ export class CompanyDomainAdminClient {
     /** Withdraws a staff approval; a domain proven by its record stays proven. */
     withdrawApproval(domainUuid, options) {
         return this.send("DELETE", `${domainPath(domainUuid)}/approval`, undefined, options);
+    }
+    /** The names under the domain another company holds and whether each can be taken. It changes nothing. */
+    previewTakeover(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/take-over`, undefined, options);
+    }
+    /**
+     * Takes the names under the domain another company holds, when the domain's record is found in DNS
+     * now and the holder's own record is gone. Holdings that cannot be taken carry a refusal; repeating a
+     * takeover resumes one left part done.
+     */
+    takeOver(domainUuid, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/take-over`, undefined, options);
     }
     send(method, path, body, options) {
         const { companySlug, ...requestOptions } = options ?? {};

@@ -297,6 +297,16 @@ export const operatorRows: RowArea = {
       call: (c) => c.custd.admin.domains.withdrawApproval("u-1"),
     },
     {
+      id: "admin-api GET /api/v1/domains/{domainUuid}/take-over",
+      params: { domainUuid: "u-1" },
+      call: (c) => c.custd.admin.domains.previewTakeover("u-1"),
+    },
+    {
+      id: "admin-api POST /api/v1/domains/{domainUuid}/take-over",
+      params: { domainUuid: "u-1" },
+      call: (c) => c.custd.admin.domains.takeOver("u-1"),
+    },
+    {
       id: "admin-api GET /api/v1/admin/domain-holders",
       query: { name: "www.example.com" },
       call: (c) => c.custd.admin.domainReleases.listDomainHolders("www.example.com"),
@@ -321,6 +331,8 @@ export const operatorRows: RowArea = {
     "admin-api POST /api/v1/domains/{domainUuid}/check",
     "admin-api POST /api/v1/domains/{domainUuid}/approval",
     "admin-api DELETE /api/v1/domains/{domainUuid}/approval",
+    "admin-api GET /api/v1/domains/{domainUuid}/take-over",
+    "admin-api POST /api/v1/domains/{domainUuid}/take-over",
     "admin-api GET /api/v1/admin/domain-holders",
     "admin-api POST /api/v1/admin/domain-releases",
     "admin-api GET /api/v1/admin/accounting/evidence",

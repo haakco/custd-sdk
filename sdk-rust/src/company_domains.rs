@@ -41,6 +41,18 @@ pub const COMPANY_DOMAIN_PLATFORM_NAME_CODE: &str = "company_domain_platform_nam
 pub const COMPANY_DOMAIN_SCOPE_INVALID_CODE: &str = "company_domain_scope_invalid";
 /// A 404: the company has no such domain.
 pub const COMPANY_DOMAIN_NOT_FOUND_CODE: &str = "company_domain_not_found";
+/// A 409: a takeover found the company's own record missing from DNS now; nothing was taken.
+pub const DOMAIN_PROOF_MISSING_CODE: &str = "domain_proof_missing";
+/// A 409: another company holds names under the domain and none can be taken now.
+pub const DOMAIN_TAKEOVER_REFUSED_CODE: &str = "domain_takeover_refused";
+
+/// The holder's own record for the name is still published.
+pub const TAKEOVER_REFUSAL_RECORD_PUBLISHED: &str = "record_published";
+/// HaakCo staff proved the holder's domain, so no record says whether it still controls it; staff
+/// can release it.
+pub const TAKEOVER_REFUSAL_OPERATOR_PROVEN: &str = "operator_proven";
+/// DNS could not be read; try again.
+pub const TAKEOVER_REFUSAL_RESOLVER_UNAVAILABLE: &str = "resolver_unavailable";
 
 /// The one DNS record that proves a domain; `type` is always TXT.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -87,6 +99,36 @@ pub struct CompanyDomainCreateRequest {
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scope: Option<String>,
+}
+
+/// One name under the domain another company holds, and whether it can be taken. `surface` is a
+/// `DOMAIN_HOLDING_SURFACE_*` value, `state` a `DOMAIN_HOLDING_STATE_*` value and `refusal` a
+/// `TAKEOVER_REFUSAL_*` value, `None` when it can be taken. The holder is named by its company name
+/// only; `stops` says what stops working for it and `permanent` what cannot be undone, if anything.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TakeoverHolding {
+    pub name: String,
+    pub company_name: String,
+    pub surface: String,
+    pub state: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal_detail: Option<String>,
+    pub stops: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permanent: Option<String>,
+}
+
+/// Every name under the company's domain another company holds: what a takeover would take, or
+/// took.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DomainTakeover {
+    pub domain: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub holdings: Vec<TakeoverHolding>,
 }
 
 fn domain_path(domain_uuid: &str, suffix: &str, company_slug: Option<&str>) -> String {
@@ -163,5 +205,28 @@ impl CustdClient {
     ) -> Result<CompanyDomain> {
         let path = domain_path(domain_uuid, "/approval", company_slug);
         self.call(Method::Delete, &path, NO_BODY)
+    }
+
+    /// List the names under the domain another company holds and whether each can be taken. It
+    /// changes nothing, so it is the dry run of [`CustdClient::take_over_company_domain`].
+    pub fn preview_company_domain_takeover(
+        &self,
+        domain_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<DomainTakeover> {
+        let path = domain_path(domain_uuid, "/take-over", company_slug);
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Take the names under the domain another company holds, when the domain's record is found in
+    /// DNS now and the holder's own record is gone. Holdings that cannot be taken carry a refusal;
+    /// repeating a takeover resumes one left part done.
+    pub fn take_over_company_domain(
+        &self,
+        domain_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<DomainTakeover> {
+        let path = domain_path(domain_uuid, "/take-over", company_slug);
+        self.call(Method::Post, &path, NO_BODY)
     }
 }

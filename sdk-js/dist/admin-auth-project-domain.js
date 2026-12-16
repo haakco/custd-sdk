@@ -7,6 +7,8 @@ export const AUTH_PROJECT_DOMAIN_STATUSES = {
     proofWithdrawn: "proof-withdrawn",
     disabled: "disabled",
     releasing: "releasing",
+    /** The sign-in domain's CNAME was removed, so sign-in on it is paused; it resumes when the CNAME returns. */
+    dnsRemoved: "dns-removed",
 };
 /** Whether the realm holds installed capacity. */
 export const AUTH_PROJECT_DOMAIN_LIFECYCLES = {

@@ -4,6 +4,7 @@
  * The routes live on the top-level /api/v1/domains surface and act on the caller's company; a
  * platform operator names another with `companySlug`.
  */
+import type { DomainHoldingState, DomainHoldingSurface } from "./admin-domain-releases.js";
 import type { RequestOptions } from "./index.js";
 /** How much a new proof covers: the registrable domain (the default), or only the name given. */
 export declare const CompanyDomainScope: {
@@ -33,6 +34,39 @@ export declare const COMPANY_DOMAIN_PLATFORM_NAME_CODE = "company_domain_platfor
 export declare const COMPANY_DOMAIN_SCOPE_INVALID_CODE = "company_domain_scope_invalid";
 /** A 404: the company has no such domain. */
 export declare const COMPANY_DOMAIN_NOT_FOUND_CODE = "company_domain_not_found";
+/** A 409: the company's own record is not found in DNS now; nothing was taken. */
+export declare const DOMAIN_PROOF_MISSING_CODE = "domain_proof_missing";
+/** A 409: another company holds names under the domain and none can be taken now. */
+export declare const DOMAIN_TAKEOVER_REFUSED_CODE = "domain_takeover_refused";
+/**
+ * Why one holding cannot be taken over now; absent means it can. `operator_proven` means HaakCo staff
+ * proved the holder's domain, so staff can release it; `resolver_unavailable` means DNS could not be read.
+ */
+export declare const TakeoverRefusal: {
+    readonly RecordPublished: "record_published";
+    readonly OperatorProven: "operator_proven";
+    readonly ResolverUnavailable: "resolver_unavailable";
+};
+export type TakeoverRefusal = (typeof TakeoverRefusal)[keyof typeof TakeoverRefusal];
+/**
+ * One name under the domain another company holds, and whether it can be taken. The holder is named by
+ * its company name only; `stops` says what stops working for it and `permanent` what cannot be undone.
+ */
+export type TakeoverHolding = {
+    name: string;
+    companyName: string;
+    surface: DomainHoldingSurface;
+    state: DomainHoldingState;
+    refusal?: TakeoverRefusal;
+    refusalDetail?: string;
+    stops: string;
+    permanent?: string;
+};
+/** Every name under the company's domain another company holds: what a takeover would take, or took. */
+export type DomainTakeover = {
+    domain: string;
+    holdings: TakeoverHolding[];
+};
 /** The one DNS record that proves a domain; `type` is always TXT. */
 export type CompanyDomainRecord = {
     type: "TXT";
@@ -84,6 +118,14 @@ export declare class CompanyDomainAdminClient {
     approve(domainUuid: string, options?: CompanyDomainRequestOptions): Promise<CompanyDomain>;
     /** Withdraws a staff approval; a domain proven by its record stays proven. */
     withdrawApproval(domainUuid: string, options?: CompanyDomainRequestOptions): Promise<CompanyDomain>;
+    /** The names under the domain another company holds and whether each can be taken. It changes nothing. */
+    previewTakeover(domainUuid: string, options?: CompanyDomainRequestOptions): Promise<DomainTakeover>;
+    /**
+     * Takes the names under the domain another company holds, when the domain's record is found in DNS
+     * now and the holder's own record is gone. Holdings that cannot be taken carry a refusal; repeating a
+     * takeover resumes one left part done.
+     */
+    takeOver(domainUuid: string, options?: CompanyDomainRequestOptions): Promise<DomainTakeover>;
     private send;
 }
 export {};

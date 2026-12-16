@@ -3277,6 +3277,12 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api DELETE /api/v1/domains/{domainUuid}/approval": RouteCase(
         "/api/v1/domains/u-1/approval", lambda c: c.admin.domains.withdraw_approval("u-1")
     ),
+    "admin-api GET /api/v1/domains/{domainUuid}/take-over": RouteCase(
+        "/api/v1/domains/u-1/take-over", lambda c: c.admin.domains.preview_takeover("u-1")
+    ),
+    "admin-api POST /api/v1/domains/{domainUuid}/take-over": RouteCase(
+        "/api/v1/domains/u-1/take-over", lambda c: c.admin.domains.take_over("u-1")
+    ),
     "admin-api GET /api/v1/admin/domain-holders": RouteCase(
         "/api/v1/admin/domain-holders",
         lambda c: c.admin.domain_releases.list_domain_holders("www.example.com"),
@@ -3308,6 +3314,8 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/protected-domain-exceptions": ("exceptions",),
     "admin-api GET /api/v1/protected-domains/export": ("data", "names"),
     "admin-api GET /api/v1/domains": ("domains",),
+    "admin-api GET /api/v1/domains/{domainUuid}/take-over": ("holdings",),
+    "admin-api POST /api/v1/domains/{domainUuid}/take-over": ("holdings",),
     "admin-api GET /api/v1/admin/domain-holders": ("holders",),
     "admin-api POST /api/v1/admin/domain-releases": ("holdings",),
     "admin-api GET /api/v1/admin/superusers": ("superusers",),
