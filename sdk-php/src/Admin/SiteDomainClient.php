@@ -239,8 +239,9 @@ final class SiteDomainClient
     }
 
     /**
-     * List one site's domains. A site-bound credential (site_domains.manage) may pass null and
-     * gets its own Site's domains; naming another Site is refused as not found.
+     * List one Site's domains, or with null every Site's in one request; each domain names its
+     * siteUuid. A site-bound credential (site_domains.manage) always gets only its own Site's
+     * domains; naming another Site is refused as not found.
      */
     public function list(?string $siteUuid = null, ?string $companySlug = null): SiteDomainList
     {

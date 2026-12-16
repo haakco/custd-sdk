@@ -238,6 +238,16 @@ describe("site domain admin client", () => {
     });
   });
 
+  it("lists every Site's domains in one request when no Site is named", async () => {
+    const other = { ...recorded.domain, siteUuid: "0198a3b2-0000-7000-8000-0000000000ff" };
+    const { client, fetchImpl } = newClient(respond(200, { domains: [recorded.domain, other] }));
+
+    const listed = await client.admin.siteDomains.list();
+
+    expect(sent(fetchImpl, 0)).toEqual({ url: `${base}/site-domains`, method: "GET", body: undefined });
+    expect(listed.domains.map((domain) => domain.siteUuid)).toEqual([siteUuid, other.siteUuid]);
+  });
+
   it("names the company domain whose record verifies a domain", async () => {
     const { client } = newClient(respond(200, recorded.companyDomainVerifiedDomain), respond(200, recorded.domain));
     const covered = await client.admin.siteDomains.get(recorded.companyDomainVerifiedDomain.domainUuid);

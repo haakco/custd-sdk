@@ -959,3 +959,34 @@ fn mint_auth_project_domain_sends_label() {
     );
     assert_eq!(binding.host, "acme-app.auth.custd.com");
 }
+
+#[test]
+fn site_domains_list_without_a_site_reads_every_site() {
+    let fixture: serde_json::Value =
+        serde_json::from_str(include_str!("../../contract-fixtures/site-insights.json")).unwrap();
+    let mut other = fixture["domain"].clone();
+    other["siteUuid"] = json!("0198a3b2-0000-7000-8000-0000000000ff");
+    let response = json!({"domains": [fixture["domain"], other]}).to_string();
+    let server = FakeServer::start(vec![answer(200, &response)]);
+    let client = CustdClient::new(&server.base_url, "t");
+
+    let listed = client
+        .list_site_domains(None, None)
+        .expect("every site's domains");
+
+    let received = server.next();
+    assert_eq!(received.method, "GET");
+    assert_eq!(received.target, "/api/v1/site-domains");
+    let sites: Vec<_> = listed
+        .domains
+        .iter()
+        .map(|d| d.site_uuid.as_str())
+        .collect();
+    assert_eq!(
+        sites,
+        [
+            fixture["domain"]["siteUuid"].as_str().unwrap(),
+            "0198a3b2-0000-7000-8000-0000000000ff"
+        ]
+    );
+}
