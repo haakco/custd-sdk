@@ -1,11 +1,16 @@
 import pathlib
 import sys
 import unittest
-from typing import Any
+from typing import Any, get_args
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from custd import AuthProjectRealmNotConvergedError, AuthProjectRealmProvisionError, CustdClient
+from custd import (
+    AuthDomainBindingStatus,
+    AuthProjectRealmNotConvergedError,
+    AuthProjectRealmProvisionError,
+    CustdClient,
+)
 
 OWNING_USER = "01957abc-0000-7000-8000-0000000000aa"
 OWNING_USER_HEADER = "X-Custd-Owning-User-UUID"
@@ -753,6 +758,29 @@ class AuthProjectRealmProvisionTest(unittest.TestCase):
             )
 
         self.assertEqual([], transport.calls)
+
+    def test_reads_a_domain_paused_because_its_cname_was_removed(self) -> None:
+        client, transport = client_with(
+            [
+                {
+                    "environmentId": "environment-1",
+                    "host": "auth.example.com",
+                    "issuer": "https://auth.example.com/",
+                    "status": "dns-removed",
+                    "lifecycle": "paused",
+                    "dnsTarget": "edge.custd.com",
+                    "createdAt": "2026-11-19T09:00:00Z",
+                }
+            ]
+        )
+
+        binding = client.admin.auth_projects.get_environment_domain(
+            "project-1", "environment-1", {"owning_user_uuid": OWNING_USER}
+        )
+
+        self.assertEqual("GET", transport.calls[0]["method"])
+        self.assertEqual("dns-removed", binding["status"])
+        self.assertIn("dns-removed", get_args(AuthDomainBindingStatus))
 
     def test_bind_environment_domain_sends_host_only(self) -> None:
         client, transport = client_with(

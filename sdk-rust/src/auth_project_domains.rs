@@ -115,6 +115,9 @@ pub enum AuthDomainBindingLifecycle {
     Retiring,
     #[serde(rename = "retired")]
     Retired,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainBindingLifecycle {
@@ -126,6 +129,7 @@ impl AuthDomainBindingLifecycle {
             Self::Paused => "paused",
             Self::Retiring => "retiring",
             Self::Retired => "retired",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -146,6 +150,9 @@ pub enum AuthDomainBindingStatus {
     /// when the CNAME returns.
     #[serde(rename = "dns-removed")]
     DnsRemoved,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainBindingStatus {
@@ -158,6 +165,7 @@ impl AuthDomainBindingStatus {
             Self::Disabled => "disabled",
             Self::Releasing => "releasing",
             Self::DnsRemoved => "dns-removed",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -174,6 +182,9 @@ pub enum AuthDomainImagesConvergence {
     Unverified,
     #[serde(rename = "rolling-out")]
     RollingOut,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainImagesConvergence {
@@ -185,6 +196,7 @@ impl AuthDomainImagesConvergence {
             Self::NotRunning => "not-running",
             Self::Unverified => "unverified",
             Self::RollingOut => "rolling-out",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -197,6 +209,9 @@ pub enum AuthDomainImagesSource {
     Override,
     #[serde(rename = "undeclared")]
     Undeclared,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainImagesSource {
@@ -206,6 +221,7 @@ impl AuthDomainImagesSource {
             Self::ReleaseDefault => "release-default",
             Self::Override => "override",
             Self::Undeclared => "undeclared",
+            Self::Unknown => "unknown",
         }
     }
 }

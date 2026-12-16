@@ -6,6 +6,7 @@ namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\Admin\AdminProblemException;
 use HaakCo\Custd\Admin\AuthProjectClient;
+use HaakCo\Custd\Admin\AuthProject\AuthProjectDomainStatus;
 use HaakCo\Custd\Admin\AuthProject\Capability;
 use HaakCo\Custd\Admin\AuthProject\ClientSyncReport;
 use HaakCo\Custd\Admin\AuthProject\ClientSyncRequest;
@@ -133,6 +134,29 @@ final class AuthProjectSurfaceTest extends TestCase
         self::assertNull($binding->lifecycle);
         self::assertNull($binding->intentRevision);
         self::assertNull($binding->images);
+    }
+
+    public function testReadsAnAuthDomainPausedBecauseItsCnameWasRemoved(): void
+    {
+        $calls = [];
+        $client = $this->clientWithResponse([
+            "environmentId" => "environment-1",
+            "host" => "auth.example.test",
+            "issuer" => "https://auth.example.test/",
+            "status" => "dns-removed",
+            "lifecycle" => "paused",
+            "dnsTarget" => "edge.custd.com",
+            "createdAt" => "2026-11-20T00:00:00Z",
+        ], $calls);
+
+        $binding = $client->adminAuthProjects()->getEnvironmentAuthDomain(
+            "project-1",
+            "environment-1",
+            new RequestOptions(self::OWNING_USER),
+        );
+
+        self::assertSame(AuthProjectDomainStatus::DNS_REMOVED, $binding->status);
+        self::assertSame("paused", $binding->lifecycle);
     }
 
     public function testBindsEnvironmentAuthDomainByHostAlone(): void

@@ -916,6 +916,39 @@ fn auth_domain_binding_decodes_dns_removed() {
     assert_eq!(binding.status.as_str(), "dns-removed");
 }
 
+/// A value a newer Custd adds must not fail the whole binding: a client released before it still reads
+/// the host and the rest, and sees the value as unknown.
+#[test]
+fn auth_domain_binding_decodes_values_a_newer_custd_adds() {
+    let binding: custd_sdk::AuthDomainBinding = serde_json::from_value(json!({
+        "environmentId": "environment-1",
+        "host": "auth.example.com",
+        "issuer": "https://auth.example.com/",
+        "status": "added-later",
+        "lifecycle": "added-later",
+        "intentRevision": 2,
+        "images": {"expected": {}, "running": {}, "convergence": "added-later", "source": "added-later"},
+        "createdAt": "2026-11-19T09:00:00Z"
+    }))
+    .expect("binding decodes");
+
+    assert_eq!(binding.host, "auth.example.com");
+    assert_eq!(binding.status, AuthDomainBindingStatus::Unknown);
+    assert_eq!(binding.status.as_str(), "unknown");
+    assert_eq!(
+        binding.lifecycle,
+        custd_sdk::AuthDomainBindingLifecycle::Unknown
+    );
+    assert_eq!(
+        binding.images.convergence,
+        custd_sdk::AuthDomainImagesConvergence::Unknown
+    );
+    assert_eq!(
+        binding.images.source,
+        custd_sdk::AuthDomainImagesSource::Unknown
+    );
+}
+
 #[test]
 fn mint_auth_project_domain_sends_label() {
     let response = json!({
