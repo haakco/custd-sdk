@@ -8,6 +8,9 @@ response generated from the OpenAPI schema, for the SDK decode tests).
 The source is Custd's published docs directory: https://custd.com/docs/openapi, or a Custd
 checkout's packages/frontend/docs-site/static/openapi before it is deployed.
 
+--keep-from names main's contract-fixtures/api: rows main added ahead of a Custd deploy, and their
+examples, stay until Custd publishes them, so a refresh never deletes them.
+
 Run: uv run --with pyyaml python scripts/sync-api-contract.py --source https://custd.com/docs/openapi
 """
 
@@ -173,11 +176,26 @@ def success_schema(operation: dict) -> dict | None:
     return None
 
 
+def keep_unpublished(entries: list[dict], keep_from: Path) -> list[str]:
+    """Adds the rows keep_from has that Custd does not publish yet, with their examples."""
+    published = {e["id"] for e in entries}
+    kept = [e for e in json.loads((keep_from / "operations.json").read_text(encoding="utf-8"))["operations"]
+            if e["id"] not in published]
+    for entry in kept:
+        if "example" in entry:
+            shutil.copyfile(keep_from / entry["example"], OUT / entry["example"])
+    entries.extend(kept)
+    return [e["id"] for e in kept]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--source", required=True,
                         help="published docs URL, or a local directory with the same files")
-    source = parser.parse_args().source.rstrip("/")
+    parser.add_argument("--keep-from", type=Path,
+                        help="main's contract-fixtures/api, whose unpublished rows are kept")
+    args = parser.parse_args()
+    source = args.source.rstrip("/")
     if "://" not in source:
         source = Path(source).resolve().as_uri()
     inputs = {name: fetch(source, name) for name in (OPERATIONS, *OPENAPI.values())}
@@ -213,6 +231,7 @@ def main() -> None:
                 entry["example"] = f"examples/{spec['operationId']}.json"
         entries.append(entry)
 
+    kept = keep_unpublished(entries, args.keep_from) if args.keep_from else []
     entries.sort(key=lambda e: e["id"])
     snapshot = {
         "source": {
@@ -224,6 +243,8 @@ def main() -> None:
     (OUT / "operations.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
     required = sum(e["sdk"] == "required" for e in entries)
     print(f"{len(entries)} operations, {required} required, {len(entries) - required} excluded")
+    for row in kept:
+        print(f"kept from main, not published by Custd yet: {row}")
 
 
 if __name__ == "__main__":
