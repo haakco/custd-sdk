@@ -3496,6 +3496,7 @@ AUDIT_FILTERS: Any = {
     "outcome": "success",
     "correlationId": "c",
     "environmentId": "e",
+    "changesOnly": True,
 }
 USAGE_WINDOW: Any = {"meterSlug": "events", "start": "2026-11-01T00:00:00Z", "end": "2026-11-02T00:00:00Z", "limit": 1}
 _RESERVATIONS = "/api/v1/data-spaces/{slug}/producer-reservations"

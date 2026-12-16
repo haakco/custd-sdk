@@ -12,7 +12,9 @@ use HaakCo\Custd\Fields;
  * runCommand names. runCommand starts the server, run in sourceRoot, the repository directory the build runs in (null
  * for its root). systemPackages are up to 16 unique operating system package names the build installs. secrets name
  * values written with Client::setSecret; the server starts once every one has a value. DATABASE_URL, the S3_* names
- * and CUSTD_* names are reserved and may not appear in env or secrets.
+ * and CUSTD_* names are reserved and may not appear in env or secrets. routes are up to 16 path prefixes on the app's
+ * own domain proxied to the server, such as "/api/" for SPA + API or "/" for full SSR; empty means "/api/" with a
+ * static release and "/" without one.
  */
 final readonly class Server
 {
@@ -24,6 +26,7 @@ final readonly class Server
      * @param list<string> $buildCommand
      * @param list<Schedule> $schedules
      * @param list<string> $sourceExclude
+     * @param list<string> $routes
      */
     public function __construct(
         public string $repositorySelectionUuid,
@@ -41,6 +44,7 @@ final readonly class Server
         public array $schedules = [],
         public ?string $packageSize = null,
         public array $sourceExclude = [],
+        public array $routes = [],
     ) {
     }
 
@@ -62,6 +66,7 @@ final readonly class Server
             array_map(Schedule::fromPayload(...), Fields::optionalObjects($payload, 'schedules') ?? []),
             Fields::optionalString($payload, 'packageSize'),
             Fields::optionalStrings($payload, 'sourceExclude') ?? [],
+            Fields::optionalStrings($payload, 'routes') ?? [],
         );
     }
 
@@ -102,6 +107,9 @@ final readonly class Server
         }
         if ($this->sourceExclude !== []) {
             $payload['sourceExclude'] = $this->sourceExclude;
+        }
+        if ($this->routes !== []) {
+            $payload['routes'] = $this->routes;
         }
 
         return $payload;

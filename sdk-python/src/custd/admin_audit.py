@@ -91,6 +91,8 @@ class AuditListOptions(TypedDict, total=False):
     outcome: AuditOutcome
     correlationId: str
     environmentId: str
+    # Leaves out reads: actions ending in .read, .search or .access_granted.
+    changesOnly: bool
     limit: int
     cursor: str
 
@@ -143,6 +145,7 @@ _AUDIT_EXPORT_QUERY_KEYS = (
     "outcome",
     "correlationId",
     "environmentId",
+    "changesOnly",
 )
 _AUDIT_QUERY_KEYS = (*_AUDIT_EXPORT_QUERY_KEYS, "limit", "cursor")
 
@@ -150,8 +153,16 @@ _AUDIT_QUERY_KEYS = (*_AUDIT_EXPORT_QUERY_KEYS, "limit", "cursor")
 def _query(options: Mapping[str, object] | None, keys: tuple[str, ...] = _AUDIT_QUERY_KEYS) -> str:
     if not options:
         return ""
-    values = [(key, str(options[key])) for key in keys if key in options and options[key] not in (None, "")]
+    values = [(key, _query_value(options[key])) for key in keys if _is_sent(options.get(key))]
     return "?" + urlencode(values) if values else ""
+
+
+def _is_sent(value: object) -> bool:
+    return value is not None and value is not False and value != ""
+
+
+def _query_value(value: object) -> str:
+    return "true" if value is True else str(value)
 
 
 def _lookup_query(options: AuditListOptions | None) -> str:

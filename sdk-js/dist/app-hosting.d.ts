@@ -100,6 +100,11 @@ export type AppHostingServer = {
     schedules?: AppHostingSchedule[];
     resources: AppHostingServerResources;
     port: number;
+    /**
+     * Up to 16 path prefixes on the app's own domain proxied to the server, such as "/api/" for
+     * SPA + API or "/" for full SSR. Omitted means "/api/" with a static release, "/" without one.
+     */
+    routes?: string[];
 };
 /** The app's PostgreSQL database. migrationCommand runs once per release, before it serves. */
 export type AppHostingDatabase = {

@@ -1680,6 +1680,8 @@ class AdminAuditNamespace {
             params.set("correlationId", options.correlationId);
         if (options.environmentId)
             params.set("environmentId", options.environmentId);
+        if (options.changesOnly)
+            params.set("changesOnly", "true");
         if (includePagination && typeof options.limit === "number")
             params.set("limit", String(options.limit));
         if (includePagination && options.cursor)
