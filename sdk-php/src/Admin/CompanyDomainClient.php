@@ -7,6 +7,7 @@ namespace HaakCo\Custd\Admin;
 use HaakCo\Custd\Admin\CompanyDomain\CompanyDomain;
 use HaakCo\Custd\Admin\CompanyDomain\CompanyDomainCreateRequest;
 use HaakCo\Custd\Admin\CompanyDomain\CompanyDomainList;
+use HaakCo\Custd\Admin\CompanyDomain\DomainTakeover;
 
 /**
  * CompanyDomainClient manages the domains a company proves it controls in DNS. A proven domain covers
@@ -80,6 +81,30 @@ final class CompanyDomainClient
     public function withdrawApproval(string $domainUuid, ?string $companySlug = null): CompanyDomain
     {
         return $this->domain('DELETE', self::item($domainUuid) . '/approval', $companySlug);
+    }
+
+    /**
+     * List the names under the domain another company holds and whether each can be taken. It changes nothing.
+     */
+    public function previewTakeover(string $domainUuid, ?string $companySlug = null): DomainTakeover
+    {
+        return $this->sendTakeover('GET', $domainUuid, $companySlug);
+    }
+
+    /**
+     * Take the names under the domain another company holds, when the domain's record is found in DNS now and the
+     * holder's own record is gone. Holdings that cannot be taken carry a refusal; repeating resumes one left part done.
+     */
+    public function takeOver(string $domainUuid, ?string $companySlug = null): DomainTakeover
+    {
+        return $this->sendTakeover('POST', $domainUuid, $companySlug);
+    }
+
+    private function sendTakeover(string $method, string $domainUuid, ?string $companySlug): DomainTakeover
+    {
+        return DomainTakeover::fromPayload(
+            $this->http->object($method, self::item($domainUuid) . '/take-over', ['companySlug' => $companySlug]),
+        );
     }
 
     private function domain(string $method, string $path, ?string $companySlug): CompanyDomain

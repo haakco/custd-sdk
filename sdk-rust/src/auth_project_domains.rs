@@ -142,6 +142,10 @@ pub enum AuthDomainBindingStatus {
     Disabled,
     #[serde(rename = "releasing")]
     Releasing,
+    /// The sign-in domain's CNAME was removed, so sign-in on it is paused; it resumes on its own
+    /// when the CNAME returns.
+    #[serde(rename = "dns-removed")]
+    DnsRemoved,
 }
 
 impl AuthDomainBindingStatus {
@@ -153,6 +157,7 @@ impl AuthDomainBindingStatus {
             Self::ProofWithdrawn => "proof-withdrawn",
             Self::Disabled => "disabled",
             Self::Releasing => "releasing",
+            Self::DnsRemoved => "dns-removed",
         }
     }
 }

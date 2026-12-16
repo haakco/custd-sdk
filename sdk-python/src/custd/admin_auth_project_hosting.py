@@ -17,7 +17,8 @@ AppReleaseState = Literal["pending", "verified"]
 AppSignInMode = Literal["off", "invite_only", "open"]
 AppStatus = Literal["needs_attention", "removal_unfinished", "live", "not_deployed", "paused", "offboarded"]
 AuthDomainBindingLifecycle = Literal["unclaimed", "admitted", "paused", "retiring", "retired"]
-AuthDomainBindingStatus = Literal["pending", "active", "proof-withdrawn", "disabled", "releasing"]
+# "dns-removed": the sign-in domain's CNAME was removed, so sign-in on it is paused until the CNAME returns.
+AuthDomainBindingStatus = Literal["pending", "active", "proof-withdrawn", "disabled", "releasing", "dns-removed"]
 AuthDomainImageConvergence = Literal["converged", "drifted", "not-running", "unverified", "rolling-out"]
 AuthDomainImageSource = Literal["release-default", "override", "undeclared"]
 

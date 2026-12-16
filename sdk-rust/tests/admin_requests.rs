@@ -4,14 +4,15 @@ mod support;
 
 use custd_sdk::{
     AppClient, AppItemRunCreateRequest, AuditEventExport, AuditEventQuery, AuditEventsFormat,
-    AuthDirectoryAction, AuthProjectBrandMode, AuthProjectBrandPalette, AuthProjectDesiredState,
-    AuthProjectDirectoryRequest, CampaignDraftSource, CampaignSignupFormRequest, CustdClient,
-    EmailRelayView, ImageFile, OAuthClientCreateRequest, OAuthClientRolesRequest,
-    OffboardingDownload, OffboardingRequestBody, PreviewOwnedCampaignEmailDraftRequest,
-    PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
-    SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
-    SubjectExportScope, get_private_uptime_work, read_auth_domain_monitoring_inventory,
-    read_shared_site_report, redeem_site_ai_owner_handoff,
+    AuthDirectoryAction, AuthDomainBindingStatus, AuthProjectBrandMode, AuthProjectBrandPalette,
+    AuthProjectDesiredState, AuthProjectDirectoryRequest, CampaignDraftSource,
+    CampaignSignupFormRequest, CustdClient, EmailRelayView, ImageFile, OAuthClientCreateRequest,
+    OAuthClientRolesRequest, OffboardingDownload, OffboardingRequestBody,
+    PreviewOwnedCampaignEmailDraftRequest, PreviewOwnedCampaignEmailRevisionRequest,
+    PublishOwnedCampaignEmailRevisionRequest, SiteAIConsentAction, SiteAIConsentRequest,
+    SiteAIOwnerHandoffResponse, SiteMonitorDestination, SubjectExportScope,
+    get_private_uptime_work, read_auth_domain_monitoring_inventory, read_shared_site_report,
+    redeem_site_ai_owner_handoff,
 };
 use serde_json::json;
 use support::{Answer, FakeServer, answer};
@@ -895,6 +896,24 @@ fn bind_auth_project_domain_sends_host_only() {
         json!({"host": "auth.example.com"})
     );
     assert_eq!(binding.dns_target.as_deref(), Some("edge.custd.com"));
+}
+
+#[test]
+fn auth_domain_binding_decodes_dns_removed() {
+    let binding: custd_sdk::AuthDomainBinding = serde_json::from_value(json!({
+        "environmentId": "environment-1",
+        "host": "auth.example.com",
+        "issuer": "https://auth.example.com/",
+        "status": "dns-removed",
+        "lifecycle": "paused",
+        "intentRevision": 2,
+        "images": {"expected": {}, "running": {}, "convergence": "not-running", "source": "release-default"},
+        "createdAt": "2026-11-19T09:00:00Z"
+    }))
+    .expect("binding decodes");
+
+    assert_eq!(binding.status, AuthDomainBindingStatus::DnsRemoved);
+    assert_eq!(binding.status.as_str(), "dns-removed");
 }
 
 #[test]

@@ -204,7 +204,9 @@ pub use company_domains::{
     COMPANY_DOMAIN_PROOF_METHOD_OPERATOR, COMPANY_DOMAIN_PUBLIC_SUFFIX_CODE,
     COMPANY_DOMAIN_SCOPE_DOMAIN, COMPANY_DOMAIN_SCOPE_INVALID_CODE, COMPANY_DOMAIN_SCOPE_NAME,
     COMPANY_DOMAIN_STATE_PROVEN, COMPANY_DOMAIN_STATE_UNPROVEN, CompanyDomain,
-    CompanyDomainCreateRequest, CompanyDomainList, CompanyDomainRecord,
+    CompanyDomainCreateRequest, CompanyDomainList, CompanyDomainRecord, DOMAIN_PROOF_MISSING_CODE,
+    DOMAIN_TAKEOVER_REFUSED_CODE, DomainTakeover, TAKEOVER_REFUSAL_OPERATOR_PROVEN,
+    TAKEOVER_REFUSAL_RECORD_PUBLISHED, TAKEOVER_REFUSAL_RESOLVER_UNAVAILABLE, TakeoverHolding,
 };
 pub use company_roles::{
     CompanyRole, CompanyRoleCreateRequest, CompanyRoleDeleteResult, CompanyRoleList,
