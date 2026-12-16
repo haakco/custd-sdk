@@ -8,6 +8,8 @@ name: API Contract Sync
 # they are the work the pull request asks for. ci.yml does not start for a pull request pushed
 # with GITHUB_TOKEN, so this workflow dispatches it on the branch after each push; that run
 # reports the required CI gate. Its surface check omits --complete, so read the body before merging.
+# Each run merges main into the branch, so the pull request never falls into a conflict: the
+# generated files take the refreshed snapshot, and any other conflict fails the run for a person.
 
 on:
   schedule:
@@ -42,6 +44,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 0 # merging main into the branch needs their merge base
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
         with:
           python-version: "3.15.3"
@@ -49,7 +53,10 @@ jobs:
         id: sync
         run: |
           python3 -m pip install --quiet pyyaml==6.0.4
-          python3 scripts/sync-api-contract.py --source "$SOURCE"
+          # Rows main added ahead of a Custd deploy stay until Custd publishes them.
+          cp -R contract-fixtures/api "$RUNNER_TEMP/main-api"
+          python3 scripts/sync-api-contract.py --source "$SOURCE" --keep-from "$RUNNER_TEMP/main-api" \
+            | tee "$RUNNER_TEMP/sync.txt"
           if [[ -n "$(git status --porcelain -- contract-fixtures/api)" ]]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
@@ -96,15 +103,26 @@ jobs:
           git restore -- "${paths[@]}"
           # Commits people add to the branch (SDK coverage for the new operations) are kept:
           # the refresh lands on top of the existing branch and is never force-pushed.
-          if git fetch --quiet origin "$BRANCH" 2>/dev/null; then
-            git switch --quiet -c "$BRANCH" FETCH_HEAD
+          if git rev-parse --quiet --verify "origin/$BRANCH" > /dev/null; then
+            git switch --quiet -c "$BRANCH" "origin/$BRANCH"
           else
             git switch --quiet -c "$BRANCH" origin/main
           fi
+          if ! git merge --quiet --no-commit --no-ff origin/main; then
+            # The refreshed snapshot replaces the generated files below, which resolves their conflicts.
+            git rm -r --quiet --cached --ignore-unmatch -- "${paths[@]}"
+            conflicts="$(git diff --name-only --diff-filter=U)"
+            if [[ -n "$conflicts" ]]; then
+              echo "::error::Merging main into $BRANCH conflicts outside the generated snapshot; merge it by hand:"
+              echo "$conflicts"
+              exit 1
+            fi
+            git rev-parse --quiet --verify MERGE_HEAD > /dev/null || { echo "::error::Merging main into $BRANCH failed."; exit 1; }
+          fi
           rm -rf contract-fixtures/api/examples
           cp -R "$refreshed/." .
-          git add -- "${paths[@]}"
-          if git diff --cached --quiet; then
+          git add --all -- "${paths[@]}"
+          if git diff --cached --quiet && ! git rev-parse --quiet --verify MERGE_HEAD > /dev/null; then
             echo "Pull request branch already holds this snapshot."
           else
             git commit --quiet -m "chore(contract): refresh the API snapshot from Custd's published contract"
@@ -116,6 +134,12 @@ jobs:
             echo
             git diff --stat origin/main HEAD -- "${paths[@]}"
             echo
+            if grep -q '^kept from main' "$RUNNER_TEMP/sync.txt"; then
+              echo "Kept from main until Custd publishes them (added ahead of its deploy):"
+              echo
+              sed -n 's/^kept from main, not published by Custd yet: /- /p' "$RUNNER_TEMP/sync.txt"
+              echo
+            fi
             if [[ "$SURFACE_STATUS" == "0" ]]; then
               echo "\`check-sdk-surface.py --complete\` passes: every SDK covers every required operation."
             else
