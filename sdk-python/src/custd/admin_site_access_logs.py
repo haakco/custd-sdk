@@ -55,12 +55,14 @@ class SiteTrafficCoverage(TypedDict):
 
 
 class SiteTrafficTotals(TypedDict):
-    """The range's totals; ``p95Ms`` is absent without a request."""
+    """The range's totals; percentiles are absent without a request."""
 
     requests: int
     bytes: int
     notFound: int
+    p50Ms: NotRequired[int]
     p95Ms: NotRequired[int]
+    p99Ms: NotRequired[int]
 
 
 class SiteTrafficDay(TypedDict):
@@ -84,11 +86,28 @@ class SiteTrafficCount(TypedDict):
     requests: int
 
 
+class SiteTrafficSlowPathDay(TypedDict):
+    """One UTC day of response times for one slow path."""
+
+    date: str
+    requests: int
+    p50Ms: int
+    p95Ms: int
+    p99Ms: int
+    maxMs: int
+
+
 class SiteTrafficSlowPath(TypedDict):
     path: str
     requests: int
     p95Ms: int
     maxMs: int
+    method: NotRequired[str]
+    p50Ms: NotRequired[int]
+    p99Ms: NotRequired[int]
+    peakAt: NotRequired[str]
+    peakP95Ms: NotRequired[int]
+    days: NotRequired[list[SiteTrafficSlowPathDay]]
 
 
 # "class" is a Python keyword, so the referrer shapes use the functional form.

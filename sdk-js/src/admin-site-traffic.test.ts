@@ -53,6 +53,11 @@ describe("site access-log traffic", () => {
     expect(traffic.days[0]?.notFound).toBeUndefined();
     expect(traffic.days[1]?.notFound).toBe(0);
     expect(traffic.notFoundPaths[1]?.key).toBe(TRAFFIC_OTHER_KEY);
+    expect(traffic.totals?.p50Ms).toBe(180);
+    expect(traffic.totals?.p99Ms).toBe(1200);
+    expect(traffic.slowPaths[0]?.method).toBe("GET");
+    expect(traffic.slowPaths[0]?.peakAt).toBe("2026-11-16T14:00:00Z");
+    expect(traffic.slowPaths[0]?.days).toHaveLength(1);
     expect(traffic.referrers[1]?.class).toBe(SiteReferrerClass.AI);
     expect(traffic.crawlers[1]?.identity).toBe(SiteCrawlerIdentity.ClaimsToBe);
     const empty = await domains.getTraffic(domainUuid);

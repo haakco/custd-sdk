@@ -186,10 +186,37 @@ pub struct SiteTrafficReferrer {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct SiteTrafficSlowPath {
+pub struct SiteTrafficSlowPathDay {
+    pub date: String,
     pub max_ms: i64,
+    pub p50_ms: i64,
     pub p95_ms: i64,
+    pub p99_ms: i64,
+    pub requests: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteTrafficSlowPath {
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub days: Vec<SiteTrafficSlowPathDay>,
+    pub max_ms: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p50_ms: Option<i64>,
+    pub p95_ms: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p99_ms: Option<i64>,
     pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak_p95_ms: Option<i64>,
     pub requests: i64,
 }
 
@@ -199,9 +226,15 @@ pub struct SiteTrafficTotals {
     pub bytes: i64,
     /// Requests answered 404.
     pub not_found: i64,
+    /// Median response time; absent without a request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p50_ms: Option<i64>,
     /// 95th percentile response time; absent without a request.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub p95_ms: Option<i64>,
+    /// 99th percentile response time; absent without a request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p99_ms: Option<i64>,
     pub requests: i64,
 }
 

@@ -32,14 +32,25 @@ final class SiteAccessLogClientTest extends TestCase
 
         [$missing, $partial] = $traffic->days;
         self::assertFalse($traffic->coverage->complete);
-        self::assertSame(750, $traffic->totals?->p95Ms);
+        $totals = $traffic->totals;
+        self::assertNotNull($totals);
+        self::assertSame(180, $totals->p50Ms);
+        self::assertSame(750, $totals->p95Ms);
+        self::assertSame(1200, $totals->p99Ms);
         self::assertSame(SiteTrafficDayCoverage::MISSING, $missing->coverage);
         self::assertNull($missing->requests);
         self::assertNull($missing->notFound);
         self::assertSame(SiteTrafficDayCoverage::PARTIAL, $partial->coverage);
         self::assertSame(0, $partial->notFound);
         self::assertSame(SiteTrafficCount::OTHER_KEY, $traffic->notFoundPaths[1]->key);
+        self::assertSame('GET', $traffic->slowPaths[0]->method);
+        self::assertSame(420, $traffic->slowPaths[0]->p50Ms);
+        self::assertSame(3200, $traffic->slowPaths[0]->p99Ms);
         self::assertSame(4100, $traffic->slowPaths[0]->maxMs);
+        self::assertSame('2026-11-16T14:00:00Z', $traffic->slowPaths[0]->peakAt);
+        self::assertSame(2100, $traffic->slowPaths[0]->peakP95Ms);
+        self::assertCount(1, $traffic->slowPaths[0]->days);
+        self::assertSame(1500, $traffic->slowPaths[0]->days[0]->p95Ms);
         self::assertSame(SiteReferrerClass::AI, $traffic->referrers[1]->class);
         self::assertSame(SiteCrawlerIdentity::CLAIMS_TO_BE, $traffic->crawlers[1]->identity);
         self::assertNull($empty->totals);
