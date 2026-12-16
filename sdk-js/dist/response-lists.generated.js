@@ -775,6 +775,7 @@ export const API_RESPONSE_LISTS = {
         "referrerClasses",
         "referrers",
         "slowPaths",
+        "slowPaths[].days",
         "statusClasses",
     ],
     "GET /api/v1/site-domains/{domainUuid}/uptime-history": ["days", "hours"],

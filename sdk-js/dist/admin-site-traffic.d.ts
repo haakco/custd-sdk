@@ -41,12 +41,14 @@ export type SiteTrafficCoverage = {
     /** Every expected hour was read whole. */
     complete: boolean;
 };
-/** p95Ms is absent without a request. */
+/** p50Ms, p95Ms, and p99Ms are absent without a request. */
 export type SiteTrafficTotals = {
     requests: number;
     bytes: number;
     notFound: number;
+    p50Ms?: number;
     p95Ms?: number;
+    p99Ms?: number;
 };
 /** One UTC day; requests, bytes and notFound are absent when nothing of the day was read. */
 export type SiteTrafficDay = {
@@ -66,11 +68,25 @@ export type SiteTrafficCount = {
     key: string;
     requests: number;
 };
+export type SiteTrafficSlowPathDay = {
+    date: string;
+    requests: number;
+    p50Ms: number;
+    p95Ms: number;
+    p99Ms: number;
+    maxMs: number;
+};
 export type SiteTrafficSlowPath = {
+    method?: string;
     path: string;
     requests: number;
+    p50Ms?: number;
     p95Ms: number;
+    p99Ms?: number;
     maxMs: number;
+    peakAt?: string;
+    peakP95Ms?: number;
+    days?: SiteTrafficSlowPathDay[];
 };
 export type SiteTrafficReferrerClass = {
     /** A SiteReferrerClass value. */

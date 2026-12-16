@@ -6,7 +6,7 @@ namespace HaakCo\Custd\Admin\SiteDomain;
 
 use HaakCo\Custd\Fields;
 
-/** SiteTrafficTotals sums the range; p95Ms is null without a request. */
+/** SiteTrafficTotals sums the range; p50Ms, p95Ms, and p99Ms are null without a request. */
 final readonly class SiteTrafficTotals
 {
     public function __construct(
@@ -14,6 +14,8 @@ final readonly class SiteTrafficTotals
         public int $bytes,
         public int $notFound,
         public ?int $p95Ms = null,
+        public ?int $p50Ms = null,
+        public ?int $p99Ms = null,
     ) {
     }
 
@@ -24,6 +26,8 @@ final readonly class SiteTrafficTotals
             Fields::integer($payload, 'bytes'),
             Fields::integer($payload, 'notFound'),
             Fields::optionalInteger($payload, 'p95Ms'),
+            Fields::optionalInteger($payload, 'p50Ms'),
+            Fields::optionalInteger($payload, 'p99Ms'),
         );
     }
 }

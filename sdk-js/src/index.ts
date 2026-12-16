@@ -974,6 +974,7 @@ export {
   type SiteTrafficReferrer,
   type SiteTrafficReferrerClass,
   type SiteTrafficSlowPath,
+  type SiteTrafficSlowPathDay,
   type SiteTrafficTotals,
   TRAFFIC_OTHER_KEY,
 } from "./admin-site-traffic.js";

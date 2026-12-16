@@ -782,6 +782,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "referrerClasses",
     "referrers",
     "slowPaths",
+    "slowPaths[].days",
     "statusClasses",
   ],
   "GET /api/v1/site-domains/{domainUuid}/uptime-history": ["days", "hours"],

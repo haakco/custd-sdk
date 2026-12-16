@@ -758,6 +758,7 @@ __all__ = [
     "SiteTrafficReferrer",
     "SiteTrafficReferrerClass",
     "SiteTrafficSlowPath",
+    "SiteTrafficSlowPathDay",
     "SiteTrafficTotals",
     "SITE_DEFAULT_NOTIFY_POSITION",
     "SITE_MAX_TRACKED_KEYWORDS",
@@ -2719,6 +2720,7 @@ from .admin_site_access_logs import (
     SiteTrafficReferrer,
     SiteTrafficReferrerClass,
     SiteTrafficSlowPath,
+    SiteTrafficSlowPathDay,
     SiteTrafficTotals,
 )
 from .admin_site_ai import (
