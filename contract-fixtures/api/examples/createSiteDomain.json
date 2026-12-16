@@ -1,5 +1,6 @@
 {
   "maximal": {
+    "addressKind": "canonical",
     "audit": {
       "lastAuditedAt": "2026-11-20T06:00:00Z",
       "lastFailure": "example",
@@ -98,6 +99,7 @@
     "watch": "website"
   },
   "minimal": {
+    "addressKind": "canonical",
     "audit": {},
     "checks": {
       "mode": "paused",

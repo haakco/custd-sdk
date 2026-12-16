@@ -1,10 +1,10 @@
 {
   "source": {
-    "apiReviewedAt": "2026-12-14",
+    "apiReviewedAt": "2026-12-15",
     "sha256": {
-      "admin-api.openapi.yaml": "0243a6724dddb474f8c865815adf03f4007485230758ca269fd8da6b1d5dc8c9",
+      "admin-api.openapi.yaml": "c5e7952214025253535d5da83f1003a6cc4c9975b871ec4cf5c585ff13e6b4e8",
       "analytics-api.openapi.yaml": "d3ef87a69a0ce37c1972913a8c4861ce2f489337bcfc364d2cbf7d5890fda95d",
-      "api-operations.json": "71e6f91c411a0f40c56c8cf93dc5393948e31bea0e61ad950669729bfc0db0a3"
+      "api-operations.json": "142fe9aed34c04235f66c52dbff4af1656a3716ea2569c5bf855032e79e824b2"
     }
   },
   "operations": [
@@ -1418,6 +1418,21 @@
         }
       ],
       "example": "examples/getDataScopeResource.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/domain-holders",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/domain-holders",
+      "sdk": "required",
+      "operationId": "listDomainHolders",
+      "query": [
+        {
+          "name": "name",
+          "required": true
+        }
+      ],
+      "example": "examples/listDomainHolders.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/email-relay/{tenantSlug}",
@@ -5617,6 +5632,15 @@
       ]
     },
     {
+      "id": "admin-api POST /api/v1/admin/domain-releases",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/admin/domain-releases",
+      "sdk": "required",
+      "operationId": "releaseDomain",
+      "example": "examples/releaseDomain.json"
+    },
+    {
       "id": "admin-api POST /api/v1/admin/email-relay/{tenantSlug}/test-send",
       "service": "admin-api",
       "method": "POST",
@@ -8206,14 +8230,6 @@
       "reason": "infrastructure, debug or private internal transport"
     },
     {
-      "id": "admin-api POST /internal/protected-domains/check",
-      "service": "admin-api",
-      "method": "POST",
-      "path": "/internal/protected-domains/check",
-      "sdk": "excluded",
-      "reason": "infrastructure, debug or private internal transport"
-    },
-    {
       "id": "admin-api POST /oauth/account-emails/add",
       "service": "admin-api",
       "method": "POST",
@@ -8931,6 +8947,21 @@
         }
       ],
       "example": "examples/connectSiteSearch.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/settings",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/site-domains/{domainUuid}/settings",
+      "sdk": "required",
+      "operationId": "updateSiteDomainSettings",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/updateSiteDomainSettings.json"
     },
     {
       "id": "admin-api PUT /api/v1/site-domains/{domainUuid}/status-page",
@@ -9857,6 +9888,22 @@
       "path": "/api/v1/github/webhooks",
       "sdk": "excluded",
       "reason": "signed GitHub App webhook delivery; GitHub is its only caller"
+    },
+    {
+      "id": "app-delivery POST /internal/app-hosting/domain-holders",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/internal/app-hosting/domain-holders",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "app-delivery POST /internal/app-hosting/domain-releases",
+      "service": "app-delivery",
+      "method": "POST",
+      "path": "/internal/app-hosting/domain-releases",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
     },
     {
       "id": "app-delivery POST /internal/app-hosting/removals",

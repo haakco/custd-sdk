@@ -79,6 +79,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/data-scope-grants": ["grants"],
   "GET /api/v1/admin/data-scopes": ["scopes"],
   "GET /api/v1/admin/data-scopes/{scopeUuid}/resources": ["resources"],
+  "GET /api/v1/admin/domain-holders": ["holders"],
   "GET /api/v1/admin/environment-policy": ["activeValues", "disabledValues", "reasons"],
   "GET /api/v1/admin/event-categories": ["eventCategories"],
   "GET /api/v1/admin/event-types": ["eventTypes"],
@@ -873,6 +874,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "POST /api/v1/admin/campaign-email-runs/{runId}/cancel": ["deliveries"],
   "POST /api/v1/admin/company-roles": ["permissions"],
   "POST /api/v1/admin/data-labels": ["allowedScopes", "synonyms", "values"],
+  "POST /api/v1/admin/domain-releases": ["holdings"],
   "POST /api/v1/admin/email-relay/{tenantSlug}/test-send": ["deliveryUuids"],
   "POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/duration-evaluations": [
     "artifact.evaluation.folds",
