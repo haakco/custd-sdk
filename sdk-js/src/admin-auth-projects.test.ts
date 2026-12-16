@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { AuthProjectDomainStatus } from "./admin-auth-project-domain";
 import type { ApplicationPrincipalExport, AuthProjectDesiredState } from "./admin-auth-projects";
 import { CustdClient } from "./index";
 
@@ -631,6 +632,30 @@ describe("realm brand logo", () => {
 });
 
 describe("realm auth domain", () => {
+  it("reads a sign-in domain paused because its CNAME was removed", async () => {
+    const fetchImpl = mockFetch({
+      environmentId: "environment-1",
+      host: "auth.example.com",
+      issuer: "https://auth.example.com/",
+      status: "dns-removed",
+      lifecycle: "paused",
+      intentRevision: 2,
+      images: { expected: {}, running: {}, source: "release-default", convergence: "not-running" },
+      dnsTarget: "edge.custd.com",
+      createdAt: "2026-11-19T09:00:00Z",
+    });
+
+    const binding = await newClient(fetchImpl).admin.authProjects.getEnvironmentAuthDomain(
+      "project-1",
+      "environment-1",
+      { owningUserUuid: owningUser },
+    );
+
+    const status: AuthProjectDomainStatus = "dns-removed";
+    expect(binding.status).toBe(status);
+    expect(binding.lifecycle).toBe("paused");
+  });
+
   it("binds a hostname by host alone", async () => {
     const fetchImpl = mockFetch({
       environmentId: "environment-1",
