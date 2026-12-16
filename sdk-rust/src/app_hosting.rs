@@ -141,6 +141,14 @@ pub struct AppHostingServer {
     pub schedules: Vec<AppHostingSchedule>,
     pub resources: AppHostingServerResources,
     pub port: i64,
+    /// Up to 16 path prefixes on the app's own domain proxied to the server, such as "/api/" for
+    /// SPA + API or "/" for full SSR. Empty means "/api/" with a static release, "/" without one.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub routes: Vec<String>,
 }
 
 /// Named recurring job run from the app's release bundle with the server's environment.
