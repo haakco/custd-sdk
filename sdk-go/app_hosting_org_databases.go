@@ -10,22 +10,22 @@ import (
 
 // AppHostingOrgDatabase describes one organisation's dedicated PostgreSQL database in a 1B-b app.
 type AppHostingOrgDatabase struct {
-	CompanyUUID           string     `json:"companyUuid"`
-	ProjectEnvironmentUUID string    `json:"projectEnvironmentUuid"`
-	OrganisationUUID      string     `json:"organisationUuid"`
-	DatabaseKey           string     `json:"databaseKey"`
-	HostingDatabaseUUID   string     `json:"hostingDatabaseUuid,omitempty"`
-	State                 string     `json:"state"`
-	ReadyForTraffic       bool       `json:"readyForTraffic"`
-	CurrentRelease        string     `json:"currentRelease"`
-	TargetRelease         string     `json:"targetRelease"`
-	LastMigrationRunName  string     `json:"lastMigrationRunName,omitempty"`
-	LastMigrationExitCode *int       `json:"lastMigrationExitCode,omitempty"`
-	FailureReason         string     `json:"failureReason,omitempty"`
-	RetiredAt             *time.Time `json:"retiredAt,omitempty"`
-	DropAfter             *time.Time `json:"dropAfter,omitempty"`
-	CreatedAt             time.Time  `json:"createdAt"`
-	UpdatedAt             time.Time  `json:"updatedAt"`
+	CompanyUUID            string     `json:"companyUuid"`
+	ProjectEnvironmentUUID string     `json:"projectEnvironmentUuid"`
+	OrganisationUUID       string     `json:"organisationUuid"`
+	DatabaseKey            string     `json:"databaseKey"`
+	HostingDatabaseUUID    string     `json:"hostingDatabaseUuid,omitempty"`
+	State                  string     `json:"state"`
+	ReadyForTraffic        bool       `json:"readyForTraffic"`
+	CurrentRelease         string     `json:"currentRelease"`
+	TargetRelease          string     `json:"targetRelease"`
+	LastMigrationRunName   string     `json:"lastMigrationRunName,omitempty"`
+	LastMigrationExitCode  *int       `json:"lastMigrationExitCode,omitempty"`
+	FailureReason          string     `json:"failureReason,omitempty"`
+	RetiredAt              *time.Time `json:"retiredAt,omitempty"`
+	DropAfter              *time.Time `json:"dropAfter,omitempty"`
+	CreatedAt              time.Time  `json:"createdAt"`
+	UpdatedAt              time.Time  `json:"updatedAt"`
 }
 
 // AppHostingOrgDatabaseList lists every per-organisation database in a project environment.

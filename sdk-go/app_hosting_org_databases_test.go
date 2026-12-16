@@ -16,13 +16,13 @@ func TestAppHostingOrgDatabasesAndStorageFixture(t *testing.T) {
 		t.Fatal(err)
 	}
 	var fixture struct {
-		Declaration          AppHostingDeclaration                `json:"declaration"`
-		OrgDatabase          AppHostingOrgDatabase                `json:"orgDatabase"`
-		OrgDatabaseList      AppHostingOrgDatabaseList            `json:"orgDatabaseList"`
-		FleetMigration       AppHostingFleetMigration             `json:"fleetMigration"`
-		ScopedRestoreRequest AppHostingOrgDatabaseRestoreRequest  `json:"scopedRestoreRequest"`
-		ScopedRestore        AppHostingScopedDatabaseRestore      `json:"scopedRestore"`
-		RetireRequest        AppHostingOrgDatabaseRetireRequest   `json:"retireRequest"`
+		Declaration          AppHostingDeclaration               `json:"declaration"`
+		OrgDatabase          AppHostingOrgDatabase               `json:"orgDatabase"`
+		OrgDatabaseList      AppHostingOrgDatabaseList           `json:"orgDatabaseList"`
+		FleetMigration       AppHostingFleetMigration            `json:"fleetMigration"`
+		ScopedRestoreRequest AppHostingOrgDatabaseRestoreRequest `json:"scopedRestoreRequest"`
+		ScopedRestore        AppHostingScopedDatabaseRestore     `json:"scopedRestore"`
+		RetireRequest        AppHostingOrgDatabaseRetireRequest  `json:"retireRequest"`
 	}
 	if err := json.Unmarshal(raw, &fixture); err != nil {
 		t.Fatal(err)
