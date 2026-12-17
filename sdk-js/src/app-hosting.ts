@@ -120,12 +120,16 @@ export type AppHostingServer = {
   routes?: string[];
 };
 
-/** The app's PostgreSQL database. migrationCommand runs once per release, before it serves. */
+/**
+ * The app's PostgreSQL database. migrationCommand runs once per release, before it serves.
+ * storageGib is the database server's data disk in whole GiB (1-1024); omitted means the server default of 2.
+ */
 export type AppHostingDatabase = {
   engine: "postgres";
   extensions?: string[];
   migrationCommand?: string[];
   perOrganisation?: boolean;
+  storageGib?: number;
 };
 
 /** One managed NVMe storage volume mounted under /data/*. */

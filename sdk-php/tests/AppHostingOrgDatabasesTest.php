@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Tests;
 
+use HaakCo\Custd\AppHosting\Database;
 use HaakCo\Custd\AppHosting\Declaration;
 use HaakCo\Custd\AppHosting\Environment;
 use HaakCo\Custd\AppHosting\OrgDatabaseRestoreRequest;
@@ -25,6 +26,7 @@ final class AppHostingOrgDatabasesTest extends TestCase
         $declaration = Declaration::fromPayload($declPayload);
         self::assertNotNull($declaration->database);
         self::assertTrue($declaration->database->perOrganisation);
+        self::assertSame(8, $declaration->database->storageGib);
         self::assertCount(1, $declaration->storage);
         self::assertSame('ocr_scratch', $declaration->storage[0]->key);
         self::assertSame('/data/scratch', $declaration->storage[0]->mountPath);
@@ -32,6 +34,8 @@ final class AppHostingOrgDatabasesTest extends TestCase
 
         $encoded = $declaration->serialise();
         self::assertTrue($encoded['database']['perOrganisation']);
+        self::assertSame(8, $encoded['database']['storageGib']);
+        self::assertArrayNotHasKey('storageGib', (new Database())->serialise());
         self::assertSame('ocr_scratch', $encoded['storage'][0]['key']);
     }
 

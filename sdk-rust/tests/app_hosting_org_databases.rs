@@ -3,8 +3,8 @@
 mod support;
 
 use custd_sdk::{
-    AppHostingDeclaration, AppHostingEnvironment, AppHostingOrgDatabaseRestoreRequest,
-    AppHostingOrgDatabaseRetireRequest, CustdClient,
+    AppHostingDatabase, AppHostingDeclaration, AppHostingEnvironment,
+    AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest, CustdClient,
 };
 use serde_json::{Value, json};
 use support::{FakeServer, answer};
@@ -26,6 +26,7 @@ fn declaration_round_trips_per_organisation_and_storage() {
     let raw = fixture("declaration");
     let decl: AppHostingDeclaration = serde_json::from_str(&raw).unwrap();
     assert_eq!(decl.database.as_ref().unwrap().per_organisation, Some(true));
+    assert_eq!(decl.database.as_ref().unwrap().storage_gib, Some(8));
     assert_eq!(decl.storage.len(), 1);
     assert_eq!(decl.storage[0].key, "ocr_scratch");
     assert_eq!(decl.storage[0].mount_path, "/data/scratch");
@@ -33,6 +34,9 @@ fn declaration_round_trips_per_organisation_and_storage() {
 
     let encoded = serde_json::to_value(&decl).unwrap();
     assert_eq!(encoded["database"]["perOrganisation"], json!(true));
+    assert_eq!(encoded["database"]["storageGib"], json!(8));
+    let unset_size = serde_json::to_value(AppHostingDatabase::default()).unwrap();
+    assert!(unset_size.get("storageGib").is_none());
     assert_eq!(encoded["storage"][0]["key"], json!("ocr_scratch"));
 }
 
