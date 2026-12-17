@@ -89,6 +89,7 @@ export type SiteTrafficCount = {
 export type SiteTrafficSlowPathDay = {
   date: string;
   requests: number;
+  errorCount: number;
   p50Ms: number;
   p95Ms: number;
   p99Ms: number;
@@ -99,6 +100,7 @@ export type SiteTrafficSlowPath = {
   method?: string;
   path: string;
   requests: number;
+  errorCount: number;
   p50Ms?: number;
   p95Ms: number;
   p99Ms?: number;

@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.164.0";
+    public const VERSION = "3.165.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -790,6 +790,16 @@ final class CustdClient
             );
         }
         $this->translateStatus($status, $body);
+    }
+
+    /**
+     * Record one server-side HTTP endpoint timing observation through the configured track/queue path.
+     *
+     * @param array<string, mixed> $input
+     */
+    public function recordHttpEndpointTiming(array $input): void
+    {
+        $this->track(HttpEndpointTiming::createEvent($input));
     }
 
     /**
