@@ -53,6 +53,8 @@ final class AppHostingRows
             [sprintf(self::ROOT, 'POST', '/schedules/{key}/pause'), 'POST', $values + ['key' => 'cleanup'], fn (CustdClient $c) => $c->appHosting()->pauseSchedule($env, 'cleanup')],
             [sprintf(self::ROOT, 'POST', '/schedules/{key}/resume'), 'POST', $values + ['key' => 'cleanup'], fn (CustdClient $c) => $c->appHosting()->resumeSchedule($env, 'cleanup')],
             [sprintf(self::ROOT, 'POST', '/schedules/{key}/run'), 'POST', $values + ['key' => 'cleanup'], fn (CustdClient $c) => $c->appHosting()->runScheduleNow($env, 'cleanup')],
+            [sprintf(self::ROOT, 'GET', '/bucket/versions'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->listBucketVersions($env, new AH\BucketVersionQuery('uploads/', 'uploads/a', 'v0', 25))],
+            [sprintf(self::ROOT, 'POST', '/bucket/restore'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->restoreBucketObject($env, new AH\BucketObjectRestoreRequest('uploads/a', 'v1', true))],
         ];
     }
 }

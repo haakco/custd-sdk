@@ -16,11 +16,14 @@ final readonly class BucketStatus
         public bool $usageStale,
         public ?int $usedBytes = null,
         public ?string $statusMessage = null,
+        public ?BucketVersioningStatus $versioning = null,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
+        $versioning = Fields::optionalObject($payload, 'versioning');
+
         return new self(
             Fields::string($payload, 'name'),
             Fields::string($payload, 'status'),
@@ -28,6 +31,7 @@ final readonly class BucketStatus
             Fields::boolean($payload, 'usageStale'),
             Fields::optionalInteger($payload, 'usedBytes'),
             Fields::optionalString($payload, 'statusMessage'),
+            $versioning === null ? null : BucketVersioningStatus::fromPayload($versioning),
         );
     }
 }

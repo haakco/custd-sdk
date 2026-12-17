@@ -855,6 +855,153 @@ fn app_hosting_log_history_database_restore_and_schedules() {
 }
 
 #[test]
+fn app_hosting_bucket_versioning_and_object_recovery() {
+    let page_body = json!({
+        "versions": [{
+            "key": "uploads/a.pdf",
+            "versionId": "v1",
+            "isLatest": true,
+            "isDeleteMarker": false,
+            "size": 42,
+            "lastModified": "2026-12-17T06:00:00Z",
+            "etag": "\"abc\""
+        }],
+        "nextKeyMarker": "uploads/a.pdf",
+        "nextVersionIdMarker": "v1",
+        "truncated": true
+    })
+    .to_string();
+    let restore_body = json!({
+        "key": "uploads/a.pdf",
+        "sourceVersionId": "v1",
+        "restoredVersionId": "v2",
+        "etag": "\"abc\"",
+        "restoredAt": "2026-12-17T06:05:00Z"
+    })
+    .to_string();
+    let resources_body = json!({
+        "databases": [],
+        "buckets": [{
+            "name": "b1",
+            "status": "ready",
+            "capacityBytes": 1073741824,
+            "usageStale": false,
+            "versioning": {
+                "mode": "enabled",
+                "noncurrentRetentionDays": 30,
+                "state": "applied",
+                "appliedMode": "enabled",
+                "appliedRetentionDays": 30,
+                "appliedAt": "2026-12-17T06:00:00Z"
+            }
+        }]
+    })
+    .to_string();
+    let server = FakeServer::start(vec![
+        answer(200, &page_body),
+        answer(200, &restore_body),
+        answer(200, &resources_body),
+    ]);
+    let client = CustdClient::new(&server.base_url, "t");
+    let env = custd_sdk::AppHostingEnvironment {
+        company_slug: "acme".into(),
+        project_environment_uuid: "env-1".into(),
+    };
+
+    assert!(
+        client
+            .list_app_hosting_bucket_versions(
+                &env,
+                &custd_sdk::AppHostingBucketVersionQuery {
+                    limit: Some(-1),
+                    ..Default::default()
+                },
+            )
+            .is_err()
+    );
+    let page = client
+        .list_app_hosting_bucket_versions(
+            &env,
+            &custd_sdk::AppHostingBucketVersionQuery {
+                prefix: Some("uploads/".into()),
+                key_marker: Some("uploads/a".into()),
+                version_id_marker: Some("v0".into()),
+                limit: Some(25),
+            },
+        )
+        .expect("list bucket versions");
+    assert!(page.truncated);
+    assert_eq!(page.versions[0].version_id, "v1");
+    let list_req = server.next();
+    assert_eq!(list_req.method, "GET");
+    assert_eq!(
+        list_req.target,
+        "/api/v1/app-hosting/companies/acme/environments/env-1/bucket/versions?prefix=uploads%2F&keyMarker=uploads%2Fa&versionIdMarker=v0&limit=25"
+    );
+
+    assert!(
+        client
+            .restore_app_hosting_bucket_object(
+                &env,
+                &custd_sdk::AppHostingBucketObjectRestoreRequest {
+                    key: " ".into(),
+                    version_id: "v1".into(),
+                    confirm: true,
+                },
+            )
+            .is_err()
+    );
+    assert!(
+        client
+            .restore_app_hosting_bucket_object(
+                &env,
+                &custd_sdk::AppHostingBucketObjectRestoreRequest {
+                    key: "uploads/a.pdf".into(),
+                    version_id: " ".into(),
+                    confirm: true,
+                },
+            )
+            .is_err()
+    );
+    let restored = client
+        .restore_app_hosting_bucket_object(
+            &env,
+            &custd_sdk::AppHostingBucketObjectRestoreRequest {
+                key: "uploads/a.pdf".into(),
+                version_id: "v1".into(),
+                confirm: true,
+            },
+        )
+        .expect("restore bucket object");
+    assert_eq!(restored.restored_version_id.as_deref(), Some("v2"));
+    let restore_req = server.next();
+    assert_eq!(restore_req.method, "POST");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&restore_req.body).unwrap(),
+        json!({"key": "uploads/a.pdf", "versionId": "v1", "confirm": true})
+    );
+
+    let resources = client.app_hosting_resources(&env).expect("resources");
+    assert_eq!(
+        resources.buckets[0]
+            .versioning
+            .as_ref()
+            .map(|v| v.state.as_str()),
+        Some("applied")
+    );
+
+    let bucket = custd_sdk::AppHostingBucket {
+        package_gib: 10,
+        versioning: Some("enabled".into()),
+        noncurrent_retention_days: Some(30),
+    };
+    assert_eq!(
+        serde_json::to_value(&bucket).unwrap(),
+        json!({"packageGib": 10, "versioning": "enabled", "noncurrentRetentionDays": 30})
+    );
+}
+
+#[test]
 fn bind_auth_project_domain_sends_host_only() {
     let response = json!({
         "environmentId": "environment-1",

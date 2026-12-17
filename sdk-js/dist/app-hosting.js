@@ -38,6 +38,18 @@ export const APP_HOSTING_PROBLEM_CODES = {
     orgDatabaseNotReady: "org_database_not_ready",
     /** A destructive org-database operation requires confirm: true. */
     confirmRequired: "confirm_required",
+    /** The project environment has no declared bucket. */
+    bucketNotDeclared: "bucket_not_declared",
+    /** A bucket object restore without confirm: true. */
+    bucketRestoreNotConfirmed: "bucket_restore_not_confirmed",
+    /** A bucket object restore missing key or versionId. */
+    invalidBucketRestoreRequest: "invalid_bucket_restore_request",
+    /** The named object or version was not found in the bucket. */
+    bucketObjectNotFound: "bucket_object_not_found",
+    /** Malformed prefix, marker or limit parameters on a bucket version listing. */
+    invalidBucketVersionQuery: "invalid_bucket_version_query",
+    /** Hosting's refusal of a bucket object operation, in its words. */
+    bucketOperationRefused: "bucket_operation_refused",
 };
 /** A project environment's server-side app: declaration, deploys, removal, read-back and GitHub. */
 export class AppHostingClient {
@@ -252,6 +264,35 @@ export class AppHostingClient {
     retireAppHostingOrgDatabase(env, organisationUuid, request, options) {
         const org = requireOrgDatabaseUuid(organisationUuid);
         return this.request("POST", `${appHostingPath(env)}/org-databases/${encodeURIComponent(org)}/retire`, request, options);
+    }
+    /** Lists object versions in the project environment's private bucket. */
+    listAppHostingBucketVersions(env, query = {}, options) {
+        if (query.limit !== undefined && query.limit < 0) {
+            throw new Error("custd: app hosting bucket version limit must be positive");
+        }
+        const params = new URLSearchParams();
+        if (query.prefix !== undefined && query.prefix !== "")
+            params.set("prefix", query.prefix);
+        if (query.keyMarker !== undefined && query.keyMarker !== "")
+            params.set("keyMarker", query.keyMarker);
+        if (query.versionIdMarker !== undefined && query.versionIdMarker !== "") {
+            params.set("versionIdMarker", query.versionIdMarker);
+        }
+        if (query.limit !== undefined && query.limit > 0)
+            params.set("limit", String(query.limit));
+        const encoded = params.toString();
+        const suffix = encoded ? `/bucket/versions?${encoded}` : "/bucket/versions";
+        return this.request("GET", `${appHostingPath(env)}${suffix}`, undefined, options);
+    }
+    /** Restores a prior version of a bucket object as the current object; confirm must be true. */
+    restoreAppHostingBucketObject(env, input, options) {
+        const key = input.key.trim();
+        if (!key)
+            throw new Error("custd: app hosting bucket object restore needs a key");
+        const versionId = input.versionId.trim();
+        if (!versionId)
+            throw new Error("custd: app hosting bucket object restore needs a version id");
+        return this.request("POST", `${appHostingPath(env)}/bucket/restore`, { key, versionId, confirm: input.confirm }, options);
     }
 }
 function requireOrgDatabaseUuid(value) {

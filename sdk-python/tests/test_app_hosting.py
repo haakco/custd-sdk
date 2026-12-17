@@ -203,5 +203,110 @@ class AppHostingOrgDatabasesTest(unittest.TestCase):
         self.assertEqual(8, len(calls))
 
 
+class AppHostingBucketVersioningTest(unittest.TestCase):
+    def test_bucket_versions_restore_and_resources_versioning(self) -> None:
+        sent: list[tuple[str, str, Any]] = []
+        page_body = {
+            "versions": [
+                {
+                    "key": "uploads/a.pdf",
+                    "versionId": "v1",
+                    "isLatest": True,
+                    "isDeleteMarker": False,
+                    "size": 42,
+                    "lastModified": "2026-12-17T06:00:00Z",
+                    "etag": '"abc"',
+                }
+            ],
+            "nextKeyMarker": "uploads/a.pdf",
+            "nextVersionIdMarker": "v1",
+            "truncated": True,
+        }
+        restore_body = {
+            "key": "uploads/a.pdf",
+            "sourceVersionId": "v1",
+            "restoredVersionId": "v2",
+            "etag": '"abc"',
+            "restoredAt": "2026-12-17T06:05:00Z",
+        }
+        resources_body = {
+            "databases": [],
+            "buckets": [
+                {
+                    "name": "b1",
+                    "status": "ready",
+                    "capacityBytes": 1073741824,
+                    "usageStale": False,
+                    "versioning": {
+                        "mode": "enabled",
+                        "noncurrentRetentionDays": 30,
+                        "state": "applied",
+                        "appliedMode": "enabled",
+                        "appliedRetentionDays": 30,
+                        "appliedAt": "2026-12-17T06:00:00Z",
+                    },
+                }
+            ],
+        }
+
+        def transport(method: str, url: str, payload: Any, headers: Any, timeout: Any) -> dict[str, Any]:
+            sent.append((method, url, payload))
+            if "/bucket/versions" in url:
+                return {"status": 200, "body": page_body}
+            if "/bucket/restore" in url:
+                return {"status": 200, "body": restore_body}
+            return {"status": 200, "body": resources_body}
+
+        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        with self.assertRaises(ValueError):
+            hosting.list_bucket_versions(ENV, {"limit": -1})
+        page = hosting.list_bucket_versions(
+            ENV,
+            {"prefix": "uploads/", "keyMarker": "uploads/a", "versionIdMarker": "v0", "limit": 25},
+        )
+        self.assertTrue(page["truncated"])
+        self.assertEqual("v1", page["versions"][0]["versionId"])
+
+        with self.assertRaises(ValueError):
+            hosting.restore_bucket_object(ENV, {"key": " ", "versionId": "v1", "confirm": True})
+        with self.assertRaises(ValueError):
+            hosting.restore_bucket_object(ENV, {"key": "uploads/a.pdf", "versionId": " ", "confirm": True})
+        restored = hosting.restore_bucket_object(
+            ENV, {"key": "uploads/a.pdf", "versionId": "v1", "confirm": True}
+        )
+        self.assertEqual("v2", restored.get("restoredVersionId"))
+
+        res = hosting.resources(ENV)
+        self.assertEqual("applied", res["buckets"][0]["versioning"]["state"])
+
+        decl: AppHostingDeclaration = {
+            "bucket": {"packageGib": 10, "versioning": "enabled", "noncurrentRetentionDays": 30},
+            "server": {
+                "repositorySelectionUuid": "sel-1",
+                "runtime": "node",
+                "runCommand": ["node", "server.js"],
+                "healthPath": "/health",
+                "resources": {"cpuRequestMillicores": 100, "memoryRequestMib": 128},
+                "port": 8080,
+            },
+        }
+        self.assertEqual("enabled", decl["bucket"]["versioning"])
+        self.assertEqual(30, decl["bucket"]["noncurrentRetentionDays"])
+
+        base = "http://localhost:8080/api/v1/app-hosting/companies/acme/environments/env-1"
+        self.assertEqual(
+            sent,
+            [
+                (
+                    "GET",
+                    f"{base}/bucket/versions?prefix=uploads%2F&keyMarker=uploads%2Fa&versionIdMarker=v0&limit=25",
+                    None,
+                ),
+                ("POST", f"{base}/bucket/restore", {"key": "uploads/a.pdf", "versionId": "v1", "confirm": True}),
+                ("GET", f"{base}/resources", None),
+            ],
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

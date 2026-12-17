@@ -47,6 +47,18 @@ ORG_DATABASE_NOT_READY_CODE = "org_database_not_ready"
 """The organisation database is not yet provisioned for that operation."""
 CONFIRM_REQUIRED_CODE = "confirm_required"
 """A destructive org-database operation requires confirm: true."""
+BUCKET_NOT_DECLARED_CODE = "bucket_not_declared"
+"""The project environment has no declared bucket."""
+BUCKET_RESTORE_NOT_CONFIRMED_CODE = "bucket_restore_not_confirmed"
+"""A bucket object restore without confirm: true."""
+INVALID_BUCKET_RESTORE_REQUEST_CODE = "invalid_bucket_restore_request"
+"""A bucket object restore missing key or versionId."""
+BUCKET_OBJECT_NOT_FOUND_CODE = "bucket_object_not_found"
+"""The named object or version was not found in the bucket."""
+INVALID_BUCKET_VERSION_QUERY_CODE = "invalid_bucket_version_query"
+"""Malformed prefix, marker or limit parameters on a bucket version listing."""
+BUCKET_OPERATION_REFUSED_CODE = "bucket_operation_refused"
+"""Hosting's refusal of a bucket object operation, in its own words."""
 
 
 class AppHostingEnvironment(TypedDict):
@@ -133,8 +145,14 @@ class AppHostingStorageVolume(TypedDict):
     sizeMib: int
 
 
+AppHostingBucketVersioningMode = Literal["off", "enabled", "suspended"]
+AppHostingBucketVersioningState = Literal["not_configured", "pending", "applied", "degraded", "refused"]
+
+
 class AppHostingBucket(TypedDict):
     packageGib: int
+    versioning: NotRequired[AppHostingBucketVersioningMode]
+    noncurrentRetentionDays: NotRequired[int]
 
 
 class AppHostingDeclaration(TypedDict):
@@ -368,6 +386,16 @@ class AppHostingScheduleRunAccepted(TypedDict):
     message: str
 
 
+class AppHostingBucketVersioningStatus(TypedDict):
+    mode: AppHostingBucketVersioningMode
+    state: AppHostingBucketVersioningState
+    noncurrentRetentionDays: NotRequired[int]
+    appliedMode: NotRequired[AppHostingBucketVersioningMode]
+    appliedRetentionDays: NotRequired[int]
+    appliedAt: NotRequired[str]
+    error: NotRequired[str]
+
+
 class AppHostingBucketStatus(TypedDict):
     name: str
     status: str
@@ -375,6 +403,45 @@ class AppHostingBucketStatus(TypedDict):
     usageStale: bool
     usedBytes: NotRequired[int]
     statusMessage: NotRequired[str]
+    versioning: NotRequired[AppHostingBucketVersioningStatus]
+
+
+class AppHostingBucketVersionQuery(TypedDict):
+    prefix: NotRequired[str]
+    keyMarker: NotRequired[str]
+    versionIdMarker: NotRequired[str]
+    limit: NotRequired[int]
+
+
+class AppHostingBucketObjectVersion(TypedDict):
+    key: str
+    versionId: str
+    isLatest: bool
+    isDeleteMarker: bool
+    size: int
+    lastModified: NotRequired[str]
+    etag: NotRequired[str]
+
+
+class AppHostingBucketObjectVersionPage(TypedDict):
+    versions: list[AppHostingBucketObjectVersion]
+    truncated: bool
+    nextKeyMarker: NotRequired[str]
+    nextVersionIdMarker: NotRequired[str]
+
+
+class AppHostingBucketObjectRestoreRequest(TypedDict):
+    key: str
+    versionId: str
+    confirm: bool
+
+
+class AppHostingBucketObjectRestore(TypedDict):
+    key: str
+    sourceVersionId: str
+    restoredVersionId: NotRequired[str]
+    etag: NotRequired[str]
+    restoredAt: NotRequired[str]
 
 
 class AppHostingResourceStatus(TypedDict):
@@ -813,6 +880,49 @@ class AppHostingClient:
         org = _require_org_id(organisation_uuid)
         return self._call(
             AppHostingOrgDatabase, "POST", env, f"/org-databases/{quote_path(org)}/retire", dict(request)
+        )
+
+    def list_bucket_versions(
+        self, env: AppHostingEnvironment, query: AppHostingBucketVersionQuery | None = None
+    ) -> AppHostingBucketObjectVersionPage:
+        """List object versions in the project environment's private bucket."""
+        suffix = "/bucket/versions"
+        if query:
+            limit = query.get("limit")
+            if limit is not None and limit < 0:
+                raise ValueError("custd: app hosting bucket version limit must be positive")
+            params: dict[str, str] = {}
+            prefix = query.get("prefix") or ""
+            key_marker = query.get("keyMarker") or ""
+            version_id_marker = query.get("versionIdMarker") or ""
+            if prefix:
+                params["prefix"] = prefix
+            if key_marker:
+                params["keyMarker"] = key_marker
+            if version_id_marker:
+                params["versionIdMarker"] = version_id_marker
+            if limit is not None and limit > 0:
+                params["limit"] = str(limit)
+            if params:
+                suffix = f"{suffix}?{urlencode(params)}"
+        return self._call(AppHostingBucketObjectVersionPage, "GET", env, suffix)
+
+    def restore_bucket_object(
+        self, env: AppHostingEnvironment, request: AppHostingBucketObjectRestoreRequest
+    ) -> AppHostingBucketObjectRestore:
+        """Restore a prior version of a bucket object as the current object; confirm must be True."""
+        key = request["key"].strip()
+        if not key:
+            raise ValueError("custd: app hosting bucket object restore needs a key")
+        version_id = request["versionId"].strip()
+        if not version_id:
+            raise ValueError("custd: app hosting bucket object restore needs a version id")
+        return self._call(
+            AppHostingBucketObjectRestore,
+            "POST",
+            env,
+            "/bucket/restore",
+            {"key": key, "versionId": version_id, "confirm": request["confirm"]},
         )
 
     def _call(

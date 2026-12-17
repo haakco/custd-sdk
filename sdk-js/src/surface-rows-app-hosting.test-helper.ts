@@ -143,6 +143,28 @@ export const appHostingRows: RowArea = {
       params: { ...params, key: "cleanup" },
       call: (c) => c.custd.appHosting.runAppHostingScheduleNow(env, "cleanup"),
     },
+    {
+      id: `app-delivery GET ${root}/bucket/versions`,
+      params,
+      query: { prefix: "uploads/", keyMarker: "uploads/a", versionIdMarker: "v0", limit: "25" },
+      call: (c) =>
+        c.custd.appHosting.listAppHostingBucketVersions(env, {
+          prefix: "uploads/",
+          keyMarker: "uploads/a",
+          versionIdMarker: "v0",
+          limit: 25,
+        }),
+    },
+    {
+      id: `app-delivery POST ${root}/bucket/restore`,
+      params,
+      call: (c) =>
+        c.custd.appHosting.restoreAppHostingBucketObject(env, {
+          key: "uploads/a",
+          versionId: "v1",
+          confirm: true,
+        }),
+    },
   ],
   decoded: [],
 };
