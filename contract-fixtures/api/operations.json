@@ -1,10 +1,10 @@
 {
   "source": {
-    "apiReviewedAt": "2026-12-15",
+    "apiReviewedAt": "2026-12-17",
     "sha256": {
-      "admin-api.openapi.yaml": "3d4e056b49f7a7c99b896c97283189c85fcb9b883f4831f55b30962b38bbd8cc",
+      "admin-api.openapi.yaml": "d59c5c7a62543f050c2f62c3f4407f5caaa1d9731de3a525ba43b458dc103edb",
       "analytics-api.openapi.yaml": "d3ef87a69a0ce37c1972913a8c4861ce2f489337bcfc364d2cbf7d5890fda95d",
-      "api-operations.json": "1047fe4f30c01c06c6efa32593a73136a7223c7a8bd958c1e2558c02cf2a3272"
+      "api-operations.json": "76f17a39e0f8f68b4528a9b2a1178d126778b6456ccb71ec774c07c51435fa30"
     }
   },
   "operations": [
@@ -10279,6 +10279,14 @@
       "service": "billing",
       "method": "GET",
       "path": "/health/ready",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "billing GET /metrics",
+      "service": "billing",
+      "method": "GET",
+      "path": "/metrics",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
     },
