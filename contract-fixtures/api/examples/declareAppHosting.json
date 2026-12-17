@@ -2,7 +2,9 @@
   "maximal": {
     "declaration": {
       "bucket": {
-        "packageGib": 1
+        "noncurrentRetentionDays": 1,
+        "packageGib": 1,
+        "versioning": "off"
       },
       "database": {
         "engine": "postgres",
@@ -11,7 +13,9 @@
         ],
         "migrationCommand": [
           "example"
-        ]
+        ],
+        "perOrganisation": true,
+        "storageGib": 1
       },
       "server": {
         "buildCommand": [

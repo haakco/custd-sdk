@@ -2,8 +2,8 @@ mod support;
 
 use custd_sdk::{
     CustdClient, HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH,
-    HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HttpEndpointTimingInput, SiteTrafficSlowPath,
-    sanitize_endpoint_timing_route, status_class_from_code,
+    HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HttpEndpointTimingInput, sanitize_endpoint_timing_route,
+    status_class_from_code,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -163,14 +163,4 @@ fn client_record_http_endpoint_timing_sends_event_and_acknowledges() {
     assert_eq!(body["payload"]["route"], "/api/v1/orders/{id}");
     assert_eq!(body["payload"]["statusClass"], "2xx");
     assert_eq!(body["payload"]["dbQueries"], 2);
-}
-
-#[test]
-fn slow_path_defaults_omitted_error_count_to_zero() {
-    let legacy: SiteTrafficSlowPath = serde_json::from_str(
-        r#"{"path":"/legacy","requests":5,"p95Ms":100,"maxMs":200,"days":[{"date":"2026-11-16","requests":5,"p50Ms":50,"p95Ms":100,"p99Ms":150,"maxMs":200}]}"#,
-    )
-    .unwrap();
-    assert_eq!(legacy.error_count, 0);
-    assert_eq!(legacy.days[0].error_count, 0);
 }

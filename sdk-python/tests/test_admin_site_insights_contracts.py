@@ -566,12 +566,10 @@ class AccessLogsTest(unittest.TestCase):
         traffic = domains.get_traffic(DOMAIN)
         self.assertEqual(("2026-11-15", 750), (traffic["from"], traffic["totals"]["p95Ms"]))
         self.assertEqual((180, 1200), (traffic["totals"]["p50Ms"], traffic["totals"]["p99Ms"]))
-        self.assertEqual(("GET", 12, "2026-11-16T14:00:00Z", 2100, 12), (
+        self.assertEqual(("GET", "2026-11-16T14:00:00Z", 2100), (
             traffic["slowPaths"][0]["method"],
-            traffic["slowPaths"][0]["errorCount"],
             traffic["slowPaths"][0]["peakAt"],
             traffic["slowPaths"][0]["peakP95Ms"],
-            traffic["slowPaths"][0]["days"][0]["errorCount"],
         ))
         unread, partial = traffic["days"]
         self.assertEqual(SITE_TRAFFIC_DAY_MISSING, unread["coverage"])

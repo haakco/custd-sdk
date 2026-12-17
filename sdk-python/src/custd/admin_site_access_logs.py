@@ -91,7 +91,6 @@ class SiteTrafficSlowPathDay(TypedDict):
 
     date: str
     requests: int
-    errorCount: int
     p50Ms: int
     p95Ms: int
     p99Ms: int
@@ -101,7 +100,6 @@ class SiteTrafficSlowPathDay(TypedDict):
 class SiteTrafficSlowPath(TypedDict):
     path: str
     requests: int
-    errorCount: int
     p95Ms: int
     maxMs: int
     method: NotRequired[str]
