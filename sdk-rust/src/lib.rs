@@ -80,6 +80,7 @@ mod domain_releases;
 mod error;
 mod error_issues;
 mod event_types;
+mod http_endpoint_timing;
 mod ingest;
 mod machine_access;
 mod measurement;
@@ -226,6 +227,13 @@ pub use discovery::{
     read_hosted_app_discovery,
 };
 pub use error::{ApiError, Error, Problem};
+pub use http_endpoint_timing::{
+    HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH,
+    HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH,
+    HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HttpEndpointTimingInput, HttpEndpointTimingMethod,
+    HttpEndpointTimingPayload, HttpEndpointTimingStatusClass, sanitize_endpoint_timing_route,
+    status_class_from_code,
+};
 pub use measurement::{
     MeasurementForecastCounter, MeasurementForecastDetail, MeasurementForecastHistogram,
     MeasurementForecastHistogramBin, MeasurementForecastInterval, MeasurementForecastLine,

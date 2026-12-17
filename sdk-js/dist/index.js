@@ -14,6 +14,7 @@ import { SubjectExportClient } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
 import { AppHostingClient } from "./app-hosting.js";
 import { responseDownloadStream, verifiedResponseDownloadStream, } from "./download-stream.js";
+import { createHttpEndpointTimingEvent } from "./http-endpoint-timing.js";
 import { isLocalHostname } from "./secure-url.js";
 import { StorefrontClient } from "./storefront.js";
 export { AUTH_PROJECT_DOMAIN_CONVERGENCES, AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS, AUTH_PROJECT_DOMAIN_IMAGE_SOURCES, AUTH_PROJECT_DOMAIN_LIFECYCLES, AUTH_PROJECT_DOMAIN_STATUSES, } from "./admin-auth-project-domain.js";
@@ -95,6 +96,7 @@ export { APP_REALTIME_PATH, AppPushChannel, appRealtimeUrl, globalWebSocketFacto
 export { APPLICATION_IDENTITY_SCOPES, parseApplicationIdentityClaims, readApplicationIdentityClaims, } from "./application-identity-claims.js";
 export { BackendLifecycleClient, createVerifiedOffboardingExportReceiver, } from "./backend-lifecycle.js";
 export { BrowserSignIn, createSignInCodeChallenge, DEFAULT_SIGN_IN_SCOPES, SIGN_IN_ERROR_CODES, SIGN_IN_STATUSES, SignInError, signInConfigFromDiscovery, } from "./browser-sign-in.js";
+export { createEndpointTimingMiddleware, createHttpEndpointTimingEvent, HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH, HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH, HTTP_ENDPOINT_TIMING_METHODS, HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HTTP_ENDPOINT_TIMING_STATUS_CLASSES, sanitizeEndpointTimingRoute, statusClassFromHttpStatus, } from "./http-endpoint-timing.js";
 export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES, MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES, ParserClient, } from "./parsers.js";
 export { classifyReportingData, getReportingViewState, reportingQueryKey, } from "./reporting-state.js";
 export { checkRuntimeReadiness, } from "./runtime-readiness.js";
@@ -376,6 +378,9 @@ export class CustdClient {
         const prepared = prepareEvent(event);
         validateEvent(prepared);
         return this.sendWithRetry(prepared);
+    }
+    async recordHttpEndpointTiming(input) {
+        return this.track(createHttpEndpointTimingEvent(input));
     }
     async track(event) {
         const prepared = prepareEvent(event);

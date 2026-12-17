@@ -1066,6 +1066,11 @@ class CustdClient:
         apply_environment_label(prepared, self.environment)
         return self._send_with_retry(prepared)
 
+    def record_http_endpoint_timing(self, input_data: Mapping[str, Any]) -> TransportResult | None:
+        from .http_endpoint_timing import record_http_endpoint_timing
+
+        return record_http_endpoint_timing(self, input_data)
+
     def ingest_raw_lines(self, request: RawIngestRequest) -> RawIngestResult:
         """Upload raw, line-delimited content for the bound parser.
 

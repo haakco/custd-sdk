@@ -44,6 +44,7 @@ final class SiteAccessLogClientTest extends TestCase
         self::assertSame(0, $partial->notFound);
         self::assertSame(SiteTrafficCount::OTHER_KEY, $traffic->notFoundPaths[1]->key);
         self::assertSame('GET', $traffic->slowPaths[0]->method);
+        self::assertSame(12, $traffic->slowPaths[0]->errorCount);
         self::assertSame(420, $traffic->slowPaths[0]->p50Ms);
         self::assertSame(3200, $traffic->slowPaths[0]->p99Ms);
         self::assertSame(4100, $traffic->slowPaths[0]->maxMs);
@@ -51,6 +52,7 @@ final class SiteAccessLogClientTest extends TestCase
         self::assertSame(2100, $traffic->slowPaths[0]->peakP95Ms);
         self::assertCount(1, $traffic->slowPaths[0]->days);
         self::assertSame(1500, $traffic->slowPaths[0]->days[0]->p95Ms);
+        self::assertSame(12, $traffic->slowPaths[0]->days[0]->errorCount);
         self::assertSame(SiteReferrerClass::AI, $traffic->referrers[1]->class);
         self::assertSame(SiteCrawlerIdentity::CLAIMS_TO_BE, $traffic->crawlers[1]->identity);
         self::assertNull($empty->totals);
@@ -91,5 +93,15 @@ final class SiteAccessLogClientTest extends TestCase
             static fn (SiteDomainClient $client): mixed => $client->accessLogs()
                 ->replayAccessLogHour(new \DateTimeImmutable('2020-01-01T00:00:00Z')),
         );
+    }
+
+    public function testTrafficDefaultsOmittedErrorCountToZero(): void
+    {
+        $payload = json_decode((string) json_encode(self::fixtureArray('traffic')), false, flags: JSON_THROW_ON_ERROR);
+        unset($payload->slowPaths[0]->errorCount, $payload->slowPaths[0]->days[0]->errorCount);
+        $traffic = \HaakCo\Custd\Admin\SiteDomain\SiteTraffic::fromPayload($payload);
+
+        self::assertSame(0, $traffic->slowPaths[0]->errorCount);
+        self::assertSame(0, $traffic->slowPaths[0]->days[0]->errorCount);
     }
 }

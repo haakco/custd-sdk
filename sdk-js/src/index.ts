@@ -19,6 +19,7 @@ import {
   type VerifiedDownloadStream,
   verifiedResponseDownloadStream,
 } from "./download-stream.js";
+import { createHttpEndpointTimingEvent, type HttpEndpointTimingInput } from "./http-endpoint-timing.js";
 import { isLocalHostname } from "./secure-url.js";
 import { StorefrontClient } from "./storefront.js";
 
@@ -1167,6 +1168,27 @@ export {
   signInConfigFromDiscovery,
 } from "./browser-sign-in.js";
 export type { CustdDownloadStream } from "./download-stream.js";
+export {
+  type CreateEndpointTimingMiddlewareOptions,
+  createEndpointTimingMiddleware,
+  createHttpEndpointTimingEvent,
+  type EndpointTimingMiddlewareRequest,
+  type EndpointTimingMiddlewareResponse,
+  type EndpointTimingTrackClient,
+  HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG,
+  HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH,
+  HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH,
+  HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH,
+  HTTP_ENDPOINT_TIMING_METHODS,
+  HTTP_ENDPOINT_TIMING_SCHEMA_VERSION,
+  HTTP_ENDPOINT_TIMING_STATUS_CLASSES,
+  type HttpEndpointTimingInput,
+  type HttpEndpointTimingMethod,
+  type HttpEndpointTimingPayload,
+  type HttpEndpointTimingStatusClass,
+  sanitizeEndpointTimingRoute,
+  statusClassFromHttpStatus,
+} from "./http-endpoint-timing.js";
 export {
   DEFAULT_PARSER_FRAMING_MAX_LINES,
   DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES,
@@ -3570,6 +3592,10 @@ export class CustdClient {
     const prepared = prepareEvent(event);
     validateEvent(prepared);
     return this.sendWithRetry(prepared);
+  }
+
+  async recordHttpEndpointTiming(input: HttpEndpointTimingInput): Promise<undefined | Response> {
+    return this.track(createHttpEndpointTimingEvent(input));
   }
 
   async track(event: EventEnvelope): Promise<undefined | Response> {

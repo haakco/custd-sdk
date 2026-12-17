@@ -793,6 +793,16 @@ final class CustdClient
     }
 
     /**
+     * Record one server-side HTTP endpoint timing observation through the configured track/queue path.
+     *
+     * @param array<string, mixed> $input
+     */
+    public function recordHttpEndpointTiming(array $input): void
+    {
+        $this->track(HttpEndpointTiming::createEvent($input));
+    }
+
+    /**
      * @param array<string, mixed> $event
      */
     public function track(array $event): void

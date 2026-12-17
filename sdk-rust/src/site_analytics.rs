@@ -188,6 +188,8 @@ pub struct SiteTrafficReferrer {
 #[serde(rename_all = "camelCase")]
 pub struct SiteTrafficSlowPathDay {
     pub date: String,
+    #[serde(default)]
+    pub error_count: i64,
     pub max_ms: i64,
     pub p50_ms: i64,
     pub p95_ms: i64,
@@ -204,6 +206,8 @@ pub struct SiteTrafficSlowPath {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub days: Vec<SiteTrafficSlowPathDay>,
+    #[serde(default)]
+    pub error_count: i64,
     pub max_ms: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
