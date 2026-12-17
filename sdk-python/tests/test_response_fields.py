@@ -42,6 +42,10 @@ UNSHOWN_FIELDS: dict[str, str] = {
     "AppHostingDatabase.perOrganisation": (
         "the server sends it in 1B-b per-organisation database mode; the snapshot example predates that release"
     ),
+    "AppHostingDatabase.storageGib": (
+        "the server accepts and returns the database disk size since Custd app database storage; "
+        "the snapshot example predates that release"
+    ),
     "AppHostingDeclaration.storage": (
         "the server sends managed storage volumes in 1B-b; the snapshot example predates that release"
     ),

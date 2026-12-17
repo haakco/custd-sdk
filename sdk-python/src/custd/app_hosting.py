@@ -129,12 +129,16 @@ class AppHostingServer(TypedDict):
 
 
 class AppHostingDatabase(TypedDict):
-    """The app's PostgreSQL database. migrationCommand runs once per release, before it serves."""
+    """The app's PostgreSQL database. migrationCommand runs once per release, before it serves.
+
+    storageGib is the database server's data disk in whole GiB (1-1024); omitted means the server default of 2.
+    """
 
     engine: Literal["postgres"]
     extensions: NotRequired[list[str]]
     migrationCommand: NotRequired[list[str]]
     perOrganisation: NotRequired[bool]
+    storageGib: NotRequired[int]
 
 
 class AppHostingStorageVolume(TypedDict):

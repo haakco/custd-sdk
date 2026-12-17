@@ -8,7 +8,8 @@ use HaakCo\Custd\Fields;
 
 /**
  * The app's PostgreSQL database. migrationCommand runs once per release before it serves; a failed run keeps the
- * previous release serving.
+ * previous release serving. storageGib is the database server's data disk in whole GiB (1-1024); null omits it and
+ * the server uses its default of 2.
  */
 final readonly class Database
 {
@@ -21,6 +22,7 @@ final readonly class Database
         public array $extensions = [],
         public array $migrationCommand = [],
         public bool $perOrganisation = false,
+        public ?int $storageGib = null,
     ) {
     }
 
@@ -31,6 +33,7 @@ final readonly class Database
             Fields::optionalStrings($payload, 'extensions') ?? [],
             Fields::optionalStrings($payload, 'migrationCommand') ?? [],
             Fields::optionalBoolean($payload, 'perOrganisation') ?? false,
+            Fields::optionalInteger($payload, 'storageGib'),
         );
     }
 
@@ -46,6 +49,9 @@ final readonly class Database
         }
         if ($this->perOrganisation) {
             $payload['perOrganisation'] = true;
+        }
+        if ($this->storageGib !== null) {
+            $payload['storageGib'] = $this->storageGib;
         }
 
         return $payload;
