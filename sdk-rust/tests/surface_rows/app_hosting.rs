@@ -1,10 +1,12 @@
 use custd_sdk::{
-    AppHostingDatabaseExport, AppHostingDatabaseExportDownload, AppHostingDatabaseExportList,
-    AppHostingDatabaseRestore, AppHostingDatabaseRestoreRequest, AppHostingDeclaration,
-    AppHostingDeclarationResponse, AppHostingDomain, AppHostingDomainList, AppHostingDomainRequest,
-    AppHostingEnvironment, AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest,
-    AppHostingEnvironmentList, AppHostingGitHubCallback, AppHostingGitHubCallbackRequest,
-    AppHostingGitHubConnect, AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
+    AppHostingBucketObjectRestore, AppHostingBucketObjectRestoreRequest,
+    AppHostingBucketObjectVersionPage, AppHostingBucketVersionQuery, AppHostingDatabaseExport,
+    AppHostingDatabaseExportDownload, AppHostingDatabaseExportList, AppHostingDatabaseRestore,
+    AppHostingDatabaseRestoreRequest, AppHostingDeclaration, AppHostingDeclarationResponse,
+    AppHostingDomain, AppHostingDomainList, AppHostingDomainRequest, AppHostingEnvironment,
+    AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList,
+    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
+    AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
     AppHostingGitHubRepositorySelection, AppHostingLogHistory, AppHostingLogHistoryQuery,
     AppHostingLogs, AppHostingResourceStatus, AppHostingScheduleJobs,
     AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingSelectedRepository,
@@ -316,6 +318,37 @@ fn domain_rows() -> Vec<Row> {
                 let _ = c.custd.run_app_hosting_schedule_now(&env(), "cleanup");
             },
             round_trip::<AppHostingScheduleRunAccepted>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/bucket/versions",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/bucket/versions?prefix=uploads%2F&keyMarker=uploads%2Fa&versionIdMarker=v0&limit=25",
+            |c| {
+                let _ = c.custd.list_app_hosting_bucket_versions(
+                    &env(),
+                    &AppHostingBucketVersionQuery {
+                        prefix: Some("uploads/".into()),
+                        key_marker: Some("uploads/a".into()),
+                        version_id_marker: Some("v0".into()),
+                        limit: Some(25),
+                    },
+                );
+            },
+            round_trip::<AppHostingBucketObjectVersionPage>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/bucket/restore",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/bucket/restore",
+            |c| {
+                let _ = c.custd.restore_app_hosting_bucket_object(
+                    &env(),
+                    &AppHostingBucketObjectRestoreRequest {
+                        key: "uploads/a".into(),
+                        version_id: "v1".into(),
+                        confirm: true,
+                    },
+                );
+            },
+            round_trip::<AppHostingBucketObjectRestore>,
         ),
     ]
 }

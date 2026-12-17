@@ -339,6 +339,26 @@ final class Client
         );
     }
 
+    /** List object versions in the project environment's private bucket. */
+    public function listBucketVersions(
+        Environment $environment,
+        BucketVersionQuery $query = new BucketVersionQuery(),
+    ): BucketObjectVersionPage {
+        return BucketObjectVersionPage::fromPayload(
+            $this->http->object('GET', $environment->path().'/bucket/versions', $query->parameters()),
+        );
+    }
+
+    /** Restore a prior version of a bucket object as the current object; confirm must be true. */
+    public function restoreBucketObject(
+        Environment $environment,
+        BucketObjectRestoreRequest $request,
+    ): BucketObjectRestore {
+        return BucketObjectRestore::fromPayload(
+            $this->http->object('POST', $environment->path().'/bucket/restore', [], $request->serialise()),
+        );
+    }
+
     private static function requireSegment(string $value, string $noun, string $context): string
     {
         $trimmed = trim($value);

@@ -1,10 +1,13 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  type AppHostingBucketObjectRestore,
+  type AppHostingBucketObjectVersionPage,
   AppHostingClient,
   type AppHostingDatabaseExportList,
   type AppHostingDeclaration,
   type AppHostingDomainList,
+  type AppHostingResourceStatus,
   type AppHostingStatus,
 } from "./app-hosting";
 
@@ -206,5 +209,118 @@ describe("AppHostingClient org databases and nvme_managed storage", () => {
 
     expect(calls).toHaveLength(8);
     expect(calls[7]).toBe("POST /app-hosting/companies/acme/environments/env-1/org-databases/org-1/retire");
+  });
+});
+
+describe("AppHostingClient bucket versioning and object recovery", () => {
+  it("lists bucket versions with query parameters, restores objects, and decodes bucket versioning status", async () => {
+    const sent: Array<{ method: string; path: string; body?: unknown }> = [];
+    const page: AppHostingBucketObjectVersionPage = {
+      versions: [
+        {
+          key: "uploads/a.pdf",
+          versionId: "v1",
+          isLatest: true,
+          isDeleteMarker: false,
+          size: 42,
+          lastModified: "2026-12-17T06:00:00Z",
+          etag: '"abc"',
+        },
+      ],
+      nextKeyMarker: "uploads/a.pdf",
+      nextVersionIdMarker: "v1",
+      truncated: true,
+    };
+    const restoreResult: AppHostingBucketObjectRestore = {
+      key: "uploads/a.pdf",
+      sourceVersionId: "v1",
+      restoredVersionId: "v2",
+      etag: '"abc"',
+      restoredAt: "2026-12-17T06:05:00Z",
+    };
+    const resources: AppHostingResourceStatus = {
+      databases: [],
+      buckets: [
+        {
+          name: "b1",
+          status: "ready",
+          capacityBytes: 1073741824,
+          usageStale: false,
+          versioning: {
+            mode: "enabled",
+            noncurrentRetentionDays: 30,
+            state: "applied",
+            appliedMode: "enabled",
+            appliedRetentionDays: 30,
+            appliedAt: "2026-12-17T06:00:00Z",
+          },
+        },
+      ],
+    };
+
+    const client = new AppHostingClient(async <T>(method: string, path: string, body?: unknown) => {
+      sent.push({ method, path, body });
+      if (path.includes("/bucket/versions")) return page as T;
+      if (path.includes("/bucket/restore")) return restoreResult as T;
+      return resources as T;
+    });
+
+    expect(() => client.listAppHostingBucketVersions(env, { limit: -1 })).toThrow(/limit/);
+    const listed = await client.listAppHostingBucketVersions(env, {
+      prefix: "uploads/",
+      keyMarker: "uploads/a",
+      versionIdMarker: "v0",
+      limit: 25,
+    });
+    expect(listed.truncated).toBe(true);
+    expect(listed.versions[0]?.versionId).toBe("v1");
+
+    expect(() => client.restoreAppHostingBucketObject(env, { key: " ", versionId: "v1", confirm: true })).toThrow(
+      /key/,
+    );
+    expect(() =>
+      client.restoreAppHostingBucketObject(env, { key: "uploads/a.pdf", versionId: " ", confirm: true }),
+    ).toThrow(/version id/);
+    const restored = await client.restoreAppHostingBucketObject(env, {
+      key: "uploads/a.pdf",
+      versionId: "v1",
+      confirm: true,
+    });
+    expect(restored.restoredVersionId).toBe("v2");
+
+    const res = await client.resources(env);
+    expect(res.buckets[0]?.versioning?.state).toBe("applied");
+
+    const decl: AppHostingDeclaration = {
+      bucket: { packageGib: 10, versioning: "enabled", noncurrentRetentionDays: 30 },
+      server: {
+        repositorySelectionUuid: "sel-1",
+        runtime: "node",
+        runCommand: ["node", "server.js"],
+        healthPath: "/health",
+        resources: { cpuRequestMillicores: 100, memoryRequestMib: 128 },
+        port: 8080,
+      },
+    };
+    expect(decl.bucket?.versioning).toBe("enabled");
+    expect(decl.bucket?.noncurrentRetentionDays).toBe(30);
+
+    expect(sent).toEqual([
+      {
+        method: "GET",
+        path: "/app-hosting/companies/acme/environments/env-1/bucket/versions?prefix=uploads%2F&keyMarker=uploads%2Fa&versionIdMarker=v0&limit=25",
+        body: undefined,
+      },
+      {
+        method: "POST",
+        path: "/app-hosting/companies/acme/environments/env-1/bucket/restore",
+        body: { key: "uploads/a.pdf", versionId: "v1", confirm: true },
+      },
+      {
+        method: "GET",
+        path: "/app-hosting/companies/acme/environments/env-1/resources",
+        body: undefined,
+      },
+    ]);
   });
 });

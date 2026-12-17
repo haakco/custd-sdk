@@ -42,6 +42,18 @@ export const APP_HOSTING_PROBLEM_CODES = {
   orgDatabaseNotReady: "org_database_not_ready",
   /** A destructive org-database operation requires confirm: true. */
   confirmRequired: "confirm_required",
+  /** The project environment has no declared bucket. */
+  bucketNotDeclared: "bucket_not_declared",
+  /** A bucket object restore without confirm: true. */
+  bucketRestoreNotConfirmed: "bucket_restore_not_confirmed",
+  /** A bucket object restore missing key or versionId. */
+  invalidBucketRestoreRequest: "invalid_bucket_restore_request",
+  /** The named object or version was not found in the bucket. */
+  bucketObjectNotFound: "bucket_object_not_found",
+  /** Malformed prefix, marker or limit parameters on a bucket version listing. */
+  invalidBucketVersionQuery: "invalid_bucket_version_query",
+  /** Hosting's refusal of a bucket object operation, in its words. */
+  bucketOperationRefused: "bucket_operation_refused",
 } as const;
 
 export type AppHostingProblemCode = (typeof APP_HOSTING_PROBLEM_CODES)[keyof typeof APP_HOSTING_PROBLEM_CODES];
@@ -119,8 +131,16 @@ export type AppHostingDatabase = {
 /** One managed NVMe storage volume mounted under /data/*. */
 export type AppHostingStorageVolume = { key: string; mountPath: string; sizeMib: number };
 
-/** The environment's private bucket, sized in GiB. */
-export type AppHostingBucket = { packageGib: number };
+export type AppHostingBucketVersioningMode = "off" | "enabled" | "suspended";
+
+export type AppHostingBucketVersioningState = "not_configured" | "pending" | "applied" | "degraded" | "refused";
+
+/** The environment's private bucket, sized in GiB, with optional object versioning and retention. */
+export type AppHostingBucket = {
+  packageGib: number;
+  versioning?: AppHostingBucketVersioningMode;
+  noncurrentRetentionDays?: number;
+};
 
 /** What the environment's server-side app needs. An omitted database or bucket is not provisioned. */
 export type AppHostingDeclaration = {
@@ -320,13 +340,66 @@ export type AppHostingScheduleRunAccepted = {
   message: string;
 };
 
+/** One bucket's declared and applied object versioning state. */
+export type AppHostingBucketVersioningStatus = {
+  mode: AppHostingBucketVersioningMode;
+  noncurrentRetentionDays?: number;
+  state: AppHostingBucketVersioningState;
+  appliedMode?: AppHostingBucketVersioningMode;
+  appliedRetentionDays?: number;
+  appliedAt?: string;
+  error?: string;
+};
+
 export type AppHostingBucketStatus = {
   usedBytes?: number;
+  versioning?: AppHostingBucketVersioningStatus;
   name: string;
   status: string;
   statusMessage?: string;
   capacityBytes: number;
   usageStale: boolean;
+};
+
+export type AppHostingBucketVersionQuery = {
+  prefix?: string;
+  keyMarker?: string;
+  versionIdMarker?: string;
+  limit?: number;
+};
+
+/** One object version (or delete marker) in the environment's bucket. */
+export type AppHostingBucketObjectVersion = {
+  key: string;
+  versionId: string;
+  isLatest: boolean;
+  isDeleteMarker: boolean;
+  size: number;
+  lastModified?: string;
+  etag?: string;
+};
+
+/** A page of object versions in the environment's bucket. */
+export type AppHostingBucketObjectVersionPage = {
+  versions: AppHostingBucketObjectVersion[];
+  nextKeyMarker?: string;
+  nextVersionIdMarker?: string;
+  truncated: boolean;
+};
+
+export type AppHostingBucketObjectRestoreRequest = {
+  key: string;
+  versionId: string;
+  confirm: boolean;
+};
+
+/** The result of restoring a prior object version as the current object. */
+export type AppHostingBucketObjectRestore = {
+  key: string;
+  sourceVersionId: string;
+  restoredVersionId?: string;
+  etag?: string;
+  restoredAt?: string;
 };
 
 /** The environment's database and bucket, without credentials. */
@@ -782,6 +855,45 @@ export class AppHostingClient {
       "POST",
       `${appHostingPath(env)}/org-databases/${encodeURIComponent(org)}/retire`,
       request,
+      options,
+    );
+  }
+
+  /** Lists object versions in the project environment's private bucket. */
+  listAppHostingBucketVersions(
+    env: AppHostingEnvironment,
+    query: AppHostingBucketVersionQuery = {},
+    options?: RequestOptions,
+  ): Promise<AppHostingBucketObjectVersionPage> {
+    if (query.limit !== undefined && query.limit < 0) {
+      throw new Error("custd: app hosting bucket version limit must be positive");
+    }
+    const params = new URLSearchParams();
+    if (query.prefix !== undefined && query.prefix !== "") params.set("prefix", query.prefix);
+    if (query.keyMarker !== undefined && query.keyMarker !== "") params.set("keyMarker", query.keyMarker);
+    if (query.versionIdMarker !== undefined && query.versionIdMarker !== "") {
+      params.set("versionIdMarker", query.versionIdMarker);
+    }
+    if (query.limit !== undefined && query.limit > 0) params.set("limit", String(query.limit));
+    const encoded = params.toString();
+    const suffix = encoded ? `/bucket/versions?${encoded}` : "/bucket/versions";
+    return this.request("GET", `${appHostingPath(env)}${suffix}`, undefined, options);
+  }
+
+  /** Restores a prior version of a bucket object as the current object; confirm must be true. */
+  restoreAppHostingBucketObject(
+    env: AppHostingEnvironment,
+    input: AppHostingBucketObjectRestoreRequest,
+    options?: RequestOptions,
+  ): Promise<AppHostingBucketObjectRestore> {
+    const key = input.key.trim();
+    if (!key) throw new Error("custd: app hosting bucket object restore needs a key");
+    const versionId = input.versionId.trim();
+    if (!versionId) throw new Error("custd: app hosting bucket object restore needs a version id");
+    return this.request(
+      "POST",
+      `${appHostingPath(env)}/bucket/restore`,
+      { key, versionId, confirm: input.confirm },
       options,
     );
   }

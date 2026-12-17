@@ -386,6 +386,20 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/app-hosting/companies/acme/environments/env-1/schedules/cleanup/run",
         lambda c: c.app_hosting.run_schedule_now(APP_HOSTING_ENV, "cleanup"),
     ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/bucket/versions": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/bucket/versions",
+        lambda c: c.app_hosting.list_bucket_versions(
+            APP_HOSTING_ENV,
+            {"prefix": "uploads/", "keyMarker": "uploads/a", "versionIdMarker": "v0", "limit": 25},
+        ),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/bucket/restore": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/bucket/restore",
+        lambda c: c.app_hosting.restore_bucket_object(
+            APP_HOSTING_ENV,
+            {"key": "uploads/a", "versionId": "v1", "confirm": True},
+        ),
+    ),
     "billing DELETE /api/v1/billing/merchant": RouteCase(
         "/api/v1/billing/merchant",
         lambda c: c.storefronts.revoke_merchant({"expectedRevision": 1}),

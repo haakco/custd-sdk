@@ -47,6 +47,18 @@ pub const APP_HOSTING_NOT_PER_ORG_DATABASE_CODE: &str = "not_per_org_database";
 pub const APP_HOSTING_ORG_DB_NOT_READY_CODE: &str = "org_db_not_ready";
 /// A destructive database restore or retirement requires confirm=true.
 pub const APP_HOSTING_CONFIRM_REQUIRED_CODE: &str = "confirm_required";
+/// The project environment has no declared bucket.
+pub const APP_HOSTING_BUCKET_NOT_DECLARED_CODE: &str = "bucket_not_declared";
+/// A bucket object restore without `confirm: true`.
+pub const APP_HOSTING_BUCKET_RESTORE_NOT_CONFIRMED_CODE: &str = "bucket_restore_not_confirmed";
+/// A bucket object restore missing key or versionId.
+pub const APP_HOSTING_INVALID_BUCKET_RESTORE_REQUEST_CODE: &str = "invalid_bucket_restore_request";
+/// The named object or version was not found in the bucket.
+pub const APP_HOSTING_BUCKET_OBJECT_NOT_FOUND_CODE: &str = "bucket_object_not_found";
+/// Malformed prefix, marker or limit parameters on a bucket version listing.
+pub const APP_HOSTING_INVALID_BUCKET_VERSION_QUERY_CODE: &str = "invalid_bucket_version_query";
+/// Hosting refused a bucket object operation, in its own words.
+pub const APP_HOSTING_BUCKET_OPERATION_REFUSED_CODE: &str = "bucket_operation_refused";
 
 /// One managed NVMe-backed persistent storage volume mounted into the app container.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -323,11 +335,15 @@ pub struct AppHostingOrgDatabaseRetireRequest {
     pub confirm: bool,
 }
 
-/// The environment's private bucket, sized in GiB.
+/// The environment's private bucket, sized in GiB, with optional object versioning and retention.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingBucket {
     pub package_gib: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub versioning: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noncurrent_retention_days: Option<i64>,
 }
 
 /// The recorded declaration revision.
@@ -657,17 +673,97 @@ pub struct AppHostingScheduleRunAccepted {
     pub message: String,
 }
 
+/// One bucket's declared and applied object versioning state.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingBucketVersioningStatus {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applied_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub noncurrent_retention_days: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applied_retention_days: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub applied_mode: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+    pub mode: String,
+    pub state: String,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingBucketStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub used_bytes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub versioning: Option<AppHostingBucketVersioningStatus>,
     pub name: String,
     pub status: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status_message: Option<String>,
     pub capacity_bytes: i64,
     pub usage_stale: bool,
+}
+
+/// Filter and pagination parameters for listing bucket object versions.
+#[derive(Debug, Clone, Default)]
+pub struct AppHostingBucketVersionQuery {
+    pub prefix: Option<String>,
+    pub key_marker: Option<String>,
+    pub version_id_marker: Option<String>,
+    pub limit: Option<i64>,
+}
+
+/// One object version (or delete marker) in the environment's bucket.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingBucketObjectVersion {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_modified: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub etag: Option<String>,
+    pub key: String,
+    pub version_id: String,
+    pub size: i64,
+    pub is_latest: bool,
+    pub is_delete_marker: bool,
+}
+
+/// A page of object versions in the environment's bucket.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingBucketObjectVersionPage {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_key_marker: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_version_id_marker: Option<String>,
+    #[serde(deserialize_with = "null_as_empty")]
+    pub versions: Vec<AppHostingBucketObjectVersion>,
+    pub truncated: bool,
+}
+
+/// Request to restore a prior version of a bucket object. `confirm` must be true.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingBucketObjectRestoreRequest {
+    pub key: String,
+    pub version_id: String,
+    pub confirm: bool,
+}
+
+/// Result of restoring a prior bucket object version as the current object.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingBucketObjectRestore {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restored_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub etag: Option<String>,
+    pub key: String,
+    pub source_version_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub restored_version_id: Option<String>,
 }
 
 /// The Custd GitHub App install URL to open in a browser, and when it expires.
@@ -1303,6 +1399,75 @@ impl CustdClient {
             Method::Post,
             &org_database_path(env, organisation_uuid, "/retire")?,
             Some(request),
+        )
+    }
+
+    /// List object versions in the project environment's private bucket.
+    pub fn list_app_hosting_bucket_versions(
+        &self,
+        env: &AppHostingEnvironment,
+        query: &AppHostingBucketVersionQuery,
+    ) -> Result<AppHostingBucketObjectVersionPage> {
+        if let Some(limit) = query.limit
+            && limit < 0
+        {
+            return Err(Error::InvalidInput(
+                "app hosting bucket version limit must be positive".into(),
+            ));
+        }
+        let mut params = Vec::new();
+        if let Some(prefix) = query.prefix.as_deref().filter(|s| !s.is_empty()) {
+            params.push(format!("prefix={}", percent_encode(prefix)));
+        }
+        if let Some(key_marker) = query.key_marker.as_deref().filter(|s| !s.is_empty()) {
+            params.push(format!("keyMarker={}", percent_encode(key_marker)));
+        }
+        if let Some(version_id_marker) =
+            query.version_id_marker.as_deref().filter(|s| !s.is_empty())
+        {
+            params.push(format!(
+                "versionIdMarker={}",
+                percent_encode(version_id_marker)
+            ));
+        }
+        if let Some(limit) = query.limit.filter(|&n| n > 0) {
+            params.push(format!("limit={limit}"));
+        }
+        let suffix = if params.is_empty() {
+            "/bucket/versions".to_string()
+        } else {
+            format!("/bucket/versions?{}", params.join("&"))
+        };
+        self.call(Method::Get, &app_hosting_path(env, &suffix)?, NO_BODY)
+    }
+
+    /// Restore a prior version of a bucket object as the current object; `confirm` must be true.
+    pub fn restore_app_hosting_bucket_object(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingBucketObjectRestoreRequest,
+    ) -> Result<AppHostingBucketObjectRestore> {
+        let key = request.key.trim();
+        if key.is_empty() {
+            return Err(Error::InvalidInput(
+                "app hosting bucket object restore needs a key".into(),
+            ));
+        }
+        let version_id = request.version_id.trim();
+        if version_id.is_empty() {
+            return Err(Error::InvalidInput(
+                "app hosting bucket object restore needs a version id".into(),
+            ));
+        }
+        let payload = AppHostingBucketObjectRestoreRequest {
+            key: key.to_owned(),
+            version_id: version_id.to_owned(),
+            confirm: request.confirm,
+        };
+        self.call(
+            Method::Post,
+            &app_hosting_path(env, "/bucket/restore")?,
+            Some(&payload),
         )
     }
 }
