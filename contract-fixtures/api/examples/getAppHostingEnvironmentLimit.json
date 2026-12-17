@@ -15,6 +15,15 @@
     },
     "hostingPoolDetail": "example",
     "limit": 1,
+    "packages": [
+      {
+        "appFilesFloorGib": 1,
+        "cpuMillicores": 1,
+        "memoryMib": 1,
+        "size": "1x",
+        "storageGib": 1
+      }
+    ],
     "used": 1
   },
   "minimal": {
