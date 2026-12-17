@@ -150,7 +150,6 @@ class AppHostingStorageVolume(TypedDict):
 
 
 AppHostingBucketVersioningMode = Literal["off", "enabled", "suspended"]
-AppHostingBucketVersioningState = Literal["not_configured", "pending", "applied", "degraded", "refused"]
 
 
 class AppHostingBucket(TypedDict):
@@ -391,10 +390,10 @@ class AppHostingScheduleRunAccepted(TypedDict):
 
 
 class AppHostingBucketVersioningStatus(TypedDict):
-    mode: AppHostingBucketVersioningMode
-    state: AppHostingBucketVersioningState
+    mode: str
+    state: str
     noncurrentRetentionDays: NotRequired[int]
-    appliedMode: NotRequired[AppHostingBucketVersioningMode]
+    appliedMode: NotRequired[str]
     appliedRetentionDays: NotRequired[int]
     appliedAt: NotRequired[str]
     error: NotRequired[str]
