@@ -211,6 +211,8 @@ pub struct AppHostingEnvVar {
 }
 
 /// The app's PostgreSQL database. `migration_command` runs once per release before it serves.
+/// `storage_gib` is the database server's data disk in whole GiB (1-1024); `None` omits it and the
+/// server uses its default of 2.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingDatabase {
@@ -229,6 +231,8 @@ pub struct AppHostingDatabase {
     pub migration_command: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub per_organisation: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage_gib: Option<i64>,
 }
 
 /// One organisation's dedicated PostgreSQL database in a 1B-b app.

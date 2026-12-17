@@ -173,6 +173,7 @@ class AppHostingOrgDatabasesTest(unittest.TestCase):
         fixture = json.loads(fixture_path.read_text(encoding="utf-8"))
         decl: AppHostingDeclaration = fixture["declaration"]
         self.assertTrue(decl["database"]["perOrganisation"])
+        self.assertEqual(8, decl["database"]["storageGib"])
         self.assertEqual("/data/scratch", decl["storage"][0]["mountPath"])
 
         calls: list[tuple[str, str]] = []

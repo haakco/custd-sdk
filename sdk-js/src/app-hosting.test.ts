@@ -189,6 +189,7 @@ describe("AppHostingClient org databases and nvme_managed storage", () => {
       retireRequest: { retainDays?: number; confirm: boolean };
     };
     expect(fixture.declaration.database?.perOrganisation).toBe(true);
+    expect(fixture.declaration.database?.storageGib).toBe(8);
     expect(fixture.declaration.storage?.[0]?.mountPath).toBe("/data/scratch");
 
     const calls: string[] = [];
