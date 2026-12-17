@@ -2,9 +2,7 @@
   "maximal": {
     "declaration": {
       "bucket": {
-        "noncurrentRetentionDays": 1,
-        "packageGib": 1,
-        "versioning": "enabled"
+        "packageGib": 1
       },
       "database": {
         "engine": "postgres",
