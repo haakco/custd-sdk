@@ -1,5 +1,10 @@
 {
   "maximal": {
+    "extraStorage": {
+      "blockGb": 1,
+      "maxGib": 1,
+      "stepGib": 1
+    },
     "hostingPool": {
       "remaining": {
         "cpuRequestMillicores": 1,
