@@ -126,6 +126,8 @@ pub struct AppHostingServer {
     pub runtime_version: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package_size: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extra_storage_gib: Option<i64>,
     #[serde(
         default,
         deserialize_with = "null_as_empty",
@@ -405,15 +407,43 @@ pub struct AppHostingEnvironmentLimitRequest {
     pub limit: i64,
 }
 
+/// Extra NVMe storage block sizing rules advertised for server packages.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingExtraStorage {
+    pub block_gb: i64,
+    pub max_gib: i64,
+    pub step_gib: i64,
+}
+
+/// One advertised server package size and its resource/storage allocations.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPackage {
+    pub size: String,
+    pub cpu_millicores: i64,
+    pub memory_mib: i64,
+    pub storage_gib: i64,
+    pub app_files_floor_gib: i64,
+}
+
 /// How many server-side app environments the company may hold and holds. Only a platform
 /// operator sees `hosting_pool`, or `hosting_pool_detail` when it could not be read.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingEnvironmentLimit {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub extra_storage: Option<AppHostingExtraStorage>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hosting_pool: Option<AppHostingPool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hosting_pool_detail: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub packages: Vec<AppHostingPackage>,
     pub limit: i64,
     pub used: i64,
 }

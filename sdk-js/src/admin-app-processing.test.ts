@@ -1,13 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
+  type AppProcessingConfig,
   type AppProcessingCreateJobRequest,
   type AppProcessingJob,
   type AppProcessingJobList,
   type AppProcessingMergeCandidatesRequest,
   type AppProcessingStatus,
+  type AppProcessingUsage,
   PROCESSING_MERGE_STRATEGIES,
   threeWayMerge,
+  type UpdateAppProcessingConfigRequest,
 } from "./admin-app-processing";
 import { CustdClient } from "./index";
 
@@ -18,6 +21,9 @@ type AppProcessingFixture = {
   status: AppProcessingStatus;
   mergeCandidatesRequest: AppProcessingMergeCandidatesRequest;
   jobMerged: AppProcessingJob;
+  config: AppProcessingConfig;
+  updateConfigRequest: UpdateAppProcessingConfigRequest;
+  usage: AppProcessingUsage;
 };
 
 const fixture = JSON.parse(
@@ -76,6 +82,40 @@ describe("app processing server routes", () => {
       ],
       ["http://localhost:8080/api/v1/app-processing/meridian/status", "GET"],
       ["http://localhost:8080/api/v1/app-processing/meridian/candidates/merge", "POST"],
+    ]);
+  });
+
+  it("reads and updates config, reads usage, and preserves extended job provenance fields", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(fixture.config, 200))
+      .mockResolvedValueOnce(jsonResponse(fixture.config, 200))
+      .mockResolvedValueOnce(jsonResponse(fixture.usage, 200))
+      .mockResolvedValueOnce(jsonResponse(fixture.jobList, 200));
+    const client = newClient(fetchImpl);
+
+    expect(await client.admin.authProjects.getAppProcessingConfig("meridian")).toEqual(fixture.config);
+    expect(await client.admin.authProjects.updateAppProcessingConfig("meridian", fixture.updateConfigRequest)).toEqual(
+      fixture.config,
+    );
+    expect(
+      await client.admin.authProjects.getAppProcessingUsage("meridian", {
+        month: "2026-12",
+        organisationId: "org-1",
+      }),
+    ).toEqual(fixture.usage);
+    await client.admin.authProjects.listAppProcessingJobs("meridian", "org-1", { limit: 10, offset: 20 });
+
+    expect(fixture.jobMerged.engineUsed).toBe("tesseract");
+    expect(fixture.jobMerged.fallbackReason).toBe("vision_not_opted_in");
+    expect(fixture.jobMerged.classificationStatus).toBe("not_opted_in");
+
+    const calls = fetchImpl.mock.calls.map(([url, init]) => [String(url), (init as RequestInit).method]);
+    expect(calls).toEqual([
+      ["http://localhost:8080/api/v1/app-processing/meridian/config", "GET"],
+      ["http://localhost:8080/api/v1/app-processing/meridian/config", "PUT"],
+      ["http://localhost:8080/api/v1/app-processing/meridian/usage?month=2026-12&organisationId=org-1", "GET"],
+      ["http://localhost:8080/api/v1/app-processing/meridian/jobs?organisationId=org-1&limit=10&offset=20", "GET"],
     ]);
   });
 

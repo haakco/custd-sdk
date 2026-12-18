@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.167.0";
+    public const VERSION = "3.168.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -470,6 +470,24 @@ final class CustdClient
     public function adminApps(): Admin\AppClient
     {
         return new Admin\AppClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    /** Private files, download grants, quotas, bulk imports, and client-facing S3 buckets (/api/v1/files). */
+    public function files(): Files\Client
+    {
+        return new Files\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    /** App-scoped transactional email/SMS templates, provider settings, and deliveries (/v1/app-notifications). */
+    public function appNotifications(): AppNotifications\Client
+    {
+        return new AppNotifications\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    /** Write-only project environment secrets and consumer bindings (/api/v1/project-secrets). */
+    public function projectSecrets(): ProjectSecrets\Client
+    {
+        return new ProjectSecrets\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
     /**

@@ -27,11 +27,14 @@ use HaakCo\Custd\Admin\AuthProject\CreateRequest;
 use HaakCo\Custd\Admin\AuthProject\DesiredStateRequest;
 use HaakCo\Custd\Admin\AuthProject\DirectoryRequest;
 use HaakCo\Custd\Admin\AuthProject\DirectoryStatus;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentAccountWebhook;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentAccountWebhookUpsertRequest;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentCreateRequest;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentDeletion;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentDeletionRequest;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentOffboarding;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentOffboardRequest;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentOrganisation;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentOrganisationList;
 use HaakCo\Custd\Admin\AuthProject\Invitation;
 use HaakCo\Custd\Admin\AuthProject\InvitationIssueRequest;
@@ -43,7 +46,10 @@ use HaakCo\Custd\Admin\AuthProject\ListResponse;
 use HaakCo\Custd\Admin\AuthProject\MembershipRevocation;
 use HaakCo\Custd\Admin\AuthProject\MembershipRevokeRequest;
 use HaakCo\Custd\Admin\AuthProject\Operation;
+use HaakCo\Custd\Admin\AuthProject\OrganisationPolicyUpdateRequest;
 use HaakCo\Custd\Admin\AuthProject\Preview;
+use HaakCo\Custd\Admin\AuthProject\PrincipalImportRequest;
+use HaakCo\Custd\Admin\AuthProject\PrincipalImportResponse;
 use HaakCo\Custd\Admin\AuthProject\ProfileValuesRequest;
 use HaakCo\Custd\Admin\AuthProject\ProjectDeletion;
 use HaakCo\Custd\Admin\AuthProject\ProjectDeletionRequest;
@@ -604,6 +610,54 @@ final class AuthProjectClient
         $path = self::environmentPath($projectId, $environmentId) . "/organisations";
 
         return EnvironmentOrganisationList::fromPayload($this->call("GET", $path, null, $options));
+    }
+
+    /** Update an environment organisation's policy settings (such as mfaRequired). */
+    public function updateAuthProjectOrganisation(
+        string $projectId,
+        string $environmentId,
+        string $organisationId,
+        OrganisationPolicyUpdateRequest $body,
+        ?RequestOptions $options = null,
+    ): EnvironmentOrganisation {
+        $path = self::environmentPath($projectId, $environmentId) . "/organisations/" . self::segment($organisationId);
+
+        return EnvironmentOrganisation::fromPayload($this->call("PATCH", $path, $body->toPayload(), $options));
+    }
+
+    /** Bulk import application principals into an environment. */
+    public function importApplicationPrincipals(
+        string $projectId,
+        string $environmentId,
+        PrincipalImportRequest $body,
+        ?RequestOptions $options = null,
+    ): PrincipalImportResponse {
+        $path = self::environmentPath($projectId, $environmentId) . "/principals/import";
+
+        return PrincipalImportResponse::fromPayload($this->call("POST", $path, $body->toPayload(), $options));
+    }
+
+    /** Read the environment's account-change webhook configuration. */
+    public function getAuthProjectAccountWebhook(
+        string $projectId,
+        string $environmentId,
+        ?RequestOptions $options = null,
+    ): EnvironmentAccountWebhook {
+        $path = self::environmentPath($projectId, $environmentId) . "/account-webhooks";
+
+        return EnvironmentAccountWebhook::fromPayload($this->call("GET", $path, null, $options));
+    }
+
+    /** Create or update the environment's account-change webhook configuration. */
+    public function upsertAuthProjectAccountWebhook(
+        string $projectId,
+        string $environmentId,
+        EnvironmentAccountWebhookUpsertRequest $body,
+        ?RequestOptions $options = null,
+    ): EnvironmentAccountWebhook {
+        $path = self::environmentPath($projectId, $environmentId) . "/account-webhooks";
+
+        return EnvironmentAccountWebhook::fromPayload($this->call("PUT", $path, $body->toPayload(), $options));
     }
 
     /**

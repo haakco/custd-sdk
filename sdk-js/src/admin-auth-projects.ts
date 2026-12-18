@@ -10,12 +10,16 @@
 // the option unset.
 
 import {
+  type AppProcessingConfig,
   type AppProcessingCreateJobRequest,
   type AppProcessingJob,
   type AppProcessingJobList,
   type AppProcessingMergeCandidatesRequest,
   type AppProcessingStatus,
+  type AppProcessingUsage,
+  type AppProcessingUsageQuery,
   appProcessingPath,
+  type UpdateAppProcessingConfigRequest,
 } from "./admin-app-processing.js";
 import {
   APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS,
@@ -639,6 +643,69 @@ export type AuthProjectEnvironmentOrganisationList = {
   projectId: string;
   environmentId: string;
   organisations: AuthProjectEnvironmentOrganisation[] | null;
+};
+
+/** Request options for listing app processing jobs with optional pagination. */
+export type AppProcessingListJobsOptions = RequestOptions & {
+  limit?: number;
+  offset?: number;
+};
+
+/** One row in a bulk principal import. Never log `passwordHash`. */
+export type PrincipalImportRow = {
+  email: string;
+  firstName?: string;
+  lastName?: string;
+  organisationId?: string;
+  organisationSlug?: string;
+  passwordHash?: string;
+  role?: string;
+  roles?: string[];
+};
+
+export type PrincipalImportRequest = {
+  rows: PrincipalImportRow[];
+};
+
+export type PrincipalImportRowStatus = "created" | "linked" | "refused";
+
+export type PrincipalImportRowResult = {
+  row: number;
+  email: string;
+  status: PrincipalImportRowStatus;
+  principalId?: string;
+  reason?: string;
+};
+
+export type PrincipalImportResponse = {
+  projectId: string;
+  environmentId: string;
+  total: number;
+  created: number;
+  linked: number;
+  refused: number;
+  results: PrincipalImportRowResult[];
+};
+
+export type OrganisationPolicyUpdateRequest = {
+  mfaRequired: boolean | null;
+};
+
+export type EnvironmentAccountWebhookUpsertRequest = {
+  endpointUrl: string;
+  enabled: boolean;
+  eventTypes: string[];
+};
+
+export type EnvironmentAccountWebhook = {
+  id: string;
+  companyId: string;
+  environmentId: string;
+  subscriptionId?: string;
+  endpointUrl: string;
+  enabled: boolean;
+  eventTypes: string[];
+  createdAt: string;
 };
 
 /** Body of clients/reconcile: the revision the caller read. */
@@ -1448,13 +1515,26 @@ export class AuthProjectAdminClient {
   }
 
   /** List processing jobs for an organisation. */
-  listAppProcessingJobs(slug: string, organisationId: string, options?: RequestOptions): Promise<AppProcessingJobList> {
+  listAppProcessingJobs(
+    slug: string,
+    organisationId: string,
+    options?: AppProcessingListJobsOptions,
+  ): Promise<AppProcessingJobList> {
     const query = new URLSearchParams({ organisationId });
+    if (options?.limit !== undefined) query.set("limit", String(options.limit));
+    if (options?.offset !== undefined) query.set("offset", String(options.offset));
     return this.nonAdminRequest<AppProcessingJobList>(
       "GET",
       `${appProcessingPath(slug)}/jobs?${query.toString()}`,
       undefined,
-      options,
+      options
+        ? {
+            signal: options.signal,
+            idempotencyKey: options.idempotencyKey,
+            owningUserUuid: options.owningUserUuid,
+            metadata: options.metadata,
+          }
+        : undefined,
     );
   }
 
@@ -1489,6 +1569,40 @@ export class AuthProjectAdminClient {
       "POST",
       `${appProcessingPath(slug)}/candidates/merge`,
       request,
+      options,
+    );
+  }
+
+  /** Get app processing configuration (vision opt-in, model, cap, categories, month spend). */
+  getAppProcessingConfig(slug: string, options?: RequestOptions): Promise<AppProcessingConfig> {
+    return this.nonAdminRequest<AppProcessingConfig>("GET", `${appProcessingPath(slug)}/config`, undefined, options);
+  }
+
+  /** Update app processing configuration. */
+  updateAppProcessingConfig(
+    slug: string,
+    request: UpdateAppProcessingConfigRequest,
+    options?: RequestOptions,
+  ): Promise<AppProcessingConfig> {
+    return this.nonAdminRequest<AppProcessingConfig>("PUT", `${appProcessingPath(slug)}/config`, request, options);
+  }
+
+  /** Get app processing monthly usage and fallback/vision job counts. */
+  getAppProcessingUsage(
+    slug: string,
+    query: AppProcessingUsageQuery = {},
+    options?: RequestOptions,
+  ): Promise<AppProcessingUsage> {
+    const params = new URLSearchParams();
+    if (query.month !== undefined && query.month !== "") params.set("month", query.month);
+    if (query.organisationId !== undefined && query.organisationId !== "") {
+      params.set("organisationId", query.organisationId);
+    }
+    const qs = params.toString();
+    return this.nonAdminRequest<AppProcessingUsage>(
+      "GET",
+      `${appProcessingPath(slug)}/usage${qs ? `?${qs}` : ""}`,
+      undefined,
       options,
     );
   }
@@ -1671,6 +1785,51 @@ export class AuthProjectAdminClient {
   ): Promise<AuthProjectEnvironmentOrganisationList> {
     const path = `${environmentDesiredStatePath(projectId, environmentId)}/organisations`;
     return this.request<AuthProjectEnvironmentOrganisationList>("GET", path, undefined, options);
+  }
+
+  /** Update an organisation's MFA enforcement policy. */
+  updateAuthProjectOrganisation(
+    projectId: string,
+    environmentId: string,
+    organisationId: string,
+    request: OrganisationPolicyUpdateRequest,
+    options?: RequestOptions,
+  ): Promise<AuthProjectEnvironmentOrganisation> {
+    const path = `${environmentDesiredStatePath(projectId, environmentId)}/organisations/${encodeURIComponent(organisationId)}`;
+    return this.request<AuthProjectEnvironmentOrganisation>("PATCH", path, request, options);
+  }
+
+  /** Bulk import application principals from structured JSON rows or a CSV string (max 500 rows). */
+  importApplicationPrincipals(
+    projectId: string,
+    environmentId: string,
+    input: PrincipalImportRequest | string,
+    options?: RequestOptions,
+  ): Promise<PrincipalImportResponse> {
+    const body: PrincipalImportRequest = typeof input === "string" ? { rows: parsePrincipalImportCsv(input) } : input;
+    const path = `${environmentDesiredStatePath(projectId, environmentId)}/principals/import`;
+    return this.request<PrincipalImportResponse>("POST", path, body, options);
+  }
+
+  /** Read the environment's account-change webhook config. */
+  getAuthProjectAccountWebhook(
+    projectId: string,
+    environmentId: string,
+    options?: RequestOptions,
+  ): Promise<EnvironmentAccountWebhook> {
+    const path = `${environmentDesiredStatePath(projectId, environmentId)}/account-webhooks`;
+    return this.request<EnvironmentAccountWebhook>("GET", path, undefined, options);
+  }
+
+  /** Configure the environment's account-change webhook. */
+  upsertAuthProjectAccountWebhook(
+    projectId: string,
+    environmentId: string,
+    request: EnvironmentAccountWebhookUpsertRequest,
+    options?: RequestOptions,
+  ): Promise<EnvironmentAccountWebhook> {
+    const path = `${environmentDesiredStatePath(projectId, environmentId)}/account-webhooks`;
+    return this.request<EnvironmentAccountWebhook>("PUT", path, request, options);
   }
 
   /**
@@ -1966,6 +2125,120 @@ const directoryActions: readonly AuthProjectDirectoryAction[] = ["enable", "paus
 // segment is escaped so a caller-supplied identifier cannot reshape the path.
 function environmentDesiredStatePath(projectId: string, environmentId: string): string {
   return `/auth-projects/${encodeURIComponent(projectId)}` + `/environments/${encodeURIComponent(environmentId)}`;
+}
+
+/**
+ * Parse a CSV string into `PrincipalImportRow[]`. Accepts camelCase or snake_case headers:
+ * `email` (required), `firstName`/`first_name`, `lastName`/`last_name`, `passwordHash`/`password_hash`,
+ * `organisationId`/`organisation_id`, `organisationSlug`/`organisation_slug`, `role`, `roles` (`;` or `|` separated).
+ */
+export function parsePrincipalImportCsv(csv: string): PrincipalImportRow[] {
+  const records = parseCsvRecords(csv);
+  if (records.length === 0) return [];
+  const headerRow = records[0];
+  if (!headerRow) return [];
+  const headers = headerRow.map((h) => h.trim().toLowerCase().replace(/_/g, ""));
+  if (!headers.includes("email")) {
+    throw new Error("custd: principal import CSV requires an 'email' header column");
+  }
+  const rows: PrincipalImportRow[] = [];
+  for (let i = 1; i < records.length; i += 1) {
+    const cells = records[i];
+    if (!cells || cells.every((c) => c.trim() === "")) continue;
+    const row: PrincipalImportRow = { email: "" };
+    for (let col = 0; col < headers.length; col += 1) {
+      const value = (cells[col] ?? "").trim();
+      if (value === "") continue;
+      switch (headers[col]) {
+        case "email":
+          row.email = value;
+          break;
+        case "firstname":
+          row.firstName = value;
+          break;
+        case "lastname":
+          row.lastName = value;
+          break;
+        case "passwordhash":
+          row.passwordHash = value;
+          break;
+        case "organisationid":
+          row.organisationId = value;
+          break;
+        case "organisationslug":
+          row.organisationSlug = value;
+          break;
+        case "role":
+          row.role = value;
+          break;
+        case "roles":
+          row.roles = value
+            .split(/[;|]/)
+            .map((r) => r.trim())
+            .filter((r) => r.length > 0);
+          break;
+        default:
+          break;
+      }
+    }
+    if (row.email === "") {
+      throw new Error(`custd: principal import CSV row ${i + 1} is missing required email`);
+    }
+    rows.push(row);
+  }
+  return rows;
+}
+
+function parseCsvRecords(csv: string): string[][] {
+  const input = csv.replace(/^\uFEFF/, "");
+  const records: string[][] = [];
+  let row: string[] = [];
+  let cell = "";
+  let inQuotes = false;
+
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (input[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+      continue;
+    }
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ",") {
+      row.push(cell);
+      cell = "";
+    } else if (ch === "\r") {
+      if (input[i + 1] === "\n") i += 1;
+      row.push(cell);
+      records.push(row);
+      row = [];
+      cell = "";
+    } else if (ch === "\n") {
+      row.push(cell);
+      records.push(row);
+      row = [];
+      cell = "";
+    } else {
+      cell += ch;
+    }
+  }
+  if (inQuotes) {
+    throw new Error("custd: principal import CSV has an unterminated quoted field");
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    records.push(row);
+  }
+  return records;
 }
 
 function appReleasesPath(projectId: string, environmentId: string): string {

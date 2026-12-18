@@ -16,6 +16,7 @@ final readonly class SiteTrafficSlowPathDay
         public int $p95Ms,
         public int $p99Ms,
         public int $maxMs,
+        public ?int $errorCount = null,
     ) {
     }
 
@@ -28,6 +29,7 @@ final readonly class SiteTrafficSlowPathDay
             Fields::integer($payload, 'p95Ms'),
             Fields::integer($payload, 'p99Ms'),
             Fields::integer($payload, 'maxMs'),
+            Fields::optionalInteger($payload, 'errorCount'),
         );
     }
 }
