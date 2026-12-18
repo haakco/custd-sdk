@@ -95,6 +95,7 @@ class SiteTrafficSlowPathDay(TypedDict):
     p95Ms: int
     p99Ms: int
     maxMs: int
+    errorCount: NotRequired[int]
 
 
 class SiteTrafficSlowPath(TypedDict):
@@ -107,6 +108,7 @@ class SiteTrafficSlowPath(TypedDict):
     p99Ms: NotRequired[int]
     peakAt: NotRequired[str]
     peakP95Ms: NotRequired[int]
+    errorCount: NotRequired[int]
     days: NotRequired[list[SiteTrafficSlowPathDay]]
 
 

@@ -32,6 +32,9 @@ class AppProcessingTests(unittest.TestCase):
             (200, FIXTURE["jobQueued"]),
             (200, FIXTURE["status"]),
             (201, FIXTURE["jobMerged"]),
+            (200, FIXTURE["config"]),
+            (200, FIXTURE["config"]),
+            (200, FIXTURE["usage"]),
         ]
 
         def transport(
@@ -69,6 +72,22 @@ class AppProcessingTests(unittest.TestCase):
             "meridian", FIXTURE["mergeCandidatesRequest"]
         )
         self.assertEqual(merged["jobId"], "merged-1")
+        self.assertEqual(merged["engineUsed"], "tesseract")
+        self.assertEqual(merged["fallbackReason"], "vision_not_opted_in")
+        self.assertEqual(merged["classificationStatus"], "not_opted_in")
+
+        config = client.admin.auth_projects.get_app_processing_config("meridian")
+        self.assertTrue(config["visionOptedIn"])
+
+        updated_config = client.admin.auth_projects.update_app_processing_config(
+            "meridian", FIXTURE["updateConfigRequest"]
+        )
+        self.assertEqual(updated_config["preferredModel"], "gpt-4o-mini")
+
+        usage = client.admin.auth_projects.get_app_processing_usage(
+            "meridian", month="2026-12", organisation_id=org_id
+        )
+        self.assertEqual(usage["visionJobsCount"], 3)
 
         self.assertEqual(
             [(m, u, b) for m, u, b, _ in recorded],
@@ -85,6 +104,17 @@ class AppProcessingTests(unittest.TestCase):
                     "POST",
                     "http://localhost:8080/api/v1/app-processing/meridian/candidates/merge",
                     FIXTURE["mergeCandidatesRequest"],
+                ),
+                ("GET", "http://localhost:8080/api/v1/app-processing/meridian/config", None),
+                (
+                    "PUT",
+                    "http://localhost:8080/api/v1/app-processing/meridian/config",
+                    FIXTURE["updateConfigRequest"],
+                ),
+                (
+                    "GET",
+                    f"http://localhost:8080/api/v1/app-processing/meridian/usage?month=2026-12&organisationId={org_id}",
+                    None,
                 ),
             ],
         )

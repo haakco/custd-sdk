@@ -10,6 +10,8 @@ actor and leaves the option unset.
 
 from __future__ import annotations
 
+import csv
+import io
 import urllib.parse
 import uuid
 from typing import Any, Literal, NotRequired, TypedDict, cast
@@ -57,11 +59,14 @@ from .admin_auth_project_hosting import (
     PurchaseHandoffCredentialList,
 )
 from .app_processing import (
+    AppProcessingConfig,
     AppProcessingCreateJobRequest,
     AppProcessingJob,
     AppProcessingJobList,
     AppProcessingMergeCandidatesRequest,
     AppProcessingStatus,
+    AppProcessingUsage,
+    UpdateAppProcessingConfigRequest,
 )
 from .app_profile import ApplicationProfileAddress
 from .client import AdminClient, AdminRequestOptions
@@ -695,6 +700,77 @@ class AuthProjectEnvironmentOrganisationList(TypedDict):
     projectId: str
     environmentId: str
     organisations: list[AuthProjectEnvironmentOrganisation]
+
+
+class AuthProjectOrganisationUpdateRequest(TypedDict):
+    """Update mutable policy settings on one environment organisation."""
+
+    mfaRequired: bool | None
+
+
+class PrincipalImportRow(TypedDict):
+    """One account row submitted to ``import_application_principals``."""
+
+    email: str
+    firstName: NotRequired[str]
+    lastName: NotRequired[str]
+    passwordHash: NotRequired[str]
+    role: NotRequired[str]
+    roles: NotRequired[list[str]]
+    organisationId: NotRequired[str]
+    organisationSlug: NotRequired[str]
+
+
+class PrincipalImportRequest(TypedDict):
+    """Batch principal import request for an environment."""
+
+    rows: list[PrincipalImportRow]
+
+
+PrincipalImportRowStatus = Literal["created", "linked", "refused"]
+
+
+class PrincipalImportRowResult(TypedDict):
+    """Outcome for one imported principal row."""
+
+    row: int
+    email: str
+    status: PrincipalImportRowStatus
+    principalId: NotRequired[str]
+    reason: NotRequired[str]
+
+
+class PrincipalImportResponse(TypedDict):
+    """Aggregate outcome of a principal import call."""
+
+    projectId: str
+    environmentId: str
+    total: int
+    created: int
+    linked: int
+    refused: int
+    results: list[PrincipalImportRowResult]
+
+
+class AuthProjectAccountWebhookUpsertRequest(TypedDict):
+    """Configure an environment's account-change webhook endpoint."""
+
+    endpointUrl: str
+    enabled: bool
+    eventTypes: list[str]
+
+
+class AuthProjectAccountWebhook(TypedDict):
+    """An environment's configured account-change webhook."""
+
+    id: str
+    companyId: str
+    environmentId: str
+    endpointUrl: str
+    enabled: bool
+    eventTypes: list[str]
+    createdAt: str
+    subscriptionId: NotRequired[str]
 
 
 class AuthProjectClientSyncRequest(TypedDict):
@@ -1794,9 +1870,17 @@ class AuthProjectAdminClient:
         slug: str,
         organisation_id: str,
         options: AdminRequestOptions | None = None,
+        *,
+        limit: int | None = None,
+        offset: int | None = None,
     ) -> AppProcessingJobList:
         """List processing jobs for an organisation."""
-        query = urllib.parse.urlencode({"organisationId": organisation_id})
+        params: dict[str, str] = {"organisationId": organisation_id}
+        if limit is not None:
+            params["limit"] = str(limit)
+        if offset is not None:
+            params["offset"] = str(offset)
+        query = urllib.parse.urlencode(params)
         path = f"/api/v1/app-processing/{_segment(slug)}/jobs?{query}"
         return _wire_decode(
             AppProcessingJobList,
@@ -1841,6 +1925,119 @@ class AuthProjectAdminClient:
         return _wire_decode(
             AppProcessingJob,
             _wire_request(self._admin, "POST", path, body=dict(request), options=options),
+        )
+
+    def get_app_processing_config(
+        self,
+        slug: str,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingConfig:
+        """Read per-app processing configuration (vision opt-in, cap, categories)."""
+        path = f"/api/v1/app-processing/{_segment(slug)}/config"
+        return _wire_decode(
+            AppProcessingConfig,
+            _wire_request(self._admin, "GET", path, options=options),
+        )
+
+    def update_app_processing_config(
+        self,
+        slug: str,
+        request: UpdateAppProcessingConfigRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingConfig:
+        """Update per-app processing configuration."""
+        path = f"/api/v1/app-processing/{_segment(slug)}/config"
+        return _wire_decode(
+            AppProcessingConfig,
+            _wire_request(self._admin, "PUT", path, body=dict(request), options=options),
+        )
+
+    def get_app_processing_usage(
+        self,
+        slug: str,
+        *,
+        month: str | None = None,
+        organisation_id: str | None = None,
+        options: AdminRequestOptions | None = None,
+    ) -> AppProcessingUsage:
+        """Read monthly processing spend, cap, and job counts."""
+        path = f"/api/v1/app-processing/{_segment(slug)}/usage"
+        return _wire_decode(
+            AppProcessingUsage,
+            _wire_request(
+                self._admin,
+                "GET",
+                path,
+                query={"month": month, "organisationId": organisation_id},
+                options=options,
+            ),
+        )
+
+    def import_application_principals(
+        self,
+        project_id: str,
+        environment_id: str,
+        request: PrincipalImportRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> PrincipalImportResponse:
+        """Bulk-import application principals into an environment."""
+        path = f"{_environment_path(project_id, environment_id)}/principals/import"
+        return _wire_decode(
+            PrincipalImportResponse,
+            self._admin.request("POST", path, dict(request), options),
+        )
+
+    def import_application_principals_csv(
+        self,
+        project_id: str,
+        environment_id: str,
+        csv_text: str,
+        options: AdminRequestOptions | None = None,
+    ) -> PrincipalImportResponse:
+        """Parse a CSV string into :class:`PrincipalImportRow` entries and import them."""
+        rows = parse_principal_import_csv(csv_text)
+        return self.import_application_principals(project_id, environment_id, {"rows": rows}, options=options)
+
+    def update_auth_project_organisation(
+        self,
+        project_id: str,
+        environment_id: str,
+        organisation_id: str,
+        request: AuthProjectOrganisationUpdateRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AuthProjectEnvironmentOrganisation:
+        """Update mutable policy settings (such as ``mfaRequired``) on one organisation."""
+        path = f"{_environment_path(project_id, environment_id)}/organisations/{_segment(organisation_id)}"
+        return _wire_decode(
+            AuthProjectEnvironmentOrganisation,
+            self._admin.request("PATCH", path, dict(request), options),
+        )
+
+    def get_auth_project_account_webhook(
+        self,
+        project_id: str,
+        environment_id: str,
+        options: AdminRequestOptions | None = None,
+    ) -> AuthProjectAccountWebhook:
+        """Read the environment's account-change webhook configuration."""
+        path = f"{_environment_path(project_id, environment_id)}/account-webhooks"
+        return _wire_decode(
+            AuthProjectAccountWebhook,
+            self._admin.request("GET", path, None, options),
+        )
+
+    def upsert_auth_project_account_webhook(
+        self,
+        project_id: str,
+        environment_id: str,
+        request: AuthProjectAccountWebhookUpsertRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AuthProjectAccountWebhook:
+        """Create or update the environment's account-change webhook configuration."""
+        path = f"{_environment_path(project_id, environment_id)}/account-webhooks"
+        return _wire_decode(
+            AuthProjectAccountWebhook,
+            self._admin.request("PUT", path, dict(request), options),
         )
 
     def pause_app(self, slug: str, options: AdminRequestOptions | None = None) -> AppSummary:
@@ -2140,3 +2337,56 @@ def _app_release(release: dict[str, Any]) -> AppRelease:
     if isinstance(manifest, dict):
         manifest["files"] = manifest.get("files") or []
     return cast(AppRelease, release)
+
+
+_PRINCIPAL_CSV_ALIASES = {
+    "email": "email",
+    "firstname": "firstName",
+    "first_name": "firstName",
+    "lastname": "lastName",
+    "last_name": "lastName",
+    "passwordhash": "passwordHash",
+    "password_hash": "passwordHash",
+    "role": "role",
+    "roles": "roles",
+    "organisationid": "organisationId",
+    "organisation_id": "organisationId",
+    "organisationslug": "organisationSlug",
+    "organisation_slug": "organisationSlug",
+}
+
+
+def parse_principal_import_csv(csv_text: str) -> list[PrincipalImportRow]:
+    """Parse CSV text into :class:`PrincipalImportRow` dicts for principal import."""
+    reader = csv.DictReader(io.StringIO(csv_text.lstrip("\ufeff")))
+    if not reader.fieldnames:
+        raise ValueError("custd: principal import CSV must include a header row with email")
+    normalized_headers = {
+        raw: _PRINCIPAL_CSV_ALIASES.get(raw.strip().lower(), "") for raw in reader.fieldnames if raw is not None
+    }
+    if "email" not in normalized_headers.values():
+        raise ValueError("custd: principal import CSV must include an email column")
+
+    rows: list[PrincipalImportRow] = []
+    for row_number, raw_row in enumerate(reader, start=1):
+        mapped: dict[str, Any] = {}
+        for raw_key, value in raw_row.items():
+            if raw_key is None or value is None:
+                continue
+            target = normalized_headers.get(raw_key, "")
+            if not target:
+                continue
+            trimmed = value.strip()
+            if not trimmed:
+                continue
+            if target == "roles":
+                parsed_roles = [part.strip() for part in trimmed.replace(";", ",").split(",") if part.strip()]
+                if parsed_roles:
+                    mapped["roles"] = parsed_roles
+            else:
+                mapped[target] = trimmed
+        email = mapped.get("email", "")
+        if not email:
+            raise ValueError(f"custd: principal import CSV row {row_number} is missing email")
+        rows.append(cast(PrincipalImportRow, mapped))
+    return rows

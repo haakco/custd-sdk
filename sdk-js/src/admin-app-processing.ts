@@ -40,6 +40,14 @@ export type AppProcessingJob = {
   promptVersion: string;
   modelKey?: string;
   tierUsed?: string;
+  engineUsed?: string;
+  modelUsed?: string;
+  fallbackReason?: string;
+  configSummary?: unknown;
+  classificationCategory?: string;
+  classificationConfidence?: number;
+  classificationStatus?: string;
+  classificationReason?: string;
   attemptCount: number;
   inputTokens: number;
   outputTokens: number;
@@ -64,6 +72,45 @@ export type AppProcessingStatus = {
   status: string;
   appSlug: string;
   workerCount: number;
+};
+
+export type AppProcessingDocumentCategory = {
+  slug: string;
+  label: string;
+  description?: string;
+};
+
+export type AppProcessingConfig = {
+  appSlug: string;
+  visionOptedIn: boolean;
+  preferredProvider?: string;
+  preferredModel?: string;
+  monthlyCapMicrosUsd: number;
+  platformMaxCapMicrosUsd: number;
+  categories: AppProcessingDocumentCategory[];
+  currentMonthSpendMicrosUsd: number;
+};
+
+export type UpdateAppProcessingConfigRequest = {
+  visionOptedIn: boolean;
+  preferredProvider?: string;
+  preferredModel?: string;
+  monthlyCapMicrosUsd: number;
+  categories: AppProcessingDocumentCategory[];
+};
+
+export type AppProcessingUsage = {
+  monthKey: string;
+  spendMicrosUsd: number;
+  capMicrosUsd: number;
+  platformMaxCapMicrosUsd: number;
+  fallbackJobsCount: number;
+  visionJobsCount: number;
+};
+
+export type AppProcessingUsageQuery = {
+  month?: string;
+  organisationId?: string;
 };
 
 export type AppProcessingMergeCandidatesRequest = {

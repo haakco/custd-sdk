@@ -54,6 +54,12 @@ UNCHECKED_BODY: dict[str, str] = {
     "admin-api GET /api/v1/admin/audit/events/export": (
         "the method streams the raw download (format=csv or json) into a writer, not a decoded page"
     ),
+    "files-api GET /api/v1/files/downloads/{grantToken}": (
+        "the method returns raw downloaded file bytes, not a JSON document"
+    ),
+    "files-api GET /api/v1/files/organisations/{orgId}/export": (
+        "the method returns raw tar.gz archive bytes, not a JSON document"
+    ),
 }
 
 # Example bodies a method's own validation rightly refuses: the snapshot omits per-row results the

@@ -1,4 +1,4 @@
-import { type AppProcessingCreateJobRequest, type AppProcessingJob, type AppProcessingJobList, type AppProcessingMergeCandidatesRequest, type AppProcessingStatus } from "./admin-app-processing.js";
+import { type AppProcessingConfig, type AppProcessingCreateJobRequest, type AppProcessingJob, type AppProcessingJobList, type AppProcessingMergeCandidatesRequest, type AppProcessingStatus, type AppProcessingUsage, type AppProcessingUsageQuery, type UpdateAppProcessingConfigRequest } from "./admin-app-processing.js";
 import { type AppRealtimeGrant, type AppRealtimeGrantRequest, type AppRealtimePublishBatch, type AppRealtimePublishResult, type AppRealtimeStatus } from "./admin-app-realtime.js";
 import type { AppRelease, AppReleaseCreateRequest, AppReleaseList, AppReleasePromotion, AppReleaseUploadedFile } from "./admin-app-releases.js";
 import type { AppAuditEventBatch, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppServerCredential, AppServerCredentialList, AppUsageBatch, AppWriteResult } from "./admin-app-writes.js";
@@ -524,6 +524,60 @@ export type AuthProjectEnvironmentOrganisationList = {
     environmentId: string;
     organisations: AuthProjectEnvironmentOrganisation[] | null;
 };
+/** Request options for listing app processing jobs with optional pagination. */
+export type AppProcessingListJobsOptions = RequestOptions & {
+    limit?: number;
+    offset?: number;
+};
+/** One row in a bulk principal import. Never log `passwordHash`. */
+export type PrincipalImportRow = {
+    email: string;
+    firstName?: string;
+    lastName?: string;
+    organisationId?: string;
+    organisationSlug?: string;
+    passwordHash?: string;
+    role?: string;
+    roles?: string[];
+};
+export type PrincipalImportRequest = {
+    rows: PrincipalImportRow[];
+};
+export type PrincipalImportRowStatus = "created" | "linked" | "refused";
+export type PrincipalImportRowResult = {
+    row: number;
+    email: string;
+    status: PrincipalImportRowStatus;
+    principalId?: string;
+    reason?: string;
+};
+export type PrincipalImportResponse = {
+    projectId: string;
+    environmentId: string;
+    total: number;
+    created: number;
+    linked: number;
+    refused: number;
+    results: PrincipalImportRowResult[];
+};
+export type OrganisationPolicyUpdateRequest = {
+    mfaRequired: boolean | null;
+};
+export type EnvironmentAccountWebhookUpsertRequest = {
+    endpointUrl: string;
+    enabled: boolean;
+    eventTypes: string[];
+};
+export type EnvironmentAccountWebhook = {
+    id: string;
+    companyId: string;
+    environmentId: string;
+    subscriptionId?: string;
+    endpointUrl: string;
+    enabled: boolean;
+    eventTypes: string[];
+    createdAt: string;
+};
 /** Body of clients/reconcile: the revision the caller read. */
 export type AuthProjectClientSyncRequest = {
     expectedRevision: number;
@@ -986,13 +1040,19 @@ export declare class AuthProjectAdminClient {
     /** Submit a file in an organisation for asynchronous asset processing. */
     createAppProcessingJob(slug: string, request: AppProcessingCreateJobRequest, options?: RequestOptions): Promise<AppProcessingJob>;
     /** List processing jobs for an organisation. */
-    listAppProcessingJobs(slug: string, organisationId: string, options?: RequestOptions): Promise<AppProcessingJobList>;
+    listAppProcessingJobs(slug: string, organisationId: string, options?: AppProcessingListJobsOptions): Promise<AppProcessingJobList>;
     /** Fetch one processing job by UUID for an organisation. */
     getAppProcessingJob(slug: string, jobId: string, organisationId: string, options?: RequestOptions): Promise<AppProcessingJob>;
     /** Read visible asset-processing readiness and worker count for an app. */
     getAppProcessingStatus(slug: string, options?: RequestOptions): Promise<AppProcessingStatus>;
     /** Record a merged candidate provenance result for split text/description selection. */
     mergeAppProcessingCandidates(slug: string, request: AppProcessingMergeCandidatesRequest, options?: RequestOptions): Promise<AppProcessingJob>;
+    /** Get app processing configuration (vision opt-in, model, cap, categories, month spend). */
+    getAppProcessingConfig(slug: string, options?: RequestOptions): Promise<AppProcessingConfig>;
+    /** Update app processing configuration. */
+    updateAppProcessingConfig(slug: string, request: UpdateAppProcessingConfigRequest, options?: RequestOptions): Promise<AppProcessingConfig>;
+    /** Get app processing monthly usage and fallback/vision job counts. */
+    getAppProcessingUsage(slug: string, query?: AppProcessingUsageQuery, options?: RequestOptions): Promise<AppProcessingUsage>;
     /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
     deletePurchaseHandoffCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void>;
     /** Read the environment's authentication hostname, its state and the CNAME target it needs. */
@@ -1028,6 +1088,14 @@ export declare class AuthProjectAdminClient {
     actOnDirectory(projectId: string, environmentId: string, action: AuthProjectDirectoryAction, body: AuthProjectDirectoryRequest, options?: RequestOptions): Promise<AuthProjectOperation>;
     /** Report the organisations one environment's directory holds. */
     listEnvironmentOrganisations(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectEnvironmentOrganisationList>;
+    /** Update an organisation's MFA enforcement policy. */
+    updateAuthProjectOrganisation(projectId: string, environmentId: string, organisationId: string, request: OrganisationPolicyUpdateRequest, options?: RequestOptions): Promise<AuthProjectEnvironmentOrganisation>;
+    /** Bulk import application principals from structured JSON rows or a CSV string (max 500 rows). */
+    importApplicationPrincipals(projectId: string, environmentId: string, input: PrincipalImportRequest | string, options?: RequestOptions): Promise<PrincipalImportResponse>;
+    /** Read the environment's account-change webhook config. */
+    getAuthProjectAccountWebhook(projectId: string, environmentId: string, options?: RequestOptions): Promise<EnvironmentAccountWebhook>;
+    /** Configure the environment's account-change webhook. */
+    upsertAuthProjectAccountWebhook(projectId: string, environmentId: string, request: EnvironmentAccountWebhookUpsertRequest, options?: RequestOptions): Promise<EnvironmentAccountWebhook>;
     /**
      * List the application principals every directory in the environment holds. The
      * owning-user header is taken from `options` like the other project-auth reads,
@@ -1095,4 +1163,10 @@ export declare class AuthProjectAdminClient {
      */
     provisionRealm(projectId: string, environmentId: string, request: AuthProjectRealmProvisionRequest, options?: RequestOptions): Promise<AuthProjectRealmProvisionReceipt>;
 }
+/**
+ * Parse a CSV string into `PrincipalImportRow[]`. Accepts camelCase or snake_case headers:
+ * `email` (required), `firstName`/`first_name`, `lastName`/`last_name`, `passwordHash`/`password_hash`,
+ * `organisationId`/`organisation_id`, `organisationSlug`/`organisation_slug`, `role`, `roles` (`;` or `|` separated).
+ */
+export declare function parsePrincipalImportCsv(csv: string): PrincipalImportRow[];
 export {};

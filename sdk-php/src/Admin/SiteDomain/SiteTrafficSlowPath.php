@@ -21,6 +21,7 @@ final readonly class SiteTrafficSlowPath
         public ?string $peakAt = null,
         public ?int $peakP95Ms = null,
         public array $days = [],
+        public ?int $errorCount = null,
     ) {
     }
 
@@ -37,6 +38,7 @@ final readonly class SiteTrafficSlowPath
             Fields::optionalString($payload, 'peakAt'),
             Fields::optionalInteger($payload, 'peakP95Ms'),
             array_map(SiteTrafficSlowPathDay::fromPayload(...), Fields::optionalObjects($payload, 'days') ?? []),
+            Fields::optionalInteger($payload, 'errorCount'),
         );
     }
 }

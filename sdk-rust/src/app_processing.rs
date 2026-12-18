@@ -4,6 +4,7 @@
 use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::CustdClient;
+use crate::measurement::null_as_empty;
 use crate::transport::{Method, percent_encode};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -93,11 +94,28 @@ pub struct AppProcessingJob {
     pub extracted_text: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extracted_metadata: Option<Value>,
+    #[serde(default, deserialize_with = "null_as_empty")]
     pub result_artifact_file_ids: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_code: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub engine_used: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_used: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fallback_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub config_summary: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classification_status: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classification_category: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classification_confidence: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub classification_reason: Option<String>,
     pub created_at: String,
     pub updated_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -108,7 +126,75 @@ pub struct AppProcessingJob {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppProcessingJobList {
+    #[serde(default, deserialize_with = "null_as_empty")]
     pub jobs: Vec<AppProcessingJob>,
+}
+
+/// Optional filters and pagination for listing asset-processing jobs.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AppProcessingJobListQuery {
+    pub organisation_id: Option<String>,
+    pub limit: Option<i64>,
+    pub offset: Option<i64>,
+}
+
+/// One configured document classification category for an app.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppProcessingCategory {
+    pub slug: String,
+    pub label: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+/// Asset-processing vision, provider, spend-cap, and classification configuration for an app.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppProcessingConfig {
+    pub app_slug: String,
+    pub vision_opted_in: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_model: Option<String>,
+    pub monthly_cap_micros_usd: i64,
+    pub platform_max_cap_micros_usd: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub categories: Vec<AppProcessingCategory>,
+    pub current_month_spend_micros_usd: i64,
+}
+
+/// Request updating an app's asset-processing configuration.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateAppProcessingConfigRequest {
+    pub vision_opted_in: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_provider: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preferred_model: Option<String>,
+    pub monthly_cap_micros_usd: i64,
+    pub categories: Vec<AppProcessingCategory>,
+}
+
+/// Optional filters for reading monthly app-processing usage.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct AppProcessingUsageQuery {
+    pub month: Option<String>,
+    pub organisation_id: Option<String>,
+}
+
+/// Monthly spend and job-count usage summary for an app's asset-processing pipeline.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppProcessingUsage {
+    pub month_key: String,
+    pub spend_micros_usd: i64,
+    pub cap_micros_usd: i64,
+    pub platform_max_cap_micros_usd: i64,
+    pub fallback_jobs_count: i64,
+    pub vision_jobs_count: i64,
 }
 
 /// Processing readiness and worker count for an app.
@@ -279,9 +365,61 @@ impl CustdClient {
         slug: &str,
         organisation_id: &str,
     ) -> Result<AppProcessingJobList> {
+        self.list_app_processing_jobs_with_query(
+            slug,
+            &AppProcessingJobListQuery {
+                organisation_id: Some(organisation_id.to_owned()),
+                ..AppProcessingJobListQuery::default()
+            },
+        )
+    }
+
+    /// Lists processing jobs with optional organisation, limit, and offset filters.
+    pub fn list_app_processing_jobs_with_query(
+        &self,
+        slug: &str,
+        query: &AppProcessingJobListQuery,
+    ) -> Result<AppProcessingJobList> {
         let path = api_path(
             format!("/api/v1/app-processing/{}/jobs", percent_encode(slug)),
-            &[("organisationId", Some(organisation_id.to_owned()))],
+            &[
+                ("organisationId", query.organisation_id.clone()),
+                ("limit", query.limit.map(|n| n.to_string())),
+                ("offset", query.offset.map(|n| n.to_string())),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Reads asset-processing configuration for a hosted app.
+    pub fn get_app_processing_config(&self, slug: &str) -> Result<AppProcessingConfig> {
+        let path = format!("/api/v1/app-processing/{}/config", percent_encode(slug));
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Updates asset-processing configuration for a hosted app.
+    pub fn update_app_processing_config(
+        &self,
+        slug: &str,
+        request: &UpdateAppProcessingConfigRequest,
+    ) -> Result<AppProcessingConfig> {
+        let path = format!("/api/v1/app-processing/{}/config", percent_encode(slug));
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Reads monthly asset-processing spend and job counts for a hosted app.
+    pub fn get_app_processing_usage(
+        &self,
+        slug: &str,
+        query: &AppProcessingUsageQuery,
+    ) -> Result<AppProcessingUsage> {
+        let path = api_path(
+            format!("/api/v1/app-processing/{}/usage", percent_encode(slug)),
+            &[
+                ("month", query.month.clone()),
+                ("organisationId", query.organisation_id.clone()),
+            ],
             None,
         );
         self.call(Method::Get, &path, NO_BODY)

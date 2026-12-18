@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Tests;
 
+use HaakCo\Custd\Admin\App\AppProcessingConfigUpdateRequest;
 use HaakCo\Custd\Admin\App\AppProcessingCreateJobRequest;
+use HaakCo\Custd\Admin\App\AppProcessingDocumentCategory;
 use HaakCo\Custd\Admin\App\AppProcessingMergeCandidatesRequest;
 use HaakCo\Custd\Admin\App\AppProcessingMode;
 use HaakCo\Custd\Admin\App\ProcessingMergeStrategy;
@@ -57,6 +59,30 @@ final class AppProcessingClientTest extends TestCase
         self::assertSame('job-1', $fetched->jobId);
         self::assertSame(2, $status->workerCount);
         self::assertSame('merged-1', $merged->jobId);
+        self::assertSame('tesseract', $merged->engineUsed);
+        self::assertSame('vision_not_opted_in', $merged->fallbackReason);
+        self::assertSame('not_opted_in', $merged->classificationStatus);
+
+        $config = $this->client(200, self::fixture('config'))
+            ->adminApps()
+            ->getAppProcessingConfig('meridian');
+        $updatedConfig = $this->client(200, self::fixture('config'))
+            ->adminApps()
+            ->updateAppProcessingConfig('meridian', new AppProcessingConfigUpdateRequest(
+                true,
+                25000000,
+                [new AppProcessingDocumentCategory('invoice', 'Invoice', 'Billing invoices and statements')],
+                'openai',
+                'gpt-4o-mini',
+            ));
+        $usage = $this->client(200, self::fixture('usage'))
+            ->adminApps()
+            ->getAppProcessingUsage('meridian', '2026-12', $orgId);
+
+        self::assertTrue($config->visionOptedIn);
+        self::assertSame('invoice', $updatedConfig->categories[0]->slug);
+        self::assertSame(3, $usage->visionJobsCount);
+        self::assertSame(1, $usage->fallbackJobsCount);
 
         $processing = self::BASE . '/api/v1/app-processing/meridian';
         self::assertSame([
@@ -65,6 +91,9 @@ final class AppProcessingClientTest extends TestCase
             "GET {$processing}/jobs/job-1?organisationId={$orgId}",
             "GET {$processing}/status",
             "POST {$processing}/candidates/merge",
+            "GET {$processing}/config",
+            "PUT {$processing}/config",
+            "GET {$processing}/usage?month=2026-12&organisationId={$orgId}",
         ], array_column($this->calls, 'route'));
     }
 

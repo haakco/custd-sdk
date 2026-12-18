@@ -26,13 +26,28 @@ from pathlib import Path
 
 import yaml
 
-SERVICES = ("admin-api", "analytics-api", "app-delivery", "billing", "ingest-api", "notification-api", "schema-registry")
+SERVICES = (
+    "admin-api",
+    "analytics-api",
+    "app-delivery",
+    "billing",
+    "files-api",
+    "ingest-api",
+    "notification-api",
+    "processing-api",
+    "project-secrets",
+    "schema-registry",
+)
 # app-delivery serves app hosting; the admin-api document describes its routes.
-OPENAPI = {
-    "admin-api": "admin-api.openapi.yaml",
-    "app-delivery": "admin-api.openapi.yaml",
-    "notification-api": "admin-api.openapi.yaml",
-    "analytics-api": "analytics-api.openapi.yaml",
+# notification-api serves campaign email (in admin-api.openapi.yaml) and app notifications (in notification-api.openapi.yaml).
+OPENAPI: dict[str, tuple[str, ...]] = {
+    "admin-api": ("admin-api.openapi.yaml",),
+    "app-delivery": ("admin-api.openapi.yaml",),
+    "notification-api": ("admin-api.openapi.yaml", "notification-api.openapi.yaml"),
+    "analytics-api": ("analytics-api.openapi.yaml",),
+    "files-api": ("files-api.openapi.yaml",),
+    "processing-api": ("processing-api.openapi.yaml",),
+    "project-secrets": ("project-secrets.openapi.yaml",),
 }
 OPERATIONS = "api-operations.json"
 INFRASTRUCTURE = re.compile(r"^/(debug|internal|metrics|health|healthz|readyz|ready)(/|$)")
@@ -63,6 +78,8 @@ def exclusion(method: str, path: str, router_mount: bool = False) -> str | None:
         return "OAuth discovery protocol"
     if path == "/api/v1/github/webhooks":
         return "signed GitHub App webhook delivery; GitHub is its only caller"
+    if path.startswith("/v1/webhooks/sms/bulksms"):
+        return "inbound BulkSMS delivery/reply webhook callback"
     return None
 
 
@@ -146,13 +163,16 @@ def fetch(source: str, name: str) -> bytes:
 def openapi_operations(inputs: dict[str, bytes]) -> tuple[dict, dict]:
     """Maps (service, METHOD, path) to the OpenAPI operation, and the schemas by service."""
     operations, schemas = {}, {}
-    for service, name in OPENAPI.items():
-        document = yaml.safe_load(inputs[name].decode("utf-8"))
-        schemas[service] = document.get("components", {}).get("schemas", {})
-        for path, item in document.get("paths", {}).items():
-            for method in METHODS:
-                if method in item:
-                    operations[(service, method.upper(), path)] = item[method]
+    for service, names in OPENAPI.items():
+        merged_schemas: dict = {}
+        for name in names:
+            document = yaml.safe_load(inputs[name].decode("utf-8"))
+            merged_schemas.update(document.get("components", {}).get("schemas", {}))
+            for path, item in document.get("paths", {}).items():
+                for method in METHODS:
+                    if method in item:
+                        operations[(service, method.upper(), path)] = item[method]
+        schemas[service] = merged_schemas
     return operations, schemas
 
 
@@ -198,7 +218,8 @@ def main() -> None:
     source = args.source.rstrip("/")
     if "://" not in source:
         source = Path(source).resolve().as_uri()
-    inputs = {name: fetch(source, name) for name in (OPERATIONS, *OPENAPI.values())}
+    openapi_names = {name for names in OPENAPI.values() for name in names}
+    inputs = {name: fetch(source, name) for name in (OPERATIONS, *sorted(openapi_names))}
     catalogue = json.loads(inputs[OPERATIONS].decode("utf-8"))
     by_route, schemas = openapi_operations(inputs)
 

@@ -42,6 +42,14 @@ final readonly class AppProcessingJob
         public ?string $errorCode = null,
         public ?string $errorMessage = null,
         public ?string $completedAt = null,
+        public ?string $engineUsed = null,
+        public ?string $modelUsed = null,
+        public ?string $fallbackReason = null,
+        public mixed $configSummary = null,
+        public ?string $classificationStatus = null,
+        public ?string $classificationCategory = null,
+        public ?float $classificationConfidence = null,
+        public ?string $classificationReason = null,
     ) {
     }
 
@@ -87,6 +95,14 @@ final readonly class AppProcessingJob
             Fields::optionalString($payload, 'errorCode'),
             Fields::optionalString($payload, 'errorMessage'),
             Fields::optionalString($payload, 'completedAt'),
+            Fields::optionalString($payload, 'engineUsed'),
+            Fields::optionalString($payload, 'modelUsed'),
+            Fields::optionalString($payload, 'fallbackReason'),
+            Fields::raw($payload, 'configSummary'),
+            Fields::optionalString($payload, 'classificationStatus'),
+            Fields::optionalString($payload, 'classificationCategory'),
+            Fields::optionalNumber($payload, 'classificationConfidence'),
+            Fields::optionalString($payload, 'classificationReason'),
         );
     }
 }

@@ -48,11 +48,13 @@ mod api_path;
 mod app;
 mod app_account_entry;
 mod app_alerts;
+mod app_files;
 mod app_hosting;
 mod app_hosting_domains;
 mod app_item_runs;
 mod app_meetings;
 mod app_models;
+mod app_notifications;
 mod app_processing;
 mod app_profile;
 mod app_realtime;
@@ -63,6 +65,7 @@ mod auth_project_directories;
 mod auth_project_domains;
 mod auth_project_releases;
 mod auth_projects;
+mod auth_takeover;
 mod browser_login;
 mod campaign_email;
 mod campaign_journeys;
@@ -94,6 +97,7 @@ mod offboarding;
 mod parsers;
 mod privacy;
 mod producers;
+mod project_secrets;
 mod protected_domains;
 mod public_routes;
 #[cfg(feature = "realtime")]
@@ -171,18 +175,19 @@ pub use app_hosting::{
     AppHostingDatabaseRestore, AppHostingDatabaseRestoreRequest, AppHostingDatabaseStatus,
     AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingEnvVar, AppHostingEnvironment,
     AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList,
-    AppHostingEnvironmentSummary, AppHostingFleetMigration, AppHostingFleetMigrationTarget,
-    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
-    AppHostingGitHubConnection, AppHostingGitHubInstallation, AppHostingGitHubRepository,
-    AppHostingGitHubRepositoryRequest, AppHostingGitHubRepositorySelection,
-    AppHostingGitHubShownRepository, AppHostingLogEntry, AppHostingLogHistory,
-    AppHostingLogHistoryQuery, AppHostingLogs, AppHostingOrgDatabase, AppHostingOrgDatabaseList,
-    AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest, AppHostingPool,
-    AppHostingPoolBudget, AppHostingRemovalReceipt, AppHostingResourceStatus, AppHostingSchedule,
-    AppHostingScheduleJob, AppHostingScheduleJobs, AppHostingScheduleRun,
-    AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore,
-    AppHostingSecretEnv, AppHostingSelectedRepository, AppHostingServer, AppHostingServerResources,
-    AppHostingStatus, AppHostingStorageVolume,
+    AppHostingEnvironmentSummary, AppHostingExtraStorage, AppHostingFleetMigration,
+    AppHostingFleetMigrationTarget, AppHostingGitHubCallback, AppHostingGitHubCallbackRequest,
+    AppHostingGitHubConnect, AppHostingGitHubConnection, AppHostingGitHubInstallation,
+    AppHostingGitHubRepository, AppHostingGitHubRepositoryRequest,
+    AppHostingGitHubRepositorySelection, AppHostingGitHubShownRepository, AppHostingLogEntry,
+    AppHostingLogHistory, AppHostingLogHistoryQuery, AppHostingLogs, AppHostingOrgDatabase,
+    AppHostingOrgDatabaseList, AppHostingOrgDatabaseRestoreRequest,
+    AppHostingOrgDatabaseRetireRequest, AppHostingPackage, AppHostingPool, AppHostingPoolBudget,
+    AppHostingRemovalReceipt, AppHostingResourceStatus, AppHostingSchedule, AppHostingScheduleJob,
+    AppHostingScheduleJobs, AppHostingScheduleRun, AppHostingScheduleRunAccepted,
+    AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore, AppHostingSecretEnv,
+    AppHostingSelectedRepository, AppHostingServer, AppHostingServerResources, AppHostingStatus,
+    AppHostingStorageVolume,
 };
 pub use app_hosting_domains::{
     AppHostingDomain, AppHostingDomainList, AppHostingDomainRecord, AppHostingDomainRequest,
@@ -423,6 +428,19 @@ pub use analytics_reads::{
     ReportingDraftPreviewRequest,
 };
 pub use app_account_entry::{AppAccountEntry, AppAccountEntryRequest};
+pub use app_files::{
+    AppFileDownload, AppFileDownloadQuery, AppFileGrant, AppFileGrantRequest,
+    AppFileIdempotencyLookupRequest, AppFileIdempotencyLookupResponse, AppFileIdempotencyMatch,
+    AppFileList, AppFileListQuery, AppFileQuotaRequest, AppFileRecord, AppFileReplaceOptions,
+    AppFileUploadOptions, AppFileUsage, BULK_IMPORT_DEFAULT_CONCURRENCY,
+    BULK_IMPORT_MAX_LOOKUP_KEYS, BucketConnection, BucketUsage, BucketVersioning,
+    BulkImportFailure, BulkImportItem, BulkImportOptions, BulkImportResult,
+    CreateEnvironmentBucketRequest, EnvironmentBucket, EnvironmentBucketCredentialList,
+    EnvironmentBucketCredentialSummary, EnvironmentBucketList, EnvironmentBucketObjectRestore,
+    EnvironmentBucketObjectVersion, EnvironmentBucketObjectVersionPage,
+    EnvironmentBucketVersionQuery, IssuedEnvironmentBucketCredential,
+    RestoreEnvironmentBucketObjectRequest, UpdateEnvironmentBucketVersioningRequest,
+};
 pub use app_item_runs::{
     AppAlertUnsubscribeRequest, AppItemInput, AppItemInputDistribution, AppItemInputShape,
     AppItemInputSource, AppItemInputSourceField, AppItemInputSourceKind, AppItemMeasurement,
@@ -431,10 +449,19 @@ pub use app_item_runs::{
     AppItemSettingsRequest, AppModelCalculateRequest, AppModelCalculateResult, AppModelCopyRequest,
     AppModelInputOverride, AppModelVersionRequest,
 };
+pub use app_notifications::{
+    AppNotificationCancelRequest, AppNotificationCancelResult, AppNotificationDeliveryStatus,
+    AppNotificationSendRequest, AppNotificationSendResult, AppNotificationTemplate,
+    AppNotificationTemplateList, AppNotificationTemplatePreviewRequest, AppSMSProviderView,
+    CreateAppNotificationTemplateRequest, RenderedAppNotificationTemplate,
+    UpsertAppSMSProviderRequest,
+};
 pub use app_processing::{
-    AppProcessingCreateJobRequest, AppProcessingJob, AppProcessingJobList,
-    AppProcessingMergeCandidatesRequest, AppProcessingMode, AppProcessingStatus,
-    ProcessingMergeResult, ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
+    AppProcessingCategory, AppProcessingConfig, AppProcessingCreateJobRequest, AppProcessingJob,
+    AppProcessingJobList, AppProcessingJobListQuery, AppProcessingMergeCandidatesRequest,
+    AppProcessingMode, AppProcessingStatus, AppProcessingUsage, AppProcessingUsageQuery,
+    ProcessingMergeResult, ProcessingMergeStats, ProcessingMergeStrategy,
+    UpdateAppProcessingConfigRequest, three_way_merge,
 };
 pub use app_profile::{
     ApplicationProfileAddress, ApplicationProfileFieldState, ApplicationProfileValue,
@@ -513,6 +540,11 @@ pub use auth_projects::{
     AuthProjectSocialProvider, AuthProjectSocialProviderMode, AuthProjectSocialProviderProvider,
     AuthProjectSocialProviderStatus, AuthProjectSocialProviderStatusState, AuthProjectSocialSignIn,
     AuthProjectSocialSignInStatus, AuthProjectStatus, AuthProjectSummary,
+};
+pub use auth_takeover::{
+    AuthProjectAccountWebhook, PrincipalImportRequest, PrincipalImportResponse, PrincipalImportRow,
+    PrincipalImportRowResult, UpdateAuthProjectOrganisationRequest,
+    UpsertAuthProjectAccountWebhookRequest, parse_principal_import_csv,
 };
 pub use campaign_email::{
     CampaignAudienceList, CampaignAudienceListCreateRequest, CampaignAudienceListResponse,
@@ -717,6 +749,11 @@ pub use producers::{
     ProducerEnvironmentUpdateRequest, ProducerProvisionListResponse, ProducerProvisionPublicClient,
     ProducerProvisionRequest, ProducerProvisionResponse, ProducerSecretRotationResponse,
     ProducerSigningKeysResponse, ProducerSigningKeysUpdateRequest,
+};
+pub use project_secrets::{
+    CreateProjectSecretBindingRequest, DeleteProjectSecretResponse, ProjectSecretBinding,
+    ProjectSecretList, ProjectSecretMetadata, PutProjectSecretRequest,
+    RevokeProjectSecretBindingResponse,
 };
 pub use protected_domains::{
     DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE,
