@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.168.0";
+    public const VERSION = "3.169.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -488,6 +488,18 @@ final class CustdClient
     public function projectSecrets(): ProjectSecrets\Client
     {
         return new ProjectSecrets\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    /** Support Desk staff/admin client and environment-scoped client factory (/api/v1/support). */
+    public function support(): Support\Client
+    {
+        return new Support\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    /** Client-server Support Desk client keyed to one project environment UUID. */
+    public function supportEnvironment(string $environmentUuid): Support\EnvironmentClient
+    {
+        return $this->support()->environment($environmentUuid);
     }
 
     /**

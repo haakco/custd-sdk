@@ -1436,6 +1436,51 @@ export class AuthProjectAdminClient {
     await this.request<null>("DELETE", path, undefined, options);
   }
 
+  /** List active server credentials bound to a project environment (with or without a hosted app). */
+  async listEnvironmentServerCredentials(
+    environmentId: string,
+    options?: RequestOptions,
+  ): Promise<EnvironmentServerCredentialList> {
+    const path = environmentServerCredentialsPath(environmentId);
+    const list = await this.request<EnvironmentServerCredentialList>("GET", path, undefined, options);
+    return { credentials: list.credentials ?? [] };
+  }
+
+  /** Create an environment server credential holding only the chosen services. Secret is shown once. */
+  createEnvironmentServerCredential(
+    environmentId: string,
+    request: CreateEnvironmentServerCredentialRequest,
+    options?: RequestOptions,
+  ): Promise<EnvironmentServerCredential> {
+    return this.request<EnvironmentServerCredential>(
+      "POST",
+      environmentServerCredentialsPath(environmentId),
+      request,
+      options,
+    );
+  }
+
+  /** Update the selected services and scopes on an environment server credential. */
+  updateEnvironmentServerCredential(
+    environmentId: string,
+    clientId: string,
+    request: UpdateEnvironmentServerCredentialRequest,
+    options?: RequestOptions,
+  ): Promise<EnvironmentServerCredentialSummary> {
+    const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}`;
+    return this.request<EnvironmentServerCredentialSummary>("PATCH", path, request, options);
+  }
+
+  /** Delete an environment server credential and its OAuth client. */
+  async deleteEnvironmentServerCredential(
+    environmentId: string,
+    clientId: string,
+    options?: RequestOptions,
+  ): Promise<void> {
+    const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}`;
+    await this.request<null>("DELETE", path, undefined, options);
+  }
+
   /** Record the app's audit events. Call it with the app's server credential. */
   recordAppAuditEvents(slug: string, batch: AppAuditEventBatch, options?: RequestOptions): Promise<AppWriteResult> {
     return this.request<AppWriteResult>("POST", `${appPath(slug)}/audit-events`, batch, options);
@@ -2315,4 +2360,45 @@ function requireRealmBaseKey(options: RequestOptions | undefined): string {
 // Audience routes use the same provider-subject identity, with directoryId outside the path.
 function principalAudiencesPath(target: ApplicationPrincipalTarget): string {
   return `${environmentDesiredStatePath(target.projectId, target.environmentId)}/principals/${encodeURIComponent(target.providerSubject)}/audiences`;
+}
+
+export type CreateEnvironmentServerCredentialRequest = {
+  services?: string[];
+  allowSupportErase?: boolean;
+};
+
+export type UpdateEnvironmentServerCredentialRequest = {
+  services: string[];
+  allowSupportErase?: boolean;
+};
+
+export type EnvironmentServerCredential = {
+  clientId: string;
+  clientSecret: string;
+  app?: string;
+  environmentId?: string;
+  scope: string;
+  scopes?: string[];
+  services?: string[];
+};
+
+export type EnvironmentServerCredentialSummary = {
+  clientId: string;
+  createdAt: string;
+  app?: string;
+  environmentId?: string;
+  scopes?: string[];
+  services?: string[];
+};
+
+export type EnvironmentServerCredentialList = {
+  credentials: EnvironmentServerCredentialSummary[];
+};
+
+function environmentServerCredentialsPath(environmentId: string): string {
+  const trimmed = environmentId.trim();
+  if (!trimmed) {
+    throw new Error("custd: environmentId is required");
+  }
+  return `/environments/${encodeURIComponent(trimmed)}/server-credentials`;
 }

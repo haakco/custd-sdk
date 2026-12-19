@@ -128,6 +128,7 @@ mod site_web_data;
 mod storage_usage;
 mod storefront;
 mod subject_exports;
+mod support_desk;
 mod system_operations;
 mod tenant_manifest;
 mod tenant_storage;
@@ -881,6 +882,29 @@ pub use subject_exports::{
     SubjectExportCreateRequest, SubjectExportListResponse, SubjectExportResponse,
     SubjectExportResponseScope, SubjectExportResponseState, SubjectExportScope,
 };
+pub use support_desk::{
+    AddSupportMessageRequest, AddSupportStaffNoteRequest, AssignSupportTicketRequest,
+    CreateEnvironmentServerCredentialRequest, CreateSupportDeskRequest, CreateSupportDeskResponse,
+    CreateSupportDownloadLinkInput, CreateSupportMailboxRequest, EnvironmentServerCredential,
+    EnvironmentServerCredentialList, EnvironmentServerCredentialSummary, ListSupportDesksResponse,
+    ListSupportMailboxesResponse, ListSupportMessagesResponse, ListSupportQueueOptions,
+    ListSupportQueueResponse, ListSupportTicketsOptions, ListSupportTicketsResponse,
+    MarkSupportTicketReadRequest, OpenSupportStaffTicketRequest, OpenSupportTicketRequest,
+    OpenSupportTicketResponse, ReplySupportStaffTicketRequest, ResolveSupportTicketRequest,
+    SUPPORT_CODE_FILE_TOO_LARGE, SUPPORT_CODE_FILE_TYPE_REFUSED, SUPPORT_CODE_KEY_REUSED,
+    SUPPORT_CODE_NOT_ENABLED, SUPPORT_CODE_NOT_FOUND, SUPPORT_CODE_TICKET_CHANGED,
+    SUPPORT_CODE_TICKET_CLOSED, SUPPORT_CODE_TOO_MANY_MESSAGES, SUPPORT_CODE_TOO_MANY_OPEN_TICKETS,
+    SUPPORT_CODE_UNAVAILABLE, SaveSupportDraftRequest, SupportAccount, SupportActiveWriter,
+    SupportActor, SupportActorUser, SupportAttachment, SupportDelivery, SupportDesk,
+    SupportDeskSettings, SupportDeskStatus, SupportDownloadLink, SupportEnvironmentClient,
+    SupportEnvironmentNoticeStaff, SupportErasureSummary, SupportError, SupportExport,
+    SupportExportCounts, SupportExportManifest, SupportMailbox, SupportMailboxSource,
+    SupportPublicMessage, SupportPublicTicketDetail, SupportPublicTicketSummary, SupportRequester,
+    SupportResult, SupportStaffDraft, SupportStaffMessage, SupportStaffQueueItem,
+    SupportStaffTicket, SupportStaffTicketDetail, SupportStaffTicketEvent, SupportTicketLink,
+    UpdateEnvironmentServerCredentialRequest, UpdateSupportDeskSettingsInput,
+    UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
+};
 pub use system_operations::{
     BootstrapStatus, BootstrapStatusRetryability, BootstrapStatusState, ClientBootstrapProof,
     ClientBootstrapProofKind, ClientBootstrapSubmitRequest, DesiredStateDiagnostics,
@@ -971,6 +995,7 @@ pub use workflow_timings::{
     WorkflowTimingStepDefinition, WorkflowTimingStepDurationFact, WorkflowTimingStepFact,
     WorkflowTimingStepFactState,
 };
+
 /// This SDK's released version, taken from `Cargo.toml` (which `scripts/bump-version.sh` moves).
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

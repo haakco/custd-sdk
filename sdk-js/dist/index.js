@@ -20,6 +20,7 @@ import { createHttpEndpointTimingEvent } from "./http-endpoint-timing.js";
 import { ProjectSecretsClient } from "./project-secrets.js";
 import { isLocalHostname } from "./secure-url.js";
 import { StorefrontClient } from "./storefront.js";
+import { SupportClient } from "./support.js";
 export { AUTH_PROJECT_DOMAIN_CONVERGENCES, AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS, AUTH_PROJECT_DOMAIN_IMAGE_SOURCES, AUTH_PROJECT_DOMAIN_LIFECYCLES, AUTH_PROJECT_DOMAIN_STATUSES, } from "./admin-auth-project-domain.js";
 export { ADMIN_USER_GLOBAL_STATES, ADMIN_USER_MEMBERSHIP_STATES, ADMIN_USER_ROLES, AdminUserAdminClient, } from "./admin-users.js";
 export { WORKFLOW_TIMING_FACT_KINDS, WORKFLOW_TIMING_STATES, WorkflowTimingAdminClient, } from "./admin-workflow-timings.js";
@@ -106,6 +107,7 @@ export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYT
 export { ProjectSecretsClient, } from "./project-secrets.js";
 export { classifyReportingData, getReportingViewState, reportingQueryKey, } from "./reporting-state.js";
 export { checkRuntimeReadiness, } from "./runtime-readiness.js";
+export { isSupportUnavailableError, SUPPORT_ERROR_CODES, SupportClient, SupportEnvironmentClient, SupportError, supportActorFromSignInToken, } from "./support.js";
 export { createMobileAsyncQueueStorage, createMobileFlushTriggers, } from "./mobile-adapter.js";
 export { createMobileEvent, } from "./mobile-context.js";
 export { AsyncEventQueue } from "./mobile-queue.js";
@@ -285,6 +287,7 @@ export class CustdClient {
         this.appNotifications = new AppNotificationsClient((method, path, body, options) => this.rootRequest(method, path, body, options));
         this.files = new AppFilesClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), (path, options) => this.apiBinaryDownload(path, options), (path, options) => this.publicDownload(path, options));
         this.projectSecrets = new ProjectSecretsClient((method, path, body, options) => this.apiRequest(method, path, body, options));
+        this.support = new SupportClient((method, path, body, options, headers) => this.apiResponse(method, path, body, options, headers));
         this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.measurement = new MeasurementClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.ingestOperations = new IngestOperationsClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), this.actingCompanySlug);

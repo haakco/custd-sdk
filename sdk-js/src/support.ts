@@ -1,0 +1,1148 @@
+import type { ProblemDetails, RequestOptions } from "./index.js";
+
+/** Support API problem codes returned by support-api. */
+export const SUPPORT_ERROR_CODES = {
+  NOT_ENABLED: "support_not_enabled",
+  NOT_FOUND: "not_found",
+  TICKET_CLOSED: "ticket_closed",
+  TICKET_CHANGED: "ticket_changed",
+  TOO_MANY_OPEN_TICKETS: "too_many_open_tickets",
+  TOO_MANY_MESSAGES: "too_many_messages",
+  KEY_REUSED: "key_reused",
+  FILE_TYPE_REFUSED: "file_type_refused",
+  FILE_TOO_LARGE: "file_too_large",
+  UNAVAILABLE: "unavailable",
+} as const;
+
+export type SupportResponseSender = (
+  method: string,
+  path: string,
+  body?: unknown,
+  options?: RequestOptions,
+  headers?: Record<string, string>,
+) => Promise<Response>;
+
+export type SupportAccount = {
+  id: string;
+  name?: string;
+};
+
+export type SupportActorUser = {
+  id: string;
+  name?: string;
+  email?: string;
+  emailVerified?: boolean;
+};
+
+export type SupportActor = {
+  account: SupportAccount;
+  user: SupportActorUser;
+};
+
+export type SupportTicketLink = {
+  linkUuid?: string;
+  kind: string;
+  id: string;
+  label?: string;
+  url: string;
+  staffOnly?: boolean;
+  createdAt?: string;
+};
+
+export type OpenSupportTicketRequest = {
+  account: SupportAccount;
+  user: SupportActorUser;
+  subject: string;
+  text: string;
+  mailboxUuid?: string;
+  links?: SupportTicketLink[];
+  attachmentUuids?: string[];
+};
+
+export type OpenSupportTicketResponse = {
+  ticketUuid: string;
+  number: number;
+  statusSlug: string;
+  subject: string;
+  openedAt: string;
+  lastSequence: number;
+  messageUuid?: string;
+};
+
+export type SupportRequester = {
+  requesterUuid: string;
+  userId?: string;
+  name: string;
+  email?: string;
+  emailVerified?: boolean;
+  createdAt: string;
+};
+
+export type SupportPublicTicketSummary = {
+  ticketUuid: string;
+  number: number;
+  statusSlug: string;
+  subject: string;
+  accountId: string;
+  openedAt: string;
+  lastMessageAt: string;
+  resolvedAt?: string;
+  lastSequence: number;
+  unreadCount: number;
+};
+
+export type ListSupportTicketsQuery = {
+  accountId: string;
+  userId?: string;
+  status?: string;
+  limit?: number;
+  cursor?: string;
+};
+
+export type ListSupportTicketsResponse = {
+  items: SupportPublicTicketSummary[];
+  totalCount: number;
+  nextCursor?: string;
+};
+
+export type SupportPublicTicketDetail = {
+  ticket: SupportPublicTicketSummary;
+  participants: SupportRequester[];
+  links: SupportTicketLink[];
+};
+
+export type SupportPublicMessage = {
+  messageUuid: string;
+  ticketUuid: string;
+  sequence: number;
+  authorKind: string;
+  authorExternalId?: string;
+  authorName: string;
+  sourceSlug: string;
+  text: string;
+  createdAt: string;
+};
+
+export type ListSupportMessagesResponse = {
+  items: SupportPublicMessage[];
+};
+
+export type AddSupportMessageRequest = {
+  accountId: string;
+  user: SupportActorUser;
+  text: string;
+  attachmentUuids?: string[];
+};
+
+export type ResolveSupportTicketRequest = {
+  accountId: string;
+  user: SupportActorUser;
+};
+
+export type MarkSupportTicketReadRequest = {
+  accountId: string;
+  userId: string;
+  lastReadSequence: number;
+};
+
+export type SupportAttachment = {
+  attachmentUuid: string;
+  ticketUuid?: string;
+  messageUuid?: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  createdAt: string;
+};
+
+export type CreateSupportDownloadLinkInput = {
+  accountId?: string;
+  disposition?: string;
+  ttlSeconds?: number;
+};
+
+export type SupportDownloadLink = {
+  url: string;
+  expiresAt: string;
+  attachmentUuid: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  disposition: string;
+};
+
+export type SupportErasureSummary = {
+  deskUuid: string;
+  environmentUuid?: string;
+  accountUuid: string;
+  erasedTickets: number;
+  deletedFiles: number;
+  deletedInboundMessages: number;
+  invalidatedExports: number;
+};
+
+export type SupportDesk = {
+  deskUuid: string;
+  name: string;
+  enabled: boolean;
+  retentionDays: number;
+  autoResolveDays: number;
+  autoCloseDays: number;
+  reminderHours: number | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ListSupportDesksResponse = {
+  items: SupportDesk[];
+};
+
+export type CreateSupportDeskRequest = {
+  name: string;
+  enabled?: boolean;
+  retentionDays?: number;
+  autoResolveDays?: number;
+  autoCloseDays?: number;
+  reminderHours?: number;
+  defaultMailboxName?: string;
+  defaultSenderName?: string;
+};
+
+export type SupportMailboxSource = {
+  sourceUuid: string;
+  mailboxUuid: string;
+  sourceSlug: string;
+  state: string;
+  intakeAddress?: string;
+  lastItemReceivedAt?: string;
+  lastError?: string;
+  testVerified?: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SupportMailbox = {
+  mailboxUuid: string;
+  deskUuid: string;
+  name: string;
+  senderName: string;
+  replyDomain?: string | null;
+  staffNoticeMode: string;
+  isDefault: boolean;
+  sources?: SupportMailboxSource[];
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CreateSupportDeskResponse = {
+  desk: SupportDesk;
+  defaultMailbox: SupportMailbox;
+};
+
+export type SupportEnvironmentNoticeStaff = {
+  environmentUuid: string;
+  staffUserUuids: string[];
+};
+
+export type SupportDeskSettings = {
+  desk: SupportDesk;
+  environmentNoticeStaff: SupportEnvironmentNoticeStaff[];
+};
+
+export type UpdateSupportDeskSettingsInput = {
+  name?: string;
+  enabled?: boolean;
+  retentionDays?: number;
+  autoResolveDays?: number;
+  autoCloseDays?: number;
+  clearReminderHours?: boolean;
+  reminderHours?: number;
+  environmentNoticeStaff?: SupportEnvironmentNoticeStaff[];
+};
+
+export type SupportDeskStatus = {
+  oldestWaitingEmailAt?: string;
+  failedDeliveryCount: number;
+  lastInboundReplyAt?: string;
+};
+
+export type ListSupportMailboxesResponse = {
+  items: SupportMailbox[];
+};
+
+export type CreateSupportMailboxRequest = {
+  name: string;
+  senderName?: string;
+  replyDomain?: string | null;
+  staffNoticeMode?: string;
+};
+
+export type UpdateSupportMailboxRequest = {
+  name?: string;
+  senderName?: string;
+  clearReplyDomain?: boolean;
+  replyDomain?: string | null;
+  staffNoticeMode?: string;
+};
+
+export type ListSupportQueueQuery = {
+  view?: string;
+  status?: string;
+  deskUuid?: string;
+  environmentUuid?: string;
+  mailboxUuid?: string;
+  source?: string;
+  query?: string;
+  limit?: number;
+  cursor?: string;
+};
+
+export type SupportStaffTicket = {
+  ticketUuid: string;
+  deskUuid: string;
+  number: number;
+  mailboxUuid: string;
+  sourceSlug: string;
+  environmentUuid?: string;
+  appName?: string;
+  statusSlug: string;
+  isInternal: boolean;
+  senderUnverified?: boolean;
+  accountUuid?: string;
+  accountId?: string;
+  accountName?: string;
+  requesterUuid?: string;
+  requesterName?: string;
+  requesterEmail?: string;
+  assigneeUserUuid?: string;
+  assigneeName?: string;
+  openedAt: string;
+  firstStaffReplyAt?: string;
+  lastMessageAt: string;
+  resolvedAt?: string;
+  closedAt?: string;
+  waitingSince?: string;
+  remindedAt?: string;
+  lastSequence: number;
+  subject: string;
+};
+
+export type SupportStaffQueueItem = {
+  ticket: SupportStaffTicket;
+  deskName: string;
+  mailboxName: string;
+  unreadCount: number;
+};
+
+export type ListSupportQueueResponse = {
+  items: SupportStaffQueueItem[];
+  totalCount: number;
+  nextCursor?: string;
+};
+
+export type OpenSupportStaffTicketRequest = {
+  isInternal?: boolean;
+  environmentUuid?: string;
+  mailboxUuid?: string;
+  account?: SupportAccount;
+  user?: SupportActorUser;
+  subject: string;
+  text: string;
+  links?: SupportTicketLink[];
+  attachmentUuids?: string[];
+};
+
+export type SupportStaffMessage = {
+  messageUuid: string;
+  ticketUuid: string;
+  sequence: number;
+  kindSlug: string;
+  authorKind: string;
+  authorName: string;
+  sourceSlug: string;
+  text: string;
+  assistantDrafted?: boolean;
+  createdAt: string;
+};
+
+export type SupportStaffTicketEvent = {
+  eventUuid: string;
+  eventType: string;
+  actorKind: string;
+  actorId: string;
+  actorName: string;
+  details?: Record<string, unknown>;
+  createdAt: string;
+};
+
+export type SupportStaffDraft = {
+  draftUuid: string;
+  kindSlug: string;
+  text: string;
+  writtenBy: string;
+  updatedAt: string;
+};
+
+export type SupportActiveWriter = {
+  staffUserUuid: string;
+  kindSlug: string;
+  updatedAt: string;
+};
+
+export type SupportDelivery = {
+  deliveryUuid: string;
+  ticketUuid: string;
+  messageUuid: string;
+  recipientEmail: string;
+  stateSlug: string;
+  reason?: string;
+  sentAt?: string;
+  failedAt?: string;
+  createdAt: string;
+};
+
+export type SupportStaffTicketDetail = {
+  ticket: SupportStaffTicket;
+  participants: SupportRequester[];
+  messages: SupportStaffMessage[];
+  events: SupportStaffTicketEvent[];
+  links: SupportTicketLink[];
+  drafts: SupportStaffDraft[];
+  activeWriters: SupportActiveWriter[];
+  deliveries: SupportDelivery[];
+  attachments: SupportAttachment[];
+  unreadCount: number;
+};
+
+export type ReplySupportStaffTicketRequest = {
+  text: string;
+  attachmentUuids?: string[];
+  assistantDrafted?: boolean;
+  expectedLastSequence?: number;
+};
+
+export type AddSupportStaffNoteRequest = {
+  text: string;
+  attachmentUuids?: string[];
+};
+
+export type AssignSupportTicketRequest = {
+  assigneeUserUuid: string | null;
+  assigneeName?: string;
+};
+
+export type SaveSupportDraftRequest = {
+  kindSlug: string;
+  text: string;
+  writtenBy?: string;
+};
+
+export type SupportExportCounts = {
+  tickets: number;
+  messages: number;
+  events: number;
+  requesters: number;
+  accounts: number;
+  files: number;
+};
+
+export type SupportExportManifest = {
+  formatVersion: string;
+  exportedAt: string;
+  scope: string;
+  deskUuid: string;
+  accountUuid?: string;
+  counts: SupportExportCounts;
+  checksums: Record<string, string>;
+};
+
+export type SupportExport = {
+  exportUuid: string;
+  deskUuid: string;
+  status: string;
+  manifest?: SupportExportManifest;
+  error?: string;
+  createdAt: string;
+  expiresAt: string;
+};
+
+/** Typed error returned by the Support Desk SDK carrying problem code and availability status. */
+export class SupportError extends Error {
+  readonly name = "SupportError";
+  readonly status: number | null;
+  readonly code: string;
+  readonly detail: string;
+  readonly traceId: string;
+  readonly retryAfterSeconds?: number;
+  readonly problem?: ProblemDetails;
+  readonly currentLastSequence?: number;
+  readonly newerMessages?: SupportStaffMessage[];
+  readonly cause?: unknown;
+
+  constructor(params: {
+    status: number | null;
+    code: string;
+    detail?: string;
+    traceId?: string;
+    retryAfterSeconds?: number;
+    problem?: ProblemDetails;
+    currentLastSequence?: number;
+    newerMessages?: SupportStaffMessage[];
+    cause?: unknown;
+  }) {
+    const detail = params.detail || params.problem?.detail || params.problem?.title || "support request failed";
+    super(`custd support: ${detail} [code=${params.code}]`);
+    this.status = params.status;
+    this.code = params.code;
+    this.detail = detail;
+    this.traceId = params.traceId ?? params.problem?.traceId ?? "";
+    this.retryAfterSeconds = params.retryAfterSeconds;
+    this.problem = params.problem;
+    this.currentLastSequence = params.currentLastSequence;
+    this.newerMessages = params.newerMessages;
+    this.cause = params.cause;
+  }
+
+  /** True when support-api could not be reached or answered with 5xx / `unavailable`. */
+  get unavailable(): boolean {
+    return this.status === null || this.status >= 500 || this.code === SUPPORT_ERROR_CODES.UNAVAILABLE;
+  }
+}
+
+/** Returns true when err is a SupportError reporting an unavailable support service. */
+export function isSupportUnavailableError(err: unknown): boolean {
+  return err instanceof SupportError && err.unavailable;
+}
+
+/**
+ * Decodes a verified Custd sign-in JWT into a Support account and acting user, refusing any
+ * token whose environment claim is missing or does not match `expectedEnvironmentUuid`.
+ */
+export function supportActorFromSignInToken(token: string, expectedEnvironmentUuid: string): SupportActor {
+  const expectedEnv = expectedEnvironmentUuid.trim();
+  if (!expectedEnv) {
+    throw new Error("custd support: expectedEnvironmentUuid is required");
+  }
+  const claims = decodeJwtPayload(token);
+  const tokenEnv = firstStringClaim(claims, ["env_id", "environment_id", "environmentId"]);
+  if (!tokenEnv) {
+    throw new Error("custd support: sign-in token is missing environment claim");
+  }
+  if (tokenEnv.toLowerCase() !== expectedEnv.toLowerCase()) {
+    throw new Error(
+      `custd support: sign-in token environment "${tokenEnv}" does not match expected environment "${expectedEnv}"`,
+    );
+  }
+  const accountId = firstStringClaim(claims, [
+    "org_id",
+    "organisation_id",
+    "organization_id",
+    "orgId",
+    "organisationId",
+  ]);
+  if (!accountId) {
+    throw new Error("custd support: sign-in token is missing organisation/account claim");
+  }
+  const userId = firstStringClaim(claims, ["user_id", "sub", "userId"]);
+  if (!userId) {
+    throw new Error("custd support: sign-in token is missing user claim");
+  }
+  const accountName = firstStringClaim(claims, [
+    "org_name",
+    "organisation_name",
+    "organization_name",
+    "orgName",
+    "organisationName",
+  ]);
+  const userName = firstStringClaim(claims, ["name", "display_name", "preferred_username"]);
+  const email = firstStringClaim(claims, ["email"]);
+  const emailVerified = firstBoolClaim(claims, ["email_verified", "emailVerified"]);
+
+  return {
+    account: {
+      id: accountId,
+      ...(accountName ? { name: accountName } : {}),
+    },
+    user: {
+      id: userId,
+      ...(userName ? { name: userName } : {}),
+      ...(email ? { email } : {}),
+      emailVerified,
+    },
+  };
+}
+
+/** Client-server Support Desk client scoped to a single project environment UUID. */
+export class SupportEnvironmentClient {
+  constructor(
+    private readonly send: SupportResponseSender,
+    private readonly environmentUuid: string,
+  ) {}
+
+  private envPath(suffix: string): string {
+    const env = this.environmentUuid.trim();
+    if (!env) {
+      throw new Error("custd support: environmentUuid is required");
+    }
+    return `/support/environments/${encodeURIComponent(env)}${suffix}`;
+  }
+
+  openTicket(request: OpenSupportTicketRequest, options?: RequestOptions): Promise<OpenSupportTicketResponse> {
+    return supportJson<OpenSupportTicketResponse>(this.send, "POST", this.envPath("/tickets"), request, options);
+  }
+
+  listTickets(query: ListSupportTicketsQuery, options?: RequestOptions): Promise<ListSupportTicketsResponse> {
+    const accountId = query.accountId.trim();
+    if (!accountId) {
+      throw new Error("custd support: accountId is required");
+    }
+    const qs = buildQuery({
+      accountId,
+      userId: query.userId,
+      status: query.status,
+      limit: query.limit,
+      cursor: query.cursor,
+    });
+    return supportJson<ListSupportTicketsResponse>(
+      this.send,
+      "GET",
+      `${this.envPath("/tickets")}${qs}`,
+      undefined,
+      options,
+    );
+  }
+
+  getTicket(
+    ticketUuid: string,
+    accountId: string,
+    options?: RequestOptions & { userId?: string },
+  ): Promise<SupportPublicTicketDetail> {
+    const qs = buildQuery({ accountId: requireId(accountId, "accountId"), userId: options?.userId });
+    return supportJson<SupportPublicTicketDetail>(
+      this.send,
+      "GET",
+      `${this.envPath(`/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}`)}${qs}`,
+      undefined,
+      options,
+    );
+  }
+
+  listMessages(
+    ticketUuid: string,
+    accountId: string,
+    options?: RequestOptions & { userId?: string },
+  ): Promise<ListSupportMessagesResponse> {
+    const qs = buildQuery({ accountId: requireId(accountId, "accountId"), userId: options?.userId });
+    return supportJson<ListSupportMessagesResponse>(
+      this.send,
+      "GET",
+      `${this.envPath(`/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/messages`)}${qs}`,
+      undefined,
+      options,
+    );
+  }
+
+  addMessage(
+    ticketUuid: string,
+    request: AddSupportMessageRequest,
+    options?: RequestOptions,
+  ): Promise<SupportPublicMessage> {
+    return supportJson<SupportPublicMessage>(
+      this.send,
+      "POST",
+      this.envPath(`/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/messages`),
+      request,
+      options,
+    );
+  }
+
+  resolveTicket(
+    ticketUuid: string,
+    request: ResolveSupportTicketRequest,
+    options?: RequestOptions,
+  ): Promise<SupportPublicTicketSummary> {
+    return supportJson<SupportPublicTicketSummary>(
+      this.send,
+      "POST",
+      this.envPath(`/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/resolve`),
+      request,
+      options,
+    );
+  }
+
+  async markRead(ticketUuid: string, request: MarkSupportTicketReadRequest, options?: RequestOptions): Promise<void> {
+    await supportVoid(
+      this.send,
+      "PUT",
+      this.envPath(`/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/read`),
+      request,
+      options,
+    );
+  }
+
+  uploadAttachment(
+    accountId: string,
+    filename: string,
+    data: Uint8Array,
+    options?: RequestOptions,
+  ): Promise<SupportAttachment> {
+    const acc = requireId(accountId, "accountId");
+    const name = requireId(filename, "filename");
+    const { boundary, payload } = buildMultipartAttachment(acc, name, data);
+    return supportJson<SupportAttachment>(this.send, "POST", this.envPath("/attachments"), payload, options, {
+      "Content-Type": `multipart/form-data; boundary=${boundary}`,
+    });
+  }
+
+  createAttachmentLink(
+    attachmentUuid: string,
+    request: CreateSupportDownloadLinkInput,
+    options?: RequestOptions,
+  ): Promise<SupportDownloadLink> {
+    return supportJson<SupportDownloadLink>(
+      this.send,
+      "POST",
+      this.envPath(`/attachments/${encodeURIComponent(requireId(attachmentUuid, "attachmentUuid"))}/link`),
+      request,
+      options,
+    );
+  }
+
+  async exportAccount(accountId: string, options?: RequestOptions): Promise<Uint8Array> {
+    const response = await supportExchange(
+      this.send,
+      "GET",
+      this.envPath(`/accounts/${encodeURIComponent(requireId(accountId, "accountId"))}/export`),
+      undefined,
+      options,
+      { Accept: "application/zip" },
+    );
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
+  eraseAccount(accountId: string, options?: RequestOptions): Promise<SupportErasureSummary> {
+    return supportJson<SupportErasureSummary>(
+      this.send,
+      "DELETE",
+      this.envPath(`/accounts/${encodeURIComponent(requireId(accountId, "accountId"))}`),
+      undefined,
+      options,
+    );
+  }
+
+  anonymiseRequester(requesterId: string, options?: RequestOptions): Promise<SupportRequester> {
+    return supportJson<SupportRequester>(
+      this.send,
+      "POST",
+      this.envPath(`/requesters/${encodeURIComponent(requireId(requesterId, "requesterId"))}/anonymise`),
+      undefined,
+      options,
+    );
+  }
+}
+
+/** Staff and administrator Support Desk client, plus factory for environment-scoped clients. */
+export class SupportClient {
+  constructor(private readonly send: SupportResponseSender) {}
+
+  /** Returns a client-server Support client keyed to one project environment UUID. */
+  environment(environmentUuid: string): SupportEnvironmentClient {
+    return new SupportEnvironmentClient(this.send, environmentUuid);
+  }
+
+  listDesks(options?: RequestOptions): Promise<ListSupportDesksResponse> {
+    return supportJson<ListSupportDesksResponse>(this.send, "GET", "/support/desks", undefined, options);
+  }
+
+  createDesk(request: CreateSupportDeskRequest, options?: RequestOptions): Promise<CreateSupportDeskResponse> {
+    return supportJson<CreateSupportDeskResponse>(this.send, "POST", "/support/desks", request, options);
+  }
+
+  listQueue(query?: ListSupportQueueQuery, options?: RequestOptions): Promise<ListSupportQueueResponse> {
+    const qs = buildQuery({
+      view: query?.view,
+      status: query?.status,
+      deskUuid: query?.deskUuid,
+      environmentUuid: query?.environmentUuid,
+      mailboxUuid: query?.mailboxUuid,
+      source: query?.source,
+      q: query?.query,
+      limit: query?.limit,
+      cursor: query?.cursor,
+    });
+    return supportJson<ListSupportQueueResponse>(this.send, "GET", `/support/queue${qs}`, undefined, options);
+  }
+
+  getDeskSettings(deskUuid: string, options?: RequestOptions): Promise<SupportDeskSettings> {
+    return supportJson<SupportDeskSettings>(this.send, "GET", `${deskPath(deskUuid)}/settings`, undefined, options);
+  }
+
+  updateDeskSettings(
+    deskUuid: string,
+    request: UpdateSupportDeskSettingsInput,
+    options?: RequestOptions,
+  ): Promise<SupportDeskSettings> {
+    return supportJson<SupportDeskSettings>(this.send, "PUT", `${deskPath(deskUuid)}/settings`, request, options);
+  }
+
+  getDeskStatus(deskUuid: string, options?: RequestOptions): Promise<SupportDeskStatus> {
+    return supportJson<SupportDeskStatus>(this.send, "GET", `${deskPath(deskUuid)}/status`, undefined, options);
+  }
+
+  listMailboxes(deskUuid: string, options?: RequestOptions): Promise<ListSupportMailboxesResponse> {
+    return supportJson<ListSupportMailboxesResponse>(
+      this.send,
+      "GET",
+      `${deskPath(deskUuid)}/mailboxes`,
+      undefined,
+      options,
+    );
+  }
+
+  createMailbox(
+    deskUuid: string,
+    request: CreateSupportMailboxRequest,
+    options?: RequestOptions,
+  ): Promise<SupportMailbox> {
+    return supportJson<SupportMailbox>(this.send, "POST", `${deskPath(deskUuid)}/mailboxes`, request, options);
+  }
+
+  updateMailbox(
+    deskUuid: string,
+    mailboxUuid: string,
+    request: UpdateSupportMailboxRequest,
+    options?: RequestOptions,
+  ): Promise<SupportMailbox> {
+    return supportJson<SupportMailbox>(
+      this.send,
+      "PATCH",
+      `${deskPath(deskUuid)}/mailboxes/${encodeURIComponent(requireId(mailboxUuid, "mailboxUuid"))}`,
+      request,
+      options,
+    );
+  }
+
+  openStaffTicket(
+    deskUuid: string,
+    request: OpenSupportStaffTicketRequest,
+    options?: RequestOptions,
+  ): Promise<OpenSupportTicketResponse> {
+    return supportJson<OpenSupportTicketResponse>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/staff/tickets`,
+      request,
+      options,
+    );
+  }
+
+  getStaffTicket(deskUuid: string, ticketUuid: string, options?: RequestOptions): Promise<SupportStaffTicketDetail> {
+    return supportJson<SupportStaffTicketDetail>(
+      this.send,
+      "GET",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}`,
+      undefined,
+      options,
+    );
+  }
+
+  replyStaffTicket(
+    deskUuid: string,
+    ticketUuid: string,
+    request: ReplySupportStaffTicketRequest,
+    options?: RequestOptions,
+  ): Promise<SupportStaffMessage> {
+    return supportJson<SupportStaffMessage>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/replies`,
+      request,
+      options,
+    );
+  }
+
+  addStaffNote(
+    deskUuid: string,
+    ticketUuid: string,
+    request: AddSupportStaffNoteRequest,
+    options?: RequestOptions,
+  ): Promise<SupportStaffMessage> {
+    return supportJson<SupportStaffMessage>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/notes`,
+      request,
+      options,
+    );
+  }
+
+  assignTicket(
+    deskUuid: string,
+    ticketUuid: string,
+    request: AssignSupportTicketRequest,
+    options?: RequestOptions,
+  ): Promise<SupportStaffTicket> {
+    return supportJson<SupportStaffTicket>(
+      this.send,
+      "PUT",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/assignee`,
+      request,
+      options,
+    );
+  }
+
+  resolveStaffTicket(deskUuid: string, ticketUuid: string, options?: RequestOptions): Promise<SupportStaffTicket> {
+    return supportJson<SupportStaffTicket>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/resolve`,
+      undefined,
+      options,
+    );
+  }
+
+  saveDraft(
+    deskUuid: string,
+    ticketUuid: string,
+    request: SaveSupportDraftRequest,
+    options?: RequestOptions,
+  ): Promise<SupportStaffDraft> {
+    return supportJson<SupportStaffDraft>(
+      this.send,
+      "PUT",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/draft`,
+      request,
+      options,
+    );
+  }
+
+  async deleteDraft(deskUuid: string, ticketUuid: string, kind?: string, options?: RequestOptions): Promise<void> {
+    const qs = buildQuery({ kind });
+    await supportVoid(
+      this.send,
+      "DELETE",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/draft${qs}`,
+      undefined,
+      options,
+    );
+  }
+
+  retryDelivery(deskUuid: string, deliveryUuid: string, options?: RequestOptions): Promise<SupportDelivery> {
+    return supportJson<SupportDelivery>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/staff/deliveries/${encodeURIComponent(requireId(deliveryUuid, "deliveryUuid"))}/retry`,
+      undefined,
+      options,
+    );
+  }
+
+  createExport(deskUuid: string, options?: RequestOptions): Promise<SupportExport> {
+    return supportJson<SupportExport>(this.send, "POST", `${deskPath(deskUuid)}/exports`, undefined, options);
+  }
+
+  getExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<SupportExport> {
+    return supportJson<SupportExport>(
+      this.send,
+      "GET",
+      `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}`,
+      undefined,
+      options,
+    );
+  }
+}
+
+function deskPath(deskUuid: string): string {
+  return `/support/desks/${encodeURIComponent(requireId(deskUuid, "deskUuid"))}`;
+}
+
+function requireId(value: string, label: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) {
+    throw new Error(`custd support: ${label} is required`);
+  }
+  return trimmed;
+}
+
+function buildQuery(params: Record<string, string | number | undefined>): string {
+  const search = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) {
+    if (v === undefined) continue;
+    const text = String(v).trim();
+    if (!text) continue;
+    search.set(k, text);
+  }
+  const encoded = search.toString();
+  return encoded ? `?${encoded}` : "";
+}
+
+async function supportExchange(
+  send: SupportResponseSender,
+  method: string,
+  path: string,
+  body?: unknown,
+  options?: RequestOptions,
+  headers?: Record<string, string>,
+): Promise<Response> {
+  let response: Response;
+  try {
+    response = await send(method, path, body, options, headers);
+  } catch (err) {
+    throw new SupportError({
+      status: null,
+      code: SUPPORT_ERROR_CODES.UNAVAILABLE,
+      detail: err instanceof Error ? err.message : "support service unavailable",
+      cause: err,
+    });
+  }
+  if (response.ok) {
+    return response;
+  }
+  throw await toSupportError(response);
+}
+
+async function supportJson<T>(
+  send: SupportResponseSender,
+  method: string,
+  path: string,
+  body?: unknown,
+  options?: RequestOptions,
+  headers?: Record<string, string>,
+): Promise<T> {
+  const response = await supportExchange(send, method, path, body, options, headers);
+  return (await response.json()) as T;
+}
+
+async function supportVoid(
+  send: SupportResponseSender,
+  method: string,
+  path: string,
+  body?: unknown,
+  options?: RequestOptions,
+  headers?: Record<string, string>,
+): Promise<void> {
+  await supportExchange(send, method, path, body, options, headers);
+}
+
+async function toSupportError(response: Response): Promise<SupportError> {
+  const text = await response.text();
+  const retryRaw = response.headers.get("Retry-After");
+  const retryParsed = retryRaw ? Number.parseInt(retryRaw, 10) : Number.NaN;
+  const retryAfterSeconds = Number.isFinite(retryParsed) && retryParsed > 0 ? retryParsed : undefined;
+
+  let parsed: Record<string, unknown> | undefined;
+  try {
+    const obj: unknown = text.trim() ? JSON.parse(text) : undefined;
+    if (obj && typeof obj === "object" && !Array.isArray(obj)) {
+      parsed = obj as Record<string, unknown>;
+    }
+  } catch {
+    parsed = undefined;
+  }
+
+  const code =
+    typeof parsed?.code === "string" && parsed.code.trim()
+      ? parsed.code.trim()
+      : response.status >= 500
+        ? SUPPORT_ERROR_CODES.UNAVAILABLE
+        : "request_failed";
+  const detail =
+    typeof parsed?.detail === "string" && parsed.detail.trim()
+      ? parsed.detail.trim()
+      : typeof parsed?.title === "string" && parsed.title.trim()
+        ? parsed.title.trim()
+        : `HTTP ${response.status}`;
+  const traceId = typeof parsed?.traceId === "string" ? parsed.traceId : "";
+  const currentLastSequence = typeof parsed?.currentLastSequence === "number" ? parsed.currentLastSequence : undefined;
+  const newerMessages = Array.isArray(parsed?.newerMessages)
+    ? (parsed.newerMessages as SupportStaffMessage[])
+    : undefined;
+
+  return new SupportError({
+    status: response.status,
+    code,
+    detail,
+    traceId,
+    retryAfterSeconds,
+    problem: parsed as ProblemDetails | undefined,
+    currentLastSequence,
+    newerMessages,
+  });
+}
+
+function buildMultipartAttachment(
+  accountId: string,
+  filename: string,
+  data: Uint8Array,
+): { boundary: string; payload: Uint8Array } {
+  const boundary = `custd-support-${Date.now().toString(16)}`;
+  const enc = new TextEncoder();
+  const safeName = filename.replace(/["\r\n]/g, "_");
+  const head = enc.encode(
+    `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="accountId"\r\n\r\n` +
+      `${accountId}\r\n` +
+      `--${boundary}\r\n` +
+      `Content-Disposition: form-data; name="file"; filename="${safeName}"\r\n` +
+      `Content-Type: application/octet-stream\r\n\r\n`,
+  );
+  const tail = enc.encode(`\r\n--${boundary}--\r\n`);
+  const payload = new Uint8Array(head.length + data.length + tail.length);
+  payload.set(head, 0);
+  payload.set(data, head.length);
+  payload.set(tail, head.length + data.length);
+  return { boundary, payload };
+}
+
+function decodeJwtPayload(raw: string): Record<string, unknown> {
+  let trimmed = raw.trim();
+  if (/^bearer\s+/i.test(trimmed)) {
+    trimmed = trimmed.replace(/^bearer\s+/i, "").trim();
+  }
+  const parts = trimmed.split(".");
+  if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) {
+    throw new Error("custd support: sign-in token must be a compact JWT");
+  }
+  const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+  const padded = base64 + "=".repeat((4 - (base64.length % 4)) % 4);
+  const jsonText = decodeBase64Utf8(padded);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    throw new Error("custd support: sign-in token payload must be valid JSON");
+  }
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    throw new Error("custd support: sign-in token payload must be a JSON object");
+  }
+  return parsed as Record<string, unknown>;
+}
+
+function decodeBase64Utf8(b64: string): string {
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+function firstStringClaim(claims: Record<string, unknown>, keys: string[]): string {
+  for (const key of keys) {
+    const val = claims[key];
+    if (typeof val === "string" && val.trim()) {
+      return val.trim();
+    }
+  }
+  return "";
+}
+
+function firstBoolClaim(claims: Record<string, unknown>, keys: string[]): boolean {
+  for (const key of keys) {
+    const val = claims[key];
+    if (typeof val === "boolean") {
+      return val;
+    }
+  }
+  return false;
+}

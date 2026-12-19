@@ -272,6 +272,26 @@ export class AuthProjectAdminClient {
         const path = `${appPath(slug)}/server-credentials/${encodeURIComponent(clientId)}`;
         await this.request("DELETE", path, undefined, options);
     }
+    /** List active server credentials bound to a project environment (with or without a hosted app). */
+    async listEnvironmentServerCredentials(environmentId, options) {
+        const path = environmentServerCredentialsPath(environmentId);
+        const list = await this.request("GET", path, undefined, options);
+        return { credentials: list.credentials ?? [] };
+    }
+    /** Create an environment server credential holding only the chosen services. Secret is shown once. */
+    createEnvironmentServerCredential(environmentId, request, options) {
+        return this.request("POST", environmentServerCredentialsPath(environmentId), request, options);
+    }
+    /** Update the selected services and scopes on an environment server credential. */
+    updateEnvironmentServerCredential(environmentId, clientId, request, options) {
+        const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}`;
+        return this.request("PATCH", path, request, options);
+    }
+    /** Delete an environment server credential and its OAuth client. */
+    async deleteEnvironmentServerCredential(environmentId, clientId, options) {
+        const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}`;
+        await this.request("DELETE", path, undefined, options);
+    }
     /** Record the app's audit events. Call it with the app's server credential. */
     recordAppAuditEvents(slug, batch, options) {
         return this.request("POST", `${appPath(slug)}/audit-events`, batch, options);
@@ -847,4 +867,11 @@ function requireRealmBaseKey(options) {
 // Audience routes use the same provider-subject identity, with directoryId outside the path.
 function principalAudiencesPath(target) {
     return `${environmentDesiredStatePath(target.projectId, target.environmentId)}/principals/${encodeURIComponent(target.providerSubject)}/audiences`;
+}
+function environmentServerCredentialsPath(environmentId) {
+    const trimmed = environmentId.trim();
+    if (!trimmed) {
+        throw new Error("custd: environmentId is required");
+    }
+    return `/environments/${encodeURIComponent(trimmed)}/server-credentials`;
 }

@@ -1789,6 +1789,46 @@ class AuthProjectAdminClient:
         path = f"{_app_path(slug)}/server-credentials/{urllib.parse.quote(client_id, safe='')}"
         self._admin.request("DELETE", path, None, options)
 
+    def list_environment_server_credentials(
+        self, environment_id: str, options: AdminRequestOptions | None = None
+    ) -> EnvironmentServerCredentialList:
+        """List active server credentials bound to a project environment (with or without an app)."""
+        response = self._admin.request("GET", _environment_server_credentials_path(environment_id), None, options)
+        return EnvironmentServerCredentialList(credentials=response.get("credentials") or [])
+
+    def create_environment_server_credential(
+        self,
+        environment_id: str,
+        request: CreateEnvironmentServerCredentialRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> EnvironmentServerCredential:
+        """Create an environment server credential holding only the chosen services. Secret is shown once."""
+        return cast(
+            EnvironmentServerCredential,
+            self._admin.request("POST", _environment_server_credentials_path(environment_id), dict(request), options),
+        )
+
+    def update_environment_server_credential(
+        self,
+        environment_id: str,
+        client_id: str,
+        request: UpdateEnvironmentServerCredentialRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> EnvironmentServerCredentialSummary:
+        """Replace the selected services and scopes on an environment server credential."""
+        path = f"{_environment_server_credentials_path(environment_id)}/{urllib.parse.quote(client_id, safe='')}"
+        return cast(
+            EnvironmentServerCredentialSummary,
+            self._admin.request("PATCH", path, dict(request), options),
+        )
+
+    def delete_environment_server_credential(
+        self, environment_id: str, client_id: str, options: AdminRequestOptions | None = None
+    ) -> None:
+        """Delete an environment server credential and its OAuth client."""
+        path = f"{_environment_server_credentials_path(environment_id)}/{urllib.parse.quote(client_id, safe='')}"
+        self._admin.request("DELETE", path, None, options)
+
     def record_app_audit_events(self, slug: str, batch: AppAuditEventBatch) -> AppWriteResult:
         """Record the app's audit events. Call it with the app's server credential."""
         return cast(AppWriteResult, self._admin.request("POST", f"{_app_path(slug)}/audit-events", dict(batch)))
@@ -2329,6 +2369,46 @@ def _brand_logo_form(filename: str, data: bytes) -> tuple[bytes, str]:
 
 def _app_path(slug: str) -> str:
     return f"/apps/{urllib.parse.quote(slug, safe='')}"
+
+
+def _environment_server_credentials_path(environment_id: str) -> str:
+    trimmed = environment_id.strip()
+    if not trimmed:
+        raise ValueError("custd: environment_id is required")
+    return f"/environments/{urllib.parse.quote(trimmed, safe='')}/server-credentials"
+
+
+class CreateEnvironmentServerCredentialRequest(TypedDict, total=False):
+    services: list[str]
+    allowSupportErase: bool
+
+
+class UpdateEnvironmentServerCredentialRequest(TypedDict):
+    services: list[str]
+    allowSupportErase: NotRequired[bool]
+
+
+class EnvironmentServerCredential(TypedDict):
+    clientId: str
+    clientSecret: str
+    scope: str
+    app: NotRequired[str]
+    environmentId: NotRequired[str]
+    scopes: NotRequired[list[str]]
+    services: NotRequired[list[str]]
+
+
+class EnvironmentServerCredentialSummary(TypedDict):
+    clientId: str
+    createdAt: str
+    app: NotRequired[str]
+    environmentId: NotRequired[str]
+    scopes: NotRequired[list[str]]
+    services: NotRequired[list[str]]
+
+
+class EnvironmentServerCredentialList(TypedDict):
+    credentials: list[EnvironmentServerCredentialSummary]
 
 
 def _app_release(release: dict[str, Any]) -> AppRelease:

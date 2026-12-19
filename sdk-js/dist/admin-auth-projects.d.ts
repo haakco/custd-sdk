@@ -1012,6 +1012,14 @@ export declare class AuthProjectAdminClient {
     createAppServerCredential(slug: string, options?: RequestOptions): Promise<AppServerCredential>;
     /** Remove a server credential. Repeating a delete that failed part-way finishes it. */
     deleteAppServerCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void>;
+    /** List active server credentials bound to a project environment (with or without a hosted app). */
+    listEnvironmentServerCredentials(environmentId: string, options?: RequestOptions): Promise<EnvironmentServerCredentialList>;
+    /** Create an environment server credential holding only the chosen services. Secret is shown once. */
+    createEnvironmentServerCredential(environmentId: string, request: CreateEnvironmentServerCredentialRequest, options?: RequestOptions): Promise<EnvironmentServerCredential>;
+    /** Update the selected services and scopes on an environment server credential. */
+    updateEnvironmentServerCredential(environmentId: string, clientId: string, request: UpdateEnvironmentServerCredentialRequest, options?: RequestOptions): Promise<EnvironmentServerCredentialSummary>;
+    /** Delete an environment server credential and its OAuth client. */
+    deleteEnvironmentServerCredential(environmentId: string, clientId: string, options?: RequestOptions): Promise<void>;
     /** Record the app's audit events. Call it with the app's server credential. */
     recordAppAuditEvents(slug: string, batch: AppAuditEventBatch, options?: RequestOptions): Promise<AppWriteResult>;
     /** Record the app's usage facts. Call it with the app's server credential. */
@@ -1169,4 +1177,32 @@ export declare class AuthProjectAdminClient {
  * `organisationId`/`organisation_id`, `organisationSlug`/`organisation_slug`, `role`, `roles` (`;` or `|` separated).
  */
 export declare function parsePrincipalImportCsv(csv: string): PrincipalImportRow[];
+export type CreateEnvironmentServerCredentialRequest = {
+    services?: string[];
+    allowSupportErase?: boolean;
+};
+export type UpdateEnvironmentServerCredentialRequest = {
+    services: string[];
+    allowSupportErase?: boolean;
+};
+export type EnvironmentServerCredential = {
+    clientId: string;
+    clientSecret: string;
+    app?: string;
+    environmentId?: string;
+    scope: string;
+    scopes?: string[];
+    services?: string[];
+};
+export type EnvironmentServerCredentialSummary = {
+    clientId: string;
+    createdAt: string;
+    app?: string;
+    environmentId?: string;
+    scopes?: string[];
+    services?: string[];
+};
+export type EnvironmentServerCredentialList = {
+    credentials: EnvironmentServerCredentialSummary[];
+};
 export {};
