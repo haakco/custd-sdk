@@ -25,6 +25,7 @@ import { createHttpEndpointTimingEvent, type HttpEndpointTimingInput } from "./h
 import { ProjectSecretsClient } from "./project-secrets.js";
 import { isLocalHostname } from "./secure-url.js";
 import { StorefrontClient } from "./storefront.js";
+import { SupportClient } from "./support.js";
 
 export {
   AUTH_PROJECT_DOMAIN_CONVERGENCES,
@@ -398,8 +399,12 @@ export {
   type AuthProjectSocialSignInStatus,
   type AuthProjectStatus,
   type AuthProjectSummary,
+  type CreateEnvironmentServerCredentialRequest,
   type EnvironmentAccountWebhook,
   type EnvironmentAccountWebhookUpsertRequest,
+  type EnvironmentServerCredential,
+  type EnvironmentServerCredentialList,
+  type EnvironmentServerCredentialSummary,
   type OrganisationPolicyUpdateRequest,
   type PrincipalAudience,
   type PrincipalAudiences,
@@ -409,6 +414,7 @@ export {
   type PrincipalImportRowResult,
   type PrincipalImportRowStatus,
   parsePrincipalImportCsv,
+  type UpdateEnvironmentServerCredentialRequest,
 } from "./admin-auth-projects.js";
 export type {
   ClientRelease,
@@ -1309,6 +1315,66 @@ export {
   type RuntimeReadinessOptions,
   type RuntimeReadinessResult,
 } from "./runtime-readiness.js";
+export {
+  type AddSupportMessageRequest,
+  type AddSupportStaffNoteRequest,
+  type AssignSupportTicketRequest,
+  type CreateSupportDeskRequest,
+  type CreateSupportDeskResponse,
+  type CreateSupportDownloadLinkInput,
+  type CreateSupportMailboxRequest,
+  isSupportUnavailableError,
+  type ListSupportDesksResponse,
+  type ListSupportMailboxesResponse,
+  type ListSupportMessagesResponse,
+  type ListSupportQueueQuery,
+  type ListSupportQueueResponse,
+  type ListSupportTicketsQuery,
+  type ListSupportTicketsResponse,
+  type MarkSupportTicketReadRequest,
+  type OpenSupportStaffTicketRequest,
+  type OpenSupportTicketRequest,
+  type OpenSupportTicketResponse,
+  type ReplySupportStaffTicketRequest,
+  type ResolveSupportTicketRequest,
+  type SaveSupportDraftRequest,
+  SUPPORT_ERROR_CODES,
+  type SupportAccount,
+  type SupportActiveWriter,
+  type SupportActor,
+  type SupportActorUser,
+  type SupportAttachment,
+  SupportClient,
+  type SupportDelivery,
+  type SupportDesk,
+  type SupportDeskSettings,
+  type SupportDeskStatus,
+  type SupportDownloadLink,
+  SupportEnvironmentClient,
+  type SupportEnvironmentNoticeStaff,
+  type SupportErasureSummary,
+  SupportError,
+  type SupportExport,
+  type SupportExportCounts,
+  type SupportExportManifest,
+  type SupportMailbox,
+  type SupportMailboxSource,
+  type SupportPublicMessage,
+  type SupportPublicTicketDetail,
+  type SupportPublicTicketSummary,
+  type SupportRequester,
+  type SupportResponseSender,
+  type SupportStaffDraft,
+  type SupportStaffMessage,
+  type SupportStaffQueueItem,
+  type SupportStaffTicket,
+  type SupportStaffTicketDetail,
+  type SupportStaffTicketEvent,
+  type SupportTicketLink,
+  supportActorFromSignInToken,
+  type UpdateSupportDeskSettingsInput,
+  type UpdateSupportMailboxRequest,
+} from "./support.js";
 
 export type EventContext = {
   page?: {
@@ -3471,6 +3537,7 @@ export class CustdClient {
   public readonly appNotifications: AppNotificationsClient;
   public readonly files: AppFilesClient;
   public readonly projectSecrets: ProjectSecretsClient;
+  public readonly support: SupportClient;
   public readonly parsers: ParserClient;
   public readonly measurement: MeasurementClient;
   public readonly ingestOperations: IngestOperationsClient;
@@ -3559,6 +3626,9 @@ export class CustdClient {
     );
     this.projectSecrets = new ProjectSecretsClient((method, path, body, options) =>
       this.apiRequest(method, path, body, options),
+    );
+    this.support = new SupportClient((method, path, body, options, headers) =>
+      this.apiResponse(method, path, body, options, headers),
     );
     this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
     this.measurement = new MeasurementClient((method, path, body, options) =>

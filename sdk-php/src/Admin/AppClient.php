@@ -32,7 +32,12 @@ use HaakCo\Custd\Admin\App\AppSignInRequest;
 use HaakCo\Custd\Admin\App\AppSummary;
 use HaakCo\Custd\Admin\App\AppUsageBatch;
 use HaakCo\Custd\Admin\App\AppWriteResult;
+use HaakCo\Custd\Admin\App\CreateEnvironmentServerCredentialRequest;
 use HaakCo\Custd\Admin\App\DeployCredential;
+use HaakCo\Custd\Admin\App\EnvironmentServerCredential;
+use HaakCo\Custd\Admin\App\EnvironmentServerCredentialList;
+use HaakCo\Custd\Admin\App\EnvironmentServerCredentialSummary;
+use HaakCo\Custd\Admin\App\UpdateEnvironmentServerCredentialRequest;
 
 /**
  * AppClient creates and operates the tenant's hosted applications: their sign-in, deploy and server credentials and
@@ -143,6 +148,62 @@ final class AppClient
     public function deleteServerCredential(string $slug, string $clientId): void
     {
         $this->http->none('DELETE', '/api/v1/admin/apps/' . rawurlencode($slug) . '/server-credentials/' . rawurlencode($clientId), [], null);
+    }
+
+    /**
+     * List active server credentials bound to a project environment (with or without a hosted app).
+     */
+    public function listEnvironmentServerCredentials(string $environmentId): EnvironmentServerCredentialList
+    {
+        return EnvironmentServerCredentialList::fromPayload(
+            $this->http->object('GET', '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-credentials'),
+        );
+    }
+
+    /**
+     * Create an environment-scoped server credential carrying only the chosen Custd services.
+     */
+    public function createEnvironmentServerCredential(
+        string $environmentId,
+        CreateEnvironmentServerCredentialRequest $request,
+    ): EnvironmentServerCredential {
+        return EnvironmentServerCredential::fromPayload(
+            $this->http->object(
+                'POST',
+                '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-credentials',
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    /**
+     * Replace the selected services and scopes on an environment server credential.
+     */
+    public function updateEnvironmentServerCredential(
+        string $environmentId,
+        string $clientId,
+        UpdateEnvironmentServerCredentialRequest $request,
+    ): EnvironmentServerCredentialSummary {
+        return EnvironmentServerCredentialSummary::fromPayload(
+            $this->http->object(
+                'PATCH',
+                '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-credentials/' . rawurlencode($clientId),
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    /**
+     * Delete an environment server credential and its OAuth client.
+     */
+    public function deleteEnvironmentServerCredential(string $environmentId, string $clientId): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-credentials/' . rawurlencode($clientId),
+        );
     }
 
     /**

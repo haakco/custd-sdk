@@ -1051,6 +1051,9 @@ class CustdClient:
         from .project_secrets import ProjectSecretsClient
 
         self.project_secrets = ProjectSecretsClient(self.admin)
+        from .support import SupportClient
+
+        self.support = SupportClient(self.admin)
         self.timeout = timeout
 
     @classmethod

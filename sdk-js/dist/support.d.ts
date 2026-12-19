@@ -1,0 +1,491 @@
+import type { ProblemDetails, RequestOptions } from "./index.js";
+/** Support API problem codes returned by support-api. */
+export declare const SUPPORT_ERROR_CODES: {
+    readonly NOT_ENABLED: "support_not_enabled";
+    readonly NOT_FOUND: "not_found";
+    readonly TICKET_CLOSED: "ticket_closed";
+    readonly TICKET_CHANGED: "ticket_changed";
+    readonly TOO_MANY_OPEN_TICKETS: "too_many_open_tickets";
+    readonly TOO_MANY_MESSAGES: "too_many_messages";
+    readonly KEY_REUSED: "key_reused";
+    readonly FILE_TYPE_REFUSED: "file_type_refused";
+    readonly FILE_TOO_LARGE: "file_too_large";
+    readonly UNAVAILABLE: "unavailable";
+};
+export type SupportResponseSender = (method: string, path: string, body?: unknown, options?: RequestOptions, headers?: Record<string, string>) => Promise<Response>;
+export type SupportAccount = {
+    id: string;
+    name?: string;
+};
+export type SupportActorUser = {
+    id: string;
+    name?: string;
+    email?: string;
+    emailVerified?: boolean;
+};
+export type SupportActor = {
+    account: SupportAccount;
+    user: SupportActorUser;
+};
+export type SupportTicketLink = {
+    linkUuid?: string;
+    kind: string;
+    id: string;
+    label?: string;
+    url: string;
+    staffOnly?: boolean;
+    createdAt?: string;
+};
+export type OpenSupportTicketRequest = {
+    account: SupportAccount;
+    user: SupportActorUser;
+    subject: string;
+    text: string;
+    mailboxUuid?: string;
+    links?: SupportTicketLink[];
+    attachmentUuids?: string[];
+};
+export type OpenSupportTicketResponse = {
+    ticketUuid: string;
+    number: number;
+    statusSlug: string;
+    subject: string;
+    openedAt: string;
+    lastSequence: number;
+    messageUuid?: string;
+};
+export type SupportRequester = {
+    requesterUuid: string;
+    userId?: string;
+    name: string;
+    email?: string;
+    emailVerified?: boolean;
+    createdAt: string;
+};
+export type SupportPublicTicketSummary = {
+    ticketUuid: string;
+    number: number;
+    statusSlug: string;
+    subject: string;
+    accountId: string;
+    openedAt: string;
+    lastMessageAt: string;
+    resolvedAt?: string;
+    lastSequence: number;
+    unreadCount: number;
+};
+export type ListSupportTicketsQuery = {
+    accountId: string;
+    userId?: string;
+    status?: string;
+    limit?: number;
+    cursor?: string;
+};
+export type ListSupportTicketsResponse = {
+    items: SupportPublicTicketSummary[];
+    totalCount: number;
+    nextCursor?: string;
+};
+export type SupportPublicTicketDetail = {
+    ticket: SupportPublicTicketSummary;
+    participants: SupportRequester[];
+    links: SupportTicketLink[];
+};
+export type SupportPublicMessage = {
+    messageUuid: string;
+    ticketUuid: string;
+    sequence: number;
+    authorKind: string;
+    authorExternalId?: string;
+    authorName: string;
+    sourceSlug: string;
+    text: string;
+    createdAt: string;
+};
+export type ListSupportMessagesResponse = {
+    items: SupportPublicMessage[];
+};
+export type AddSupportMessageRequest = {
+    accountId: string;
+    user: SupportActorUser;
+    text: string;
+    attachmentUuids?: string[];
+};
+export type ResolveSupportTicketRequest = {
+    accountId: string;
+    user: SupportActorUser;
+};
+export type MarkSupportTicketReadRequest = {
+    accountId: string;
+    userId: string;
+    lastReadSequence: number;
+};
+export type SupportAttachment = {
+    attachmentUuid: string;
+    ticketUuid?: string;
+    messageUuid?: string;
+    filename: string;
+    contentType: string;
+    sizeBytes: number;
+    createdAt: string;
+};
+export type CreateSupportDownloadLinkInput = {
+    accountId?: string;
+    disposition?: string;
+    ttlSeconds?: number;
+};
+export type SupportDownloadLink = {
+    url: string;
+    expiresAt: string;
+    attachmentUuid: string;
+    filename: string;
+    contentType: string;
+    sizeBytes: number;
+    disposition: string;
+};
+export type SupportErasureSummary = {
+    deskUuid: string;
+    environmentUuid?: string;
+    accountUuid: string;
+    erasedTickets: number;
+    deletedFiles: number;
+    deletedInboundMessages: number;
+    invalidatedExports: number;
+};
+export type SupportDesk = {
+    deskUuid: string;
+    name: string;
+    enabled: boolean;
+    retentionDays: number;
+    autoResolveDays: number;
+    autoCloseDays: number;
+    reminderHours: number | null;
+    createdAt: string;
+    updatedAt: string;
+};
+export type ListSupportDesksResponse = {
+    items: SupportDesk[];
+};
+export type CreateSupportDeskRequest = {
+    name: string;
+    enabled?: boolean;
+    retentionDays?: number;
+    autoResolveDays?: number;
+    autoCloseDays?: number;
+    reminderHours?: number;
+    defaultMailboxName?: string;
+    defaultSenderName?: string;
+};
+export type SupportMailboxSource = {
+    sourceUuid: string;
+    mailboxUuid: string;
+    sourceSlug: string;
+    state: string;
+    intakeAddress?: string;
+    lastItemReceivedAt?: string;
+    lastError?: string;
+    testVerified?: boolean;
+    createdAt: string;
+    updatedAt: string;
+};
+export type SupportMailbox = {
+    mailboxUuid: string;
+    deskUuid: string;
+    name: string;
+    senderName: string;
+    replyDomain?: string | null;
+    staffNoticeMode: string;
+    isDefault: boolean;
+    sources?: SupportMailboxSource[];
+    createdAt: string;
+    updatedAt: string;
+};
+export type CreateSupportDeskResponse = {
+    desk: SupportDesk;
+    defaultMailbox: SupportMailbox;
+};
+export type SupportEnvironmentNoticeStaff = {
+    environmentUuid: string;
+    staffUserUuids: string[];
+};
+export type SupportDeskSettings = {
+    desk: SupportDesk;
+    environmentNoticeStaff: SupportEnvironmentNoticeStaff[];
+};
+export type UpdateSupportDeskSettingsInput = {
+    name?: string;
+    enabled?: boolean;
+    retentionDays?: number;
+    autoResolveDays?: number;
+    autoCloseDays?: number;
+    clearReminderHours?: boolean;
+    reminderHours?: number;
+    environmentNoticeStaff?: SupportEnvironmentNoticeStaff[];
+};
+export type SupportDeskStatus = {
+    oldestWaitingEmailAt?: string;
+    failedDeliveryCount: number;
+    lastInboundReplyAt?: string;
+};
+export type ListSupportMailboxesResponse = {
+    items: SupportMailbox[];
+};
+export type CreateSupportMailboxRequest = {
+    name: string;
+    senderName?: string;
+    replyDomain?: string | null;
+    staffNoticeMode?: string;
+};
+export type UpdateSupportMailboxRequest = {
+    name?: string;
+    senderName?: string;
+    clearReplyDomain?: boolean;
+    replyDomain?: string | null;
+    staffNoticeMode?: string;
+};
+export type ListSupportQueueQuery = {
+    view?: string;
+    status?: string;
+    deskUuid?: string;
+    environmentUuid?: string;
+    mailboxUuid?: string;
+    source?: string;
+    query?: string;
+    limit?: number;
+    cursor?: string;
+};
+export type SupportStaffTicket = {
+    ticketUuid: string;
+    deskUuid: string;
+    number: number;
+    mailboxUuid: string;
+    sourceSlug: string;
+    environmentUuid?: string;
+    appName?: string;
+    statusSlug: string;
+    isInternal: boolean;
+    senderUnverified?: boolean;
+    accountUuid?: string;
+    accountId?: string;
+    accountName?: string;
+    requesterUuid?: string;
+    requesterName?: string;
+    requesterEmail?: string;
+    assigneeUserUuid?: string;
+    assigneeName?: string;
+    openedAt: string;
+    firstStaffReplyAt?: string;
+    lastMessageAt: string;
+    resolvedAt?: string;
+    closedAt?: string;
+    waitingSince?: string;
+    remindedAt?: string;
+    lastSequence: number;
+    subject: string;
+};
+export type SupportStaffQueueItem = {
+    ticket: SupportStaffTicket;
+    deskName: string;
+    mailboxName: string;
+    unreadCount: number;
+};
+export type ListSupportQueueResponse = {
+    items: SupportStaffQueueItem[];
+    totalCount: number;
+    nextCursor?: string;
+};
+export type OpenSupportStaffTicketRequest = {
+    isInternal?: boolean;
+    environmentUuid?: string;
+    mailboxUuid?: string;
+    account?: SupportAccount;
+    user?: SupportActorUser;
+    subject: string;
+    text: string;
+    links?: SupportTicketLink[];
+    attachmentUuids?: string[];
+};
+export type SupportStaffMessage = {
+    messageUuid: string;
+    ticketUuid: string;
+    sequence: number;
+    kindSlug: string;
+    authorKind: string;
+    authorName: string;
+    sourceSlug: string;
+    text: string;
+    assistantDrafted?: boolean;
+    createdAt: string;
+};
+export type SupportStaffTicketEvent = {
+    eventUuid: string;
+    eventType: string;
+    actorKind: string;
+    actorId: string;
+    actorName: string;
+    details?: Record<string, unknown>;
+    createdAt: string;
+};
+export type SupportStaffDraft = {
+    draftUuid: string;
+    kindSlug: string;
+    text: string;
+    writtenBy: string;
+    updatedAt: string;
+};
+export type SupportActiveWriter = {
+    staffUserUuid: string;
+    kindSlug: string;
+    updatedAt: string;
+};
+export type SupportDelivery = {
+    deliveryUuid: string;
+    ticketUuid: string;
+    messageUuid: string;
+    recipientEmail: string;
+    stateSlug: string;
+    reason?: string;
+    sentAt?: string;
+    failedAt?: string;
+    createdAt: string;
+};
+export type SupportStaffTicketDetail = {
+    ticket: SupportStaffTicket;
+    participants: SupportRequester[];
+    messages: SupportStaffMessage[];
+    events: SupportStaffTicketEvent[];
+    links: SupportTicketLink[];
+    drafts: SupportStaffDraft[];
+    activeWriters: SupportActiveWriter[];
+    deliveries: SupportDelivery[];
+    attachments: SupportAttachment[];
+    unreadCount: number;
+};
+export type ReplySupportStaffTicketRequest = {
+    text: string;
+    attachmentUuids?: string[];
+    assistantDrafted?: boolean;
+    expectedLastSequence?: number;
+};
+export type AddSupportStaffNoteRequest = {
+    text: string;
+    attachmentUuids?: string[];
+};
+export type AssignSupportTicketRequest = {
+    assigneeUserUuid: string | null;
+    assigneeName?: string;
+};
+export type SaveSupportDraftRequest = {
+    kindSlug: string;
+    text: string;
+    writtenBy?: string;
+};
+export type SupportExportCounts = {
+    tickets: number;
+    messages: number;
+    events: number;
+    requesters: number;
+    accounts: number;
+    files: number;
+};
+export type SupportExportManifest = {
+    formatVersion: string;
+    exportedAt: string;
+    scope: string;
+    deskUuid: string;
+    accountUuid?: string;
+    counts: SupportExportCounts;
+    checksums: Record<string, string>;
+};
+export type SupportExport = {
+    exportUuid: string;
+    deskUuid: string;
+    status: string;
+    manifest?: SupportExportManifest;
+    error?: string;
+    createdAt: string;
+    expiresAt: string;
+};
+/** Typed error returned by the Support Desk SDK carrying problem code and availability status. */
+export declare class SupportError extends Error {
+    readonly name = "SupportError";
+    readonly status: number | null;
+    readonly code: string;
+    readonly detail: string;
+    readonly traceId: string;
+    readonly retryAfterSeconds?: number;
+    readonly problem?: ProblemDetails;
+    readonly currentLastSequence?: number;
+    readonly newerMessages?: SupportStaffMessage[];
+    readonly cause?: unknown;
+    constructor(params: {
+        status: number | null;
+        code: string;
+        detail?: string;
+        traceId?: string;
+        retryAfterSeconds?: number;
+        problem?: ProblemDetails;
+        currentLastSequence?: number;
+        newerMessages?: SupportStaffMessage[];
+        cause?: unknown;
+    });
+    /** True when support-api could not be reached or answered with 5xx / `unavailable`. */
+    get unavailable(): boolean;
+}
+/** Returns true when err is a SupportError reporting an unavailable support service. */
+export declare function isSupportUnavailableError(err: unknown): boolean;
+/**
+ * Decodes a verified Custd sign-in JWT into a Support account and acting user, refusing any
+ * token whose environment claim is missing or does not match `expectedEnvironmentUuid`.
+ */
+export declare function supportActorFromSignInToken(token: string, expectedEnvironmentUuid: string): SupportActor;
+/** Client-server Support Desk client scoped to a single project environment UUID. */
+export declare class SupportEnvironmentClient {
+    private readonly send;
+    private readonly environmentUuid;
+    constructor(send: SupportResponseSender, environmentUuid: string);
+    private envPath;
+    openTicket(request: OpenSupportTicketRequest, options?: RequestOptions): Promise<OpenSupportTicketResponse>;
+    listTickets(query: ListSupportTicketsQuery, options?: RequestOptions): Promise<ListSupportTicketsResponse>;
+    getTicket(ticketUuid: string, accountId: string, options?: RequestOptions & {
+        userId?: string;
+    }): Promise<SupportPublicTicketDetail>;
+    listMessages(ticketUuid: string, accountId: string, options?: RequestOptions & {
+        userId?: string;
+    }): Promise<ListSupportMessagesResponse>;
+    addMessage(ticketUuid: string, request: AddSupportMessageRequest, options?: RequestOptions): Promise<SupportPublicMessage>;
+    resolveTicket(ticketUuid: string, request: ResolveSupportTicketRequest, options?: RequestOptions): Promise<SupportPublicTicketSummary>;
+    markRead(ticketUuid: string, request: MarkSupportTicketReadRequest, options?: RequestOptions): Promise<void>;
+    uploadAttachment(accountId: string, filename: string, data: Uint8Array, options?: RequestOptions): Promise<SupportAttachment>;
+    createAttachmentLink(attachmentUuid: string, request: CreateSupportDownloadLinkInput, options?: RequestOptions): Promise<SupportDownloadLink>;
+    exportAccount(accountId: string, options?: RequestOptions): Promise<Uint8Array>;
+    eraseAccount(accountId: string, options?: RequestOptions): Promise<SupportErasureSummary>;
+    anonymiseRequester(requesterId: string, options?: RequestOptions): Promise<SupportRequester>;
+}
+/** Staff and administrator Support Desk client, plus factory for environment-scoped clients. */
+export declare class SupportClient {
+    private readonly send;
+    constructor(send: SupportResponseSender);
+    /** Returns a client-server Support client keyed to one project environment UUID. */
+    environment(environmentUuid: string): SupportEnvironmentClient;
+    listDesks(options?: RequestOptions): Promise<ListSupportDesksResponse>;
+    createDesk(request: CreateSupportDeskRequest, options?: RequestOptions): Promise<CreateSupportDeskResponse>;
+    listQueue(query?: ListSupportQueueQuery, options?: RequestOptions): Promise<ListSupportQueueResponse>;
+    getDeskSettings(deskUuid: string, options?: RequestOptions): Promise<SupportDeskSettings>;
+    updateDeskSettings(deskUuid: string, request: UpdateSupportDeskSettingsInput, options?: RequestOptions): Promise<SupportDeskSettings>;
+    getDeskStatus(deskUuid: string, options?: RequestOptions): Promise<SupportDeskStatus>;
+    listMailboxes(deskUuid: string, options?: RequestOptions): Promise<ListSupportMailboxesResponse>;
+    createMailbox(deskUuid: string, request: CreateSupportMailboxRequest, options?: RequestOptions): Promise<SupportMailbox>;
+    updateMailbox(deskUuid: string, mailboxUuid: string, request: UpdateSupportMailboxRequest, options?: RequestOptions): Promise<SupportMailbox>;
+    openStaffTicket(deskUuid: string, request: OpenSupportStaffTicketRequest, options?: RequestOptions): Promise<OpenSupportTicketResponse>;
+    getStaffTicket(deskUuid: string, ticketUuid: string, options?: RequestOptions): Promise<SupportStaffTicketDetail>;
+    replyStaffTicket(deskUuid: string, ticketUuid: string, request: ReplySupportStaffTicketRequest, options?: RequestOptions): Promise<SupportStaffMessage>;
+    addStaffNote(deskUuid: string, ticketUuid: string, request: AddSupportStaffNoteRequest, options?: RequestOptions): Promise<SupportStaffMessage>;
+    assignTicket(deskUuid: string, ticketUuid: string, request: AssignSupportTicketRequest, options?: RequestOptions): Promise<SupportStaffTicket>;
+    resolveStaffTicket(deskUuid: string, ticketUuid: string, options?: RequestOptions): Promise<SupportStaffTicket>;
+    saveDraft(deskUuid: string, ticketUuid: string, request: SaveSupportDraftRequest, options?: RequestOptions): Promise<SupportStaffDraft>;
+    deleteDraft(deskUuid: string, ticketUuid: string, kind?: string, options?: RequestOptions): Promise<void>;
+    retryDelivery(deskUuid: string, deliveryUuid: string, options?: RequestOptions): Promise<SupportDelivery>;
+    createExport(deskUuid: string, options?: RequestOptions): Promise<SupportExport>;
+    getExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<SupportExport>;
+}
