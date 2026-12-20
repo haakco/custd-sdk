@@ -45,6 +45,7 @@ final readonly class Server
         public ?string $packageSize = null,
         public array $sourceExclude = [],
         public array $routes = [],
+        public ?int $extraStorageGib = null,
     ) {
     }
 
@@ -67,6 +68,7 @@ final readonly class Server
             Fields::optionalString($payload, 'packageSize'),
             Fields::optionalStrings($payload, 'sourceExclude') ?? [],
             Fields::optionalStrings($payload, 'routes') ?? [],
+            Fields::optionalInteger($payload, 'extraStorageGib'),
         );
     }
 
@@ -110,6 +112,9 @@ final readonly class Server
         }
         if ($this->routes !== []) {
             $payload['routes'] = $this->routes;
+        }
+        if ($this->extraStorageGib !== null) {
+            $payload['extraStorageGib'] = $this->extraStorageGib;
         }
 
         return $payload;

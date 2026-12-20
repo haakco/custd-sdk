@@ -12,11 +12,15 @@ import { SiteDomainAdminClient } from "./admin-site-domains.js";
 import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
+import { AppFilesClient } from "./app-files.js";
 import { AppHostingClient } from "./app-hosting.js";
+import { AppNotificationsClient } from "./app-notifications.js";
 import { responseDownloadStream, verifiedResponseDownloadStream, } from "./download-stream.js";
 import { createHttpEndpointTimingEvent } from "./http-endpoint-timing.js";
+import { ProjectSecretsClient } from "./project-secrets.js";
 import { isLocalHostname } from "./secure-url.js";
 import { StorefrontClient } from "./storefront.js";
+import { SupportClient } from "./support.js";
 export { AUTH_PROJECT_DOMAIN_CONVERGENCES, AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS, AUTH_PROJECT_DOMAIN_IMAGE_SOURCES, AUTH_PROJECT_DOMAIN_LIFECYCLES, AUTH_PROJECT_DOMAIN_STATUSES, } from "./admin-auth-project-domain.js";
 export { ADMIN_USER_GLOBAL_STATES, ADMIN_USER_MEMBERSHIP_STATES, ADMIN_USER_ROLES, AdminUserAdminClient, } from "./admin-users.js";
 export { WORKFLOW_TIMING_FACT_KINDS, WORKFLOW_TIMING_STATES, WorkflowTimingAdminClient, } from "./admin-workflow-timings.js";
@@ -60,7 +64,7 @@ export { APP_PROCESSING_MODES, PROCESSING_MERGE_STRATEGIES, threeWayMerge, } fro
 export { APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS, APP_REALTIME_STATES, } from "./admin-app-realtime.js";
 export { APP_AUDIT_OUTCOMES, APP_PRINCIPAL_AUTHORITY_REASONS, APP_WRITE_PROBLEM_CODES, } from "./admin-app-writes.js";
 export { APP_ERROR_CODES, APP_REASON_CODES, APP_SIGN_IN_MODES, APP_STATUSES, } from "./admin-apps.js";
-export { AuthProjectAdminClient, AuthProjectRealmNotConvergedError, AuthProjectRealmProvisionError, } from "./admin-auth-projects.js";
+export { AuthProjectAdminClient, AuthProjectRealmNotConvergedError, AuthProjectRealmProvisionError, parsePrincipalImportCsv, } from "./admin-auth-projects.js";
 export { ClientSetupClient, validateClientSetupManifest, } from "./admin-client-setup.js";
 export { DataLabelAdminClient, } from "./admin-data-labels.js";
 export { DataScopeAdminClient, validDataScopeCode, validDataScopeName, } from "./admin-data-scopes.js";
@@ -91,15 +95,19 @@ export { TenantStorageClient, } from "./admin-tenant-storage.js";
 export { TimePlanAdminClient, validateTimePlanDefinition, } from "./admin-timeplans.js";
 export { USAGE_DEFAULT_LIMIT, USAGE_MAX_LIMIT, UsageAdminClient, } from "./admin-usage.js";
 export { ANALYTICS_MAX_LABEL_FILTERS, ANALYTICS_MAX_RANGE_DAYS, ANALYTICS_RANGE_GROUP_BY, AnalyticsEventClient, } from "./analytics-events.js";
+export { AppFilesClient, DEFAULT_BULK_IMPORT_CONCURRENCY, MAX_IDEMPOTENCY_LOOKUP_KEYS, } from "./app-files.js";
 export { APP_CHANNEL_WATCH_MODES, APP_LIVE_DEFAULT_INTERVAL_MS, APP_LIVE_PUSHED_INTERVAL_MS, watchChannel, } from "./app-live.js";
+export { AppNotificationsClient, appNotificationsPath, } from "./app-notifications.js";
 export { APP_REALTIME_PATH, AppPushChannel, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 export { APPLICATION_IDENTITY_SCOPES, parseApplicationIdentityClaims, readApplicationIdentityClaims, } from "./application-identity-claims.js";
 export { BackendLifecycleClient, createVerifiedOffboardingExportReceiver, } from "./backend-lifecycle.js";
 export { BrowserSignIn, createSignInCodeChallenge, DEFAULT_SIGN_IN_SCOPES, SIGN_IN_ERROR_CODES, SIGN_IN_STATUSES, SignInError, signInConfigFromDiscovery, } from "./browser-sign-in.js";
 export { createEndpointTimingMiddleware, createHttpEndpointTimingEvent, HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH, HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH, HTTP_ENDPOINT_TIMING_METHODS, HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HTTP_ENDPOINT_TIMING_STATUS_CLASSES, sanitizeEndpointTimingRoute, statusClassFromHttpStatus, } from "./http-endpoint-timing.js";
 export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES, MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES, ParserClient, } from "./parsers.js";
+export { ProjectSecretsClient, } from "./project-secrets.js";
 export { classifyReportingData, getReportingViewState, reportingQueryKey, } from "./reporting-state.js";
 export { checkRuntimeReadiness, } from "./runtime-readiness.js";
+export { isSupportUnavailableError, SUPPORT_ERROR_CODES, SupportClient, SupportEnvironmentClient, SupportError, supportActorFromSignInToken, } from "./support.js";
 export { createMobileAsyncQueueStorage, createMobileFlushTriggers, } from "./mobile-adapter.js";
 export { createMobileEvent, } from "./mobile-context.js";
 export { AsyncEventQueue } from "./mobile-queue.js";
@@ -276,6 +284,10 @@ export class CustdClient {
         this.schemas = new SchemaNamespace((method, path, body) => this.apiRequest(method, path, body));
         this.analytics = new AnalyticsEventClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.appHosting = new AppHostingClient((method, path, body, options) => this.apiRequest(method, path, body, options));
+        this.appNotifications = new AppNotificationsClient((method, path, body, options) => this.rootRequest(method, path, body, options));
+        this.files = new AppFilesClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), (path, options) => this.apiBinaryDownload(path, options), (path, options) => this.publicDownload(path, options));
+        this.projectSecrets = new ProjectSecretsClient((method, path, body, options) => this.apiRequest(method, path, body, options));
+        this.support = new SupportClient((method, path, body, options, headers) => this.apiResponse(method, path, body, options, headers));
         this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.measurement = new MeasurementClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.ingestOperations = new IngestOperationsClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), this.actingCompanySlug);
@@ -640,6 +652,11 @@ export class CustdClient {
     async apiRequest(method, path, body, options, headers) {
         return this.readApiResponse(method, path, await this.apiResponse(method, path, body, options, headers), options);
     }
+    // rootRequest calls paths relative to baseUrl without prefixing /api/v1 (e.g. /v1/app-notifications/*).
+    async rootRequest(method, path, body, options, headers) {
+        const response = await this.sendAuthenticatedResponse(`${this.baseUrl}${path}`, method, body, options, headers);
+        return this.readJSONResponse(method, path, response, options);
+    }
     // conditionalRequest reads a route that answers 304 while the caller's ETag still holds.
     async conditionalRequest(path, etag, options) {
         const response = await this.apiResponse("GET", path, undefined, options, etag ? { "If-None-Match": etag } : {});
@@ -652,6 +669,9 @@ export class CustdClient {
         return { status: "modified", data, etag: response.headers.get("ETag") };
     }
     async readApiResponse(method, path, response, options) {
+        return this.readJSONResponse(method, `/api/v1${path}`, response, options);
+    }
+    async readJSONResponse(method, normalizedPath, response, options) {
         const requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
         if (options?.metadata)
             options.metadata.requestId = requestId;
@@ -692,13 +712,12 @@ export class CustdClient {
         if (response.status === 204) {
             return undefined;
         }
-        return emptyApiNullLists(method, `/api/v1${path}`, (await response.json()));
+        return emptyApiNullLists(method, normalizedPath, (await response.json()));
     }
-    async apiResponse(method, path, body, options, headers) {
+    async sendAuthenticatedResponse(url, method, body, options, headers) {
         const token = await this.getToken(options);
-        let response;
         try {
-            response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
+            return await this.fetchImpl(url, {
                 method,
                 headers: {
                     ...requestContentType(body),
@@ -715,7 +734,9 @@ export class CustdClient {
         catch (error) {
             throw transportRequestError(error);
         }
-        return response;
+    }
+    async apiResponse(method, path, body, options, headers) {
+        return this.sendAuthenticatedResponse(`${this.baseUrl}/api/v1${path}`, method, body, options, headers);
     }
     async campaignContactCSVResponse(method, path, body) {
         const headers = method === "POST" ? { "Content-Type": "text/csv" } : { Accept: "text/csv" };
@@ -791,6 +812,32 @@ export class CustdClient {
         if (bytes.byteLength > 64 * 1024 * 1024)
             throw new Error("custd: report export download exceeds 64 MiB");
         return bytes;
+    }
+    async apiBinaryDownload(path, options) {
+        const response = await this.apiDownloadResponse(path, options);
+        if (options?.metadata)
+            options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
+        if (!response.ok)
+            throw await responseRequestError(response, "request_failed");
+        return new Uint8Array(await response.arrayBuffer());
+    }
+    async publicDownload(path, options) {
+        let response;
+        try {
+            response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
+                method: "GET",
+                headers: { "X-Custd-Sdk": SDK_IDENTITY },
+                signal: options?.signal,
+            });
+        }
+        catch (error) {
+            throw transportRequestError(error);
+        }
+        if (options?.metadata)
+            options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
+        if (!response.ok)
+            throw await responseRequestError(response, "request_failed");
+        return new Uint8Array(await response.arrayBuffer());
     }
 }
 // A byte body is a file upload sent as raw bytes, a form is a multipart upload whose boundary fetch

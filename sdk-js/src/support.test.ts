@@ -1,0 +1,441 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it, vi } from "vitest";
+import {
+  type AddSupportMessageRequest,
+  type AddSupportStaffNoteRequest,
+  type AssignSupportTicketRequest,
+  type CreateEnvironmentServerCredentialRequest,
+  type CreateSupportDeskRequest,
+  type CreateSupportDownloadLinkInput,
+  type CreateSupportMailboxRequest,
+  CustdClient,
+  isSupportUnavailableError,
+  type MarkSupportTicketReadRequest,
+  type OpenSupportStaffTicketRequest,
+  type OpenSupportTicketRequest,
+  type ReplySupportStaffTicketRequest,
+  type ResolveSupportTicketRequest,
+  type SaveSupportDraftRequest,
+  type SupportAccount,
+  type SupportActorUser,
+  SupportError,
+  supportActorFromSignInToken,
+  type UpdateEnvironmentServerCredentialRequest,
+  type UpdateSupportDeskSettingsInput,
+  type UpdateSupportMailboxRequest,
+} from "./index";
+
+type SupportDeskFixture = {
+  ids: {
+    environmentUuid: string;
+    otherEnvironmentUuid: string;
+    deskUuid: string;
+    mailboxUuid: string;
+    ticketUuid: string;
+    messageUuid: string;
+    attachmentUuid: string;
+    deliveryUuid: string;
+    exportUuid: string;
+    staffUserUuid: string;
+    accountId: string;
+    requesterId: string;
+    clientId: string;
+  };
+  openTicketRequest: OpenSupportTicketRequest;
+  openTicketResponse: Record<string, unknown>;
+  listTicketsResponse: Record<string, unknown>;
+  ticketDetailResponse: Record<string, unknown>;
+  listMessagesResponse: Record<string, unknown>;
+  addMessageRequest: AddSupportMessageRequest;
+  addMessageResponse: Record<string, unknown>;
+  resolveTicketRequest: ResolveSupportTicketRequest;
+  resolveTicketResponse: Record<string, unknown>;
+  markReadRequest: MarkSupportTicketReadRequest;
+  uploadAttachmentResponse: Record<string, unknown>;
+  createAttachmentLinkRequest: CreateSupportDownloadLinkInput;
+  downloadLinkResponse: Record<string, unknown>;
+  eraseAccountResponse: Record<string, unknown>;
+  anonymiseRequesterResponse: Record<string, unknown>;
+  staff: {
+    listDesksResponse: Record<string, unknown>;
+    createDeskRequest: CreateSupportDeskRequest;
+    createDeskResponse: Record<string, unknown>;
+    listQueueResponse: Record<string, unknown>;
+    deskSettingsResponse: Record<string, unknown>;
+    updateDeskSettingsRequest: UpdateSupportDeskSettingsInput;
+    deskStatusResponse: Record<string, unknown>;
+    listMailboxesResponse: Record<string, unknown>;
+    createMailboxRequest: CreateSupportMailboxRequest;
+    updateMailboxRequest: UpdateSupportMailboxRequest;
+    mailbox: Record<string, unknown>;
+    openStaffTicketRequest: OpenSupportStaffTicketRequest;
+    staffTicketDetailResponse: Record<string, unknown>;
+    replyStaffTicketRequest: ReplySupportStaffTicketRequest;
+    addStaffNoteRequest: AddSupportStaffNoteRequest;
+    staffReplyMessage: Record<string, unknown>;
+    staffNoteMessage: Record<string, unknown>;
+    assignTicketRequest: AssignSupportTicketRequest;
+    staffTicket: Record<string, unknown>;
+    saveDraftRequest: SaveSupportDraftRequest;
+    staffDraft: Record<string, unknown>;
+    retryDeliveryResponse: Record<string, unknown>;
+    exportResponse: Record<string, unknown>;
+  };
+  environmentServerCredentials: {
+    listResponse: Record<string, unknown>;
+    createRequest: CreateEnvironmentServerCredentialRequest;
+    createResponse: Record<string, unknown>;
+    updateRequest: UpdateEnvironmentServerCredentialRequest;
+    updateResponse: Record<string, unknown>;
+  };
+  errors: Record<
+    string,
+    {
+      status: number;
+      retryAfterSeconds?: number;
+      body: Record<string, unknown>;
+      expectedCode: string;
+      expectedUnavailable: boolean;
+    }
+  >;
+  signInTokens: {
+    validMatching: {
+      token: string;
+      expectedEnvironmentUuid: string;
+      expectedAccount: SupportAccount;
+      expectedUser: SupportActorUser;
+    };
+    validAlternateClaims: {
+      token: string;
+      expectedEnvironmentUuid: string;
+      expectedAccount: SupportAccount;
+      expectedUser: SupportActorUser;
+    };
+    mismatchedEnvironment: { token: string; expectedEnvironmentUuid: string };
+    missingEnvironment: { token: string; expectedEnvironmentUuid: string };
+    missingAccount: { token: string; expectedEnvironmentUuid: string };
+  };
+};
+
+const fixture = JSON.parse(
+  readFileSync(new URL("../../contract-fixtures/support-desk.json", import.meta.url), "utf8"),
+) as SupportDeskFixture;
+
+function jsonResponse(body: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
+  return new Response(status === 204 ? null : JSON.stringify(body), {
+    status,
+    headers: {
+      ...(status === 204 ? {} : { "content-type": "application/json" }),
+      ...extraHeaders,
+    },
+  });
+}
+
+describe("SupportClient and SupportEnvironmentClient", () => {
+  it("runs all 12 client-server support operations against contract-fixtures/support-desk.json", async () => {
+    const zipBytes = new TextEncoder().encode("PK\x03\x04support-export");
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(fixture.openTicketResponse, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.listTicketsResponse, 200))
+      .mockResolvedValueOnce(jsonResponse(fixture.ticketDetailResponse, 200))
+      .mockResolvedValueOnce(jsonResponse(fixture.listMessagesResponse, 200))
+      .mockResolvedValueOnce(jsonResponse(fixture.addMessageResponse, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.resolveTicketResponse, 200))
+      .mockResolvedValueOnce(jsonResponse(null, 204))
+      .mockResolvedValueOnce(jsonResponse(fixture.uploadAttachmentResponse, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.downloadLinkResponse, 201))
+      .mockResolvedValueOnce(new Response(zipBytes, { status: 200, headers: { "content-type": "application/zip" } }))
+      .mockResolvedValueOnce(jsonResponse(fixture.eraseAccountResponse, 200))
+      .mockResolvedValueOnce(jsonResponse(fixture.anonymiseRequesterResponse, 200));
+
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "support-token",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+    const envClient = client.support.environment(fixture.ids.environmentUuid);
+
+    const opened = await envClient.openTicket(fixture.openTicketRequest, { idempotencyKey: "idem-open-1" });
+    expect(opened.ticketUuid).toBe(fixture.ids.ticketUuid);
+    expect(opened.number).toBe(1042);
+
+    const listed = await envClient.listTickets({
+      accountId: fixture.ids.accountId,
+      userId: fixture.ids.requesterId,
+      status: "waiting_on_support",
+      limit: 25,
+      cursor: "c1",
+    });
+    expect(listed.items).toHaveLength(1);
+    expect(listed.nextCursor).toBe("eyJvIjoxfQ");
+
+    const detail = await envClient.getTicket(fixture.ids.ticketUuid, fixture.ids.accountId, {
+      userId: fixture.ids.requesterId,
+    });
+    expect(detail.participants).toHaveLength(1);
+    expect(detail.links).toHaveLength(1);
+
+    const messages = await envClient.listMessages(fixture.ids.ticketUuid, fixture.ids.accountId);
+    expect(messages.items).toHaveLength(1);
+    expect("kindSlug" in messages.items[0]).toBe(false);
+
+    const added = await envClient.addMessage(fixture.ids.ticketUuid, fixture.addMessageRequest, {
+      idempotencyKey: "idem-msg-1",
+    });
+    expect(added.sequence).toBe(2);
+
+    const resolved = await envClient.resolveTicket(fixture.ids.ticketUuid, fixture.resolveTicketRequest);
+    expect(resolved.statusSlug).toBe("resolved");
+
+    await envClient.markRead(fixture.ids.ticketUuid, fixture.markReadRequest);
+
+    const uploaded = await envClient.uploadAttachment(
+      fixture.ids.accountId,
+      "screenshot.png",
+      new TextEncoder().encode("png-bytes"),
+    );
+    expect(uploaded.attachmentUuid).toBe(fixture.ids.attachmentUuid);
+
+    const link = await envClient.createAttachmentLink(fixture.ids.attachmentUuid, fixture.createAttachmentLinkRequest);
+    expect(link.url).toContain("tok-123");
+
+    const exported = await envClient.exportAccount(fixture.ids.accountId);
+    expect(new TextDecoder().decode(exported)).toBe("PK\x03\x04support-export");
+
+    const erased = await envClient.eraseAccount(fixture.ids.accountId);
+    expect(erased.erasedTickets).toBe(1);
+
+    const anon = await envClient.anonymiseRequester(fixture.ids.requesterId);
+    expect(anon.name).toBe("Deleted user");
+
+    // Verify Idempotency-Key headers and multipart payload
+    const openHeaders = (fetchImpl.mock.calls[0][1] as RequestInit).headers as Record<string, string>;
+    expect(openHeaders["Idempotency-Key"]).toBe("idem-open-1");
+    const msgHeaders = (fetchImpl.mock.calls[4][1] as RequestInit).headers as Record<string, string>;
+    expect(msgHeaders["Idempotency-Key"]).toBe("idem-msg-1");
+    const uploadInit = fetchImpl.mock.calls[7][1] as RequestInit;
+    const uploadHeaders = uploadInit.headers as Record<string, string>;
+    expect(uploadHeaders["Content-Type"]).toContain("multipart/form-data; boundary=");
+    const uploadBody = new TextDecoder().decode(uploadInit.body as Uint8Array);
+    expect(uploadBody).toContain('name="accountId"');
+    expect(uploadBody).toContain(fixture.ids.accountId);
+    expect(uploadBody).toContain('filename="screenshot.png"');
+    expect(uploadBody).toContain("png-bytes");
+  });
+
+  it("runs all 20 staff/desk operations and 4 environment server credential operations", async () => {
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.listDesksResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.createDeskResponse, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.listQueueResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.deskSettingsResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.deskSettingsResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.deskStatusResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.listMailboxesResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.mailbox, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.mailbox))
+      .mockResolvedValueOnce(jsonResponse(fixture.openTicketResponse, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.staffTicketDetailResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.staffReplyMessage, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.staffNoteMessage, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.staffTicket))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.staffTicket))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.staffDraft))
+      .mockResolvedValueOnce(jsonResponse(null, 204))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.retryDeliveryResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.exportResponse, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.exportResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.environmentServerCredentials.listResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.environmentServerCredentials.createResponse, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.environmentServerCredentials.updateResponse))
+      .mockResolvedValueOnce(jsonResponse(null, 204));
+
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "staff-token",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect((await client.support.listDesks()).items).toHaveLength(1);
+    expect((await client.support.createDesk(fixture.staff.createDeskRequest)).desk.deskUuid).toBe(fixture.ids.deskUuid);
+    expect((await client.support.listQueue({ view: "waiting", query: "backups" })).items).toHaveLength(1);
+    expect((await client.support.getDeskSettings(fixture.ids.deskUuid)).environmentNoticeStaff).toHaveLength(1);
+    expect(
+      (await client.support.updateDeskSettings(fixture.ids.deskUuid, fixture.staff.updateDeskSettingsRequest)).desk
+        .deskUuid,
+    ).toBe(fixture.ids.deskUuid);
+    expect((await client.support.getDeskStatus(fixture.ids.deskUuid)).failedDeliveryCount).toBe(1);
+    expect((await client.support.listMailboxes(fixture.ids.deskUuid)).items).toHaveLength(1);
+    expect((await client.support.createMailbox(fixture.ids.deskUuid, fixture.staff.createMailboxRequest)).name).toBe(
+      "General",
+    );
+    expect(
+      (
+        await client.support.updateMailbox(
+          fixture.ids.deskUuid,
+          fixture.ids.mailboxUuid,
+          fixture.staff.updateMailboxRequest,
+        )
+      ).mailboxUuid,
+    ).toBe(fixture.ids.mailboxUuid);
+    expect(
+      (
+        await client.support.openStaffTicket(fixture.ids.deskUuid, fixture.staff.openStaffTicketRequest, {
+          idempotencyKey: "idem-staff-open",
+        })
+      ).ticketUuid,
+    ).toBe(fixture.ids.ticketUuid);
+    expect((await client.support.getStaffTicket(fixture.ids.deskUuid, fixture.ids.ticketUuid)).messages).toHaveLength(
+      2,
+    );
+    expect(
+      (
+        await client.support.replyStaffTicket(
+          fixture.ids.deskUuid,
+          fixture.ids.ticketUuid,
+          fixture.staff.replyStaffTicketRequest,
+          { idempotencyKey: "idem-staff-reply" },
+        )
+      ).kindSlug,
+    ).toBe("public");
+    expect(
+      (
+        await client.support.addStaffNote(
+          fixture.ids.deskUuid,
+          fixture.ids.ticketUuid,
+          fixture.staff.addStaffNoteRequest,
+          { idempotencyKey: "idem-staff-note" },
+        )
+      ).kindSlug,
+    ).toBe("note");
+    expect(
+      (
+        await client.support.assignTicket(
+          fixture.ids.deskUuid,
+          fixture.ids.ticketUuid,
+          fixture.staff.assignTicketRequest,
+        )
+      ).ticketUuid,
+    ).toBe(fixture.ids.ticketUuid);
+    expect((await client.support.resolveStaffTicket(fixture.ids.deskUuid, fixture.ids.ticketUuid)).ticketUuid).toBe(
+      fixture.ids.ticketUuid,
+    );
+    expect(
+      (await client.support.saveDraft(fixture.ids.deskUuid, fixture.ids.ticketUuid, fixture.staff.saveDraftRequest))
+        .kindSlug,
+    ).toBe("public");
+    await client.support.deleteDraft(fixture.ids.deskUuid, fixture.ids.ticketUuid, "note");
+    expect((await client.support.retryDelivery(fixture.ids.deskUuid, fixture.ids.deliveryUuid)).deliveryUuid).toBe(
+      fixture.ids.deliveryUuid,
+    );
+    expect((await client.support.createExport(fixture.ids.deskUuid)).exportUuid).toBe(fixture.ids.exportUuid);
+    expect((await client.support.getExport(fixture.ids.deskUuid, fixture.ids.exportUuid)).status).toBe("ready");
+
+    // Environment server credentials (P0d)
+    const listedCreds = await client.admin.authProjects.listEnvironmentServerCredentials(fixture.ids.environmentUuid);
+    expect(listedCreds.credentials).toHaveLength(1);
+    const createdCred = await client.admin.authProjects.createEnvironmentServerCredential(
+      fixture.ids.environmentUuid,
+      fixture.environmentServerCredentials.createRequest,
+    );
+    expect(createdCred.clientSecret).toBe("sec-once-only");
+    const updatedCred = await client.admin.authProjects.updateEnvironmentServerCredential(
+      fixture.ids.environmentUuid,
+      fixture.ids.clientId,
+      fixture.environmentServerCredentials.updateRequest,
+    );
+    expect(updatedCred.services).toEqual(["support", "files"]);
+    await client.admin.authProjects.deleteEnvironmentServerCredential(
+      fixture.ids.environmentUuid,
+      fixture.ids.clientId,
+    );
+  });
+
+  it("maps every support problem code and 503/transport unavailable to typed SupportError", async () => {
+    for (const [name, tc] of Object.entries(fixture.errors)) {
+      const fetchImpl = vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse(
+            tc.body,
+            tc.status,
+            tc.retryAfterSeconds ? { "Retry-After": String(tc.retryAfterSeconds) } : undefined,
+          ),
+        );
+      const client = new CustdClient({
+        baseUrl: "http://localhost:8080",
+        getToken: () => "tok",
+        fetch: fetchImpl as unknown as typeof fetch,
+      });
+      const envClient = client.support.environment(fixture.ids.environmentUuid);
+
+      let caught: unknown;
+      try {
+        await envClient.openTicket(fixture.openTicketRequest, { idempotencyKey: `idem-${name}` });
+      } catch (err) {
+        caught = err;
+      }
+      expect(caught).toBeInstanceOf(SupportError);
+      const sErr = caught as SupportError;
+      expect(sErr.code).toBe(tc.expectedCode);
+      expect(sErr.unavailable).toBe(tc.expectedUnavailable);
+      expect(isSupportUnavailableError(sErr)).toBe(tc.expectedUnavailable);
+      if (tc.retryAfterSeconds) {
+        expect(sErr.retryAfterSeconds).toBe(tc.retryAfterSeconds);
+      }
+      if (tc.expectedCode === "ticket_changed") {
+        expect(sErr.currentLastSequence).toBe(3);
+        expect(sErr.newerMessages).toHaveLength(1);
+      }
+    }
+
+    // Network/transport failure -> unavailable=true
+    const failingFetch = vi.fn().mockRejectedValueOnce(new TypeError("network down"));
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "tok",
+      fetch: failingFetch as unknown as typeof fetch,
+    });
+    await expect(
+      client.support.environment(fixture.ids.environmentUuid).listTickets({ accountId: fixture.ids.accountId }),
+    ).rejects.toSatisfy((err: unknown) => err instanceof SupportError && err.unavailable === true);
+  });
+
+  it("extracts Support actor from Custd sign-in JWT and refuses missing or mismatched environments", () => {
+    const valid = supportActorFromSignInToken(
+      `Bearer ${fixture.signInTokens.validMatching.token}`,
+      fixture.signInTokens.validMatching.expectedEnvironmentUuid,
+    );
+    expect(valid.account).toEqual(fixture.signInTokens.validMatching.expectedAccount);
+    expect(valid.user).toEqual(fixture.signInTokens.validMatching.expectedUser);
+
+    const alt = supportActorFromSignInToken(
+      fixture.signInTokens.validAlternateClaims.token,
+      fixture.signInTokens.validAlternateClaims.expectedEnvironmentUuid,
+    );
+    expect(alt.account).toEqual(fixture.signInTokens.validAlternateClaims.expectedAccount);
+    expect(alt.user).toEqual(fixture.signInTokens.validAlternateClaims.expectedUser);
+
+    expect(() =>
+      supportActorFromSignInToken(
+        fixture.signInTokens.mismatchedEnvironment.token,
+        fixture.signInTokens.mismatchedEnvironment.expectedEnvironmentUuid,
+      ),
+    ).toThrow(/environment/i);
+    expect(() =>
+      supportActorFromSignInToken(
+        fixture.signInTokens.missingEnvironment.token,
+        fixture.signInTokens.missingEnvironment.expectedEnvironmentUuid,
+      ),
+    ).toThrow(/environment/i);
+    expect(() =>
+      supportActorFromSignInToken(
+        fixture.signInTokens.missingAccount.token,
+        fixture.signInTokens.missingAccount.expectedEnvironmentUuid,
+      ),
+    ).toThrow(/organisation|account/i);
+    expect(() => supportActorFromSignInToken("not-a-jwt", fixture.ids.environmentUuid)).toThrow();
+  });
+});

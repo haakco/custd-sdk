@@ -3,8 +3,10 @@
 mod support;
 
 use custd_sdk::{
-    AppProcessingCreateJobRequest, AppProcessingMergeCandidatesRequest, AppProcessingMode,
-    CustdClient, ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
+    AppProcessingCategory, AppProcessingCreateJobRequest, AppProcessingJobListQuery,
+    AppProcessingMergeCandidatesRequest, AppProcessingMode, AppProcessingUsageQuery, CustdClient,
+    ProcessingMergeStats, ProcessingMergeStrategy, UpdateAppProcessingConfigRequest,
+    three_way_merge,
 };
 use serde_json::{Value, json};
 use support::{Answer, FakeServer, answer};
@@ -82,6 +84,15 @@ fn app_processing_routes_follow_wire_contract() {
         )
         .unwrap();
     assert_eq!(merged.job_id, "merged-1");
+    assert_eq!(merged.engine_used.as_deref(), Some("tesseract"));
+    assert_eq!(
+        merged.fallback_reason.as_deref(),
+        Some("vision_not_opted_in")
+    );
+    assert_eq!(
+        merged.classification_status.as_deref(),
+        Some("not_opted_in")
+    );
 
     assert_eq!(sent(&server).0, "POST /api/v1/app-processing/meridian/jobs");
     assert_eq!(
@@ -161,5 +172,81 @@ fn three_way_merge_strategies() {
             .as_deref()
             .unwrap()
             .contains("Line 5: requires manual resolution")
+    );
+}
+
+#[test]
+fn app_processing_config_usage_and_filtered_jobs() {
+    let org_id = "01950000-0000-7000-8000-000000000001";
+    let (server, client) = start(vec![
+        answer(200, &fixture("config")),
+        answer(200, &fixture("config")),
+        answer(200, &fixture("usage")),
+        answer(200, &fixture("jobList")),
+    ]);
+
+    let config = client.get_app_processing_config("meridian").unwrap();
+    assert!(config.vision_opted_in);
+    assert_eq!(config.categories[0].slug, "invoice");
+
+    let updated = client
+        .update_app_processing_config(
+            "meridian",
+            &UpdateAppProcessingConfigRequest {
+                vision_opted_in: true,
+                preferred_provider: Some("openai".to_owned()),
+                preferred_model: Some("gpt-4o-mini".to_owned()),
+                monthly_cap_micros_usd: 25_000_000,
+                categories: vec![AppProcessingCategory {
+                    slug: "invoice".to_owned(),
+                    label: "Invoice".to_owned(),
+                    description: Some("Billing invoices and statements".to_owned()),
+                }],
+            },
+        )
+        .unwrap();
+    assert_eq!(updated.platform_max_cap_micros_usd, 500_000_000);
+
+    let usage = client
+        .get_app_processing_usage(
+            "meridian",
+            &AppProcessingUsageQuery {
+                month: Some("2026-12".to_owned()),
+                organisation_id: Some(org_id.to_owned()),
+            },
+        )
+        .unwrap();
+    assert_eq!(usage.vision_jobs_count, 3);
+    assert_eq!(usage.fallback_jobs_count, 1);
+
+    let list = client
+        .list_app_processing_jobs_with_query(
+            "meridian",
+            &AppProcessingJobListQuery {
+                organisation_id: Some(org_id.to_owned()),
+                limit: Some(10),
+                offset: Some(0),
+            },
+        )
+        .unwrap();
+    assert_eq!(list.jobs.len(), 1);
+
+    assert_eq!(
+        sent(&server).0,
+        "GET /api/v1/app-processing/meridian/config"
+    );
+    assert_eq!(
+        sent(&server).0,
+        "PUT /api/v1/app-processing/meridian/config"
+    );
+    assert_eq!(
+        sent(&server).0,
+        format!("GET /api/v1/app-processing/meridian/usage?month=2026-12&organisationId={org_id}")
+    );
+    assert_eq!(
+        sent(&server).0,
+        format!(
+            "GET /api/v1/app-processing/meridian/jobs?organisationId={org_id}&limit=10&offset=0"
+        )
     );
 }

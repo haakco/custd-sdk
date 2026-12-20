@@ -12,7 +12,9 @@ import { SiteDomainAdminClient } from "./admin-site-domains.js";
 import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
 import { SubjectExportClient, type SubjectExportDownloadStream } from "./admin-subject-exports.js";
 import { TenantStorageClient } from "./admin-tenant-storage.js";
+import { AppFilesClient } from "./app-files.js";
 import { AppHostingClient } from "./app-hosting.js";
+import { AppNotificationsClient } from "./app-notifications.js";
 import {
   type CustdDownloadStream,
   responseDownloadStream,
@@ -20,8 +22,10 @@ import {
   verifiedResponseDownloadStream,
 } from "./download-stream.js";
 import { createHttpEndpointTimingEvent, type HttpEndpointTimingInput } from "./http-endpoint-timing.js";
+import { ProjectSecretsClient } from "./project-secrets.js";
 import { isLocalHostname } from "./secure-url.js";
 import { StorefrontClient } from "./storefront.js";
+import { SupportClient } from "./support.js";
 
 export {
   AUTH_PROJECT_DOMAIN_CONVERGENCES,
@@ -207,17 +211,22 @@ import { SDK_IDENTITY } from "./version.js";
 
 export {
   APP_PROCESSING_MODES,
+  type AppProcessingConfig,
   type AppProcessingCreateJobRequest,
+  type AppProcessingDocumentCategory,
   type AppProcessingJob,
   type AppProcessingJobList,
   type AppProcessingMergeCandidatesRequest,
   type AppProcessingMode,
   type AppProcessingStatus,
+  type AppProcessingUsage,
+  type AppProcessingUsageQuery,
   PROCESSING_MERGE_STRATEGIES,
   type ProcessingMergeResult,
   type ProcessingMergeStats,
   type ProcessingMergeStrategy,
   threeWayMerge,
+  type UpdateAppProcessingConfigRequest,
 } from "./admin-app-processing.js";
 export {
   APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS,
@@ -320,6 +329,7 @@ export {
   type ApplicationSessionRevocation,
   type ApplicationSessionRevokeRequest,
   type ApplicationSessionsRevokeAllRequest,
+  type AppProcessingListJobsOptions,
   type AudienceGrant,
   type AudienceGrantRequest,
   type AuthEmptyProject,
@@ -389,8 +399,22 @@ export {
   type AuthProjectSocialSignInStatus,
   type AuthProjectStatus,
   type AuthProjectSummary,
+  type CreateEnvironmentServerCredentialRequest,
+  type EnvironmentAccountWebhook,
+  type EnvironmentAccountWebhookUpsertRequest,
+  type EnvironmentServerCredential,
+  type EnvironmentServerCredentialList,
+  type EnvironmentServerCredentialSummary,
+  type OrganisationPolicyUpdateRequest,
   type PrincipalAudience,
   type PrincipalAudiences,
+  type PrincipalImportRequest,
+  type PrincipalImportResponse,
+  type PrincipalImportRow,
+  type PrincipalImportRowResult,
+  type PrincipalImportRowStatus,
+  parsePrincipalImportCsv,
+  type UpdateEnvironmentServerCredentialRequest,
 } from "./admin-auth-projects.js";
 export type {
   ClientRelease,
@@ -1096,6 +1120,44 @@ export {
   type AnalyticsRangeQuerySource,
 } from "./analytics-events.js";
 export {
+  type AppFileListQuery,
+  type AppFileListResponse,
+  type AppFileRecord,
+  type AppFileReplaceContentOptions,
+  AppFilesClient,
+  type AppFileUploadOptions,
+  type BucketConnection,
+  type BucketCredentialSummary,
+  type BucketObjectRestoreResult,
+  type BucketObjectVersion,
+  type BucketObjectVersionPage,
+  type BucketUsage,
+  type BucketVersioning,
+  type BulkImportFileFailure,
+  type BulkImportFileItem,
+  type BulkImportFilesOptions,
+  type BulkImportFilesProgress,
+  type BulkImportFilesResult,
+  type CreateEnvironmentBucketRequest,
+  type CreateFileDownloadGrantRequest,
+  DEFAULT_BULK_IMPORT_CONCURRENCY,
+  type DownloadFileByGrantQuery,
+  type EnvironmentBucket,
+  type FileDownloadGrantResponse,
+  type FileUsageRecord,
+  type IdempotencyFileMatch,
+  type IssuedBucketCredential,
+  type ListBucketCredentialsResponse,
+  type ListBucketVersionsQuery,
+  type ListEnvironmentBucketsResponse,
+  type LookupIdempotencyKeysRequest,
+  type LookupIdempotencyKeysResponse,
+  MAX_IDEMPOTENCY_LOOKUP_KEYS,
+  type RestoreBucketObjectRequest,
+  type SetFileQuotaRequest,
+  type UpdateEnvironmentBucketVersioningRequest,
+} from "./app-files.js";
+export {
   APP_CHANNEL_WATCH_MODES,
   APP_LIVE_DEFAULT_INTERVAL_MS,
   APP_LIVE_PUSHED_INTERVAL_MS,
@@ -1107,6 +1169,22 @@ export {
   type WatchChannelOptions,
   watchChannel,
 } from "./app-live.js";
+export {
+  type AppNotificationDeliveryStatus,
+  AppNotificationsClient,
+  type AppNotificationTemplate,
+  type AppSmsProviderView,
+  appNotificationsPath,
+  type CancelAppNotificationRequest,
+  type CancelAppNotificationResult,
+  type CreateAppNotificationTemplateRequest,
+  type ListAppNotificationTemplatesResponse,
+  type PreviewAppNotificationTemplateRequest,
+  type RenderedAppNotificationTemplate,
+  type SendAppNotificationRequest,
+  type SendAppNotificationResult,
+  type UpsertAppSmsProviderRequest,
+} from "./app-notifications.js";
 export {
   APP_REALTIME_PATH,
   type AppChannelPushEvents,
@@ -1212,6 +1290,17 @@ export {
   type ParserType,
 } from "./parsers.js";
 export {
+  type CreateProjectSecretBindingRequest,
+  type DeleteProjectSecretResponse,
+  type ListProjectSecretsResponse,
+  type ProjectSecretBinding,
+  type ProjectSecretMetadata,
+  type ProjectSecretQueryOptions,
+  ProjectSecretsClient,
+  type PutProjectSecretRequest,
+  type RevokeProjectSecretBindingResponse,
+} from "./project-secrets.js";
+export {
   classifyReportingData,
   getReportingViewState,
   type ReportingDataState,
@@ -1226,6 +1315,66 @@ export {
   type RuntimeReadinessOptions,
   type RuntimeReadinessResult,
 } from "./runtime-readiness.js";
+export {
+  type AddSupportMessageRequest,
+  type AddSupportStaffNoteRequest,
+  type AssignSupportTicketRequest,
+  type CreateSupportDeskRequest,
+  type CreateSupportDeskResponse,
+  type CreateSupportDownloadLinkInput,
+  type CreateSupportMailboxRequest,
+  isSupportUnavailableError,
+  type ListSupportDesksResponse,
+  type ListSupportMailboxesResponse,
+  type ListSupportMessagesResponse,
+  type ListSupportQueueQuery,
+  type ListSupportQueueResponse,
+  type ListSupportTicketsQuery,
+  type ListSupportTicketsResponse,
+  type MarkSupportTicketReadRequest,
+  type OpenSupportStaffTicketRequest,
+  type OpenSupportTicketRequest,
+  type OpenSupportTicketResponse,
+  type ReplySupportStaffTicketRequest,
+  type ResolveSupportTicketRequest,
+  type SaveSupportDraftRequest,
+  SUPPORT_ERROR_CODES,
+  type SupportAccount,
+  type SupportActiveWriter,
+  type SupportActor,
+  type SupportActorUser,
+  type SupportAttachment,
+  SupportClient,
+  type SupportDelivery,
+  type SupportDesk,
+  type SupportDeskSettings,
+  type SupportDeskStatus,
+  type SupportDownloadLink,
+  SupportEnvironmentClient,
+  type SupportEnvironmentNoticeStaff,
+  type SupportErasureSummary,
+  SupportError,
+  type SupportExport,
+  type SupportExportCounts,
+  type SupportExportManifest,
+  type SupportMailbox,
+  type SupportMailboxSource,
+  type SupportPublicMessage,
+  type SupportPublicTicketDetail,
+  type SupportPublicTicketSummary,
+  type SupportRequester,
+  type SupportResponseSender,
+  type SupportStaffDraft,
+  type SupportStaffMessage,
+  type SupportStaffQueueItem,
+  type SupportStaffTicket,
+  type SupportStaffTicketDetail,
+  type SupportStaffTicketEvent,
+  type SupportTicketLink,
+  supportActorFromSignInToken,
+  type UpdateSupportDeskSettingsInput,
+  type UpdateSupportMailboxRequest,
+} from "./support.js";
 
 export type EventContext = {
   page?: {
@@ -3385,6 +3534,10 @@ export class CustdClient {
   public readonly schemas: SchemaNamespace;
   public readonly analytics: AnalyticsEventClient;
   public readonly appHosting: AppHostingClient;
+  public readonly appNotifications: AppNotificationsClient;
+  public readonly files: AppFilesClient;
+  public readonly projectSecrets: ProjectSecretsClient;
+  public readonly support: SupportClient;
   public readonly parsers: ParserClient;
   public readonly measurement: MeasurementClient;
   public readonly ingestOperations: IngestOperationsClient;
@@ -3462,6 +3615,20 @@ export class CustdClient {
     );
     this.appHosting = new AppHostingClient((method, path, body, options) =>
       this.apiRequest(method, path, body, options),
+    );
+    this.appNotifications = new AppNotificationsClient((method, path, body, options) =>
+      this.rootRequest(method, path, body, options),
+    );
+    this.files = new AppFilesClient(
+      (method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers),
+      (path, options) => this.apiBinaryDownload(path, options),
+      (path, options) => this.publicDownload(path, options),
+    );
+    this.projectSecrets = new ProjectSecretsClient((method, path, body, options) =>
+      this.apiRequest(method, path, body, options),
+    );
+    this.support = new SupportClient((method, path, body, options, headers) =>
+      this.apiResponse(method, path, body, options, headers),
     );
     this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
     this.measurement = new MeasurementClient((method, path, body, options) =>
@@ -3889,6 +4056,18 @@ export class CustdClient {
     return this.readApiResponse(method, path, await this.apiResponse(method, path, body, options, headers), options);
   }
 
+  // rootRequest calls paths relative to baseUrl without prefixing /api/v1 (e.g. /v1/app-notifications/*).
+  private async rootRequest<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    options?: RequestOptions,
+    headers?: Record<string, string>,
+  ): Promise<T> {
+    const response = await this.sendAuthenticatedResponse(`${this.baseUrl}${path}`, method, body, options, headers);
+    return this.readJSONResponse(method, path, response, options);
+  }
+
   // conditionalRequest reads a route that answers 304 while the caller's ETag still holds.
   private async conditionalRequest<T>(
     path: string,
@@ -3907,6 +4086,15 @@ export class CustdClient {
   private async readApiResponse<T>(
     method: string,
     path: string,
+    response: Response,
+    options?: RequestOptions,
+  ): Promise<T> {
+    return this.readJSONResponse(method, `/api/v1${path}`, response, options);
+  }
+
+  private async readJSONResponse<T>(
+    method: string,
+    normalizedPath: string,
     response: Response,
     options?: RequestOptions,
   ): Promise<T> {
@@ -3959,20 +4147,19 @@ export class CustdClient {
     if (response.status === 204) {
       return undefined as T;
     }
-    return emptyApiNullLists(method, `/api/v1${path}`, (await response.json()) as T);
+    return emptyApiNullLists(method, normalizedPath, (await response.json()) as T);
   }
 
-  private async apiResponse(
+  private async sendAuthenticatedResponse(
+    url: string,
     method: string,
-    path: string,
     body?: unknown,
     options?: RequestOptions,
     headers?: Record<string, string>,
   ): Promise<Response> {
     const token = await this.getToken(options);
-    let response: Response;
     try {
-      response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
+      return await this.fetchImpl(url, {
         method,
         headers: {
           ...requestContentType(body),
@@ -3988,7 +4175,16 @@ export class CustdClient {
     } catch (error) {
       throw transportRequestError(error);
     }
-    return response;
+  }
+
+  private async apiResponse(
+    method: string,
+    path: string,
+    body?: unknown,
+    options?: RequestOptions,
+    headers?: Record<string, string>,
+  ): Promise<Response> {
+    return this.sendAuthenticatedResponse(`${this.baseUrl}/api/v1${path}`, method, body, options, headers);
   }
 
   private async campaignContactCSVResponse(method: "GET" | "POST", path: string, body?: Uint8Array): Promise<Response> {
@@ -4066,6 +4262,29 @@ export class CustdClient {
     const bytes = new Uint8Array(await response.arrayBuffer());
     if (bytes.byteLength > 64 * 1024 * 1024) throw new Error("custd: report export download exceeds 64 MiB");
     return bytes;
+  }
+
+  private async apiBinaryDownload(path: string, options?: RequestOptions): Promise<Uint8Array> {
+    const response = await this.apiDownloadResponse(path, options);
+    if (options?.metadata) options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
+    if (!response.ok) throw await responseRequestError(response, "request_failed");
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
+  private async publicDownload(path: string, options?: RequestOptions): Promise<Uint8Array> {
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
+        method: "GET",
+        headers: { "X-Custd-Sdk": SDK_IDENTITY },
+        signal: options?.signal,
+      });
+    } catch (error) {
+      throw transportRequestError(error);
+    }
+    if (options?.metadata) options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
+    if (!response.ok) throw await responseRequestError(response, "request_failed");
+    return new Uint8Array(await response.arrayBuffer());
   }
 }
 

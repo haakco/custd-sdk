@@ -119,6 +119,7 @@ class AppHostingServer(TypedDict):
     buildCommand: NotRequired[list[str]]
     runtimeVersion: NotRequired[str]
     packageSize: NotRequired[Literal["1x", "2x", "3x"]]
+    extraStorageGib: NotRequired[int]
     systemPackages: NotRequired[list[str]]
     env: NotRequired[list[AppHostingEnvVar]]
     secrets: NotRequired[list[AppHostingSecretEnv]]
@@ -553,6 +554,20 @@ class AppHostingPool(TypedDict):
     remaining: AppHostingPoolBudget | None
 
 
+class AppHostingExtraStoragePolicy(TypedDict):
+    blockGb: int
+    maxGib: int
+    stepGib: int
+
+
+class AppHostingPackageSpec(TypedDict):
+    appFilesFloorGib: int
+    cpuMillicores: int
+    memoryMib: int
+    size: str
+    storageGib: int
+
+
 class AppHostingEnvironmentLimit(TypedDict):
     """How many server-side app environments the company may hold and holds.
 
@@ -561,8 +576,10 @@ class AppHostingEnvironmentLimit(TypedDict):
 
     limit: int
     used: int
+    extraStorage: NotRequired[AppHostingExtraStoragePolicy]
     hostingPool: NotRequired[AppHostingPool]
     hostingPoolDetail: NotRequired[str]
+    packages: NotRequired[list[AppHostingPackageSpec]]
 
 
 class AppHostingDatabaseExport(TypedDict):

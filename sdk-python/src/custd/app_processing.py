@@ -53,12 +53,62 @@ class AppProcessingJob(TypedDict):
     confidence: NotRequired[float]
     extractedText: NotRequired[str]
     extractedMetadata: NotRequired[Any]
+    configSummary: NotRequired[Any]
+    engineUsed: NotRequired[str]
+    modelUsed: NotRequired[str]
+    fallbackReason: NotRequired[str]
+    classificationStatus: NotRequired[str]
+    classificationCategory: NotRequired[str]
+    classificationConfidence: NotRequired[float]
+    classificationReason: NotRequired[str]
     resultArtifactFileIds: list[str]
     errorCode: NotRequired[str]
     errorMessage: NotRequired[str]
     createdAt: str
     updatedAt: str
     completedAt: NotRequired[str]
+
+
+class DocumentCategory(TypedDict):
+    """One document classification category configured for an app."""
+
+    slug: str
+    label: str
+    description: NotRequired[str]
+
+
+class AppProcessingConfig(TypedDict):
+    """Per-app vision opt-in, preferred model, budget cap, and categories."""
+
+    appSlug: str
+    visionOptedIn: bool
+    monthlyCapMicrosUsd: int
+    platformMaxCapMicrosUsd: int
+    categories: list[DocumentCategory]
+    currentMonthSpendMicrosUsd: int
+    preferredProvider: NotRequired[str]
+    preferredModel: NotRequired[str]
+
+
+class UpdateAppProcessingConfigRequest(TypedDict):
+    """Update per-app processing configuration."""
+
+    visionOptedIn: bool
+    monthlyCapMicrosUsd: int
+    categories: list[DocumentCategory]
+    preferredProvider: NotRequired[str]
+    preferredModel: NotRequired[str]
+
+
+class AppProcessingUsage(TypedDict):
+    """Monthly processing spend, cap, and job counts."""
+
+    monthKey: str
+    spendMicrosUsd: int
+    capMicrosUsd: int
+    platformMaxCapMicrosUsd: int
+    fallbackJobsCount: int
+    visionJobsCount: int
 
 
 class AppProcessingJobList(TypedDict):

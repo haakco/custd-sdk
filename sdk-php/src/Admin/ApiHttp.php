@@ -117,6 +117,41 @@ final class ApiHttp
     }
 
     /**
+     * Send a raw body (such as binary file bytes) and decode its JSON object answer.
+     *
+     * @param array<string, string|int|float|bool|list<string>|null> $query
+     * @param array<string, string> $headers
+     */
+    public function rawObject(
+        string $method,
+        string $path,
+        array $query,
+        string $body,
+        string $contentType,
+        ?string $idempotencyKey = null,
+        array $headers = [],
+    ): \stdClass {
+        $target = self::withQuery($path, $query);
+
+        return Fields::jsonObject(
+            Http::requestRaw(
+                $this->baseUrl,
+                $this->token,
+                $this->transport,
+                $method,
+                $target,
+                $body,
+                $contentType,
+                '',
+                $idempotencyKey,
+                null,
+                $headers,
+            ),
+            "{$method} {$path} response",
+        );
+    }
+
+    /**
      * Send a raw body or read an attachment while retaining its status and headers.
      *
      * @param array<string, string> $headers
@@ -125,6 +160,20 @@ final class ApiHttp
     public function exchange(string $method, string $path, ?string $body, array $headers): array
     {
         return Http::exchange($this->token, $this->transport, $method, rtrim($this->baseUrl, '/') . $path, $body, $headers);
+    }
+
+    /**
+     * Send an unauthenticated request (for signed grant URLs) while retaining its status and headers.
+     *
+     * @param array<string, string|int|float|bool|list<string>|null> $query
+     * @param array<string, string> $headers
+     * @return array{status:int, body:string, headers:array<string, string>}
+     */
+    public function exchangeAnonymous(string $method, string $path, array $query = [], array $headers = []): array
+    {
+        $target = self::withQuery($path, $query);
+
+        return Http::exchange('', $this->transport, $method, rtrim($this->baseUrl, '/') . $target, null, $headers);
     }
 
     /**

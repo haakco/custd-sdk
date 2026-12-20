@@ -104,6 +104,7 @@ final class Http
      * @param string|callable():string $token A bearer token or a token provider;
      *     see {@see request}.
      * @param callable|null $transport
+     * @param array<string, string> $headers Extra request headers, such as X-Content-SHA256.
      */
     public static function requestRaw(
         string $baseUrl,
@@ -116,6 +117,7 @@ final class Http
         string $prefix = "/api/v1/admin",
         ?string $idempotencyKey = null,
         ?string $owningUserUuid = null,
+        array $headers = [],
     ): mixed {
         $responseBody = self::readBody(
             $baseUrl,
@@ -128,6 +130,7 @@ final class Http
             $idempotencyKey,
             $owningUserUuid,
             $contentType,
+            $headers,
         );
         if ($responseBody === null) {
             return null;
@@ -433,11 +436,15 @@ final class Http
      */
     private static function baseHeaders(string $token, string $contentType = "application/json"): array
     {
-        return [
+        $headers = [
             "Content-Type: " . $contentType,
-            "Authorization: Bearer " . $token,
             "X-Custd-Sdk: " . CustdClient::PRODUCT . "/" . CustdClient::VERSION,
         ];
+        if ($token !== "") {
+            $headers[] = "Authorization: Bearer " . $token;
+        }
+
+        return $headers;
     }
 
     /**

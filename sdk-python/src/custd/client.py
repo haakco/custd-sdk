@@ -1042,6 +1042,18 @@ class CustdClient:
         from .measurement import MeasurementClient
 
         self.measurement = MeasurementClient(self.admin)
+        from .app_files import FilesClient
+
+        self.files = FilesClient(self.admin)
+        from .app_notifications import AppNotificationsClient
+
+        self.app_notifications = AppNotificationsClient(self.admin)
+        from .project_secrets import ProjectSecretsClient
+
+        self.project_secrets = ProjectSecretsClient(self.admin)
+        from .support import SupportClient
+
+        self.support = SupportClient(self.admin)
         self.timeout = timeout
 
     @classmethod
@@ -2954,7 +2966,15 @@ def _send_admin(
     request = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            is_binary = "/artifacts/" in url or (method == "GET" and url.endswith("/api/v1/app/profile/photo"))
+            parsed_path = urllib.parse.urlsplit(url).path
+            is_binary = "/artifacts/" in url or (
+                method == "GET"
+                and (
+                    url.endswith("/api/v1/app/profile/photo")
+                    or parsed_path.startswith("/api/v1/files/downloads/")
+                    or (parsed_path.startswith("/api/v1/files/organisations/") and parsed_path.endswith("/export"))
+                )
+            )
             if headers.get("Accept") == "text/csv":
                 is_binary = True
                 limit = 1024 * 1024

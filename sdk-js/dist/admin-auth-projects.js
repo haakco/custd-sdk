@@ -272,6 +272,26 @@ export class AuthProjectAdminClient {
         const path = `${appPath(slug)}/server-credentials/${encodeURIComponent(clientId)}`;
         await this.request("DELETE", path, undefined, options);
     }
+    /** List active server credentials bound to a project environment (with or without a hosted app). */
+    async listEnvironmentServerCredentials(environmentId, options) {
+        const path = environmentServerCredentialsPath(environmentId);
+        const list = await this.request("GET", path, undefined, options);
+        return { credentials: list.credentials ?? [] };
+    }
+    /** Create an environment server credential holding only the chosen services. Secret is shown once. */
+    createEnvironmentServerCredential(environmentId, request, options) {
+        return this.request("POST", environmentServerCredentialsPath(environmentId), request, options);
+    }
+    /** Update the selected services and scopes on an environment server credential. */
+    updateEnvironmentServerCredential(environmentId, clientId, request, options) {
+        const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}`;
+        return this.request("PATCH", path, request, options);
+    }
+    /** Delete an environment server credential and its OAuth client. */
+    async deleteEnvironmentServerCredential(environmentId, clientId, options) {
+        const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}`;
+        await this.request("DELETE", path, undefined, options);
+    }
     /** Record the app's audit events. Call it with the app's server credential. */
     recordAppAuditEvents(slug, batch, options) {
         return this.request("POST", `${appPath(slug)}/audit-events`, batch, options);
@@ -331,7 +351,18 @@ export class AuthProjectAdminClient {
     /** List processing jobs for an organisation. */
     listAppProcessingJobs(slug, organisationId, options) {
         const query = new URLSearchParams({ organisationId });
-        return this.nonAdminRequest("GET", `${appProcessingPath(slug)}/jobs?${query.toString()}`, undefined, options);
+        if (options?.limit !== undefined)
+            query.set("limit", String(options.limit));
+        if (options?.offset !== undefined)
+            query.set("offset", String(options.offset));
+        return this.nonAdminRequest("GET", `${appProcessingPath(slug)}/jobs?${query.toString()}`, undefined, options
+            ? {
+                signal: options.signal,
+                idempotencyKey: options.idempotencyKey,
+                owningUserUuid: options.owningUserUuid,
+                metadata: options.metadata,
+            }
+            : undefined);
     }
     /** Fetch one processing job by UUID for an organisation. */
     getAppProcessingJob(slug, jobId, organisationId, options) {
@@ -345,6 +376,25 @@ export class AuthProjectAdminClient {
     /** Record a merged candidate provenance result for split text/description selection. */
     mergeAppProcessingCandidates(slug, request, options) {
         return this.nonAdminRequest("POST", `${appProcessingPath(slug)}/candidates/merge`, request, options);
+    }
+    /** Get app processing configuration (vision opt-in, model, cap, categories, month spend). */
+    getAppProcessingConfig(slug, options) {
+        return this.nonAdminRequest("GET", `${appProcessingPath(slug)}/config`, undefined, options);
+    }
+    /** Update app processing configuration. */
+    updateAppProcessingConfig(slug, request, options) {
+        return this.nonAdminRequest("PUT", `${appProcessingPath(slug)}/config`, request, options);
+    }
+    /** Get app processing monthly usage and fallback/vision job counts. */
+    getAppProcessingUsage(slug, query = {}, options) {
+        const params = new URLSearchParams();
+        if (query.month !== undefined && query.month !== "")
+            params.set("month", query.month);
+        if (query.organisationId !== undefined && query.organisationId !== "") {
+            params.set("organisationId", query.organisationId);
+        }
+        const qs = params.toString();
+        return this.nonAdminRequest("GET", `${appProcessingPath(slug)}/usage${qs ? `?${qs}` : ""}`, undefined, options);
     }
     /** Remove a purchase handoff credential. Repeating a delete that failed part-way finishes it. */
     async deletePurchaseHandoffCredential(slug, clientId, options) {
@@ -431,6 +481,27 @@ export class AuthProjectAdminClient {
     listEnvironmentOrganisations(projectId, environmentId, options) {
         const path = `${environmentDesiredStatePath(projectId, environmentId)}/organisations`;
         return this.request("GET", path, undefined, options);
+    }
+    /** Update an organisation's MFA enforcement policy. */
+    updateAuthProjectOrganisation(projectId, environmentId, organisationId, request, options) {
+        const path = `${environmentDesiredStatePath(projectId, environmentId)}/organisations/${encodeURIComponent(organisationId)}`;
+        return this.request("PATCH", path, request, options);
+    }
+    /** Bulk import application principals from structured JSON rows or a CSV string (max 500 rows). */
+    importApplicationPrincipals(projectId, environmentId, input, options) {
+        const body = typeof input === "string" ? { rows: parsePrincipalImportCsv(input) } : input;
+        const path = `${environmentDesiredStatePath(projectId, environmentId)}/principals/import`;
+        return this.request("POST", path, body, options);
+    }
+    /** Read the environment's account-change webhook config. */
+    getAuthProjectAccountWebhook(projectId, environmentId, options) {
+        const path = `${environmentDesiredStatePath(projectId, environmentId)}/account-webhooks`;
+        return this.request("GET", path, undefined, options);
+    }
+    /** Configure the environment's account-change webhook. */
+    upsertAuthProjectAccountWebhook(projectId, environmentId, request, options) {
+        const path = `${environmentDesiredStatePath(projectId, environmentId)}/account-webhooks`;
+        return this.request("PUT", path, request, options);
     }
     /**
      * List the application principals every directory in the environment holds. The
@@ -617,6 +688,128 @@ const directoryActions = ["enable", "pause", "resume", "release"];
 function environmentDesiredStatePath(projectId, environmentId) {
     return `/auth-projects/${encodeURIComponent(projectId)}` + `/environments/${encodeURIComponent(environmentId)}`;
 }
+/**
+ * Parse a CSV string into `PrincipalImportRow[]`. Accepts camelCase or snake_case headers:
+ * `email` (required), `firstName`/`first_name`, `lastName`/`last_name`, `passwordHash`/`password_hash`,
+ * `organisationId`/`organisation_id`, `organisationSlug`/`organisation_slug`, `role`, `roles` (`;` or `|` separated).
+ */
+export function parsePrincipalImportCsv(csv) {
+    const records = parseCsvRecords(csv);
+    if (records.length === 0)
+        return [];
+    const headerRow = records[0];
+    if (!headerRow)
+        return [];
+    const headers = headerRow.map((h) => h.trim().toLowerCase().replace(/_/g, ""));
+    if (!headers.includes("email")) {
+        throw new Error("custd: principal import CSV requires an 'email' header column");
+    }
+    const rows = [];
+    for (let i = 1; i < records.length; i += 1) {
+        const cells = records[i];
+        if (!cells || cells.every((c) => c.trim() === ""))
+            continue;
+        const row = { email: "" };
+        for (let col = 0; col < headers.length; col += 1) {
+            const value = (cells[col] ?? "").trim();
+            if (value === "")
+                continue;
+            switch (headers[col]) {
+                case "email":
+                    row.email = value;
+                    break;
+                case "firstname":
+                    row.firstName = value;
+                    break;
+                case "lastname":
+                    row.lastName = value;
+                    break;
+                case "passwordhash":
+                    row.passwordHash = value;
+                    break;
+                case "organisationid":
+                    row.organisationId = value;
+                    break;
+                case "organisationslug":
+                    row.organisationSlug = value;
+                    break;
+                case "role":
+                    row.role = value;
+                    break;
+                case "roles":
+                    row.roles = value
+                        .split(/[;|]/)
+                        .map((r) => r.trim())
+                        .filter((r) => r.length > 0);
+                    break;
+                default:
+                    break;
+            }
+        }
+        if (row.email === "") {
+            throw new Error(`custd: principal import CSV row ${i + 1} is missing required email`);
+        }
+        rows.push(row);
+    }
+    return rows;
+}
+function parseCsvRecords(csv) {
+    const input = csv.replace(/^\uFEFF/, "");
+    const records = [];
+    let row = [];
+    let cell = "";
+    let inQuotes = false;
+    for (let i = 0; i < input.length; i += 1) {
+        const ch = input[i];
+        if (inQuotes) {
+            if (ch === '"') {
+                if (input[i + 1] === '"') {
+                    cell += '"';
+                    i += 1;
+                }
+                else {
+                    inQuotes = false;
+                }
+            }
+            else {
+                cell += ch;
+            }
+            continue;
+        }
+        if (ch === '"') {
+            inQuotes = true;
+        }
+        else if (ch === ",") {
+            row.push(cell);
+            cell = "";
+        }
+        else if (ch === "\r") {
+            if (input[i + 1] === "\n")
+                i += 1;
+            row.push(cell);
+            records.push(row);
+            row = [];
+            cell = "";
+        }
+        else if (ch === "\n") {
+            row.push(cell);
+            records.push(row);
+            row = [];
+            cell = "";
+        }
+        else {
+            cell += ch;
+        }
+    }
+    if (inQuotes) {
+        throw new Error("custd: principal import CSV has an unterminated quoted field");
+    }
+    if (cell.length > 0 || row.length > 0) {
+        row.push(cell);
+        records.push(row);
+    }
+    return records;
+}
 function appReleasesPath(projectId, environmentId) {
     return `${environmentDesiredStatePath(projectId, environmentId)}/releases`;
 }
@@ -674,4 +867,11 @@ function requireRealmBaseKey(options) {
 // Audience routes use the same provider-subject identity, with directoryId outside the path.
 function principalAudiencesPath(target) {
     return `${environmentDesiredStatePath(target.projectId, target.environmentId)}/principals/${encodeURIComponent(target.providerSubject)}/audiences`;
+}
+function environmentServerCredentialsPath(environmentId) {
+    const trimmed = environmentId.trim();
+    if (!trimmed) {
+        throw new Error("custd: environmentId is required");
+    }
+    return `/environments/${encodeURIComponent(trimmed)}/server-credentials`;
 }

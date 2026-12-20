@@ -1,0 +1,314 @@
+from __future__ import annotations
+
+import json
+import pathlib
+import sys
+import unittest
+from typing import Any
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
+
+from custd import (
+    CustdClient,
+    SupportError,
+    is_support_unavailable_error,
+    support_actor_from_sign_in_token,
+)
+
+FIXTURE = json.loads(
+    (pathlib.Path(__file__).resolve().parents[2] / "contract-fixtures" / "support-desk.json").read_text(
+        encoding="utf-8"
+    )
+)
+
+
+class SupportDeskTests(unittest.TestCase):
+    def test_client_server_operations(self) -> None:
+        ids = FIXTURE["ids"]
+        zip_bytes = b"PK\x03\x04support-export"
+        recorded: list[tuple[str, str, Any, dict[str, str]]] = []
+        responses: list[dict[str, Any]] = [
+            {"status": 201, "body": json.dumps(FIXTURE["openTicketResponse"])},
+            {"status": 200, "body": json.dumps(FIXTURE["listTicketsResponse"])},
+            {"status": 200, "body": json.dumps(FIXTURE["ticketDetailResponse"])},
+            {"status": 200, "body": json.dumps(FIXTURE["listMessagesResponse"])},
+            {"status": 201, "body": json.dumps(FIXTURE["addMessageResponse"])},
+            {"status": 200, "body": json.dumps(FIXTURE["resolveTicketResponse"])},
+            {"status": 204, "body": ""},
+            {"status": 201, "body": json.dumps(FIXTURE["uploadAttachmentResponse"])},
+            {"status": 201, "body": json.dumps(FIXTURE["downloadLinkResponse"])},
+            {"status": 200, "body": zip_bytes},
+            {"status": 200, "body": json.dumps(FIXTURE["eraseAccountResponse"])},
+            {"status": 200, "body": json.dumps(FIXTURE["anonymiseRequesterResponse"])},
+        ]
+
+        def transport(
+            method: str,
+            url: str,
+            body: Any,
+            headers: dict[str, str],
+            timeout: float,
+        ) -> dict[str, Any]:
+            del timeout
+            recorded.append((method, url, body, dict(headers)))
+            return responses.pop(0)
+
+        client = CustdClient(base_url="https://custd.example", token="support-token", admin_transport=transport)
+        env = client.support.environment(ids["environmentUuid"])
+
+        opened = env.open_ticket(FIXTURE["openTicketRequest"], idempotency_key="idem-open-1")
+        self.assertEqual(opened["ticketUuid"], ids["ticketUuid"])
+        self.assertEqual(opened["number"], 1042)
+
+        listed = env.list_tickets(
+            account_id=ids["accountId"],
+            user_id=ids["requesterId"],
+            status="waiting_on_support",
+            limit=25,
+            cursor="c1",
+        )
+        self.assertEqual(len(listed["items"]), 1)
+        self.assertEqual(listed.get("nextCursor"), "eyJvIjoxfQ")
+
+        detail = env.get_ticket(ids["ticketUuid"], ids["accountId"], user_id=ids["requesterId"])
+        self.assertEqual(len(detail["participants"]), 1)
+        self.assertEqual(len(detail["links"]), 1)
+
+        messages = env.list_messages(ids["ticketUuid"], ids["accountId"])
+        self.assertEqual(len(messages["items"]), 1)
+        self.assertNotIn("kindSlug", messages["items"][0])
+
+        added = env.add_message(ids["ticketUuid"], FIXTURE["addMessageRequest"], idempotency_key="idem-msg-1")
+        self.assertEqual(added["sequence"], 2)
+
+        resolved = env.resolve_ticket(ids["ticketUuid"], FIXTURE["resolveTicketRequest"])
+        self.assertEqual(resolved["statusSlug"], "resolved")
+
+        env.mark_read(ids["ticketUuid"], FIXTURE["markReadRequest"])
+
+        att = env.upload_attachment(ids["accountId"], "screenshot.png", b"png-bytes")
+        self.assertEqual(att["attachmentUuid"], ids["attachmentUuid"])
+
+        link = env.create_attachment_link(ids["attachmentUuid"], FIXTURE["createAttachmentLinkRequest"])
+        self.assertIn("tok-123", link["url"])
+
+        exported = env.export_account(ids["accountId"])
+        self.assertEqual(exported, zip_bytes)
+
+        erased = env.erase_account(ids["accountId"])
+        self.assertEqual(erased["erasedTickets"], 1)
+
+        anon = env.anonymise_requester(ids["requesterId"])
+        self.assertEqual(anon["name"], "Deleted user")
+
+        self.assertEqual(recorded[0][3].get("Idempotency-Key"), "idem-open-1")
+        self.assertEqual(recorded[4][3].get("Idempotency-Key"), "idem-msg-1")
+        self.assertIn("multipart/form-data; boundary=", recorded[7][3].get("Content-Type", ""))
+        self.assertIsInstance(recorded[7][2], bytes)
+        self.assertIn(b'name="accountId"', recorded[7][2])
+        self.assertIn(b'filename="screenshot.png"', recorded[7][2])
+
+    def test_staff_operations_and_environment_server_credentials(self) -> None:
+        ids = FIXTURE["ids"]
+        staff = FIXTURE["staff"]
+        env_creds = FIXTURE["environmentServerCredentials"]
+        responses: list[dict[str, Any]] = [
+            {"status": 200, "body": json.dumps(staff["listDesksResponse"])},
+            {"status": 201, "body": json.dumps(staff["createDeskResponse"])},
+            {"status": 200, "body": json.dumps(staff["listQueueResponse"])},
+            {"status": 200, "body": json.dumps(staff["deskSettingsResponse"])},
+            {"status": 200, "body": json.dumps(staff["deskSettingsResponse"])},
+            {"status": 200, "body": json.dumps(staff["deskStatusResponse"])},
+            {"status": 200, "body": json.dumps(staff["listMailboxesResponse"])},
+            {"status": 201, "body": json.dumps(staff["mailbox"])},
+            {"status": 200, "body": json.dumps(staff["mailbox"])},
+            {"status": 201, "body": json.dumps(FIXTURE["openTicketResponse"])},
+            {"status": 200, "body": json.dumps(staff["staffTicketDetailResponse"])},
+            {"status": 201, "body": json.dumps(staff["staffReplyMessage"])},
+            {"status": 201, "body": json.dumps(staff["staffNoteMessage"])},
+            {"status": 200, "body": json.dumps(staff["staffTicket"])},
+            {"status": 200, "body": json.dumps(staff["staffTicket"])},
+            {"status": 200, "body": json.dumps(staff["staffDraft"])},
+            {"status": 204, "body": ""},
+            {"status": 200, "body": json.dumps(staff["retryDeliveryResponse"])},
+            {"status": 201, "body": json.dumps(staff["exportResponse"])},
+            {"status": 200, "body": json.dumps(staff["exportResponse"])},
+            {"status": 200, "body": json.dumps(env_creds["listResponse"])},
+            {"status": 201, "body": json.dumps(env_creds["createResponse"])},
+            {"status": 200, "body": json.dumps(env_creds["updateResponse"])},
+            {"status": 204, "body": ""},
+        ]
+
+        def transport(
+            method: str,
+            url: str,
+            body: Any,
+            headers: dict[str, str],
+            timeout: float,
+        ) -> dict[str, Any]:
+            del method, url, body, headers, timeout
+            return responses.pop(0)
+
+        client = CustdClient(base_url="https://custd.example", token="staff-token", admin_transport=transport)
+        self.assertEqual(len(client.support.list_desks()["items"]), 1)
+        self.assertEqual(client.support.create_desk(staff["createDeskRequest"])["desk"]["deskUuid"], ids["deskUuid"])
+        self.assertEqual(len(client.support.list_queue(view="waiting", query="backups")["items"]), 1)
+        self.assertEqual(len(client.support.get_desk_settings(ids["deskUuid"])["environmentNoticeStaff"]), 1)
+        self.assertEqual(
+            client.support.update_desk_settings(ids["deskUuid"], staff["updateDeskSettingsRequest"])["desk"][
+                "deskUuid"
+            ],
+            ids["deskUuid"],
+        )
+        self.assertEqual(client.support.get_desk_status(ids["deskUuid"])["failedDeliveryCount"], 1)
+        self.assertEqual(len(client.support.list_mailboxes(ids["deskUuid"])["items"]), 1)
+        self.assertEqual(
+            client.support.create_mailbox(ids["deskUuid"], staff["createMailboxRequest"])["mailboxUuid"],
+            ids["mailboxUuid"],
+        )
+        self.assertEqual(
+            client.support.update_mailbox(ids["deskUuid"], ids["mailboxUuid"], staff["updateMailboxRequest"])[
+                "mailboxUuid"
+            ],
+            ids["mailboxUuid"],
+        )
+        self.assertEqual(
+            client.support.open_staff_ticket(
+                ids["deskUuid"], staff["openStaffTicketRequest"], idempotency_key="idem-staff-open"
+            )["ticketUuid"],
+            ids["ticketUuid"],
+        )
+        self.assertEqual(len(client.support.get_staff_ticket(ids["deskUuid"], ids["ticketUuid"])["messages"]), 2)
+        self.assertEqual(
+            client.support.reply_staff_ticket(
+                ids["deskUuid"],
+                ids["ticketUuid"],
+                staff["replyStaffTicketRequest"],
+                idempotency_key="idem-staff-reply",
+            )["kindSlug"],
+            "public",
+        )
+        self.assertEqual(
+            client.support.add_staff_note(
+                ids["deskUuid"],
+                ids["ticketUuid"],
+                staff["addStaffNoteRequest"],
+                idempotency_key="idem-staff-note",
+            )["kindSlug"],
+            "note",
+        )
+        self.assertEqual(
+            client.support.assign_ticket(ids["deskUuid"], ids["ticketUuid"], staff["assignTicketRequest"])[
+                "ticketUuid"
+            ],
+            ids["ticketUuid"],
+        )
+        self.assertEqual(
+            client.support.resolve_staff_ticket(ids["deskUuid"], ids["ticketUuid"])["ticketUuid"],
+            ids["ticketUuid"],
+        )
+        self.assertEqual(
+            client.support.save_draft(ids["deskUuid"], ids["ticketUuid"], staff["saveDraftRequest"])["kindSlug"],
+            "public",
+        )
+        client.support.delete_draft(ids["deskUuid"], ids["ticketUuid"], kind="note")
+        self.assertEqual(
+            client.support.retry_delivery(ids["deskUuid"], ids["deliveryUuid"])["deliveryUuid"],
+            ids["deliveryUuid"],
+        )
+        self.assertEqual(client.support.create_export(ids["deskUuid"])["exportUuid"], ids["exportUuid"])
+        self.assertEqual(client.support.get_export(ids["deskUuid"], ids["exportUuid"])["status"], "ready")
+
+        # Environment server credentials (P0d)
+        creds = client.admin.auth_projects.list_environment_server_credentials(ids["environmentUuid"])
+        self.assertEqual(len(creds["credentials"]), 1)
+        created = client.admin.auth_projects.create_environment_server_credential(
+            ids["environmentUuid"], env_creds["createRequest"]
+        )
+        self.assertEqual(created["clientSecret"], "sec-once-only")
+        updated = client.admin.auth_projects.update_environment_server_credential(
+            ids["environmentUuid"], ids["clientId"], env_creds["updateRequest"]
+        )
+        self.assertEqual(updated["services"], ["support", "files"])
+        client.admin.auth_projects.delete_environment_server_credential(ids["environmentUuid"], ids["clientId"])
+
+    def test_errors_and_sign_in_token_helper(self) -> None:
+        ids = FIXTURE["ids"]
+        for name, tc in FIXTURE["errors"].items():
+            headers: dict[str, str] = {}
+            if tc.get("retryAfterSeconds"):
+                headers["Retry-After"] = str(tc["retryAfterSeconds"])
+
+            def make_transport(status: int, body: Any, resp_headers: dict[str, str]) -> Any:
+                def _transport(
+                    method: str,
+                    url: str,
+                    req_body: Any,
+                    req_headers: dict[str, str],
+                    timeout: float,
+                ) -> dict[str, Any]:
+                    del method, url, req_body, req_headers, timeout
+                    return {"status": status, "body": json.dumps(body), "headers": resp_headers}
+
+                return _transport
+
+            client = CustdClient(
+                base_url="https://custd.example",
+                token="tok",
+                admin_transport=make_transport(tc["status"], tc["body"], headers),
+            )
+            with self.assertRaises(SupportError, msg=name) as ctx:
+                client.support.environment(ids["environmentUuid"]).open_ticket(
+                    FIXTURE["openTicketRequest"], idempotency_key=f"idem-{name}"
+                )
+            err = ctx.exception
+            self.assertEqual(err.code, tc["expectedCode"])
+            self.assertEqual(err.unavailable, tc["expectedUnavailable"])
+            self.assertEqual(is_support_unavailable_error(err), tc["expectedUnavailable"])
+            if tc.get("retryAfterSeconds"):
+                self.assertEqual(err.retry_after_seconds, tc["retryAfterSeconds"])
+            if tc["expectedCode"] == "ticket_changed":
+                self.assertEqual(err.current_last_sequence, 3)
+                self.assertEqual(len(err.newer_messages), 1)
+
+        # Transport error -> unavailable=True
+        def broken_transport(*_args: Any, **_kwargs: Any) -> dict[str, Any]:
+            raise OSError("connection refused")
+
+        broken_client = CustdClient(base_url="https://custd.example", token="tok", admin_transport=broken_transport)
+        with self.assertRaises(SupportError) as ctx:
+            broken_client.support.environment(ids["environmentUuid"]).list_tickets(account_id=ids["accountId"])
+        self.assertTrue(ctx.exception.unavailable)
+
+        # Sign-in token helper tests (S4 proof)
+        tokens = FIXTURE["signInTokens"]
+        valid = support_actor_from_sign_in_token(
+            f"Bearer {tokens['validMatching']['token']}", tokens["validMatching"]["expectedEnvironmentUuid"]
+        )
+        self.assertEqual(valid["account"], tokens["validMatching"]["expectedAccount"])
+        self.assertEqual(valid["user"], tokens["validMatching"]["expectedUser"])
+
+        alt = support_actor_from_sign_in_token(
+            tokens["validAlternateClaims"]["token"], tokens["validAlternateClaims"]["expectedEnvironmentUuid"]
+        )
+        self.assertEqual(alt["account"], tokens["validAlternateClaims"]["expectedAccount"])
+        self.assertEqual(alt["user"], tokens["validAlternateClaims"]["expectedUser"])
+
+        with self.assertRaises(ValueError):
+            support_actor_from_sign_in_token(
+                tokens["mismatchedEnvironment"]["token"], tokens["mismatchedEnvironment"]["expectedEnvironmentUuid"]
+            )
+        with self.assertRaises(ValueError):
+            support_actor_from_sign_in_token(
+                tokens["missingEnvironment"]["token"], tokens["missingEnvironment"]["expectedEnvironmentUuid"]
+            )
+        with self.assertRaises(ValueError):
+            support_actor_from_sign_in_token(
+                tokens["missingAccount"]["token"], tokens["missingAccount"]["expectedEnvironmentUuid"]
+            )
+        with self.assertRaises(ValueError):
+            support_actor_from_sign_in_token("not-a-jwt", ids["environmentUuid"])
+
+
+if __name__ == "__main__":
+    unittest.main()

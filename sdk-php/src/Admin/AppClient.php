@@ -13,11 +13,14 @@ use HaakCo\Custd\Admin\App\AppNativeSignInRequest;
 use HaakCo\Custd\Admin\App\AppOverview;
 use HaakCo\Custd\Admin\App\AppPrincipalAuthorityDecision;
 use HaakCo\Custd\Admin\App\AppPrincipalAuthorityRequest;
+use HaakCo\Custd\Admin\App\AppProcessingConfig;
+use HaakCo\Custd\Admin\App\AppProcessingConfigUpdateRequest;
 use HaakCo\Custd\Admin\App\AppProcessingCreateJobRequest;
 use HaakCo\Custd\Admin\App\AppProcessingJob;
 use HaakCo\Custd\Admin\App\AppProcessingJobList;
 use HaakCo\Custd\Admin\App\AppProcessingMergeCandidatesRequest;
 use HaakCo\Custd\Admin\App\AppProcessingStatus;
+use HaakCo\Custd\Admin\App\AppProcessingUsage;
 use HaakCo\Custd\Admin\App\AppRealtimeGrant;
 use HaakCo\Custd\Admin\App\AppRealtimeGrantRequest;
 use HaakCo\Custd\Admin\App\AppRealtimePublishBatch;
@@ -29,7 +32,12 @@ use HaakCo\Custd\Admin\App\AppSignInRequest;
 use HaakCo\Custd\Admin\App\AppSummary;
 use HaakCo\Custd\Admin\App\AppUsageBatch;
 use HaakCo\Custd\Admin\App\AppWriteResult;
+use HaakCo\Custd\Admin\App\CreateEnvironmentServerCredentialRequest;
 use HaakCo\Custd\Admin\App\DeployCredential;
+use HaakCo\Custd\Admin\App\EnvironmentServerCredential;
+use HaakCo\Custd\Admin\App\EnvironmentServerCredentialList;
+use HaakCo\Custd\Admin\App\EnvironmentServerCredentialSummary;
+use HaakCo\Custd\Admin\App\UpdateEnvironmentServerCredentialRequest;
 
 /**
  * AppClient creates and operates the tenant's hosted applications: their sign-in, deploy and server credentials and
@@ -143,6 +151,62 @@ final class AppClient
     }
 
     /**
+     * List active server credentials bound to a project environment (with or without a hosted app).
+     */
+    public function listEnvironmentServerCredentials(string $environmentId): EnvironmentServerCredentialList
+    {
+        return EnvironmentServerCredentialList::fromPayload(
+            $this->http->object('GET', '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-credentials'),
+        );
+    }
+
+    /**
+     * Create an environment-scoped server credential carrying only the chosen Custd services.
+     */
+    public function createEnvironmentServerCredential(
+        string $environmentId,
+        CreateEnvironmentServerCredentialRequest $request,
+    ): EnvironmentServerCredential {
+        return EnvironmentServerCredential::fromPayload(
+            $this->http->object(
+                'POST',
+                '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-credentials',
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    /**
+     * Replace the selected services and scopes on an environment server credential.
+     */
+    public function updateEnvironmentServerCredential(
+        string $environmentId,
+        string $clientId,
+        UpdateEnvironmentServerCredentialRequest $request,
+    ): EnvironmentServerCredentialSummary {
+        return EnvironmentServerCredentialSummary::fromPayload(
+            $this->http->object(
+                'PATCH',
+                '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-credentials/' . rawurlencode($clientId),
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    /**
+     * Delete an environment server credential and its OAuth client.
+     */
+    public function deleteEnvironmentServerCredential(string $environmentId, string $clientId): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-credentials/' . rawurlencode($clientId),
+        );
+    }
+
+    /**
      * Record the app's audit events. Call it with the app's server credential.
      */
     public function recordAuditEvents(string $slug, AppAuditEventBatch $batch): AppWriteResult
@@ -199,9 +263,18 @@ final class AppClient
         return AppProcessingJob::fromPayload($this->http->object('POST', '/api/v1/app-processing/' . rawurlencode($slug) . '/jobs', [], $request->serialise()));
     }
 
-    public function listProcessingJobs(string $slug, string $organisationId): AppProcessingJobList
-    {
-        return AppProcessingJobList::fromPayload($this->http->object('GET', '/api/v1/app-processing/' . rawurlencode($slug) . '/jobs', ['organisationId' => $organisationId], null));
+    public function listProcessingJobs(
+        string $slug,
+        string $organisationId,
+        ?int $limit = null,
+        ?int $offset = null,
+    ): AppProcessingJobList {
+        return AppProcessingJobList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-processing/' . rawurlencode($slug) . '/jobs',
+            ['organisationId' => $organisationId, 'limit' => $limit, 'offset' => $offset],
+            null,
+        ));
     }
 
     public function getProcessingJob(string $slug, string $jobId, string $organisationId): AppProcessingJob
@@ -217,6 +290,29 @@ final class AppClient
     public function mergeProcessingCandidates(string $slug, AppProcessingMergeCandidatesRequest $request): AppProcessingJob
     {
         return AppProcessingJob::fromPayload($this->http->object('POST', '/api/v1/app-processing/' . rawurlencode($slug) . '/candidates/merge', [], $request->serialise()));
+    }
+
+    /** Get effective app processing configuration and current month spend. */
+    public function getAppProcessingConfig(string $slug): AppProcessingConfig
+    {
+        return AppProcessingConfig::fromPayload($this->http->object('GET', '/api/v1/app-processing/' . rawurlencode($slug) . '/config', [], null));
+    }
+
+    /** Update app processing configuration. */
+    public function updateAppProcessingConfig(string $slug, AppProcessingConfigUpdateRequest $request): AppProcessingConfig
+    {
+        return AppProcessingConfig::fromPayload($this->http->object('PUT', '/api/v1/app-processing/' . rawurlencode($slug) . '/config', [], $request->serialise()));
+    }
+
+    /** Get monthly app processing usage and fallback/vision job counts. */
+    public function getAppProcessingUsage(string $slug, ?string $month = null, ?string $organisationId = null): AppProcessingUsage
+    {
+        return AppProcessingUsage::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-processing/' . rawurlencode($slug) . '/usage',
+            ['month' => $month, 'organisationId' => $organisationId],
+            null,
+        ));
     }
 
     /**
