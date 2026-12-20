@@ -116,7 +116,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   ],
   "GET /api/v1/admin/measurement/projects/{projectUuid}/estimates": ["estimates"],
   "GET /api/v1/admin/measurement/projects/{projectUuid}/imports/{importUuid}": ["results"],
-  "GET /api/v1/admin/notification-deliveries/{uuid}": ["hostingAcceptance.recipientIds"],
+  "GET /api/v1/admin/notification-deliveries/{uuid}": ["attempts", "hostingAcceptance.recipientIds"],
   "GET /api/v1/admin/notification-webhooks": ["subscriptions"],
   "GET /api/v1/admin/oauth-client-admissions": [
     "admissions",
@@ -841,6 +841,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/site-domains/web-domains": ["domains"],
   "GET /api/v1/site-domains/web-pages": ["pages", "pages[].sources"],
   "GET /api/v1/tenant-storage-locations": ["locations"],
+  "GET /v1/app-notifications/{slug}/deliveries/{sourceKey}": ["attempts"],
   "GET /v1/app-notifications/{slug}/templates": ["templates", "templates[].declaredVariables"],
   "GET /v1/app-notifications/{slug}/templates/{templateKey}": ["declaredVariables"],
   "GET /v1/app-notifications/{slug}/templates/{templateKey}/versions/{version}": ["declaredVariables"],
