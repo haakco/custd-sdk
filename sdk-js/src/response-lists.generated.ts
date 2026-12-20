@@ -5,11 +5,13 @@ import type { ResponseListTable } from "./response-lists.js";
 export const API_RESPONSE_LISTS: ResponseListTable = {
   "DELETE /api/v1/admin/superusers/{userUuid}": ["superusers"],
   "DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}": ["keys"],
+  "GET /api/v1/account/help/tickets": ["items"],
+  "GET /api/v1/account/help/tickets/{ticketUuid}": ["links", "messages", "participants"],
   "GET /api/v1/admin/accounting/evidence": ["evidence"],
   "GET /api/v1/admin/apps": ["apps"],
   "GET /api/v1/admin/apps/{slug}/deploy-credentials": ["credentials"],
   "GET /api/v1/admin/apps/{slug}/purchase-handoff-credentials": ["credentials"],
-  "GET /api/v1/admin/apps/{slug}/server-credentials": ["credentials"],
+  "GET /api/v1/admin/apps/{slug}/server-credentials": ["credentials", "credentials[].scopes", "credentials[].services"],
   "GET /api/v1/admin/audit/events": ["events", "events[].actorRoles", "events[].changes"],
   "GET /api/v1/admin/audit/events/{eventId}": ["actorRoles", "changes"],
   "GET /api/v1/admin/audit/events/export": ["events", "events[].actorRoles", "events[].changes"],
@@ -81,6 +83,11 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/admin/data-scopes/{scopeUuid}/resources": ["resources"],
   "GET /api/v1/admin/domain-holders": ["holders"],
   "GET /api/v1/admin/environment-policy": ["activeValues", "disabledValues", "reasons"],
+  "GET /api/v1/admin/environments/{environmentId}/server-credentials": [
+    "credentials",
+    "credentials[].scopes",
+    "credentials[].services",
+  ],
   "GET /api/v1/admin/event-categories": ["eventCategories"],
   "GET /api/v1/admin/event-types": ["eventTypes"],
   "GET /api/v1/admin/impersonation-sessions": ["sessions"],
@@ -837,8 +844,10 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /v1/app-notifications/{slug}/templates": ["templates", "templates[].declaredVariables"],
   "GET /v1/app-notifications/{slug}/templates/{templateKey}": ["declaredVariables"],
   "GET /v1/app-notifications/{slug}/templates/{templateKey}/versions/{version}": ["declaredVariables"],
+  "PATCH /api/v1/admin/apps/{slug}/server-credentials/{clientId}": ["scopes", "services"],
   "PATCH /api/v1/admin/data-labels/{definitionUuid}": ["allowedScopes", "synonyms", "values"],
   "PATCH /api/v1/admin/environment-policy": ["activeValues", "disabledValues", "reasons"],
+  "PATCH /api/v1/admin/environments/{environmentId}/server-credentials/{clientId}": ["scopes", "services"],
   "PATCH /api/v1/admin/measurement/projects/{projectUuid}": ["series"],
   "PATCH /api/v1/admin/measurement/projects/{projectUuid}/decisions/{decisionUuid}": [
     "choices",
@@ -855,6 +864,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "definition.thresholdCues",
   ],
   "PATCH /api/v1/producer-provisioning/{clientId}/environment": ["allowedEnvironments", "scopes"],
+  "POST /api/v1/admin/apps/{slug}/server-credentials": ["scopes", "services"],
   "POST /api/v1/admin/auth-projects/{projectId}/delete": ["hosting"],
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases": ["manifest.files"],
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases/{releaseId}/verify": [
@@ -892,6 +902,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "POST /api/v1/admin/data-labels": ["allowedScopes", "synonyms", "values"],
   "POST /api/v1/admin/domain-releases": ["holdings"],
   "POST /api/v1/admin/email-relay/{tenantSlug}/test-send": ["deliveryUuids"],
+  "POST /api/v1/admin/environments/{environmentId}/server-credentials": ["scopes", "services"],
   "POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/duration-evaluations": [
     "artifact.evaluation.folds",
     "versionEvidence.history.items",
