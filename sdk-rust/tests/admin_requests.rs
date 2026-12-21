@@ -434,20 +434,12 @@ fn audit_exports_stream_to_the_writer_with_their_metadata_and_realm_filter() {
 #[test]
 fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     let status: AuthProjectDesiredState = serde_json::from_str(
-        r##"{"audiences":[],"brandAccent":"#112233","brandMode":"white_label","brandPalette":"dark","brandSupportUrl":"https://canvas.example/help","brandPrivacyUrl":"https://canvas.example/privacy","accountReturnUrl":"https://canvas.example/mine","accountReturnLabel":"Canvas","displayName":"","displayNameSource":"application","entryPath":"/go","identityMode":"isolated","loginPaused":true,"profileFields":[],"registrationPolicy":"invite_only","signInMethods":["password"]}"##,
+        r##"{"audiences":[],"brandAccent":"#112233","brandMode":"white_label","brandPalette":"dark","brandSupportUrl":"https://canvas.example/help","brandPrivacyUrl":"https://canvas.example/privacy","accountReturnUrl":"https://canvas.example/mine","accountReturnLabel":"Canvas","displayName":"","displayNameSource":"application","identityMode":"isolated","loginPaused":true,"profileFields":[],"registrationPolicy":"invite_only","signInMethods":["password"]}"##,
     )
     .unwrap();
     assert_eq!(
-        (
-            status.entry_path.as_deref(),
-            status.login_paused,
-            status.sign_in_methods.as_deref()
-        ),
-        (
-            Some("/go"),
-            Some(true),
-            Some(["password".to_owned()].as_slice())
-        )
+        (status.login_paused, status.sign_in_methods.as_deref()),
+        (Some(true), Some(["password".to_owned()].as_slice()))
     );
 
     assert_eq!(status.brand_mode, Some(AuthProjectBrandMode::WhiteLabel));
@@ -468,7 +460,6 @@ fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     assert_eq!(status.account_return_label.as_deref(), Some("Canvas"));
 
     let keep = AuthProjectDesiredState {
-        entry_path: None,
         brand_accent: None,
         brand_mode: None,
         brand_palette: None,
@@ -483,7 +474,6 @@ fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     };
     let sent = serde_json::to_value(&keep).unwrap();
     for field in [
-        "entryPath",
         "brandAccent",
         "brandMode",
         "brandPalette",
@@ -499,7 +489,6 @@ fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     }
 
     let clear = AuthProjectDesiredState {
-        entry_path: Some(String::new()),
         brand_accent: Some(String::new()),
         brand_mode: Some(AuthProjectBrandMode::Shared),
         brand_palette: Some(AuthProjectBrandPalette::Default),
@@ -521,19 +510,12 @@ fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     assert_eq!(sent["accountReturnLabel"], "");
     assert_eq!(
         [
-            &sent["entryPath"],
             &sent["brandAccent"],
             &sent["loginPaused"],
             &sent["signInMethods"],
             &sent["profileFields"]
         ],
-        [
-            &json!(""),
-            &json!(""),
-            &json!(false),
-            &json!([]),
-            &json!([])
-        ]
+        [&json!(""), &json!(false), &json!([]), &json!([])]
     );
 }
 

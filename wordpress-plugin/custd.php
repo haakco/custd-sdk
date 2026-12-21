@@ -3,7 +3,7 @@
 /**
  * Plugin Name: Custd
  * Description: Sends redacted WordPress product and activity events to Custd through the shared PHP SDK.
- * Version: 3.174.0
+ * Version: 3.175.0
  * Author: HaakCo
  * License: MIT
  */

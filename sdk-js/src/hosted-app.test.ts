@@ -15,9 +15,9 @@ const BROWSER_KEY = `site_pk_${"a".repeat(32)}`;
 const SITE_UUID = "11111111-2222-4333-8444-555555555555";
 
 const signInBlock = {
-  issuer: "https://auth.custd.com/",
-  authorizationEndpoint: "https://auth.custd.com/oauth2/auth",
-  tokenEndpoint: "https://auth.custd.com/oauth2/token",
+  issuer: "https://login.custd.com/",
+  authorizationEndpoint: "https://login.custd.com/oauth2/auth",
+  tokenEndpoint: "https://login.custd.com/oauth2/token",
   clientId: "app-client",
   audience: "https://api.custd.com",
   redirectUri: `${ORIGIN}/callback`,

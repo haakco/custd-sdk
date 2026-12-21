@@ -356,7 +356,7 @@ export type AuthProjectBrandPalette = "default" | "light" | "dark";
  * fields carry the rest. The legal scalar vocabularies are read from the
  * environment's capability operation, not fixed here.
  *
- * The realm fields `loginPaused`, `entryPath`, `brandAccent`, `signInMethods` and
+ * The realm fields `loginPaused`, `brandAccent`, `signInMethods` and
  * `profileFields` follow one rule: leaving a field out, or sending null, keeps the
  * stored value; `""` or `[]` clears it; `loginPaused` true or false sets the pause.
  * A tool that manages only its own sections therefore never wipes the others.
@@ -369,8 +369,6 @@ export type AuthProjectDesiredState = {
   audiences: AuthProjectAudienceBinding[] | null;
   /** The profile-field policy, replaced in full when sent. Leaving it out keeps it; `[]` clears it. */
   profileFields?: AuthProjectProfileField[] | null;
-  /** The realm's public entry path. Leaving it out keeps it; `""` clears it. */
-  entryPath?: string | null;
   /** The sign-in accent as #rrggbb. Leaving it out keeps it; `""` restores the shared default. */
   brandAccent?: string | null;
   /** Leaving it out or sending null keeps the stored mode. `shared` restores product marks. */
@@ -409,13 +407,12 @@ export type AuthProjectDesiredState = {
 
 /**
  * The environment configuration a status reports. It always carries the realm fields an
- * apply may leave out: `entryPath` and `brandAccent` are `""` when unset, and `loginPaused`
+ * apply may leave out: `brandAccent` is `""` when unset, and `loginPaused`
  * is false when sign-in is not paused.
  */
 export type AuthProjectConfiguredState = AuthProjectDesiredState & {
   loginPaused: boolean;
   profileFields: AuthProjectProfileField[] | null;
-  entryPath: string;
   brandAccent: string;
   signInMethods: string[] | null;
 };

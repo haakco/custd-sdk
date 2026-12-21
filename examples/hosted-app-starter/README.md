@@ -88,7 +88,7 @@ jobs:
           CUSTD_DEPLOY_CLIENT_SECRET: ${{ secrets.CUSTD_DEPLOY_CLIENT_SECRET }}
         run: |
           ./custdctl config init --profile ci --api-url "https://custd.com" \
-            --issuer-url "https://auth.custd.com/" --client-id "${{ secrets.CUSTD_DEPLOY_CLIENT_ID }}" \
+            --issuer-url "https://login.custd.com/" --client-id "${{ secrets.CUSTD_DEPLOY_CLIENT_ID }}" \
             --audience "custd" --scope "apps.releases.write"
           ./custdctl auth token --profile ci --client-secret-env CUSTD_DEPLOY_CLIENT_SECRET
           ./custdctl apps deploy ./dist --profile ci --app my-counter

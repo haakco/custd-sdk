@@ -289,10 +289,6 @@ pub struct AuthProjectDesiredState {
     pub account_return_label: Option<String>,
     pub display_name: String,
     pub display_name_source: String,
-    /// The public entry path. An apply that leaves it `None` keeps the stored path; `Some("")`
-    /// clears it. A status always reports it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub entry_path: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hosting: Option<AuthProjectHosting>,
     pub identity_mode: AuthProjectCreateRequestIdentityMode,
