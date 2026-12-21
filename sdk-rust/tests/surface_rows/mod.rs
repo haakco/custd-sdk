@@ -8,7 +8,6 @@ mod analytics_events;
 mod analytics_reads;
 mod app_files;
 mod app_hosting;
-mod app_item_runs;
 mod app_notifications;
 mod app_processing;
 mod app_profile;
@@ -149,7 +148,7 @@ pub fn site_rows() -> Vec<Row> {
     rows
 }
 
-/// Every admin, app-profile, app-item and public row outside the site domains.
+/// Every admin, app-profile and public row outside the site domains.
 pub fn admin_rows() -> Vec<Row> {
     let mut rows = Vec::new();
     rows.extend(admin_apps::rows());
@@ -169,7 +168,6 @@ pub fn admin_rows() -> Vec<Row> {
     rows.extend(data_spaces::rows());
     rows.extend(tenant_storage::rows());
     rows.extend(admin_sites::rows());
-    rows.extend(app_item_runs::rows());
     rows.extend(hand_written::rows());
     rows.extend(site_ai_owner::rows());
     rows

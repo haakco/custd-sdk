@@ -12,11 +12,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use custd_sdk::{
-    AppAlertDeliveryList, AppAlertRule, AppAlertRuleSpec, AppAlertSettings, AppAlertSubscription,
-    AppAlertWebhook, AppAlertWebhookCreated, AppClient, AppForecastStory, AppItemCreate,
-    AppItemCreated, AppItemLinkRotated, AppItemList, AppItemRead, AppLinkCollectionEntry,
-    AppModelRun, AppModelRunRequest, AppPlanForecast, AppPlanUpdate, AppReadOptions, CustdClient,
-    MeasurementForecastRun, MeasurementForecastRunRequest, MeasurementObservationBulk,
+    CustdClient, MeasurementForecastRun, MeasurementForecastRunRequest, MeasurementObservationBulk,
     MeasurementObservationImport, MeasurementProject, MeasurementProjectCreate,
     MeasurementProjectList, MeasurementTargetCreate, ProjectComplete, ProjectEstimate,
     ProjectEstimateCreate, ProjectEstimateList, SDK_IDENTITY, SiteStatusDraft, SiteStatusPage,
@@ -28,7 +24,6 @@ use support::{Answer, FakeServer, answer};
 
 struct Clients {
     custd: CustdClient,
-    app: AppClient,
     /// The fake server's origin, for the routes that take no bearer token.
     base_url: String,
 }
@@ -86,12 +81,6 @@ const fn after(prelude: fn() -> Vec<Answer>, row: Row) -> Row {
     Row { prelude, ..row }
 }
 
-const TOKEN: &str = "tok-1";
-
-fn read() -> AppReadOptions {
-    AppReadOptions::default()
-}
-
 fn project_create() -> MeasurementProjectCreate {
     MeasurementProjectCreate {
         project_code: "launch".to_owned(),
@@ -133,228 +122,6 @@ fn draft() -> SiteStatusDraft {
         title: "Status".to_owned(),
         components: vec![],
     }
-}
-
-fn rule() -> AppAlertRuleSpec {
-    AppAlertRuleSpec {
-        rule_type: "target_reached".to_owned(),
-        threshold: None,
-        stale_days: None,
-    }
-}
-
-fn app_rows() -> Vec<Row> {
-    vec![
-        row(
-            "admin-api POST /api/v1/app/items",
-            "/api/v1/app/items",
-            |c| drop(c.app.create_item(&AppItemCreate::default())),
-            shape::<AppItemCreated>,
-        ),
-        row(
-            "admin-api GET /api/v1/app/items",
-            "/api/v1/app/items",
-            |c| drop(c.app.list_my_items()),
-            shape::<AppItemList>,
-        ),
-        row(
-            "admin-api GET /api/v1/app/item",
-            "/api/v1/app/item",
-            |c| drop(c.app.link(TOKEN).read(&read())),
-            shape::<AppItemRead>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/claim",
-            "/api/v1/app/item/claim",
-            |c| drop(c.app.link(TOKEN).claim()),
-            shape::<AppItemRead>,
-        ),
-        row(
-            "admin-api GET /api/v1/app/item/plan/forecast",
-            "/api/v1/app/item/plan/forecast",
-            |c| drop(c.app.link(TOKEN).plan_forecast()),
-            shape::<AppPlanForecast>,
-        ),
-        row(
-            "admin-api PATCH /api/v1/app/item/plan",
-            "/api/v1/app/item/plan",
-            |c| {
-                let update = AppPlanUpdate {
-                    expected_revision: 1,
-                    deadline: None,
-                    parts: vec![],
-                };
-                drop(c.app.link(TOKEN).update_plan(&update));
-            },
-            shape::<AppItemRead>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/measurements",
-            "/api/v1/app/item/measurements",
-            |c| drop(c.app.link(TOKEN).add_measurements(&no_rows())),
-            shape::<MeasurementObservationImport>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/measurements/csv",
-            "/api/v1/app/item/measurements/csv",
-            |c| drop(c.app.link(TOKEN).import_measurements_csv("a\n", 0)),
-            shape::<MeasurementObservationImport>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/estimates",
-            "/api/v1/app/item/estimates",
-            |c| drop(c.app.link(TOKEN).create_estimate(&estimate())),
-            shape::<ProjectEstimate>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/complete",
-            "/api/v1/app/item/complete",
-            |c| drop(c.app.link(TOKEN).complete(&complete())),
-            shape::<AppItemRead>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/cancel",
-            "/api/v1/app/item/cancel",
-            |c| drop(c.app.link(TOKEN).cancel()),
-            shape::<AppItemRead>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/reopen",
-            "/api/v1/app/item/reopen",
-            |c| drop(c.app.link(TOKEN).reopen()),
-            shape::<AppItemRead>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/entries",
-            "/api/v1/app/item/entries",
-            |c| drop(c.app.link(TOKEN).add_entry("tok-2")),
-            shape::<AppLinkCollectionEntry>,
-        ),
-        bodiless(
-            "admin-api DELETE /api/v1/app/item/entries/{entryUuid}",
-            "/api/v1/app/item/entries/e-1",
-            |c| drop(c.app.link(TOKEN).remove_entry("e-1")),
-        ),
-        bodiless(
-            "admin-api DELETE /api/v1/app/item/links/{linkUuid}",
-            "/api/v1/app/item/links/l-1",
-            |c| drop(c.app.link(TOKEN).revoke_link("l-1")),
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/links/{linkUuid}/rotate",
-            "/api/v1/app/item/links/l-1/rotate",
-            |c| drop(c.app.link(TOKEN).rotate_link("l-1")),
-            shape::<AppItemLinkRotated>,
-        ),
-        row(
-            "analytics-api POST /api/v1/app/forecast/runs",
-            "/api/v1/app/forecast/runs",
-            |c| {
-                let request = MeasurementForecastRunRequest::default();
-                drop(c.app.link(TOKEN).run_forecast(&request));
-            },
-            shape::<MeasurementForecastRun>,
-        ),
-        row(
-            "analytics-api GET /api/v1/app/forecast/story",
-            "/api/v1/app/forecast/story",
-            |c| drop(c.app.link(TOKEN).forecast_story(&read())),
-            shape::<AppForecastStory>,
-        ),
-        row(
-            "analytics-api GET /api/v1/app/forecast/latest",
-            "/api/v1/app/forecast/latest",
-            |c| drop(c.app.link(TOKEN).latest_forecast(&read())),
-            shape::<MeasurementForecastRun>,
-        ),
-        row(
-            "analytics-api GET /api/v1/app/forecast/runs/{runUuid}",
-            "/api/v1/app/forecast/runs/r-1",
-            |c| drop(c.app.link(TOKEN).forecast_run("r-1", &read())),
-            shape::<MeasurementForecastRun>,
-        ),
-        row(
-            "analytics-api POST /api/v1/app/models/runs",
-            "/api/v1/app/models/runs",
-            |c| {
-                let request = AppModelRunRequest {
-                    seed: 1,
-                    sample_count: None,
-                    sensitivity_output: None,
-                };
-                drop(c.app.link(TOKEN).run_model(&request));
-            },
-            shape::<AppModelRun>,
-        ),
-        row(
-            "analytics-api GET /api/v1/app/models/latest",
-            "/api/v1/app/models/latest",
-            |c| drop(c.app.link(TOKEN).latest_model_run(&read())),
-            shape::<AppModelRun>,
-        ),
-    ]
-}
-
-fn app_alert_rows() -> Vec<Row> {
-    vec![
-        row(
-            "admin-api GET /api/v1/app/item/alerts",
-            "/api/v1/app/item/alerts",
-            |c| drop(c.app.link(TOKEN).alert_settings()),
-            shape::<AppAlertSettings>,
-        ),
-        row(
-            "admin-api GET /api/v1/app/item/alerts/deliveries",
-            "/api/v1/app/item/alerts/deliveries",
-            |c| drop(c.app.link(TOKEN).alert_deliveries()),
-            shape::<AppAlertDeliveryList>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/alerts/rules",
-            "/api/v1/app/item/alerts/rules",
-            |c| drop(c.app.link(TOKEN).add_alert_rule(&rule())),
-            shape::<AppAlertRule>,
-        ),
-        bodiless(
-            "admin-api DELETE /api/v1/app/item/alerts/rules/{ruleUuid}",
-            "/api/v1/app/item/alerts/rules/r-1",
-            |c| drop(c.app.link(TOKEN).remove_alert_rule("r-1")),
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/alerts/webhooks",
-            "/api/v1/app/item/alerts/webhooks",
-            |c| drop(c.app.link(TOKEN).add_alert_webhook("https://hooks.example")),
-            shape::<AppAlertWebhookCreated>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/alerts/slack",
-            "/api/v1/app/item/alerts/slack",
-            |c| {
-                drop(
-                    c.app
-                        .link(TOKEN)
-                        .add_alert_slack("https://hooks.slack.com/x"),
-                )
-            },
-            shape::<AppAlertWebhook>,
-        ),
-        bodiless(
-            "admin-api DELETE /api/v1/app/item/alerts/webhooks/{webhookUuid}",
-            "/api/v1/app/item/alerts/webhooks/w-1",
-            |c| drop(c.app.link(TOKEN).remove_alert_webhook("w-1")),
-        ),
-        row(
-            "admin-api PUT /api/v1/app/item/alerts/subscription",
-            "/api/v1/app/item/alerts/subscription",
-            |c| drop(c.app.link(TOKEN).subscribe_alert_email()),
-            shape::<AppAlertSubscription>,
-        ),
-        bodiless(
-            "admin-api DELETE /api/v1/app/item/alerts/subscription",
-            "/api/v1/app/item/alerts/subscription",
-            |c| drop(c.app.link(TOKEN).unsubscribe_alert_email()),
-        ),
-    ]
 }
 
 const PROJECTS: &str = "/api/v1/admin/measurement/projects?companySlug=acme";
@@ -493,9 +260,7 @@ fn status_page_rows() -> Vec<Row> {
 }
 
 fn rows() -> Vec<Row> {
-    let mut rows = app_rows();
-    rows.extend(app_alert_rows());
-    rows.extend(measurement_rows());
+    let mut rows = measurement_rows();
     rows.extend(status_page_rows());
     rows.extend(surface_rows::site_rows());
     rows.extend(surface_rows::admin_rows());
@@ -523,7 +288,6 @@ fn every_row_sends_its_operation_method_and_path() {
         let server = FakeServer::start(answers);
         let clients = Clients {
             custd: CustdClient::new(&server.base_url, "t"),
-            app: AppClient::new(&server.base_url, "site-key", "https://app.example"),
             base_url: server.base_url.clone(),
         };
         (row.call)(&clients);
@@ -549,13 +313,6 @@ fn every_row_sends_its_operation_method_and_path() {
             row.id
         );
     }
-}
-
-/// `item` on an app route is carried by the link, not an argument: a link token names its own
-/// item, and an [`AppClient::owned_item`] link adds `?item=` to every call it makes (proven by
-/// `admin_requests::an_owned_item_names_itself_after_the_query`).
-fn carried_by_the_link(row: &Row, name: &str) -> bool {
-    name == "item" && row.path.starts_with("/api/v1/app/")
 }
 
 /// Declared query parameters a row cannot send together with the others, with the reason.
@@ -590,7 +347,7 @@ fn every_row_sends_each_declared_query_parameter() {
         for parameter in operation["query"].as_array().into_iter().flatten() {
             let name = parameter["name"].as_str().unwrap();
             let required = parameter["required"].as_bool().unwrap();
-            let exempt = carried_by_the_link(&row, name) || unsent_by_design(&row, name);
+            let exempt = unsent_by_design(&row, name);
             if !sent.contains(name) && (required || !exempt) {
                 let kind = if required { "required" } else { "optional" };
                 failures.push(format!("{} does not send {kind} `{name}`", row.id));

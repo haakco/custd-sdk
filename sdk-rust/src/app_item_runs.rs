@@ -1,15 +1,10 @@
-//! More hosted-app item routes: item settings, measurement and run pages, project runs, model copies,
-//! model versions and model calculations, plus the alert email unsubscribe token.
-//!
-//! Request and response shapes follow the Admin and Analytics API OpenAPI document.
+//! Shared wire DTOs for hosted-app item settings, measurement and run pages, project runs, model
+//! copies, model versions and model calculations, plus the alert email unsubscribe token.
 
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
-use crate::app::{AppItemCreated, AppItemRead, AppLink, ITEM_PATH, MODEL_RUNS_PATH, NO_BODY};
 use crate::app_models::AppModelQuantityResult;
 use crate::measurement::null_as_empty;
-use crate::transport::Method;
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -327,82 +322,5 @@ impl AppItemInputSourceKind {
         match self {
             Self::CounterForecast => "counter_forecast",
         }
-    }
-}
-
-impl AppLink<'_> {
-    /// Change an item's idle window and project settings.
-    pub fn update(&self, request: &AppItemSettingsRequest) -> Result<AppItemRead> {
-        let path = ITEM_PATH.to_owned();
-        self.query_call(Method::Patch, &path, &[], Some(request))
-    }
-
-    /// Page through a run's measurements in observed time order.
-    pub fn list_measurements(
-        &self,
-        item: Option<&str>,
-        after: Option<&str>,
-        limit: Option<i64>,
-        run: Option<&str>,
-    ) -> Result<AppItemMeasurementPage> {
-        let path = format!("{ITEM_PATH}/measurements");
-        self.query_call(
-            Method::Get,
-            &path,
-            &[
-                ("item", item.map(str::to_owned)),
-                ("after", after.map(str::to_owned)),
-                ("limit", limit.map(|v| v.to_string())),
-                ("run", run.map(str::to_owned)),
-            ],
-            NO_BODY,
-        )
-    }
-
-    /// Page through measurement runs.
-    pub fn list_runs(
-        &self,
-        item: Option<&str>,
-        after: Option<&str>,
-        limit: Option<i64>,
-    ) -> Result<AppItemRunPage> {
-        let path = format!("{ITEM_PATH}/runs");
-        self.query_call(
-            Method::Get,
-            &path,
-            &[
-                ("item", item.map(str::to_owned)),
-                ("after", after.map(str::to_owned)),
-                ("limit", limit.map(|v| v.to_string())),
-            ],
-            NO_BODY,
-        )
-    }
-
-    /// Start a new measurement run.
-    pub fn start_run(&self, request: &AppItemRunCreateRequest) -> Result<AppItemRead> {
-        let path = format!("{ITEM_PATH}/runs");
-        self.query_call(Method::Post, &path, &[], Some(request))
-    }
-
-    /// Copy a model version into a new item with its own links.
-    pub fn copy_model(&self, request: &AppModelCopyRequest) -> Result<AppItemCreated> {
-        let path = format!("{ITEM_PATH}/model/copy");
-        self.query_call(Method::Post, &path, &[], Some(request))
-    }
-
-    /// Save a new version of a model's quantities.
-    pub fn add_model_version(&self, request: &AppModelVersionRequest) -> Result<AppItemRead> {
-        let path = format!("{ITEM_PATH}/model/versions");
-        self.query_call(Method::Post, &path, &[], Some(request))
-    }
-
-    /// Calculate the item's uncertainty model with input overrides, without storing a run.
-    pub fn calculate_model(
-        &self,
-        request: &AppModelCalculateRequest,
-    ) -> Result<AppModelCalculateResult> {
-        let path = format!("{MODEL_RUNS_PATH}/calculate");
-        self.query_call(Method::Post, &path, &[], Some(request))
     }
 }

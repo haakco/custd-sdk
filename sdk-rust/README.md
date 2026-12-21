@@ -12,7 +12,6 @@ operation snapshot (`contract-fixtures/api/operations.json`), all but `POST
 - the Analytics API: reporting, event queries, measurement reads and prepared data;
 - the schema registry (event schemas and parsers) and the ingest API (events, raw lines,
   monitoring, diagnostics and cleanup plans and jobs);
-- the hosted-app item routes under `/api/v1/app/` (items, alerts and forecasts);
 - RFC 8628 device-code login, which works the same way as `custdctl login --method device`.
 
 `contract-fixtures/api/coverage/rust.json` lists the operations the route conformance test proves.
@@ -62,26 +61,7 @@ exchange. The SDK retains the previous refresh token when the issuer omits a rep
 `base_url` is the API edge origin, such as `https://api.custd.com` (or `https://api.dev.custd.com`
 locally), which routes both the Admin and Analytics API paths.
 
-Hosted-app links need no login, only the app's Site key and one of its allowed origins:
-
-```rust
-use custd_sdk::{AppClient, AppReadOptions, Conditional};
-
-let app = AppClient::new("https://api.custd.com", "<site key>", "https://counter.apps.custd.com");
-let link = app.link("<owner or share token>");
-if let Conditional::Modified { etag, value } = link.read(&AppReadOptions::default())? {
-    println!("version {} (etag {etag:?})", value.item.version);
-}
-```
-
-`AppClient::with_user_token` adds the signed-in user's access token (`X-Custd-User-Token`) to every
-call: `list_my_items()` reads "my items", `link(owner_token).claim()` takes ownership, and
-`owned_item(item_uuid)` reaches an owned item with no link. Links also cover `forecast_story` and
-alerts (`alert_settings`, `add_alert_rule`, `add_alert_webhook`, `subscribe_alert_email`,
-`alert_deliveries` and their removals). `ApiError::code()` names a refusal, such as
-`APP_ALERT_NO_VERIFIED_EMAIL`.
-`read_hosted_app_discovery(app_origin)` reads `/.well-known/custd.json`, and
-`AppClient::from_discovery` builds a client from it.
+`read_hosted_app_discovery(app_origin)` reads `/.well-known/custd.json`.
 
 `create_app_account_entry` obtains a one-use ticket that opens hosted account settings, with a link
 back to `return_path` on the app. POST the ticket as a form field to `action_url` in the same tab;

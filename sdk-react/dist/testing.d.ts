@@ -5,7 +5,7 @@ export type CustdFakeHostedAppProviderProps = Omit<CustdHostedAppProviderProps, 
     fake: FakeCustd;
 };
 /**
- * `CustdHostedAppProvider` started against a `FakeCustd`, so `useCustdHostedApp`, `useCustdSession`
- * and the app item hooks run in tests with no network. Sign a user in with `signInWithFake`.
+ * `CustdHostedAppProvider` started against a `FakeCustd`, so `useCustdHostedApp` and
+ * `useCustdSession` run in tests with no network. Sign a user in with `signInWithFake`.
  */
 export declare function CustdFakeHostedAppProvider({ fake, ...props }: CustdFakeHostedAppProviderProps): import("react").JSX.Element;

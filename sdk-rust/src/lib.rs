@@ -26,8 +26,6 @@
 //!   one site monitor with its own write token.
 //! - [`redeem_site_ai_owner_handoff`] opens a [`SiteAIOwnerSession`] in which a data-space owner
 //!   changes their tenant's AI settings.
-//! - [`AppClient`] calls the hosted-app item routes (`/api/v1/app/`) with an app's Site key and a
-//!   link token, the signed-in user's token, or both: items, alerts and forecasts.
 //! - [`CustdClient`] also manages a project environment's server-side app hosting: its declaration,
 //!   deploys, removal, status, logs and resources, and the Custd GitHub App connection.
 //! - [`read_hosted_app_discovery`] reads a hosted app's `/.well-known/custd.json`.
@@ -140,11 +138,11 @@ mod workflow_timings;
 
 pub use app::{
     APP_ITEM_KIND_LINK_COLLECTION, APP_ITEM_KIND_MEASUREMENT_PROJECT, APP_ITEM_KIND_PLAN,
-    APP_ITEM_KIND_UNCERTAINTY_MODEL, AppClient, AppItem, AppItemCreate, AppItemCreated,
-    AppItemLink, AppItemLinkRotated, AppItemList, AppItemRead, AppItemSummary, AppLink,
-    AppLinkCollection, AppLinkCollectionEntry, AppMeasurementProjectCreate, AppPlan,
-    AppPlanForecast, AppPlanPart, AppPlanPartUpdate, AppPlanProgressBand, AppPlanProgressPoint,
-    AppPlanUpdate, AppReadOptions, Conditional,
+    APP_ITEM_KIND_UNCERTAINTY_MODEL, AppItem, AppItemCreate, AppItemCreated, AppItemLink,
+    AppItemLinkRotated, AppItemList, AppItemRead, AppItemSummary, AppLinkCollection,
+    AppLinkCollectionEntry, AppMeasurementProjectCreate, AppPlan, AppPlanForecast, AppPlanPart,
+    AppPlanPartUpdate, AppPlanProgressBand, AppPlanProgressPoint, AppPlanUpdate, AppReadOptions,
+    Conditional,
 };
 pub use app_alerts::{
     APP_ALERT_DESTINATION_SLACK, APP_ALERT_DESTINATION_WEBHOOK, APP_ALERT_EMAIL_CHECK_UNAVAILABLE,
@@ -762,11 +760,10 @@ pub use protected_domains::{
     ProtectedDomainSyncRemoveRequest,
 };
 pub use public_routes::{
-    AppAlertUnsubscribePage, AuthDomainMonitoringInventory, SiteStatusSubscriptionRequest,
-    SiteStatusSubscriptionToken, confirm_status_page_subscription, get_app_alert_unsubscribe_page,
-    get_site_config, read_app_host_discovery, read_auth_domain_monitoring_inventory,
-    read_public_status_page, read_shared_site_report, subscribe_to_status_page,
-    unsubscribe_app_alert_email, unsubscribe_from_status_page,
+    AuthDomainMonitoringInventory, SiteStatusSubscriptionRequest, SiteStatusSubscriptionToken,
+    confirm_status_page_subscription, get_site_config, read_app_host_discovery,
+    read_auth_domain_monitoring_inventory, read_public_status_page, read_shared_site_report,
+    subscribe_to_status_page, unsubscribe_from_status_page,
 };
 #[cfg(feature = "realtime")]
 pub use realtime::{

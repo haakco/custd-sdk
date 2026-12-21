@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Tests;
 
-use HaakCo\Custd\App\AppItemRef;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\Ingest\CleanupApproval;
 use HaakCo\Custd\Ingest\CleanupJobCreateRequest;
@@ -21,21 +20,11 @@ final class CredentialHeaderTest extends TestCase
     {
         $calls = [];
         $client = self::client($calls, []);
-        $items = $client->appItems('site_pk_app', 'https://app.example.com', static fn (): string => 'user-token');
 
-        self::attempt(static fn () => $items->readItem('link-token'));
-        self::attempt(static fn () => $items->readItem(new AppItemRef('item-1')));
-        self::attempt(static fn () => $client->appItems('site_pk_app', 'https://app.example.com')->readItem('link-token'));
         self::attempt(static fn () => $client->appProfile('app-token')->read());
 
-        self::assertSame(['link-token', '', 'link-token', 'app-token'], array_column($calls, 'token'));
-        self::assertSame(
-            ['X-Custd-Site-Key' => 'site_pk_app', 'Origin' => 'https://app.example.com', 'X-Custd-User-Token' => 'user-token'],
-            $calls[0]['headers'],
-        );
-        self::assertSame('http://localhost:8080/api/v1/app/item?item=item-1', $calls[1]['url']);
-        self::assertSame(['X-Custd-Site-Key' => 'site_pk_app', 'Origin' => 'https://app.example.com'], $calls[2]['headers']);
-        self::assertSame([], $calls[3]['headers']);
+        self::assertSame(['app-token'], array_column($calls, 'token'));
+        self::assertSame([], $calls[0]['headers']);
     }
 
     public function testOnlyCleanupJobReadsAndCancelNameTheActingCompany(): void
