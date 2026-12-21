@@ -478,7 +478,7 @@ class AuthProjectDesiredState(_AuthProjectEnvironmentConfig):
     vocabularies are read from the environment's capability operation, not fixed
     here.
 
-    The realm fields ``loginPaused``, ``entryPath``, ``brandAccent``,
+    The realm fields ``loginPaused``, ``brandAccent``,
     ``signInMethods`` and ``profileFields`` keep their stored value when left out
     or sent as None. An empty value clears: ``""`` for a string, ``[]`` for a
     list (an empty ``signInMethods`` offers every method). ``loginPaused`` True or
@@ -486,7 +486,6 @@ class AuthProjectDesiredState(_AuthProjectEnvironmentConfig):
     """
 
     loginPaused: NotRequired[bool]
-    entryPath: NotRequired[str]
     brandAccent: NotRequired[str]
     signInMethods: NotRequired[list[str] | None]
     profileFields: NotRequired[list[AuthProjectProfileField] | None]
@@ -495,12 +494,11 @@ class AuthProjectDesiredState(_AuthProjectEnvironmentConfig):
 class AuthProjectStoredDesiredState(_AuthProjectEnvironmentConfig):
     """The environment configuration a status reports: every realm field with its stored value.
 
-    ``entryPath`` and ``brandAccent`` are ``""`` when unset; ``signInMethods``
+    ``brandAccent`` is ``""`` when unset; ``signInMethods``
     empty or None means every method is offered.
     """
 
     loginPaused: bool
-    entryPath: str
     brandAccent: str
     signInMethods: list[str] | None
     profileFields: list[AuthProjectProfileField] | None

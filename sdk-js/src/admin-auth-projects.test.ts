@@ -508,7 +508,6 @@ describe("admin auth projects", () => {
     const keeping = { identityMode: "isolated", registrationPolicy: "invite_only", audiences: null } as const;
     const clearing = {
       ...keeping,
-      entryPath: "",
       brandAccent: "",
       brandMode: "shared",
       brandPalette: "default",
