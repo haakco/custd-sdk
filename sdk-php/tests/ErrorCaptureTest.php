@@ -126,4 +126,46 @@ final class ErrorCaptureTest extends TestCase
             'missing environment' => [['environment' => null]],
         ];
     }
+
+    public function test_refills_capture_budget_and_supports_message_and_repo_relative_frames(): void
+    {
+        $clock = 1000.0;
+        $lastBody = '';
+        $client = new Client(
+            new Config(
+                'https://errors.example.test',
+                'site_pk_'.str_repeat('a', 48),
+                'production',
+                '1.2.3',
+                '/workspace/app',
+                20,
+                function () use (&$clock): float {
+                    return $clock;
+                },
+            ),
+            function (DeliveryRequest $request) use (&$lastBody): int {
+                $lastBody = $request->body;
+
+                return 202;
+            },
+        );
+        for ($i = 0; $i < 20; $i++) {
+            self::assertSame(CaptureOutcome::Accepted, $client->captureMessage('burst')->outcome);
+        }
+        self::assertSame(CaptureOutcome::Limited, $client->captureMessage('capped')->outcome);
+        $clock += 6.0;
+        $traceId = '0123456789abcdef0123456789abcdef';
+        $spanId = '0123456789abcdef';
+        self::assertSame(
+            CaptureOutcome::Accepted,
+            $client->captureMessage('recovered', 'warning', null, $traceId, $spanId, 'abcdef1234567', ['flow' => 'pay'])->outcome,
+        );
+        self::assertStringContainsString('"message":"recovered"', $lastBody);
+        self::assertStringContainsString($traceId, $lastBody);
+        self::assertStringContainsString('"values":[]', $lastBody);
+
+        $error = new \ErrorException('boom', 0, E_ERROR, '/workspace/app/src/Billing/Charge.php', 55);
+        self::assertSame(CaptureOutcome::Accepted, $client->captureException(new CaptureRequest($error))->outcome);
+        self::assertStringContainsString('src\/Billing\/Charge.php', $lastBody);
+    }
 }

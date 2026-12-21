@@ -18,15 +18,19 @@ export function createErrorCaptureEvent(request, config) {
     };
 }
 const maxCaptures = 20;
+const defaultRefillPerMinute = 20;
 const maxConcurrent = 4;
 const maxFrames = 24;
 const maxEnvelopeBytes = 16384;
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u;
-/** Native Custd collector. No global scope, persisted queue, retries or third-party collector. */
+const hex32 = /^[0-9a-f]{32}$/u;
+const hex16 = /^[0-9a-f]{16}$/u;
+const repoFramePath = /^(?!.*\.\.)(?:[A-Za-z0-9_.+[\]-]+\/)*[A-Za-z0-9_.+[\]-]{1,128}\.(?:go|[cm]?js|jsx|tsx?|bundle)$/u;
+/** Native Custd collector with a refilling 20-event burst bucket. No persisted queue or retries. */
 export class ErrorCaptureClient {
     constructor(config) {
         this.config = config;
-        this.captures = 0;
+        this.tokens = maxCaptures;
         this.concurrent = 0;
         const url = new URL(config.baseUrl);
         const local = ["localhost", "127.0.0.1", "[::1]", "host.docker.internal"].includes(url.hostname);
@@ -43,10 +47,76 @@ export class ErrorCaptureClient {
         }
         this.origin = url.origin;
         this.send = config.fetch ?? globalThis.fetch.bind(globalThis);
+        this.now = config.now ?? Date.now;
+        const rate = config.refillPerMinute !== undefined && config.refillPerMinute >= 0
+            ? config.refillPerMinute
+            : defaultRefillPerMinute;
+        this.refillPerMs = rate / 60000;
+        this.lastRefillMs = this.now();
+    }
+    tryAcquire() {
+        const current = this.now();
+        const elapsed = Math.max(0, current - this.lastRefillMs);
+        this.lastRefillMs = current;
+        this.tokens = Math.min(maxCaptures, this.tokens + elapsed * this.refillPerMs);
+        if (this.tokens < 1 || this.concurrent >= maxConcurrent)
+            return false;
+        this.tokens -= 1;
+        this.concurrent += 1;
+        return true;
     }
     /** Always resolves: optional diagnostics never changes the operation that failed. */
     async captureException(request) {
         return this.deliver(() => createErrorCaptureEvent(request, this.config));
+    }
+    /** Sends an exception-less message event matching Custd's rich error-occurred schema. */
+    async captureMessage(request) {
+        if (!request.message || typeof request.message !== "string")
+            return { outcome: "rejected" };
+        if (!this.tryAcquire())
+            return { outcome: "limited" };
+        try {
+            const id = createOpaqueEventId();
+            const tags = { ...(request.tags ?? {}) };
+            if (request.correlationId && ulid.test(request.correlationId))
+                tags.correlation_id = request.correlationId;
+            if (request.commit && /^[0-9a-f]{7,40}$/iu.test(request.commit))
+                tags.commit = request.commit;
+            const contexts = { ...(request.contexts ?? {}) };
+            if (request.traceId && hex32.test(request.traceId)) {
+                contexts.trace = {
+                    ...(contexts.trace ?? {}),
+                    trace_id: request.traceId,
+                    ...(request.spanId && hex16.test(request.spanId) ? { span_id: request.spanId } : {}),
+                };
+            }
+            const event = {
+                event_id: id,
+                timestamp: new Date(this.now()).toISOString(),
+                platform: "javascript",
+                level: request.level ?? "info",
+                message: request.message.slice(0, 4096),
+                environment: this.config.environment,
+                release: this.config.release,
+                sdk: { name: "custd.javascript", version: SDK_VERSION },
+                exception: { values: [] },
+            };
+            if (Object.keys(tags).length > 0)
+                event.tags = tags;
+            if (Object.keys(contexts).length > 0)
+                event.contexts = contexts;
+            if (request.breadcrumbs?.length)
+                event.breadcrumbs = { values: request.breadcrumbs };
+            if (request.extra && Object.keys(request.extra).length > 0)
+                event.extra = request.extra;
+            return await this.sendEnvelope(id, event);
+        }
+        catch {
+            return { outcome: "unavailable" };
+        }
+        finally {
+            this.concurrent -= 1;
+        }
     }
     /**
      * Relay one event an application formatted with createErrorCaptureEvent. The environment and
@@ -63,20 +133,14 @@ export class ErrorCaptureClient {
         }));
     }
     async deliver(format) {
-        if (this.captures >= maxCaptures || this.concurrent >= maxConcurrent)
+        if (!this.tryAcquire())
             return { outcome: "limited" };
-        this.captures += 1;
-        this.concurrent += 1;
         try {
             const capture = format();
-            const id = capture.eventId ?? crypto.randomUUID().replace(/-/gu, "");
-            const header = {
-                event_id: id,
-                dsn: `${this.origin.replace("://", `://${this.config.writeKey}@`)}/api/v1/errors/1`,
-            };
+            const id = capture.eventId ?? createOpaqueEventId();
             const event = {
                 event_id: id,
-                timestamp: new Date().toISOString(),
+                timestamp: new Date(this.now()).toISOString(),
                 platform: capture.platform,
                 level: "error",
                 environment: capture.environment,
@@ -93,19 +157,7 @@ export class ErrorCaptureClient {
                     ],
                 },
             };
-            const body = [JSON.stringify(header), '{"type":"event"}', JSON.stringify(event)].join("\n");
-            if (new TextEncoder().encode(body).length > maxEnvelopeBytes)
-                return { outcome: "limited" };
-            const response = await this.send(`${this.origin}/api/v1/errors/api/1/envelope/`, {
-                method: "POST",
-                body,
-                headers: { "Content-Type": "text/plain" },
-                credentials: "omit",
-                redirect: "error",
-                referrerPolicy: "no-referrer",
-                signal: AbortSignal.timeout(2000),
-            });
-            return { outcome: response.ok ? "accepted" : "rejected", status: response.status };
+            return await this.sendEnvelope(id, event);
         }
         catch {
             return { outcome: "unavailable" };
@@ -114,6 +166,31 @@ export class ErrorCaptureClient {
             this.concurrent -= 1;
         }
     }
+    async sendEnvelope(id, event) {
+        const header = {
+            event_id: id,
+            dsn: `${this.origin.replace("://", `://${this.config.writeKey}@`)}/api/v1/errors/1`,
+        };
+        const body = [JSON.stringify(header), '{"type":"event"}', JSON.stringify(event)].join("\n");
+        if (new TextEncoder().encode(body).length > maxEnvelopeBytes)
+            return { outcome: "limited" };
+        const response = await this.send(`${this.origin}/api/v1/errors/api/1/envelope/`, {
+            method: "POST",
+            body,
+            headers: { "Content-Type": "text/plain" },
+            credentials: "omit",
+            redirect: "error",
+            referrerPolicy: "no-referrer",
+            signal: AbortSignal.timeout(2000),
+        });
+        return { outcome: response.ok ? "accepted" : "rejected", status: response.status };
+    }
+}
+function createOpaqueEventId() {
+    if (typeof globalThis.crypto?.randomUUID === "function") {
+        return globalThis.crypto.randomUUID().replace(/-/gu, "");
+    }
+    return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
 }
 const eventFields = new Set([
     "eventId",
@@ -125,7 +202,7 @@ const eventFields = new Set([
     "release",
     "correlationId",
 ]);
-const frameFields = new Set(["filename", "lineno", "colno"]);
+const frameFields = new Set(["filename", "function", "lineno", "colno"]);
 const integerWithin = (value, low, high) => typeof value === "number" && Number.isInteger(value) && value >= low && value <= high;
 const optionalMatch = (value, pattern) => value === undefined || (typeof value === "string" && pattern.test(value));
 /** The relay boundary check: the declared type is not trusted, because the value arrived as JSON. */
@@ -153,7 +230,9 @@ function validErrorFrame(value) {
     const frame = value;
     return (Object.keys(frame).every((field) => frameFields.has(field)) &&
         typeof frame.filename === "string" &&
-        /^[A-Za-z0-9_.+[\]-]{1,128}\.(?:go|[cm]?js|jsx|tsx?|bundle)$/u.test(frame.filename) &&
+        frame.filename.length <= 256 &&
+        repoFramePath.test(frame.filename) &&
+        optionalMatch(frame.function, /^[A-Za-z0-9_.$/<>()[\]-]{1,200}$/u) &&
         integerWithin(frame.lineno, 1, 1000000) &&
         (frame.colno === undefined || integerWithin(frame.colno, 0, 2147483647)));
 }
@@ -223,5 +302,22 @@ export function installNativeErrorCapture(source, capture) {
     return () => {
         if (source.getGlobalHandler() === handler)
             source.setGlobalHandler(original);
+    };
+}
+/** Capture unhandled promise rejections in React Native / Hermes without crashing or patching globals. */
+export function installNativeUnhandledRejectionCapture(tracker, capture) {
+    tracker.enable({
+        allRejections: true,
+        onUnhandled: (_id, error) => {
+            try {
+                void Promise.resolve(capture({ error, mode: "unhandled" })).catch(() => undefined);
+            }
+            catch {
+                // Optional capture cannot disrupt native promise rejection handling.
+            }
+        },
+    });
+    return () => {
+        tracker.disable();
     };
 }

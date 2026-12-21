@@ -5,6 +5,7 @@ import {
   ErrorCaptureClient,
   installBrowserErrorCapture,
   installNativeErrorCapture,
+  installNativeUnhandledRejectionCapture,
 } from "./error-capture.js";
 import { createEventId } from "./index.js";
 
@@ -249,5 +250,85 @@ describe("native error capture", () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  it("refills the 20-capture burst bucket over time (E1f)", async () => {
+    let clock = 1_000_000;
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 }));
+    const client = new ErrorCaptureClient({ ...config, fetch: send, now: () => clock, refillPerMinute: 20 });
+    for (let i = 0; i < 20; i += 1) {
+      expect(await client.captureException({ error: new Error("burst") })).toEqual({
+        outcome: "accepted",
+        status: 202,
+      });
+    }
+    expect(await client.captureException({ error: new Error("burst") })).toEqual({ outcome: "limited" });
+    clock += 6_000;
+    expect(await client.captureException({ error: new Error("recovered") })).toEqual({
+      outcome: "accepted",
+      status: 202,
+    });
+    expect(send).toHaveBeenCalledTimes(21);
+  });
+
+  it("sends exception-less captureMessage envelopes with trace correlation and accepts repo-relative frames", async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 }));
+    const client = new ErrorCaptureClient({ ...config, fetch: send });
+    const traceId = "0123456789abcdef0123456789abcdef";
+    const spanId = "0123456789abcdef";
+    expect(
+      await client.captureMessage({
+        message: "checkout retry exhausted",
+        level: "warning",
+        traceId,
+        spanId,
+        commit: "abcdef1234567",
+        tags: { flow: "checkout" },
+        breadcrumbs: [{ category: "http", message: "POST /pay" }],
+      }),
+    ).toEqual({ outcome: "accepted", status: 202 });
+    const event = JSON.parse(String(send.mock.calls[0][1]?.body).split("\n")[2]);
+    expect(event.message).toBe("checkout retry exhausted");
+    expect(event.exception.values).toEqual([]);
+    expect(event.contexts.trace).toEqual({ trace_id: traceId, span_id: spanId });
+    expect(event.tags).toEqual({ flow: "checkout", commit: "abcdef1234567" });
+    expect(
+      await client.captureEvent({
+        platform: "javascript",
+        exceptionType: "TypeError",
+        mode: "handled",
+        environment: "test",
+        frames: [{ filename: "src/app/checkout.ts", function: "submitOrder", lineno: 42, colno: 7 }],
+      }),
+    ).toEqual({ outcome: "accepted", status: 202 });
+    expect(
+      await client.captureEvent({
+        platform: "javascript",
+        exceptionType: "TypeError",
+        mode: "handled",
+        environment: "test",
+        frames: [{ filename: "../secret/checkout.ts", lineno: 42 }],
+      }),
+    ).toEqual({ outcome: "rejected" });
+  });
+
+  it("captures React Native unhandled promise rejections and disables cleanly", async () => {
+    let onUnhandled: ((id: number, error: unknown) => void) | undefined;
+    const disable = vi.fn();
+    const tracker = {
+      enable(options: { allRejections: boolean; onUnhandled: (id: number, error: unknown) => void }) {
+        expect(options.allRejections).toBe(true);
+        onUnhandled = options.onUnhandled;
+      },
+      disable,
+    };
+    const capture = vi.fn().mockRejectedValue(new Error("collector down"));
+    const close = installNativeUnhandledRejectionCapture(tracker, capture);
+    const err = new Error("rn rejection");
+    onUnhandled?.(1, err);
+    expect(capture).toHaveBeenCalledWith({ error: err, mode: "unhandled" });
+    await Promise.resolve();
+    close();
+    expect(disable).toHaveBeenCalledOnce();
   });
 });
