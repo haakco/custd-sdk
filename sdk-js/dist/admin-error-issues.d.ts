@@ -178,6 +178,45 @@ export type ReleaseCommitSummary = {
     updatedAt: string;
     activeUntil?: string;
 };
+export type MobileErrorKey = {
+    keyUuid: string;
+    siteUuid: string;
+    name: string;
+    keyPrefix: string;
+    enabled: boolean;
+    expiresAt?: string;
+    revokedAt?: string;
+    createdAt: string;
+    updatedAt: string;
+};
+export type MobileErrorKeyListResponse = {
+    keys: MobileErrorKey[];
+    mobileErrorIntakeEnabled: boolean;
+};
+export type MobileErrorKeyCreateRequest = {
+    name: string;
+};
+export type MobileErrorKeyCreateResponse = {
+    key: MobileErrorKey;
+    mobileKey: string;
+};
+export type MobileErrorKeyRotateRequest = {
+    overlapHours?: number;
+};
+export type MobileErrorKeyRotateResponse = {
+    key: MobileErrorKey;
+    mobileKey: string;
+    previousKey: MobileErrorKey;
+};
+export type MobileErrorKeyEnabledRequest = {
+    enabled: boolean;
+};
+export type MobileErrorIntakeEnabledRequest = {
+    enabled: boolean;
+};
+export type MobileErrorIntakeEnabledResponse = {
+    mobileErrorIntakeEnabled: boolean;
+};
 export type ErrorIssueExportFormat = "json" | "csv";
 export type ErrorIssueExportStatus = "pending" | "completed" | "failed";
 export type ErrorIssueExport = {
@@ -216,6 +255,12 @@ export declare class ErrorIssueAdminClient {
     getEnvironmentAlertRecipients(environmentId: string, companySlug?: string): Promise<AppEnvironmentAlertDestination>;
     setEnvironmentAlertRecipients(environmentId: string, memberUuids: string[], companySlug?: string): Promise<AppEnvironmentAlertDestination>;
     setEnvironmentErrorMessageCapture(environmentId: string, enabled: boolean, companySlug?: string): Promise<AppErrorMessageCaptureResponse>;
+    listSiteMobileErrorKeys(siteUuid: string, companySlug?: string): Promise<MobileErrorKeyListResponse>;
+    createSiteMobileErrorKey(siteUuid: string, request: MobileErrorKeyCreateRequest, companySlug?: string): Promise<MobileErrorKeyCreateResponse>;
+    rotateSiteMobileErrorKey(siteUuid: string, keyUuid: string, request?: MobileErrorKeyRotateRequest, companySlug?: string): Promise<MobileErrorKeyRotateResponse>;
+    setSiteMobileErrorKeyEnabled(siteUuid: string, keyUuid: string, enabled: boolean, companySlug?: string): Promise<MobileErrorKey>;
+    revokeSiteMobileErrorKey(siteUuid: string, keyUuid: string, companySlug?: string): Promise<void>;
+    setSiteMobileErrorIntakeEnabled(siteUuid: string, enabled: boolean, companySlug?: string): Promise<MobileErrorIntakeEnabledResponse>;
     listErrorSourceMaps(query?: ErrorSourceMapListQuery): Promise<ErrorSourceMapListResponse>;
     uploadErrorSourceMap(request: UploadErrorSourceMapRequest, companySlug?: string): Promise<ErrorSourceMapSummary>;
     deleteErrorSourceMap(sourceMapUuid: string, companySlug?: string): Promise<void>;

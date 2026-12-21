@@ -925,6 +925,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "GET /api/v1/site-domains/topic-trends": ["trends", "trends[].months"],
   "GET /api/v1/site-domains/web-domains": ["domains"],
   "GET /api/v1/site-domains/web-pages": ["pages", "pages[].sources"],
+  "GET /api/v1/sites/{siteUuid}/mobile-error-keys": ["keys"],
   "GET /api/v1/sites/app-link-suggestions": ["suggestions", "suggestions[].candidates"],
   "GET /api/v1/telemetry/dependencies": ["data"],
   "GET /api/v1/telemetry/saved-queries": ["data"],
@@ -953,6 +954,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
     "definition.thresholdCues",
   ],
   "PATCH /api/v1/producer-provisioning/{clientId}/environment": ["allowedEnvironments", "scopes"],
+  "POST /api/v1/admin/apps/{slug}/server-credentials/{clientId}/replace": ["scopes", "services"],
   "POST /api/v1/admin/auth-projects/{projectId}/delete": ["hosting"],
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases": ["manifest.files"],
   "POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases/{releaseId}/verify": [
@@ -991,6 +993,7 @@ export const API_RESPONSE_LISTS: ResponseListTable = {
   "POST /api/v1/admin/domain-releases": ["holdings"],
   "POST /api/v1/admin/email-relay/{tenantSlug}/test-send": ["deliveryUuids"],
   "POST /api/v1/admin/environments/{environmentId}/server-credentials": ["scopes", "services"],
+  "POST /api/v1/admin/environments/{environmentId}/server-credentials/{clientId}/replace": ["scopes", "services"],
   "POST /api/v1/admin/environments/{environmentId}/server-error-site": [
     "site.allowedEnvironments",
     "site.allowedOrigins",

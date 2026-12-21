@@ -477,6 +477,133 @@ class SupportDeskTests(unittest.TestCase):
             ("GET", f"{base}/exports/{ids['exportUuid']}?download=true"),
         )
 
+    def test_replace_server_credentials_and_sf14_fields(self) -> None:
+        ids = FIXTURE["ids"]
+        staff = FIXTURE["staff"]
+        recorded: list[tuple[str, str, Any]] = []
+        replaced_app = {
+            "clientId": "srv-new-app",
+            "clientSecret": "sec-new-app",
+            "scope": "apps.audit.write apps.usage.write",
+            "app": "done-when",
+            "environmentId": ids["environmentUuid"],
+            "services": ["audit", "usage"],
+            "scopes": ["apps.audit.write", "apps.usage.write"],
+        }
+        replaced_env = {
+            "clientId": "srv-new-env",
+            "clientSecret": "sec-new-env",
+            "scope": "support.read",
+            "environmentId": ids["environmentUuid"],
+            "services": ["support"],
+            "scopes": ["support.read"],
+        }
+        sf14_queue = {
+            **staff["listQueueResponse"],
+            "heldCount": 5,
+            "heldSourceUuid": "src-held-1",
+            "heldDeskUuid": ids["deskUuid"],
+            "items": [
+                {
+                    **staff["listQueueResponse"]["items"][0],
+                    "hasFailedDelivery": True,
+                    "ticket": {
+                        **staff["listQueueResponse"]["items"][0]["ticket"],
+                        "hasFailedDelivery": True,
+                    },
+                }
+            ],
+        }
+        sf14_detail = {
+            **staff["staffTicketDetailResponse"],
+            "activeWriters": [
+                {
+                    "staffUserUuid": "staff-1",
+                    "kindSlug": "public",
+                    "updatedAt": "2026-12-21T00:00:00Z",
+                    "authorName": "Ada Lovelace",
+                }
+            ],
+        }
+        sf14_desks = {"items": [{**staff["listDesksResponse"]["items"][0], "heldCount": 3}]}
+        sf14_mailboxes = {
+            "items": [
+                {
+                    **staff["listMailboxesResponse"]["items"][0],
+                    "heldCount": 2,
+                    "sources": [
+                        {
+                            "sourceUuid": "src-held-1",
+                            "mailboxUuid": ids["mailboxUuid"],
+                            "sourceSlug": "email",
+                            "state": "active",
+                            "createdAt": "2026-12-21T00:00:00Z",
+                            "heldCount": 2,
+                        }
+                    ],
+                }
+            ]
+        }
+        responses: list[dict[str, Any]] = [
+            {"status": 200, "body": json.dumps(replaced_app)},
+            {"status": 200, "body": json.dumps(replaced_env)},
+            {"status": 200, "body": json.dumps(sf14_queue)},
+            {"status": 200, "body": json.dumps(sf14_detail)},
+            {"status": 200, "body": json.dumps(sf14_desks)},
+            {"status": 200, "body": json.dumps(sf14_mailboxes)},
+        ]
+
+        def transport(
+            method: str, url: str, body: Any, headers: dict[str, str], timeout: float
+        ) -> dict[str, Any]:
+            del headers, timeout
+            recorded.append((method, url, body))
+            return responses.pop(0)
+
+        client = CustdClient(base_url="https://custd.example", token="staff-token", admin_transport=transport)
+        app_cred = client.admin.auth_projects.replace_app_server_credential("done-when", "srv-old-app")
+        self.assertEqual(app_cred["clientId"], "srv-new-app")
+        self.assertEqual(app_cred["clientSecret"], "sec-new-app")
+
+        env_cred = client.admin.auth_projects.replace_environment_server_credential(
+            ids["environmentUuid"], "srv-old-env"
+        )
+        self.assertEqual(env_cred["clientId"], "srv-new-env")
+        self.assertEqual(env_cred["services"], ["support"])
+
+        queue = client.support.list_queue()
+        self.assertEqual(queue.get("heldCount"), 5)
+        self.assertEqual(queue.get("heldSourceUuid"), "src-held-1")
+        self.assertEqual(queue.get("heldDeskUuid"), ids["deskUuid"])
+        self.assertTrue(queue["items"][0].get("hasFailedDelivery"))
+        self.assertTrue(queue["items"][0]["ticket"].get("hasFailedDelivery"))
+
+        detail = client.support.get_staff_ticket(ids["deskUuid"], ids["ticketUuid"])
+        self.assertEqual(detail["activeWriters"][0].get("authorName"), "Ada Lovelace")
+
+        desks = client.support.list_desks()
+        self.assertEqual(desks["items"][0].get("heldCount"), 3)
+
+        mailboxes = client.support.list_mailboxes(ids["deskUuid"])
+        self.assertEqual(mailboxes["items"][0].get("heldCount"), 2)
+        self.assertEqual(mailboxes["items"][0]["sources"][0].get("heldCount"), 2)
+
+        self.assertEqual(
+            recorded[:2],
+            [
+                (
+                    "POST",
+                    "https://custd.example/api/v1/admin/apps/done-when/server-credentials/srv-old-app/replace",
+                    None,
+                ),
+                (
+                    "POST",
+                    f"https://custd.example/api/v1/admin/environments/{ids['environmentUuid']}/server-credentials/srv-old-env/replace",
+                    None,
+                ),
+            ],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

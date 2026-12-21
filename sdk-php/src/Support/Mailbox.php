@@ -21,6 +21,7 @@ final readonly class Mailbox
         public string $updatedAt,
         public ?string $replyDomain = null,
         public array $sources = [],
+        public int $heldCount = 0,
     ) {
     }
 
@@ -39,6 +40,7 @@ final readonly class Mailbox
             Fields::string($payload, 'updatedAt'),
             Fields::optionalString($payload, 'replyDomain'),
             array_map(MailboxSource::fromPayload(...), $rawSources),
+            Fields::optionalInteger($payload, 'heldCount') ?? 0,
         );
     }
 }

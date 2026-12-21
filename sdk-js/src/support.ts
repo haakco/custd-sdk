@@ -192,6 +192,7 @@ export type SupportDesk = {
   autoResolveDays: number;
   autoCloseDays: number;
   reminderHours: number | null;
+  heldCount?: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -220,6 +221,7 @@ export type SupportMailboxSource = {
   lastItemReceivedAt?: string;
   lastError?: string;
   testVerified?: boolean;
+  heldCount?: number;
   createdAt: string;
   updatedAt?: string;
 };
@@ -233,6 +235,7 @@ export type SupportMailbox = {
   staffNoticeMode: string;
   isDefault: boolean;
   sources?: SupportMailboxSource[] | null;
+  heldCount?: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -389,6 +392,7 @@ export type SupportStaffTicket = {
   remindedAt?: string;
   lastSequence: number;
   subject: string;
+  hasFailedDelivery?: boolean;
 };
 
 export type SupportStaffQueueItem = {
@@ -396,12 +400,16 @@ export type SupportStaffQueueItem = {
   deskName: string;
   mailboxName: string;
   unreadCount: number;
+  hasFailedDelivery?: boolean;
 };
 
 export type ListSupportQueueResponse = {
   items: SupportStaffQueueItem[];
   totalCount: number;
   nextCursor?: string;
+  heldCount?: number;
+  heldSourceUuid?: string;
+  heldDeskUuid?: string;
 };
 
 export type OpenSupportStaffTicketRequest = {
@@ -449,6 +457,7 @@ export type SupportStaffDraft = {
 
 export type SupportActiveWriter = {
   staffUserUuid: string;
+  authorName?: string;
   kindSlug: string;
   updatedAt: string;
 };

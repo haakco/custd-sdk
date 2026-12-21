@@ -14,6 +14,9 @@ final readonly class ListQueueResponse
         public array $items,
         public int $totalCount,
         public ?string $nextCursor = null,
+        public int $heldCount = 0,
+        public ?string $heldSourceUuid = null,
+        public ?string $heldDeskUuid = null,
     ) {
     }
 
@@ -23,6 +26,9 @@ final readonly class ListQueueResponse
             array_map(StaffQueueItem::fromPayload(...), Fields::objects($payload, 'items')),
             Fields::integer($payload, 'totalCount'),
             Fields::optionalString($payload, 'nextCursor'),
+            Fields::optionalInteger($payload, 'heldCount') ?? 0,
+            Fields::optionalString($payload, 'heldSourceUuid'),
+            Fields::optionalString($payload, 'heldDeskUuid'),
         );
     }
 }

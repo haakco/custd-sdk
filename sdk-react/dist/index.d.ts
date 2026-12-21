@@ -25,6 +25,7 @@ export type CustdReportingStateProps<TData extends RenderedWidgetData> = {
 };
 export declare function getCustdReportingDisplayState<TData extends RenderedWidgetData>(view: CustdReportingViewState<TData>): CustdReportingDisplayState;
 export declare function CustdReportingState<TData extends RenderedWidgetData>({ view, children, onRetry, retryLabel, labels, renderState, className, }: CustdReportingStateProps<TData>): import("react").JSX.Element;
+export { type CaptureStartupErrorOptions, type InstallReactNativeErrorCaptureOptions, installReactNativeErrorCapture, MobileErrorCaptureClient, type MobileErrorCaptureConfig, type MobileErrorCaptureResult, type MobileErrorFrame, type MobileErrorMode, type MobileErrorPayload, type MobileErrorPlatform, type ReactNativeErrorCaptureHandle, type ReactNativeErrorUtils, type ReactNativeRejectionTarget, } from "@haakco/custd-sdk";
 export { type CurrentAppProfileIdentity, CustdAccountMenu, type CustdAccountMenuProps, currentAppProfileIdentity, } from "./account-menu.js";
 export { CustdAccountMenuItem, type CustdAccountMenuItemProps } from "./account-menu-item.js";
 export { CUSTD_CHANNEL_STATUSES, type CustdChannelResult, type CustdChannelState, type CustdChannelStatus, type UseChannelOptions, useChannel, } from "./app-channel.js";

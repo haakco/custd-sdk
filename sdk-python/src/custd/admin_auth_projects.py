@@ -1787,6 +1787,16 @@ class AuthProjectAdminClient:
         path = f"{_app_path(slug)}/server-credentials/{urllib.parse.quote(client_id, safe='')}"
         self._admin.request("DELETE", path, None, options)
 
+    def replace_app_server_credential(
+        self, slug: str, client_id: str, options: AdminRequestOptions | None = None
+    ) -> EnvironmentServerCredential:
+        """Atomically replace an app server credential and delete the old OAuth client.
+
+        The new secret is in this response only.
+        """
+        path = f"{_app_path(slug)}/server-credentials/{urllib.parse.quote(client_id, safe='')}/replace"
+        return cast(EnvironmentServerCredential, self._admin.request("POST", path, None, options))
+
     def list_environment_server_credentials(
         self, environment_id: str, options: AdminRequestOptions | None = None
     ) -> EnvironmentServerCredentialList:
@@ -1826,6 +1836,17 @@ class AuthProjectAdminClient:
         """Delete an environment server credential and its OAuth client."""
         path = f"{_environment_server_credentials_path(environment_id)}/{urllib.parse.quote(client_id, safe='')}"
         self._admin.request("DELETE", path, None, options)
+
+    def replace_environment_server_credential(
+        self, environment_id: str, client_id: str, options: AdminRequestOptions | None = None
+    ) -> EnvironmentServerCredential:
+        """Atomically replace an environment server credential and delete the old OAuth client.
+
+        The new secret is in this response only.
+        """
+        base = _environment_server_credentials_path(environment_id)
+        path = f"{base}/{urllib.parse.quote(client_id, safe='')}/replace"
+        return cast(EnvironmentServerCredential, self._admin.request("POST", path, None, options))
 
     def record_app_audit_events(self, slug: str, batch: AppAuditEventBatch) -> AppWriteResult:
         """Record the app's audit events. Call it with the app's server credential."""

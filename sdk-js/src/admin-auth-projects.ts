@@ -1427,6 +1427,16 @@ export class AuthProjectAdminClient {
     return this.request<AppServerCredential>("POST", `${appPath(slug)}/server-credentials`, undefined, options);
   }
 
+  /** Replace an app server credential's secret and return the new credential once. */
+  replaceAppServerCredential(
+    slug: string,
+    clientId: string,
+    options?: RequestOptions,
+  ): Promise<EnvironmentServerCredential> {
+    const path = `${appPath(slug)}/server-credentials/${encodeURIComponent(clientId)}/replace`;
+    return this.request<EnvironmentServerCredential>("POST", path, undefined, options);
+  }
+
   /** Remove a server credential. Repeating a delete that failed part-way finishes it. */
   async deleteAppServerCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void> {
     const path = `${appPath(slug)}/server-credentials/${encodeURIComponent(clientId)}`;
@@ -1466,6 +1476,16 @@ export class AuthProjectAdminClient {
   ): Promise<EnvironmentServerCredentialSummary> {
     const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}`;
     return this.request<EnvironmentServerCredentialSummary>("PATCH", path, request, options);
+  }
+
+  /** Replace an environment server credential's secret and return the new credential once. */
+  replaceEnvironmentServerCredential(
+    environmentId: string,
+    clientId: string,
+    options?: RequestOptions,
+  ): Promise<EnvironmentServerCredential> {
+    const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}/replace`;
+    return this.request<EnvironmentServerCredential>("POST", path, undefined, options);
   }
 
   /** Delete an environment server credential and its OAuth client. */

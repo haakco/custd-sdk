@@ -146,6 +146,21 @@ function renderReportingContent<TData extends RenderedWidgetData>(
 }
 
 export {
+  type CaptureStartupErrorOptions,
+  type InstallReactNativeErrorCaptureOptions,
+  installReactNativeErrorCapture,
+  MobileErrorCaptureClient,
+  type MobileErrorCaptureConfig,
+  type MobileErrorCaptureResult,
+  type MobileErrorFrame,
+  type MobileErrorMode,
+  type MobileErrorPayload,
+  type MobileErrorPlatform,
+  type ReactNativeErrorCaptureHandle,
+  type ReactNativeErrorUtils,
+  type ReactNativeRejectionTarget,
+} from "@haakco/custd-sdk";
+export {
   type CurrentAppProfileIdentity,
   CustdAccountMenu,
   type CustdAccountMenuProps,

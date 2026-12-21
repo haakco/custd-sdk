@@ -480,6 +480,97 @@ final class SupportClientTest extends TestCase
         self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/exports/{$ids['exportUuid']}?download=true", $calls[18]['url']);
     }
 
+    public function testSf14OptionalFieldsDecodeAndDefaultSafely(): void
+    {
+        $desk = \HaakCo\Custd\Support\Desk::fromPayload((object) [
+            'deskUuid' => 'd-1',
+            'name' => 'Support',
+            'enabled' => true,
+            'retentionDays' => 365,
+            'autoResolveDays' => 7,
+            'autoCloseDays' => 30,
+            'reminderHours' => 24,
+            'heldCount' => 3,
+            'createdAt' => '2026-12-21T00:00:00Z',
+            'updatedAt' => '2026-12-21T00:00:00Z',
+        ]);
+        self::assertSame(3, $desk->heldCount);
+
+        $mailbox = \HaakCo\Custd\Support\Mailbox::fromPayload((object) [
+            'mailboxUuid' => 'm-1',
+            'deskUuid' => 'd-1',
+            'name' => 'General',
+            'senderName' => 'Support',
+            'staffNoticeMode' => 'all',
+            'isDefault' => true,
+            'heldCount' => 2,
+            'sources' => [
+                (object) [
+                    'sourceUuid' => 'src-1',
+                    'mailboxUuid' => 'm-1',
+                    'sourceSlug' => 'email',
+                    'state' => 'active',
+                    'heldCount' => 2,
+                    'createdAt' => '2026-12-21T00:00:00Z',
+                ],
+            ],
+            'createdAt' => '2026-12-21T00:00:00Z',
+            'updatedAt' => '2026-12-21T00:00:00Z',
+        ]);
+        self::assertSame(2, $mailbox->heldCount);
+        self::assertSame(2, $mailbox->sources[0]->heldCount);
+
+        $ticket = (object) [
+            'ticketUuid' => 't-1',
+            'deskUuid' => 'd-1',
+            'number' => 1,
+            'mailboxUuid' => 'm-1',
+            'sourceSlug' => 'email',
+            'statusSlug' => 'waiting_on_support',
+            'isInternal' => false,
+            'openedAt' => '2026-12-21T00:00:00Z',
+            'lastMessageAt' => '2026-12-21T00:00:00Z',
+            'lastSequence' => 1,
+            'subject' => 'Help',
+            'hasFailedDelivery' => true,
+        ];
+        $queue = \HaakCo\Custd\Support\ListQueueResponse::fromPayload((object) [
+            'items' => [
+                (object) [
+                    'ticket' => $ticket,
+                    'deskName' => 'Support',
+                    'mailboxName' => 'General',
+                    'unreadCount' => 1,
+                    'hasFailedDelivery' => true,
+                ],
+            ],
+            'totalCount' => 1,
+            'heldCount' => 4,
+            'heldSourceUuid' => 'src-9',
+            'heldDeskUuid' => 'd-9',
+        ]);
+        self::assertSame(4, $queue->heldCount);
+        self::assertSame('src-9', $queue->heldSourceUuid);
+        self::assertSame('d-9', $queue->heldDeskUuid);
+        self::assertTrue($queue->items[0]->hasFailedDelivery);
+        self::assertTrue($queue->items[0]->ticket->hasFailedDelivery);
+
+        $writer = \HaakCo\Custd\Support\ActiveWriter::fromPayload((object) [
+            'staffUserUuid' => 'u-1',
+            'authorName' => 'Ada Lovelace',
+            'kindSlug' => 'reply',
+            'updatedAt' => '2026-12-21T00:00:00Z',
+        ]);
+        self::assertSame('Ada Lovelace', $writer->authorName);
+
+        $writerNoName = \HaakCo\Custd\Support\ActiveWriter::fromPayload((object) [
+            'staffUserUuid' => 'u-2',
+            'kindSlug' => 'note',
+            'updatedAt' => '2026-12-21T00:00:00Z',
+        ]);
+        self::assertNull($writerNoName->authorName);
+    }
+
     /** @return array<string, mixed> */
     private static function loadFixture(): array
     {

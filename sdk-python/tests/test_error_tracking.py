@@ -555,6 +555,102 @@ class ErrorTrackingAdminRoutesTest(unittest.TestCase):
         ]
         self.assertEqual(expected, recorded)
 
+    def test_site_mobile_error_keys_and_intake(self) -> None:
+        key = {
+            "keyUuid": "key-1",
+            "siteUuid": "site-1",
+            "name": "iOS App",
+            "keyPrefix": "mob_pk_abc",
+            "enabled": True,
+            "createdAt": "2026-12-21T00:00:00Z",
+            "updatedAt": "2026-12-21T00:00:00Z",
+        }
+        prev_key = {
+            **key,
+            "keyUuid": "key-0",
+            "expiresAt": "2026-12-22T00:00:00Z",
+        }
+        responses: list[dict[str, Any]] = [
+            {"status": 200, "body": json.dumps({"keys": None, "mobileErrorIntakeEnabled": False})},
+            {"status": 200, "body": json.dumps({"keys": [key], "mobileErrorIntakeEnabled": True})},
+            {"status": 200, "body": json.dumps({"key": key, "mobileKey": "mob_pk_secret_1"})},
+            {
+                "status": 200,
+                "body": json.dumps({"key": key, "mobileKey": "mob_pk_secret_2", "previousKey": prev_key}),
+            },
+            {
+                "status": 200,
+                "body": json.dumps({"key": key, "mobileKey": "mob_pk_secret_3", "previousKey": prev_key}),
+            },
+            {"status": 200, "body": json.dumps({**key, "enabled": False})},
+            {"status": 204, "body": ""},
+            {"status": 200, "body": json.dumps({"mobileErrorIntakeEnabled": True})},
+        ]
+        recorded: list[tuple[str, str, Any]] = []
+
+        def transport(
+            method: str, url: str, payload: Any, headers: dict[str, str], timeout: float
+        ) -> dict[str, Any]:
+            del headers, timeout
+            recorded.append((method, url, payload))
+            return responses.pop(0)
+
+        client = CustdClient(base_url="http://localhost:8080", token="tok", admin_transport=transport)
+        admin = client.admin
+
+        empty_list = admin.list_site_mobile_error_keys("site-1")
+        self.assertEqual([], empty_list["keys"])
+        self.assertFalse(empty_list["mobileErrorIntakeEnabled"])
+
+        listed = admin.list_site_mobile_error_keys("site-1", company_slug="acme")
+        self.assertEqual("key-1", listed["keys"][0]["keyUuid"])
+        self.assertEqual("site-1", listed["keys"][0]["siteUuid"])
+        self.assertTrue(listed["mobileErrorIntakeEnabled"])
+
+        created = admin.create_site_mobile_error_key("site-1", {"name": "iOS App"}, company_slug="acme")
+        self.assertEqual("mob_pk_secret_1", created["mobileKey"])
+        self.assertEqual("key-1", created["key"]["keyUuid"])
+
+        rotated_default = admin.rotate_site_mobile_error_key("site-1", "key-1", company_slug="acme")
+        self.assertEqual("mob_pk_secret_2", rotated_default["mobileKey"])
+        self.assertEqual("key-0", rotated_default["previousKey"]["keyUuid"])
+
+        rotated_custom = admin.rotate_site_mobile_error_key(
+            "site-1", "key-1", {"overlapHours": 0}, company_slug="acme"
+        )
+        self.assertEqual("mob_pk_secret_3", rotated_custom["mobileKey"])
+
+        with self.assertRaises(ValueError):
+            admin.rotate_site_mobile_error_key("site-1", "key-1", {"overlapHours": 169})
+        with self.assertRaises(ValueError):
+            admin.rotate_site_mobile_error_key("site-1", "key-1", {"overlapHours": -1})
+
+        toggled = admin.set_site_mobile_error_key_enabled(
+            "site-1", "key-1", {"enabled": False}, company_slug="acme"
+        )
+        self.assertFalse(toggled["enabled"])
+        self.assertEqual("key-1", toggled["keyUuid"])
+
+        admin.revoke_site_mobile_error_key("site-1", "key-1", company_slug="acme")
+
+        intake = admin.set_site_mobile_error_intake_enabled(
+            "site-1", {"enabled": True}, company_slug="acme"
+        )
+        self.assertTrue(intake["mobileErrorIntakeEnabled"])
+
+        base = "http://localhost:8080/api/v1/sites/site-1"
+        expected = [
+            ("GET", f"{base}/mobile-error-keys", None),
+            ("GET", f"{base}/mobile-error-keys?companySlug=acme", None),
+            ("POST", f"{base}/mobile-error-keys?companySlug=acme", {"name": "iOS App"}),
+            ("POST", f"{base}/mobile-error-keys/key-1/rotate?companySlug=acme", {}),
+            ("POST", f"{base}/mobile-error-keys/key-1/rotate?companySlug=acme", {"overlapHours": 0}),
+            ("PUT", f"{base}/mobile-error-keys/key-1/enabled?companySlug=acme", {"enabled": False}),
+            ("DELETE", f"{base}/mobile-error-keys/key-1?companySlug=acme", None),
+            ("PUT", f"{base}/mobile-error-intake?companySlug=acme", {"enabled": True}),
+        ]
+        self.assertEqual(expected, recorded)
+
 
 if __name__ == "__main__":
     unittest.main()

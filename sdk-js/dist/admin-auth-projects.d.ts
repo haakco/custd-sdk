@@ -1007,6 +1007,8 @@ export declare class AuthProjectAdminClient {
      * authority check. Its secret is shown once.
      */
     createAppServerCredential(slug: string, options?: RequestOptions): Promise<AppServerCredential>;
+    /** Replace an app server credential's secret and return the new credential once. */
+    replaceAppServerCredential(slug: string, clientId: string, options?: RequestOptions): Promise<EnvironmentServerCredential>;
     /** Remove a server credential. Repeating a delete that failed part-way finishes it. */
     deleteAppServerCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void>;
     /** List active server credentials bound to a project environment (with or without a hosted app). */
@@ -1015,6 +1017,8 @@ export declare class AuthProjectAdminClient {
     createEnvironmentServerCredential(environmentId: string, request: CreateEnvironmentServerCredentialRequest, options?: RequestOptions): Promise<EnvironmentServerCredential>;
     /** Update the selected services and scopes on an environment server credential. */
     updateEnvironmentServerCredential(environmentId: string, clientId: string, request: UpdateEnvironmentServerCredentialRequest, options?: RequestOptions): Promise<EnvironmentServerCredentialSummary>;
+    /** Replace an environment server credential's secret and return the new credential once. */
+    replaceEnvironmentServerCredential(environmentId: string, clientId: string, options?: RequestOptions): Promise<EnvironmentServerCredential>;
     /** Delete an environment server credential and its OAuth client. */
     deleteEnvironmentServerCredential(environmentId: string, clientId: string, options?: RequestOptions): Promise<void>;
     /** Record the app's audit events. Call it with the app's server credential. */

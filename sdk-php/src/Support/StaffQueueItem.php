@@ -14,6 +14,7 @@ final readonly class StaffQueueItem
         public string $deskName,
         public string $mailboxName,
         public int $unreadCount,
+        public bool $hasFailedDelivery = false,
     ) {
     }
 
@@ -24,6 +25,7 @@ final readonly class StaffQueueItem
             Fields::string($payload, 'deskName'),
             Fields::string($payload, 'mailboxName'),
             Fields::integer($payload, 'unreadCount'),
+            Fields::optionalBoolean($payload, 'hasFailedDelivery') ?? false,
         );
     }
 }

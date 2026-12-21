@@ -66,6 +66,35 @@ export class ErrorIssueAdminClient {
         const body = { enabled };
         return this.adminRequest("PUT", scoped(`${environmentPath(environmentId)}/error-message-capture`, companySlug), body);
     }
+    async listSiteMobileErrorKeys(siteUuid, companySlug) {
+        const response = await this.request("GET", scoped(`${sitePath(siteUuid)}/mobile-error-keys`, companySlug));
+        return {
+            keys: response.keys ?? [],
+            mobileErrorIntakeEnabled: response.mobileErrorIntakeEnabled,
+        };
+    }
+    createSiteMobileErrorKey(siteUuid, request, companySlug) {
+        return this.request("POST", scoped(`${sitePath(siteUuid)}/mobile-error-keys`, companySlug), request);
+    }
+    rotateSiteMobileErrorKey(siteUuid, keyUuid, request = {}, companySlug) {
+        if (request.overlapHours !== undefined &&
+            (!Number.isInteger(request.overlapHours) || request.overlapHours < 0 || request.overlapHours > 168)) {
+            throw new Error("custd: overlapHours must be an integer between 0 and 168");
+        }
+        const body = request.overlapHours === undefined ? {} : { overlapHours: request.overlapHours };
+        return this.request("POST", scoped(`${mobileErrorKeyPath(siteUuid, keyUuid)}/rotate`, companySlug), body);
+    }
+    setSiteMobileErrorKeyEnabled(siteUuid, keyUuid, enabled, companySlug) {
+        const body = { enabled };
+        return this.request("PUT", scoped(`${mobileErrorKeyPath(siteUuid, keyUuid)}/enabled`, companySlug), body);
+    }
+    revokeSiteMobileErrorKey(siteUuid, keyUuid, companySlug) {
+        return this.request("DELETE", scoped(mobileErrorKeyPath(siteUuid, keyUuid), companySlug));
+    }
+    setSiteMobileErrorIntakeEnabled(siteUuid, enabled, companySlug) {
+        const body = { enabled };
+        return this.request("PUT", scoped(`${sitePath(siteUuid)}/mobile-error-intake`, companySlug), body);
+    }
     async listErrorSourceMaps(query = {}) {
         const search = encodeQuery(query);
         const response = await this.request("GET", search ? `/error-sourcemaps?${search}` : "/error-sourcemaps");
@@ -147,6 +176,9 @@ function exportPath(exportUuid) {
 }
 function sitePath(siteUuid) {
     return `/sites/${encodeURIComponent(siteUuid)}`;
+}
+function mobileErrorKeyPath(siteUuid, keyUuid) {
+    return `${sitePath(siteUuid)}/mobile-error-keys/${encodeURIComponent(keyUuid)}`;
 }
 function environmentPath(environmentId) {
     return `/environments/${encodeURIComponent(environmentId)}`;

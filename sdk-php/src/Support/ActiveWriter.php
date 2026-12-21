@@ -13,6 +13,7 @@ final readonly class ActiveWriter
         public string $staffUserUuid,
         public string $kindSlug,
         public string $updatedAt,
+        public ?string $authorName = null,
     ) {
     }
 
@@ -22,6 +23,7 @@ final readonly class ActiveWriter
             Fields::string($payload, 'staffUserUuid'),
             Fields::string($payload, 'kindSlug'),
             Fields::string($payload, 'updatedAt'),
+            Fields::optionalString($payload, 'authorName'),
         );
     }
 }
