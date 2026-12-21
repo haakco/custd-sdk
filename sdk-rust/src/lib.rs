@@ -265,9 +265,9 @@ pub use site_dmarc::{
 pub use site_dns::{
     DnsExpectation, SiteDnsAnswer, SiteDnsAnswerState, SiteDnsAnswerStatus, SiteDnsCheck,
     SiteDnsCheckState, SiteDnsExpectation, SiteDnsExpectationList, SiteDnsExpectationResult,
-    SiteDnsExpectationsRequest, SiteDnsHistory, SiteDnsLookup, SiteDnsMatch, SiteDnsOutcome,
-    SiteDnsPeriod, SiteDnsPurpose, SiteDnsRecord, SiteDnsRecordKind, SiteDnsRecordType,
-    SiteDnsSnapshot,
+    SiteDnsExpectationsRequest, SiteDnsHealth, SiteDnsHistory, SiteDnsLookup, SiteDnsMatch,
+    SiteDnsOutcome, SiteDnsPeriod, SiteDnsPurpose, SiteDnsRecord, SiteDnsRecordKind,
+    SiteDnsRecordType, SiteDnsSnapshot,
 };
 pub use site_domains::{
     SiteBrowserCollector, SiteBrowserCollectorRequest, SiteBrowserCollectorRequestMode,

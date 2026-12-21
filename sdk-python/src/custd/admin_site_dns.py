@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Literal, NotRequired, TypedDict
 
 SiteDNSCheckState = Literal["queued", "running", "completed", "failed"]
-SiteDNSPurpose = Literal["delegation", "website", "mail", "spf", "dmarc", "dkim"]
-SiteDNSRecordType = Literal["A", "AAAA", "CNAME", "MX", "NS", "SOA", "TXT"]
+SiteDNSPurpose = Literal["delegation", "website", "mail", "spf", "dmarc", "dkim", "safety"]
+SiteDNSRecordType = Literal[
+    "A", "AAAA", "CNAME", "MX", "NS", "SOA", "TXT", "CAA", "DS", "DNSKEY", "RRSIG"
+]
 # unknown means no server gave an answer; never read it as missing.
 SiteDNSOutcome = Literal["found", "missing", "unknown"]
 SiteDNSAnswerStatus = Literal["answer", "no_such_name", "no_records", "server_failure", "timeout"]
@@ -17,7 +19,9 @@ SiteDNSMatch = Literal["exact", "spf", "dmarc"]
 # unknown means no server gave an answer; never read it as missing.
 SiteDNSExpectationResult = Literal["pending", "matched", "different", "missing", "unknown"]
 # SPF and DMARC are their TXT policies, followed apart from a name's other TXT records.
-SiteDNSRecordKind = Literal["A", "AAAA", "CNAME", "MX", "NS", "TXT", "SPF", "DMARC"]
+SiteDNSRecordKind = Literal[
+    "A", "AAAA", "CNAME", "MX", "NS", "TXT", "SPF", "DMARC", "CAA", "DS", "DNSKEY"
+]
 # steady is every server giving the same answer; mixed is servers disagreeing, with everything they
 # gave in contents; rotating is an address changing inside the pool in contents.
 SiteDNSAnswerState = Literal["steady", "mixed", "rotating"]
@@ -50,9 +54,29 @@ class SiteDNSLookup(TypedDict):
     answers: list[SiteDNSAnswer]
 
 
+class SiteDNSHealth(TypedDict):
+    """Delegation, DNSSEC, CAA, and nameserver safety observations for one DNS check."""
+
+    parentNameservers: NotRequired[list[str]]
+    zoneNameservers: NotRequired[list[str]]
+    glueMatched: NotRequired[bool]
+    authoritativeAll: NotRequired[bool]
+    soaAgreed: NotRequired[bool]
+    distinctNetworks: NotRequired[int]
+    openRecursion: NotRequired[list[str]]
+    openAxfr: NotRequired[list[str]]
+    danglingCnames: NotRequired[list[str]]
+    dnssecSigned: NotRequired[bool]
+    dsMatchesDnskey: NotRequired[bool]
+    rrsigEarliestExpiry: NotRequired[str]
+    dnssecAlgorithms: NotRequired[str]
+    caaIssuers: NotRequired[list[str]]
+
+
 class SiteDNSSnapshot(TypedDict):
     checkedAt: str
     lookups: list[SiteDNSLookup]
+    health: NotRequired[SiteDNSHealth]
 
 
 class SiteDNSCheck(TypedDict):
