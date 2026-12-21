@@ -12,8 +12,8 @@ use custd_sdk::{
     ErrorIssueListResponse, ErrorMessageCaptureRequest, ErrorSourceMapUploadRequest,
     MobileErrorIntakeRequest, MobileErrorKeyCreateRequest, MobileErrorKeyEnabledRequest,
     MobileErrorKeyRotateRequest, ReleaseCommitRequest, ServerErrorSiteEnabledRequest,
-    SiteAlertDestinationRequest,
-    SiteAppEnvironmentLinkRequest, SiteCollector, hash_user_key, scrub_error_message,
+    SiteAlertDestinationRequest, SiteAppEnvironmentLinkRequest, SiteCollector, hash_user_key,
+    scrub_error_message,
 };
 use serde_json::{Value, json};
 use support::{FakeServer, answer};
@@ -789,7 +789,10 @@ fn mobile_error_keys_and_server_credential_replace_routes() {
     assert_eq!(rotated_zero.key.key_uuid, "mk-1");
     let req = server.next();
     assert_eq!(req.method, "POST");
-    assert_eq!(req.target, "/api/v1/sites/site-1/mobile-error-keys/mk-1/rotate");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/site-1/mobile-error-keys/mk-1/rotate"
+    );
     assert_eq!(
         serde_json::from_str::<Value>(&req.body).unwrap(),
         json!({"overlapHours": 0})

@@ -285,7 +285,12 @@ pub fn rows() -> Vec<Row> {
         bodiless(
             "admin-api DELETE /api/v1/sites/{siteUuid}/mobile-error-keys/{keyUuid}",
             "/api/v1/sites/s-1/mobile-error-keys/k-1?companySlug=acme",
-            |c| drop(c.custd.revoke_site_mobile_error_key("s-1", "k-1", Some("acme"))),
+            |c| {
+                drop(
+                    c.custd
+                        .revoke_site_mobile_error_key("s-1", "k-1", Some("acme")),
+                )
+            },
         ),
         row(
             "admin-api PUT /api/v1/sites/{siteUuid}/mobile-error-intake",
