@@ -10,7 +10,6 @@ import {
   parseAppItemLink,
 } from "./app-items";
 import { APP_LIVE_STATUSES, type AppLiveState } from "./app-live";
-import { APP_MEETING_ERROR_CODES, type AppMeeting } from "./app-meetings";
 
 const API = "https://api.custd.com";
 const SITE_KEY = `site_pk_${"a".repeat(32)}`;
@@ -346,69 +345,6 @@ describe("item alerts", () => {
       verifiedEmailNeeded: false,
       terminal: false,
     });
-  });
-});
-
-describe("meetings", () => {
-  const BLOCK = "22222222-2222-4333-8444-555555555555";
-  function meetingRead(status: AppMeeting["status"], current?: string): AppItemRead {
-    const read = itemRead(1);
-    read.item.kind = "meeting";
-    read.meeting = {
-      name: "Standup",
-      status,
-      blocks: [],
-      summary: { predictedMs: 60000, finishedPredictedMs: 0, finishedActualMs: 0, finishedBlocks: 0, overrunMs: 0 },
-    };
-    if (current) read.meeting.currentBlockUuid = current;
-    return read;
-  }
-
-  it("creates a meeting item and starts, advances and ends it", async () => {
-    const fetchMock = fakeFetch(
-      () => json({ item: meetingRead("ready"), ownerToken: OWNER, shareToken: SHARE }, 201),
-      () => json(meetingRead("running", BLOCK)),
-      () => json(meetingRead("running")),
-      () => json(meetingRead("completed")),
-    );
-    const items = client(fetchMock);
-    const agenda = { name: "Standup", blocks: [{ title: "Updates", predictedMs: 60000 }] };
-
-    await items.createItem({ kind: "meeting", meeting: agenda });
-    expect((await items.startMeeting(OWNER)).meeting?.currentBlockUuid).toBe(BLOCK);
-    await items.advanceMeeting(OWNER, { blockUuid: BLOCK });
-    expect((await items.endMeeting(OWNER)).meeting?.status).toBe("completed");
-
-    expect(JSON.parse(String(sent(fetchMock, 0).init.body))).toEqual({ kind: "meeting", meeting: agenda });
-    expect(sent(fetchMock, 1)).toMatchObject({ url: `${API}/api/v1/app/item/meeting/start`, init: { method: "POST" } });
-    expect(sent(fetchMock, 1).init.body).toBeUndefined();
-    expect(sent(fetchMock, 2).url).toBe(`${API}/api/v1/app/item/meeting/advance`);
-    expect(JSON.parse(String(sent(fetchMock, 2).init.body))).toEqual({ blockUuid: BLOCK });
-    expect(sent(fetchMock, 3).url).toBe(`${API}/api/v1/app/item/meeting/end`);
-  });
-
-  it("refreshes the watched meeting after a stale advance is refused", async () => {
-    vi.useFakeTimers();
-    try {
-      const fetchMock = fakeFetch(
-        () => json(meetingRead("running", BLOCK)),
-        () => json({ status: 409, code: "app_item_meeting_step_refused" }, 409),
-        () => json(meetingRead("completed")),
-      );
-      const items = client(fetchMock);
-      const watch = items.watchItem(OWNER);
-      const unsubscribe = watch.subscribe(() => {});
-      await vi.advanceTimersByTimeAsync(0);
-
-      const refused = await items.advanceMeeting(OWNER, { blockUuid: BLOCK }).catch((error) => error);
-      expect(refused).toMatchObject({ status: 409, code: APP_MEETING_ERROR_CODES.stepRefused });
-      await vi.advanceTimersByTimeAsync(0);
-      expect(fetchMock).toHaveBeenCalledTimes(3);
-      expect(watch.getState()).toMatchObject({ status: APP_LIVE_STATUSES.fresh, data: meetingRead("completed") });
-      unsubscribe();
-    } finally {
-      vi.useRealTimers();
-    }
   });
 });
 

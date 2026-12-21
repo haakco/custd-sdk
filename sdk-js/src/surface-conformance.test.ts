@@ -1082,10 +1082,6 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.oauthClients.setRoles("clientId-1", dto()),
   },
   { id: "admin-api PATCH /api/v1/app/item", call: (c) => c.items.updateSettings({ item: "item-1" }, dto()) },
-  {
-    id: "admin-api PATCH /api/v1/app/item/meeting/minutes",
-    call: (c) => c.items.updateMeetingMinutes({ item: "item-1" }, dto()),
-  },
   { id: "admin-api PATCH /api/v1/app/item/plan", call: (c) => c.items.updatePlan({ item: "item-1" }, dto()) },
   { id: "admin-api PATCH /api/v1/app/profile", call: (c) => c.profile.update(dto()) },
   {
@@ -1466,12 +1462,6 @@ const baselineRows: Row[] = [
     id: "admin-api POST /api/v1/app/item/measurements/csv",
     call: (c) => c.items.importMeasurementsCsv({ item: "item-1" }, "csv-1"),
   },
-  {
-    id: "admin-api POST /api/v1/app/item/meeting/advance",
-    call: (c) => c.items.advanceMeeting({ item: "item-1" }, dto()),
-  },
-  { id: "admin-api POST /api/v1/app/item/meeting/end", call: (c) => c.items.endMeeting({ item: "item-1" }) },
-  { id: "admin-api POST /api/v1/app/item/meeting/start", call: (c) => c.items.startMeeting({ item: "item-1" }) },
   { id: "admin-api POST /api/v1/app/item/model/copy", call: (c) => c.items.copyModel({ item: "item-1" }) },
   {
     id: "admin-api POST /api/v1/app/item/model/versions",

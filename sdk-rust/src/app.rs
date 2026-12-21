@@ -15,7 +15,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::Result;
 use crate::api_path::api_path;
-use crate::app_meetings::{AppMeeting, AppMeetingMinutes, AppPlanMeetingSummary};
 use crate::app_models::{AppModelRun, AppModelRunRequest, AppUncertaintyModel};
 use crate::app_story::AppForecastStory;
 use crate::client::{decode, execute, json_request, trim_base_url};
@@ -30,7 +29,6 @@ use crate::transport::{Method, Transport, UreqTransport, percent_encode};
 
 pub const APP_ITEM_KIND_MEASUREMENT_PROJECT: &str = "measurement_project";
 pub const APP_ITEM_KIND_LINK_COLLECTION: &str = "link_collection";
-pub const APP_ITEM_KIND_MEETING: &str = "meeting";
 pub const APP_ITEM_KIND_UNCERTAINTY_MODEL: &str = "uncertainty_model";
 pub const APP_ITEM_KIND_PLAN: &str = "plan";
 
@@ -86,16 +84,13 @@ pub struct AppReadOptions {
 #[serde(rename_all = "camelCase")]
 pub struct AppItemCreate {
     /// [`APP_ITEM_KIND_MEASUREMENT_PROJECT`], [`APP_ITEM_KIND_LINK_COLLECTION`] or
-    /// [`APP_ITEM_KIND_MEETING`] or [`APP_ITEM_KIND_PLAN`].
+    /// [`APP_ITEM_KIND_PLAN`].
     pub kind: String,
     /// How long the item may go unchanged before it is deleted; default 7 days.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub idle_expiry_seconds: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub measurement_project: Option<AppMeasurementProjectCreate>,
-    /// The agenda of a meeting item.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub meeting: Option<crate::app_meetings::AppMeetingCreate>,
 }
 
 /// The project a measurement item wraps. Custd chooses its project code.
@@ -128,10 +123,6 @@ pub struct AppItemRead {
     pub measurement_project: Option<MeasurementProject>,
     pub estimates: Option<ProjectEstimateList>,
     pub link_collection: Option<AppLinkCollection>,
-    pub meeting: Option<AppMeeting>,
-    pub meeting_minutes: Option<AppMeetingMinutes>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub plan_meeting_summaries: Vec<AppPlanMeetingSummary>,
     pub plan: Option<AppPlan>,
     pub uncertainty_model: Option<AppUncertaintyModel>,
 }
@@ -227,9 +218,9 @@ pub struct AppItem {
 pub struct AppItemSummary {
     #[serde(flatten)]
     pub item: AppItem,
-    /// The project's, meeting's or model's name; empty for a link collection.
+    /// The project's or model's name; empty for a link collection.
     pub name: String,
-    /// The project's or meeting's status; empty for a link collection or a model.
+    /// The project's status; empty for a link collection or a model.
     pub status: String,
 }
 

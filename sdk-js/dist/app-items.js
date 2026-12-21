@@ -3,7 +3,6 @@
 // in the Authorization header: never in a URL, a log line or an error message.
 import { APP_ALERT_ERROR_CODES, } from "./app-alerts.js";
 import { APP_LIVE_STATUSES, AppLiveRegistry, } from "./app-live.js";
-import { APP_MEETING_ERROR_CODES, } from "./app-meetings.js";
 import { APP_MODEL_ERROR_CODES, } from "./app-models.js";
 import { AppPushChannel, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 import { emptyAppNullLists } from "./response-lists.js";
@@ -19,7 +18,6 @@ export const APP_ITEM_KINDS = {
     measurementProject: "measurement_project",
     linkCollection: "link_collection",
     uncertaintyModel: "uncertainty_model",
-    meeting: "meeting",
     plan: "plan",
 };
 export const APP_LINK_ROLES = {
@@ -92,7 +90,6 @@ const ITEM_PATH = "/api/v1/app/item";
 const FORECAST_PATH = "/api/v1/app/forecast";
 const MODELS_PATH = "/api/v1/app/models";
 const ALERTS_PATH = `${ITEM_PATH}/alerts`;
-const MEETING_PATH = `${ITEM_PATH}/meeting`;
 export class AppItemsClient {
     constructor(config) {
         this.baseUrl = config.apiBaseUrl.replace(/\/+$/, "");
@@ -318,25 +315,6 @@ export class AppItemsClient {
     async unsubscribeAlertEmailByToken(request) {
         await this.json({ method: "POST", path: `${ALERTS_PATH}/unsubscribe`, body: request });
     }
-    /** Starts the meeting item's first block. Owner only. */
-    updateMeetingMinutes(access, request) {
-        return this.write(access, "PATCH", `${ITEM_PATH}/meeting/minutes`, request);
-    }
-    startMeeting(access) {
-        return this.meetingStep(access, "start");
-    }
-    /**
-     * Finishes the block `blockUuid` names (the meeting's `currentBlockUuid`) and puts the next one
-     * on. Repeating the advance of the block that just finished returns the meeting unchanged; any
-     * other block is refused with a 409 `stepRefused`, after which watched reads poll at once.
-     */
-    advanceMeeting(access, request) {
-        return this.meetingStep(access, "advance", request);
-    }
-    /** Ends the meeting now; blocks not reached are recorded as `not_run`. */
-    endMeeting(access) {
-        return this.meetingStep(access, "end");
-    }
     /** A self-refreshing latest model run; `empty` until the first run exists. */
     watchLatestModelRun(access, options = {}) {
         return this.live.watch(this.liveKey(access, "model_latest", options.item), accessKey(access), options, (etag) => this.latestModelRun(access, { item: options.item, etag }).catch(noModelRunYet), this.pushTarget(access, options.item));
@@ -381,18 +359,6 @@ export class AppItemsClient {
         const result = await this.json({ method, path, body, ...this.reach(access) });
         this.live.refreshToken(accessKey(access));
         return result;
-    }
-    async meetingStep(access, step, body) {
-        try {
-            return await this.write(access, "POST", `${MEETING_PATH}/${step}`, body);
-        }
-        catch (error) {
-            // A refused step means this page's view is behind: show watchers the meeting as it is.
-            if (error instanceof AppItemError && error.code === APP_MEETING_ERROR_CODES.stepRefused) {
-                this.live.refreshToken(accessKey(access));
-            }
-            throw error;
-        }
     }
     async conditional(path, access, options) {
         const reached = this.reach(access);

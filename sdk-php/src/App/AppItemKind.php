@@ -12,7 +12,6 @@ final class AppItemKind
 {
     public const MEASUREMENT_PROJECT = 'measurement_project';
     public const LINK_COLLECTION = 'link_collection';
-    public const MEETING = 'meeting';
     public const UNCERTAINTY_MODEL = 'uncertainty_model';
     public const PLAN = 'plan';
 }

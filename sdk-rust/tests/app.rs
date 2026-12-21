@@ -2,10 +2,8 @@ mod support;
 
 use custd_sdk::{
     APP_ALERT_DESTINATION_SLACK, APP_ALERT_NO_VERIFIED_EMAIL,
-    APP_ALERT_RULE_DEADLINE_PROBABILITY_BELOW, APP_ITEM_KIND_LINK_COLLECTION,
-    APP_ITEM_KIND_MEETING, APP_ITEM_MEETING_STEP_REFUSED, AppAlertRuleSpec, AppClient,
-    AppItemCreate, AppMeetingBlockCreate, AppMeetingCreate, AppReadOptions, Conditional, Error,
-    read_hosted_app_discovery,
+    APP_ALERT_RULE_DEADLINE_PROBABILITY_BELOW, APP_ITEM_KIND_LINK_COLLECTION, AppAlertRuleSpec,
+    AppClient, AppItemCreate, AppReadOptions, Conditional, Error, read_hosted_app_discovery,
 };
 use support::{Answer, FakeServer, answer};
 
@@ -125,22 +123,19 @@ fn no_content() -> Answer {
     }
 }
 
-const MEETING_READ: &str = r#"{"item":{"itemUuid":"m-1","kind":"meeting","role":"owner","ownership":"yours",
+const PLAN_READ: &str = r#"{"item":{"itemUuid":"p-1","kind":"plan","role":"owner","ownership":"yours",
 "version":2,"idleExpirySeconds":604800,"updatedAt":"2026-11-17T00:00:00Z","expiresAt":"2026-11-24T00:00:00Z"},
-"meeting":{"name":"Standup","status":"running","startedAt":"2026-11-17T09:00:00Z","endsAt":"2026-11-17T09:15:00Z",
-"currentBlockUuid":"b-1","blocks":[{"blockUuid":"b-1","position":1,"title":"Updates","status":"active",
-"predictedMs":600000,"allocatedMs":540000,"actualMs":0,"startedAt":"2026-11-17T09:00:00Z"}],
-"summary":{"predictedMs":900000,"finishedPredictedMs":0,"finishedActualMs":0,"finishedBlocks":0,"overrunMs":0}}}"#;
+"plan":{"name":"Launch","revision":2,"parts":[]}}"#;
 
 #[test]
 fn signed_in_calls_send_the_user_token_and_reach_owned_items() {
-    let list = r#"{"items":[{"itemUuid":"m-1","kind":"meeting","role":"owner","ownership":"yours","version":2,
+    let list = r#"{"items":[{"itemUuid":"p-1","kind":"plan","role":"owner","ownership":"yours","version":2,
 "idleExpirySeconds":604800,"updatedAt":"2026-11-17T00:00:00Z","expiresAt":"2026-11-24T00:00:00Z",
-"name":"Standup","status":"running"}]}"#;
+"name":"Launch","status":"active"}]}"#;
     let server = FakeServer::start(vec![
         answer(200, list),
-        answer(200, MEETING_READ),
-        answer(200, MEETING_READ),
+        answer(200, PLAN_READ),
+        answer(200, PLAN_READ),
     ]);
     let app = app(&server).with_user_token("user-1");
     assert!(!format!("{app:?}").contains("user-1"));
@@ -148,7 +143,7 @@ fn signed_in_calls_send_the_user_token_and_reach_owned_items() {
     let items = app.list_my_items().unwrap().items;
     assert_eq!(
         (items[0].name.as_str(), items[0].status.as_str()),
-        ("Standup", "running")
+        ("Launch", "active")
     );
     let listed = server.next();
     assert_eq!(
@@ -168,72 +163,17 @@ fn signed_in_calls_send_the_user_token_and_reach_owned_items() {
     assert_eq!(claim.header("authorization"), Some("Bearer own-1"));
     assert_eq!(claim.header("x-custd-user-token"), Some("user-1"));
 
-    let owned = app.owned_item("m-1");
+    let owned = app.owned_item("p-1");
     let Conditional::Modified { value, .. } = owned.read(&AppReadOptions::default()).unwrap()
     else {
         panic!("want a fresh read")
     };
-    let meeting = value.meeting.unwrap();
-    assert_eq!(meeting.current_block_uuid.as_deref(), Some("b-1"));
-    assert_eq!(meeting.blocks[0].allocated_ms, 540_000);
+    let plan = value.plan.unwrap();
+    assert_eq!(plan.name.as_deref(), Some("Launch"));
+    assert_eq!(plan.revision, 2);
     let read = server.next();
-    assert_eq!(read.target, "/api/v1/app/item?item=m-1");
+    assert_eq!(read.target, "/api/v1/app/item?item=p-1");
     assert_eq!(read.header("authorization"), None);
-}
-
-#[test]
-fn meetings_are_created_started_advanced_and_ended() {
-    let created = format!(r#"{{"item":{MEETING_READ},"ownerToken":"own-1","shareToken":"shr-1"}}"#);
-    let refused = r#"{"type":"about:blank","title":"Conflict","status":409,"code":"app_item_meeting_step_refused"}"#;
-    let server = FakeServer::start(vec![
-        answer(201, &created),
-        answer(200, MEETING_READ),
-        answer(200, MEETING_READ),
-        answer(409, refused),
-        answer(200, MEETING_READ),
-    ]);
-    let app = app(&server);
-    let request = AppItemCreate {
-        kind: APP_ITEM_KIND_MEETING.to_owned(),
-        meeting: Some(AppMeetingCreate {
-            name: "Standup".to_owned(),
-            blocks: vec![AppMeetingBlockCreate {
-                title: "Updates".to_owned(),
-                predicted_ms: 600_000,
-            }],
-        }),
-        ..AppItemCreate::default()
-    };
-    app.create_item(&request).unwrap();
-    assert_eq!(
-        server.next().body,
-        r#"{"kind":"meeting","meeting":{"name":"Standup","blocks":[{"title":"Updates","predictedMs":600000}]}}"#
-    );
-
-    let link = app.link("own-1");
-    link.start_meeting().unwrap();
-    link.advance_meeting("b-1").unwrap();
-    let Err(Error::Api(stale)) = link.advance_meeting("b-0") else {
-        panic!("want a refused advance")
-    };
-    assert_eq!(
-        (stale.status, stale.code()),
-        (409, Some(APP_ITEM_MEETING_STEP_REFUSED))
-    );
-    link.end_meeting().unwrap();
-
-    let start = server.next();
-    assert_eq!(
-        (start.target.as_str(), start.body.as_str()),
-        ("/api/v1/app/item/meeting/start", "")
-    );
-    let advance = server.next();
-    assert_eq!(
-        (advance.target.as_str(), advance.body.as_str()),
-        ("/api/v1/app/item/meeting/advance", r#"{"blockUuid":"b-1"}"#)
-    );
-    server.next();
-    assert_eq!(server.next().target, "/api/v1/app/item/meeting/end");
 }
 
 #[test]

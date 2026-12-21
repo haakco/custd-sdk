@@ -12,7 +12,7 @@ operation snapshot (`contract-fixtures/api/operations.json`), all but `POST
 - the Analytics API: reporting, event queries, measurement reads and prepared data;
 - the schema registry (event schemas and parsers) and the ingest API (events, raw lines,
   monitoring, diagnostics and cleanup plans and jobs);
-- the hosted-app item routes under `/api/v1/app/` (items, meetings, alerts and forecasts);
+- the hosted-app item routes under `/api/v1/app/` (items, alerts and forecasts);
 - RFC 8628 device-code login, which works the same way as `custdctl login --method device`.
 
 `contract-fixtures/api/coverage/rust.json` lists the operations the route conformance test proves.
@@ -76,11 +76,10 @@ if let Conditional::Modified { etag, value } = link.read(&AppReadOptions::defaul
 
 `AppClient::with_user_token` adds the signed-in user's access token (`X-Custd-User-Token`) to every
 call: `list_my_items()` reads "my items", `link(owner_token).claim()` takes ownership, and
-`owned_item(item_uuid)` reaches an owned item with no link. Links also cover `forecast_story`,
-meetings (`start_meeting`, `advance_meeting(block_uuid)`, `end_meeting`) and alerts
-(`alert_settings`, `add_alert_rule`, `add_alert_webhook`, `subscribe_alert_email`,
+`owned_item(item_uuid)` reaches an owned item with no link. Links also cover `forecast_story` and
+alerts (`alert_settings`, `add_alert_rule`, `add_alert_webhook`, `subscribe_alert_email`,
 `alert_deliveries` and their removals). `ApiError::code()` names a refusal, such as
-`APP_ITEM_MEETING_STEP_REFUSED` or `APP_ALERT_NO_VERIFIED_EMAIL`.
+`APP_ALERT_NO_VERIFIED_EMAIL`.
 `read_hosted_app_discovery(app_origin)` reads `/.well-known/custd.json`, and
 `AppClient::from_discovery` builds a client from it.
 

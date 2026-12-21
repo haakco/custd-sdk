@@ -9,26 +9,31 @@ import { CustdFakeHostedAppProvider } from "./testing.js";
 
 afterEach(cleanup);
 
-function MeetingName({ token }: { token: string }) {
+function ProjectName({ token }: { token: string }) {
   const item = useAppItem(token);
-  return <p>{item.status === "fresh" ? item.data.meeting?.name : item.status}</p>;
+  return <p>{item.status === "fresh" ? item.data.measurementProject?.name : item.status}</p>;
 }
 
 describe("CustdFakeHostedAppProvider", () => {
   it("serves the hosted app and its item hooks from the fake", async () => {
     const fake = new FakeCustd();
     const created = await fake.appItemsClient().createItem({
-      kind: APP_ITEM_KINDS.meeting,
-      meeting: { name: "Standup", blocks: [{ title: "Updates", predictedMs: 60_000 }] },
+      kind: APP_ITEM_KINDS.measurementProject,
+      measurementProject: {
+        kind: "deadline_forecast",
+        name: "Launch",
+        series: [{ seriesCode: "done", name: "Done", unitSlug: "count", completionDirection: "up", source: "manual" }],
+        target: { targetCode: "t", name: "Ten", targetValue: 10, targetDate: "2026-01-20T00:00:00Z", state: "active" },
+      },
     });
 
     render(
       <CustdFakeHostedAppProvider fake={fake}>
-        <MeetingName token={created.shareToken} />
+        <ProjectName token={created.shareToken} />
       </CustdFakeHostedAppProvider>,
     );
 
-    expect(await screen.findByText("Standup")).toBeTruthy();
+    expect(await screen.findByText("Launch")).toBeTruthy();
     expect(fake.requests.some((request) => request.path === "/.well-known/custd.json")).toBe(true);
   });
 });

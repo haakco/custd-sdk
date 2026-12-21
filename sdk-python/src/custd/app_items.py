@@ -43,8 +43,6 @@ from .app_types import (
     AppLinkCollectionEntry,
     AppLinkCollectionEntryAddRequest,
     AppLinkRole,
-    AppMeetingAdvanceRequest,
-    AppMeetingMinutesUpdate,
     AppModelCalculateRequest,
     AppModelCalculateResult,
     AppModelCopyRequest,
@@ -73,7 +71,6 @@ APP_ITEM_USER_TOKEN_HEADER = "X-Custd-User-Token"
 APP_ITEM_KIND_MEASUREMENT_PROJECT: AppItemKind = "measurement_project"
 APP_ITEM_KIND_LINK_COLLECTION: AppItemKind = "link_collection"
 APP_ITEM_KIND_UNCERTAINTY_MODEL: AppItemKind = "uncertainty_model"
-APP_ITEM_KIND_MEETING: AppItemKind = "meeting"
 APP_ITEM_KIND_PLAN: AppItemCreateKind = "plan"
 
 APP_LINK_ROLE_OWNER: AppLinkRole = "owner"
@@ -91,7 +88,6 @@ ITEM_PATH = "/api/v1/app/item"
 FORECAST_PATH = "/api/v1/app/forecast"
 MODELS_PATH = "/api/v1/app/models"
 ALERTS_PATH = ITEM_PATH + "/alerts"
-MEETING_PATH = ITEM_PATH + "/meeting"
 APP_DISCOVERY_PATH = "/api/v1/app-hosts/{host}/discovery"
 DEFAULT_APP_TIMEOUT_SECONDS = 10.0
 
@@ -399,22 +395,6 @@ class AppItemAccess:
     def unsubscribe_alert_email(self) -> None:
         self._call("DELETE", ALERTS_PATH + "/subscription")
 
-    def update_meeting_minutes(self, request: AppMeetingMinutesUpdate) -> AppItemRead:
-        return self._item("PATCH", "/meeting/minutes", dict(request))
-
-    def start_meeting(self) -> AppItemRead:
-        """Start the meeting item's first block; owner only."""
-        return self._item("POST", "/meeting/start")
-
-    def advance_meeting(self, block_uuid: str) -> AppItemRead:
-        """Finish the block ``block_uuid`` names and put the next one on."""
-        request = AppMeetingAdvanceRequest(blockUuid=block_uuid)
-        return self._item("POST", "/meeting/advance", dict(request))
-
-    def end_meeting(self) -> AppItemRead:
-        """End the meeting now; blocks not reached are recorded as ``not_run``."""
-        return self._item("POST", "/meeting/end")
-
     def _item(self, method: str, suffix: str, body: dict[str, Any] | None = None) -> AppItemRead:
         return cast(AppItemRead, self._call(method, ITEM_PATH + suffix, body))
 
@@ -516,7 +496,6 @@ _NULLABLE_LIST_FIELDS = frozenset(
         "observedProgress",
         "outcomes",
         "parts",
-        "planMeetingSummaries",
         "points",
         "posteriorLines",
         "prerequisites",

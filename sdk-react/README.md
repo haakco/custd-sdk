@@ -220,10 +220,6 @@ signed-in user owns. They return the core watched state (`loading`, `fresh`,
 `refresh()`. Components watching the same item and link on the same client
 share one poller.
 
-`useAppMeeting(token, options)` reads a meeting item's `meeting` through the
-same item poller, so it adds no request beside `useAppItem` on that link; an
-item of another kind is an `error` with code `app_item_wrong_kind`.
-
 ```tsx
 import { useAppForecast, useAppItem } from "@haakco/custd-react";
 

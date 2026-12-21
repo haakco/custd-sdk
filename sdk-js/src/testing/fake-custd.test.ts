@@ -7,7 +7,6 @@ import {
   AppItemError,
   AppItemsClient,
 } from "../app-items.js";
-import { APP_MEETING_BLOCK_STATUSES, APP_MEETING_ERROR_CODES, APP_MEETING_STATUSES } from "../app-meetings.js";
 import { APP_EVENT_OUTCOMES, HOSTED_APP_STATUSES, startHostedApp } from "../hosted-app.js";
 import { FakeCustd, signInWithFake } from "../testing.js";
 
@@ -186,7 +185,7 @@ describe("FakeCustd forecasts and models", () => {
   });
 });
 
-describe("FakeCustd alerts and meetings", () => {
+describe("FakeCustd alerts", () => {
   it("delivers to webhooks and the subscribed owner when a rule crosses", async () => {
     const fake = new FakeCustd();
     const client = fake.appItemsClient({ userToken: "alice" });
@@ -206,29 +205,5 @@ describe("FakeCustd alerts and meetings", () => {
     expect(settings.subscription).toBeDefined();
     expect(settings.webhooks?.map((destination) => destination.kind)).toEqual(["webhook", "slack"]);
     expect(deliveries.deliveries?.map((delivery) => delivery.channel).sort()).toEqual(["email", "slack", "webhook"]);
-  });
-
-  it("starts, advances and ends a meeting with stale steps refused", async () => {
-    const time = clock();
-    const fake = new FakeCustd({ now: time.now });
-    const client = fake.appItemsClient();
-    const meeting = await client.createItem({
-      kind: APP_ITEM_KINDS.meeting,
-      meeting: { name: "Standup", blocks: ["a", "b", "c"].map((title) => ({ title, predictedMs: 60_000 })) },
-    });
-    const started = await client.startMeeting(meeting.ownerToken);
-    const first = started.meeting?.currentBlockUuid ?? "";
-    time.advance(90_000);
-
-    const advanced = await client.advanceMeeting(meeting.ownerToken, { blockUuid: first });
-    const repeated = await client.advanceMeeting(meeting.ownerToken, { blockUuid: first });
-    const stale = await refusal(client.advanceMeeting(meeting.ownerToken, { blockUuid: "not-on" }));
-    const ended = await client.endMeeting(meeting.ownerToken);
-
-    expect(advanced.meeting?.blocks?.[1]?.allocatedMs).toBe(30_000);
-    expect(repeated.item.version).toBe(advanced.item.version);
-    expect(stale).toBe(APP_MEETING_ERROR_CODES.stepRefused);
-    expect(ended.meeting?.status).toBe(APP_MEETING_STATUSES.completed);
-    expect(ended.meeting?.blocks?.[2]?.status).toBe(APP_MEETING_BLOCK_STATUSES.notRun);
   });
 });
