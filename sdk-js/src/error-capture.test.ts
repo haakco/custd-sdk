@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
+  createErrorCaptureClientFromEnv,
   createErrorCaptureEvent,
   ErrorCaptureClient,
+  hashUserKey,
   installBrowserErrorCapture,
   installNativeErrorCapture,
   installNativeUnhandledRejectionCapture,
@@ -330,5 +332,91 @@ describe("native error capture", () => {
     await Promise.resolve();
     close();
     expect(disable).toHaveBeenCalledOnce();
+  });
+
+  it("reads default server env vars and fails fast when CUSTD_ERROR_WRITE_KEY is missing", () => {
+    expect(() => createErrorCaptureClientFromEnv({ env: {} })).toThrow("CUSTD_ERROR_WRITE_KEY");
+    expect(() => createErrorCaptureClientFromEnv({ env: { CUSTD_ERROR_WRITE_KEY: "   " } })).toThrow(
+      "CUSTD_ERROR_WRITE_KEY",
+    );
+    const key = `site_pk_${"e".repeat(48)}`;
+    const client = createErrorCaptureClientFromEnv({
+      env: { CUSTD_ERROR_WRITE_KEY: key, CUSTD_API_URL: "https://api.example.test" },
+      fetch: vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 })),
+    });
+    expect(client).toBeInstanceOf(ErrorCaptureClient);
+    expect(() =>
+      createErrorCaptureClientFromEnv({
+        env: { CUSTD_ERROR_WRITE_KEY: "bad-key", CUSTD_API_URL: "https://api.example.test" },
+      }),
+    ).toThrow("invalid error capture configuration");
+  });
+
+  it("keeps error messages off by default and scrubs opt-in messages", async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 }));
+    const raw = `failed for alice@example.test Bearer eyJhbGciOiJIUzI1NiJ9.abc site_pk_${"x".repeat(32)} password=supersecret order 123456789012`;
+    const defaultClient = new ErrorCaptureClient({ ...config, fetch: send });
+    expect(await defaultClient.captureException({ error: new Error(raw) })).toEqual({
+      outcome: "accepted",
+      status: 202,
+    });
+    const defaultBody = String(send.mock.calls[0][1]?.body);
+    expect(defaultBody).not.toContain('"value"');
+    expect(defaultBody).not.toContain('"message"');
+    expect(defaultBody).not.toContain("alice@example.test");
+
+    const optInClient = new ErrorCaptureClient({ ...config, fetch: send, includeErrorMessage: true });
+    expect(await optInClient.captureException({ error: new Error(raw) })).toEqual({
+      outcome: "accepted",
+      status: 202,
+    });
+    const event = JSON.parse(String(send.mock.calls[1][1]?.body).split("\n")[2]);
+    const scrubbed: string = event.exception.values[0].value;
+    expect(event.message).toBe(scrubbed);
+    for (const forbidden of ["alice@example.test", "eyJhbGciOiJIUzI1NiJ9", "site_pk_", "supersecret", "123456789012"]) {
+      expect(scrubbed).not.toContain(forbidden);
+    }
+    expect(scrubbed).toContain("[email]");
+    expect(scrubbed).toContain("[redacted]");
+    expect(scrubbed).toContain("[number]");
+
+    expect(await optInClient.captureException({ error: new Error("a".repeat(1500)) })).toEqual({
+      outcome: "accepted",
+      status: 202,
+    });
+    const longEvent = JSON.parse(String(send.mock.calls[2][1]?.body).split("\n")[2]);
+    expect(longEvent.exception.values[0].value).toHaveLength(1024);
+  });
+
+  it("hashes user keys deterministically and validates userKeyHash strictly", async () => {
+    const hash = hashUserKey("  alice@example.test  ");
+    expect(hash).toBe(hashUserKey("alice@example.test"));
+    expect(hash).toMatch(/^[a-f0-9]{64}$/u);
+    expect(hash).not.toContain("alice");
+    expect(hashUserKey("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+    expect(() => hashUserKey("   ")).toThrow();
+
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 }));
+    const client = new ErrorCaptureClient({ ...config, fetch: send });
+    expect(await client.captureException({ error: new Error("boom"), userKeyHash: "alice@example.test" })).toEqual({
+      outcome: "rejected",
+    });
+    expect(await client.captureMessage({ message: "hi", userKeyHash: "NOTHEX" })).toEqual({ outcome: "rejected" });
+    expect(send).not.toHaveBeenCalled();
+
+    expect(await client.captureException({ error: new Error("boom"), userKeyHash: hash })).toEqual({
+      outcome: "accepted",
+      status: 202,
+    });
+    const event = JSON.parse(String(send.mock.calls[0][1]?.body).split("\n")[2]);
+    expect(event.user).toEqual({ id: hash });
+    expect(String(send.mock.calls[0][1]?.body)).not.toContain("alice@example.test");
+
+    expect(await client.captureMessage({ message: "hi", userKeyHash: hash })).toEqual({
+      outcome: "accepted",
+      status: 202,
+    });
+    const msgEvent = JSON.parse(String(send.mock.calls[1][1]?.body).split("\n")[2]);
+    expect(msgEvent.user).toEqual({ id: hash });
   });
 });

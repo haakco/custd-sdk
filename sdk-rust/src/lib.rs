@@ -626,8 +626,8 @@ pub use domain_releases::{
 };
 pub use error_issues::{
     ErrorIssue, ErrorIssueDetail, ErrorIssueDetailWithCompanyName, ErrorIssueEvent,
-    ErrorIssueException, ErrorIssueFrame, ErrorIssueListResponse, ErrorIssueState,
-    ErrorIssueStateRequest, ErrorIssuesSort, ErrorIssuesState,
+    ErrorIssueException, ErrorIssueFrame, ErrorIssueListQuery, ErrorIssueListResponse,
+    ErrorIssueState, ErrorIssueStateRequest, ErrorIssuesSort, ErrorIssuesState,
 };
 pub use event_types::{
     EventCategoryConfig, EventCategoryConfigListResponse, EventCategoryConfigUpdateRequest,
@@ -863,7 +863,10 @@ pub use site_ai_owner::{
     SiteAIOwnerHandoffRequest, SiteAIOwnerHandoffResponse, SiteAIOwnerSession, SiteAIOwnerSettings,
     redeem_site_ai_owner_handoff,
 };
-pub use site_collector::{ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode, SiteCollector};
+pub use site_collector::{
+    ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode, SiteCollector, hash_user_key,
+    scrub_error_message,
+};
 pub use site_insights_admin::{
     AccessLogHourReplay, AccessLogHourReplayPreviousStatus, AccessLogHourReplayRequest,
     SiteAIPlatformUsage, SiteAIPlatformUsagePeriod, SiteInsightsBacklog, SiteInsightsTaskList,

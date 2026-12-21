@@ -21,6 +21,42 @@ final class Client
         $this->lastRefill = $this->now();
     }
 
+    /**
+     * Build a client using CUSTD_ERROR_WRITE_KEY and CUSTD_API_URL defaults.
+     *
+     * @param null|callable(DeliveryRequest):int $transport
+     * @param null|array<string, null|false|string> $env
+     * @param null|\Closure():float $clock
+     */
+    public static function fromEnv(
+        ?string $baseUrl = null,
+        ?string $writeKey = null,
+        ?string $environment = null,
+        ?string $release = null,
+        ?string $repoRoot = null,
+        int $refillPerMinute = 20,
+        ?\Closure $clock = null,
+        bool $includeErrorMessage = false,
+        ?callable $transport = null,
+        ?array $env = null,
+    ): self {
+        return new self(
+            Config::fromEnv($baseUrl, $writeKey, $environment, $release, $repoRoot, $refillPerMinute, $clock, $includeErrorMessage, $env),
+            $transport,
+        );
+    }
+
+    /** Pure lowercase SHA-256 hex digest of a trimmed non-empty user key. */
+    public static function hashUserKey(string $key): string
+    {
+        $trimmed = trim($key);
+        if ($trimmed === '') {
+            throw new \InvalidArgumentException('custd: user key must not be empty');
+        }
+
+        return hash('sha256', $trimmed);
+    }
+
     private function now(): float
     {
         return $this->config->clock !== null ? ($this->config->clock)() : microtime(true);
@@ -43,7 +79,26 @@ final class Client
 
     public function captureException(CaptureRequest $request): CaptureResult
     {
-        return $this->deliver('php', $this->config->release, $request->correlationId, self::exceptions($request, $this->config->repoRoot));
+        if (! self::validOptionalUserKeyHash($request->userKeyHash)) {
+            return new CaptureResult(CaptureOutcome::Rejected);
+        }
+        $extraFields = [];
+        if ($this->config->includeErrorMessage) {
+            $scrubbed = self::scrubErrorMessage($request->error->getMessage());
+            if ($scrubbed !== '') {
+                $extraFields['message'] = $scrubbed;
+            }
+        }
+
+        return $this->deliver(
+            'php',
+            $this->config->release,
+            $request->correlationId,
+            self::exceptions($request, $this->config->repoRoot, $this->config->includeErrorMessage),
+            null,
+            $extraFields,
+            $request->userKeyHash,
+        );
     }
 
     /**
@@ -65,8 +120,9 @@ final class Client
         array $contexts = [],
         array $breadcrumbs = [],
         array $extra = [],
+        ?string $userKeyHash = null,
     ): CaptureResult {
-        if ($message === '') {
+        if ($message === '' || ! self::validOptionalUserKeyHash($userKeyHash)) {
             return new CaptureResult(CaptureOutcome::Rejected);
         }
         if ($commit !== null && preg_match('/^[0-9a-f]{7,40}$/iD', $commit) === 1) {
@@ -93,7 +149,7 @@ final class Client
             $fields['extra'] = $extra;
         }
 
-        return $this->deliver('php', $this->config->release, $correlationId, [], null, $fields);
+        return $this->deliver('php', $this->config->release, $correlationId, [], null, $fields, $userKeyHash);
     }
 
     /**
@@ -118,14 +174,14 @@ final class Client
         );
         $exception = ['type' => $event->exceptionType, 'mechanism' => ['handled' => $event->mode === CaptureMode::Handled], 'stacktrace' => ['frames' => $frames]];
 
-        return $this->deliver($event->platform, $this->config->release ?? $event->release, $event->correlationId, [$exception], $event->eventId);
+        return $this->deliver($event->platform, $this->config->release ?? $event->release, $event->correlationId, [$exception], $event->eventId, [], $event->userKeyHash);
     }
 
     /**
      * @param list<array<string, mixed>> $exceptions
      * @param array<string, mixed> $extraFields
      */
-    private function deliver(string $platform, ?string $release, ?string $correlationId, array $exceptions, ?string $eventId = null, array $extraFields = []): CaptureResult
+    private function deliver(string $platform, ?string $release, ?string $correlationId, array $exceptions, ?string $eventId = null, array $extraFields = [], ?string $userKeyHash = null): CaptureResult
     {
         if (! $this->tryAcquire()) {
             return new CaptureResult(CaptureOutcome::Limited);
@@ -149,6 +205,9 @@ final class Client
             if ($release !== null) {
                 $event['release'] = $release;
             }
+            if ($userKeyHash !== null) {
+                $event['user'] = ['id' => $userKeyHash];
+            }
             $tags = isset($extraFields['tags']) && is_array($extraFields['tags']) ? $extraFields['tags'] : [];
             if ($correlationId !== null && preg_match('/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/D', $correlationId) === 1) {
                 $tags['correlation_id'] = $correlationId;
@@ -170,8 +229,28 @@ final class Client
         }
     }
 
-    /** @return list<array{type:string,mechanism:array{handled:bool},stacktrace:array{frames:list<array{filename:string,lineno:int,function?:string}>}}> */
-    private static function exceptions(CaptureRequest $request, ?string $repoRoot): array
+    private static function validOptionalUserKeyHash(?string $userKeyHash): bool
+    {
+        return $userKeyHash === null || preg_match('/^[a-f0-9]{64}$/D', $userKeyHash) === 1;
+    }
+
+    private static function scrubErrorMessage(string $raw): string
+    {
+        if ($raw === '') {
+            return '';
+        }
+        $scrubbed = substr($raw, 0, 4096);
+        $scrubbed = preg_replace('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/', '[email]', $scrubbed) ?? $scrubbed;
+        $scrubbed = preg_replace('/\b(bearer)\s+[A-Za-z0-9._~+\/=-]+/i', '$1 [redacted]', $scrubbed) ?? $scrubbed;
+        $scrubbed = preg_replace('/\b(?:site_pk_|sk_live_|sk_test_|pk_live_|pk_test_|custd_|gh[pousr]_|AKIA)[A-Za-z0-9_-]{8,}/', '[redacted]', $scrubbed) ?? $scrubbed;
+        $scrubbed = preg_replace('/\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|authorization|cookie|set-cookie|client[_-]?secret|private[_-]?key|dsn|credential)\s*([=:])\s*(?:"[^"]*"|\'[^\']*\'|[^\s,;&)]+)/i', '$1$2[redacted]', $scrubbed) ?? $scrubbed;
+        $scrubbed = preg_replace('/\d{8,}/', '[number]', $scrubbed) ?? $scrubbed;
+
+        return substr(trim($scrubbed), 0, 1024);
+    }
+
+    /** @return list<array{type:string,value?:string,mechanism:array{handled:bool},stacktrace:array{frames:list<array{filename:string,lineno:int,function?:string}>}}> */
+    private static function exceptions(CaptureRequest $request, ?string $repoRoot, bool $includeErrorMessage = false): array
     {
         $normalizedRoot = $repoRoot !== null ? rtrim(str_replace('\\', '/', trim($repoRoot)), '/') : '';
         $exceptions = [];
@@ -200,7 +279,14 @@ final class Client
                     $frames[] = $frame;
                 }
             }
-            $exceptions[] = ['type' => $type, 'mechanism' => ['handled' => $request->mode === CaptureMode::Handled], 'stacktrace' => ['frames' => array_reverse($frames)]];
+            $entry = ['type' => $type, 'mechanism' => ['handled' => $request->mode === CaptureMode::Handled], 'stacktrace' => ['frames' => array_reverse($frames)]];
+            if ($includeErrorMessage) {
+                $scrubbed = self::scrubErrorMessage($error->getMessage());
+                if ($scrubbed !== '') {
+                    $entry['value'] = $scrubbed;
+                }
+            }
+            $exceptions[] = $entry;
         }
 
         return array_reverse($exceptions);

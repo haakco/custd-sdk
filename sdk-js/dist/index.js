@@ -2334,7 +2334,7 @@ export * from "./admin-system.js";
 export * from "./admin-uncertainty-models.js";
 export * from "./analytics-reads.js";
 export * from "./app-account.js";
-export { createErrorCaptureEvent, ErrorCaptureClient, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, } from "./error-capture.js";
+export { createErrorCaptureClientFromEnv, createErrorCaptureConfigFromEnv, createErrorCaptureEvent, ErrorCaptureClient, hashUserKey, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, } from "./error-capture.js";
 export * from "./ingest-operations.js";
 export * from "./measurement.js";
 export * from "./public-reads.js";
