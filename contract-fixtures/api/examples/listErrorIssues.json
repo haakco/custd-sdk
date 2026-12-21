@@ -2,6 +2,7 @@
   "maximal": {
     "issues": [
       {
+        "affectedUsers": 1,
         "culprit": "example",
         "environments": [
           "example"

@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-17",
     "sha256": {
-      "admin-api.openapi.yaml": "8fcc4bbe55d38dd9a0e43b7e4ae9a65c6486a55485b52db66490f0fce6b3ef0a",
-      "analytics-api.openapi.yaml": "d3ef87a69a0ce37c1972913a8c4861ce2f489337bcfc364d2cbf7d5890fda95d",
-      "api-operations.json": "d57ea4f2eaae22263361a5373cd4fd1b1a87390bc090334ddd50a633b6887e87",
+      "admin-api.openapi.yaml": "85af6bfe185bcc01332492e6d3ac75341dcc5ca05d242e7b2a48cd14f840d755",
+      "analytics-api.openapi.yaml": "c909b87475342622d3c6706d21e7421f3fbfc49e9411d32b8327d27f0812f32c",
+      "api-operations.json": "26d1b97147a052d4aa3c956a8dfcd09341f039a072bf829932631e3ee481cfa9",
       "files-api.openapi.yaml": "8c1a0371c365dbfa987395cde1e15bba0df04067f962db4b5be4a72c392ea28b",
       "notification-api.openapi.yaml": "5551cf10e1946e28832ee1a70090bdfa4ce26977a299446842bdcbd264501595",
       "processing-api.openapi.yaml": "819f65a6ab1cfd6555a2119fb88d948960427c983d893ed5c9e924eb505e717b",
@@ -512,6 +512,20 @@
       "sdk": "required",
       "operationId": "withdrawCompanyDomainApproval",
       "example": "examples/withdrawCompanyDomainApproval.json"
+    },
+    {
+      "id": "admin-api DELETE /api/v1/error-sourcemaps/{sourceMapUuid}",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/error-sourcemaps/{sourceMapUuid}",
+      "sdk": "required",
+      "operationId": "deleteErrorSourceMap",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ]
     },
     {
       "id": "admin-api DELETE /api/v1/producer-provisioning/{clientId}",
@@ -3353,6 +3367,29 @@
       "example": "examples/getErrorIssue.json"
     },
     {
+      "id": "admin-api GET /api/v1/error-sourcemaps",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/error-sourcemaps",
+      "sdk": "required",
+      "operationId": "listErrorSourceMaps",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        },
+        {
+          "name": "siteUuid",
+          "required": false
+        },
+        {
+          "name": "releaseName",
+          "required": false
+        }
+      ],
+      "example": "examples/listErrorSourceMaps.json"
+    },
+    {
       "id": "admin-api GET /api/v1/notification-destinations/members",
       "service": "admin-api",
       "method": "GET",
@@ -3430,6 +3467,21 @@
       "method": "GET",
       "path": "/api/v1/public-status-pages/{key}",
       "sdk": "required"
+    },
+    {
+      "id": "admin-api GET /api/v1/releases/retention-horizon",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/releases/retention-horizon",
+      "sdk": "required",
+      "operationId": "getReleaseRetentionHorizon",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getReleaseRetentionHorizon.json"
     },
     {
       "id": "admin-api GET /api/v1/shared-site-reports/{token}",
@@ -7576,6 +7628,21 @@
       "example": "examples/updateErrorIssueState.json"
     },
     {
+      "id": "admin-api POST /api/v1/error-sourcemaps",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/error-sourcemaps",
+      "sdk": "required",
+      "operationId": "uploadErrorSourceMap",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/uploadErrorSourceMap.json"
+    },
+    {
       "id": "admin-api POST /api/v1/managed-audit/provision",
       "service": "admin-api",
       "method": "POST",
@@ -7630,6 +7697,21 @@
       "method": "POST",
       "path": "/api/v1/public-status-pages/{key}/unsubscribe",
       "sdk": "required"
+    },
+    {
+      "id": "admin-api POST /api/v1/releases/commits",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/releases/commits",
+      "sdk": "required",
+      "operationId": "upsertReleaseCommit",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/upsertReleaseCommit.json"
     },
     {
       "id": "admin-api POST /api/v1/site-ai-owner/keys",
@@ -9282,6 +9364,14 @@
       "reason": "infrastructure, debug or private internal transport"
     },
     {
+      "id": "analytics-api DELETE /api/v1/telemetry/saved-queries/{queryUuid}",
+      "service": "analytics-api",
+      "method": "DELETE",
+      "path": "/api/v1/telemetry/saved-queries/{queryUuid}",
+      "sdk": "required",
+      "operationId": "deleteTelemetrySavedQuery"
+    },
+    {
       "id": "analytics-api GET /api/v1/analytics/active-now",
       "service": "analytics-api",
       "method": "GET",
@@ -9548,6 +9638,15 @@
       "example": "examples/getPreparedDataOutput.json"
     },
     {
+      "id": "analytics-api GET /api/v1/telemetry/dependencies",
+      "service": "analytics-api",
+      "method": "GET",
+      "path": "/api/v1/telemetry/dependencies",
+      "sdk": "required",
+      "operationId": "getTelemetryDependencies",
+      "example": "examples/getTelemetryDependencies.json"
+    },
+    {
       "id": "analytics-api GET /api/v1/telemetry/event-count",
       "service": "analytics-api",
       "method": "GET",
@@ -9565,6 +9664,33 @@
         }
       ],
       "example": "examples/countTelemetryEvents.json"
+    },
+    {
+      "id": "analytics-api GET /api/v1/telemetry/health",
+      "service": "analytics-api",
+      "method": "GET",
+      "path": "/api/v1/telemetry/health",
+      "sdk": "required",
+      "operationId": "getTelemetryRuntimeHealth",
+      "example": "examples/getTelemetryRuntimeHealth.json"
+    },
+    {
+      "id": "analytics-api GET /api/v1/telemetry/saved-queries",
+      "service": "analytics-api",
+      "method": "GET",
+      "path": "/api/v1/telemetry/saved-queries",
+      "sdk": "required",
+      "operationId": "listTelemetrySavedQueries",
+      "example": "examples/listTelemetrySavedQueries.json"
+    },
+    {
+      "id": "analytics-api GET /api/v1/telemetry/traces/{traceId}",
+      "service": "analytics-api",
+      "method": "GET",
+      "path": "/api/v1/telemetry/traces/{traceId}",
+      "sdk": "required",
+      "operationId": "getTelemetryTrace",
+      "example": "examples/getTelemetryTrace.json"
     },
     {
       "id": "analytics-api OPTIONS /api/v1/app/forecast/",
@@ -9743,6 +9869,51 @@
       "sdk": "required",
       "operationId": "queryReporting",
       "example": "examples/queryReporting.json"
+    },
+    {
+      "id": "analytics-api POST /api/v1/telemetry/incidents",
+      "service": "analytics-api",
+      "method": "POST",
+      "path": "/api/v1/telemetry/incidents",
+      "sdk": "required",
+      "operationId": "getTelemetryIncidentContext",
+      "example": "examples/getTelemetryIncidentContext.json"
+    },
+    {
+      "id": "analytics-api POST /api/v1/telemetry/logs/context",
+      "service": "analytics-api",
+      "method": "POST",
+      "path": "/api/v1/telemetry/logs/context",
+      "sdk": "required",
+      "operationId": "getTelemetryLogContext",
+      "example": "examples/getTelemetryLogContext.json"
+    },
+    {
+      "id": "analytics-api POST /api/v1/telemetry/logs/search",
+      "service": "analytics-api",
+      "method": "POST",
+      "path": "/api/v1/telemetry/logs/search",
+      "sdk": "required",
+      "operationId": "searchTelemetryLogs",
+      "example": "examples/searchTelemetryLogs.json"
+    },
+    {
+      "id": "analytics-api POST /api/v1/telemetry/saved-queries",
+      "service": "analytics-api",
+      "method": "POST",
+      "path": "/api/v1/telemetry/saved-queries",
+      "sdk": "required",
+      "operationId": "upsertTelemetrySavedQuery",
+      "example": "examples/upsertTelemetrySavedQuery.json"
+    },
+    {
+      "id": "analytics-api POST /api/v1/telemetry/traces/search",
+      "service": "analytics-api",
+      "method": "POST",
+      "path": "/api/v1/telemetry/traces/search",
+      "sdk": "required",
+      "operationId": "searchTelemetryTraces",
+      "example": "examples/searchTelemetryTraces.json"
     },
     {
       "id": "app-delivery ANY /api/v1/app-hosting/companies/",

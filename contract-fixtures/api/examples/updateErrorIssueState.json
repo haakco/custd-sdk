@@ -1,5 +1,6 @@
 {
   "maximal": {
+    "affectedUsers": 1,
     "culprit": "example",
     "environments": [
       "example"
