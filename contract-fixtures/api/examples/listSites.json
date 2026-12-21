@@ -8,6 +8,7 @@
         "allowedOrigins": [
           "example"
         ],
+        "captureErrorMessages": true,
         "companySlug": "example",
         "enabled": true,
         "environment": "example",
@@ -25,6 +26,7 @@
         "name": "example",
         "rateLimitPerMinute": 1,
         "retentionDays": 1,
+        "sendDefaultPii": true,
         "siteUuid": "example"
       }
     ]

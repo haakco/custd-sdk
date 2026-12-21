@@ -5,9 +5,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::Result;
+use crate::admin_sites::{Site, SiteWriteKeyResponse};
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::CustdClient;
 use crate::measurement::null_as_empty;
+use crate::notifications::AlertMember;
+use crate::site_monitors::SiteAlertDestinationRequest;
 use crate::transport::{Method, percent_encode};
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -235,6 +238,214 @@ pub struct ErrorIssueListQuery {
     pub cursor: Option<String>,
 }
 
+/// Request to link or unlink a Site with an auth environment.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteAppEnvironmentLinkRequest {
+    /// Auth environment UUID to link, or `None` (`null`) to unlink.
+    pub environment_id: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppLinkCandidate {
+    pub app_name: String,
+    pub app_slug: String,
+    pub environment_id: String,
+    pub environment_name: String,
+    pub environment_slug: String,
+    pub reason: String,
+    pub score: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppLinkSuggestion {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub candidates: Vec<AppLinkCandidate>,
+    pub environment: String,
+    pub site_name: String,
+    pub site_uuid: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppLinkSuggestionsResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub suggestions: Vec<AppLinkSuggestion>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorMessageCaptureRequest {
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerErrorSite {
+    pub created: bool,
+    pub site: Site,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub write_key: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerErrorSiteEnabledRequest {
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppEnvironmentAlertDestination {
+    pub environment_id: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub recipients: Vec<AlertMember>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppErrorMessageCaptureResponse {
+    pub updated_count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorSourceMapSummary {
+    pub artifact_path: String,
+    pub byte_size: i64,
+    pub content_sha256: String,
+    pub created_at: String,
+    pub release_name: String,
+    pub site_uuid: String,
+    pub uuid: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorSourceMapListResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub source_maps: Vec<ErrorSourceMapSummary>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorSourceMapUploadRequest {
+    pub artifact_path: String,
+    pub content: String,
+    pub release_name: String,
+    pub site_uuid: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorSourceMapReleaseDeleteResponse {
+    pub deleted_count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseCommitRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_until: Option<String>,
+    pub commit_sha: String,
+    pub release_name: String,
+    pub repository: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseCommitSummary {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub active_until: Option<String>,
+    pub commit_sha: String,
+    pub release_name: String,
+    pub repository: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ErrorIssueExportFormat {
+    #[serde(rename = "json")]
+    Json,
+    #[serde(rename = "csv")]
+    Csv,
+}
+
+impl ErrorIssueExportFormat {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Json => "json",
+            Self::Csv => "csv",
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ErrorIssueExportStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "completed")]
+    Completed,
+    #[serde(rename = "failed")]
+    Failed,
+}
+
+impl ErrorIssueExportStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorIssueExportRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_environment_id: Option<String>,
+    pub format: ErrorIssueExportFormat,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorIssueExport {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_environment_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    pub format: ErrorIssueExportFormat,
+    pub issue_count: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_key: Option<String>,
+    pub status: ErrorIssueExportStatus,
+    pub uuid: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorIssueExportListResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub exports: Vec<ErrorIssueExport>,
+}
+
+/// A downloaded error issue export and its media type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ErrorIssueExportDownload {
+    pub content_type: String,
+    pub bytes: Vec<u8>,
+}
+
 impl CustdClient {
     /// List a tenant's error issues using a typed filter query.
     pub fn list_error_issues_query(
@@ -322,5 +533,293 @@ impl CustdClient {
             company_slug,
         );
         self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Link or unlink a Site with an auth environment.
+    pub fn set_site_app_environment(
+        &self,
+        site_uuid: &str,
+        request: &SiteAppEnvironmentLinkRequest,
+        company_slug: Option<&str>,
+    ) -> Result<Site> {
+        let path = api_path(
+            format!(
+                "/api/v1/sites/{}/app-environment",
+                percent_encode(site_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Suggest auth environments to link with unlinked Sites.
+    pub fn list_site_app_link_suggestions(
+        &self,
+        company_slug: Option<&str>,
+    ) -> Result<AppLinkSuggestionsResponse> {
+        let path = api_path(
+            "/api/v1/sites/app-link-suggestions".to_owned(),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Enable or disable scrubbed error message capture for one Site.
+    pub fn set_site_error_message_capture(
+        &self,
+        site_uuid: &str,
+        request: &ErrorMessageCaptureRequest,
+        company_slug: Option<&str>,
+    ) -> Result<Site> {
+        let path = api_path(
+            format!(
+                "/api/v1/sites/{}/error-message-capture",
+                percent_encode(site_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Ensure a Custd-managed server error Site exists for an auth environment.
+    pub fn ensure_environment_server_error_site(
+        &self,
+        environment_id: &str,
+        company_slug: Option<&str>,
+    ) -> Result<ServerErrorSite> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/environments/{}/server-error-site",
+                percent_encode(environment_id)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Rotate the write key of an auth environment's server error Site.
+    pub fn rotate_environment_server_error_site_key(
+        &self,
+        environment_id: &str,
+        company_slug: Option<&str>,
+    ) -> Result<SiteWriteKeyResponse> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/environments/{}/server-error-site/rotate-key",
+                percent_encode(environment_id)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Enable or disable an auth environment's server error Site.
+    pub fn set_environment_server_error_site_enabled(
+        &self,
+        environment_id: &str,
+        request: &ServerErrorSiteEnabledRequest,
+        company_slug: Option<&str>,
+    ) -> Result<Site> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/environments/{}/server-error-site/enabled",
+                percent_encode(environment_id)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Read error alert recipients configured for an auth environment.
+    pub fn get_environment_alert_recipients(
+        &self,
+        environment_id: &str,
+        company_slug: Option<&str>,
+    ) -> Result<AppEnvironmentAlertDestination> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/environments/{}/alert-recipients",
+                percent_encode(environment_id)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Replace error alert recipients configured for an auth environment.
+    pub fn set_environment_alert_recipients(
+        &self,
+        environment_id: &str,
+        request: &SiteAlertDestinationRequest,
+        company_slug: Option<&str>,
+    ) -> Result<AppEnvironmentAlertDestination> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/environments/{}/alert-recipients",
+                percent_encode(environment_id)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Enable or disable scrubbed error message capture for every Site linked to an environment.
+    pub fn set_environment_error_message_capture(
+        &self,
+        environment_id: &str,
+        request: &ErrorMessageCaptureRequest,
+        company_slug: Option<&str>,
+    ) -> Result<AppErrorMessageCaptureResponse> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/environments/{}/error-message-capture",
+                percent_encode(environment_id)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// List uploaded error source maps.
+    pub fn list_error_source_maps(
+        &self,
+        site_uuid: Option<&str>,
+        release_name: Option<&str>,
+        company_slug: Option<&str>,
+    ) -> Result<ErrorSourceMapListResponse> {
+        let path = api_path(
+            "/api/v1/error-sourcemaps".to_owned(),
+            &[
+                ("siteUuid", site_uuid.map(str::to_owned)),
+                ("releaseName", release_name.map(str::to_owned)),
+            ],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Upload an error source map for a Site release artifact.
+    pub fn upload_error_source_map(
+        &self,
+        request: &ErrorSourceMapUploadRequest,
+        company_slug: Option<&str>,
+    ) -> Result<ErrorSourceMapSummary> {
+        let path = api_path("/api/v1/error-sourcemaps".to_owned(), &[], company_slug);
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Delete one uploaded error source map.
+    pub fn delete_error_source_map(
+        &self,
+        source_map_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<()> {
+        let path = api_path(
+            format!(
+                "/api/v1/error-sourcemaps/{}",
+                percent_encode(source_map_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+    }
+
+    /// Delete every uploaded error source map for a Site release.
+    pub fn delete_error_source_maps_by_release(
+        &self,
+        site_uuid: &str,
+        release_name: &str,
+        company_slug: Option<&str>,
+    ) -> Result<ErrorSourceMapReleaseDeleteResponse> {
+        let path = api_path(
+            "/api/v1/error-sourcemaps/releases".to_owned(),
+            &[
+                ("siteUuid", Some(site_uuid.to_owned())),
+                ("releaseName", Some(release_name.to_owned())),
+            ],
+            company_slug,
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+    }
+
+    /// Record or update the commit metadata for a release.
+    pub fn upsert_release_commit(
+        &self,
+        request: &ReleaseCommitRequest,
+        company_slug: Option<&str>,
+    ) -> Result<ReleaseCommitSummary> {
+        let path = api_path("/api/v1/releases/commits".to_owned(), &[], company_slug);
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List error issue exports for a tenant.
+    pub fn list_error_issue_exports(
+        &self,
+        company_slug: Option<&str>,
+    ) -> Result<ErrorIssueExportListResponse> {
+        let path = api_path("/api/v1/error-issues/exports".to_owned(), &[], company_slug);
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Start an error issue export in JSON or CSV format.
+    pub fn create_error_issue_export(
+        &self,
+        request: &ErrorIssueExportRequest,
+        company_slug: Option<&str>,
+    ) -> Result<ErrorIssueExport> {
+        let path = api_path("/api/v1/error-issues/exports".to_owned(), &[], company_slug);
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Get the status and metadata of one error issue export.
+    pub fn get_error_issue_export(
+        &self,
+        export_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<ErrorIssueExport> {
+        let path = api_path(
+            format!(
+                "/api/v1/error-issues/exports/{}",
+                percent_encode(export_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Download a completed error issue export as raw JSON or CSV bytes.
+    pub fn download_error_issue_export(
+        &self,
+        export_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<ErrorIssueExportDownload> {
+        let path = api_path(
+            format!(
+                "/api/v1/error-issues/exports/{}/download",
+                percent_encode(export_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        let response = self.send_bytes(Method::Get, &path, None)?;
+        let content_type = response
+            .header("content-type")
+            .unwrap_or("application/octet-stream")
+            .to_owned();
+        Ok(ErrorIssueExportDownload {
+            content_type,
+            bytes: response.body,
+        })
     }
 }

@@ -35,7 +35,7 @@ the consuming binary's `[profile.release]`.
 use custd_sdk::{CustdClient, DeviceLogin, MeasurementForecastRunRequest};
 
 let login = DeviceLogin {
-    issuer_url: "https://auth.custd.com".into(),
+    issuer_url: "https://login.custd.com".into(),
     client_id: "<public client id>".into(),
     scopes: vec!["openid".into(), "offline_access".into()],
     audience: Some("custd".into()),

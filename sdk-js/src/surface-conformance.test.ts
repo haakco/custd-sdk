@@ -721,6 +721,37 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.siteDomains.listDNSHistory("domainUuid-1", { companySlug: "acme" }),
   },
   {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/registration-history",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getRegistrationHistory("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/moves",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.listDomainMoves("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/moves",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.startDomainMove("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/moves/{moveUuid}",
+    params: { domainUuid: "domainUuid-1", moveUuid: "moveUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getDomainMove("domainUuid-1", "moveUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/moves/{moveUuid}/extend",
+    params: { domainUuid: "domainUuid-1", moveUuid: "moveUuid-1" },
+    call: (c) =>
+      c.custd.admin.siteDomains.extendDomainMove("domainUuid-1", "moveUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/moves/{moveUuid}/cancel",
+    params: { domainUuid: "domainUuid-1", moveUuid: "moveUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.cancelDomainMove("domainUuid-1", "moveUuid-1", { companySlug: "acme" }),
+  },
+  {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/dmarc-reports",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.getDMARCReports("domainUuid-1", { companySlug: "acme" }),

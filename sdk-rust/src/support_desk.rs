@@ -95,7 +95,12 @@ pub struct SupportTicketLink {
     pub id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub console_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_environment_uuid: Option<String>,
     #[serde(default)]
     pub staff_only: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -201,6 +206,8 @@ pub struct SupportPublicMessage {
     pub author_name: String,
     pub source_slug: String,
     pub text: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attachments: Option<Vec<SupportAttachment>>,
     pub created_at: String,
 }
 
@@ -346,7 +353,8 @@ pub struct SupportMailboxSource {
     #[serde(default)]
     pub test_verified: bool,
     pub created_at: String,
-    pub updated_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub updated_at: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -463,8 +471,107 @@ pub struct ListSupportQueueOptions {
     pub mailbox_uuid: Option<String>,
     pub source: Option<String>,
     pub query: Option<String>,
+    pub error_uuid: Option<String>,
     pub limit: Option<i64>,
     pub cursor: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportDeskEnvironment {
+    pub desk_uuid: String,
+    pub environment_uuid: String,
+    pub app_name: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListSupportDeskEnvironmentsResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub items: Vec<SupportDeskEnvironment>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConnectSupportDeskEnvironmentRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_name: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddSupportMailboxSourceRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_slug: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SendSupportSourceTestRequest {
+    pub forward_email: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportSourceTestResponse {
+    pub message_id: String,
+    pub sent_at: String,
+    pub sent_to: String,
+    pub source_uuid: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OpenHeldSupportMailResponse {
+    pub opened_count: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub tickets: Vec<SupportStaffTicket>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateSupportTicketLinkRequest {
+    pub kind: String,
+    pub target_uuid: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MoveSupportTicketMailboxRequest {
+    pub mailbox_uuid: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkSupportTicketAccountRequest {
+    pub account_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub account_name: Option<String>,
+    pub environment_uuid: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportRequesterSummary {
+    pub requester: SupportRequester,
+    pub ticket_count: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListSupportRequestersResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub items: Vec<SupportRequesterSummary>,
+}
+
+/// Raw bytes downloaded from a signed Support Desk attachment URL.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SupportDownloadedAttachment {
+    pub content_type: String,
+    pub content_disposition: Option<String>,
+    pub bytes: Vec<u8>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1149,6 +1256,7 @@ impl CustdClient {
                 ("mailboxUuid", options.mailbox_uuid.clone()),
                 ("source", options.source.clone()),
                 ("q", options.query.clone()),
+                ("errorUuid", options.error_uuid.clone()),
                 ("limit", options.limit.map(|v| v.to_string())),
                 ("cursor", options.cursor.clone()),
             ],
@@ -1409,6 +1517,324 @@ impl CustdClient {
             NO_BODY,
             None,
         )
+    }
+
+    /// Download a ready Support Desk export archive as raw ZIP bytes.
+    pub fn download_support_export(
+        &self,
+        desk_uuid: &str,
+        export_uuid: &str,
+    ) -> SupportResult<Vec<u8>> {
+        let base = desk_path(desk_uuid)?;
+        let eid = require_non_empty(export_uuid, "exportUuid")?;
+        let path = format!("{base}/exports/{}?download=true", percent_encode(eid));
+        let resp = support_exchange(
+            self,
+            Method::Get,
+            &path,
+            &[("Accept", "application/zip")],
+            None,
+        )?;
+        Ok(resp.body)
+    }
+
+    pub fn list_support_desk_environments(
+        &self,
+        desk_uuid: &str,
+    ) -> SupportResult<ListSupportDeskEnvironmentsResponse> {
+        let base = desk_path(desk_uuid)?;
+        support_json(
+            self,
+            Method::Get,
+            &format!("{base}/environments"),
+            NO_BODY,
+            None,
+        )
+    }
+
+    pub fn connect_support_desk_environment(
+        &self,
+        desk_uuid: &str,
+        environment_uuid: &str,
+        request: &ConnectSupportDeskEnvironmentRequest,
+    ) -> SupportResult<SupportDeskEnvironment> {
+        let base = desk_path(desk_uuid)?;
+        let eid = require_non_empty(environment_uuid, "environmentUuid")?;
+        support_json(
+            self,
+            Method::Put,
+            &format!("{base}/environments/{}", percent_encode(eid)),
+            Some(request),
+            None,
+        )
+    }
+
+    pub fn disconnect_support_desk_environment(
+        &self,
+        desk_uuid: &str,
+        environment_uuid: &str,
+    ) -> SupportResult<()> {
+        let base = desk_path(desk_uuid)?;
+        let eid = require_non_empty(environment_uuid, "environmentUuid")?;
+        support_void(
+            self,
+            Method::Delete,
+            &format!("{base}/environments/{}", percent_encode(eid)),
+            NO_BODY,
+            None,
+        )
+    }
+
+    pub fn add_support_mailbox_source(
+        &self,
+        desk_uuid: &str,
+        mailbox_uuid: &str,
+        request: &AddSupportMailboxSourceRequest,
+    ) -> SupportResult<SupportMailboxSource> {
+        let base = desk_path(desk_uuid)?;
+        let mid = require_non_empty(mailbox_uuid, "mailboxUuid")?;
+        support_json(
+            self,
+            Method::Post,
+            &format!("{base}/mailboxes/{}/sources", percent_encode(mid)),
+            Some(request),
+            None,
+        )
+    }
+
+    pub fn delete_support_mailbox_source(
+        &self,
+        desk_uuid: &str,
+        source_uuid: &str,
+    ) -> SupportResult<()> {
+        let base = desk_path(desk_uuid)?;
+        let sid = require_non_empty(source_uuid, "sourceUuid")?;
+        support_void(
+            self,
+            Method::Delete,
+            &format!("{base}/sources/{}", percent_encode(sid)),
+            NO_BODY,
+            None,
+        )
+    }
+
+    pub fn test_support_mailbox_source(
+        &self,
+        desk_uuid: &str,
+        source_uuid: &str,
+        request: &SendSupportSourceTestRequest,
+    ) -> SupportResult<SupportSourceTestResponse> {
+        let base = desk_path(desk_uuid)?;
+        let sid = require_non_empty(source_uuid, "sourceUuid")?;
+        support_json(
+            self,
+            Method::Post,
+            &format!("{base}/sources/{}/test", percent_encode(sid)),
+            Some(request),
+            None,
+        )
+    }
+
+    pub fn open_held_support_mailbox_mail(
+        &self,
+        desk_uuid: &str,
+        source_uuid: &str,
+    ) -> SupportResult<OpenHeldSupportMailResponse> {
+        let base = desk_path(desk_uuid)?;
+        let sid = require_non_empty(source_uuid, "sourceUuid")?;
+        support_json(
+            self,
+            Method::Post,
+            &format!("{base}/sources/{}/open-held", percent_encode(sid)),
+            NO_BODY,
+            None,
+        )
+    }
+
+    pub fn add_support_ticket_link(
+        &self,
+        desk_uuid: &str,
+        ticket_uuid: &str,
+        request: &CreateSupportTicketLinkRequest,
+    ) -> SupportResult<SupportTicketLink> {
+        let base = desk_path(desk_uuid)?;
+        let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
+        support_json(
+            self,
+            Method::Post,
+            &format!("{base}/staff/tickets/{}/links", percent_encode(tid)),
+            Some(request),
+            None,
+        )
+    }
+
+    pub fn delete_support_ticket_link(
+        &self,
+        desk_uuid: &str,
+        ticket_uuid: &str,
+        link_uuid: &str,
+    ) -> SupportResult<()> {
+        let base = desk_path(desk_uuid)?;
+        let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
+        let lid = require_non_empty(link_uuid, "linkUuid")?;
+        support_void(
+            self,
+            Method::Delete,
+            &format!(
+                "{base}/staff/tickets/{}/links/{}",
+                percent_encode(tid),
+                percent_encode(lid)
+            ),
+            NO_BODY,
+            None,
+        )
+    }
+
+    pub fn move_support_ticket_mailbox(
+        &self,
+        desk_uuid: &str,
+        ticket_uuid: &str,
+        request: &MoveSupportTicketMailboxRequest,
+    ) -> SupportResult<SupportStaffTicket> {
+        let base = desk_path(desk_uuid)?;
+        let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
+        support_json(
+            self,
+            Method::Put,
+            &format!("{base}/staff/tickets/{}/mailbox", percent_encode(tid)),
+            Some(request),
+            None,
+        )
+    }
+
+    pub fn link_support_ticket_account(
+        &self,
+        desk_uuid: &str,
+        ticket_uuid: &str,
+        request: &LinkSupportTicketAccountRequest,
+    ) -> SupportResult<SupportStaffTicket> {
+        let base = desk_path(desk_uuid)?;
+        let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
+        support_json(
+            self,
+            Method::Put,
+            &format!("{base}/staff/tickets/{}/account", percent_encode(tid)),
+            Some(request),
+            None,
+        )
+    }
+
+    pub fn upload_support_staff_attachment(
+        &self,
+        desk_uuid: &str,
+        filename: &str,
+        data: &[u8],
+    ) -> SupportResult<SupportAttachment> {
+        let base = desk_path(desk_uuid)?;
+        let name = require_non_empty(filename, "filename")?.replace(['"', '\r', '\n'], "_");
+        let path = format!("{base}/staff/attachments");
+        let boundary = "custd-support-boundary-7a9b3c";
+        let mut payload = Vec::new();
+        payload.extend_from_slice(
+            format!(
+                "--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+            )
+            .as_bytes(),
+        );
+        payload.extend_from_slice(data);
+        payload.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
+        let content_type = format!("multipart/form-data; boundary={boundary}");
+        let resp = support_exchange(
+            self,
+            Method::Post,
+            &path,
+            &[],
+            Some((&content_type, payload)),
+        )?;
+        decode_support_json(&resp.body)
+    }
+
+    pub fn create_support_staff_attachment_link(
+        &self,
+        desk_uuid: &str,
+        attachment_uuid: &str,
+        request: &CreateSupportDownloadLinkInput,
+    ) -> SupportResult<SupportDownloadLink> {
+        let base = desk_path(desk_uuid)?;
+        let aid = require_non_empty(attachment_uuid, "attachmentUuid")?;
+        support_json(
+            self,
+            Method::Post,
+            &format!("{base}/staff/attachments/{}/link", percent_encode(aid)),
+            Some(request),
+            None,
+        )
+    }
+
+    pub fn search_support_requesters(
+        &self,
+        desk_uuid: &str,
+        email: Option<&str>,
+    ) -> SupportResult<ListSupportRequestersResponse> {
+        let base = desk_path(desk_uuid)?;
+        let path = api_path(
+            format!("{base}/staff/requesters"),
+            &[("email", email.map(str::to_owned))],
+            None,
+        );
+        support_json(self, Method::Get, &path, NO_BODY, None)
+    }
+
+    pub fn anonymise_support_staff_requester(
+        &self,
+        desk_uuid: &str,
+        requester_uuid: &str,
+    ) -> SupportResult<SupportRequester> {
+        let base = desk_path(desk_uuid)?;
+        let rid = require_non_empty(requester_uuid, "requesterUuid")?;
+        support_json(
+            self,
+            Method::Post,
+            &format!("{base}/staff/requesters/{}/anonymise", percent_encode(rid)),
+            NO_BODY,
+            None,
+        )
+    }
+
+    pub fn erase_support_staff_account(
+        &self,
+        desk_uuid: &str,
+        account_uuid: &str,
+    ) -> SupportResult<SupportErasureSummary> {
+        let base = desk_path(desk_uuid)?;
+        let aid = require_non_empty(account_uuid, "accountUuid")?;
+        support_json(
+            self,
+            Method::Delete,
+            &format!("{base}/staff/accounts/{}", percent_encode(aid)),
+            NO_BODY,
+            None,
+        )
+    }
+
+    /// Download a Support Desk attachment using a signed download token.
+    pub fn download_support_attachment_by_token(
+        &self,
+        token: &str,
+    ) -> SupportResult<SupportDownloadedAttachment> {
+        let tok = require_non_empty(token, "token")?;
+        let path = format!("/api/v1/support/downloads/{}", percent_encode(tok));
+        let resp = support_exchange(self, Method::Get, &path, &[("Accept", "*/*")], None)?;
+        let content_type = resp
+            .header("content-type")
+            .unwrap_or("application/octet-stream")
+            .to_owned();
+        let content_disposition = resp.header("content-disposition").map(str::to_owned);
+        Ok(SupportDownloadedAttachment {
+            content_type,
+            content_disposition,
+            bytes: resp.body,
+        })
     }
 
     // --- Environment Server Credentials (P0d) ---

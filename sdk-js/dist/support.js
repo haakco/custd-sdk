@@ -183,6 +183,7 @@ export class SupportClient {
             mailboxUuid: query?.mailboxUuid,
             source: query?.source,
             q: query?.query,
+            errorUuid: query?.errorUuid,
             limit: query?.limit,
             cursor: query?.cursor,
         });
@@ -205,6 +206,27 @@ export class SupportClient {
     }
     updateMailbox(deskUuid, mailboxUuid, request, options) {
         return supportJson(this.send, "PATCH", `${deskPath(deskUuid)}/mailboxes/${encodeURIComponent(requireId(mailboxUuid, "mailboxUuid"))}`, request, options);
+    }
+    listDeskEnvironments(deskUuid, options) {
+        return supportJson(this.send, "GET", `${deskPath(deskUuid)}/environments`, undefined, options);
+    }
+    connectDeskEnvironment(deskUuid, environmentUuid, request, options) {
+        return supportJson(this.send, "PUT", `${deskPath(deskUuid)}/environments/${encodeURIComponent(requireId(environmentUuid, "environmentUuid"))}`, request ?? {}, options);
+    }
+    async disconnectDeskEnvironment(deskUuid, environmentUuid, options) {
+        await supportVoid(this.send, "DELETE", `${deskPath(deskUuid)}/environments/${encodeURIComponent(requireId(environmentUuid, "environmentUuid"))}`, undefined, options);
+    }
+    addMailboxSource(deskUuid, mailboxUuid, request, options) {
+        return supportJson(this.send, "POST", `${deskPath(deskUuid)}/mailboxes/${encodeURIComponent(requireId(mailboxUuid, "mailboxUuid"))}/sources`, request ?? {}, options);
+    }
+    async deleteMailboxSource(deskUuid, sourceUuid, options) {
+        await supportVoid(this.send, "DELETE", `${deskPath(deskUuid)}/sources/${encodeURIComponent(requireId(sourceUuid, "sourceUuid"))}`, undefined, options);
+    }
+    testMailboxSource(deskUuid, sourceUuid, request, options) {
+        return supportJson(this.send, "POST", `${deskPath(deskUuid)}/sources/${encodeURIComponent(requireId(sourceUuid, "sourceUuid"))}/test`, request, options);
+    }
+    openHeldMailboxMail(deskUuid, sourceUuid, options) {
+        return supportJson(this.send, "POST", `${deskPath(deskUuid)}/sources/${encodeURIComponent(requireId(sourceUuid, "sourceUuid"))}/open-held`, undefined, options);
     }
     openStaffTicket(deskUuid, request, options) {
         return supportJson(this.send, "POST", `${deskPath(deskUuid)}/staff/tickets`, request, options);
@@ -234,11 +256,46 @@ export class SupportClient {
     retryDelivery(deskUuid, deliveryUuid, options) {
         return supportJson(this.send, "POST", `${deskPath(deskUuid)}/staff/deliveries/${encodeURIComponent(requireId(deliveryUuid, "deliveryUuid"))}/retry`, undefined, options);
     }
+    addStaffTicketLink(deskUuid, ticketUuid, request, options) {
+        return supportJson(this.send, "POST", `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/links`, request, options);
+    }
+    async deleteStaffTicketLink(deskUuid, ticketUuid, linkUuid, options) {
+        await supportVoid(this.send, "DELETE", `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/links/${encodeURIComponent(requireId(linkUuid, "linkUuid"))}`, undefined, options);
+    }
+    moveTicketMailbox(deskUuid, ticketUuid, request, options) {
+        return supportJson(this.send, "PUT", `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/mailbox`, request, options);
+    }
+    linkTicketAccount(deskUuid, ticketUuid, request, options) {
+        return supportJson(this.send, "PUT", `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/account`, request, options);
+    }
+    uploadStaffAttachment(deskUuid, filename, data, options) {
+        const name = requireId(filename, "filename");
+        const { boundary, payload } = buildMultipartAttachment(undefined, name, data);
+        return supportJson(this.send, "POST", `${deskPath(deskUuid)}/staff/attachments`, payload, options, { "Content-Type": `multipart/form-data; boundary=${boundary}` });
+    }
+    createStaffAttachmentLink(deskUuid, attachmentUuid, request, options) {
+        return supportJson(this.send, "POST", `${deskPath(deskUuid)}/staff/attachments/${encodeURIComponent(requireId(attachmentUuid, "attachmentUuid"))}/link`, request, options);
+    }
+    searchRequesters(deskUuid, email, options) {
+        const qs = buildQuery({ email });
+        return supportJson(this.send, "GET", `${deskPath(deskUuid)}/staff/requesters${qs}`, undefined, options);
+    }
+    anonymiseStaffRequester(deskUuid, requesterUuid, options) {
+        return supportJson(this.send, "POST", `${deskPath(deskUuid)}/staff/requesters/${encodeURIComponent(requireId(requesterUuid, "requesterUuid"))}/anonymise`, undefined, options);
+    }
+    eraseStaffAccount(deskUuid, accountUuid, options) {
+        return supportJson(this.send, "DELETE", `${deskPath(deskUuid)}/staff/accounts/${encodeURIComponent(requireId(accountUuid, "accountUuid"))}`, undefined, options);
+    }
+    async downloadAttachmentByToken(token, options) {
+        const response = await supportExchange(this.send, "GET", `/support/downloads/${encodeURIComponent(requireId(token, "token"))}`, undefined, options);
+        return new Uint8Array(await response.arrayBuffer());
+    }
     createExport(deskUuid, options) {
         return supportJson(this.send, "POST", `${deskPath(deskUuid)}/exports`, undefined, options);
     }
     getExport(deskUuid, exportUuid, options) {
-        return supportJson(this.send, "GET", `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}`, undefined, options);
+        const qs = buildQuery({ download: options?.download ? "true" : undefined });
+        return supportJson(this.send, "GET", `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}${qs}`, undefined, options);
     }
 }
 function deskPath(deskUuid) {
@@ -334,9 +391,10 @@ function buildMultipartAttachment(accountId, filename, data) {
     const boundary = `custd-support-${Date.now().toString(16)}`;
     const enc = new TextEncoder();
     const safeName = filename.replace(/["\r\n]/g, "_");
-    const head = enc.encode(`--${boundary}\r\n` +
-        `Content-Disposition: form-data; name="accountId"\r\n\r\n` +
-        `${accountId}\r\n` +
+    const accountPart = accountId
+        ? `--${boundary}\r\nContent-Disposition: form-data; name="accountId"\r\n\r\n${accountId}\r\n`
+        : "";
+    const head = enc.encode(accountPart +
         `--${boundary}\r\n` +
         `Content-Disposition: form-data; name="file"; filename="${safeName}"\r\n` +
         `Content-Type: application/octet-stream\r\n\r\n`);

@@ -66,6 +66,9 @@ UNCHECKED_BODY: dict[str, str] = {
     "admin-api GET /api/v1/admin/audit/events/export": (
         "the method streams the raw download (format=csv or json) into a writer, not a decoded page"
     ),
+    "admin-api GET /api/v1/error-issues/exports/{exportUuid}/download": (
+        "the method streams raw JSON or CSV export bytes, not a JSON document"
+    ),
     "files-api GET /api/v1/files/downloads/{grantToken}": (
         "the method returns raw downloaded file bytes, not a JSON document"
     ),

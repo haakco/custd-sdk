@@ -107,9 +107,10 @@ export class ErrorCaptureClient {
             : undefined;
         return this.deliver(() => createErrorCaptureEvent(request, this.config), scrubbedMessage);
     }
-    /** Sends an exception-less message event matching Custd's rich error-occurred schema. */
+    /** Sends an exception-less message event matching Custd's rich error-occurred schema when includeErrorMessage is enabled. */
     async captureMessage(request) {
-        if (!request.message ||
+        if (!this.config.includeErrorMessage ||
+            !request.message ||
             typeof request.message !== "string" ||
             (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash))) {
             return { outcome: "rejected" };
@@ -136,7 +137,7 @@ export class ErrorCaptureClient {
                 timestamp: new Date(this.now()).toISOString(),
                 platform: "javascript",
                 level: request.level ?? "info",
-                message: request.message.slice(0, 4096),
+                message: scrubErrorMessage(request.message),
                 environment: this.config.environment,
                 release: this.config.release,
                 sdk: { name: "custd.javascript", version: SDK_VERSION },

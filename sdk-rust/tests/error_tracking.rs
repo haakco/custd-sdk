@@ -8,9 +8,12 @@ use std::time::Duration;
 
 use custd_sdk::{
     CustdClient, Error, ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode,
-    ErrorIssueListQuery, ErrorIssueListResponse, SiteCollector, hash_user_key, scrub_error_message,
+    ErrorIssueExportFormat, ErrorIssueExportRequest, ErrorIssueExportStatus, ErrorIssueListQuery,
+    ErrorIssueListResponse, ErrorMessageCaptureRequest, ErrorSourceMapUploadRequest,
+    ReleaseCommitRequest, ServerErrorSiteEnabledRequest, SiteAlertDestinationRequest,
+    SiteAppEnvironmentLinkRequest, SiteCollector, hash_user_key, scrub_error_message,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use support::{FakeServer, answer};
 
 const WRITE_KEY: &str = "site_pk_kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk";
@@ -181,6 +184,14 @@ fn message_excluded_by_default_and_scrubbed_when_opted_in() {
 fn user_key_hash_validates_and_maps_to_user_id() {
     let expected = "fcdec6df4d44dbc637c7c5b58efface52a7f8a88535423430255be0bb89bedd8";
     assert_eq!(hash_user_key("user-123"), expected);
+    assert_eq!(
+        hash_user_key("  alice@example.test  "),
+        hash_user_key("alice@example.test")
+    );
+    assert_eq!(
+        hash_user_key("abc"),
+        "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    );
 
     let server = FakeServer::start(vec![answer(202, "{}")]);
     let collector = SiteCollector::new(&server.base_url, WRITE_KEY, "https://app.example").unwrap();
@@ -296,4 +307,345 @@ fn list_error_issues_query_sends_app_environment_id_and_decodes_app_fields() {
     assert_eq!(listed.issues[1].app_environment_id, None);
     assert_eq!(listed.issues[2].app_environment_id, None);
     assert_eq!(listed.issues[2].affected_users, None);
+}
+
+#[test]
+fn f4_error_tracking_routes_encode_and_decode() {
+    let site_json = r#"{
+        "allowedEnvironments": ["production"],
+        "allowedOrigins": ["https://app.example"],
+        "captureErrorMessages": true,
+        "companySlug": "acme",
+        "enabled": true,
+        "environment": "production",
+        "identityMode": "cookieless",
+        "linkedAppEnvironmentId": "env-1",
+        "linkedAppName": "Billing",
+        "linkedEnvironmentName": "Production",
+        "managedByCustd": true,
+        "name": "Billing server",
+        "rateLimitPerMinute": 60,
+        "retentionDays": 30,
+        "sendDefaultPii": false,
+        "siteUuid": "site-1"
+    }"#;
+    let export_json = r#"{
+        "appEnvironmentId": "env-1",
+        "createdAt": "2026-12-20T00:00:00Z",
+        "format": "csv",
+        "issueCount": 4,
+        "status": "completed",
+        "uuid": "exp-1"
+    }"#;
+    let source_map_json = r#"{
+        "artifactPath": "assets/app.js.map",
+        "byteSize": 128,
+        "contentSha256": "deadbeef",
+        "createdAt": "2026-12-20T00:00:00Z",
+        "releaseName": "1.2.3",
+        "siteUuid": "site-1",
+        "uuid": "sm-1"
+    }"#;
+    let alert_dest_json = r#"{
+        "environmentId": "env-1",
+        "recipients": [{"userUuid": "u-1", "name": "Alice", "email": "alice@example.test"}]
+    }"#;
+
+    let server = FakeServer::start(vec![
+        answer(200, site_json),
+        answer(
+            200,
+            r#"{"suggestions":[{"siteUuid":"site-1","siteName":"Web","environment":"production","candidates":[{"environmentId":"env-1","appSlug":"billing","appName":"Billing","environmentSlug":"prod","environmentName":"Production","reason":"origin","score":90}]}]}"#,
+        ),
+        answer(200, site_json),
+        answer(
+            200,
+            &format!(r#"{{"created":true,"site":{site_json},"writeKey":"site_pk_new"}}"#),
+        ),
+        answer(200, r#"{"writeKey":"site_pk_rotated"}"#),
+        answer(200, site_json),
+        answer(200, alert_dest_json),
+        answer(200, alert_dest_json),
+        answer(200, r#"{"updatedCount":2}"#),
+        answer(200, &format!(r#"{{"sourceMaps":[{source_map_json}]}}"#)),
+        answer(200, source_map_json),
+        support::Answer {
+            status: 204,
+            headers: vec![],
+            body: String::new(),
+        },
+        answer(200, r#"{"deletedCount":3}"#),
+        answer(
+            200,
+            r#"{"commitSha":"abc123","releaseName":"1.2.3","repository":"haakco/app","updatedAt":"2026-12-20T00:00:00Z"}"#,
+        ),
+        answer(200, &format!(r#"{{"exports":[{export_json}]}}"#)),
+        answer(200, export_json),
+        answer(200, export_json),
+        support::Answer {
+            status: 200,
+            headers: vec![("Content-Type", "text/csv; charset=utf-8")],
+            body: "uuid,title\ni-1,Boom\n".to_owned(),
+        },
+    ]);
+
+    let client = CustdClient::new(&server.base_url, "tok");
+
+    let linked = client
+        .set_site_app_environment(
+            "site-1",
+            &SiteAppEnvironmentLinkRequest {
+                environment_id: None,
+            },
+            Some("acme"),
+        )
+        .unwrap();
+    assert!(linked.capture_error_messages);
+    assert!(linked.managed_by_custd);
+    assert!(!linked.send_default_pii);
+    assert_eq!(linked.linked_app_environment_id.as_deref(), Some("env-1"));
+    let req = server.next();
+    assert_eq!(req.method, "PUT");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/site-1/app-environment?companySlug=acme"
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&req.body).unwrap(),
+        json!({"environmentId": null})
+    );
+
+    let suggestions = client.list_site_app_link_suggestions(Some("acme")).unwrap();
+    assert_eq!(suggestions.suggestions[0].candidates[0].score, 90);
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/app-link-suggestions?companySlug=acme"
+    );
+
+    let captured = client
+        .set_site_error_message_capture(
+            "site-1",
+            &ErrorMessageCaptureRequest { enabled: true },
+            Some("acme"),
+        )
+        .unwrap();
+    assert!(captured.capture_error_messages);
+    let req = server.next();
+    assert_eq!(req.method, "PUT");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/site-1/error-message-capture?companySlug=acme"
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&req.body).unwrap(),
+        json!({"enabled": true})
+    );
+
+    let ensured = client
+        .ensure_environment_server_error_site("env-1", Some("acme"))
+        .unwrap();
+    assert!(ensured.created);
+    assert_eq!(ensured.write_key.as_deref(), Some("site_pk_new"));
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        "/api/v1/admin/environments/env-1/server-error-site?companySlug=acme"
+    );
+
+    let rotated = client
+        .rotate_environment_server_error_site_key("env-1", Some("acme"))
+        .unwrap();
+    assert_eq!(rotated.write_key, "site_pk_rotated");
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        "/api/v1/admin/environments/env-1/server-error-site/rotate-key?companySlug=acme"
+    );
+
+    let toggled = client
+        .set_environment_server_error_site_enabled(
+            "env-1",
+            &ServerErrorSiteEnabledRequest { enabled: false },
+            Some("acme"),
+        )
+        .unwrap();
+    assert_eq!(toggled.site_uuid, "site-1");
+    let req = server.next();
+    assert_eq!(req.method, "PUT");
+    assert_eq!(
+        req.target,
+        "/api/v1/admin/environments/env-1/server-error-site/enabled?companySlug=acme"
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&req.body).unwrap(),
+        json!({"enabled": false})
+    );
+
+    let recipients = client
+        .get_environment_alert_recipients("env-1", Some("acme"))
+        .unwrap();
+    assert_eq!(recipients.recipients[0].user_uuid, "u-1");
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(
+        req.target,
+        "/api/v1/admin/environments/env-1/alert-recipients?companySlug=acme"
+    );
+
+    let updated_recipients = client
+        .set_environment_alert_recipients(
+            "env-1",
+            &SiteAlertDestinationRequest {
+                member_uuids: vec![],
+            },
+            Some("acme"),
+        )
+        .unwrap();
+    assert_eq!(updated_recipients.environment_id, "env-1");
+    let req = server.next();
+    assert_eq!(req.method, "PUT");
+    assert_eq!(
+        req.target,
+        "/api/v1/admin/environments/env-1/alert-recipients?companySlug=acme"
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&req.body).unwrap(),
+        json!({"memberUuids": []})
+    );
+
+    let env_capture = client
+        .set_environment_error_message_capture(
+            "env-1",
+            &ErrorMessageCaptureRequest { enabled: true },
+            Some("acme"),
+        )
+        .unwrap();
+    assert_eq!(env_capture.updated_count, 2);
+    let req = server.next();
+    assert_eq!(req.method, "PUT");
+    assert_eq!(
+        req.target,
+        "/api/v1/admin/environments/env-1/error-message-capture?companySlug=acme"
+    );
+
+    let maps = client
+        .list_error_source_maps(Some("site-1"), Some("1.2.3"), Some("acme"))
+        .unwrap();
+    assert_eq!(maps.source_maps[0].uuid, "sm-1");
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(
+        req.target,
+        "/api/v1/error-sourcemaps?siteUuid=site-1&releaseName=1.2.3&companySlug=acme"
+    );
+
+    let uploaded = client
+        .upload_error_source_map(
+            &ErrorSourceMapUploadRequest {
+                artifact_path: "assets/app.js.map".to_owned(),
+                content: "{}".to_owned(),
+                release_name: "1.2.3".to_owned(),
+                site_uuid: "site-1".to_owned(),
+            },
+            Some("acme"),
+        )
+        .unwrap();
+    assert_eq!(uploaded.byte_size, 128);
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(req.target, "/api/v1/error-sourcemaps?companySlug=acme");
+    assert_eq!(
+        serde_json::from_str::<Value>(&req.body).unwrap(),
+        json!({
+            "artifactPath": "assets/app.js.map",
+            "content": "{}",
+            "releaseName": "1.2.3",
+            "siteUuid": "site-1"
+        })
+    );
+
+    client
+        .delete_error_source_map("sm-1", Some("acme"))
+        .unwrap();
+    let req = server.next();
+    assert_eq!(req.method, "DELETE");
+    assert_eq!(req.target, "/api/v1/error-sourcemaps/sm-1?companySlug=acme");
+
+    let deleted_release = client
+        .delete_error_source_maps_by_release("site-1", "1.2.3", Some("acme"))
+        .unwrap();
+    assert_eq!(deleted_release.deleted_count, 3);
+    let req = server.next();
+    assert_eq!(req.method, "DELETE");
+    assert_eq!(
+        req.target,
+        "/api/v1/error-sourcemaps/releases?siteUuid=site-1&releaseName=1.2.3&companySlug=acme"
+    );
+
+    let commit = client
+        .upsert_release_commit(
+            &ReleaseCommitRequest {
+                active_until: None,
+                commit_sha: "abc123".to_owned(),
+                release_name: "1.2.3".to_owned(),
+                repository: "haakco/app".to_owned(),
+            },
+            Some("acme"),
+        )
+        .unwrap();
+    assert_eq!(commit.commit_sha, "abc123");
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(req.target, "/api/v1/releases/commits?companySlug=acme");
+
+    let exports = client.list_error_issue_exports(Some("acme")).unwrap();
+    assert_eq!(exports.exports[0].status, ErrorIssueExportStatus::Completed);
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(req.target, "/api/v1/error-issues/exports?companySlug=acme");
+
+    let created_export = client
+        .create_error_issue_export(
+            &ErrorIssueExportRequest {
+                app_environment_id: Some("env-1".to_owned()),
+                format: ErrorIssueExportFormat::Csv,
+            },
+            Some("acme"),
+        )
+        .unwrap();
+    assert_eq!(created_export.format, ErrorIssueExportFormat::Csv);
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(req.target, "/api/v1/error-issues/exports?companySlug=acme");
+    assert_eq!(
+        serde_json::from_str::<Value>(&req.body).unwrap(),
+        json!({"appEnvironmentId": "env-1", "format": "csv"})
+    );
+
+    let fetched_export = client
+        .get_error_issue_export("exp-1", Some("acme"))
+        .unwrap();
+    assert_eq!(fetched_export.issue_count, 4);
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(
+        req.target,
+        "/api/v1/error-issues/exports/exp-1?companySlug=acme"
+    );
+
+    let downloaded = client
+        .download_error_issue_export("exp-1", Some("acme"))
+        .unwrap();
+    assert_eq!(downloaded.content_type, "text/csv; charset=utf-8");
+    assert_eq!(downloaded.bytes, b"uuid,title\ni-1,Boom\n");
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(
+        req.target,
+        "/api/v1/error-issues/exports/exp-1/download?companySlug=acme"
+    );
 }

@@ -93,4 +93,21 @@ final class SiteAIClientTest extends TestCase
             'GET http://localhost:8080/api/v1/admin/site-insights/ai-usage',
         ], array_column($calls, 'route'));
     }
+
+    public function testSettingsAndUsageForwardCompanySlugWhenGiven(): void
+    {
+        $settings = $this->replay($calls, 'settings')->ai();
+        $settings->getSettings('hc-space-1');
+        $settings->setSettings(new SiteAISettingsRequest(SiteAIMode::OWN_KEY, 10_000_000, SiteAIProvider::OPENAI), 'hc-space-1');
+
+        $this->replay($usageCalls, 'tenantUsage')->ai()->getTenantUsage('hc-space-1');
+
+        self::assertSame([
+            'GET http://localhost:8080/api/v1/site-domains/ai-settings?companySlug=hc-space-1',
+            'PUT http://localhost:8080/api/v1/site-domains/ai-settings?companySlug=hc-space-1',
+        ], array_column($calls, 'route'));
+        self::assertSame([
+            'GET http://localhost:8080/api/v1/site-domains/ai-usage?companySlug=hc-space-1',
+        ], array_column($usageCalls, 'route'));
+    }
 }

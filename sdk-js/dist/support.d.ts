@@ -32,7 +32,9 @@ export type SupportTicketLink = {
     kind: string;
     id: string;
     label?: string;
-    url: string;
+    url?: string;
+    appEnvironmentUuid?: string;
+    consolePath?: string;
     staffOnly?: boolean;
     createdAt?: string;
 };
@@ -100,6 +102,7 @@ export type SupportPublicMessage = {
     authorName: string;
     sourceSlug: string;
     text: string;
+    attachments?: SupportAttachment[] | null;
     createdAt: string;
 };
 export type ListSupportMessagesResponse = {
@@ -186,7 +189,7 @@ export type SupportMailboxSource = {
     lastError?: string;
     testVerified?: boolean;
     createdAt: string;
-    updatedAt: string;
+    updatedAt?: string;
 };
 export type SupportMailbox = {
     mailboxUuid: string;
@@ -196,9 +199,57 @@ export type SupportMailbox = {
     replyDomain?: string | null;
     staffNoticeMode: string;
     isDefault: boolean;
-    sources?: SupportMailboxSource[];
+    sources?: SupportMailboxSource[] | null;
     createdAt: string;
     updatedAt: string;
+};
+export type SupportDeskEnvironment = {
+    deskUuid: string;
+    environmentUuid: string;
+    appName: string;
+    createdAt: string;
+    updatedAt: string;
+};
+export type ListSupportEnvironmentsResponse = {
+    items: SupportDeskEnvironment[];
+};
+export type ConnectSupportEnvironmentRequest = {
+    appName?: string;
+};
+export type AddSupportMailboxSourceRequest = {
+    sourceSlug?: string;
+};
+export type TestSupportMailboxSourceRequest = {
+    forwardEmail: string;
+};
+export type SupportSourceTestResponse = {
+    sourceUuid: string;
+    sentTo: string;
+    messageId: string;
+    sentAt: string;
+};
+export type SupportOpenHeldMailResponse = {
+    openedCount: number;
+    tickets: SupportStaffTicket[];
+};
+export type CreateSupportTicketLinkRequest = {
+    kind: string;
+    targetUuid: string;
+};
+export type MoveSupportTicketMailboxRequest = {
+    mailboxUuid: string;
+};
+export type LinkSupportTicketAccountRequest = {
+    environmentUuid: string;
+    accountId: string;
+    accountName?: string;
+};
+export type SupportRequesterSummary = {
+    requester: SupportRequester;
+    ticketCount: number;
+};
+export type ListSupportRequestersResponse = {
+    items: SupportRequesterSummary[];
 };
 export type CreateSupportDeskResponse = {
     desk: SupportDesk;
@@ -251,6 +302,7 @@ export type ListSupportQueueQuery = {
     mailboxUuid?: string;
     source?: string;
     query?: string;
+    errorUuid?: string;
     limit?: number;
     cursor?: string;
 };
@@ -477,6 +529,13 @@ export declare class SupportClient {
     listMailboxes(deskUuid: string, options?: RequestOptions): Promise<ListSupportMailboxesResponse>;
     createMailbox(deskUuid: string, request: CreateSupportMailboxRequest, options?: RequestOptions): Promise<SupportMailbox>;
     updateMailbox(deskUuid: string, mailboxUuid: string, request: UpdateSupportMailboxRequest, options?: RequestOptions): Promise<SupportMailbox>;
+    listDeskEnvironments(deskUuid: string, options?: RequestOptions): Promise<ListSupportEnvironmentsResponse>;
+    connectDeskEnvironment(deskUuid: string, environmentUuid: string, request?: ConnectSupportEnvironmentRequest, options?: RequestOptions): Promise<SupportDeskEnvironment>;
+    disconnectDeskEnvironment(deskUuid: string, environmentUuid: string, options?: RequestOptions): Promise<void>;
+    addMailboxSource(deskUuid: string, mailboxUuid: string, request?: AddSupportMailboxSourceRequest, options?: RequestOptions): Promise<SupportMailboxSource>;
+    deleteMailboxSource(deskUuid: string, sourceUuid: string, options?: RequestOptions): Promise<void>;
+    testMailboxSource(deskUuid: string, sourceUuid: string, request: TestSupportMailboxSourceRequest, options?: RequestOptions): Promise<SupportSourceTestResponse>;
+    openHeldMailboxMail(deskUuid: string, sourceUuid: string, options?: RequestOptions): Promise<SupportOpenHeldMailResponse>;
     openStaffTicket(deskUuid: string, request: OpenSupportStaffTicketRequest, options?: RequestOptions): Promise<OpenSupportTicketResponse>;
     getStaffTicket(deskUuid: string, ticketUuid: string, options?: RequestOptions): Promise<SupportStaffTicketDetail>;
     replyStaffTicket(deskUuid: string, ticketUuid: string, request: ReplySupportStaffTicketRequest, options?: RequestOptions): Promise<SupportStaffMessage>;
@@ -486,6 +545,18 @@ export declare class SupportClient {
     saveDraft(deskUuid: string, ticketUuid: string, request: SaveSupportDraftRequest, options?: RequestOptions): Promise<SupportStaffDraft>;
     deleteDraft(deskUuid: string, ticketUuid: string, kind?: string, options?: RequestOptions): Promise<void>;
     retryDelivery(deskUuid: string, deliveryUuid: string, options?: RequestOptions): Promise<SupportDelivery>;
+    addStaffTicketLink(deskUuid: string, ticketUuid: string, request: CreateSupportTicketLinkRequest, options?: RequestOptions): Promise<SupportTicketLink>;
+    deleteStaffTicketLink(deskUuid: string, ticketUuid: string, linkUuid: string, options?: RequestOptions): Promise<void>;
+    moveTicketMailbox(deskUuid: string, ticketUuid: string, request: MoveSupportTicketMailboxRequest, options?: RequestOptions): Promise<SupportStaffTicket>;
+    linkTicketAccount(deskUuid: string, ticketUuid: string, request: LinkSupportTicketAccountRequest, options?: RequestOptions): Promise<SupportStaffTicket>;
+    uploadStaffAttachment(deskUuid: string, filename: string, data: Uint8Array, options?: RequestOptions): Promise<SupportAttachment>;
+    createStaffAttachmentLink(deskUuid: string, attachmentUuid: string, request: CreateSupportDownloadLinkInput, options?: RequestOptions): Promise<SupportDownloadLink>;
+    searchRequesters(deskUuid: string, email?: string, options?: RequestOptions): Promise<ListSupportRequestersResponse>;
+    anonymiseStaffRequester(deskUuid: string, requesterUuid: string, options?: RequestOptions): Promise<SupportRequester>;
+    eraseStaffAccount(deskUuid: string, accountUuid: string, options?: RequestOptions): Promise<SupportErasureSummary>;
+    downloadAttachmentByToken(token: string, options?: RequestOptions): Promise<Uint8Array>;
     createExport(deskUuid: string, options?: RequestOptions): Promise<SupportExport>;
-    getExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<SupportExport>;
+    getExport(deskUuid: string, exportUuid: string, options?: RequestOptions & {
+        download?: boolean;
+    }): Promise<SupportExport>;
 }

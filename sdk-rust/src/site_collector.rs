@@ -135,9 +135,10 @@ impl Drop for CaptureGuard<'_> {
     }
 }
 
-/// Return the lowercase SHA-256 hex digest of a user key.
+/// Return the lowercase SHA-256 hex digest of a trimmed user key.
 pub fn hash_user_key(user_key: &str) -> String {
-    let sum = digest::digest(&digest::SHA256, user_key.as_bytes());
+    let trimmed = user_key.trim();
+    let sum = digest::digest(&digest::SHA256, trimmed.as_bytes());
     sum.as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 

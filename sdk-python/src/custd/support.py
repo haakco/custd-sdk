@@ -11,7 +11,16 @@ from typing import Any, NotRequired, TypedDict, cast
 from ._wire import QueryValue
 from ._wire import decode as _wire_decode
 from ._wire import exchange as _wire_exchange
-from .client import AdminClient, AdminRequestOptions, RequestError, quote_path
+from .client import (
+    AdminClient,
+    AdminRequestOptions,
+    AdminTransport,
+    RequestError,
+    assert_secure_or_local_http,
+    default_admin_transport,
+    quote_path,
+)
+from .version import IDENTITY
 
 SUPPORT_CODE_NOT_ENABLED = "support_not_enabled"
 SUPPORT_CODE_NOT_FOUND = "not_found"
@@ -45,7 +54,9 @@ class SupportActor(TypedDict):
 class SupportTicketLink(TypedDict):
     kind: str
     id: str
-    url: str
+    url: NotRequired[str]
+    appEnvironmentUuid: NotRequired[str]
+    consolePath: NotRequired[str]
     linkUuid: NotRequired[str]
     label: NotRequired[str]
     staffOnly: NotRequired[bool]
@@ -116,6 +127,7 @@ class SupportPublicMessage(TypedDict):
     text: str
     createdAt: str
     authorExternalId: NotRequired[str]
+    attachments: NotRequired[list[SupportAttachment]]
 
 
 class ListSupportMessagesResponse(TypedDict):
@@ -209,7 +221,7 @@ class SupportMailboxSource(TypedDict):
     sourceSlug: str
     state: str
     createdAt: str
-    updatedAt: str
+    updatedAt: NotRequired[str]
     intakeAddress: NotRequired[str]
     lastItemReceivedAt: NotRequired[str]
     lastError: NotRequired[str]
@@ -278,6 +290,66 @@ class UpdateSupportMailboxRequest(TypedDict, total=False):
     clearReplyDomain: bool
     replyDomain: str | None
     staffNoticeMode: str
+
+
+class SupportDeskEnvironment(TypedDict):
+    appName: str
+    createdAt: str
+    deskUuid: str
+    environmentUuid: str
+    updatedAt: str
+
+
+class ListSupportDeskEnvironmentsResponse(TypedDict):
+    items: list[SupportDeskEnvironment]
+
+
+class ConnectSupportDeskEnvironmentRequest(TypedDict, total=False):
+    appName: str
+
+
+class AddSupportMailboxSourceRequest(TypedDict, total=False):
+    sourceSlug: str
+
+
+class TestSupportMailboxSourceRequest(TypedDict):
+    forwardEmail: str
+
+
+class TestSupportMailboxSourceResponse(TypedDict):
+    messageId: str
+    sentAt: str
+    sentTo: str
+    sourceUuid: str
+
+
+class OpenHeldSupportMailboxMailResponse(TypedDict):
+    openedCount: int
+    tickets: list[SupportStaffTicket]
+
+
+class AddSupportTicketLinkRequest(TypedDict):
+    kind: str
+    targetUuid: str
+
+
+class MoveSupportTicketMailboxRequest(TypedDict):
+    mailboxUuid: str
+
+
+class LinkSupportTicketAccountRequest(TypedDict):
+    accountId: str
+    accountName: NotRequired[str]
+    environmentUuid: str
+
+
+class SupportRequesterSummary(TypedDict):
+    requester: SupportRequester
+    ticketCount: int
+
+
+class ListSupportRequestersResponse(TypedDict):
+    items: list[SupportRequesterSummary]
 
 
 class SupportStaffTicket(TypedDict):
@@ -763,6 +835,7 @@ class SupportClient:
         mailbox_uuid: str | None = None,
         source: str | None = None,
         query: str | None = None,
+        error_uuid: str | None = None,
         limit: int | None = None,
         cursor: str | None = None,
         options: AdminRequestOptions | None = None,
@@ -775,6 +848,7 @@ class SupportClient:
             "mailboxUuid": mailbox_uuid,
             "source": source,
             "q": query,
+            "errorUuid": error_uuid,
             "limit": limit,
             "cursor": cursor,
         }
@@ -808,6 +882,36 @@ class SupportClient:
             SupportDeskStatus,
             _support_json(self._admin, "GET", f"{_desk_path(desk_uuid)}/status", options=options),
         )
+
+    def list_desk_environments(
+        self, desk_uuid: str, *, options: AdminRequestOptions | None = None
+    ) -> ListSupportDeskEnvironmentsResponse:
+        return _wire_decode(
+            ListSupportDeskEnvironmentsResponse,
+            _support_json(self._admin, "GET", f"{_desk_path(desk_uuid)}/environments", options=options),
+        )
+
+    def connect_desk_environment(
+        self,
+        desk_uuid: str,
+        environment_uuid: str,
+        request: ConnectSupportDeskEnvironmentRequest | None = None,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportDeskEnvironment:
+        env = quote_path(_require_id(environment_uuid, "environment_uuid"))
+        path = f"{_desk_path(desk_uuid)}/environments/{env}"
+        return _wire_decode(
+            SupportDeskEnvironment,
+            _support_json(self._admin, "PUT", path, body=dict(request or {}), options=options),
+        )
+
+    def disconnect_desk_environment(
+        self, desk_uuid: str, environment_uuid: str, *, options: AdminRequestOptions | None = None
+    ) -> None:
+        env = quote_path(_require_id(environment_uuid, "environment_uuid"))
+        path = f"{_desk_path(desk_uuid)}/environments/{env}"
+        _support_exchange(self._admin, "DELETE", path, options=options)
 
     def list_mailboxes(
         self, desk_uuid: str, *, options: AdminRequestOptions | None = None
@@ -843,6 +947,53 @@ class SupportClient:
         return _wire_decode(
             SupportMailbox,
             _support_json(self._admin, "PATCH", path, body=dict(request), options=options),
+        )
+
+    def add_mailbox_source(
+        self,
+        desk_uuid: str,
+        mailbox_uuid: str,
+        request: AddSupportMailboxSourceRequest | None = None,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportMailboxSource:
+        mailbox = quote_path(_require_id(mailbox_uuid, "mailbox_uuid"))
+        path = f"{_desk_path(desk_uuid)}/mailboxes/{mailbox}/sources"
+        return _wire_decode(
+            SupportMailboxSource,
+            _support_json(self._admin, "POST", path, body=dict(request or {}), options=options),
+        )
+
+    def delete_mailbox_source(
+        self, desk_uuid: str, source_uuid: str, *, options: AdminRequestOptions | None = None
+    ) -> None:
+        source = quote_path(_require_id(source_uuid, "source_uuid"))
+        path = f"{_desk_path(desk_uuid)}/sources/{source}"
+        _support_exchange(self._admin, "DELETE", path, options=options)
+
+    def test_mailbox_source(
+        self,
+        desk_uuid: str,
+        source_uuid: str,
+        request: TestSupportMailboxSourceRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> TestSupportMailboxSourceResponse:
+        source = quote_path(_require_id(source_uuid, "source_uuid"))
+        path = f"{_desk_path(desk_uuid)}/sources/{source}/test"
+        return _wire_decode(
+            TestSupportMailboxSourceResponse,
+            _support_json(self._admin, "POST", path, body=dict(request), options=options),
+        )
+
+    def open_held_mailbox_mail(
+        self, desk_uuid: str, source_uuid: str, *, options: AdminRequestOptions | None = None
+    ) -> OpenHeldSupportMailboxMailResponse:
+        source = quote_path(_require_id(source_uuid, "source_uuid"))
+        path = f"{_desk_path(desk_uuid)}/sources/{source}/open-held"
+        return _wire_decode(
+            OpenHeldSupportMailboxMailResponse,
+            _support_json(self._admin, "POST", path, options=options),
         )
 
     def open_staff_ticket(
@@ -966,6 +1117,139 @@ class SupportClient:
         path = f"{_desk_path(desk_uuid)}/staff/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/draft"
         _support_exchange(self._admin, "DELETE", path, query={"kind": kind}, options=options)
 
+    def add_ticket_link(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        request: AddSupportTicketLinkRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportTicketLink:
+        ticket = quote_path(_require_id(ticket_uuid, "ticket_uuid"))
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/links"
+        return _wire_decode(
+            SupportTicketLink,
+            _support_json(self._admin, "POST", path, body=dict(request), options=options),
+        )
+
+    def delete_ticket_link(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        link_uuid: str,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> None:
+        ticket = quote_path(_require_id(ticket_uuid, "ticket_uuid"))
+        link = quote_path(_require_id(link_uuid, "link_uuid"))
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/links/{link}"
+        _support_exchange(self._admin, "DELETE", path, options=options)
+
+    def move_ticket_mailbox(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        request: MoveSupportTicketMailboxRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportStaffTicket:
+        ticket = quote_path(_require_id(ticket_uuid, "ticket_uuid"))
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/mailbox"
+        return _wire_decode(
+            SupportStaffTicket,
+            _support_json(self._admin, "PUT", path, body=dict(request), options=options),
+        )
+
+    def link_ticket_account(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        request: LinkSupportTicketAccountRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportStaffTicket:
+        ticket = quote_path(_require_id(ticket_uuid, "ticket_uuid"))
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/account"
+        return _wire_decode(
+            SupportStaffTicket,
+            _support_json(self._admin, "PUT", path, body=dict(request), options=options),
+        )
+
+    def upload_staff_attachment(
+        self,
+        desk_uuid: str,
+        filename: str,
+        data: bytes,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportAttachment:
+        boundary, payload = _build_multipart_attachment(None, _require_id(filename, "filename"), data)
+        raw = _support_exchange(
+            self._admin,
+            "POST",
+            f"{_desk_path(desk_uuid)}/staff/attachments",
+            body=payload,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}"},
+            options=options,
+        )
+        return _wire_decode(SupportAttachment, _decode_json_body(raw.get("body")))
+
+    def create_staff_attachment_link(
+        self,
+        desk_uuid: str,
+        attachment_uuid: str,
+        request: CreateSupportDownloadLinkInput,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportDownloadLink:
+        attachment = quote_path(_require_id(attachment_uuid, "attachment_uuid"))
+        path = f"{_desk_path(desk_uuid)}/staff/attachments/{attachment}/link"
+        return _wire_decode(
+            SupportDownloadLink,
+            _support_json(self._admin, "POST", path, body=dict(request), options=options),
+        )
+
+    def search_requesters(
+        self,
+        desk_uuid: str,
+        *,
+        email: str | None = None,
+        options: AdminRequestOptions | None = None,
+    ) -> ListSupportRequestersResponse:
+        path = f"{_desk_path(desk_uuid)}/staff/requesters"
+        return _wire_decode(
+            ListSupportRequestersResponse,
+            _support_json(self._admin, "GET", path, query={"email": email}, options=options),
+        )
+
+    def anonymise_staff_requester(
+        self,
+        desk_uuid: str,
+        requester_uuid: str,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportRequester:
+        requester = quote_path(_require_id(requester_uuid, "requester_uuid"))
+        path = f"{_desk_path(desk_uuid)}/staff/requesters/{requester}/anonymise"
+        return _wire_decode(
+            SupportRequester,
+            _support_json(self._admin, "POST", path, options=options),
+        )
+
+    def erase_staff_account(
+        self,
+        desk_uuid: str,
+        account_uuid: str,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportErasureSummary:
+        account = quote_path(_require_id(account_uuid, "account_uuid"))
+        path = f"{_desk_path(desk_uuid)}/staff/accounts/{account}"
+        return _wire_decode(
+            SupportErasureSummary,
+            _support_json(self._admin, "DELETE", path, options=options),
+        )
+
     def retry_delivery(
         self, desk_uuid: str, delivery_uuid: str, *, options: AdminRequestOptions | None = None
     ) -> SupportDelivery:
@@ -990,6 +1274,59 @@ class SupportClient:
             SupportExport,
             _support_json(self._admin, "GET", path, options=options),
         )
+
+    def download_export(
+        self, desk_uuid: str, export_uuid: str, *, options: AdminRequestOptions | None = None
+    ) -> bytes:
+        path = f"{_desk_path(desk_uuid)}/exports/{quote_path(_require_id(export_uuid, 'export_uuid'))}"
+        raw = _support_exchange(
+            self._admin,
+            "GET",
+            path,
+            query={"download": True},
+            headers={"Accept": "application/zip"},
+            options=options,
+        )
+        body = raw.get("body")
+        if isinstance(body, bytes):
+            return body
+        if isinstance(body, str):
+            return body.encode("latin-1")
+        return b""
+
+
+def download_support_attachment_by_token(
+    api_base_url: str,
+    token: str,
+    *,
+    timeout: float = 15.0,
+    transport: AdminTransport | None = None,
+) -> bytes:
+    """Download a support attachment using a signed expiring download token."""
+    base = api_base_url.rstrip("/")
+    assert_secure_or_local_http(base, "api_base_url")
+    safe_token = quote_path(_require_id(token, "token"))
+    path = f"/api/v1/support/downloads/{safe_token}"
+    try:
+        result = (transport or default_admin_transport)("GET", base + path, None, {"X-Custd-Sdk": IDENTITY}, timeout)
+    except Exception as exc:
+        if isinstance(exc, SupportError):
+            raise
+        raise SupportError(
+            f"custd support: request failed: {exc}",
+            status=None,
+            code=SUPPORT_CODE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    status = int(result["status"])
+    if status >= 400:
+        raise _build_support_error(status, result.get("body"), result.get("headers"))
+    body = result.get("body")
+    if isinstance(body, bytes):
+        return body
+    if isinstance(body, str):
+        return body.encode("latin-1")
+    return b""
 
 
 def _require_id(value: str, label: str) -> str:
@@ -1132,13 +1469,18 @@ def _build_support_error(status: int, body: object, headers: object) -> SupportE
     )
 
 
-def _build_multipart_attachment(account_id: str, filename: str, data: bytes) -> tuple[str, bytes]:
+def _build_multipart_attachment(account_id: str | None, filename: str, data: bytes) -> tuple[str, bytes]:
     boundary = f"custd-support-{uuid.uuid4().hex}"
     safe_name = filename.replace('"', "_").replace("\r", "_").replace("\n", "_")
+    account_part = ""
+    if account_id is not None:
+        account_part = (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="accountId"\r\n\r\n'
+            f"{account_id}\r\n"
+        )
     head = (
-        f"--{boundary}\r\n"
-        f'Content-Disposition: form-data; name="accountId"\r\n\r\n'
-        f"{account_id}\r\n"
+        f"{account_part}"
         f"--{boundary}\r\n"
         f'Content-Disposition: form-data; name="file"; filename="{safe_name}"\r\n'
         f"Content-Type: application/octet-stream\r\n\r\n"

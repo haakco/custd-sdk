@@ -277,7 +277,7 @@ export class CustdClient {
         this.flushOnOnline = config.queue?.flushOnOnline ?? true;
         this.compressionEnabled = config.compression?.enabled ?? true;
         this.compressionThresholdBytes = config.compression?.thresholdBytes ?? 1024;
-        this.admin = new AdminNamespace((method, path, body, options) => this.adminRequest(method, path, body, options), (method, path, body, options) => this.apiRequest(method, path, body, options), (path, etag, options) => this.conditionalRequest(path, etag, options), (path, options) => this.verifiedDownload(path, "offboarding download", options), (path, options) => this.verifiedDownload(path, "subject export download", options), (path, options) => this.auditExportDownload(path, options), (method, path, body) => this.campaignContactCSVResponse(method, path, body));
+        this.admin = new AdminNamespace((method, path, body, options) => this.adminRequest(method, path, body, options), (method, path, body, options) => this.apiRequest(method, path, body, options), (path, etag, options) => this.conditionalRequest(path, etag, options), (path, options) => this.verifiedDownload(path, "offboarding download", options), (path, options) => this.verifiedDownload(path, "subject export download", options), (path, options) => this.auditExportDownload(path, options), (method, path, body) => this.campaignContactCSVResponse(method, path, body), (path, options) => this.apiBinaryDownload(path, options));
         this.provisioning = new ProvisioningNamespace((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.reporting = new ReportingNamespace((method, path, body, options) => this.apiRequest(method, path, body, options), (path, options) => this.apiDownload(path, options));
         this.storefronts = new StorefrontClient((method, path, body, options) => this.apiRequest(method, path, body, options));
@@ -1194,7 +1194,7 @@ class SchemaNamespace {
     }
 }
 class AdminNamespace {
-    constructor(request, nonAdminRequest, conditionalRequest, offboardingDownload, subjectExportDownload, auditExportDownload, campaignContactCSVRequest) {
+    constructor(request, nonAdminRequest, conditionalRequest, offboardingDownload, subjectExportDownload, auditExportDownload, campaignContactCSVRequest, nonAdminDownload) {
         this.dataLabels = new DataLabelAdminClient(request);
         this.dataScopes = new DataScopeAdminClient(request);
         this.tenants = new AdminTenantNamespace(request);
@@ -1238,7 +1238,7 @@ class AdminNamespace {
         this.emailRelay = new EmailRelayAdminClient(request);
         this.campaignEmail = new CampaignEmailAdminClient(request, nonAdminRequest, campaignContactCSVRequest);
         this.eventTypes = new EventTypeAdminClient(request);
-        this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest);
+        this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest, request, nonAdminDownload);
         this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);
         this.protectedDomains = new ProtectedDomainAdminClient(request);
         this.protectedDomainSync = new ProtectedDomainSyncClient(nonAdminRequest, conditionalRequest);

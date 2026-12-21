@@ -16,4 +16,5 @@ final class SiteDNSPurpose
     public const SPF = 'spf';
     public const DMARC = 'dmarc';
     public const DKIM = 'dkim';
+    public const SAFETY = 'safety';
 }

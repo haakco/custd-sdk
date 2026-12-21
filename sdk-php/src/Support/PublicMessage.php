@@ -9,6 +9,7 @@ use HaakCo\Custd\Fields;
 /** Public ticket message returned to client servers (carries no internal-note field). */
 final readonly class PublicMessage
 {
+    /** @param list<Attachment> $attachments */
     public function __construct(
         public string $messageUuid,
         public string $ticketUuid,
@@ -19,11 +20,14 @@ final readonly class PublicMessage
         public string $text,
         public string $createdAt,
         public ?string $authorExternalId = null,
+        public array $attachments = [],
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
+        $rawAttachments = Fields::optionalObjects($payload, 'attachments') ?? [];
+
         return new self(
             Fields::string($payload, 'messageUuid'),
             Fields::string($payload, 'ticketUuid'),
@@ -34,6 +38,7 @@ final readonly class PublicMessage
             Fields::string($payload, 'text'),
             Fields::string($payload, 'createdAt'),
             Fields::optionalString($payload, 'authorExternalId'),
+            array_map(Attachment::fromPayload(...), $rawAttachments),
         );
     }
 }

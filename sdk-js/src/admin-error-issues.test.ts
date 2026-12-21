@@ -1,6 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
 import { ErrorIssueAdminClient } from "./admin-error-issues.js";
 
+const sampleSiteWire = {
+  siteUuid: "site-1",
+  companySlug: "acme",
+  name: "Meridian",
+  identityMode: "cookieless" as const,
+  environment: "production",
+  rateLimitPerMinute: 60,
+  retentionDays: 90,
+  enabled: true,
+  captureErrorMessages: true,
+  sendDefaultPii: false,
+  managedByCustd: true,
+  linkedAppEnvironmentId: "env-123",
+  linkedAppName: "Meridian",
+  linkedEnvironmentName: "production",
+  allowedOrigins: null,
+  allowedEnvironments: null,
+};
+
 describe("ErrorIssueAdminClient", () => {
   it("sends appEnvironmentId filter and decodes optional app fields with defaults", async () => {
     const request = vi.fn().mockResolvedValue({
@@ -64,5 +83,209 @@ describe("ErrorIssueAdminClient", () => {
     expect(resp.issues[1].environmentName).toBeUndefined();
     expect(resp.issues[1].affectedUsers).toBe(0);
     expect(resp.issues[1].environments).toEqual([]);
+  });
+
+  it("handles site linking, error-message capture, and environment server error sites", async () => {
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({ ...sampleSiteWire, writeKey: "should-strip" })
+      .mockResolvedValueOnce({
+        suggestions: [{ siteUuid: "site-1", siteName: "Meridian", environment: "production", candidates: null }],
+      })
+      .mockResolvedValueOnce(sampleSiteWire);
+    const adminRequest = vi
+      .fn()
+      .mockResolvedValueOnce({ site: sampleSiteWire, created: true, writeKey: "site_pk_new" })
+      .mockResolvedValueOnce({ writeKey: "site_pk_rot" })
+      .mockResolvedValueOnce({ ...sampleSiteWire, enabled: false })
+      .mockResolvedValueOnce({ environmentId: "env-123", recipients: null })
+      .mockResolvedValueOnce({
+        environmentId: "env-123",
+        recipients: [{ userUuid: "u-1", name: "Ada", email: "ada@example.test" }],
+      })
+      .mockResolvedValueOnce({ updatedCount: 3 });
+
+    const client = new ErrorIssueAdminClient(request, adminRequest);
+
+    const linked = await client.setSiteAppEnvironment("site-1", "env-123", "acme");
+    expect(request).toHaveBeenNthCalledWith(1, "PUT", "/sites/site-1/app-environment?companySlug=acme", {
+      environmentId: "env-123",
+    });
+    expect(linked).toMatchObject({
+      siteUuid: "site-1",
+      captureErrorMessages: true,
+      sendDefaultPii: false,
+      managedByCustd: true,
+      linkedAppEnvironmentId: "env-123",
+      linkedAppName: "Meridian",
+      linkedEnvironmentName: "production",
+      allowedOrigins: [],
+      allowedEnvironments: [],
+    });
+    expect("writeKey" in linked).toBe(false);
+
+    const suggestions = await client.listSiteAppLinkSuggestions("acme");
+    expect(request).toHaveBeenNthCalledWith(2, "GET", "/sites/app-link-suggestions?companySlug=acme");
+    expect(suggestions.suggestions[0].candidates).toEqual([]);
+
+    const siteCapture = await client.setSiteErrorMessageCapture("site-1", true, "acme");
+    expect(request).toHaveBeenNthCalledWith(3, "PUT", "/sites/site-1/error-message-capture?companySlug=acme", {
+      enabled: true,
+    });
+    expect(siteCapture.allowedOrigins).toEqual([]);
+
+    const ensured = await client.ensureEnvironmentServerErrorSite("env-123", "acme");
+    expect(adminRequest).toHaveBeenNthCalledWith(1, "POST", "/environments/env-123/server-error-site?companySlug=acme");
+    expect(ensured.created).toBe(true);
+    expect(ensured.writeKey).toBe("site_pk_new");
+    expect(ensured.site.allowedEnvironments).toEqual([]);
+
+    const rotated = await client.rotateEnvironmentServerErrorSiteKey("env-123", "acme");
+    expect(adminRequest).toHaveBeenNthCalledWith(
+      2,
+      "POST",
+      "/environments/env-123/server-error-site/rotate-key?companySlug=acme",
+    );
+    expect(rotated.writeKey).toBe("site_pk_rot");
+
+    const toggled = await client.setEnvironmentServerErrorSiteEnabled("env-123", false, "acme");
+    expect(adminRequest).toHaveBeenNthCalledWith(
+      3,
+      "PUT",
+      "/environments/env-123/server-error-site/enabled?companySlug=acme",
+      { enabled: false },
+    );
+    expect(toggled.enabled).toBe(false);
+
+    const emptyRecipients = await client.getEnvironmentAlertRecipients("env-123", "acme");
+    expect(adminRequest).toHaveBeenNthCalledWith(4, "GET", "/environments/env-123/alert-recipients?companySlug=acme");
+    expect(emptyRecipients.recipients).toEqual([]);
+
+    const updatedRecipients = await client.setEnvironmentAlertRecipients("env-123", ["u-1"], "acme");
+    expect(adminRequest).toHaveBeenNthCalledWith(5, "PUT", "/environments/env-123/alert-recipients?companySlug=acme", {
+      memberUuids: ["u-1"],
+    });
+    expect(updatedRecipients.recipients).toEqual([{ userUuid: "u-1", name: "Ada", email: "ada@example.test" }]);
+
+    const envCapture = await client.setEnvironmentErrorMessageCapture("env-123", true, "acme");
+    expect(adminRequest).toHaveBeenNthCalledWith(
+      6,
+      "PUT",
+      "/environments/env-123/error-message-capture?companySlug=acme",
+      { enabled: true },
+    );
+    expect(envCapture.updatedCount).toBe(3);
+  });
+
+  it("handles source maps, release commits, and error issue exports", async () => {
+    const mapSummary = {
+      uuid: "sm-1",
+      siteUuid: "site-1",
+      releaseName: "1.2.3",
+      artifactPath: "dist/app.js.map",
+      contentSha256: "abc123",
+      byteSize: 42,
+      createdAt: "2026-12-21T00:00:00Z",
+    };
+    const commitSummary = {
+      repository: "haakco/meridian",
+      releaseName: "1.2.3",
+      commitSha: "deadbeef",
+      updatedAt: "2026-12-21T00:00:00Z",
+    };
+    const exportRecord = {
+      uuid: "exp-1",
+      format: "csv" as const,
+      status: "completed" as const,
+      issueCount: 7,
+      createdAt: "2026-12-21T00:00:00Z",
+    };
+    const csvBytes = new TextEncoder().encode("uuid,title\niss-1,Boom\n");
+
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({ sourceMaps: null })
+      .mockResolvedValueOnce(mapSummary)
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ deletedCount: 2 })
+      .mockResolvedValueOnce(commitSummary)
+      .mockResolvedValueOnce({ exports: null })
+      .mockResolvedValueOnce(exportRecord)
+      .mockResolvedValueOnce(exportRecord);
+    const download = vi.fn().mockResolvedValueOnce(csvBytes);
+
+    const client = new ErrorIssueAdminClient(request, undefined, download);
+
+    const maps = await client.listErrorSourceMaps({
+      companySlug: "acme",
+      siteUuid: "site-1",
+      releaseName: "1.2.3",
+    });
+    expect(request).toHaveBeenNthCalledWith(
+      1,
+      "GET",
+      "/error-sourcemaps?companySlug=acme&siteUuid=site-1&releaseName=1.2.3",
+    );
+    expect(maps.sourceMaps).toEqual([]);
+
+    const uploaded = await client.uploadErrorSourceMap(
+      { siteUuid: "site-1", releaseName: "1.2.3", artifactPath: "dist/app.js.map", content: "{}" },
+      "acme",
+    );
+    expect(request).toHaveBeenNthCalledWith(2, "POST", "/error-sourcemaps?companySlug=acme", {
+      siteUuid: "site-1",
+      releaseName: "1.2.3",
+      artifactPath: "dist/app.js.map",
+      content: "{}",
+    });
+    expect(uploaded.uuid).toBe("sm-1");
+
+    await client.deleteErrorSourceMap("sm-1", "acme");
+    expect(request).toHaveBeenNthCalledWith(3, "DELETE", "/error-sourcemaps/sm-1?companySlug=acme");
+
+    const deletedByRelease = await client.deleteErrorSourceMapsByRelease({
+      siteUuid: "site-1",
+      releaseName: "1.2.3",
+      companySlug: "acme",
+    });
+    expect(request).toHaveBeenNthCalledWith(
+      4,
+      "DELETE",
+      "/error-sourcemaps/releases?siteUuid=site-1&releaseName=1.2.3&companySlug=acme",
+    );
+    expect(deletedByRelease.deletedCount).toBe(2);
+
+    const commit = await client.upsertReleaseCommit(
+      { repository: "haakco/meridian", releaseName: "1.2.3", commitSha: "deadbeef" },
+      "acme",
+    );
+    expect(request).toHaveBeenNthCalledWith(5, "POST", "/releases/commits?companySlug=acme", {
+      repository: "haakco/meridian",
+      releaseName: "1.2.3",
+      commitSha: "deadbeef",
+    });
+    expect(commit.commitSha).toBe("deadbeef");
+
+    const exportsList = await client.listErrorIssueExports("acme");
+    expect(request).toHaveBeenNthCalledWith(6, "GET", "/error-issues/exports?companySlug=acme");
+    expect(exportsList.exports).toEqual([]);
+
+    const createdExport = await client.createErrorIssueExport({ format: "csv", appEnvironmentId: "env-123" }, "acme");
+    expect(request).toHaveBeenNthCalledWith(7, "POST", "/error-issues/exports?companySlug=acme", {
+      format: "csv",
+      appEnvironmentId: "env-123",
+    });
+    expect(createdExport.uuid).toBe("exp-1");
+
+    const fetchedExport = await client.getErrorIssueExport("exp-1", "acme");
+    expect(request).toHaveBeenNthCalledWith(8, "GET", "/error-issues/exports/exp-1?companySlug=acme");
+    expect(fetchedExport.status).toBe("completed");
+
+    const downloaded = await client.downloadErrorIssueExport("exp-1", "acme");
+    expect(download).toHaveBeenCalledWith("/error-issues/exports/exp-1/download?companySlug=acme", undefined);
+    expect(new TextDecoder().decode(downloaded)).toBe("uuid,title\niss-1,Boom\n");
+
+    const withoutDownload = new ErrorIssueAdminClient(request);
+    expect(() => withoutDownload.downloadErrorIssueExport("exp-1")).toThrow(/binary download/i);
   });
 });

@@ -28,7 +28,7 @@ jobs:
         shell: bash
         env:
           CUSTD_KNOWLEDGE_API_URL: ${{ vars.CUSTD_KNOWLEDGE_API_URL || 'https://custd.com' }}
-          CUSTD_OAUTH_TOKEN_URL: ${{ vars.CUSTD_OAUTH_TOKEN_URL || 'https://auth.custd.com/oauth2/token' }}
+          CUSTD_OAUTH_TOKEN_URL: ${{ vars.CUSTD_OAUTH_TOKEN_URL || 'https://login.custd.com/oauth2/token' }}
           CUSTD_KNOWLEDGE_CLIENT_ID: ${{ secrets.CUSTD_KNOWLEDGE_CLIENT_ID }}
           CUSTD_KNOWLEDGE_CLIENT_SECRET: ${{ secrets.CUSTD_KNOWLEDGE_CLIENT_SECRET }}
         run: |

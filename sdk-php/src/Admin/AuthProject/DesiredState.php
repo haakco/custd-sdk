@@ -25,12 +25,12 @@ use HaakCo\Custd\Fields;
  * an unnamed realm as `""`, which this class reads as a null name: applied again,
  * the reported source alone clears the name that is already clear.
  *
- * The remaining sections: `entryPath` is the realm's public entry path, `brandAccent` its `#rrggbb`
+ * The remaining sections: `brandAccent` is the realm's `#rrggbb`
  * sign-in accent, `signInMethods` narrows the sign-in methods it offers, `applicationSessionPolicy` is
  * `offer_remember_me` or `short_only`, `hosting` serves the environment as a hosted application and
  * `socialSignIn` is the social providers it offers.
  *
- * Custd's realm-field rule governs `loginPaused`, `entryPath`, `brandAccent`, `signInMethods` and
+ * Custd's realm-field rule governs `loginPaused`, `brandAccent`, `signInMethods` and
  * `profileFields`: null is left out of the apply and keeps the stored value, an explicit `""` or `[]`
  * clears it, and `loginPaused` true or false sets the pause. So a caller that names only its own sections
  * never wipes what the client set. A status always reports those fields, unset ones as `""` or an empty
@@ -50,7 +50,6 @@ final readonly class DesiredState
      * @param bool|null $loginPaused True or false sets the pause; null keeps the stored pause.
      * @param list<AudienceBinding>|null $audiences
      * @param list<ProfileField>|null $profileFields Null keeps the stored policy; `[]` clears it.
-     * @param string|null $entryPath Null keeps the stored path; `""` clears it.
      * @param string|null $brandAccent Null keeps the stored accent; `""` clears it.
      * @param list<string>|null $signInMethods Null keeps the stored methods; `[]` clears them.
      * @param string|null $displayName Customer-facing application name; `""` clears it and null
@@ -79,7 +78,6 @@ final readonly class DesiredState
         public ?string $displayName = null,
         public ?string $displayNameSource = null,
         public bool $withdrawDisplayName = false,
-        public ?string $entryPath = null,
         public ?string $brandAccent = null,
         public ?array $signInMethods = null,
         public ?string $applicationSessionPolicy = null,
@@ -147,7 +145,6 @@ final readonly class DesiredState
     {
         // Only null is left out so explicit default selections and empty values reach Custd.
         $realmFields = [
-            "entryPath" => $this->entryPath,
             "brandAccent" => $this->brandAccent,
             "brandMode" => $this->brandMode,
             "brandPalette" => $this->brandPalette,
@@ -192,7 +189,6 @@ final readonly class DesiredState
             self::unsetWhenEmpty(Fields::optionalString($payload, "displayName")),
             Fields::optionalString($payload, "displayNameSource"),
             false,
-            Fields::optionalString($payload, "entryPath"),
             Fields::optionalString($payload, "brandAccent"),
             Fields::optionalStrings($payload, "signInMethods"),
             Fields::optionalString($payload, "applicationSessionPolicy"),

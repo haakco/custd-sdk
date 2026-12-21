@@ -41,7 +41,7 @@ go run github.com/haakco/custd-sdk-go/v3/cmd/custd-sdk-setup@latest \
   --base-url=https://custd.com \
   --admin-url=https://custd.com \
   --admin-token="$CUSTD_ADMIN_TOKEN" \
-  --token-url=https://auth.custd.com/oauth2/token \
+  --token-url=https://login.custd.com/oauth2/token \
   --tenant=my-wordpress-site \
   --company-name="My WordPress Site" \
   --client-id=my-wordpress-site \

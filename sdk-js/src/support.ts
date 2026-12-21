@@ -44,7 +44,9 @@ export type SupportTicketLink = {
   kind: string;
   id: string;
   label?: string;
-  url: string;
+  url?: string;
+  appEnvironmentUuid?: string;
+  consolePath?: string;
   staffOnly?: boolean;
   createdAt?: string;
 };
@@ -120,6 +122,7 @@ export type SupportPublicMessage = {
   authorName: string;
   sourceSlug: string;
   text: string;
+  attachments?: SupportAttachment[] | null;
   createdAt: string;
 };
 
@@ -218,7 +221,7 @@ export type SupportMailboxSource = {
   lastError?: string;
   testVerified?: boolean;
   createdAt: string;
-  updatedAt: string;
+  updatedAt?: string;
 };
 
 export type SupportMailbox = {
@@ -229,9 +232,69 @@ export type SupportMailbox = {
   replyDomain?: string | null;
   staffNoticeMode: string;
   isDefault: boolean;
-  sources?: SupportMailboxSource[];
+  sources?: SupportMailboxSource[] | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type SupportDeskEnvironment = {
+  deskUuid: string;
+  environmentUuid: string;
+  appName: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ListSupportEnvironmentsResponse = {
+  items: SupportDeskEnvironment[];
+};
+
+export type ConnectSupportEnvironmentRequest = {
+  appName?: string;
+};
+
+export type AddSupportMailboxSourceRequest = {
+  sourceSlug?: string;
+};
+
+export type TestSupportMailboxSourceRequest = {
+  forwardEmail: string;
+};
+
+export type SupportSourceTestResponse = {
+  sourceUuid: string;
+  sentTo: string;
+  messageId: string;
+  sentAt: string;
+};
+
+export type SupportOpenHeldMailResponse = {
+  openedCount: number;
+  tickets: SupportStaffTicket[];
+};
+
+export type CreateSupportTicketLinkRequest = {
+  kind: string;
+  targetUuid: string;
+};
+
+export type MoveSupportTicketMailboxRequest = {
+  mailboxUuid: string;
+};
+
+export type LinkSupportTicketAccountRequest = {
+  environmentUuid: string;
+  accountId: string;
+  accountName?: string;
+};
+
+export type SupportRequesterSummary = {
+  requester: SupportRequester;
+  ticketCount: number;
+};
+
+export type ListSupportRequestersResponse = {
+  items: SupportRequesterSummary[];
 };
 
 export type CreateSupportDeskResponse = {
@@ -293,6 +356,7 @@ export type ListSupportQueueQuery = {
   mailboxUuid?: string;
   source?: string;
   query?: string;
+  errorUuid?: string;
   limit?: number;
   cursor?: string;
 };
@@ -767,6 +831,7 @@ export class SupportClient {
       mailboxUuid: query?.mailboxUuid,
       source: query?.source,
       q: query?.query,
+      errorUuid: query?.errorUuid,
       limit: query?.limit,
       cursor: query?.cursor,
     });
@@ -818,6 +883,95 @@ export class SupportClient {
       "PATCH",
       `${deskPath(deskUuid)}/mailboxes/${encodeURIComponent(requireId(mailboxUuid, "mailboxUuid"))}`,
       request,
+      options,
+    );
+  }
+
+  listDeskEnvironments(deskUuid: string, options?: RequestOptions): Promise<ListSupportEnvironmentsResponse> {
+    return supportJson<ListSupportEnvironmentsResponse>(
+      this.send,
+      "GET",
+      `${deskPath(deskUuid)}/environments`,
+      undefined,
+      options,
+    );
+  }
+
+  connectDeskEnvironment(
+    deskUuid: string,
+    environmentUuid: string,
+    request?: ConnectSupportEnvironmentRequest,
+    options?: RequestOptions,
+  ): Promise<SupportDeskEnvironment> {
+    return supportJson<SupportDeskEnvironment>(
+      this.send,
+      "PUT",
+      `${deskPath(deskUuid)}/environments/${encodeURIComponent(requireId(environmentUuid, "environmentUuid"))}`,
+      request ?? {},
+      options,
+    );
+  }
+
+  async disconnectDeskEnvironment(deskUuid: string, environmentUuid: string, options?: RequestOptions): Promise<void> {
+    await supportVoid(
+      this.send,
+      "DELETE",
+      `${deskPath(deskUuid)}/environments/${encodeURIComponent(requireId(environmentUuid, "environmentUuid"))}`,
+      undefined,
+      options,
+    );
+  }
+
+  addMailboxSource(
+    deskUuid: string,
+    mailboxUuid: string,
+    request?: AddSupportMailboxSourceRequest,
+    options?: RequestOptions,
+  ): Promise<SupportMailboxSource> {
+    return supportJson<SupportMailboxSource>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/mailboxes/${encodeURIComponent(requireId(mailboxUuid, "mailboxUuid"))}/sources`,
+      request ?? {},
+      options,
+    );
+  }
+
+  async deleteMailboxSource(deskUuid: string, sourceUuid: string, options?: RequestOptions): Promise<void> {
+    await supportVoid(
+      this.send,
+      "DELETE",
+      `${deskPath(deskUuid)}/sources/${encodeURIComponent(requireId(sourceUuid, "sourceUuid"))}`,
+      undefined,
+      options,
+    );
+  }
+
+  testMailboxSource(
+    deskUuid: string,
+    sourceUuid: string,
+    request: TestSupportMailboxSourceRequest,
+    options?: RequestOptions,
+  ): Promise<SupportSourceTestResponse> {
+    return supportJson<SupportSourceTestResponse>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/sources/${encodeURIComponent(requireId(sourceUuid, "sourceUuid"))}/test`,
+      request,
+      options,
+    );
+  }
+
+  openHeldMailboxMail(
+    deskUuid: string,
+    sourceUuid: string,
+    options?: RequestOptions,
+  ): Promise<SupportOpenHeldMailResponse> {
+    return supportJson<SupportOpenHeldMailResponse>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/sources/${encodeURIComponent(requireId(sourceUuid, "sourceUuid"))}/open-held`,
+      undefined,
       options,
     );
   }
@@ -937,15 +1091,159 @@ export class SupportClient {
     );
   }
 
+  addStaffTicketLink(
+    deskUuid: string,
+    ticketUuid: string,
+    request: CreateSupportTicketLinkRequest,
+    options?: RequestOptions,
+  ): Promise<SupportTicketLink> {
+    return supportJson<SupportTicketLink>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/links`,
+      request,
+      options,
+    );
+  }
+
+  async deleteStaffTicketLink(
+    deskUuid: string,
+    ticketUuid: string,
+    linkUuid: string,
+    options?: RequestOptions,
+  ): Promise<void> {
+    await supportVoid(
+      this.send,
+      "DELETE",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/links/${encodeURIComponent(requireId(linkUuid, "linkUuid"))}`,
+      undefined,
+      options,
+    );
+  }
+
+  moveTicketMailbox(
+    deskUuid: string,
+    ticketUuid: string,
+    request: MoveSupportTicketMailboxRequest,
+    options?: RequestOptions,
+  ): Promise<SupportStaffTicket> {
+    return supportJson<SupportStaffTicket>(
+      this.send,
+      "PUT",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/mailbox`,
+      request,
+      options,
+    );
+  }
+
+  linkTicketAccount(
+    deskUuid: string,
+    ticketUuid: string,
+    request: LinkSupportTicketAccountRequest,
+    options?: RequestOptions,
+  ): Promise<SupportStaffTicket> {
+    return supportJson<SupportStaffTicket>(
+      this.send,
+      "PUT",
+      `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/account`,
+      request,
+      options,
+    );
+  }
+
+  uploadStaffAttachment(
+    deskUuid: string,
+    filename: string,
+    data: Uint8Array,
+    options?: RequestOptions,
+  ): Promise<SupportAttachment> {
+    const name = requireId(filename, "filename");
+    const { boundary, payload } = buildMultipartAttachment(undefined, name, data);
+    return supportJson<SupportAttachment>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/staff/attachments`,
+      payload,
+      options,
+      { "Content-Type": `multipart/form-data; boundary=${boundary}` },
+    );
+  }
+
+  createStaffAttachmentLink(
+    deskUuid: string,
+    attachmentUuid: string,
+    request: CreateSupportDownloadLinkInput,
+    options?: RequestOptions,
+  ): Promise<SupportDownloadLink> {
+    return supportJson<SupportDownloadLink>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/staff/attachments/${encodeURIComponent(requireId(attachmentUuid, "attachmentUuid"))}/link`,
+      request,
+      options,
+    );
+  }
+
+  searchRequesters(deskUuid: string, email?: string, options?: RequestOptions): Promise<ListSupportRequestersResponse> {
+    const qs = buildQuery({ email });
+    return supportJson<ListSupportRequestersResponse>(
+      this.send,
+      "GET",
+      `${deskPath(deskUuid)}/staff/requesters${qs}`,
+      undefined,
+      options,
+    );
+  }
+
+  anonymiseStaffRequester(
+    deskUuid: string,
+    requesterUuid: string,
+    options?: RequestOptions,
+  ): Promise<SupportRequester> {
+    return supportJson<SupportRequester>(
+      this.send,
+      "POST",
+      `${deskPath(deskUuid)}/staff/requesters/${encodeURIComponent(requireId(requesterUuid, "requesterUuid"))}/anonymise`,
+      undefined,
+      options,
+    );
+  }
+
+  eraseStaffAccount(deskUuid: string, accountUuid: string, options?: RequestOptions): Promise<SupportErasureSummary> {
+    return supportJson<SupportErasureSummary>(
+      this.send,
+      "DELETE",
+      `${deskPath(deskUuid)}/staff/accounts/${encodeURIComponent(requireId(accountUuid, "accountUuid"))}`,
+      undefined,
+      options,
+    );
+  }
+
+  async downloadAttachmentByToken(token: string, options?: RequestOptions): Promise<Uint8Array> {
+    const response = await supportExchange(
+      this.send,
+      "GET",
+      `/support/downloads/${encodeURIComponent(requireId(token, "token"))}`,
+      undefined,
+      options,
+    );
+    return new Uint8Array(await response.arrayBuffer());
+  }
+
   createExport(deskUuid: string, options?: RequestOptions): Promise<SupportExport> {
     return supportJson<SupportExport>(this.send, "POST", `${deskPath(deskUuid)}/exports`, undefined, options);
   }
 
-  getExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<SupportExport> {
+  getExport(
+    deskUuid: string,
+    exportUuid: string,
+    options?: RequestOptions & { download?: boolean },
+  ): Promise<SupportExport> {
+    const qs = buildQuery({ download: options?.download ? "true" : undefined });
     return supportJson<SupportExport>(
       this.send,
       "GET",
-      `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}`,
+      `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}${qs}`,
       undefined,
       options,
     );
@@ -1071,17 +1369,18 @@ async function toSupportError(response: Response): Promise<SupportError> {
 }
 
 function buildMultipartAttachment(
-  accountId: string,
+  accountId: string | undefined,
   filename: string,
   data: Uint8Array,
 ): { boundary: string; payload: Uint8Array } {
   const boundary = `custd-support-${Date.now().toString(16)}`;
   const enc = new TextEncoder();
   const safeName = filename.replace(/["\r\n]/g, "_");
+  const accountPart = accountId
+    ? `--${boundary}\r\nContent-Disposition: form-data; name="accountId"\r\n\r\n${accountId}\r\n`
+    : "";
   const head = enc.encode(
-    `--${boundary}\r\n` +
-      `Content-Disposition: form-data; name="accountId"\r\n\r\n` +
-      `${accountId}\r\n` +
+    accountPart +
       `--${boundary}\r\n` +
       `Content-Disposition: form-data; name="file"; filename="${safeName}"\r\n` +
       `Content-Type: application/octet-stream\r\n\r\n`,

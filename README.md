@@ -361,7 +361,7 @@ The bearer token is supplied privately as `CUSTD_ADMIN_TOKEN`, never an argument
 go run github.com/haakco/custd-sdk-go/v3/cmd/custd-sdk-setup@v3.72.0 \
   --base-url=https://custd.com \
   --admin-url=https://custd.com \
-  --token-url=https://auth.custd.com/oauth2/token \
+  --token-url=https://login.custd.com/oauth2/token \
   --tenant=haakco \
   --ensure-tenant=false \
   --client-id=vorrent-media-cache \
@@ -805,7 +805,7 @@ secret-delivery flow described above:
 go run github.com/haakco/custd-sdk-go/v3/cmd/custd-sdk-setup@v3.72.0 \
   --base-url=https://custd.com \
   --admin-url=https://custd.com \
-  --token-url=https://auth.custd.com/oauth2/token \
+  --token-url=https://login.custd.com/oauth2/token \
   --tenant=existing-company \
   --ensure-tenant=false \
   --client-id=my-wordpress-site \
@@ -855,7 +855,7 @@ capture its output through the private secret-delivery flow described above:
 go run github.com/haakco/custd-sdk-go/v3/cmd/custd-sdk-setup@v3.72.0 \
   --base-url=https://custd.com \
   --admin-url=https://custd.com \
-  --token-url=https://auth.custd.com/oauth2/token \
+  --token-url=https://login.custd.com/oauth2/token \
   --tenant=existing-company \
   --ensure-tenant=false \
   --client-id=my-app-producer \
@@ -870,7 +870,7 @@ Configure Laravel with the generated env block:
 CUSTD_BASE_URL=https://custd.com
 CUSTD_CLIENT_ID=my-app-producer
 CUSTD_CLIENT_SECRET=...
-CUSTD_TOKEN_URL=https://auth.custd.com/oauth2/token
+CUSTD_TOKEN_URL=https://login.custd.com/oauth2/token
 CUSTD_AUDIENCE=custd
 CUSTD_SCOPES=events.write
 CUSTD_BATCH_MAX_SIZE=100

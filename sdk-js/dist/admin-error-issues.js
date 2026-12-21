@@ -1,17 +1,16 @@
 /**
- * Grouped error issues captured from a tenant's apps: list, read with the latest event, and set state.
+ * Grouped error issues, linked app-environment settings, source maps, release commits,
+ * and error issue exports.
  */
 export class ErrorIssueAdminClient {
-    constructor(request) {
+    constructor(request, adminRequest, download) {
         this.request = request;
+        this.download = download;
+        this.adminRequest =
+            adminRequest ?? ((method, path, body, options) => request(method, `/admin${path}`, body, options));
     }
     async list(query = {}) {
-        const params = new URLSearchParams();
-        for (const [name, value] of Object.entries(query)) {
-            if (value !== undefined && value !== "")
-                params.set(name, String(value));
-        }
-        const search = params.toString();
+        const search = encodeQuery(query);
         const response = await this.request("GET", search ? `/error-issues?${search}` : "/error-issues");
         return { ...response, issues: (response.issues ?? []).map(issue) };
     }
@@ -26,6 +25,79 @@ export class ErrorIssueAdminClient {
     async setState(issueUuid, state, companySlug) {
         const body = { state };
         return issue(await this.request("POST", scoped(`${issuePath(issueUuid)}/state`, companySlug), body));
+    }
+    async setSiteAppEnvironment(siteUuid, environmentId, companySlug) {
+        const body = { environmentId };
+        return normalizeSite(await this.request("PUT", scoped(`${sitePath(siteUuid)}/app-environment`, companySlug), body));
+    }
+    async listSiteAppLinkSuggestions(companySlug) {
+        const response = await this.request("GET", scoped("/sites/app-link-suggestions", companySlug));
+        return {
+            suggestions: (response.suggestions ?? []).map((entry) => ({
+                ...entry,
+                candidates: entry.candidates ?? [],
+            })),
+        };
+    }
+    async setSiteErrorMessageCapture(siteUuid, enabled, companySlug) {
+        const body = { enabled };
+        return normalizeSite(await this.request("PUT", scoped(`${sitePath(siteUuid)}/error-message-capture`, companySlug), body));
+    }
+    async ensureEnvironmentServerErrorSite(environmentId, companySlug) {
+        const response = await this.adminRequest("POST", scoped(`${environmentPath(environmentId)}/server-error-site`, companySlug));
+        return { ...response, site: normalizeSite(response.site) };
+    }
+    rotateEnvironmentServerErrorSiteKey(environmentId, companySlug) {
+        return this.adminRequest("POST", scoped(`${environmentPath(environmentId)}/server-error-site/rotate-key`, companySlug));
+    }
+    async setEnvironmentServerErrorSiteEnabled(environmentId, enabled, companySlug) {
+        const body = { enabled };
+        return normalizeSite(await this.adminRequest("PUT", scoped(`${environmentPath(environmentId)}/server-error-site/enabled`, companySlug), body));
+    }
+    async getEnvironmentAlertRecipients(environmentId, companySlug) {
+        const response = await this.adminRequest("GET", scoped(`${environmentPath(environmentId)}/alert-recipients`, companySlug));
+        return { ...response, recipients: response.recipients ?? [] };
+    }
+    async setEnvironmentAlertRecipients(environmentId, memberUuids, companySlug) {
+        const response = await this.adminRequest("PUT", scoped(`${environmentPath(environmentId)}/alert-recipients`, companySlug), { memberUuids });
+        return { ...response, recipients: response.recipients ?? [] };
+    }
+    setEnvironmentErrorMessageCapture(environmentId, enabled, companySlug) {
+        const body = { enabled };
+        return this.adminRequest("PUT", scoped(`${environmentPath(environmentId)}/error-message-capture`, companySlug), body);
+    }
+    async listErrorSourceMaps(query = {}) {
+        const search = encodeQuery(query);
+        const response = await this.request("GET", search ? `/error-sourcemaps?${search}` : "/error-sourcemaps");
+        return { sourceMaps: response.sourceMaps ?? [] };
+    }
+    uploadErrorSourceMap(request, companySlug) {
+        return this.request("POST", scoped("/error-sourcemaps", companySlug), request);
+    }
+    deleteErrorSourceMap(sourceMapUuid, companySlug) {
+        return this.request("DELETE", scoped(`/error-sourcemaps/${encodeURIComponent(sourceMapUuid)}`, companySlug));
+    }
+    deleteErrorSourceMapsByRelease(query) {
+        return this.request("DELETE", `/error-sourcemaps/releases?${encodeQuery(query)}`);
+    }
+    upsertReleaseCommit(request, companySlug) {
+        return this.request("POST", scoped("/releases/commits", companySlug), request);
+    }
+    async listErrorIssueExports(companySlug) {
+        const response = await this.request("GET", scoped("/error-issues/exports", companySlug));
+        return { exports: response.exports ?? [] };
+    }
+    createErrorIssueExport(request, companySlug) {
+        return this.request("POST", scoped("/error-issues/exports", companySlug), request);
+    }
+    getErrorIssueExport(exportUuid, companySlug) {
+        return this.request("GET", scoped(exportPath(exportUuid), companySlug));
+    }
+    downloadErrorIssueExport(exportUuid, companySlug, options) {
+        if (!this.download) {
+            throw new Error("custd: binary download requester is not configured");
+        }
+        return this.download(scoped(`${exportPath(exportUuid)}/download`, companySlug), options);
     }
 }
 function issue(wire) {
@@ -51,8 +123,33 @@ function event(wire) {
         })),
     };
 }
+function normalizeSite(wire) {
+    const { writeKey: _writeKey, ...safeSite } = wire;
+    return {
+        ...safeSite,
+        allowedOrigins: wire.allowedOrigins ?? [],
+        allowedEnvironments: wire.allowedEnvironments ?? [],
+    };
+}
+function encodeQuery(query) {
+    const params = new URLSearchParams();
+    for (const [name, value] of Object.entries(query)) {
+        if (value !== undefined && value !== "")
+            params.set(name, String(value));
+    }
+    return params.toString();
+}
 function issuePath(issueUuid) {
     return `/error-issues/${encodeURIComponent(issueUuid)}`;
+}
+function exportPath(exportUuid) {
+    return `/error-issues/exports/${encodeURIComponent(exportUuid)}`;
+}
+function sitePath(siteUuid) {
+    return `/sites/${encodeURIComponent(siteUuid)}`;
+}
+function environmentPath(environmentId) {
+    return `/environments/${encodeURIComponent(environmentId)}`;
 }
 function scoped(path, companySlug) {
     return companySlug ? `${path}?companySlug=${encodeURIComponent(companySlug)}` : path;

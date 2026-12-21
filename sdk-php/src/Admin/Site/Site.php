@@ -25,6 +25,12 @@ final readonly class Site
         public int $retentionDays,
         public string $siteUuid,
         public ?SiteIngestTarget $ingestTarget = null,
+        public bool $captureErrorMessages = false,
+        public bool $sendDefaultPii = false,
+        public bool $managedByCustd = false,
+        public ?string $linkedAppEnvironmentId = null,
+        public ?string $linkedAppName = null,
+        public ?string $linkedEnvironmentName = null,
     ) {
     }
 
@@ -44,6 +50,12 @@ final readonly class Site
             Fields::integer($payload, 'retentionDays'),
             Fields::string($payload, 'siteUuid'),
             $ingestTarget === null ? null : SiteIngestTarget::fromPayload($ingestTarget),
+            Fields::optionalBoolean($payload, 'captureErrorMessages') ?? false,
+            Fields::optionalBoolean($payload, 'sendDefaultPii') ?? false,
+            Fields::optionalBoolean($payload, 'managedByCustd') ?? false,
+            Fields::optionalString($payload, 'linkedAppEnvironmentId'),
+            Fields::optionalString($payload, 'linkedAppName'),
+            Fields::optionalString($payload, 'linkedEnvironmentName'),
         );
     }
 }

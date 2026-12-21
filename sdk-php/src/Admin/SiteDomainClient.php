@@ -78,6 +78,11 @@ use HaakCo\Custd\Admin\SiteDomain\SiteObservedWording;
 use HaakCo\Custd\Admin\SiteDomain\SiteWordingCompare;
 use HaakCo\Custd\Admin\SiteDomain\SiteWordingCompareRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteReportTemplate;
+use HaakCo\Custd\Admin\SiteDomain\SiteRegistrationHistory;
+use HaakCo\Custd\Admin\SiteDomain\SiteDomainMove;
+use HaakCo\Custd\Admin\SiteDomain\SiteDomainMoveList;
+use HaakCo\Custd\Admin\SiteDomain\StartSiteDomainMoveRequest;
+use HaakCo\Custd\Admin\SiteDomain\ExtendSiteDomainMoveRequest;
 
 /**
  * SiteDomainClient claims the hosts a site serves, proves the tenant controls
@@ -455,6 +460,65 @@ final class SiteDomainClient
     public function listDNSHistory(string $domainUuid, ?string $companySlug = null): SiteDNSHistory
     {
         return SiteDNSHistory::fromPayload($this->send('GET', self::item($domainUuid) . '/dns-history', [], $companySlug));
+    }
+
+    /** Read change-only RDAP registration readings for a domain, newest first. */
+    public function getRegistrationHistory(string $domainUuid, ?string $companySlug = null): SiteRegistrationHistory
+    {
+        return SiteRegistrationHistory::fromPayload(
+            $this->send('GET', self::item($domainUuid) . '/registration-history', [], $companySlug)
+        );
+    }
+
+    /** List a domain's move workflows, newest first. */
+    public function listDomainMoves(string $domainUuid, ?string $companySlug = null): SiteDomainMoveList
+    {
+        return SiteDomainMoveList::fromPayload($this->send('GET', self::item($domainUuid) . '/moves', [], $companySlug));
+    }
+
+    /** Start tracking a move-in, move-out, or nameserver change. */
+    public function startDomainMove(
+        string $domainUuid,
+        StartSiteDomainMoveRequest $request,
+        ?string $companySlug = null,
+    ): SiteDomainMove {
+        return SiteDomainMove::fromPayload(
+            $this->send('POST', self::item($domainUuid) . '/moves', [], $companySlug, $request->toPayload())
+        );
+    }
+
+    /** Read one move workflow by UUID. */
+    public function getDomainMove(string $domainUuid, string $moveUuid, ?string $companySlug = null): SiteDomainMove
+    {
+        return SiteDomainMove::fromPayload(
+            $this->send('GET', self::item($domainUuid) . '/moves/' . rawurlencode($moveUuid), [], $companySlug)
+        );
+    }
+
+    /** Extend an active move's expiry window. */
+    public function extendDomainMove(
+        string $domainUuid,
+        string $moveUuid,
+        ExtendSiteDomainMoveRequest $request,
+        ?string $companySlug = null,
+    ): SiteDomainMove {
+        return SiteDomainMove::fromPayload(
+            $this->send(
+                'POST',
+                self::item($domainUuid) . '/moves/' . rawurlencode($moveUuid) . '/extend',
+                [],
+                $companySlug,
+                $request->toPayload(),
+            )
+        );
+    }
+
+    /** Cancel an active move workflow. */
+    public function cancelDomainMove(string $domainUuid, string $moveUuid, ?string $companySlug = null): SiteDomainMove
+    {
+        return SiteDomainMove::fromPayload(
+            $this->send('POST', self::item($domainUuid) . '/moves/' . rawurlencode($moveUuid) . '/cancel', [], $companySlug)
+        );
     }
 
     /** Read what receivers reported about mail sent as the domain. */

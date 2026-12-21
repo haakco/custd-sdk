@@ -114,7 +114,7 @@ export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYT
 export { type CreateProjectSecretBindingRequest, type DeleteProjectSecretResponse, type ListProjectSecretsResponse, type ProjectSecretBinding, type ProjectSecretMetadata, type ProjectSecretQueryOptions, ProjectSecretsClient, type PutProjectSecretRequest, type RevokeProjectSecretBindingResponse, } from "./project-secrets.js";
 export { classifyReportingData, getReportingViewState, type ReportingDataState, type ReportingQueryState, type ReportingViewState, reportingQueryKey, } from "./reporting-state.js";
 export { checkRuntimeReadiness, type RuntimeReadinessCredentialResult, type RuntimeReadinessOAuthConfig, type RuntimeReadinessOptions, type RuntimeReadinessResult, } from "./runtime-readiness.js";
-export { type AddSupportMessageRequest, type AddSupportStaffNoteRequest, type AssignSupportTicketRequest, type CreateSupportDeskRequest, type CreateSupportDeskResponse, type CreateSupportDownloadLinkInput, type CreateSupportMailboxRequest, isSupportUnavailableError, type ListSupportDesksResponse, type ListSupportMailboxesResponse, type ListSupportMessagesResponse, type ListSupportQueueQuery, type ListSupportQueueResponse, type ListSupportTicketsQuery, type ListSupportTicketsResponse, type MarkSupportTicketReadRequest, type OpenSupportStaffTicketRequest, type OpenSupportTicketRequest, type OpenSupportTicketResponse, type ReplySupportStaffTicketRequest, type ResolveSupportTicketRequest, type SaveSupportDraftRequest, SUPPORT_ERROR_CODES, type SupportAccount, type SupportActiveWriter, type SupportActor, type SupportActorUser, type SupportAttachment, SupportClient, type SupportDelivery, type SupportDesk, type SupportDeskSettings, type SupportDeskStatus, type SupportDownloadLink, SupportEnvironmentClient, type SupportEnvironmentNoticeStaff, type SupportErasureSummary, SupportError, type SupportExport, type SupportExportCounts, type SupportExportManifest, type SupportMailbox, type SupportMailboxSource, type SupportPublicMessage, type SupportPublicTicketDetail, type SupportPublicTicketSummary, type SupportRequester, type SupportResponseSender, type SupportStaffDraft, type SupportStaffMessage, type SupportStaffQueueItem, type SupportStaffTicket, type SupportStaffTicketDetail, type SupportStaffTicketEvent, type SupportTicketLink, supportActorFromSignInToken, type UpdateSupportDeskSettingsInput, type UpdateSupportMailboxRequest, } from "./support.js";
+export { type AddSupportMailboxSourceRequest, type AddSupportMessageRequest, type AddSupportStaffNoteRequest, type AssignSupportTicketRequest, type ConnectSupportEnvironmentRequest, type CreateSupportDeskRequest, type CreateSupportDeskResponse, type CreateSupportDownloadLinkInput, type CreateSupportMailboxRequest, type CreateSupportTicketLinkRequest, isSupportUnavailableError, type LinkSupportTicketAccountRequest, type ListSupportDesksResponse, type ListSupportEnvironmentsResponse, type ListSupportMailboxesResponse, type ListSupportMessagesResponse, type ListSupportQueueQuery, type ListSupportQueueResponse, type ListSupportRequestersResponse, type ListSupportTicketsQuery, type ListSupportTicketsResponse, type MarkSupportTicketReadRequest, type MoveSupportTicketMailboxRequest, type OpenSupportStaffTicketRequest, type OpenSupportTicketRequest, type OpenSupportTicketResponse, type ReplySupportStaffTicketRequest, type ResolveSupportTicketRequest, type SaveSupportDraftRequest, SUPPORT_ERROR_CODES, type SupportAccount, type SupportActiveWriter, type SupportActor, type SupportActorUser, type SupportAttachment, SupportClient, type SupportDelivery, type SupportDesk, type SupportDeskEnvironment, type SupportDeskSettings, type SupportDeskStatus, type SupportDownloadLink, SupportEnvironmentClient, type SupportEnvironmentNoticeStaff, type SupportErasureSummary, SupportError, type SupportExport, type SupportExportCounts, type SupportExportManifest, type SupportMailbox, type SupportMailboxSource, type SupportOpenHeldMailResponse, type SupportPublicMessage, type SupportPublicTicketDetail, type SupportPublicTicketSummary, type SupportRequester, type SupportRequesterSummary, type SupportResponseSender, type SupportSourceTestResponse, type SupportStaffDraft, type SupportStaffMessage, type SupportStaffQueueItem, type SupportStaffTicket, type SupportStaffTicketDetail, type SupportStaffTicketEvent, type SupportTicketLink, supportActorFromSignInToken, type TestSupportMailboxSourceRequest, type UpdateSupportDeskSettingsInput, type UpdateSupportMailboxRequest, } from "./support.js";
 export type EventContext = {
     page?: {
         url?: string;
@@ -718,6 +718,18 @@ export type AdminSite = {
     rateLimitPerMinute: number;
     retentionDays: number;
     enabled: boolean;
+    /** True when scrubbed error messages are stored for this site. */
+    captureErrorMessages?: boolean;
+    /** True when default PII capture is enabled for this site. */
+    sendDefaultPii?: boolean;
+    /** True when this site is automatically managed by Custd. */
+    managedByCustd?: boolean;
+    /** Linked auth project environment UUID, when linked to an app environment. */
+    linkedAppEnvironmentId?: string;
+    /** Human-readable name of the linked application, when linked. */
+    linkedAppName?: string;
+    /** Human-readable name of the linked environment, when linked. */
+    linkedEnvironmentName?: string;
     /** Absent for a site created before destinations existed. */
     ingestTarget?: AdminSiteIngestTarget;
 };
@@ -2177,7 +2189,7 @@ declare class AdminNamespace {
     readonly protectedDomainSync: ProtectedDomainSyncClient;
     readonly domains: CompanyDomainAdminClient;
     readonly domainReleases: DomainReleaseAdminClient;
-    constructor(request: AdminRequester, nonAdminRequest: NonAdminRequester, conditionalRequest: ConditionalRequester, offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>, subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>, auditExportDownload: AdminAuditDownloader, campaignContactCSVRequest?: CampaignContactCSVRequester);
+    constructor(request: AdminRequester, nonAdminRequest: NonAdminRequester, conditionalRequest: ConditionalRequester, offboardingDownload: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>, subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>, auditExportDownload: AdminAuditDownloader, campaignContactCSVRequest?: CampaignContactCSVRequester, nonAdminDownload?: (path: string, options?: RequestOptions) => Promise<Uint8Array>);
 }
 declare class ProvisioningNamespace {
     readonly dataSpaces: ProvisioningDataSpaceNamespace;

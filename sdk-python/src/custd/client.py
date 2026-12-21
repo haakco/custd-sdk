@@ -60,7 +60,24 @@ if TYPE_CHECKING:
         AdminSiteUpdate,
         AdminSiteWriteKey,
         DashboardDefinition,
+        EnvironmentAlertRecipientsRequest,
+        EnvironmentAlertRecipientsResponse,
+        EnvironmentErrorMessageCaptureResponse,
+        EnvironmentServerErrorSiteEnabledRequest,
+        EnvironmentServerErrorSiteResponse,
+        ErrorIssueExport,
+        ErrorIssueExportCreateRequest,
+        ErrorIssueExportListResponse,
+        ErrorMessageCaptureRequest,
+        ErrorSourceMap,
+        ErrorSourceMapListResponse,
+        ErrorSourceMapsDeleteResponse,
+        ErrorSourceMapUploadRequest,
         PublicSiteConfig,
+        ReleaseCommit,
+        ReleaseCommitRequest,
+        SiteAppEnvironmentRequest,
+        SiteAppLinkSuggestionsResponse,
     )
     from .analytics_reads import (
         PreparedDataBootstrapStatus,
@@ -1270,7 +1287,10 @@ class CustdClient:
 ACTING_COMPANY_ROUTES = (
     "/api/v1/admin/",
     "/api/v1/site-domains",
+    "/api/v1/sites/",
     "/api/v1/error-issues",
+    "/api/v1/error-sourcemaps",
+    "/api/v1/releases/commits",
     "/api/v1/notification-destinations",
 )
 
@@ -1283,6 +1303,8 @@ def with_acting_company(client: CustdClient, path: str) -> str:
     company = client.acting_company_slug
     route, _, query = path.partition("?")
     if not company or not route.startswith(ACTING_COMPANY_ROUTES):
+        return path
+    if route.startswith("/api/v1/sites/") and route.endswith("/config"):
         return path
     if any(key == "companySlug" and value for key, value in urllib.parse.parse_qsl(query)):
         return path
@@ -1398,6 +1420,214 @@ class AdminClient:
         from .ingest_operations import _get_account
 
         return _get_account(self)
+
+    def set_site_app_environment(
+        self,
+        site_uuid: str,
+        body: "SiteAppEnvironmentRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "AdminSite":
+        """Link or unlink a site from an app environment."""
+        from .admin_operations import _set_site_app_environment
+
+        return _set_site_app_environment(self, site_uuid, body, company_slug=company_slug)
+
+    def list_site_app_link_suggestions(
+        self,
+        *,
+        company_slug: str | None = None,
+    ) -> "SiteAppLinkSuggestionsResponse":
+        """List suggested site-to-app-environment links."""
+        from .admin_operations import _list_site_app_link_suggestions
+
+        return _list_site_app_link_suggestions(self, company_slug=company_slug)
+
+    def set_site_error_message_capture(
+        self,
+        site_uuid: str,
+        body: "ErrorMessageCaptureRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "AdminSite":
+        """Enable or disable error message capture for a site."""
+        from .admin_operations import _set_site_error_message_capture
+
+        return _set_site_error_message_capture(self, site_uuid, body, company_slug=company_slug)
+
+    def ensure_environment_server_error_site(
+        self,
+        environment_id: str,
+        *,
+        company_slug: str | None = None,
+    ) -> "EnvironmentServerErrorSiteResponse":
+        """Ensure a managed server error site exists for an environment."""
+        from .admin_operations import _ensure_environment_server_error_site
+
+        return _ensure_environment_server_error_site(self, environment_id, company_slug=company_slug)
+
+    def rotate_environment_server_error_site_key(
+        self,
+        environment_id: str,
+        *,
+        company_slug: str | None = None,
+    ) -> "AdminSiteWriteKey":
+        """Rotate the write key of an environment's managed server error site."""
+        from .admin_operations import _rotate_environment_server_error_site_key
+
+        return _rotate_environment_server_error_site_key(self, environment_id, company_slug=company_slug)
+
+    def set_environment_server_error_site_enabled(
+        self,
+        environment_id: str,
+        body: "EnvironmentServerErrorSiteEnabledRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "AdminSite":
+        """Enable or disable an environment's managed server error site."""
+        from .admin_operations import _set_environment_server_error_site_enabled
+
+        return _set_environment_server_error_site_enabled(self, environment_id, body, company_slug=company_slug)
+
+    def get_environment_alert_recipients(
+        self,
+        environment_id: str,
+        *,
+        company_slug: str | None = None,
+    ) -> "EnvironmentAlertRecipientsResponse":
+        """Get alert recipients configured for an environment."""
+        from .admin_operations import _get_environment_alert_recipients
+
+        return _get_environment_alert_recipients(self, environment_id, company_slug=company_slug)
+
+    def set_environment_alert_recipients(
+        self,
+        environment_id: str,
+        body: "EnvironmentAlertRecipientsRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "EnvironmentAlertRecipientsResponse":
+        """Replace alert recipients configured for an environment."""
+        from .admin_operations import _set_environment_alert_recipients
+
+        return _set_environment_alert_recipients(self, environment_id, body, company_slug=company_slug)
+
+    def set_environment_error_message_capture(
+        self,
+        environment_id: str,
+        body: "ErrorMessageCaptureRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "EnvironmentErrorMessageCaptureResponse":
+        """Enable or disable error message capture across an environment's sites."""
+        from .admin_operations import _set_environment_error_message_capture
+
+        return _set_environment_error_message_capture(self, environment_id, body, company_slug=company_slug)
+
+    def list_error_source_maps(
+        self,
+        *,
+        company_slug: str | None = None,
+        site_uuid: str | None = None,
+        release_name: str | None = None,
+    ) -> "ErrorSourceMapListResponse":
+        """List uploaded error source maps."""
+        from .admin_operations import _list_error_source_maps
+
+        return _list_error_source_maps(
+            self,
+            company_slug=company_slug,
+            site_uuid=site_uuid,
+            release_name=release_name,
+        )
+
+    def upload_error_source_map(
+        self,
+        body: "ErrorSourceMapUploadRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "ErrorSourceMap":
+        """Upload an error source map for a site release."""
+        from .admin_operations import _upload_error_source_map
+
+        return _upload_error_source_map(self, body, company_slug=company_slug)
+
+    def delete_error_source_map(
+        self,
+        source_map_uuid: str,
+        *,
+        company_slug: str | None = None,
+    ) -> None:
+        """Delete one uploaded error source map."""
+        from .admin_operations import _delete_error_source_map
+
+        _delete_error_source_map(self, source_map_uuid, company_slug=company_slug)
+
+    def delete_error_source_maps_by_release(
+        self,
+        site_uuid: str,
+        release_name: str,
+        *,
+        company_slug: str | None = None,
+    ) -> "ErrorSourceMapsDeleteResponse":
+        """Delete all uploaded error source maps for a site release."""
+        from .admin_operations import _delete_error_source_maps_by_release
+
+        return _delete_error_source_maps_by_release(self, site_uuid, release_name, company_slug=company_slug)
+
+    def upsert_release_commit(
+        self,
+        body: "ReleaseCommitRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "ReleaseCommit":
+        """Record or update commit metadata for a release."""
+        from .admin_operations import _upsert_release_commit
+
+        return _upsert_release_commit(self, body, company_slug=company_slug)
+
+    def list_error_issue_exports(
+        self,
+        *,
+        company_slug: str | None = None,
+    ) -> "ErrorIssueExportListResponse":
+        """List error issue exports."""
+        from .admin_operations import _list_error_issue_exports
+
+        return _list_error_issue_exports(self, company_slug=company_slug)
+
+    def create_error_issue_export(
+        self,
+        body: "ErrorIssueExportCreateRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "ErrorIssueExport":
+        """Create an error issue export job."""
+        from .admin_operations import _create_error_issue_export
+
+        return _create_error_issue_export(self, body, company_slug=company_slug)
+
+    def get_error_issue_export(
+        self,
+        export_uuid: str,
+        *,
+        company_slug: str | None = None,
+    ) -> "ErrorIssueExport":
+        """Get an error issue export record."""
+        from .admin_operations import _get_error_issue_export
+
+        return _get_error_issue_export(self, export_uuid, company_slug=company_slug)
+
+    def download_error_issue_export(
+        self,
+        export_uuid: str,
+        *,
+        company_slug: str | None = None,
+    ) -> bytes:
+        """Download a completed error issue export archive."""
+        from .admin_operations import _download_error_issue_export
+
+        return _download_error_issue_export(self, export_uuid, company_slug=company_slug)
 
     def request(
         self,

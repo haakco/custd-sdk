@@ -569,19 +569,18 @@ final class AuthProjectClientTest extends TestCase
 
     /**
      * The desired state a status reports for a realm nobody has configured, as desiredStateFromStore writes it:
-     * every presentation field present, unset ones empty. The entry path, accent and method list are read as
+     * every presentation field present, unset ones empty. The accent and method list are read as
      * the values the status sends, so applying the read state again re-sends the same empties and changes nothing.
      */
     public function testReadsAnUntouchedRealmsReportedStateAsTheValuesSent(): void
     {
         $observed = DesiredState::fromPayload(json_decode('{"identityMode":"isolated","registrationPolicy":"invite_only",
-            "loginPaused":false,"entryPath":"","brandAccent":"","brandMode":"shared","brandPalette":"default",
+            "loginPaused":false,"brandAccent":"","brandMode":"shared","brandPalette":"default",
             "displayName":"","displayNameSource":"application","brandSupportUrl":"","brandPrivacyUrl":"","accountReturnUrl":"","accountReturnLabel":"",
             "audiences":[],"profileFields":[],"signInMethods":[],"applicationSessionPolicy":"offer_remember_me",
             "socialSignIn":{"providers":[]}}', false, flags: JSON_THROW_ON_ERROR));
 
         self::assertNull($observed->displayName);
-        self::assertSame("", $observed->entryPath);
         self::assertSame("", $observed->brandAccent);
         self::assertSame("shared", $observed->brandMode);
         self::assertSame("default", $observed->brandPalette);
@@ -590,20 +589,20 @@ final class AuthProjectClientTest extends TestCase
         self::assertSame([
             "identityMode" => "isolated", "registrationPolicy" => "invite_only", "loginPaused" => false,
             "audiences" => [], "profileFields" => [], "displayNameSource" => "application",
-            "entryPath" => "", "brandAccent" => "", "brandMode" => "shared", "brandPalette" => "default",
+            "brandAccent" => "", "brandMode" => "shared", "brandPalette" => "default",
             "brandSupportUrl" => "", "brandPrivacyUrl" => "", "accountReturnUrl" => "", "accountReturnLabel" => "", "signInMethods" => [],
             "applicationSessionPolicy" => "offer_remember_me", "socialSignIn" => ["providers" => []],
         ], $observed->toPayload());
     }
 
     /**
-     * Custd's realm-field rule: an omitted or null entry path, accent, method list, profile-field list or pause
+     * Custd's realm-field rule: an omitted or null accent, method list, profile-field list or pause
      * keeps the stored value, and "" or [] clears it. So null is left out of the apply and an empty value is sent.
      */
     public function testOmitsUnsetRealmFieldsAndSendsEmptyValuesToClearThem(): void
     {
         $keeping = new DesiredState("isolated", "invite_only", audiences: []);
-        $clearing = new DesiredState("isolated", "invite_only", true, [], [], entryPath: "", brandAccent: "", signInMethods: []);
+        $clearing = new DesiredState("isolated", "invite_only", true, [], [], brandAccent: "", signInMethods: []);
 
         self::assertSame(
             ["identityMode" => "isolated", "registrationPolicy" => "invite_only", "audiences" => []],
@@ -611,7 +610,7 @@ final class AuthProjectClientTest extends TestCase
         );
         self::assertSame([
             "identityMode" => "isolated", "registrationPolicy" => "invite_only", "loginPaused" => true,
-            "audiences" => [], "profileFields" => [], "entryPath" => "", "brandAccent" => "", "signInMethods" => [],
+            "audiences" => [], "profileFields" => [], "brandAccent" => "", "signInMethods" => [],
         ], $clearing->toPayload());
     }
 
