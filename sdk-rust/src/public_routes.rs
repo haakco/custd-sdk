@@ -1,17 +1,14 @@
 //! Routes that take no Custd bearer token: a Site's public config, a shared site report, a hosted
-//! app host's discovery document, the auth-domain monitoring inventory (its own key header), the
-//! alert email unsubscribe page, and a published status page and its email subscriptions. Each
-//! takes the API origin, such as `https://api.custd.com`.
+//! app host's discovery document, the auth-domain monitoring inventory (its own key header), and a
+//! published status page and its email subscriptions. Each takes the API origin, such as
+//! `https://api.custd.com`.
 
 use serde::{Deserialize, Serialize};
 
-use crate::client::{call_public, execute, json_request, trim_base_url};
+use crate::client::call_public;
 use crate::measurement::null_as_empty;
-use crate::transport::{Method, UreqTransport, percent_encode};
-use crate::{
-    AppAlertUnsubscribeRequest, HostedAppDiscovery, Result, SiteConfigResponse, SiteReport,
-    SiteStatusPage,
-};
+use crate::transport::{Method, percent_encode};
+use crate::{HostedAppDiscovery, Result, SiteConfigResponse, SiteReport, SiteStatusPage};
 
 const AUTH_DOMAIN_MONITORING_KEY_HEADER: &str = "X-Custd-Auth-Domain-Monitoring-Key";
 
@@ -37,12 +34,6 @@ pub struct SiteStatusSubscriptionRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SiteStatusSubscriptionToken {
     pub token: String,
-}
-
-/// The HTML page an alert email's unsubscribe link opens.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AppAlertUnsubscribePage {
-    pub html: String,
 }
 
 /// Read a Site's public browser config.
@@ -75,39 +66,6 @@ pub fn read_auth_domain_monitoring_inventory(
         "/api/v1/auth-domain-monitoring/inventory",
         headers,
         None::<&()>,
-    )
-}
-
-/// Open an alert email's unsubscribe page; opening it changes nothing.
-pub fn get_app_alert_unsubscribe_page(
-    base_url: &str,
-    token: Option<&str>,
-) -> Result<AppAlertUnsubscribePage> {
-    let mut url = format!(
-        "{}/api/v1/app/item/alerts/unsubscribe",
-        trim_base_url(base_url.to_owned())
-    );
-    if let Some(token) = token.filter(|token| !token.is_empty()) {
-        url = format!("{url}?token={}", percent_encode(token));
-    }
-    let request = json_request(Method::Get, url, Vec::new(), None::<&()>)?;
-    let response = execute(&UreqTransport::new(), &request)?;
-    Ok(AppAlertUnsubscribePage {
-        html: String::from_utf8_lossy(&response.body).into_owned(),
-    })
-}
-
-/// Stop the email subscription an unsubscribe token names. Repeating it succeeds.
-pub fn unsubscribe_app_alert_email(
-    base_url: &str,
-    request: &AppAlertUnsubscribeRequest,
-) -> Result<()> {
-    call_public(
-        base_url,
-        Method::Post,
-        "/api/v1/app/item/alerts/unsubscribe",
-        Vec::new(),
-        Some(request),
     )
 }
 

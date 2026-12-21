@@ -19,4 +19,7 @@ final class SiteDNSRecordKind
     public const TXT = 'TXT';
     public const SPF = 'SPF';
     public const DMARC = 'DMARC';
+    public const CAA = 'CAA';
+    public const DS = 'DS';
+    public const DNSKEY = 'DNSKEY';
 }

@@ -354,114 +354,38 @@ if (started.status === "ready") {
 in `app.problems` while the others keep running. App events must be registered
 event types with flat scalar properties; `trackAppEvent` never rejects either.
 
-### App items
+### App item links
 
-With `app_data` enabled, `app.appItems` is an `AppItemsClient` for the app's
-items. Creating one needs only the Site key; every other call takes the item's
-owner link token (reads and changes) or share link token (reads only). Tokens
-travel only in the `Authorization` header and are never logged.
+`@haakco/custd-sdk/browser` exports `appItemOwnerUrl`, `appItemShareUrl` and
+`parseAppItemLink`, along with the shared DTOs and `AppItemError` error codes.
 
 ```ts
 import { appItemOwnerUrl, appItemShareUrl, parseAppItemLink } from "@haakco/custd-sdk/browser";
 
-const items = app.appItems!; // or AppItemsClient.fromDiscovery(discovery)
-const created = await items.createItem({
-  kind: "measurement_project",
-  measurementProject: { kind: "deadline_forecast", name: "Launch", series: [series], target },
-});
-const ownerUrl = appItemOwnerUrl({ host: app.discovery.host, kindPath: "c", token: created.ownerToken });
-const shareUrl = appItemShareUrl({ host: app.discovery.host, kindPath: "c", token: created.shareToken });
-
-await items.addMeasurements(created.ownerToken, { rows: [{ observedAt: new Date().toISOString(), value: 12 }] });
-await items.runForecast(created.ownerToken);
-
+const ownerUrl = appItemOwnerUrl({ host: app.discovery.host, kindPath: "c", token: ownerToken });
+const shareUrl = appItemShareUrl({ host: app.discovery.host, kindPath: "c", token: shareToken });
 const pasted = parseAppItemLink(input); // owner URL, share URL or bare token; null otherwise
-const watch = items.watchItem(created.shareToken); // { getState, subscribe, refresh }
-const stop = watch.subscribe(() => render(watch.getState()));
 ```
-
-Reads (`readItem`, `latestForecast`, `forecastRun`, `forecastStory`) take
-`{ item, etag }` and return `{ status: "modified", data, etag }` or
-`{ status: "not_modified", etag }`. `item` reads an entry of a dashboard through
-the dashboard's own link. Failures throw `AppItemError` with the server's
-`code` (`APP_ITEM_ERROR_CODES`); `terminal` is true when retrying cannot help.
-
-`watchItem`, `watchLatestForecast` and `watchForecastStory` poll with
-`If-None-Match` every 5 s (`intervalMs`), pause while the tab is hidden, poll at
-once when it is shown or the browser comes back online, and back off up to 60 s
-while requests fail. Watchers of the same read and link share one poller. State
-is `loading`, `fresh`, `stale` (earlier data, the last poll failed), `offline`
-or `error` (`retrying: false` once the link or key is refused, until
-`refresh()`); `lastUpdatedAt` is when the server last confirmed the data,
-including an unchanged answer. A write through the client polls that link's
-watchers at once. The latest forecast is `empty` until a first run exists.
-Watchers share a poller on the same client. A Site key refused for the page's
-origin gets no CORS header, so the browser reports it as `network`/`offline`.
-
-Watched reads also listen on one realtime WebSocket per client
-(`/api/v1/realtime`): a pushed `item.changed` polls that read at once, and while
-push carries a read its timer stays quiet. The socket reconnects with backoff
-and resubscribes; while it is down or refused, reads poll as above. It uses the
-global `WebSocket` unless you pass your own `fetch`; then pass `webSocket` too,
-or `null` for polling only.
-
-A signed-in user's access token travels in `X-Custd-User-Token` beside the
-link: `startHostedApp` wires it from `app.signIn`, or pass `userToken` to the
-client. `listMyItems()` reads "my items", `claim(ownerToken)` takes ownership of
-an unowned item, and `{ item: itemUuid }` in place of a token reaches an item
-the user owns without a link. Reads carry `item.ownership` (`unowned`, `yours`,
-`other`). `error.signInNeeded` means sign in again; `app_user_check_unavailable`
-is retried and keeps the session.
-
-Model items add `addModelVersion`, `copyModel`, `runModel`, `latestModelRun`,
-`watchLatestModelRun` and `calculateModel(token, { versionNumber, inputs,
-outputs })`, which any link may call and which stores nothing.
-
-Meeting items are created with `{ kind: "meeting", meeting: { name, blocks:
-[{ title, predictedMs }] } }`. The owner calls `startMeeting`,
-`advanceMeeting(token, { blockUuid })` and `endMeeting`; each returns the item
-read, whose `meeting` holds `status`, `currentBlockUuid`, every block's
-`predictedMs`, `allocatedMs` (rebalanced after an overrun) and `actualMs`, and
-the `summary`. `blockUuid` names the block being finished, so a retried
-advance is a no-op; a stale one fails with 409
-`APP_MEETING_ERROR_CODES.stepRefused` and the client's watchers poll at once.
-
-Alerts manage the item with the owner link or the owning user:
-`alertSettings`, `addAlertRule(token, { type, threshold?, staleDays? })`,
-`removeAlertRule`, `addAlertWebhook(token, { endpoint })` (its
-`signingSecret` is shown once), `addAlertSlack(token, { webhookUrl })` (a Slack
-incoming webhook; the URL is sealed and only a hint comes back, `kind:
-"slack"`), `removeAlertWebhook` (either kind), `alertDeliveries`, and
-for a signed-in user `subscribeAlertEmail` and `unsubscribeAlertEmail`.
-`error.verifiedEmailNeeded` means the user has no verified address
-(`app_alert_no_verified_email`); `app_alert_email_check_unavailable` is
-retryable. The codes are in `APP_ALERT_ERROR_CODES`.
 
 ### Testing apps without Custd
 
 `@haakco/custd-sdk/testing` is an in-memory Custd for an app's tests. It serves
-the discovery file, the app item, link, measurement, estimate, forecast,
-model, alert and meeting routes, and a PKCE sign-in, with deterministic,
-deliberately simple results (a straight-line forecast, model midpoints). Its
-answers are built from this SDK's DTOs, so a contract change fails your
-typecheck. `fake.requests` records every request for assertions. Every
-capability starts: tracking and error capture are recorders that touch no page
-globals and send nothing, so `fake.trackedEvents` and `fake.capturedErrors` hold
-what the app tracked and captured.
+the discovery file and a PKCE sign-in, records every request in `fake.requests`,
+and starts tracking and error capture as recorders that touch no page globals
+and send nothing (`fake.trackedEvents`, `fake.capturedErrors`).
 
 ```ts
 import { startHostedApp } from "@haakco/custd-sdk/browser";
 import { FakeCustd, signInWithFake } from "@haakco/custd-sdk/testing";
 
-const fake = new FakeCustd({ now: () => Date.parse("2026-01-01T00:00:00Z") });
+const fake = new FakeCustd();
 const start = await startHostedApp(fake.hostedAppOptions());
 if (start.status === "ready" && start.app.signIn) await signInWithFake(fake, start.app.signIn, "alice");
-const items = fake.appItemsClient({ userToken: "alice" });
 ```
 
 In a browser test, route the page's requests to `fake.handle({ method, url,
-headers, body })` and serve its `{ status, headers, body }`; the API lives under
-`/__custd` and sign-in under `/__auth` on the fake's `origin`.
+headers, body })` and serve its `{ status, headers, body }`; sign-in lives under
+`/__auth` on the fake's `origin`.
 
 ## Browser app user sign-in
 

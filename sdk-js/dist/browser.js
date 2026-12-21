@@ -2,7 +2,6 @@ export * from "./app-account.js";
 export * from "./app-alerts.js";
 export * from "./app-items.js";
 export { APP_CHANNEL_WATCH_MODES, APP_LIVE_DEFAULT_INTERVAL_MS, APP_LIVE_PUSHED_INTERVAL_MS, APP_LIVE_STATUSES, watchChannel, } from "./app-live.js";
-export * from "./app-meetings.js";
 export * from "./app-models.js";
 export { APP_REALTIME_PATH, AppPushChannel, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 export * from "./application-identity-claims.js";

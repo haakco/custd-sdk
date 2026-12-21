@@ -2,15 +2,14 @@
 //! reports a site monitor sends with its own write token.
 
 use custd_sdk::{
-    AppAlertUnsubscribeRequest, AuthDomainMonitoringInventory, AuthProjectAppUploadedFile,
-    AuthProjectBrandLogo, CurrentApplicationProfile, HostedAppDiscovery, ImageFile,
-    ReportExportDownload, SiteConfigResponse, SiteHeartbeatReport, SiteHeartbeatReportOutcome,
-    SiteMonitorDestination, SitePrivateUptimeReport, SiteReport, SiteStatusSubscriptionRequest,
-    SiteStatusSubscriptionToken, confirm_status_page_subscription, get_app_alert_unsubscribe_page,
-    get_private_uptime_work, get_site_config, read_app_host_discovery,
-    read_auth_domain_monitoring_inventory, read_public_status_page, read_shared_site_report,
-    submit_private_uptime, submit_site_heartbeat, subscribe_to_status_page,
-    unsubscribe_app_alert_email, unsubscribe_from_status_page,
+    AuthDomainMonitoringInventory, AuthProjectAppUploadedFile, AuthProjectBrandLogo,
+    CurrentApplicationProfile, HostedAppDiscovery, ImageFile, ReportExportDownload,
+    SiteConfigResponse, SiteHeartbeatReport, SiteHeartbeatReportOutcome, SiteMonitorDestination,
+    SitePrivateUptimeReport, SiteReport, SiteStatusSubscriptionRequest,
+    SiteStatusSubscriptionToken, confirm_status_page_subscription, get_private_uptime_work,
+    get_site_config, read_app_host_discovery, read_auth_domain_monitoring_inventory,
+    read_public_status_page, read_shared_site_report, submit_private_uptime, submit_site_heartbeat,
+    subscribe_to_status_page, unsubscribe_from_status_page,
 };
 
 use super::round_trip;
@@ -190,21 +189,6 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/auth-domain-monitoring/inventory",
             |c| drop(read_auth_domain_monitoring_inventory(&c.base_url, "k-1")),
             round_trip::<AuthDomainMonitoringInventory>,
-        ),
-        bodiless(
-            "admin-api GET /api/v1/app/item/alerts/unsubscribe",
-            "/api/v1/app/item/alerts/unsubscribe?token=t-1",
-            |c| drop(get_app_alert_unsubscribe_page(&c.base_url, Some("t-1"))),
-        ),
-        bodiless(
-            "admin-api POST /api/v1/app/item/alerts/unsubscribe",
-            "/api/v1/app/item/alerts/unsubscribe",
-            |c| {
-                let request = AppAlertUnsubscribeRequest {
-                    token: "t-1".to_owned(),
-                };
-                drop(unsubscribe_app_alert_email(&c.base_url, &request));
-            },
         ),
     ]);
     rows

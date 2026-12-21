@@ -1,10 +1,10 @@
-//! Request details the surface rows do not see: headers, raw bodies and the owned-item query.
+//! Request details the surface rows do not see: headers and raw bodies.
 
 mod support;
 
 use custd_sdk::{
-    AppClient, AppItemRunCreateRequest, AuditEventExport, AuditEventQuery, AuditEventsFormat,
-    AuthDirectoryAction, AuthDomainBindingStatus, AuthProjectBrandMode, AuthProjectBrandPalette,
+    AuditEventExport, AuditEventQuery, AuditEventsFormat, AuthDirectoryAction,
+    AuthDomainBindingStatus, AuthProjectBrandMode, AuthProjectBrandPalette,
     AuthProjectDesiredState, AuthProjectDirectoryRequest, CampaignDraftSource,
     CampaignSignupFormRequest, CustdClient, EmailRelayView, ImageFile, OAuthClientCreateRequest,
     OAuthClientRolesRequest, OffboardingDownload, OffboardingRequestBody,
@@ -320,30 +320,6 @@ fn public_routes_send_no_bearer_and_the_monitoring_key() {
 }
 
 #[test]
-fn an_owned_item_names_itself_after_the_query() {
-    let server = FakeServer::start(vec![answer(204, ""), answer(204, "")]);
-    let app =
-        AppClient::new(&server.base_url, "site-key", "https://app.example").with_user_token("u-1");
-    let run = AppItemRunCreateRequest {
-        name: None,
-        project_code: "launch".to_owned(),
-        target_date: None,
-    };
-
-    drop(app.owned_item("i-1").list_runs(None, Some("a-1"), None));
-    drop(app.owned_item("i-1").start_run(&run));
-
-    assert_eq!(
-        server.next().target,
-        "/api/v1/app/item/runs?after=a-1&item=i-1"
-    );
-    let start = server.next();
-    assert_eq!(start.target, "/api/v1/app/item/runs?item=i-1");
-    assert_eq!(start.header("x-custd-user-token"), Some("u-1"));
-    assert_eq!(start.header("authorization"), None);
-}
-
-#[test]
 fn offboarding_downloads_stream_to_the_writer_checked_against_their_checksum_header() {
     let archive = |checksum: &'static str| Answer {
         status: 200,
@@ -458,20 +434,12 @@ fn audit_exports_stream_to_the_writer_with_their_metadata_and_realm_filter() {
 #[test]
 fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     let status: AuthProjectDesiredState = serde_json::from_str(
-        r##"{"audiences":[],"brandAccent":"#112233","brandMode":"white_label","brandPalette":"dark","brandSupportUrl":"https://canvas.example/help","brandPrivacyUrl":"https://canvas.example/privacy","accountReturnUrl":"https://canvas.example/mine","accountReturnLabel":"Canvas","displayName":"","displayNameSource":"application","entryPath":"/go","identityMode":"isolated","loginPaused":true,"profileFields":[],"registrationPolicy":"invite_only","signInMethods":["password"]}"##,
+        r##"{"audiences":[],"brandAccent":"#112233","brandMode":"white_label","brandPalette":"dark","brandSupportUrl":"https://canvas.example/help","brandPrivacyUrl":"https://canvas.example/privacy","accountReturnUrl":"https://canvas.example/mine","accountReturnLabel":"Canvas","displayName":"","displayNameSource":"application","identityMode":"isolated","loginPaused":true,"profileFields":[],"registrationPolicy":"invite_only","signInMethods":["password"]}"##,
     )
     .unwrap();
     assert_eq!(
-        (
-            status.entry_path.as_deref(),
-            status.login_paused,
-            status.sign_in_methods.as_deref()
-        ),
-        (
-            Some("/go"),
-            Some(true),
-            Some(["password".to_owned()].as_slice())
-        )
+        (status.login_paused, status.sign_in_methods.as_deref()),
+        (Some(true), Some(["password".to_owned()].as_slice()))
     );
 
     assert_eq!(status.brand_mode, Some(AuthProjectBrandMode::WhiteLabel));
@@ -492,7 +460,6 @@ fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     assert_eq!(status.account_return_label.as_deref(), Some("Canvas"));
 
     let keep = AuthProjectDesiredState {
-        entry_path: None,
         brand_accent: None,
         brand_mode: None,
         brand_palette: None,
@@ -507,7 +474,6 @@ fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     };
     let sent = serde_json::to_value(&keep).unwrap();
     for field in [
-        "entryPath",
         "brandAccent",
         "brandMode",
         "brandPalette",
@@ -523,7 +489,6 @@ fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     }
 
     let clear = AuthProjectDesiredState {
-        entry_path: Some(String::new()),
         brand_accent: Some(String::new()),
         brand_mode: Some(AuthProjectBrandMode::Shared),
         brand_palette: Some(AuthProjectBrandPalette::Default),
@@ -545,19 +510,12 @@ fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     assert_eq!(sent["accountReturnLabel"], "");
     assert_eq!(
         [
-            &sent["entryPath"],
             &sent["brandAccent"],
             &sent["loginPaused"],
             &sent["signInMethods"],
             &sent["profileFields"]
         ],
-        [
-            &json!(""),
-            &json!(""),
-            &json!(false),
-            &json!([]),
-            &json!([])
-        ]
+        [&json!(""), &json!(false), &json!([]), &json!([])]
     );
 }
 

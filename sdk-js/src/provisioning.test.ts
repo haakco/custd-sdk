@@ -31,7 +31,7 @@ describe("CustdClient provisioning", () => {
 
     const client = CustdClient.fromBrokerEnv({
       CUSTD_PROVISIONING_ENDPOINT: "https://custd.com/api/v1/managed-audit/provision",
-      CUSTD_PROVISIONING_TOKEN_URL: "https://auth.custd.com/oauth2/token",
+      CUSTD_PROVISIONING_TOKEN_URL: "https://login.custd.com/oauth2/token",
       CUSTD_PROVISIONING_AUDIENCE: "custd",
       CUSTD_PROVISIONING_CLIENT_ID: "awthy-hub-broker-prod",
       CUSTD_PROVISIONING_CLIENT_SECRET: "broker-secret",
@@ -44,7 +44,7 @@ describe("CustdClient provisioning", () => {
     });
 
     const tokenBody = new URLSearchParams(String(fetchMock.mock.calls[0][1]?.body ?? ""));
-    expect(fetchMock.mock.calls[0][0]).toBe("https://auth.custd.com/oauth2/token");
+    expect(fetchMock.mock.calls[0][0]).toBe("https://login.custd.com/oauth2/token");
     expect(fetchMock.mock.calls[0][1]?.headers).toEqual({
       "Content-Type": "application/x-www-form-urlencoded",
       Authorization: "Basic YXd0aHktaHViLWJyb2tlci1wcm9kOmJyb2tlci1zZWNyZXQ=",

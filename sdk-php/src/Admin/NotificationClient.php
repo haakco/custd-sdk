@@ -32,17 +32,22 @@ final class NotificationClient
     /**
      * List notification webhooks.
      */
-    public function listWebhooks(): NotificationWebhookListResponse
+    public function listWebhooks(?string $companySlug = null): NotificationWebhookListResponse
     {
-        return NotificationWebhookListResponse::fromPayload($this->http->object('GET', '/api/v1/admin/notification-webhooks', [], null));
+        return NotificationWebhookListResponse::fromPayload($this->http->object('GET', '/api/v1/admin/notification-webhooks', ['companySlug' => $companySlug], null));
     }
 
     /**
      * Create notification webhook.
      */
-    public function createWebhook(NotificationWebhookCreateRequest $request): NotificationWebhookSecret
+    public function createWebhook(NotificationWebhookCreateRequest $request, ?string $companySlug = null): NotificationWebhookSecret
     {
-        return NotificationWebhookSecret::fromPayload($this->http->object('POST', '/api/v1/admin/notification-webhooks', [], $request->serialise()));
+        $body = $request->serialise();
+        if ($companySlug !== null && ($body['companySlug'] ?? '') === '') {
+            $body['companySlug'] = $companySlug;
+        }
+
+        return NotificationWebhookSecret::fromPayload($this->http->object('POST', '/api/v1/admin/notification-webhooks', ['companySlug' => $companySlug], $body));
     }
 
     /**
@@ -56,9 +61,9 @@ final class NotificationClient
     /**
      * Delete notification webhook.
      */
-    public function deleteWebhook(string $uuid): void
+    public function deleteWebhook(string $uuid, ?string $companySlug = null): void
     {
-        $this->http->none('DELETE', '/api/v1/admin/notification-webhooks/' . rawurlencode($uuid), [], null);
+        $this->http->none('DELETE', '/api/v1/admin/notification-webhooks/' . rawurlencode($uuid), ['companySlug' => $companySlug], null);
     }
 
     /**

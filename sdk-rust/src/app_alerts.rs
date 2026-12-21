@@ -1,15 +1,12 @@
-//! Alerts on an app item (`/api/v1/app/item/alerts`): rules that fire once each time their
-//! condition becomes true, signed webhooks and Slack incoming webhooks, the signed-in owner's email subscription, and the
-//! deliveries they made. Every alert route needs the owner link or the owning user.
+//! Wire DTOs and constants for alerts on an app item: rules that fire once each time their
+//! condition becomes true, signed webhooks and Slack incoming webhooks, the signed-in owner's email
+//! subscription, and the deliveries they made.
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
-use crate::app::{AppLink, NO_BODY};
 use crate::measurement::null_as_empty;
-use crate::transport::{Method, percent_encode};
 
 pub const APP_ALERT_RULE_DEADLINE_PROBABILITY_BELOW: &str = "deadline_probability_below";
 pub const APP_ALERT_RULE_TARGET_REACHED: &str = "target_reached";
@@ -122,71 +119,6 @@ pub struct AppAlertDelivery {
 pub struct AppAlertDeliveryList {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub deliveries: Vec<AppAlertDelivery>,
-}
-
-#[derive(Serialize)]
-struct AppAlertWebhookCreate<'a> {
-    endpoint: &'a str,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-struct AppAlertSlackCreate<'a> {
-    webhook_url: &'a str,
-}
-
-impl AppLink<'_> {
-    /// The item's rules, webhooks and the signed-in caller's email subscription.
-    pub fn alert_settings(&self) -> Result<AppAlertSettings> {
-        self.write(Method::Get, "/alerts", NO_BODY)
-    }
-
-    /// The item's newest deliveries.
-    pub fn alert_deliveries(&self) -> Result<AppAlertDeliveryList> {
-        self.write(Method::Get, "/alerts/deliveries", NO_BODY)
-    }
-
-    /// Adds a rule; at most 10 per item.
-    pub fn add_alert_rule(&self, rule: &AppAlertRuleSpec) -> Result<AppAlertRule> {
-        self.write(Method::Post, "/alerts/rules", Some(rule))
-    }
-
-    /// Removes a rule and its delivery history.
-    pub fn remove_alert_rule(&self, rule_uuid: &str) -> Result<()> {
-        let suffix = format!("/alerts/rules/{}", percent_encode(rule_uuid));
-        self.write(Method::Delete, &suffix, NO_BODY)
-    }
-
-    /// Registers a signed webhook at an HTTPS `endpoint`; at most 5 per item.
-    pub fn add_alert_webhook(&self, endpoint: &str) -> Result<AppAlertWebhookCreated> {
-        let body = AppAlertWebhookCreate { endpoint };
-        self.write(Method::Post, "/alerts/webhooks", Some(&body))
-    }
-
-    /// Posts the item's alerts to a Slack incoming webhook (`https://hooks.slack.com/services/...`).
-    /// The URL is stored sealed and never returned; it counts against the 5 webhooks per item.
-    pub fn add_alert_slack(&self, webhook_url: &str) -> Result<AppAlertWebhook> {
-        let body = AppAlertSlackCreate { webhook_url };
-        self.write(Method::Post, "/alerts/slack", Some(&body))
-    }
-
-    /// Removes a webhook or Slack destination; its undelivered alerts go with it.
-    pub fn remove_alert_webhook(&self, webhook_uuid: &str) -> Result<()> {
-        let suffix = format!("/alerts/webhooks/{}", percent_encode(webhook_uuid));
-        self.write(Method::Delete, &suffix, NO_BODY)
-    }
-
-    /// Emails the signed-in user's verified address when a rule fires. Needs
-    /// [`crate::AppClient::with_user_token`]; refused with [`APP_ALERT_NO_VERIFIED_EMAIL`] or a
-    /// retryable [`APP_ALERT_EMAIL_CHECK_UNAVAILABLE`].
-    pub fn subscribe_alert_email(&self) -> Result<AppAlertSubscription> {
-        self.write(Method::Put, "/alerts/subscription", NO_BODY)
-    }
-
-    /// Stops the signed-in user's alert email. Repeating it succeeds.
-    pub fn unsubscribe_alert_email(&self) -> Result<()> {
-        self.write(Method::Delete, "/alerts/subscription", NO_BODY)
-    }
 }
 
 impl fmt::Debug for AppAlertWebhookCreated {

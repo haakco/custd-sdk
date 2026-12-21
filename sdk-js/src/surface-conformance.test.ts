@@ -5,7 +5,6 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import {
-  AppItemsClient,
   type BrowserTracker,
   type BrowserTrackerConfig,
   CurrentAppProfileClient,
@@ -64,12 +63,6 @@ function newClients(respond: () => Response, requests: RecordedRequest[], acting
       getToken: () => "admin-token",
       fetch: fetchImpl,
       actingCompanySlug,
-    }),
-    items: new AppItemsClient({
-      apiBaseUrl: "http://localhost:8080",
-      siteKey: "site_pk_conformance",
-      fetch: fetchImpl,
-      userToken: () => "user-token",
     }),
     profile: new CurrentAppProfileClient({
       apiBaseUrl: "https://localhost:8080",
@@ -224,30 +217,6 @@ const baselineRows: Row[] = [
     id: "admin-api DELETE /api/v1/admin/tenants/{slug}",
     params: { slug: "slug-1" },
     call: (c) => c.custd.admin.tenants.delete("slug-1"),
-  },
-  {
-    id: "admin-api DELETE /api/v1/app/item/alerts/rules/{ruleUuid}",
-    params: { ruleUuid: "ruleUuid-1" },
-    call: (c) => c.items.removeAlertRule({ item: "item-1" }, "ruleUuid-1"),
-  },
-  {
-    id: "admin-api DELETE /api/v1/app/item/alerts/subscription",
-    call: (c) => c.items.unsubscribeAlertEmail({ item: "item-1" }),
-  },
-  {
-    id: "admin-api DELETE /api/v1/app/item/alerts/webhooks/{webhookUuid}",
-    params: { webhookUuid: "webhookUuid-1" },
-    call: (c) => c.items.removeAlertWebhook({ item: "item-1" }, "webhookUuid-1"),
-  },
-  {
-    id: "admin-api DELETE /api/v1/app/item/entries/{entryUuid}",
-    params: { entryUuid: "entryUuid-1" },
-    call: (c) => c.items.removeEntry({ item: "item-1" }, "entryUuid-1"),
-  },
-  {
-    id: "admin-api DELETE /api/v1/app/item/links/{linkUuid}",
-    params: { linkUuid: "linkUuid-1" },
-    call: (c) => c.items.revokeLink({ item: "item-1" }, "linkUuid-1"),
   },
   { id: "admin-api DELETE /api/v1/app/profile/photo", call: (c) => c.profile.removePhoto() },
   {
@@ -692,11 +661,6 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.timePlans.get("companySlug-1", "planUuid-1"),
   },
   { id: "admin-api GET /api/v1/admin/usage/me", call: (c) => c.custd.admin.usage.get(usageWindow) },
-  { id: "admin-api GET /api/v1/app/item", call: (c) => c.items.readItem({ item: "item-1" }) },
-  { id: "admin-api GET /api/v1/app/item/alerts", call: (c) => c.items.alertSettings({ item: "item-1" }) },
-  { id: "admin-api GET /api/v1/app/item/alerts/deliveries", call: (c) => c.items.alertDeliveries({ item: "item-1" }) },
-  { id: "admin-api GET /api/v1/app/item/plan/forecast", call: (c) => c.items.planForecast({ item: "item-1" }) },
-  { id: "admin-api GET /api/v1/app/items", call: (c) => c.items.listMyItems() },
   { id: "admin-api GET /api/v1/app/profile", call: (c) => c.profile.read() },
   { id: "admin-api GET /api/v1/app/profile/photo", response: photo, call: (c) => c.profile.readPhoto() },
   {
@@ -755,6 +719,37 @@ const baselineRows: Row[] = [
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/dns-history",
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.listDNSHistory("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/registration-history",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getRegistrationHistory("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/moves",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.listDomainMoves("domainUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/moves",
+    params: { domainUuid: "domainUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.startDomainMove("domainUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api GET /api/v1/site-domains/{domainUuid}/moves/{moveUuid}",
+    params: { domainUuid: "domainUuid-1", moveUuid: "moveUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.getDomainMove("domainUuid-1", "moveUuid-1", { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/moves/{moveUuid}/extend",
+    params: { domainUuid: "domainUuid-1", moveUuid: "moveUuid-1" },
+    call: (c) =>
+      c.custd.admin.siteDomains.extendDomainMove("domainUuid-1", "moveUuid-1", dto(), { companySlug: "acme" }),
+  },
+  {
+    id: "admin-api POST /api/v1/site-domains/{domainUuid}/moves/{moveUuid}/cancel",
+    params: { domainUuid: "domainUuid-1", moveUuid: "moveUuid-1" },
+    call: (c) => c.custd.admin.siteDomains.cancelDomainMove("domainUuid-1", "moveUuid-1", { companySlug: "acme" }),
   },
   {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/dmarc-reports",
@@ -1081,12 +1076,6 @@ const baselineRows: Row[] = [
     params: { clientId: "clientId-1" },
     call: (c) => c.custd.admin.oauthClients.setRoles("clientId-1", dto()),
   },
-  { id: "admin-api PATCH /api/v1/app/item", call: (c) => c.items.updateSettings({ item: "item-1" }, dto()) },
-  {
-    id: "admin-api PATCH /api/v1/app/item/meeting/minutes",
-    call: (c) => c.items.updateMeetingMinutes({ item: "item-1" }, dto()),
-  },
-  { id: "admin-api PATCH /api/v1/app/item/plan", call: (c) => c.items.updatePlan({ item: "item-1" }, dto()) },
   { id: "admin-api PATCH /api/v1/app/profile", call: (c) => c.profile.update(dto()) },
   {
     id: "admin-api PATCH /api/v1/producer-provisioning/{clientId}/environment",
@@ -1438,47 +1427,6 @@ const baselineRows: Row[] = [
     params: { planUuid: "planUuid-1" },
     call: (c) => c.custd.admin.timePlans.retire("companySlug-1", "planUuid-1"),
   },
-  { id: "admin-api POST /api/v1/app/item/alerts/rules", call: (c) => c.items.addAlertRule({ item: "item-1" }, dto()) },
-  { id: "admin-api POST /api/v1/app/item/alerts/slack", call: (c) => c.items.addAlertSlack({ item: "item-1" }, dto()) },
-  {
-    id: "admin-api POST /api/v1/app/item/alerts/webhooks",
-    call: (c) => c.items.addAlertWebhook({ item: "item-1" }, dto()),
-  },
-  { id: "admin-api POST /api/v1/app/item/cancel", call: (c) => c.items.cancel({ item: "item-1" }) },
-  {
-    id: "admin-api POST /api/v1/app/item/claim",
-    query: { item: "item-1" },
-    call: (c) => c.items.claim("ownerToken-1", "item-1"),
-  },
-  { id: "admin-api POST /api/v1/app/item/complete", call: (c) => c.items.complete({ item: "item-1" }, dto()) },
-  { id: "admin-api POST /api/v1/app/item/entries", call: (c) => c.items.addEntry({ item: "item-1" }, dto()) },
-  { id: "admin-api POST /api/v1/app/item/estimates", call: (c) => c.items.createEstimate({ item: "item-1" }, dto()) },
-  {
-    id: "admin-api POST /api/v1/app/item/links/{linkUuid}/rotate",
-    params: { linkUuid: "linkUuid-1" },
-    call: (c) => c.items.rotateLink({ item: "item-1" }, "linkUuid-1"),
-  },
-  {
-    id: "admin-api POST /api/v1/app/item/measurements",
-    call: (c) => c.items.addMeasurements({ item: "item-1" }, dto()),
-  },
-  {
-    id: "admin-api POST /api/v1/app/item/measurements/csv",
-    call: (c) => c.items.importMeasurementsCsv({ item: "item-1" }, "csv-1"),
-  },
-  {
-    id: "admin-api POST /api/v1/app/item/meeting/advance",
-    call: (c) => c.items.advanceMeeting({ item: "item-1" }, dto()),
-  },
-  { id: "admin-api POST /api/v1/app/item/meeting/end", call: (c) => c.items.endMeeting({ item: "item-1" }) },
-  { id: "admin-api POST /api/v1/app/item/meeting/start", call: (c) => c.items.startMeeting({ item: "item-1" }) },
-  { id: "admin-api POST /api/v1/app/item/model/copy", call: (c) => c.items.copyModel({ item: "item-1" }) },
-  {
-    id: "admin-api POST /api/v1/app/item/model/versions",
-    call: (c) => c.items.addModelVersion({ item: "item-1" }, dto()),
-  },
-  { id: "admin-api POST /api/v1/app/item/reopen", call: (c) => c.items.reopen({ item: "item-1" }) },
-  { id: "admin-api POST /api/v1/app/items", call: (c) => c.items.createItem(dto()) },
   { id: "admin-api POST /api/v1/app/profile", call: (c) => c.profile.initialize(dto()) },
   {
     id: "admin-api POST /api/v1/data-spaces",
@@ -1626,10 +1574,6 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.retention.upsert("tenantSlug-1", dto()),
   },
   {
-    id: "admin-api PUT /api/v1/app/item/alerts/subscription",
-    call: (c) => c.items.subscribeAlertEmail({ item: "item-1" }),
-  },
-  {
     id: "admin-api POST /api/v1/site-domains/ai-settings/keys",
     call: (c) => c.custd.admin.siteDomains.addAIKey(dto(), { companySlug: "acme" }),
   },
@@ -1715,14 +1659,6 @@ const baselineRows: Row[] = [
     params: { domainUuid: "domainUuid-1" },
     call: (c) => c.custd.admin.siteDomains.publishStatusPage("domainUuid-1", dto(), { companySlug: "acme" }),
   },
-  { id: "analytics-api GET /api/v1/app/forecast/latest", call: (c) => c.items.latestForecast({ item: "item-1" }) },
-  {
-    id: "analytics-api GET /api/v1/app/forecast/runs/{runUuid}",
-    params: { runUuid: "runUuid-1" },
-    call: (c) => c.items.forecastRun({ item: "item-1" }, "runUuid-1"),
-  },
-  { id: "analytics-api GET /api/v1/app/forecast/story", call: (c) => c.items.forecastStory({ item: "item-1" }) },
-  { id: "analytics-api GET /api/v1/app/models/latest", call: (c) => c.items.latestModelRun({ item: "item-1" }) },
   {
     id: "analytics-api GET /api/v1/reporting/dashboards/{key}",
     params: { key: "key-1" },
@@ -1730,12 +1666,6 @@ const baselineRows: Row[] = [
   },
   { id: "analytics-api GET /api/v1/reporting/outputs", call: (c) => c.custd.reporting.outputs() },
   { id: "analytics-api POST /api/v1/analytics/query", call: (c) => c.custd.analytics.query(dto()) },
-  { id: "analytics-api POST /api/v1/app/forecast/runs", call: (c) => c.items.runForecast({ item: "item-1" }) },
-  {
-    id: "analytics-api POST /api/v1/app/models/calculate",
-    call: (c) => c.items.calculateModel({ item: "item-1" }, dto()),
-  },
-  { id: "analytics-api POST /api/v1/app/models/runs", call: (c) => c.items.runModel({ item: "item-1" }, dto()) },
   { id: "analytics-api POST /api/v1/reporting/query", call: (c) => c.custd.reporting.query(dto()) },
   {
     id: "schema-registry DELETE /api/v1/parsers/{uuid}",
@@ -2411,7 +2341,6 @@ const baselineDecoded = [
   "admin-api GET /api/v1/admin/workflow-timings/runs",
   "admin-api GET /api/v1/admin/workflow-timings/runs/{runUuid}",
   "admin-api GET /api/v1/admin/workflow-timings/runs/{runUuid}/prediction",
-  "admin-api GET /api/v1/app/item",
   "admin-api GET /api/v1/app/profile",
   "admin-api GET /api/v1/data-spaces/usage",
   "admin-api GET /api/v1/producer-provisioning",
@@ -2435,10 +2364,6 @@ const baselineDecoded = [
   "admin-api POST /api/v1/app/profile/photo",
   "admin-api PUT /api/v1/admin/workflow-timings/definitions/{workflowKey}",
   "admin-api PUT /api/v1/app/profile/photo",
-  "analytics-api GET /api/v1/app/forecast/latest",
-  "analytics-api GET /api/v1/app/forecast/runs/{runUuid}",
-  "analytics-api GET /api/v1/app/forecast/story",
-  "analytics-api GET /api/v1/app/models/latest",
   "analytics-api POST /api/v1/analytics/query-range",
   "analytics-api POST /api/v1/reporting/insights/subject",
   "analytics-api POST /api/v1/reporting/query",

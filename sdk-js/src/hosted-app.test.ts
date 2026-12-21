@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AppItemsClient } from "./app-items";
 import {
   APP_EVENT_OUTCOMES,
   HOSTED_APP_CAPABILITIES,
@@ -16,9 +15,9 @@ const BROWSER_KEY = `site_pk_${"a".repeat(32)}`;
 const SITE_UUID = "11111111-2222-4333-8444-555555555555";
 
 const signInBlock = {
-  issuer: "https://auth.custd.com/",
-  authorizationEndpoint: "https://auth.custd.com/oauth2/auth",
-  tokenEndpoint: "https://auth.custd.com/oauth2/token",
+  issuer: "https://login.custd.com/",
+  authorizationEndpoint: "https://login.custd.com/oauth2/auth",
+  tokenEndpoint: "https://login.custd.com/oauth2/token",
   clientId: "app-client",
   audience: "https://api.custd.com",
   redirectUri: `${ORIGIN}/callback`,
@@ -86,31 +85,10 @@ describe("startHostedApp", () => {
     expect(app.tracker).toBeDefined();
     expect(app.errorCapture).toBeDefined();
     expect(app.signIn?.getState().status).toBe("signed_out");
-    expect(app.appItems).toBeInstanceOf(AppItemsClient);
     const [pageView] = collected(fetchMock);
     expect(pageView.eventTypeSlug).toBe("page-view");
     expect(pageView.payload.siteUuid).toBe(SITE_UUID);
     expect(pageView.labels).toEqual({ "custd.environment": "prod" });
-    app.stop();
-  });
-
-  it("sends a valid signed-in session's access token on app item calls, and none once it expired", async () => {
-    const fetchMock = routes(discovery({ capabilities: ["sign_in", "app_data"] }));
-    const session = (expiresAtMs: number) =>
-      JSON.stringify({ accessToken: "user-access", tokenType: "bearer", expiresAtMs, scopes: ["openid"] });
-    sessionStorage.setItem("custd:sign-in:app-client:session", session(Date.now() + 3_600_000));
-    const app = readyApp(await startHostedApp());
-    const userTokenOfLastCall = () => {
-      const [, init] = fetchMock.mock.calls[fetchMock.mock.calls.length - 1] ?? [];
-      return (init?.headers as Record<string, string> | undefined)?.["X-Custd-User-Token"];
-    };
-
-    await app.appItems?.listMyItems().catch(() => undefined);
-    expect(userTokenOfLastCall()).toBe("user-access");
-
-    sessionStorage.setItem("custd:sign-in:app-client:session", session(Date.now() - 1000));
-    await app.appItems?.listMyItems().catch(() => undefined);
-    expect(userTokenOfLastCall()).toBeUndefined();
     app.stop();
   });
 
@@ -132,7 +110,6 @@ describe("startHostedApp", () => {
     expect(app.discovery.capabilities).toEqual([HOSTED_APP_CAPABILITIES.errorCapture]);
     expect(app.tracker).toBeUndefined();
     expect(app.signIn).toBeUndefined();
-    expect(app.appItems).toBeUndefined();
     expect(app.errorCapture).toBeDefined();
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await expect(app.trackAppEvent("item-created", { kind: "counter" })).resolves.toBe(APP_EVENT_OUTCOMES.trackingOff);

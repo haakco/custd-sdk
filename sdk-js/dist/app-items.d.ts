@@ -1,8 +1,4 @@
-import { type AppAlertDeliveryList, type AppAlertRule, type AppAlertRuleSpec, type AppAlertSettings, type AppAlertSlackCreateRequest, type AppAlertSubscription, type AppAlertWebhook, type AppAlertWebhookCreated, type AppAlertWebhookCreateRequest } from "./app-alerts.js";
-import { type AppLiveWatch, type AppLiveWatchOptions } from "./app-live.js";
-import { type AppMeeting, type AppMeetingAdvanceRequest, type AppMeetingCreate, type AppMeetingMinutes, type AppMeetingMinutesUpdate, type AppPlanMeetingSummary } from "./app-meetings.js";
-import { type AppModelCalculateRequest, type AppModelCalculateResult, type AppModelCopyRequest, type AppModelCreate, type AppModelRun, type AppModelRunRequest, type AppModelVersionCreateRequest, type AppUncertaintyModel } from "./app-models.js";
-import { AppPushChannel, type AppWebSocketFactory } from "./app-push.js";
+import type { AppModelCreate, AppUncertaintyModel } from "./app-models.js";
 export declare const APP_ITEM_SITE_KEY_HEADER = "X-Custd-Site-Key";
 /** Carries the signed-in user's access token beside the link token. */
 export declare const APP_ITEM_USER_TOKEN_HEADER = "X-Custd-User-Token";
@@ -17,7 +13,6 @@ export declare const APP_ITEM_KINDS: {
     readonly measurementProject: "measurement_project";
     readonly linkCollection: "link_collection";
     readonly uncertaintyModel: "uncertainty_model";
-    readonly meeting: "meeting";
     readonly plan: "plan";
 };
 export type AppItemKind = (typeof APP_ITEM_KINDS)[keyof typeof APP_ITEM_KINDS];
@@ -99,10 +94,6 @@ export type AppItemCreateRequest = {
     kind: typeof APP_ITEM_KINDS.linkCollection | typeof APP_ITEM_KINDS.plan;
     idleExpirySeconds?: number;
     name?: string;
-} | {
-    kind: typeof APP_ITEM_KINDS.meeting;
-    idleExpirySeconds?: number;
-    meeting: AppMeetingCreate;
 } | {
     kind: typeof APP_ITEM_KINDS.uncertaintyModel;
     idleExpirySeconds?: number;
@@ -341,9 +332,6 @@ export type AppItemRead = {
         name?: string;
         entries: AppLinkCollectionEntry[] | null;
     };
-    meeting?: AppMeeting;
-    meetingMinutes?: AppMeetingMinutes;
-    planMeetingSummaries?: AppPlanMeetingSummary[];
     plan?: AppPlan;
     uncertaintyModel?: AppUncertaintyModel;
     measurementRuns?: {
@@ -383,9 +371,9 @@ export type AppMeasurementBulkResponse = {
 };
 /** One item of "my items", with its kind's name and short status so a list needs no reads. */
 export type AppItemSummary = AppItem & {
-    /** The project's, meeting's or model's name; empty for a link collection. */
+    /** The project's or model's name; empty for a link collection. */
     name: string;
-    /** The project's or meeting run's status; empty for a link collection or a model. */
+    /** The project's status; empty for a link collection or a model. */
     status: string;
     /** The code of a measurement project's first series. */
     seriesCode?: string;
@@ -616,154 +604,6 @@ export type AppItemCredential = {
 export type AppItemAccess = string | {
     item: string;
 };
-export type AppItemsClientConfig = {
-    /** The API origin, as the hosted app's discovery file names it. */
-    apiBaseUrl: string;
-    /** The app's public Site key (`site_pk_...`). */
-    siteKey: string;
-    fetch?: typeof fetch;
-    /**
-     * The signed-in user's current access token, or nothing when signed out. Sent beside the link
-     * on every call; the hosted app reads it from its `BrowserSignIn`.
-     */
-    userToken?: () => string | null | undefined;
-    /**
-     * Opens the realtime socket that pushes changes to watched reads. Defaults to the global
-     * WebSocket, unless you supplied your own `fetch`; then pass one here too. `null` keeps watched
-     * reads on polling only. Without push, or while it is down, watched reads poll as before.
-     */
-    webSocket?: AppWebSocketFactory | null;
-    /** Optional pre-built push channel shared with other watches on the same hosted app. */
-    pushChannel?: AppPushChannel;
-};
-export declare class AppItemsClient {
-    private readonly baseUrl;
-    private readonly siteKey;
-    private readonly fetchImpl;
-    private readonly userToken;
-    private readonly live;
-    constructor(config: AppItemsClientConfig);
-    /** Builds the client from a hosted app's discovery file. */
-    static fromDiscovery(discovery: {
-        apiBaseUrl: string;
-        browserKey: string;
-    }, options?: Pick<AppItemsClientConfig, "fetch" | "userToken" | "webSocket" | "pushChannel">): AppItemsClient;
-    /**
-     * Creates an item with the Site key; a signed-in creator owns it at once. Keep both tokens:
-     * they are shown this once.
-     */
-    createItem(request: AppItemCreateRequest): Promise<AppItemCreated>;
-    /** "My items": the live items the signed-in user owns in this app, most recently changed first. */
-    listMyItems(): Promise<AppItemList>;
-    /**
-     * Makes the signed-in holder of an owner link the item's owner. A repeat by the same user
-     * succeeds; an item another user owns is refused with `claimed`.
-     */
-    /** Claims a link's item into the signed-in account; `item` names one item of a collection link. */
-    claim(ownerToken: string, item?: string): Promise<AppItemRead>;
-    readItem(access: AppItemAccess, options?: AppReadOptions): Promise<AppConditionalRead<AppItemRead>>;
-    planForecast(access: AppItemAccess, options?: Pick<AppReadOptions, "item">): Promise<AppPlanForecast>;
-    updatePlan(access: AppItemAccess, request: AppPlanUpdate): Promise<AppItemRead>;
-    updateSettings(access: AppItemAccess, request: AppItemSettingsRequest): Promise<AppItemRead>;
-    /** Records up to 1000 measurements; check each row's `success`. */
-    addMeasurements(access: AppItemAccess, request: AppMeasurementBulkRequest): Promise<AppMeasurementBulkResponse>;
-    /** Records measurements from a pasted CSV document. */
-    importMeasurementsCsv(access: AppItemAccess, csv: string): Promise<AppMeasurementBulkResponse>;
-    /** The counter project's runs, newest first. */
-    listRuns(access: AppItemAccess, options?: AppItemPageOptions): Promise<AppItemRunPage>;
-    /** Starts a new run of the counter project. Owner only. */
-    startRun(access: AppItemAccess, request: AppRunCreateRequest): Promise<AppItemRead>;
-    /** The item's recorded measurements, oldest first. */
-    listMeasurements(access: AppItemAccess, options?: AppItemMeasurementPageOptions): Promise<AppItemMeasurementPage>;
-    createEstimate(access: AppItemAccess, request: AppEstimateCreateRequest): Promise<AppProjectEstimate>;
-    complete(access: AppItemAccess, request: AppProjectCompleteRequest): Promise<AppItemRead>;
-    cancel(access: AppItemAccess): Promise<AppItemRead>;
-    reopen(access: AppItemAccess): Promise<AppItemRead>;
-    /** Adds the item a pasted link opens to a link collection. */
-    addEntry(access: AppItemAccess, request: AppLinkCollectionEntryAddRequest): Promise<AppLinkCollectionEntry>;
-    removeEntry(access: AppItemAccess, entryUuid: string): Promise<void>;
-    revokeLink(access: AppItemAccess, linkUuid: string): Promise<void>;
-    /** Replaces a link; the old token stops working. The new token is shown this once. */
-    rotateLink(access: AppItemAccess, linkUuid: string): Promise<AppItemLinkRotated>;
-    /** Runs the item's forecast. Owner link only. */
-    runForecast(access: AppItemAccess, request?: AppForecastRunRequest): Promise<AppForecastRun>;
-    /** The newest forecast run; a `forecastMissing` AppItemError until one exists. */
-    latestForecast(access: AppItemAccess, options?: AppReadOptions): Promise<AppConditionalRead<AppForecastRun>>;
-    forecastRun(access: AppItemAccess, runUuid: string, options?: AppReadOptions): Promise<AppConditionalRead<AppForecastRun>>;
-    forecastStory(access: AppItemAccess, options?: AppReadOptions): Promise<AppConditionalRead<AppForecastStory>>;
-    /** Saves a new immutable version of the item's model: the whole quantity list. Owner link only. */
-    addModelVersion(access: AppItemAccess, request: AppModelVersionCreateRequest): Promise<AppItemRead>;
-    /** Copies a version into a new model item with its own two links, each token shown this once. */
-    copyModel(access: AppItemAccess, request?: AppModelCopyRequest): Promise<AppItemCreated>;
-    /** Runs the item's model and stores the run, which becomes every viewer's latest. Owner link only. */
-    runModel(access: AppItemAccess, request: AppModelRunRequest): Promise<AppModelRun>;
-    /** Runs a version with some inputs set to other values and returns only `outputs`. Any link; never stored. */
-    calculateModel(access: AppItemAccess, request: AppModelCalculateRequest): Promise<AppModelCalculateResult>;
-    /** The newest model run; a `runMissing` AppItemError until one exists. */
-    latestModelRun(access: AppItemAccess, options?: AppReadOptions): Promise<AppConditionalRead<AppModelRun>>;
-    /** The item's alert rules, webhooks and the signed-in caller's email subscription. Owner only. */
-    alertSettings(access: AppItemAccess): Promise<AppAlertSettings>;
-    /** The item's newest alert deliveries, at most 100. Owner only. */
-    alertDeliveries(access: AppItemAccess): Promise<AppAlertDeliveryList>;
-    /** Adds a rule that fires once each time its condition becomes true. At most 10 per item. */
-    addAlertRule(access: AppItemAccess, rule: AppAlertRuleSpec): Promise<AppAlertRule>;
-    /** Removes a rule and its delivery history. */
-    removeAlertRule(access: AppItemAccess, ruleUuid: string): Promise<void>;
-    /** Registers a signed webhook. Its `signingSecret` is shown this once. At most 5 per item. */
-    addAlertWebhook(access: AppItemAccess, request: AppAlertWebhookCreateRequest): Promise<AppAlertWebhookCreated>;
-    /**
-     * Posts the item's alerts to a Slack incoming webhook as Slack messages. The URL is checked,
-     * stored sealed and never returned; it counts against the 5 webhooks per item.
-     */
-    addAlertSlack(access: AppItemAccess, request: AppAlertSlackCreateRequest): Promise<AppAlertWebhook>;
-    /** Removes a webhook or Slack destination; its undelivered alerts go with it. */
-    removeAlertWebhook(access: AppItemAccess, webhookUuid: string): Promise<void>;
-    /**
-     * Emails the signed-in user's verified address when a rule fires; repeating it keeps one
-     * subscription. Refused with `app_sign_in_required` when signed out, `verifiedEmailNeeded` when
-     * the user has no verified address, and a retryable `emailCheckUnavailable`.
-     */
-    subscribeAlertEmail(access: AppItemAccess): Promise<AppAlertSubscription>;
-    /** Stops the signed-in user's alert email. Repeating it succeeds. */
-    unsubscribeAlertEmail(access: AppItemAccess): Promise<void>;
-    /** The confirmation page an alert email's unsubscribe link opens, as HTML. It changes nothing. */
-    getAlertUnsubscribePage(token: string): Promise<string>;
-    /** Stops the alert email an unsubscribe link names; it needs no sign-in. Repeating it succeeds. */
-    unsubscribeAlertEmailByToken(request: AppAlertUnsubscribeRequest): Promise<void>;
-    /** Starts the meeting item's first block. Owner only. */
-    updateMeetingMinutes(access: AppItemAccess, request: AppMeetingMinutesUpdate): Promise<AppItemRead>;
-    startMeeting(access: AppItemAccess): Promise<AppItemRead>;
-    /**
-     * Finishes the block `blockUuid` names (the meeting's `currentBlockUuid`) and puts the next one
-     * on. Repeating the advance of the block that just finished returns the meeting unchanged; any
-     * other block is refused with a 409 `stepRefused`, after which watched reads poll at once.
-     */
-    advanceMeeting(access: AppItemAccess, request: AppMeetingAdvanceRequest): Promise<AppItemRead>;
-    /** Ends the meeting now; blocks not reached are recorded as `not_run`. */
-    endMeeting(access: AppItemAccess): Promise<AppItemRead>;
-    /** A self-refreshing latest model run; `empty` until the first run exists. */
-    watchLatestModelRun(access: AppItemAccess, options?: AppLiveWatchOptions): AppLiveWatch<AppModelRun>;
-    /** A self-refreshing item read, shared by every caller watching the same item and link. */
-    watchItem(access: AppItemAccess, options?: AppLiveWatchOptions): AppLiveWatch<AppItemRead>;
-    /** A self-refreshing latest forecast; `empty` until the first run exists. */
-    watchLatestForecast(access: AppItemAccess, options?: AppLiveWatchOptions): AppLiveWatch<AppForecastRun>;
-    /** A self-refreshing forecast story. */
-    watchForecastStory(access: AppItemAccess, options?: AppLiveWatchOptions): AppLiveWatch<AppForecastStory>;
-    /** Polls every watched read now, for example after the signed-in user changed. */
-    refreshAll(): void;
-    private liveKey;
-    /** What a watched read subscribes with: its link, or the signed-in user's own item. */
-    private pushTarget;
-    /** The link or user-owned item a call reaches, with the signed-in user when there is one. */
-    private reach;
-    private signedIn;
-    private write;
-    private meetingStep;
-    private conditional;
-    private page;
-    private json;
-    private send;
-}
 export type AppItemLinkParts = {
     /** The app's host, such as `counter.apps.custd.com`. */
     host: string;

@@ -485,28 +485,19 @@ Responses are typed: `AuthProjectCreation`, `AuthProjectListResponse`,
 `delete_app_deploy_credential`. Create, pause, resume, repair and sign-in
 require `idempotency_key`.
 
-## Hosted-app items and profile
+## Hosted-app discovery and profile
 
-`AppClient` calls the item routes under `/api/v1/app/` as a hosted app: its
-Site key, one of its allowed origins, and a link token or the signed-in user's
-access token. `read_app_discovery(api_base_url, host)` reads the app's public
-discovery document.
+`read_app_discovery(api_base_url, host)` reads the app's public discovery
+document.
 
 ```python
-from custd.app_items import AppClient, read_app_discovery
+from custd.app_discovery import read_app_discovery
 
 discovery = read_app_discovery("https://api.custd.com", "counter.apps.custd.com")
-app = AppClient.from_discovery(discovery, "https://counter.apps.custd.com")
-created = app.create_item({"kind": "measurement_project", "measurementProject": project})
-owner = app.link(created["ownerToken"])
-owner.add_measurements({"rows": rows})
-read = owner.read(etag=previous_etag)  # {"status": "not_modified"} while unchanged
 ```
 
-`app.with_user_token(token).owned_item(item_uuid)` reaches a signed-in owner's
-item with no link. Alert-email links use `read_alert_unsubscribe_page` and
-`unsubscribe_alert_email_by_token`. `CurrentAppProfileClient(api_base_url,
-access_token)` reads and changes the signed-in user's own profile and photo.
+`CurrentAppProfileClient(api_base_url, access_token)` reads and changes the
+signed-in user's own profile and photo.
 
 `create_account_entry` obtains a one-use ticket that opens hosted account
 settings, with a link back to `return_path` on the app. POST the ticket as a

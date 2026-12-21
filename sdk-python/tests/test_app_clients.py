@@ -17,7 +17,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import RequestError
-from custd.app_items import AppClient, read_app_discovery, unsubscribe_alert_email_by_token
+from custd.app_discovery import read_app_discovery
 from custd.app_profile import AppAccountEntryRequest, CurrentAppProfileClient
 from custd.version import IDENTITY
 
@@ -65,45 +65,13 @@ def patched(urlopen: Urlopen) -> Any:
     return mock.patch("custd.client.urllib.request.urlopen", urlopen)
 
 
-class AppClientTest(unittest.TestCase):
-    def test_link_call_sends_site_key_origin_link_and_user_tokens(self) -> None:
-        urlopen = Urlopen({"item": {}})
-        with patched(urlopen):
-            AppClient(BASE_URL, "site_pk_1", ORIGIN, user_token="user-1").link("link-1").cancel()
-        headers = urlopen.headers_sent()
-        self.assertEqual("site_pk_1", headers["x-custd-site-key"])
-        self.assertEqual(ORIGIN, headers["origin"])
-        self.assertEqual("Bearer link-1", headers["authorization"])
-        self.assertEqual("user-1", headers["x-custd-user-token"])
-
-    def test_owned_item_names_the_item_and_sends_no_link(self) -> None:
-        urlopen = Urlopen({"item": {}})
-        with patched(urlopen):
-            AppClient(BASE_URL, "site_pk_1", ORIGIN, user_token="user-1").owned_item("item-1").read()
-        self.assertEqual(f"{BASE_URL}/api/v1/app/item?item=item-1", urlopen.requests[0].full_url)
-        self.assertNotIn("authorization", urlopen.headers_sent())
-
-    def test_unchanged_read_answers_not_modified(self) -> None:
-        urlopen = Urlopen(not_modified=True)
-        with patched(urlopen):
-            read = AppClient(BASE_URL, "site_pk_1", ORIGIN).link("link-1").latest_forecast(etag='"e1"')
-        self.assertEqual({"status": "not_modified", "etag": '"e1"'}, read)
-        self.assertEqual('"e1"', urlopen.headers_sent()["if-none-match"])
-
-    def test_nested_null_lists_decode_as_empty(self) -> None:
-        body = {"item": {}, "links": None, "measurementRuns": {"runs": None}, "linkCollection": {"entries": None}}
-        with patched(Urlopen(body)):
-            read = AppClient(BASE_URL, "site_pk_1", ORIGIN).link("link-1").claim()
-        self.assertEqual([], read["links"])
-        self.assertEqual([], read["measurementRuns"]["runs"])
-        self.assertEqual([], read["linkCollection"]["entries"])
-
-    def test_public_routes_send_no_credential(self) -> None:
+class AppDiscoveryTest(unittest.TestCase):
+    def test_public_discovery_sends_no_credential(self) -> None:
         urlopen = Urlopen({"capabilities": None, "allowedOrigins": None})
         with patched(urlopen):
             discovery = read_app_discovery(BASE_URL, "app.example.com")
-            unsubscribe_alert_email_by_token(BASE_URL, "sealed")
         self.assertEqual([], discovery["capabilities"])
+        self.assertEqual([], discovery["allowedOrigins"])
         for request in urlopen.requests:
             sent = {key.lower() for key, _ in request.header_items()}
             self.assertFalse(sent & {"authorization", "x-custd-site-key", "x-custd-user-token"})

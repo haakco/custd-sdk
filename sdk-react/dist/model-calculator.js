@@ -1,7 +1,6 @@
 import { jsx as _jsx, jsxs as _jsxs } from "react/jsx-runtime";
-import { APP_MODEL_ERROR_CODES, APP_MODEL_INPUT_SHAPES, APP_MODEL_QUANTITY_KINDS, AppItemError, HOSTED_APP_STATUSES, } from "@haakco/custd-sdk/browser";
+import { APP_MODEL_ERROR_CODES, APP_MODEL_INPUT_SHAPES, APP_MODEL_QUANTITY_KINDS, AppItemError, } from "@haakco/custd-sdk/browser";
 import { useId, useState } from "react";
-import { useOptionalCustdHostedApp } from "./hosted-app.js";
 import { formatModelNumber, formatModelValue, parseModelValue, rangeDistributionOf } from "./model-shorthand.js";
 const DEFAULT_LABELS = {
     inputs: "Try values",
@@ -17,12 +16,8 @@ const DEFAULT_LABELS = {
     output: (mean, low, high) => `${mean} (90%: ${low} to ${high})`,
 };
 /** A form over chosen inputs and outputs of a saved version. Calculating never changes the model. */
-export function ModelCalculator({ version, inputs, outputs, baseline, calculate: given, access, client, labels: overrides, className, style, }) {
+export function ModelCalculator({ version, inputs, outputs, baseline, calculate, labels: overrides, className, style, }) {
     const labels = { ...DEFAULT_LABELS, ...overrides };
-    const hosted = useOptionalCustdHostedApp();
-    const runner = client ?? (hosted?.status === HOSTED_APP_STATUSES.ready ? hosted.app.appItems : undefined);
-    const calculate = given ??
-        (runner && access ? (request) => runner.calculateModel(access, request) : undefined);
     const formId = useId();
     const [fields, setFields] = useState(() => calculatorFields(version.quantities, inputs));
     const [errors, setErrors] = useState({});

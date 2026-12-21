@@ -4,10 +4,6 @@ const project = { projectUuid: "projectUuid-1" };
 const decision = { ...project, decisionUuid: "decisionUuid-1" };
 const acme = { companySlug: "acme" };
 
-function html(): Response {
-  return new Response("<html></html>", { status: 200, headers: { "content-type": "text/html" } });
-}
-
 function noContent(): Response {
   return new Response(null, { status: 204 });
 }
@@ -221,31 +217,6 @@ export const measurementRows: RowArea = {
       call: (c) => c.custd.admin.uncertaintyModels.createVersion("modelUuid-1", { quantities: [] }, "acme"),
     },
     {
-      id: "admin-api GET /api/v1/app/item/alerts/unsubscribe",
-      query: { token: "token-1" },
-      response: html,
-      call: (c) => c.items.getAlertUnsubscribePage("token-1"),
-    },
-    {
-      id: "admin-api POST /api/v1/app/item/alerts/unsubscribe",
-      response: noContent,
-      call: (c) => c.items.unsubscribeAlertEmailByToken({ token: "token-1" }),
-    },
-    {
-      id: "admin-api GET /api/v1/app/item/measurements",
-      query: { after: "cursor-1", limit: "10", run: "run-1" },
-      call: (c) => c.items.listMeasurements({ item: "item-1" }, { after: "cursor-1", limit: 10, run: "run-1" }),
-    },
-    {
-      id: "admin-api GET /api/v1/app/item/runs",
-      query: { item: "item-1", limit: "10" },
-      call: (c) => c.items.listRuns({ item: "item-1" }, { after: "after-1", limit: 10 }),
-    },
-    {
-      id: "admin-api POST /api/v1/app/item/runs",
-      call: (c) => c.items.startRun({ item: "item-1" }, { projectCode: "run-2" }),
-    },
-    {
       id: "analytics-api GET /api/v1/measurement/overview",
       call: (c) => c.custd.measurement.overview(),
     },
@@ -341,8 +312,6 @@ export const measurementRows: RowArea = {
     "admin-api POST /api/v1/admin/uncertainty-models",
     "admin-api POST /api/v1/admin/uncertainty-models/{modelUuid}/copy",
     "admin-api POST /api/v1/admin/uncertainty-models/{modelUuid}/versions",
-    "admin-api GET /api/v1/app/item/measurements",
-    "admin-api GET /api/v1/app/item/runs",
     "analytics-api GET /api/v1/measurement/overview",
     "analytics-api GET /api/v1/measurement/projects/{projectUuid}/forecast-story",
     "analytics-api GET /api/v1/measurement/uncertainty-models/{modelUuid}/runs",

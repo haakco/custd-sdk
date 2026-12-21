@@ -19,7 +19,7 @@ final class SettingsTest extends TestCase
             "token" => " static-token ",
             "oauth_client_id" => " wp-client ",
             "oauth_client_secret" => " oauth-secret ",
-            "oauth_token_url" => " https://auth.custd.com/oauth2/token ",
+            "oauth_token_url" => " https://login.custd.com/oauth2/token ",
             "oauth_audience" => " custd ",
             "oauth_scopes" => " events.write, managed-audit.write ",
         ]);

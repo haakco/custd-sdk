@@ -23,6 +23,40 @@ pub struct SiteDnsCheck {
     pub snapshot: Option<SiteDnsSnapshot>,
 }
 
+/// Delegation, DNSSEC, CAA, and nameserver safety observations for one DNS check.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteDnsHealth {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parent_nameservers: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zone_nameservers: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub glue_matched: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authoritative_all: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub soa_agreed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub distinct_networks: Option<u32>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_recursion: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub open_axfr: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dangling_cnames: Option<Vec<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dnssec_signed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ds_matches_dnskey: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rrsig_earliest_expiry: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dnssec_algorithms: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub caa_issuers: Option<Vec<String>>,
+}
+
 /// Every lookup of one completed check.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -30,6 +64,8 @@ pub struct SiteDnsSnapshot {
     pub checked_at: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub lookups: Vec<SiteDnsLookup>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub health: Option<SiteDnsHealth>,
 }
 
 /// One name and record type; `agreed` is false when the servers gave different records.
@@ -177,6 +213,8 @@ pub enum SiteDnsPurpose {
     Dmarc,
     #[serde(rename = "dkim")]
     Dkim,
+    #[serde(rename = "safety")]
+    Safety,
 }
 
 impl SiteDnsPurpose {
@@ -189,6 +227,7 @@ impl SiteDnsPurpose {
             Self::Spf => "spf",
             Self::Dmarc => "dmarc",
             Self::Dkim => "dkim",
+            Self::Safety => "safety",
         }
     }
 }
@@ -210,6 +249,14 @@ pub enum SiteDnsRecordType {
     Soa,
     #[serde(rename = "TXT")]
     Txt,
+    #[serde(rename = "CAA")]
+    Caa,
+    #[serde(rename = "DS")]
+    Ds,
+    #[serde(rename = "DNSKEY")]
+    Dnskey,
+    #[serde(rename = "RRSIG")]
+    Rrsig,
 }
 
 impl SiteDnsRecordType {
@@ -223,6 +270,10 @@ impl SiteDnsRecordType {
             Self::Ns => "NS",
             Self::Soa => "SOA",
             Self::Txt => "TXT",
+            Self::Caa => "CAA",
+            Self::Ds => "DS",
+            Self::Dnskey => "DNSKEY",
+            Self::Rrsig => "RRSIG",
         }
     }
 }
@@ -351,6 +402,12 @@ pub enum SiteDnsRecordKind {
     Spf,
     #[serde(rename = "DMARC")]
     Dmarc,
+    #[serde(rename = "CAA")]
+    Caa,
+    #[serde(rename = "DS")]
+    Ds,
+    #[serde(rename = "DNSKEY")]
+    Dnskey,
 }
 
 impl SiteDnsRecordKind {
@@ -365,6 +422,9 @@ impl SiteDnsRecordKind {
             Self::Txt => "TXT",
             Self::Spf => "SPF",
             Self::Dmarc => "DMARC",
+            Self::Caa => "CAA",
+            Self::Ds => "DS",
+            Self::Dnskey => "DNSKEY",
         }
     }
 }

@@ -19,7 +19,6 @@ export {
   type WatchChannelOptions,
   watchChannel,
 } from "./app-live.js";
-export * from "./app-meetings.js";
 export * from "./app-models.js";
 export {
   APP_REALTIME_PATH,

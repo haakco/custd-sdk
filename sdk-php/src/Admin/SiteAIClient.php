@@ -23,14 +23,14 @@ final class SiteAIClient
     {
     }
 
-    public function getSettings(): SiteAISettings
+    public function getSettings(?string $companySlug = null): SiteAISettings
     {
-        return SiteAISettings::fromPayload($this->http->send('GET', self::SETTINGS, [], null));
+        return SiteAISettings::fromPayload($this->http->send('GET', self::SETTINGS, [], $companySlug));
     }
 
-    public function setSettings(SiteAISettingsRequest $request): SiteAISettings
+    public function setSettings(SiteAISettingsRequest $request, ?string $companySlug = null): SiteAISettings
     {
-        return SiteAISettings::fromPayload($this->http->send('PUT', self::SETTINGS, [], null, $request->serialise()));
+        return SiteAISettings::fromPayload($this->http->send('PUT', self::SETTINGS, [], $companySlug, $request->serialise()));
     }
 
     /** Add one own provider key. The key is write-only. */
@@ -57,9 +57,9 @@ final class SiteAIClient
     }
 
     /** Read the tenant's current UTC month. */
-    public function getTenantUsage(): SiteAITenantUsage
+    public function getTenantUsage(?string $companySlug = null): SiteAITenantUsage
     {
-        return SiteAITenantUsage::fromPayload($this->http->send('GET', SiteDomainHttp::COLLECTION . '/ai-usage', [], null));
+        return SiteAITenantUsage::fromPayload($this->http->send('GET', SiteDomainHttp::COLLECTION . '/ai-usage', [], $companySlug));
     }
 
     /**

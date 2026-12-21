@@ -17,4 +17,8 @@ final class SiteDNSRecordType
     public const NS = 'NS';
     public const SOA = 'SOA';
     public const TXT = 'TXT';
+    public const CAA = 'CAA';
+    public const DS = 'DS';
+    public const DNSKEY = 'DNSKEY';
+    public const RRSIG = 'RRSIG';
 }
