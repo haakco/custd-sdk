@@ -438,14 +438,8 @@ fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
     )
     .unwrap();
     assert_eq!(
-        (
-            status.login_paused,
-            status.sign_in_methods.as_deref()
-        ),
-        (
-            Some(true),
-            Some(["password".to_owned()].as_slice())
-        )
+        (status.login_paused, status.sign_in_methods.as_deref()),
+        (Some(true), Some(["password".to_owned()].as_slice()))
     );
 
     assert_eq!(status.brand_mode, Some(AuthProjectBrandMode::WhiteLabel));
@@ -521,12 +515,7 @@ fn a_realm_apply_sends_only_the_fields_it_sets_and_empty_values_clear() {
             &sent["signInMethods"],
             &sent["profileFields"]
         ],
-        [
-            &json!(""),
-            &json!(false),
-            &json!([]),
-            &json!([])
-        ]
+        [&json!(""), &json!(false), &json!([]), &json!([])]
     );
 }
 
