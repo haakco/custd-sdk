@@ -6275,6 +6275,7 @@ export * from "./analytics-reads.js";
 export * from "./app-account.js";
 export {
   type CaptureExceptionRequest,
+  type CaptureMessageRequest,
   createErrorCaptureEvent,
   ErrorCaptureClient,
   type ErrorCaptureConfig,
@@ -6284,8 +6285,10 @@ export {
   type ErrorFrame,
   installBrowserErrorCapture,
   installNativeErrorCapture,
+  installNativeUnhandledRejectionCapture,
   type NativeErrorHandler,
   type NativeErrorSource,
+  type NativeRejectionTracker,
 } from "./error-capture.js";
 export * from "./ingest-operations.js";
 export * from "./measurement.js";

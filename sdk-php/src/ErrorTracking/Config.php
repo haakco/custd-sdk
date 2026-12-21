@@ -10,11 +10,15 @@ final readonly class Config
 
     public string $dsn;
 
+    /** @param null|\Closure():float $clock Returns monotonic or unix seconds for token-bucket refill. */
     public function __construct(
         string $baseUrl,
         string $writeKey,
         public string $environment,
         public ?string $release = null,
+        public ?string $repoRoot = null,
+        public int $refillPerMinute = 20,
+        public ?\Closure $clock = null,
     ) {
         $url = parse_url($baseUrl);
         $local = in_array($url['host'] ?? '', ['localhost', '127.0.0.1', '[::1]', 'host.docker.internal'], true);
