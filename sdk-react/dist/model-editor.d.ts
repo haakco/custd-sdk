@@ -23,7 +23,7 @@ export type ModelEditorLabels = {
 export type ModelEditorProps = {
     /** The version being edited. Remount with a new `key` to load another version. */
     quantities: AppModelQuantity[];
-    /** Saves the edited list as a new version, e.g. `appItems.addModelVersion(ownerToken, request)`. */
+    /** Saves the edited list as a new version. */
     onSave: (request: AppModelVersionCreateRequest) => Promise<unknown>;
     labels?: Partial<ModelEditorLabels>;
     className?: string;

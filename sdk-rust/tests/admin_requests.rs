@@ -1,10 +1,10 @@
-//! Request details the surface rows do not see: headers, raw bodies and the owned-item query.
+//! Request details the surface rows do not see: headers and raw bodies.
 
 mod support;
 
 use custd_sdk::{
-    AppClient, AppItemRunCreateRequest, AuditEventExport, AuditEventQuery, AuditEventsFormat,
-    AuthDirectoryAction, AuthDomainBindingStatus, AuthProjectBrandMode, AuthProjectBrandPalette,
+    AuditEventExport, AuditEventQuery, AuditEventsFormat, AuthDirectoryAction,
+    AuthDomainBindingStatus, AuthProjectBrandMode, AuthProjectBrandPalette,
     AuthProjectDesiredState, AuthProjectDirectoryRequest, CampaignDraftSource,
     CampaignSignupFormRequest, CustdClient, EmailRelayView, ImageFile, OAuthClientCreateRequest,
     OAuthClientRolesRequest, OffboardingDownload, OffboardingRequestBody,
@@ -317,30 +317,6 @@ fn public_routes_send_no_bearer_and_the_monitoring_key() {
     );
     assert_eq!(monitoring.header("authorization"), None);
     assert_eq!(server.next().header("authorization"), None);
-}
-
-#[test]
-fn an_owned_item_names_itself_after_the_query() {
-    let server = FakeServer::start(vec![answer(204, ""), answer(204, "")]);
-    let app =
-        AppClient::new(&server.base_url, "site-key", "https://app.example").with_user_token("u-1");
-    let run = AppItemRunCreateRequest {
-        name: None,
-        project_code: "launch".to_owned(),
-        target_date: None,
-    };
-
-    drop(app.owned_item("i-1").list_runs(None, Some("a-1"), None));
-    drop(app.owned_item("i-1").start_run(&run));
-
-    assert_eq!(
-        server.next().target,
-        "/api/v1/app/item/runs?after=a-1&item=i-1"
-    );
-    let start = server.next();
-    assert_eq!(start.target, "/api/v1/app/item/runs?item=i-1");
-    assert_eq!(start.header("x-custd-user-token"), Some("u-1"));
-    assert_eq!(start.header("authorization"), None);
 }
 
 #[test]

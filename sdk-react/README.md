@@ -209,58 +209,25 @@ waits on Custd. When `sign_in` is enabled the children are wrapped in
 app with `app.signIn`. Send typed app events with
 `hosted.app.trackAppEvent(name, properties)`.
 
-### Live items and forecasts
-
-`useAppItem(token, options)`, `useAppForecast(token, options)` (latest run,
-`empty` until the first run), `useAppForecastStory(token, options)` and
-`useAppModelRun(token, options)` read through the provider's `app.appItems`, or
-`options.client`. `token` is a link token, or `{ item }` for an item the
-signed-in user owns. They return the core watched state (`loading`, `fresh`,
-`empty`, `stale`, `offline`, `error`), `idle` while the token is empty, and
-`refresh()`. Components watching the same item and link on the same client
-share one poller.
-
-```tsx
-import { useAppForecast, useAppItem } from "@haakco/custd-react";
-
-function Counter({ shareToken }: { shareToken: string }) {
-  const item = useAppItem(shareToken);
-  const forecast = useAppForecast(shareToken);
-  if (item.status === "error" && !item.data) return <p role="alert">{item.error.code}</p>;
-  if (!("data" in item) || !item.data) return <p role="status">Loading…</p>; // idle, loading, offline first read
-  return (
-    <CounterView
-      item={item.data}
-      forecast={"data" in forecast ? forecast.data : undefined}
-      stale={item.status !== "fresh"}
-      updatedAt={item.lastUpdatedAt}
-    />
-  );
-}
-```
-
 ### Uncertainty models
 
 `ModelEditor` edits a model's quantities (values, ranges, k of n, samples or
 formulas) and saves a version through `onSave`; the server's `fieldErrors` land
 on the quantity they name, and a cycle marks every quantity in it.
-`ModelCalculator` tries other input values against a saved version: given
-`access` (a link token) it calculates with `appItems.calculateModel`, which
-stores nothing, and it says when the caller is rate-limited. Pass the latest run
-as `baseline`; its `queuedRunFailure` shows when live inputs changed but the
+`ModelCalculator` tries other input values against a saved version via its
+`calculate` callback, and says when the caller is rate-limited. Pass the latest
+run as `baseline`; its `queuedRunFailure` shows when live inputs changed but the
 queued run failed. `QuantityHistogram`, `SensitivityView` and `MeasureNextPanel`
 draw a run's results, sensitivity and value of information, and
 `downloadSummaryCsv` saves its summary.
 
 ```tsx
-const run = useAppModelRun(shareToken);
-const baseline = "data" in run ? run.data : undefined;
-<ModelCalculator version={version} inputs={["price"]} outputs={["revenue"]} access={shareToken} baseline={baseline} />;
+<ModelCalculator version={version} inputs={["price"]} outputs={["revenue"]} calculate={calculate} baseline={baseline} />;
 ```
 
 In tests, `CustdFakeHostedAppProvider` from `@haakco/custd-react/testing`
 starts the provider against a `FakeCustd` from `@haakco/custd-sdk/testing`, so
-the hooks above run with no network:
+`useCustdHostedApp` and `useCustdSession` run with no network:
 
 ```tsx
 const fake = new FakeCustd();

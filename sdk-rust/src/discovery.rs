@@ -31,7 +31,7 @@ pub struct HostedAppDiscovery {
     /// The app's second public client for desktop and CLI sign-in, when it declared one.
     #[serde(default)]
     pub native_sign_in: Option<HostedNativeSignIn>,
-    /// The origins the app's Site accepts; send one as [`crate::AppClient`]'s `origin`.
+    /// The origins the app's Site accepts.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub allowed_origins: Vec<String>,
     /// `cookieless` or `extended`: how the app's Site identifies browsers.

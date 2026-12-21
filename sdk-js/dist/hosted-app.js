@@ -1,7 +1,6 @@
 // Zero-config start for an app Custd hosts: read the app's own discovery file and
 // start tracking, error capture and sign-in as the file enables them. Starting
 // never throws; every failure comes back as a typed state the app can show.
-import { AppItemsClient } from "./app-items.js";
 import { AppPushChannel, appRealtimeUrl, globalWebSocketFactory } from "./app-push.js";
 import { BrowserSignIn, signInConfigFromDiscovery, } from "./browser-sign-in.js";
 import { createBrowserTracker, defaultSiteBatchSize, defaultSiteConsent, fetchBrowserSiteConfig, siteConfigSchemaVersion, } from "./browser-tracker.js";
@@ -69,16 +68,6 @@ export async function startHostedApp(options = {}) {
     const pushChannel = createSocket
         ? new AppPushChannel(appRealtimeUrl(discovery.apiBaseUrl), discovery.browserKey, createSocket)
         : undefined;
-    const appItems = enabled.has(HOSTED_APP_CAPABILITIES.appData)
-        ? AppItemsClient.fromDiscovery(discovery, {
-            fetch: options.fetch,
-            userToken: () => liveAccessToken(signIn),
-            webSocket: options.webSocket,
-            pushChannel,
-        })
-        : undefined;
-    // Ownership is part of every read, so a sign-in, refresh or sign-out re-reads what is watched.
-    const unwatchSignIn = appItems && signIn?.subscribe(() => appItems.refreshAll());
     return {
         status: HOSTED_APP_STATUSES.ready,
         app: hostedApp({
@@ -86,9 +75,7 @@ export async function startHostedApp(options = {}) {
             tracker,
             errorCapture,
             signIn,
-            appItems,
             pushChannel,
-            unwatchSignIn,
             problems,
         }),
     };
@@ -101,7 +88,6 @@ function hostedApp(pieces) {
         tracker,
         errorCapture: errorCapture?.client,
         signIn: pieces.signIn,
-        appItems: pieces.appItems,
         pushChannel: pieces.pushChannel,
         problems: pieces.problems,
         trackAppEvent: async (name, properties) => {
@@ -121,7 +107,6 @@ function hostedApp(pieces) {
             stopped = true;
             tracker?.close();
             errorCapture?.uninstall();
-            pieces.unwatchSignIn?.();
         },
     };
 }
@@ -222,20 +207,6 @@ async function hostedSiteConfig(discovery, fetchImpl) {
     return fetchBrowserSiteConfig(discovery.apiBaseUrl, discovery.siteUuid, fetchImpl).catch(() => {
         throw new HostedAppError(HOSTED_APP_ERROR_CODES.siteConfigUnavailable, "site config could not be read", HOSTED_APP_CAPABILITIES.tracking);
     });
-}
-/** Starts a refresh this long before the access token expires, so long-open pages stay signed in. */
-const ACCESS_TOKEN_REFRESH_MS = 30000;
-/**
- * The signed-in user's access token while it is still valid. Near expiry it starts `restore()`,
- * which refreshes the session (one shared request) or signs out with a visible error state.
- */
-function liveAccessToken(signIn) {
-    const session = signIn?.currentSession();
-    if (!signIn || !session)
-        return undefined;
-    if (session.expiresAtMs - ACCESS_TOKEN_REFRESH_MS <= Date.now())
-        void signIn.restore();
-    return session.expiresAtMs > Date.now() ? session.accessToken : undefined;
 }
 function startErrorCapture(discovery, options, fetchImpl) {
     return (options.startErrorCapture ?? startBrowserErrorCapture)({

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { AppItemsClient, type AppModelVersion } from "@haakco/custd-sdk/browser";
+import { AppItemError, type AppModelVersion } from "@haakco/custd-sdk/browser";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ModelCalculator } from "./model-calculator.js";
@@ -73,17 +73,11 @@ describe("ModelCalculator", () => {
     expect(screen.getByText("Calculating with other values is not available here yet.")).toBeTruthy();
   });
 
-  it("calculates through the client by default, says when it is rate-limited, and flags a failed queued run", async () => {
-    const answers = [
-      new Response(JSON.stringify({ code: "app_model_calculate_limited" }), { status: 429 }),
-      new Response(JSON.stringify({ quantities: [{ name: "revenue", summary: summary(3000) }] }), { status: 200 }),
-    ];
-    const fetchMock = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => answers.shift() as Response);
-    const client = new AppItemsClient({
-      apiBaseUrl: "https://api.custd.com",
-      siteKey: "site_pk_key",
-      fetch: fetchMock,
-    });
+  it("says when calculation is rate-limited, and flags a failed queued run", async () => {
+    const calculate = vi
+      .fn()
+      .mockRejectedValueOnce(new AppItemError(429, "app_model_calculate_limited"))
+      .mockResolvedValueOnce({ quantities: [{ name: "revenue", summary: summary(3000) }] });
     render(
       <ModelCalculator
         version={version}
@@ -93,8 +87,7 @@ describe("ModelCalculator", () => {
           quantities: [],
           queuedRunFailure: { error: "boom", failedAt: "2026-11-18T10:00:00Z", attempts: 3 },
         }}
-        access={"s".repeat(43)}
-        client={client}
+        calculate={calculate}
       />,
     );
     expect(screen.getByRole("status").textContent).toMatch(/after 3 tries .*: boom\./);
@@ -105,7 +98,6 @@ describe("ModelCalculator", () => {
     );
     fireEvent.click(screen.getByRole("button", { name: "Calculate" }));
     expect(await screen.findByText("3,000 $ (90%: 2,990 $ to 3,010 $)")).toBeTruthy();
-    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("https://api.custd.com/api/v1/app/models/calculate");
     expect(screen.queryByRole("status")).toBeNull();
   });
 });

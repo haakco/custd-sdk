@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.172.0";
+    public const VERSION = "3.173.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -500,18 +500,6 @@ final class CustdClient
     public function supportEnvironment(string $environmentUuid): Support\EnvironmentClient
     {
         return $this->support()->environment($environmentUuid);
-    }
-
-    /**
-     * A hosted app's item routes, reached with the app's public Site key from one of its allowed
-     * origins. It never sends this client's credential: an item call carries its link token, and
-     * $userToken supplies the signed-in user's access token, or null when signed out.
-     *
-     * @param (callable():(string|null))|null $userToken
-     */
-    public function appItems(string $siteKey, string $origin, ?callable $userToken = null): App\AppItemsClient
-    {
-        return new App\AppItemsClient($this->baseUrl, $siteKey, $origin, $this->adminHttpClient, $userToken);
     }
 
     /**
