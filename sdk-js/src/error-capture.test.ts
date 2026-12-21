@@ -273,9 +273,9 @@ describe("native error capture", () => {
     expect(send).toHaveBeenCalledTimes(21);
   });
 
-  it("sends exception-less captureMessage envelopes with trace correlation and accepts repo-relative frames", async () => {
+  it("sends exception-less captureMessage envelopes with trace correlation when opted in and accepts repo-relative frames", async () => {
     const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 }));
-    const client = new ErrorCaptureClient({ ...config, fetch: send });
+    const client = new ErrorCaptureClient({ ...config, fetch: send, includeErrorMessage: true });
     const traceId = "0123456789abcdef0123456789abcdef";
     const spanId = "0123456789abcdef";
     expect(
@@ -397,7 +397,7 @@ describe("native error capture", () => {
     expect(() => hashUserKey("   ")).toThrow();
 
     const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 }));
-    const client = new ErrorCaptureClient({ ...config, fetch: send });
+    const client = new ErrorCaptureClient({ ...config, fetch: send, includeErrorMessage: true });
     expect(await client.captureException({ error: new Error("boom"), userKeyHash: "alice@example.test" })).toEqual({
       outcome: "rejected",
     });
@@ -418,5 +418,67 @@ describe("native error capture", () => {
     });
     const msgEvent = JSON.parse(String(send.mock.calls[1][1]?.body).split("\n")[2]);
     expect(msgEvent.user).toEqual({ id: hash });
+  });
+
+  it("rejects captureMessage by default without fetching and scrubs sensitive text when opted in (F17)", async () => {
+    const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 }));
+    const defaultClient = new ErrorCaptureClient({ ...config, fetch: send });
+    expect(await defaultClient.captureMessage({ message: "plain message" })).toEqual({ outcome: "rejected" });
+    const explicitOffClient = new ErrorCaptureClient({ ...config, fetch: send, includeErrorMessage: false });
+    expect(await explicitOffClient.captureMessage({ message: "plain message" })).toEqual({ outcome: "rejected" });
+    expect(send).not.toHaveBeenCalled();
+
+    const optInClient = new ErrorCaptureClient({ ...config, fetch: send, includeErrorMessage: true });
+    const raw = `failed for bob@example.test Bearer eyJsecret.token password=hunter2 order 9876543210`;
+    expect(await optInClient.captureMessage({ message: raw, level: "error" })).toEqual({
+      outcome: "accepted",
+      status: 202,
+    });
+    expect(send).toHaveBeenCalledOnce();
+    const event = JSON.parse(String(send.mock.calls[0][1]?.body).split("\n")[2]);
+    expect(event.message).not.toContain("bob@example.test");
+    expect(event.message).not.toContain("eyJsecret.token");
+    expect(event.message).not.toContain("hunter2");
+    expect(event.message).not.toContain("9876543210");
+    expect(event.message).toContain("[email]");
+    expect(event.message).toContain("[redacted]");
+    expect(event.message).toContain("[number]");
+  });
+
+  it("limits concurrent in-flight captures to 4 and recovers when one finishes (F17)", async () => {
+    const resolvers: Array<() => void> = [];
+    const send = vi.fn<typeof fetch>(
+      () =>
+        new Promise<Response>((resolve) => {
+          resolvers.push(() => resolve(new Response(null, { status: 202 })));
+        }),
+    );
+    const client = new ErrorCaptureClient({ ...config, fetch: send });
+
+    const inFlight = [
+      client.captureException({ error: new Error("e1") }),
+      client.captureException({ error: new Error("e2") }),
+      client.captureException({ error: new Error("e3") }),
+      client.captureException({ error: new Error("e4") }),
+    ];
+    expect(send).toHaveBeenCalledTimes(4);
+    expect(await client.captureException({ error: new Error("e5") })).toEqual({ outcome: "limited" });
+    expect(send).toHaveBeenCalledTimes(4);
+
+    resolvers[0]();
+    expect(await inFlight[0]).toEqual({ outcome: "accepted", status: 202 });
+
+    const fifth = client.captureException({ error: new Error("e5-retry") });
+    expect(send).toHaveBeenCalledTimes(5);
+    for (let i = 1; i < resolvers.length; i += 1) {
+      resolvers[i]();
+    }
+    const results = await Promise.all([...inFlight.slice(1), fifth]);
+    expect(results).toEqual([
+      { outcome: "accepted", status: 202 },
+      { outcome: "accepted", status: 202 },
+      { outcome: "accepted", status: 202 },
+      { outcome: "accepted", status: 202 },
+    ]);
   });
 });

@@ -1,10 +1,12 @@
 /**
- * Grouped error issues captured from a tenant's apps: list, read with the latest event, and set state.
+ * Grouped error issues, linked app-environment settings, source maps, release commits,
+ * and error issue exports.
  */
 
-import type { RequestOptions } from "./index.js";
+import type { AdminSite, AdminSiteWriteKeyResponse, RequestOptions } from "./index.js";
 
 type NonAdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+type BinaryDownloader = (path: string, options?: RequestOptions) => Promise<Uint8Array>;
 
 export type ErrorIssueState = "open" | "resolved" | "ignored";
 
@@ -96,6 +98,122 @@ export type ErrorIssueDetail = {
 
 export type ErrorIssueStateRequest = { state: ErrorIssueState };
 
+export type SiteAppEnvironmentLinkRequest = { environmentId: string | null };
+
+export type ErrorMessageCaptureRequest = { enabled: boolean };
+
+export type ServerErrorSiteEnabledRequest = { enabled: boolean };
+
+export type ServerErrorSiteResponse = {
+  site: AdminSite;
+  created: boolean;
+  writeKey?: string;
+};
+
+export type AppLinkCandidate = {
+  environmentId: string;
+  appSlug: string;
+  appName: string;
+  environmentSlug: string;
+  environmentName: string;
+  reason: string;
+  score: number;
+};
+
+export type AppLinkSuggestion = {
+  siteUuid: string;
+  siteName: string;
+  environment: string;
+  candidates: AppLinkCandidate[];
+};
+
+export type AppLinkSuggestionsResponse = { suggestions: AppLinkSuggestion[] };
+
+export type ErrorAlertMember = {
+  userUuid: string;
+  name: string;
+  email: string;
+};
+
+export type AppEnvironmentAlertDestination = {
+  environmentId: string;
+  recipients: ErrorAlertMember[];
+};
+
+export type AppErrorMessageCaptureResponse = { updatedCount: number };
+
+export type ErrorSourceMapSummary = {
+  uuid: string;
+  siteUuid: string;
+  releaseName: string;
+  artifactPath: string;
+  contentSha256: string;
+  byteSize: number;
+  createdAt: string;
+};
+
+export type ErrorSourceMapListQuery = {
+  companySlug?: string;
+  siteUuid?: string;
+  releaseName?: string;
+};
+
+export type ErrorSourceMapListResponse = { sourceMaps: ErrorSourceMapSummary[] };
+
+export type UploadErrorSourceMapRequest = {
+  siteUuid: string;
+  releaseName: string;
+  artifactPath: string;
+  content: string;
+};
+
+export type DeleteErrorSourceMapsByReleaseQuery = {
+  siteUuid: string;
+  releaseName: string;
+  companySlug?: string;
+};
+
+export type SourceMapReleaseDeleteResponse = { deletedCount: number };
+
+export type ReleaseCommitRequest = {
+  repository: string;
+  releaseName: string;
+  commitSha: string;
+  activeUntil?: string;
+};
+
+export type ReleaseCommitSummary = {
+  repository: string;
+  releaseName: string;
+  commitSha: string;
+  updatedAt: string;
+  activeUntil?: string;
+};
+
+export type ErrorIssueExportFormat = "json" | "csv";
+
+export type ErrorIssueExportStatus = "pending" | "completed" | "failed";
+
+export type ErrorIssueExport = {
+  uuid: string;
+  format: ErrorIssueExportFormat;
+  status: ErrorIssueExportStatus;
+  issueCount: number;
+  createdAt: string;
+  appEnvironmentId?: string;
+  completedAt?: string;
+  errorMessage?: string;
+  expiresAt?: string;
+  objectKey?: string;
+};
+
+export type ErrorIssueExportListResponse = { exports: ErrorIssueExport[] };
+
+export type ErrorIssueExportRequest = {
+  format: ErrorIssueExportFormat;
+  appEnvironmentId?: string;
+};
+
 type Wire<T, K extends keyof T> = Omit<T, K> & { [P in K]?: T[P] | null };
 type WireFrame = Wire<ErrorIssueFrame, "preContext" | "postContext">;
 type WireException = Omit<ErrorIssueException, "frames"> & { frames?: WireFrame[] | null };
@@ -104,16 +222,23 @@ type WireIssue = Omit<
   Wire<ErrorIssue, "environments" | "appEnvironmentId" | "appName" | "environmentName">,
   "affectedUsers"
 > & { affectedUsers?: number | null };
+type WireSite = Wire<AdminSite, "allowedOrigins" | "allowedEnvironments"> & { writeKey?: unknown };
+type WireSuggestion = Omit<AppLinkSuggestion, "candidates"> & { candidates?: AppLinkCandidate[] | null };
 
 export class ErrorIssueAdminClient {
-  constructor(private readonly request: NonAdminRequester) {}
+  private readonly adminRequest: NonAdminRequester;
+
+  constructor(
+    private readonly request: NonAdminRequester,
+    adminRequest?: NonAdminRequester,
+    private readonly download?: BinaryDownloader,
+  ) {
+    this.adminRequest =
+      adminRequest ?? ((method, path, body, options) => request(method, `/admin${path}`, body, options));
+  }
 
   async list(query: ErrorIssueListQuery = {}): Promise<ErrorIssueListResponse> {
-    const params = new URLSearchParams();
-    for (const [name, value] of Object.entries(query)) {
-      if (value !== undefined && value !== "") params.set(name, String(value));
-    }
-    const search = params.toString();
+    const search = encodeQuery(query);
     const response = await this.request<Omit<ErrorIssueListResponse, "issues"> & { issues: WireIssue[] | null }>(
       "GET",
       search ? `/error-issues?${search}` : "/error-issues",
@@ -135,6 +260,155 @@ export class ErrorIssueAdminClient {
   async setState(issueUuid: string, state: ErrorIssueState, companySlug?: string): Promise<ErrorIssue> {
     const body: ErrorIssueStateRequest = { state };
     return issue(await this.request<WireIssue>("POST", scoped(`${issuePath(issueUuid)}/state`, companySlug), body));
+  }
+
+  async setSiteAppEnvironment(
+    siteUuid: string,
+    environmentId: string | null,
+    companySlug?: string,
+  ): Promise<AdminSite> {
+    const body: SiteAppEnvironmentLinkRequest = { environmentId };
+    return normalizeSite(
+      await this.request<WireSite>("PUT", scoped(`${sitePath(siteUuid)}/app-environment`, companySlug), body),
+    );
+  }
+
+  async listSiteAppLinkSuggestions(companySlug?: string): Promise<AppLinkSuggestionsResponse> {
+    const response = await this.request<{ suggestions?: WireSuggestion[] | null }>(
+      "GET",
+      scoped("/sites/app-link-suggestions", companySlug),
+    );
+    return {
+      suggestions: (response.suggestions ?? []).map((entry) => ({
+        ...entry,
+        candidates: entry.candidates ?? [],
+      })),
+    };
+  }
+
+  async setSiteErrorMessageCapture(siteUuid: string, enabled: boolean, companySlug?: string): Promise<AdminSite> {
+    const body: ErrorMessageCaptureRequest = { enabled };
+    return normalizeSite(
+      await this.request<WireSite>("PUT", scoped(`${sitePath(siteUuid)}/error-message-capture`, companySlug), body),
+    );
+  }
+
+  async ensureEnvironmentServerErrorSite(
+    environmentId: string,
+    companySlug?: string,
+  ): Promise<ServerErrorSiteResponse> {
+    const response = await this.adminRequest<Omit<ServerErrorSiteResponse, "site"> & { site: WireSite }>(
+      "POST",
+      scoped(`${environmentPath(environmentId)}/server-error-site`, companySlug),
+    );
+    return { ...response, site: normalizeSite(response.site) };
+  }
+
+  rotateEnvironmentServerErrorSiteKey(environmentId: string, companySlug?: string): Promise<AdminSiteWriteKeyResponse> {
+    return this.adminRequest<AdminSiteWriteKeyResponse>(
+      "POST",
+      scoped(`${environmentPath(environmentId)}/server-error-site/rotate-key`, companySlug),
+    );
+  }
+
+  async setEnvironmentServerErrorSiteEnabled(
+    environmentId: string,
+    enabled: boolean,
+    companySlug?: string,
+  ): Promise<AdminSite> {
+    const body: ServerErrorSiteEnabledRequest = { enabled };
+    return normalizeSite(
+      await this.adminRequest<WireSite>(
+        "PUT",
+        scoped(`${environmentPath(environmentId)}/server-error-site/enabled`, companySlug),
+        body,
+      ),
+    );
+  }
+
+  async getEnvironmentAlertRecipients(
+    environmentId: string,
+    companySlug?: string,
+  ): Promise<AppEnvironmentAlertDestination> {
+    const response = await this.adminRequest<{ environmentId: string; recipients?: ErrorAlertMember[] | null }>(
+      "GET",
+      scoped(`${environmentPath(environmentId)}/alert-recipients`, companySlug),
+    );
+    return { ...response, recipients: response.recipients ?? [] };
+  }
+
+  async setEnvironmentAlertRecipients(
+    environmentId: string,
+    memberUuids: string[],
+    companySlug?: string,
+  ): Promise<AppEnvironmentAlertDestination> {
+    const response = await this.adminRequest<{ environmentId: string; recipients?: ErrorAlertMember[] | null }>(
+      "PUT",
+      scoped(`${environmentPath(environmentId)}/alert-recipients`, companySlug),
+      { memberUuids },
+    );
+    return { ...response, recipients: response.recipients ?? [] };
+  }
+
+  setEnvironmentErrorMessageCapture(
+    environmentId: string,
+    enabled: boolean,
+    companySlug?: string,
+  ): Promise<AppErrorMessageCaptureResponse> {
+    const body: ErrorMessageCaptureRequest = { enabled };
+    return this.adminRequest<AppErrorMessageCaptureResponse>(
+      "PUT",
+      scoped(`${environmentPath(environmentId)}/error-message-capture`, companySlug),
+      body,
+    );
+  }
+
+  async listErrorSourceMaps(query: ErrorSourceMapListQuery = {}): Promise<ErrorSourceMapListResponse> {
+    const search = encodeQuery(query);
+    const response = await this.request<{ sourceMaps?: ErrorSourceMapSummary[] | null }>(
+      "GET",
+      search ? `/error-sourcemaps?${search}` : "/error-sourcemaps",
+    );
+    return { sourceMaps: response.sourceMaps ?? [] };
+  }
+
+  uploadErrorSourceMap(request: UploadErrorSourceMapRequest, companySlug?: string): Promise<ErrorSourceMapSummary> {
+    return this.request<ErrorSourceMapSummary>("POST", scoped("/error-sourcemaps", companySlug), request);
+  }
+
+  deleteErrorSourceMap(sourceMapUuid: string, companySlug?: string): Promise<void> {
+    return this.request<void>("DELETE", scoped(`/error-sourcemaps/${encodeURIComponent(sourceMapUuid)}`, companySlug));
+  }
+
+  deleteErrorSourceMapsByRelease(query: DeleteErrorSourceMapsByReleaseQuery): Promise<SourceMapReleaseDeleteResponse> {
+    return this.request<SourceMapReleaseDeleteResponse>("DELETE", `/error-sourcemaps/releases?${encodeQuery(query)}`);
+  }
+
+  upsertReleaseCommit(request: ReleaseCommitRequest, companySlug?: string): Promise<ReleaseCommitSummary> {
+    return this.request<ReleaseCommitSummary>("POST", scoped("/releases/commits", companySlug), request);
+  }
+
+  async listErrorIssueExports(companySlug?: string): Promise<ErrorIssueExportListResponse> {
+    const response = await this.request<{ exports?: ErrorIssueExport[] | null }>(
+      "GET",
+      scoped("/error-issues/exports", companySlug),
+    );
+    return { exports: response.exports ?? [] };
+  }
+
+  createErrorIssueExport(request: ErrorIssueExportRequest, companySlug?: string): Promise<ErrorIssueExport> {
+    return this.request<ErrorIssueExport>("POST", scoped("/error-issues/exports", companySlug), request);
+  }
+
+  getErrorIssueExport(exportUuid: string, companySlug?: string): Promise<ErrorIssueExport> {
+    return this.request<ErrorIssueExport>("GET", scoped(exportPath(exportUuid), companySlug));
+  }
+
+  downloadErrorIssueExport(exportUuid: string, companySlug?: string, options?: RequestOptions): Promise<Uint8Array> {
+    if (!this.download) {
+      throw new Error("custd: binary download requester is not configured");
+    }
+    return this.download(scoped(`${exportPath(exportUuid)}/download`, companySlug), options);
   }
 }
 
@@ -163,8 +437,37 @@ function event(wire: WireEvent): ErrorIssueEvent {
   };
 }
 
+function normalizeSite(wire: WireSite): AdminSite {
+  const { writeKey: _writeKey, ...safeSite } = wire;
+  return {
+    ...safeSite,
+    allowedOrigins: wire.allowedOrigins ?? [],
+    allowedEnvironments: wire.allowedEnvironments ?? [],
+  };
+}
+
+function encodeQuery(query: Record<string, string | number | undefined>): string {
+  const params = new URLSearchParams();
+  for (const [name, value] of Object.entries(query)) {
+    if (value !== undefined && value !== "") params.set(name, String(value));
+  }
+  return params.toString();
+}
+
 function issuePath(issueUuid: string): string {
   return `/error-issues/${encodeURIComponent(issueUuid)}`;
+}
+
+function exportPath(exportUuid: string): string {
+  return `/error-issues/exports/${encodeURIComponent(exportUuid)}`;
+}
+
+function sitePath(siteUuid: string): string {
+  return `/sites/${encodeURIComponent(siteUuid)}`;
+}
+
+function environmentPath(environmentId: string): string {
+  return `/environments/${encodeURIComponent(environmentId)}`;
 }
 
 function scoped(path: string, companySlug?: string): string {

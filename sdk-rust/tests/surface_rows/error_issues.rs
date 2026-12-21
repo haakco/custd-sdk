@@ -1,25 +1,31 @@
 use custd_sdk::{
-    ErrorIssue, ErrorIssueDetailWithCompanyName, ErrorIssueListResponse, ErrorIssueStateRequest,
-    ErrorIssuesSort, ErrorIssuesState,
+    AppEnvironmentAlertDestination, AppErrorMessageCaptureResponse, AppLinkSuggestionsResponse,
+    ErrorIssue, ErrorIssueDetailWithCompanyName, ErrorIssueExport, ErrorIssueExportListResponse,
+    ErrorIssueExportRequest, ErrorIssueListQuery, ErrorIssueListResponse, ErrorIssueStateRequest,
+    ErrorIssuesSort, ErrorIssuesState, ErrorMessageCaptureRequest, ErrorSourceMapListResponse,
+    ErrorSourceMapReleaseDeleteResponse, ErrorSourceMapSummary, ErrorSourceMapUploadRequest,
+    ReleaseCommitRequest, ReleaseCommitSummary, ServerErrorSite, ServerErrorSiteEnabledRequest,
+    Site, SiteAlertDestinationRequest, SiteAppEnvironmentLinkRequest, SiteWriteKeyResponse,
 };
 
 use super::{body, round_trip};
-use crate::{Row, row};
+use crate::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
     vec![
         row(
             "admin-api GET /api/v1/error-issues",
-            "/api/v1/error-issues?siteUuid=s-1&state=open&sort=recent&limit=7&cursor=c-1&companySlug=acme",
+            "/api/v1/error-issues?siteUuid=s-1&appEnvironmentId=env-1&state=open&sort=recent&limit=7&cursor=c-1&companySlug=acme",
             |c| {
-                drop(c.custd.list_error_issues(
-                    Some("s-1"),
-                    Some(ErrorIssuesState::Open),
-                    Some(ErrorIssuesSort::Recent),
-                    Some(7),
-                    Some("c-1"),
-                    Some("acme"),
-                ))
+                let query = ErrorIssueListQuery {
+                    site_uuid: Some("s-1".to_owned()),
+                    app_environment_id: Some("env-1".to_owned()),
+                    state: Some(ErrorIssuesState::Open),
+                    sort: Some(ErrorIssuesSort::Recent),
+                    limit: Some(7),
+                    cursor: Some("c-1".to_owned()),
+                };
+                drop(c.custd.list_error_issues_query(&query, Some("acme")))
             },
             round_trip::<ErrorIssueListResponse>,
         ),
@@ -45,6 +51,187 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<ErrorIssue>,
+        ),
+        row(
+            "admin-api PUT /api/v1/sites/{siteUuid}/app-environment",
+            "/api/v1/sites/s-1/app-environment?companySlug=acme",
+            |c| {
+                drop(c.custd.set_site_app_environment(
+                    "s-1",
+                    &body::<SiteAppEnvironmentLinkRequest>(r#"{"environmentId":"env-1"}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<Site>,
+        ),
+        row(
+            "admin-api GET /api/v1/sites/app-link-suggestions",
+            "/api/v1/sites/app-link-suggestions?companySlug=acme",
+            |c| drop(c.custd.list_site_app_link_suggestions(Some("acme"))),
+            round_trip::<AppLinkSuggestionsResponse>,
+        ),
+        row(
+            "admin-api PUT /api/v1/sites/{siteUuid}/error-message-capture",
+            "/api/v1/sites/s-1/error-message-capture?companySlug=acme",
+            |c| {
+                drop(c.custd.set_site_error_message_capture(
+                    "s-1",
+                    &body::<ErrorMessageCaptureRequest>(r#"{"enabled":true}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<Site>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site",
+            "/api/v1/admin/environments/env-1/server-error-site?companySlug=acme",
+            |c| {
+                drop(
+                    c.custd
+                        .ensure_environment_server_error_site("env-1", Some("acme")),
+                )
+            },
+            round_trip::<ServerErrorSite>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site/rotate-key",
+            "/api/v1/admin/environments/env-1/server-error-site/rotate-key?companySlug=acme",
+            |c| {
+                drop(
+                    c.custd
+                        .rotate_environment_server_error_site_key("env-1", Some("acme")),
+                )
+            },
+            round_trip::<SiteWriteKeyResponse>,
+        ),
+        row(
+            "admin-api PUT /api/v1/admin/environments/{environmentId}/server-error-site/enabled",
+            "/api/v1/admin/environments/env-1/server-error-site/enabled?companySlug=acme",
+            |c| {
+                drop(c.custd.set_environment_server_error_site_enabled(
+                    "env-1",
+                    &body::<ServerErrorSiteEnabledRequest>(r#"{"enabled":false}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<Site>,
+        ),
+        row(
+            "admin-api GET /api/v1/admin/environments/{environmentId}/alert-recipients",
+            "/api/v1/admin/environments/env-1/alert-recipients?companySlug=acme",
+            |c| {
+                drop(
+                    c.custd
+                        .get_environment_alert_recipients("env-1", Some("acme")),
+                )
+            },
+            round_trip::<AppEnvironmentAlertDestination>,
+        ),
+        row(
+            "admin-api PUT /api/v1/admin/environments/{environmentId}/alert-recipients",
+            "/api/v1/admin/environments/env-1/alert-recipients?companySlug=acme",
+            |c| {
+                drop(c.custd.set_environment_alert_recipients(
+                    "env-1",
+                    &body::<SiteAlertDestinationRequest>(r#"{"memberUuids":["u-1"]}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<AppEnvironmentAlertDestination>,
+        ),
+        row(
+            "admin-api PUT /api/v1/admin/environments/{environmentId}/error-message-capture",
+            "/api/v1/admin/environments/env-1/error-message-capture?companySlug=acme",
+            |c| {
+                drop(c.custd.set_environment_error_message_capture(
+                    "env-1",
+                    &body::<ErrorMessageCaptureRequest>(r#"{"enabled":true}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<AppErrorMessageCaptureResponse>,
+        ),
+        row(
+            "admin-api GET /api/v1/error-sourcemaps",
+            "/api/v1/error-sourcemaps?siteUuid=s-1&releaseName=1.0.0&companySlug=acme",
+            |c| {
+                drop(
+                    c.custd
+                        .list_error_source_maps(Some("s-1"), Some("1.0.0"), Some("acme")),
+                )
+            },
+            round_trip::<ErrorSourceMapListResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/error-sourcemaps",
+            "/api/v1/error-sourcemaps?companySlug=acme",
+            |c| {
+                drop(c.custd.upload_error_source_map(
+                    &body::<ErrorSourceMapUploadRequest>(
+                        r#"{"artifactPath":"app.js.map","content":"{}","releaseName":"1.0.0","siteUuid":"s-1"}"#,
+                    ),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<ErrorSourceMapSummary>,
+        ),
+        bodiless(
+            "admin-api DELETE /api/v1/error-sourcemaps/{sourceMapUuid}",
+            "/api/v1/error-sourcemaps/sm-1?companySlug=acme",
+            |c| drop(c.custd.delete_error_source_map("sm-1", Some("acme"))),
+        ),
+        row(
+            "admin-api DELETE /api/v1/error-sourcemaps/releases",
+            "/api/v1/error-sourcemaps/releases?siteUuid=s-1&releaseName=1.0.0&companySlug=acme",
+            |c| {
+                drop(
+                    c.custd
+                        .delete_error_source_maps_by_release("s-1", "1.0.0", Some("acme")),
+                )
+            },
+            round_trip::<ErrorSourceMapReleaseDeleteResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/releases/commits",
+            "/api/v1/releases/commits?companySlug=acme",
+            |c| {
+                drop(c.custd.upsert_release_commit(
+                    &body::<ReleaseCommitRequest>(
+                        r#"{"commitSha":"abc123","releaseName":"1.0.0","repository":"haakco/app"}"#,
+                    ),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<ReleaseCommitSummary>,
+        ),
+        row(
+            "admin-api GET /api/v1/error-issues/exports",
+            "/api/v1/error-issues/exports?companySlug=acme",
+            |c| drop(c.custd.list_error_issue_exports(Some("acme"))),
+            round_trip::<ErrorIssueExportListResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/error-issues/exports",
+            "/api/v1/error-issues/exports?companySlug=acme",
+            |c| {
+                drop(c.custd.create_error_issue_export(
+                    &body::<ErrorIssueExportRequest>(r#"{"format":"json"}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<ErrorIssueExport>,
+        ),
+        row(
+            "admin-api GET /api/v1/error-issues/exports/{exportUuid}",
+            "/api/v1/error-issues/exports/exp-1?companySlug=acme",
+            |c| drop(c.custd.get_error_issue_export("exp-1", Some("acme"))),
+            round_trip::<ErrorIssueExport>,
+        ),
+        row(
+            "admin-api GET /api/v1/error-issues/exports/{exportUuid}/download",
+            "/api/v1/error-issues/exports/exp-1/download?companySlug=acme",
+            |c| drop(c.custd.download_error_issue_export("exp-1", Some("acme"))),
+            round_trip::<String>,
         ),
     ]
 }

@@ -9,21 +9,27 @@ use HaakCo\Custd\Admin\App\UpdateEnvironmentServerCredentialRequest;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\Support\AccountRef;
 use HaakCo\Custd\Support\ActorUser;
+use HaakCo\Custd\Support\AddMailboxSourceRequest;
 use HaakCo\Custd\Support\AddMessageRequest;
 use HaakCo\Custd\Support\AddStaffNoteRequest;
 use HaakCo\Custd\Support\AssignTicketRequest;
+use HaakCo\Custd\Support\ConnectEnvironmentRequest;
 use HaakCo\Custd\Support\CreateDeskRequest;
 use HaakCo\Custd\Support\CreateDownloadLinkRequest;
 use HaakCo\Custd\Support\CreateMailboxRequest;
+use HaakCo\Custd\Support\CreateTicketLinkRequest;
 use HaakCo\Custd\Support\EnvironmentNoticeStaff;
+use HaakCo\Custd\Support\LinkTicketAccountRequest;
 use HaakCo\Custd\Support\ListQueueQuery;
 use HaakCo\Custd\Support\ListTicketsQuery;
 use HaakCo\Custd\Support\MarkReadRequest;
+use HaakCo\Custd\Support\MoveTicketMailboxRequest;
 use HaakCo\Custd\Support\OpenStaffTicketRequest;
 use HaakCo\Custd\Support\OpenTicketRequest;
 use HaakCo\Custd\Support\ReplyStaffTicketRequest;
 use HaakCo\Custd\Support\ResolveTicketRequest;
 use HaakCo\Custd\Support\SaveDraftRequest;
+use HaakCo\Custd\Support\SendSourceTestRequest;
 use HaakCo\Custd\Support\SupportActor;
 use HaakCo\Custd\Support\SupportException;
 use HaakCo\Custd\Support\TicketLink;
@@ -325,6 +331,153 @@ final class SupportClientTest extends TestCase
                 $this->addToAssertionCount(1);
             }
         }
+    }
+
+    public function testSf8StaffRoutesAndPublicMessageAttachments(): void
+    {
+        $fixture = self::loadFixture();
+        $ids = $fixture['ids'];
+        $staff = $fixture['staff'];
+        $att = $fixture['uploadAttachmentResponse'];
+        $msgWithAtt = $fixture['addMessageResponse'];
+        $msgWithAtt['attachments'] = [$att];
+        $deskEnv = [
+            'deskUuid' => $ids['deskUuid'],
+            'environmentUuid' => $ids['environmentUuid'],
+            'appName' => 'Meridian',
+            'createdAt' => '2026-12-21T00:00:00Z',
+            'updatedAt' => '2026-12-21T00:00:00Z',
+        ];
+        $sourceNoUpdated = [
+            'sourceUuid' => 'src-1',
+            'mailboxUuid' => $ids['mailboxUuid'],
+            'sourceSlug' => 'email',
+            'state' => 'active',
+            'intakeAddress' => 'support@reply.custd.com',
+            'testVerified' => false,
+            'createdAt' => '2026-12-21T00:00:00Z',
+        ];
+        $ticketLink = [
+            'linkUuid' => 'lnk-1',
+            'kind' => 'error_issue',
+            'id' => 'iss-1',
+            'appEnvironmentUuid' => $ids['environmentUuid'],
+            'consolePath' => '/errors/iss-1',
+            'staffOnly' => true,
+            'createdAt' => '2026-12-21T00:00:00Z',
+        ];
+        $queue = [
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['items' => [$deskEnv]])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($deskEnv)],
+            ['status' => 204, 'headers' => [], 'body' => ''],
+            ['status' => 201, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($sourceNoUpdated)],
+            ['status' => 204, 'headers' => [], 'body' => ''],
+            ['status' => 202, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['messageId' => 'msg-test-1', 'sentAt' => '2026-12-21T00:00:00Z', 'sentTo' => 'ops@example.com', 'sourceUuid' => 'src-1'])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['openedCount' => 1, 'tickets' => [$staff['staffTicket']]])],
+            ['status' => 201, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($ticketLink)],
+            ['status' => 204, 'headers' => [], 'body' => ''],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($staff['listQueueResponse'])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($staff['staffTicket'])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($staff['staffTicket'])],
+            ['status' => 201, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($att)],
+            ['status' => 201, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($fixture['downloadLinkResponse'])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/octet-stream'], 'body' => 'raw-file-bytes'],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['items' => [['requester' => $fixture['anonymiseRequesterResponse'], 'ticketCount' => 4]]])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($fixture['anonymiseRequesterResponse'])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($fixture['eraseAccountResponse'])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($staff['exportResponse'])],
+            ['status' => 201, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($msgWithAtt)],
+        ];
+        /** @var list<array{method: string, url: string, body: mixed, headers: array<string, string>}> $calls */
+        $calls = [];
+        $transport = static function (string $method, string $url, mixed $body, string $token, array $headers) use (&$queue, &$calls): array {
+            $calls[] = ['method' => $method, 'url' => $url, 'body' => $body, 'headers' => $headers];
+
+            return array_shift($queue);
+        };
+        $client = new CustdClient(self::BASE, 'staff-token', ['admin_http_client' => $transport]);
+        $support = $client->support();
+        $d = $ids['deskUuid'];
+        $e = $ids['environmentUuid'];
+        $m = $ids['mailboxUuid'];
+        $t = $ids['ticketUuid'];
+
+        self::assertSame('Meridian', $support->listEnvironments($d)->items[0]->appName);
+        self::assertSame($e, $support->connectEnvironment($d, $e, new ConnectEnvironmentRequest('Meridian'))->environmentUuid);
+        $support->disconnectEnvironment($d, $e);
+
+        $src = $support->addMailboxSource($d, $m, new AddMailboxSourceRequest('email'));
+        self::assertSame('src-1', $src->sourceUuid);
+        self::assertNull($src->updatedAt);
+        $support->deleteMailboxSource($d, 'src-1');
+        self::assertSame('msg-test-1', $support->testMailboxSource($d, 'src-1', new SendSourceTestRequest('ops@example.com'))->messageId);
+        self::assertSame(1, $support->openHeldMailboxMail($d, 'src-1')->openedCount);
+
+        $link = $support->addStaffTicketLink($d, $t, new CreateTicketLinkRequest('error_issue', 'iss-1'));
+        self::assertNull($link->url);
+        self::assertSame('/errors/iss-1', $link->consolePath);
+        self::assertSame($e, $link->appEnvironmentUuid);
+        $support->deleteStaffTicketLink($d, $t, 'lnk-1');
+
+        self::assertCount(1, $support->listQueue(new ListQueueQuery(errorUuid: 'iss-1'))->items);
+        self::assertSame($t, $support->moveTicketMailbox($d, $t, new MoveTicketMailboxRequest($m))->ticketUuid);
+        self::assertSame($t, $support->linkTicketAccount($d, $t, new LinkTicketAccountRequest('acme-42', $e, 'Acme Ltd'))->ticketUuid);
+
+        self::assertSame($ids['attachmentUuid'], $support->uploadStaffAttachment($d, 'trace.txt', 'hello')->attachmentUuid);
+        self::assertStringContainsString('tok-123', $support->createStaffAttachmentLink($d, $ids['attachmentUuid'], new CreateDownloadLinkRequest(disposition: 'inline', ttlSeconds: 60))->url);
+        self::assertSame('raw-file-bytes', $support->downloadAttachmentByToken('tok-123'));
+
+        $found = $support->searchRequesters($d, 'sam@example.com');
+        self::assertCount(1, $found->items);
+        self::assertSame(4, $found->items[0]->ticketCount);
+        self::assertSame('Deleted user', $support->anonymiseStaffRequester($d, $ids['requesterId'])->name);
+        self::assertSame(1, $support->eraseStaffAccount($d, $ids['accountId'])->erasedTickets);
+        self::assertSame('ready', $support->getExport($d, $ids['exportUuid'], true)->status);
+
+        $msg = $support->environment($e)->addMessage(
+            $t,
+            new AddMessageRequest($ids['accountId'], new ActorUser('u-981', 'Sam Lee', 'sam@example.com', true), 'See attachment'),
+            'idem-msg-att',
+        );
+        self::assertCount(1, $msg->attachments);
+        self::assertSame($ids['attachmentUuid'], $msg->attachments[0]->attachmentUuid);
+
+        self::assertSame('GET', $calls[0]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/environments", $calls[0]['url']);
+        self::assertSame('PUT', $calls[1]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/environments/{$e}", $calls[1]['url']);
+        self::assertSame('DELETE', $calls[2]['method']);
+        self::assertSame('POST', $calls[3]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/mailboxes/{$m}/sources", $calls[3]['url']);
+        self::assertSame('DELETE', $calls[4]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/sources/src-1", $calls[4]['url']);
+        self::assertSame('POST', $calls[5]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/sources/src-1/test", $calls[5]['url']);
+        self::assertSame('POST', $calls[6]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/sources/src-1/open-held", $calls[6]['url']);
+        self::assertSame('POST', $calls[7]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/tickets/{$t}/links", $calls[7]['url']);
+        self::assertSame('DELETE', $calls[8]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/tickets/{$t}/links/lnk-1", $calls[8]['url']);
+        self::assertSame(self::BASE . '/api/v1/support/queue?errorUuid=iss-1', $calls[9]['url']);
+        self::assertSame('PUT', $calls[10]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/tickets/{$t}/mailbox", $calls[10]['url']);
+        self::assertSame('PUT', $calls[11]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/tickets/{$t}/account", $calls[11]['url']);
+        self::assertSame('POST', $calls[12]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/attachments", $calls[12]['url']);
+        self::assertStringContainsString('multipart/form-data; boundary=', $calls[12]['headers']['Content-Type'] ?? '');
+        self::assertSame('POST', $calls[13]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/attachments/{$ids['attachmentUuid']}/link", $calls[13]['url']);
+        self::assertSame('GET', $calls[14]['method']);
+        self::assertSame(self::BASE . '/api/v1/support/downloads/tok-123', $calls[14]['url']);
+        self::assertSame('GET', $calls[15]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/requesters?email=sam%40example.com", $calls[15]['url']);
+        self::assertSame('POST', $calls[16]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/requesters/{$ids['requesterId']}/anonymise", $calls[16]['url']);
+        self::assertSame('DELETE', $calls[17]['method']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/accounts/{$ids['accountId']}", $calls[17]['url']);
+        self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/exports/{$ids['exportUuid']}?download=true", $calls[18]['url']);
     }
 
     /** @return array<string, mixed> */

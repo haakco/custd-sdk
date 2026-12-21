@@ -142,6 +142,7 @@ final class ErrorCaptureTest extends TestCase
                 function () use (&$clock): float {
                     return $clock;
                 },
+                includeErrorMessage: true,
             ),
             function (DeliveryRequest $request) use (&$lastBody): int {
                 $lastBody = $request->body;
@@ -186,6 +187,7 @@ final class ErrorCaptureTest extends TestCase
         self::assertSame('production', $config->environment);
         self::assertStringContainsString($key, $config->dsn);
         $client = Client::fromEnv(
+            includeErrorMessage: true,
             transport: static fn (DeliveryRequest $request): int => 202,
             env: ['CUSTD_ERROR_WRITE_KEY' => $key, 'CUSTD_API_URL' => 'https://api.example.test'],
         );
@@ -245,7 +247,7 @@ final class ErrorCaptureTest extends TestCase
         $sent = 0;
         $lastBody = '';
         $client = new Client(
-            new Config('https://errors.example.test', 'site_pk_'.str_repeat('u', 48), 'test'),
+            new Config('https://errors.example.test', 'site_pk_'.str_repeat('u', 48), 'test', includeErrorMessage: true),
             function (DeliveryRequest $request) use (&$sent, &$lastBody): int {
                 $sent++;
                 $lastBody = $request->body;
@@ -265,5 +267,71 @@ final class ErrorCaptureTest extends TestCase
         self::assertSame(CaptureOutcome::Accepted, $client->captureMessage('hi', userKeyHash: $hash)->outcome);
         $msgEvent = json_decode(explode("\n", $lastBody)[2], true, flags: JSON_THROW_ON_ERROR);
         self::assertSame(['id' => $hash], $msgEvent['user']);
+    }
+
+    public function test_capture_message_is_default_off_and_scrubs_when_opted_in(): void
+    {
+        $sent = 0;
+        $lastBody = '';
+        $transport = function (DeliveryRequest $request) use (&$sent, &$lastBody): int {
+            $sent++;
+            $lastBody = $request->body;
+
+            return 202;
+        };
+        $raw = 'failed for alice@example.test Bearer eyJhbGciOiJIUzI1NiJ9.abc site_pk_'.str_repeat('x', 32).' password=supersecret order 123456789012';
+        $defaultClient = new Client(new Config('https://errors.example.test', 'site_pk_'.str_repeat('c', 48), 'test'), $transport);
+        self::assertSame(CaptureOutcome::Rejected, $defaultClient->captureMessage($raw)->outcome);
+        self::assertSame(0, $sent);
+
+        $optInClient = new Client(
+            new Config('https://errors.example.test', 'site_pk_'.str_repeat('c', 48), 'test', includeErrorMessage: true),
+            $transport,
+        );
+        self::assertSame(CaptureOutcome::Accepted, $optInClient->captureMessage($raw)->outcome);
+        self::assertSame(1, $sent);
+        $event = json_decode(explode("\n", $lastBody)[2], true, flags: JSON_THROW_ON_ERROR);
+        $scrubbed = $event['message'];
+        foreach (['alice@example.test', 'eyJhbGciOiJIUzI1NiJ9', 'site_pk_', 'supersecret', '123456789012'] as $forbidden) {
+            self::assertStringNotContainsString($forbidden, $scrubbed);
+        }
+        foreach (['[email]', '[redacted]', '[number]'] as $marker) {
+            self::assertStringContainsString($marker, $scrubbed);
+        }
+    }
+
+    public function test_in_flight_concurrency_limit_caps_at_four_and_recovers(): void
+    {
+        $state = new class () {
+            public int $depth = 0;
+            public int $maxDepth = 0;
+            public ?CaptureOutcome $fifthOutcome = null;
+            /** @var list<CaptureOutcome> */
+            public array $nestedOutcomes = [];
+        };
+        /** @var Client|null $client */
+        $client = null;
+        $client = new Client(
+            new Config('https://errors.example.test', 'site_pk_'.str_repeat('n', 48), 'test'),
+            function (DeliveryRequest $request) use (&$client, $state): int {
+                self::assertInstanceOf(Client::class, $client);
+                $state->depth++;
+                $state->maxDepth = max($state->maxDepth, $state->depth);
+                if ($state->depth < 4) {
+                    $state->nestedOutcomes[] = $client->captureException(new CaptureRequest(new \RuntimeException('nested-'.$state->depth)))->outcome;
+                } elseif ($state->depth === 4) {
+                    $state->fifthOutcome = $client->captureException(new CaptureRequest(new \RuntimeException('fifth')))->outcome;
+                }
+                $state->depth--;
+
+                return 202;
+            },
+        );
+
+        self::assertSame(CaptureOutcome::Accepted, $client->captureException(new CaptureRequest(new \RuntimeException('first')))->outcome);
+        self::assertSame(4, $state->maxDepth);
+        self::assertSame([CaptureOutcome::Accepted, CaptureOutcome::Accepted, CaptureOutcome::Accepted], $state->nestedOutcomes);
+        self::assertSame(CaptureOutcome::Limited, $state->fifthOutcome);
+        self::assertSame(CaptureOutcome::Accepted, $client->captureException(new CaptureRequest(new \RuntimeException('after-recovery')))->outcome);
     }
 }

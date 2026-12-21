@@ -17,6 +17,7 @@ final readonly class ListQueueQuery
         public ?string $query = null,
         public ?int $limit = null,
         public ?string $cursor = null,
+        public ?string $errorUuid = null,
     ) {
     }
 
@@ -31,6 +32,7 @@ final readonly class ListQueueQuery
             'mailboxUuid' => $this->mailboxUuid,
             'source' => $this->source,
             'q' => $this->query,
+            'errorUuid' => $this->errorUuid,
             'limit' => $this->limit,
             'cursor' => $this->cursor,
         ];

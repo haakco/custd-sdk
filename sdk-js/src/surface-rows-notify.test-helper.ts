@@ -485,11 +485,12 @@ export const notifyRows: RowArea = {
     },
     {
       id: "admin-api GET /api/v1/error-issues",
-      query: { companySlug: "acme", state: "open", limit: "20" },
+      query: { companySlug: "acme", appEnvironmentId: "env-1", state: "open", limit: "20" },
       call: (c) =>
         c.custd.admin.errorIssues.list({
           companySlug: "acme",
           siteUuid: "site-1",
+          appEnvironmentId: "env-1",
           state: "open",
           sort: "recent",
           limit: 20,
@@ -509,6 +510,127 @@ export const notifyRows: RowArea = {
       call: (c) => c.custd.admin.errorIssues.setState("issueUuid-1", "resolved", "acme"),
     },
     {
+      id: "admin-api PUT /api/v1/sites/{siteUuid}/app-environment",
+      params: { siteUuid: "site-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.setSiteAppEnvironment("site-1", "env-1", "acme"),
+    },
+    {
+      id: "admin-api GET /api/v1/sites/app-link-suggestions",
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.listSiteAppLinkSuggestions("acme"),
+    },
+    {
+      id: "admin-api PUT /api/v1/sites/{siteUuid}/error-message-capture",
+      params: { siteUuid: "site-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.setSiteErrorMessageCapture("site-1", true, "acme"),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site",
+      params: { environmentId: "env-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.ensureEnvironmentServerErrorSite("env-1", "acme"),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site/rotate-key",
+      params: { environmentId: "env-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.rotateEnvironmentServerErrorSiteKey("env-1", "acme"),
+    },
+    {
+      id: "admin-api PUT /api/v1/admin/environments/{environmentId}/server-error-site/enabled",
+      params: { environmentId: "env-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.setEnvironmentServerErrorSiteEnabled("env-1", true, "acme"),
+    },
+    {
+      id: "admin-api GET /api/v1/admin/environments/{environmentId}/alert-recipients",
+      params: { environmentId: "env-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.getEnvironmentAlertRecipients("env-1", "acme"),
+    },
+    {
+      id: "admin-api PUT /api/v1/admin/environments/{environmentId}/alert-recipients",
+      params: { environmentId: "env-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.setEnvironmentAlertRecipients("env-1", ["user-1"], "acme"),
+    },
+    {
+      id: "admin-api PUT /api/v1/admin/environments/{environmentId}/error-message-capture",
+      params: { environmentId: "env-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.setEnvironmentErrorMessageCapture("env-1", true, "acme"),
+    },
+    {
+      id: "admin-api GET /api/v1/error-sourcemaps",
+      query: { companySlug: "acme", siteUuid: "site-1", releaseName: "1.0.0" },
+      call: (c) =>
+        c.custd.admin.errorIssues.listErrorSourceMaps({
+          companySlug: "acme",
+          siteUuid: "site-1",
+          releaseName: "1.0.0",
+        }),
+    },
+    {
+      id: "admin-api POST /api/v1/error-sourcemaps",
+      query: acme,
+      call: (c) =>
+        c.custd.admin.errorIssues.uploadErrorSourceMap(
+          { siteUuid: "site-1", releaseName: "1.0.0", artifactPath: "dist/app.js.map", content: "{}" },
+          "acme",
+        ),
+    },
+    {
+      id: "admin-api DELETE /api/v1/error-sourcemaps/{sourceMapUuid}",
+      params: { sourceMapUuid: "sm-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.deleteErrorSourceMap("sm-1", "acme"),
+      response: () => new Response(null, { status: 204 }),
+    },
+    {
+      id: "admin-api DELETE /api/v1/error-sourcemaps/releases",
+      query: { siteUuid: "site-1", releaseName: "1.0.0", companySlug: "acme" },
+      call: (c) =>
+        c.custd.admin.errorIssues.deleteErrorSourceMapsByRelease({
+          siteUuid: "site-1",
+          releaseName: "1.0.0",
+          companySlug: "acme",
+        }),
+    },
+    {
+      id: "admin-api POST /api/v1/releases/commits",
+      query: acme,
+      call: (c) =>
+        c.custd.admin.errorIssues.upsertReleaseCommit(
+          { repository: "haakco/app", releaseName: "1.0.0", commitSha: "deadbeef" },
+          "acme",
+        ),
+    },
+    {
+      id: "admin-api GET /api/v1/error-issues/exports",
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.listErrorIssueExports("acme"),
+    },
+    {
+      id: "admin-api POST /api/v1/error-issues/exports",
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.createErrorIssueExport({ format: "json" }, "acme"),
+    },
+    {
+      id: "admin-api GET /api/v1/error-issues/exports/{exportUuid}",
+      params: { exportUuid: "exp-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.getErrorIssueExport("exp-1", "acme"),
+    },
+    {
+      id: "admin-api GET /api/v1/error-issues/exports/{exportUuid}/download",
+      params: { exportUuid: "exp-1" },
+      query: acme,
+      call: (c) => c.custd.admin.errorIssues.downloadErrorIssueExport("exp-1", "acme"),
+      response: () => new Response("uuid,title\n", { status: 200, headers: { "content-type": "text/csv" } }),
+    },
+    {
       id: "admin-api POST /api/v1/managed-audit/provision",
       call: (c) =>
         c.custd.admin.managedAudit.provisionProducer({
@@ -526,15 +648,31 @@ export const notifyRows: RowArea = {
   decoded: [
     "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions",
     "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-revisions/{revision}/preview",
+    "admin-api DELETE /api/v1/error-sourcemaps/releases",
     "admin-api GET /api/v1/admin/campaign-email-runs/{runId}",
+    "admin-api GET /api/v1/admin/environments/{environmentId}/alert-recipients",
     "admin-api GET /api/v1/admin/event-categories",
     "admin-api GET /api/v1/admin/event-types",
     "admin-api GET /api/v1/admin/notification-webhooks",
     "admin-api GET /api/v1/error-issues",
+    "admin-api GET /api/v1/error-issues/exports",
+    "admin-api GET /api/v1/error-issues/exports/{exportUuid}",
     "admin-api GET /api/v1/error-issues/{issueUuid}",
+    "admin-api GET /api/v1/error-sourcemaps",
+    "admin-api GET /api/v1/sites/app-link-suggestions",
     "admin-api POST /api/v1/admin/campaign-email-runs",
     "admin-api POST /api/v1/admin/campaign-email-runs/{runId}/cancel",
     "admin-api POST /api/v1/admin/email-relay/{tenantSlug}/test-send",
+    "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site",
+    "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site/rotate-key",
+    "admin-api POST /api/v1/error-issues/exports",
     "admin-api POST /api/v1/error-issues/{issueUuid}/state",
+    "admin-api POST /api/v1/error-sourcemaps",
+    "admin-api POST /api/v1/releases/commits",
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/alert-recipients",
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/error-message-capture",
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/server-error-site/enabled",
+    "admin-api PUT /api/v1/sites/{siteUuid}/app-environment",
+    "admin-api PUT /api/v1/sites/{siteUuid}/error-message-capture",
   ],
 };

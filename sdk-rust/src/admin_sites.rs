@@ -24,15 +24,27 @@ pub struct Site {
     pub allowed_environments: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub allowed_origins: Vec<String>,
+    #[serde(default)]
+    pub capture_error_messages: bool,
     pub company_slug: String,
     pub enabled: bool,
     pub environment: String,
     pub identity_mode: SiteIdentityMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ingest_target: Option<SiteIngestTarget>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_app_environment_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_app_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_environment_name: Option<String>,
+    #[serde(default)]
+    pub managed_by_custd: bool,
     pub name: String,
     pub rate_limit_per_minute: i64,
     pub retention_days: i64,
+    #[serde(default)]
+    pub send_default_pii: bool,
     pub site_uuid: String,
 }
 
@@ -76,15 +88,27 @@ pub struct SiteCreateResponse {
     pub allowed_environments: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub allowed_origins: Vec<String>,
+    #[serde(default)]
+    pub capture_error_messages: bool,
     pub company_slug: String,
     pub enabled: bool,
     pub environment: String,
     pub identity_mode: SiteIdentityMode,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ingest_target: Option<SiteIngestTarget>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_app_environment_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_app_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub linked_environment_name: Option<String>,
+    #[serde(default)]
+    pub managed_by_custd: bool,
     pub name: String,
     pub rate_limit_per_minute: i64,
     pub retention_days: i64,
+    #[serde(default)]
+    pub send_default_pii: bool,
     pub site_uuid: String,
     pub write_key: String,
 }

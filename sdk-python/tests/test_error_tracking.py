@@ -17,17 +17,30 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 from custd import (
     CustdClient,
     ErrorCaptureClient,
+    ErrorCaptureEvent,
     hash_user_key,
     scrub_error_message,
 )
 
 WRITE_KEY = "site_pk_" + "k" * 32
-BASE_EVENT: dict[str, Any] = {
-    "platform": "go",
-    "exceptionType": "RuntimeError",
-    "mode": "handled",
-    "frames": [{"filename": "app.go", "lineno": 12}],
-}
+
+
+def _base_event(
+    *,
+    message: str | None = None,
+    user_key_hash: str | None = None,
+) -> ErrorCaptureEvent:
+    event: ErrorCaptureEvent = {
+        "platform": "go",
+        "exceptionType": "RuntimeError",
+        "mode": "handled",
+        "frames": [{"filename": "app.go", "lineno": 12}],
+    }
+    if message is not None:
+        event["message"] = message
+    if user_key_hash is not None:
+        event["userKeyHash"] = user_key_hash
+    return event
 
 
 class RecordingTransport:
@@ -49,7 +62,9 @@ class RecordingTransport:
 def _envelope_payload(raw: bytes) -> dict[str, Any]:
     lines = raw.decode("utf-8").split("\n")
     assert len(lines) == 3
-    return json.loads(lines[2])  # type: ignore[no-any-return]
+    parsed = json.loads(lines[2])
+    assert isinstance(parsed, dict)
+    return parsed
 
 
 class ErrorCaptureTokenBucketTest(unittest.TestCase):
@@ -66,17 +81,17 @@ class ErrorCaptureTokenBucketTest(unittest.TestCase):
         )
 
         for _ in range(20):
-            res = capture.capture_event(BASE_EVENT)  # type: ignore[arg-type]
+            res = capture.capture_event(_base_event())
             self.assertEqual("accepted", res["outcome"])
 
-        limited = capture.capture_event(BASE_EVENT)  # type: ignore[arg-type]
+        limited = capture.capture_event(_base_event())
         self.assertEqual("limited", limited["outcome"])
         self.assertEqual(20, len(transport.urls))
 
         now_value[0] += 3.0  # 20/min = 1 token every 3 seconds
-        refilled = capture.capture_event(BASE_EVENT)  # type: ignore[arg-type]
+        refilled = capture.capture_event(_base_event())
         self.assertEqual("accepted", refilled["outcome"])
-        self.assertEqual("limited", capture.capture_event(BASE_EVENT)["outcome"])  # type: ignore[arg-type]
+        self.assertEqual("limited", capture.capture_event(_base_event())["outcome"])
         self.assertEqual(21, len(transport.urls))
 
     def test_concurrency_cap_of_4_enforced(self) -> None:
@@ -107,8 +122,9 @@ class ErrorCaptureTokenBucketTest(unittest.TestCase):
             transport=blocking_transport,
         )
         results: list[dict[str, Any]] = []
+
         def run_capture() -> None:
-            results.append(dict(capture.capture_event(BASE_EVENT)))  # type: ignore[arg-type]
+            results.append(dict(capture.capture_event(_base_event())))
 
         threads = [threading.Thread(target=run_capture) for _ in range(4)]
         for t in threads:
@@ -121,7 +137,7 @@ class ErrorCaptureTokenBucketTest(unittest.TestCase):
                     break
             entered_check_deadline.wait(0.01)
 
-        fifth = capture.capture_event(BASE_EVENT)  # type: ignore[arg-type]
+        fifth = capture.capture_event(_base_event())
         self.assertEqual("limited", fifth["outcome"])
 
         release.set()
@@ -130,7 +146,7 @@ class ErrorCaptureTokenBucketTest(unittest.TestCase):
 
         self.assertEqual(4, peak)
         self.assertEqual(["accepted"] * 4, [r["outcome"] for r in results])
-        self.assertEqual("accepted", capture.capture_event(BASE_EVENT)["outcome"])  # type: ignore[arg-type]
+        self.assertEqual("accepted", capture.capture_event(_base_event())["outcome"])
 
 
 class ErrorCaptureEnvConfigTest(unittest.TestCase):
@@ -147,7 +163,7 @@ class ErrorCaptureEnvConfigTest(unittest.TestCase):
         transport = RecordingTransport()
         with mock.patch.dict(os.environ, {"CUSTD_ERROR_WRITE_KEY": WRITE_KEY}, clear=True):
             capture = ErrorCaptureClient.from_env(transport=transport)
-            self.assertEqual("accepted", capture.capture_event(BASE_EVENT)["outcome"])  # type: ignore[arg-type]
+            self.assertEqual("accepted", capture.capture_event(_base_event())["outcome"])
         self.assertEqual("https://api.custd.com/api/v1/errors/api/1/envelope/", transport.urls[0])
         self.assertEqual("production", _envelope_payload(transport.bodies[0])["environment"])
 
@@ -158,7 +174,7 @@ class ErrorCaptureEnvConfigTest(unittest.TestCase):
             clear=True,
         ):
             capture2 = ErrorCaptureClient.from_env(environment="staging", transport=transport2)
-            self.assertEqual("accepted", capture2.capture_event(BASE_EVENT)["outcome"])  # type: ignore[arg-type]
+            self.assertEqual("accepted", capture2.capture_event(_base_event())["outcome"])
         self.assertEqual("http://localhost:8087/api/v1/errors/api/1/envelope/", transport2.urls[0])
         self.assertEqual("staging", _envelope_payload(transport2.bodies[0])["environment"])
 
@@ -172,7 +188,7 @@ class ErrorCaptureMessageScrubbingTest(unittest.TestCase):
             environment="production",
             transport=transport,
         )
-        res = capture.capture_event({**BASE_EVENT, "message": "failed for alice@example.com"})  # type: ignore[arg-type]
+        res = capture.capture_event(_base_event(message="failed for alice@example.com"))
         self.assertEqual("accepted", res["outcome"])
         payload = _envelope_payload(transport.bodies[0])
         self.assertNotIn("message", payload)
@@ -192,7 +208,7 @@ class ErrorCaptureMessageScrubbingTest(unittest.TestCase):
             f"user alice@example.com auth Bearer eyJhbGciOiJIUzI1NiJ9.abc.def "
             f"key {secret_key} api_key=my_secret_123 order 12345678 code 1234567"
         )
-        res = capture.capture_event({**BASE_EVENT, "message": raw})  # type: ignore[arg-type]
+        res = capture.capture_event(_base_event(message=raw))
         self.assertEqual("accepted", res["outcome"])
         msg = _envelope_payload(transport.bodies[0])["message"]
         self.assertIn("[email]", msg)
@@ -210,10 +226,19 @@ class ErrorCaptureMessageScrubbingTest(unittest.TestCase):
 
 
 class ErrorCaptureUserKeyHashTest(unittest.TestCase):
-    def test_hash_user_key_is_lowercase_sha256_hex(self) -> None:
+    def test_hash_user_key_is_lowercase_sha256_hex_and_trims_whitespace(self) -> None:
         expected = hashlib.sha256(b"user-123").hexdigest()
         self.assertEqual(expected, hash_user_key("user-123"))
         self.assertEqual(64, len(hash_user_key("user-123")))
+        self.assertEqual(hash_user_key("alice@example.test"), hash_user_key("  alice@example.test  "))
+        self.assertEqual(
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+            hash_user_key("abc"),
+        )
+        with self.assertRaisesRegex(ValueError, "must not be empty"):
+            hash_user_key("   ")
+        with self.assertRaisesRegex(ValueError, "must not be empty"):
+            hash_user_key("")
 
     def test_valid_user_key_hash_maps_to_user_id_and_invalid_rejected(self) -> None:
         transport = RecordingTransport()
@@ -224,14 +249,14 @@ class ErrorCaptureUserKeyHashTest(unittest.TestCase):
             transport=transport,
         )
         user_hash = hash_user_key("alice@example.com")
-        res = capture.capture_event({**BASE_EVENT, "userKeyHash": user_hash})  # type: ignore[arg-type]
+        res = capture.capture_event(_base_event(user_key_hash=user_hash))
         self.assertEqual("accepted", res["outcome"])
         payload = _envelope_payload(transport.bodies[0])
         self.assertEqual({"id": user_hash}, payload["user"])
         self.assertNotIn("alice@example.com", transport.bodies[0].decode("utf-8"))
 
         for bad in ("alice@example.com", user_hash.upper(), user_hash[:63], "not-hex" * 10):
-            rejected = capture.capture_event({**BASE_EVENT, "userKeyHash": bad})  # type: ignore[arg-type]
+            rejected = capture.capture_event(_base_event(user_key_hash=bad))
             self.assertEqual("rejected", rejected["outcome"])
         self.assertEqual(1, len(transport.urls))
 
@@ -288,6 +313,247 @@ class ErrorIssueAppFieldsTest(unittest.TestCase):
         self.assertEqual(7, listed["issues"][0]["affectedUsers"])
         self.assertNotIn("appEnvironmentId", listed["issues"][1])
         self.assertIsNone(listed["issues"][2]["appEnvironmentId"])
+
+
+class ErrorTrackingAdminRoutesTest(unittest.TestCase):
+    def test_all_18_error_tracking_admin_routes(self) -> None:
+        site_body: dict[str, Any] = {
+            "siteUuid": "site-1",
+            "companySlug": "acme",
+            "name": "Web",
+            "environment": "production",
+            "allowedEnvironments": ["production"],
+            "allowedOrigins": ["https://acme.example"],
+            "captureErrorMessages": True,
+            "identityMode": "cookieless",
+            "enabled": True,
+            "linkedAppEnvironmentId": "env-1",
+            "linkedAppName": "Billing",
+            "linkedEnvironmentName": "production",
+            "managedByCustd": True,
+            "rateLimitPerMinute": 60,
+            "retentionDays": 30,
+            "sendDefaultPii": False,
+        }
+        source_map_body: dict[str, Any] = {
+            "uuid": "sm-1",
+            "siteUuid": "site-1",
+            "releaseName": "1.2.3",
+            "artifactPath": "app.js.map",
+            "byteSize": 42,
+            "contentSha256": "deadbeef",
+            "createdAt": "2026-12-21T00:00:00Z",
+        }
+        export_body: dict[str, Any] = {
+            "uuid": "exp-1",
+            "appEnvironmentId": "env-1",
+            "format": "json",
+            "status": "completed",
+            "issueCount": 3,
+            "createdAt": "2026-12-21T00:00:00Z",
+        }
+        responses: list[dict[str, Any]] = [
+            {"status": 200, "body": json.dumps(site_body)},
+            {
+                "status": 200,
+                "body": json.dumps(
+                    {
+                        "suggestions": [
+                            {
+                                "siteUuid": "site-1",
+                                "siteName": "Web",
+                                "environment": "production",
+                                "candidates": [
+                                    {
+                                        "appName": "Billing",
+                                        "appSlug": "billing",
+                                        "environmentId": "env-1",
+                                        "environmentName": "Production",
+                                        "environmentSlug": "production",
+                                        "reason": "matching origin",
+                                        "score": 90,
+                                    }
+                                ],
+                            }
+                        ]
+                    }
+                ),
+            },
+            {"status": 200, "body": json.dumps(site_body)},
+            {"status": 200, "body": json.dumps({"created": True, "site": site_body, "writeKey": "site_pk_new"})},
+            {"status": 200, "body": json.dumps({"writeKey": "site_pk_rot"})},
+            {"status": 200, "body": json.dumps(site_body)},
+            {
+                "status": 200,
+                "body": json.dumps(
+                    {
+                        "environmentId": "env-1",
+                        "recipients": [{"userUuid": "u-1", "name": "Ada", "email": "ada@acme.example"}],
+                    }
+                ),
+            },
+            {
+                "status": 200,
+                "body": json.dumps(
+                    {
+                        "environmentId": "env-1",
+                        "recipients": [{"userUuid": "u-1", "name": "Ada", "email": "ada@acme.example"}],
+                    }
+                ),
+            },
+            {"status": 200, "body": json.dumps({"updatedCount": 2})},
+            {"status": 200, "body": json.dumps({"sourceMaps": [source_map_body]})},
+            {"status": 200, "body": json.dumps(source_map_body)},
+            {"status": 204, "body": ""},
+            {"status": 200, "body": json.dumps({"deletedCount": 4})},
+            {
+                "status": 200,
+                "body": json.dumps(
+                    {
+                        "releaseName": "1.2.3",
+                        "repository": "haakco/app",
+                        "commitSha": "abc123",
+                        "updatedAt": "2026-12-21T00:00:00Z",
+                    }
+                ),
+            },
+            {"status": 200, "body": json.dumps({"exports": [export_body]})},
+            {"status": 200, "body": json.dumps(export_body)},
+            {"status": 200, "body": json.dumps(export_body)},
+            {"status": 200, "body": b'[{"uuid":"i-1"}]'},
+        ]
+        recorded: list[tuple[str, str, Any]] = []
+
+        def transport(
+            method: str, url: str, payload: Any, headers: dict[str, str], timeout: float
+        ) -> dict[str, Any]:
+            del headers, timeout
+            recorded.append((method, url, payload))
+            return responses.pop(0)
+
+        client = CustdClient(base_url="http://localhost:8080", token="tok", admin_transport=transport)
+        admin = client.admin
+
+        linked = admin.set_site_app_environment("site-1", {"environmentId": "env-1"}, company_slug="acme")
+        self.assertTrue(linked["captureErrorMessages"])
+        self.assertTrue(linked["managedByCustd"])
+        self.assertFalse(linked["sendDefaultPii"])
+        self.assertEqual("env-1", linked["linkedAppEnvironmentId"])
+
+        suggestions = admin.list_site_app_link_suggestions(company_slug="acme")
+        self.assertEqual("env-1", suggestions["suggestions"][0]["candidates"][0]["environmentId"])
+
+        captured = admin.set_site_error_message_capture("site-1", {"enabled": True}, company_slug="acme")
+        self.assertTrue(captured["captureErrorMessages"])
+
+        ensured = admin.ensure_environment_server_error_site("env-1", company_slug="acme")
+        self.assertTrue(ensured["created"])
+        self.assertEqual("site_pk_new", ensured.get("writeKey"))
+
+        rotated = admin.rotate_environment_server_error_site_key("env-1", company_slug="acme")
+        self.assertEqual("site_pk_rot", rotated["writeKey"])
+
+        toggled = admin.set_environment_server_error_site_enabled("env-1", {"enabled": False}, company_slug="acme")
+        self.assertEqual("site-1", toggled["siteUuid"])
+
+        got_recips = admin.get_environment_alert_recipients("env-1", company_slug="acme")
+        self.assertEqual("ada@acme.example", got_recips["recipients"][0]["email"])
+
+        set_recips = admin.set_environment_alert_recipients("env-1", {"memberUuids": ["u-1"]}, company_slug="acme")
+        self.assertEqual(1, len(set_recips["recipients"]))
+
+        env_cap = admin.set_environment_error_message_capture("env-1", {"enabled": True}, company_slug="acme")
+        self.assertEqual(2, env_cap["updatedCount"])
+
+        maps = admin.list_error_source_maps(company_slug="acme", site_uuid="site-1", release_name="1.2.3")
+        self.assertEqual("sm-1", maps["sourceMaps"][0]["uuid"])
+
+        uploaded = admin.upload_error_source_map(
+            {"siteUuid": "site-1", "releaseName": "1.2.3", "artifactPath": "app.js.map", "content": "{}"},
+            company_slug="acme",
+        )
+        self.assertEqual("deadbeef", uploaded["contentSha256"])
+
+        admin.delete_error_source_map("sm-1", company_slug="acme")
+
+        deleted = admin.delete_error_source_maps_by_release("site-1", "1.2.3", company_slug="acme")
+        self.assertEqual(4, deleted["deletedCount"])
+
+        commit = admin.upsert_release_commit(
+            {"releaseName": "1.2.3", "repository": "haakco/app", "commitSha": "abc123"},
+            company_slug="acme",
+        )
+        self.assertEqual("abc123", commit["commitSha"])
+
+        exports = admin.list_error_issue_exports(company_slug="acme")
+        self.assertEqual("exp-1", exports["exports"][0]["uuid"])
+
+        created_export = admin.create_error_issue_export(
+            {"format": "json", "appEnvironmentId": "env-1"},
+            company_slug="acme",
+        )
+        self.assertEqual("completed", created_export["status"])
+
+        fetched_export = admin.get_error_issue_export("exp-1", company_slug="acme")
+        self.assertEqual(3, fetched_export["issueCount"])
+
+        downloaded = admin.download_error_issue_export("exp-1", company_slug="acme")
+        self.assertEqual(b'[{"uuid":"i-1"}]', downloaded)
+
+        base = "http://localhost:8080"
+        expected = [
+            ("PUT", f"{base}/api/v1/sites/site-1/app-environment?companySlug=acme", {"environmentId": "env-1"}),
+            ("GET", f"{base}/api/v1/sites/app-link-suggestions?companySlug=acme", None),
+            ("PUT", f"{base}/api/v1/sites/site-1/error-message-capture?companySlug=acme", {"enabled": True}),
+            ("POST", f"{base}/api/v1/admin/environments/env-1/server-error-site?companySlug=acme", None),
+            ("POST", f"{base}/api/v1/admin/environments/env-1/server-error-site/rotate-key?companySlug=acme", None),
+            (
+                "PUT",
+                f"{base}/api/v1/admin/environments/env-1/server-error-site/enabled?companySlug=acme",
+                {"enabled": False},
+            ),
+            ("GET", f"{base}/api/v1/admin/environments/env-1/alert-recipients?companySlug=acme", None),
+            (
+                "PUT",
+                f"{base}/api/v1/admin/environments/env-1/alert-recipients?companySlug=acme",
+                {"memberUuids": ["u-1"]},
+            ),
+            (
+                "PUT",
+                f"{base}/api/v1/admin/environments/env-1/error-message-capture?companySlug=acme",
+                {"enabled": True},
+            ),
+            (
+                "GET",
+                f"{base}/api/v1/error-sourcemaps?companySlug=acme&siteUuid=site-1&releaseName=1.2.3",
+                None,
+            ),
+            (
+                "POST",
+                f"{base}/api/v1/error-sourcemaps?companySlug=acme",
+                {"siteUuid": "site-1", "releaseName": "1.2.3", "artifactPath": "app.js.map", "content": "{}"},
+            ),
+            ("DELETE", f"{base}/api/v1/error-sourcemaps/sm-1?companySlug=acme", None),
+            (
+                "DELETE",
+                f"{base}/api/v1/error-sourcemaps/releases?companySlug=acme&siteUuid=site-1&releaseName=1.2.3",
+                None,
+            ),
+            (
+                "POST",
+                f"{base}/api/v1/releases/commits?companySlug=acme",
+                {"releaseName": "1.2.3", "repository": "haakco/app", "commitSha": "abc123"},
+            ),
+            ("GET", f"{base}/api/v1/error-issues/exports?companySlug=acme", None),
+            (
+                "POST",
+                f"{base}/api/v1/error-issues/exports?companySlug=acme",
+                {"format": "json", "appEnvironmentId": "env-1"},
+            ),
+            ("GET", f"{base}/api/v1/error-issues/exports/exp-1?companySlug=acme", None),
+            ("GET", f"{base}/api/v1/error-issues/exports/exp-1/download?companySlug=acme", None),
+        ]
+        self.assertEqual(expected, recorded)
 
 
 if __name__ == "__main__":

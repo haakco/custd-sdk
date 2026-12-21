@@ -4,16 +4,19 @@
 mod support;
 
 use custd_sdk::{
-    AddSupportMessageRequest, AddSupportStaffNoteRequest, AssignSupportTicketRequest,
+    AddSupportMailboxSourceRequest, AddSupportMessageRequest, AddSupportStaffNoteRequest,
+    AssignSupportTicketRequest, ConnectSupportDeskEnvironmentRequest,
     CreateEnvironmentServerCredentialRequest, CreateSupportDeskRequest,
-    CreateSupportDownloadLinkInput, CreateSupportMailboxRequest, CustdClient,
-    ListSupportQueueOptions, ListSupportTicketsOptions, MarkSupportTicketReadRequest,
+    CreateSupportDownloadLinkInput, CreateSupportMailboxRequest, CreateSupportTicketLinkRequest,
+    CustdClient, LinkSupportTicketAccountRequest, ListSupportQueueOptions,
+    ListSupportTicketsOptions, MarkSupportTicketReadRequest, MoveSupportTicketMailboxRequest,
     OpenSupportStaffTicketRequest, OpenSupportTicketRequest, ReplySupportStaffTicketRequest,
-    ResolveSupportTicketRequest, SaveSupportDraftRequest, SupportAccount, SupportActorUser,
-    SupportEnvironmentClient, UpdateEnvironmentServerCredentialRequest,
-    UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
+    ResolveSupportTicketRequest, SaveSupportDraftRequest, SendSupportSourceTestRequest,
+    SupportAccount, SupportActorUser, SupportEnvironmentClient, SupportPublicMessage,
+    UpdateEnvironmentServerCredentialRequest, UpdateSupportDeskSettingsInput,
+    UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
 };
-use serde_json::Value;
+use serde_json::{Value, json};
 use support::{Answer, FakeServer, answer};
 
 fn fixture_root() -> Value {
@@ -461,4 +464,415 @@ fn support_errors_and_sign_in_token_helper() {
         );
     }
     assert!(support_actor_from_sign_in_token("not-a-jwt", env_uuid).is_err());
+}
+
+#[test]
+fn support_sf8_routes_and_sf7_public_message_attachments() {
+    let f = fixture_root();
+    let ids = &f["ids"];
+    let desk_uuid = ids["deskUuid"].as_str().unwrap();
+    let env_uuid = ids["environmentUuid"].as_str().unwrap();
+    let mailbox_uuid = ids["mailboxUuid"].as_str().unwrap();
+    let ticket_uuid = ids["ticketUuid"].as_str().unwrap();
+    let attachment_uuid = ids["attachmentUuid"].as_str().unwrap();
+    let requester_uuid = ids["requesterId"].as_str().unwrap();
+    let account_uuid = ids["accountId"].as_str().unwrap();
+    let export_uuid = ids["exportUuid"].as_str().unwrap();
+    let staff_ticket = f["staff"]["staffTicket"].to_string();
+
+    let server = FakeServer::start(vec![
+        answer(
+            200,
+            &json!({
+                "items": [{
+                    "deskUuid": desk_uuid,
+                    "environmentUuid": env_uuid,
+                    "appName": "Billing",
+                    "createdAt": "2026-12-20T00:00:00Z",
+                    "updatedAt": "2026-12-20T00:00:00Z"
+                }]
+            })
+            .to_string(),
+        ),
+        answer(
+            200,
+            &json!({
+                "deskUuid": desk_uuid,
+                "environmentUuid": env_uuid,
+                "appName": "Billing",
+                "createdAt": "2026-12-20T00:00:00Z",
+                "updatedAt": "2026-12-20T00:00:00Z"
+            })
+            .to_string(),
+        ),
+        no_content(),
+        // MailboxSourceDTO has no updatedAt in OpenAPI / Go handler
+        answer(
+            201,
+            &json!({
+                "sourceUuid": "src-1",
+                "mailboxUuid": mailbox_uuid,
+                "sourceSlug": "email",
+                "state": "active",
+                "intakeAddress": "help@reply.example.com",
+                "testVerified": false,
+                "createdAt": "2026-12-20T00:00:00Z"
+            })
+            .to_string(),
+        ),
+        no_content(),
+        answer(
+            202,
+            &json!({
+                "messageId": "msg-1",
+                "sentAt": "2026-12-20T00:00:00Z",
+                "sentTo": "ops@example.com",
+                "sourceUuid": "src-1"
+            })
+            .to_string(),
+        ),
+        answer(
+            200,
+            &format!(r#"{{"openedCount":1,"tickets":[{staff_ticket}]}}"#),
+        ),
+        // Queue filter with errorUuid
+        answer(200, &f["staff"]["listQueueResponse"].to_string()),
+        // Staff-only error link omits url
+        answer(
+            201,
+            &json!({
+                "linkUuid": "lnk-1",
+                "kind": "error",
+                "id": "err-1",
+                "consolePath": "/errors/err-1",
+                "appEnvironmentUuid": env_uuid,
+                "staffOnly": true,
+                "createdAt": "2026-12-20T00:00:00Z"
+            })
+            .to_string(),
+        ),
+        no_content(),
+        answer(200, &staff_ticket),
+        answer(200, &staff_ticket),
+        answer(201, &f["uploadAttachmentResponse"].to_string()),
+        answer(201, &f["downloadLinkResponse"].to_string()),
+        answer(
+            200,
+            &json!({
+                "items": [{
+                    "requester": {
+                        "requesterUuid": requester_uuid,
+                        "name": "Sam Lee",
+                        "email": "sam@example.com",
+                        "createdAt": "2026-12-20T00:00:00Z"
+                    },
+                    "ticketCount": 3
+                }]
+            })
+            .to_string(),
+        ),
+        answer(200, &f["anonymiseRequesterResponse"].to_string()),
+        answer(200, &f["eraseAccountResponse"].to_string()),
+        Answer {
+            status: 200,
+            headers: vec![
+                ("Content-Type", "image/png"),
+                ("Content-Disposition", "attachment; filename=\"shot.png\""),
+            ],
+            body: "png-raw".to_owned(),
+        },
+        Answer {
+            status: 200,
+            headers: vec![("Content-Type", "application/zip")],
+            body: "zip-raw".to_owned(),
+        },
+    ]);
+
+    let client = CustdClient::new(&server.base_url, "staff-token");
+
+    let envs = client.list_support_desk_environments(desk_uuid).unwrap();
+    assert_eq!(envs.items[0].app_name, "Billing");
+    assert_eq!(server.next().method, "GET");
+
+    let connected = client
+        .connect_support_desk_environment(
+            desk_uuid,
+            env_uuid,
+            &ConnectSupportDeskEnvironmentRequest {
+                app_name: Some("Billing".to_owned()),
+            },
+        )
+        .unwrap();
+    assert_eq!(connected.environment_uuid, env_uuid);
+    let req = server.next();
+    assert_eq!(req.method, "PUT");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/environments/{env_uuid}")
+    );
+
+    client
+        .disconnect_support_desk_environment(desk_uuid, env_uuid)
+        .unwrap();
+    let req = server.next();
+    assert_eq!(req.method, "DELETE");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/environments/{env_uuid}")
+    );
+
+    let source = client
+        .add_support_mailbox_source(
+            desk_uuid,
+            mailbox_uuid,
+            &AddSupportMailboxSourceRequest {
+                source_slug: Some("email".to_owned()),
+            },
+        )
+        .unwrap();
+    assert_eq!(source.source_uuid, "src-1");
+    assert_eq!(source.updated_at, None);
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/mailboxes/{mailbox_uuid}/sources")
+    );
+
+    client
+        .delete_support_mailbox_source(desk_uuid, "src-1")
+        .unwrap();
+    let req = server.next();
+    assert_eq!(req.method, "DELETE");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/sources/src-1")
+    );
+
+    let tested = client
+        .test_support_mailbox_source(
+            desk_uuid,
+            "src-1",
+            &SendSupportSourceTestRequest {
+                forward_email: "ops@example.com".to_owned(),
+            },
+        )
+        .unwrap();
+    assert_eq!(tested.sent_to, "ops@example.com");
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/sources/src-1/test")
+    );
+
+    let opened = client
+        .open_held_support_mailbox_mail(desk_uuid, "src-1")
+        .unwrap();
+    assert_eq!(opened.opened_count, 1);
+    assert_eq!(opened.tickets.len(), 1);
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/sources/src-1/open-held")
+    );
+
+    client
+        .list_support_queue(&ListSupportQueueOptions {
+            error_uuid: Some("err-1".to_owned()),
+            ..Default::default()
+        })
+        .unwrap();
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(req.target, "/api/v1/support/queue?errorUuid=err-1");
+
+    let link = client
+        .add_support_ticket_link(
+            desk_uuid,
+            ticket_uuid,
+            &CreateSupportTicketLinkRequest {
+                kind: "error".to_owned(),
+                target_uuid: "err-1".to_owned(),
+            },
+        )
+        .unwrap();
+    assert_eq!(link.console_path.as_deref(), Some("/errors/err-1"));
+    assert_eq!(link.app_environment_uuid.as_deref(), Some(env_uuid));
+    assert!(link.url.is_empty());
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/staff/tickets/{ticket_uuid}/links")
+    );
+
+    client
+        .delete_support_ticket_link(desk_uuid, ticket_uuid, "lnk-1")
+        .unwrap();
+    let req = server.next();
+    assert_eq!(req.method, "DELETE");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/staff/tickets/{ticket_uuid}/links/lnk-1")
+    );
+
+    client
+        .move_support_ticket_mailbox(
+            desk_uuid,
+            ticket_uuid,
+            &MoveSupportTicketMailboxRequest {
+                mailbox_uuid: mailbox_uuid.to_owned(),
+            },
+        )
+        .unwrap();
+    let req = server.next();
+    assert_eq!(req.method, "PUT");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/staff/tickets/{ticket_uuid}/mailbox")
+    );
+
+    client
+        .link_support_ticket_account(
+            desk_uuid,
+            ticket_uuid,
+            &LinkSupportTicketAccountRequest {
+                account_id: account_uuid.to_owned(),
+                account_name: Some("Acme".to_owned()),
+                environment_uuid: env_uuid.to_owned(),
+            },
+        )
+        .unwrap();
+    let req = server.next();
+    assert_eq!(req.method, "PUT");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/staff/tickets/{ticket_uuid}/account")
+    );
+
+    let uploaded = client
+        .upload_support_staff_attachment(desk_uuid, "staff.png", b"img")
+        .unwrap();
+    assert_eq!(uploaded.attachment_uuid, attachment_uuid);
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/staff/attachments")
+    );
+    assert!(req.body.contains("filename=\"staff.png\""));
+
+    let staff_link = client
+        .create_support_staff_attachment_link(
+            desk_uuid,
+            attachment_uuid,
+            &CreateSupportDownloadLinkInput::default(),
+        )
+        .unwrap();
+    assert!(staff_link.url.contains("tok-123"));
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/staff/attachments/{attachment_uuid}/link")
+    );
+
+    let requesters = client
+        .search_support_requesters(desk_uuid, Some("sam@example.com"))
+        .unwrap();
+    assert_eq!(requesters.items[0].ticket_count, 3);
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/staff/requesters?email=sam%40example.com")
+    );
+
+    let anon = client
+        .anonymise_support_staff_requester(desk_uuid, requester_uuid)
+        .unwrap();
+    assert_eq!(anon.name, "Deleted user");
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/staff/requesters/{requester_uuid}/anonymise")
+    );
+
+    let erased = client
+        .erase_support_staff_account(desk_uuid, account_uuid)
+        .unwrap();
+    assert_eq!(erased.erased_tickets, 1);
+    let req = server.next();
+    assert_eq!(req.method, "DELETE");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/staff/accounts/{account_uuid}")
+    );
+
+    let downloaded = client
+        .download_support_attachment_by_token("tok-123")
+        .unwrap();
+    assert_eq!(downloaded.content_type, "image/png");
+    assert_eq!(
+        downloaded.content_disposition.as_deref(),
+        Some("attachment; filename=\"shot.png\"")
+    );
+    assert_eq!(downloaded.bytes, b"png-raw");
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(req.target, "/api/v1/support/downloads/tok-123");
+
+    let export_zip = client
+        .download_support_export(desk_uuid, export_uuid)
+        .unwrap();
+    assert_eq!(export_zip, b"zip-raw");
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(
+        req.target,
+        format!("/api/v1/support/desks/{desk_uuid}/exports/{export_uuid}?download=true")
+    );
+
+    // SF7: PublicMessage.attachments round-trips both when present and when omitted
+    let with_att: SupportPublicMessage = serde_json::from_value(json!({
+        "messageUuid": "m-1",
+        "ticketUuid": ticket_uuid,
+        "sequence": 1,
+        "authorKind": "requester",
+        "authorName": "Sam",
+        "sourceSlug": "product",
+        "text": "See attached",
+        "attachments": [{
+            "attachmentUuid": attachment_uuid,
+            "filename": "shot.png",
+            "contentType": "image/png",
+            "sizeBytes": 42,
+            "createdAt": "2026-12-20T00:00:00Z"
+        }],
+        "createdAt": "2026-12-20T00:00:00Z"
+    }))
+    .unwrap();
+    assert_eq!(with_att.attachments.as_ref().unwrap().len(), 1);
+    assert_eq!(
+        with_att.attachments.as_ref().unwrap()[0].filename,
+        "shot.png"
+    );
+
+    let without_att: SupportPublicMessage = serde_json::from_value(json!({
+        "messageUuid": "m-2",
+        "ticketUuid": ticket_uuid,
+        "sequence": 2,
+        "authorKind": "staff",
+        "authorName": "Ops",
+        "sourceSlug": "staff",
+        "text": "Got it",
+        "createdAt": "2026-12-20T00:01:00Z"
+    }))
+    .unwrap();
+    assert!(without_att.attachments.is_none());
+    let encoded = serde_json::to_value(&without_att).unwrap();
+    assert!(encoded.get("attachments").is_none());
 }
