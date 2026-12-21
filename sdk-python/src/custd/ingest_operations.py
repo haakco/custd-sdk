@@ -765,8 +765,11 @@ _SCRUB_LONG_DIGITS = re.compile(r"\d{8,}")
 
 
 def hash_user_key(user_key: str) -> str:
-    """Return the lowercase SHA-256 hex digest of a user key."""
-    return hashlib.sha256(user_key.encode("utf-8")).hexdigest()
+    """Return the lowercase SHA-256 hex digest of a trimmed user key."""
+    trimmed = user_key.strip()
+    if not trimmed:
+        raise ValueError("custd: user key must not be empty")
+    return hashlib.sha256(trimmed.encode("utf-8")).hexdigest()
 
 
 def scrub_error_message(message: str) -> str:

@@ -191,11 +191,194 @@ final class Client
         return SupportExport::fromPayload($this->http->object('POST', self::deskPath($deskUuid) . '/exports'));
     }
 
-    public function getExport(string $deskUuid, string $exportUuid): SupportExport
+    public function getExport(string $deskUuid, string $exportUuid, ?bool $download = null): SupportExport
     {
         return SupportExport::fromPayload($this->http->object(
             'GET',
             self::deskPath($deskUuid) . '/exports/' . rawurlencode(self::requireId($exportUuid, 'exportUuid')),
+            ['download' => $download],
+        ));
+    }
+
+    public function listEnvironments(string $deskUuid): ListEnvironmentsResponse
+    {
+        return ListEnvironmentsResponse::fromPayload($this->http->object(
+            'GET',
+            self::deskPath($deskUuid) . '/environments',
+        ));
+    }
+
+    public function connectEnvironment(
+        string $deskUuid,
+        string $environmentUuid,
+        ?ConnectEnvironmentRequest $request = null,
+    ): DeskEnvironment {
+        return DeskEnvironment::fromPayload($this->http->object(
+            'PUT',
+            self::deskPath($deskUuid) . '/environments/' . rawurlencode(self::requireId($environmentUuid, 'environmentUuid')),
+            [],
+            ($request ?? new ConnectEnvironmentRequest())->serialise(),
+        ));
+    }
+
+    public function disconnectEnvironment(string $deskUuid, string $environmentUuid): void
+    {
+        $this->http->none(
+            'DELETE',
+            self::deskPath($deskUuid) . '/environments/' . rawurlencode(self::requireId($environmentUuid, 'environmentUuid')),
+        );
+    }
+
+    public function addMailboxSource(
+        string $deskUuid,
+        string $mailboxUuid,
+        ?AddMailboxSourceRequest $request = null,
+    ): MailboxSource {
+        return MailboxSource::fromPayload($this->http->object(
+            'POST',
+            self::deskPath($deskUuid) . '/mailboxes/' . rawurlencode(self::requireId($mailboxUuid, 'mailboxUuid')) . '/sources',
+            [],
+            ($request ?? new AddMailboxSourceRequest())->serialise(),
+        ));
+    }
+
+    public function deleteMailboxSource(string $deskUuid, string $sourceUuid): void
+    {
+        $this->http->none(
+            'DELETE',
+            self::deskPath($deskUuid) . '/sources/' . rawurlencode(self::requireId($sourceUuid, 'sourceUuid')),
+        );
+    }
+
+    public function testMailboxSource(
+        string $deskUuid,
+        string $sourceUuid,
+        SendSourceTestRequest $request,
+    ): SourceTestResponse {
+        return SourceTestResponse::fromPayload($this->http->object(
+            'POST',
+            self::deskPath($deskUuid) . '/sources/' . rawurlencode(self::requireId($sourceUuid, 'sourceUuid')) . '/test',
+            [],
+            $request->serialise(),
+        ));
+    }
+
+    public function openHeldMailboxMail(string $deskUuid, string $sourceUuid): OpenHeldMailResponse
+    {
+        return OpenHeldMailResponse::fromPayload($this->http->object(
+            'POST',
+            self::deskPath($deskUuid) . '/sources/' . rawurlencode(self::requireId($sourceUuid, 'sourceUuid')) . '/open-held',
+        ));
+    }
+
+    public function addStaffTicketLink(
+        string $deskUuid,
+        string $ticketUuid,
+        CreateTicketLinkRequest $request,
+    ): TicketLink {
+        return TicketLink::fromPayload($this->http->object(
+            'POST',
+            self::deskPath($deskUuid) . '/staff/tickets/' . rawurlencode(self::requireId($ticketUuid, 'ticketUuid')) . '/links',
+            [],
+            $request->serialise(),
+        ));
+    }
+
+    public function deleteStaffTicketLink(string $deskUuid, string $ticketUuid, string $linkUuid): void
+    {
+        $this->http->none(
+            'DELETE',
+            self::deskPath($deskUuid) . '/staff/tickets/' . rawurlencode(self::requireId($ticketUuid, 'ticketUuid')) . '/links/' . rawurlencode(self::requireId($linkUuid, 'linkUuid')),
+        );
+    }
+
+    public function moveTicketMailbox(
+        string $deskUuid,
+        string $ticketUuid,
+        MoveTicketMailboxRequest $request,
+    ): StaffTicket {
+        return StaffTicket::fromPayload($this->http->object(
+            'PUT',
+            self::deskPath($deskUuid) . '/staff/tickets/' . rawurlencode(self::requireId($ticketUuid, 'ticketUuid')) . '/mailbox',
+            [],
+            $request->serialise(),
+        ));
+    }
+
+    public function linkTicketAccount(
+        string $deskUuid,
+        string $ticketUuid,
+        LinkTicketAccountRequest $request,
+    ): StaffTicket {
+        return StaffTicket::fromPayload($this->http->object(
+            'PUT',
+            self::deskPath($deskUuid) . '/staff/tickets/' . rawurlencode(self::requireId($ticketUuid, 'ticketUuid')) . '/account',
+            [],
+            $request->serialise(),
+        ));
+    }
+
+    public function uploadStaffAttachment(string $deskUuid, string $filename, string $bytes): Attachment
+    {
+        $name = str_replace(['"', "\r", "\n"], '_', self::requireId($filename, 'filename'));
+        $boundary = 'custd-support-' . bin2hex(random_bytes(8));
+        $body = "--{$boundary}\r\n"
+            . "Content-Disposition: form-data; name=\"file\"; filename=\"{$name}\"\r\n"
+            . "Content-Type: application/octet-stream\r\n\r\n"
+            . $bytes
+            . "\r\n--{$boundary}--\r\n";
+
+        return Attachment::fromPayload($this->http->rawObject(
+            'POST',
+            self::deskPath($deskUuid) . '/staff/attachments',
+            $body,
+            ['Content-Type' => "multipart/form-data; boundary={$boundary}"],
+        ));
+    }
+
+    public function createStaffAttachmentLink(
+        string $deskUuid,
+        string $attachmentUuid,
+        ?CreateDownloadLinkRequest $request = null,
+    ): DownloadLink {
+        return DownloadLink::fromPayload($this->http->object(
+            'POST',
+            self::deskPath($deskUuid) . '/staff/attachments/' . rawurlencode(self::requireId($attachmentUuid, 'attachmentUuid')) . '/link',
+            [],
+            ($request ?? new CreateDownloadLinkRequest())->serialise(),
+        ));
+    }
+
+    public function downloadAttachmentByToken(string $token): string
+    {
+        return $this->http->rawBytes(
+            'GET',
+            '/api/v1/support/downloads/' . rawurlencode(self::requireId($token, 'token')),
+        );
+    }
+
+    public function searchRequesters(string $deskUuid, ?string $email = null): ListRequestersResponse
+    {
+        return ListRequestersResponse::fromPayload($this->http->object(
+            'GET',
+            self::deskPath($deskUuid) . '/staff/requesters',
+            ['email' => $email],
+        ));
+    }
+
+    public function anonymiseStaffRequester(string $deskUuid, string $requesterUuid): Requester
+    {
+        return Requester::fromPayload($this->http->object(
+            'POST',
+            self::deskPath($deskUuid) . '/staff/requesters/' . rawurlencode(self::requireId($requesterUuid, 'requesterUuid')) . '/anonymise',
+        ));
+    }
+
+    public function eraseStaffAccount(string $deskUuid, string $accountUuid): ErasureSummary
+    {
+        return ErasureSummary::fromPayload($this->http->object(
+            'DELETE',
+            self::deskPath($deskUuid) . '/staff/accounts/' . rawurlencode(self::requireId($accountUuid, 'accountUuid')),
         ));
     }
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from typing import Any, Literal, NotRequired, TypedDict
 
-from ._wire import decode, request, require_idempotency
+from ._wire import decode, exchange, request, require_idempotency
 from .admin_privacy import PrivacyRule
 from .admin_reporting_packs import (
     AccountingContract,
@@ -37,7 +37,7 @@ from .admin_reporting_packs import (
     TrustDiagnostics,
     WidgetKind,
 )
-from .client import AdminClient, AdminRequestOptions, quote_path
+from .client import AdminClient, AdminRequestOptions, problem_request_error, quote_path
 from .reporting_types import CanonicalUnit, ReportingExportFormat
 
 AccountingEvidenceKind = Literal["purchase", "balance", "correction"]
@@ -674,14 +674,20 @@ class AdminSiteUpdate(TypedDict):
 class AdminSite(TypedDict):
     allowedEnvironments: list[str]
     allowedOrigins: list[str]
+    captureErrorMessages: bool
     companySlug: str
     enabled: bool
     environment: str
     identityMode: BrowserIdentityMode
     ingestTarget: NotRequired[AdminSiteIngestTarget]
+    linkedAppEnvironmentId: NotRequired[str]
+    linkedAppName: NotRequired[str]
+    linkedEnvironmentName: NotRequired[str]
+    managedByCustd: bool
     name: str
     rateLimitPerMinute: int
     retentionDays: int
+    sendDefaultPii: bool
     siteUuid: str
 
 
@@ -706,10 +712,16 @@ class AdminSiteCreateResponse(TypedDict):
     environment: str
     allowedEnvironments: list[str]
     allowedOrigins: list[str]
+    captureErrorMessages: bool
     identityMode: BrowserIdentityMode
     enabled: bool
+    linkedAppEnvironmentId: NotRequired[str]
+    linkedAppName: NotRequired[str]
+    linkedEnvironmentName: NotRequired[str]
+    managedByCustd: bool
     rateLimitPerMinute: int
     retentionDays: int
+    sendDefaultPii: bool
     writeKey: str
     ingestTarget: NotRequired[AdminSiteIngestTarget]
 
@@ -722,6 +734,130 @@ class AdminSiteWriteKey(TypedDict):
 
 class AdminSiteListResponse(TypedDict):
     sites: list[AdminSite]
+
+
+ErrorIssueExportFormat = Literal["json", "csv"]
+ErrorIssueExportStatus = Literal["pending", "completed", "failed"]
+
+
+class SiteAppEnvironmentRequest(TypedDict):
+    environmentId: str | None
+
+
+class SiteAppLinkCandidate(TypedDict):
+    appName: str
+    appSlug: str
+    environmentId: str
+    environmentName: str
+    environmentSlug: str
+    reason: str
+    score: int
+
+
+class SiteAppLinkSuggestion(TypedDict):
+    candidates: list[SiteAppLinkCandidate]
+    environment: str
+    siteName: str
+    siteUuid: str
+
+
+class SiteAppLinkSuggestionsResponse(TypedDict):
+    suggestions: list[SiteAppLinkSuggestion]
+
+
+class ErrorMessageCaptureRequest(TypedDict):
+    enabled: bool
+
+
+class EnvironmentServerErrorSiteResponse(TypedDict):
+    created: bool
+    site: AdminSite
+    writeKey: NotRequired[str]
+
+
+class EnvironmentServerErrorSiteEnabledRequest(TypedDict):
+    enabled: bool
+
+
+class EnvironmentAlertRecipient(TypedDict):
+    email: str
+    name: str
+    userUuid: str
+
+
+class EnvironmentAlertRecipientsRequest(TypedDict):
+    memberUuids: list[str]
+
+
+class EnvironmentAlertRecipientsResponse(TypedDict):
+    environmentId: str
+    recipients: list[EnvironmentAlertRecipient]
+
+
+class EnvironmentErrorMessageCaptureResponse(TypedDict):
+    updatedCount: int
+
+
+class ErrorSourceMap(TypedDict):
+    artifactPath: str
+    byteSize: int
+    contentSha256: str
+    createdAt: str
+    releaseName: str
+    siteUuid: str
+    uuid: str
+
+
+class ErrorSourceMapListResponse(TypedDict):
+    sourceMaps: list[ErrorSourceMap]
+
+
+class ErrorSourceMapUploadRequest(TypedDict):
+    artifactPath: str
+    content: str
+    releaseName: str
+    siteUuid: str
+
+
+class ErrorSourceMapsDeleteResponse(TypedDict):
+    deletedCount: int
+
+
+class ReleaseCommitRequest(TypedDict):
+    activeUntil: NotRequired[str]
+    commitSha: str
+    releaseName: str
+    repository: str
+
+
+class ReleaseCommit(TypedDict):
+    activeUntil: NotRequired[str]
+    commitSha: str
+    releaseName: str
+    repository: str
+    updatedAt: str
+
+
+class ErrorIssueExport(TypedDict):
+    appEnvironmentId: NotRequired[str]
+    completedAt: NotRequired[str]
+    createdAt: str
+    errorMessage: NotRequired[str]
+    expiresAt: NotRequired[str]
+    format: ErrorIssueExportFormat
+    issueCount: int
+    objectKey: NotRequired[str]
+    status: ErrorIssueExportStatus
+    uuid: str
+
+
+class ErrorIssueExportListResponse(TypedDict):
+    exports: list[ErrorIssueExport]
+
+
+class ErrorIssueExportCreateRequest(TypedDict):
+    appEnvironmentId: NotRequired[str]
+    format: ErrorIssueExportFormat
 
 
 class AccountingEvidenceCreateRequest(TypedDict):
@@ -1292,3 +1428,329 @@ class ManagedAuditAdminClient:
     def provision_producer(self) -> None:
         """Provision managed audit producer."""
         request(self._admin, "POST", "/api/v1/managed-audit/provision")
+
+
+def _set_site_app_environment(
+    admin: AdminClient,
+    site_uuid: str,
+    body: SiteAppEnvironmentRequest,
+    *,
+    company_slug: str | None = None,
+) -> AdminSite:
+    return decode(
+        AdminSite,
+        request(
+            admin,
+            "PUT",
+            f"/api/v1/sites/{quote_path(site_uuid)}/app-environment",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _list_site_app_link_suggestions(
+    admin: AdminClient,
+    *,
+    company_slug: str | None = None,
+) -> SiteAppLinkSuggestionsResponse:
+    return decode(
+        SiteAppLinkSuggestionsResponse,
+        request(
+            admin,
+            "GET",
+            "/api/v1/sites/app-link-suggestions",
+            query={"companySlug": company_slug},
+        ),
+    )
+
+
+def _set_site_error_message_capture(
+    admin: AdminClient,
+    site_uuid: str,
+    body: ErrorMessageCaptureRequest,
+    *,
+    company_slug: str | None = None,
+) -> AdminSite:
+    return decode(
+        AdminSite,
+        request(
+            admin,
+            "PUT",
+            f"/api/v1/sites/{quote_path(site_uuid)}/error-message-capture",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _ensure_environment_server_error_site(
+    admin: AdminClient,
+    environment_id: str,
+    *,
+    company_slug: str | None = None,
+) -> EnvironmentServerErrorSiteResponse:
+    return decode(
+        EnvironmentServerErrorSiteResponse,
+        request(
+            admin,
+            "POST",
+            f"/api/v1/admin/environments/{quote_path(environment_id)}/server-error-site",
+            query={"companySlug": company_slug},
+        ),
+    )
+
+
+def _rotate_environment_server_error_site_key(
+    admin: AdminClient,
+    environment_id: str,
+    *,
+    company_slug: str | None = None,
+) -> AdminSiteWriteKey:
+    return decode(
+        AdminSiteWriteKey,
+        request(
+            admin,
+            "POST",
+            f"/api/v1/admin/environments/{quote_path(environment_id)}/server-error-site/rotate-key",
+            query={"companySlug": company_slug},
+        ),
+    )
+
+
+def _set_environment_server_error_site_enabled(
+    admin: AdminClient,
+    environment_id: str,
+    body: EnvironmentServerErrorSiteEnabledRequest,
+    *,
+    company_slug: str | None = None,
+) -> AdminSite:
+    return decode(
+        AdminSite,
+        request(
+            admin,
+            "PUT",
+            f"/api/v1/admin/environments/{quote_path(environment_id)}/server-error-site/enabled",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _get_environment_alert_recipients(
+    admin: AdminClient,
+    environment_id: str,
+    *,
+    company_slug: str | None = None,
+) -> EnvironmentAlertRecipientsResponse:
+    return decode(
+        EnvironmentAlertRecipientsResponse,
+        request(
+            admin,
+            "GET",
+            f"/api/v1/admin/environments/{quote_path(environment_id)}/alert-recipients",
+            query={"companySlug": company_slug},
+        ),
+    )
+
+
+def _set_environment_alert_recipients(
+    admin: AdminClient,
+    environment_id: str,
+    body: EnvironmentAlertRecipientsRequest,
+    *,
+    company_slug: str | None = None,
+) -> EnvironmentAlertRecipientsResponse:
+    return decode(
+        EnvironmentAlertRecipientsResponse,
+        request(
+            admin,
+            "PUT",
+            f"/api/v1/admin/environments/{quote_path(environment_id)}/alert-recipients",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _set_environment_error_message_capture(
+    admin: AdminClient,
+    environment_id: str,
+    body: ErrorMessageCaptureRequest,
+    *,
+    company_slug: str | None = None,
+) -> EnvironmentErrorMessageCaptureResponse:
+    return decode(
+        EnvironmentErrorMessageCaptureResponse,
+        request(
+            admin,
+            "PUT",
+            f"/api/v1/admin/environments/{quote_path(environment_id)}/error-message-capture",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _list_error_source_maps(
+    admin: AdminClient,
+    *,
+    company_slug: str | None = None,
+    site_uuid: str | None = None,
+    release_name: str | None = None,
+) -> ErrorSourceMapListResponse:
+    return decode(
+        ErrorSourceMapListResponse,
+        request(
+            admin,
+            "GET",
+            "/api/v1/error-sourcemaps",
+            query={
+                "companySlug": company_slug,
+                "siteUuid": site_uuid,
+                "releaseName": release_name,
+            },
+        ),
+    )
+
+
+def _upload_error_source_map(
+    admin: AdminClient,
+    body: ErrorSourceMapUploadRequest,
+    *,
+    company_slug: str | None = None,
+) -> ErrorSourceMap:
+    return decode(
+        ErrorSourceMap,
+        request(
+            admin,
+            "POST",
+            "/api/v1/error-sourcemaps",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _delete_error_source_map(
+    admin: AdminClient,
+    source_map_uuid: str,
+    *,
+    company_slug: str | None = None,
+) -> None:
+    request(
+        admin,
+        "DELETE",
+        f"/api/v1/error-sourcemaps/{quote_path(source_map_uuid)}",
+        query={"companySlug": company_slug},
+    )
+
+
+def _delete_error_source_maps_by_release(
+    admin: AdminClient,
+    site_uuid: str,
+    release_name: str,
+    *,
+    company_slug: str | None = None,
+) -> ErrorSourceMapsDeleteResponse:
+    return decode(
+        ErrorSourceMapsDeleteResponse,
+        request(
+            admin,
+            "DELETE",
+            "/api/v1/error-sourcemaps/releases",
+            query={
+                "companySlug": company_slug,
+                "siteUuid": site_uuid,
+                "releaseName": release_name,
+            },
+        ),
+    )
+
+
+def _upsert_release_commit(
+    admin: AdminClient,
+    body: ReleaseCommitRequest,
+    *,
+    company_slug: str | None = None,
+) -> ReleaseCommit:
+    return decode(
+        ReleaseCommit,
+        request(
+            admin,
+            "POST",
+            "/api/v1/releases/commits",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _list_error_issue_exports(
+    admin: AdminClient,
+    *,
+    company_slug: str | None = None,
+) -> ErrorIssueExportListResponse:
+    return decode(
+        ErrorIssueExportListResponse,
+        request(
+            admin,
+            "GET",
+            "/api/v1/error-issues/exports",
+            query={"companySlug": company_slug},
+        ),
+    )
+
+
+def _create_error_issue_export(
+    admin: AdminClient,
+    body: ErrorIssueExportCreateRequest,
+    *,
+    company_slug: str | None = None,
+) -> ErrorIssueExport:
+    return decode(
+        ErrorIssueExport,
+        request(
+            admin,
+            "POST",
+            "/api/v1/error-issues/exports",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _get_error_issue_export(
+    admin: AdminClient,
+    export_uuid: str,
+    *,
+    company_slug: str | None = None,
+) -> ErrorIssueExport:
+    return decode(
+        ErrorIssueExport,
+        request(
+            admin,
+            "GET",
+            f"/api/v1/error-issues/exports/{quote_path(export_uuid)}",
+            query={"companySlug": company_slug},
+        ),
+    )
+
+
+def _download_error_issue_export(
+    admin: AdminClient,
+    export_uuid: str,
+    *,
+    company_slug: str | None = None,
+) -> bytes:
+    path = f"/api/v1/error-issues/exports/{quote_path(export_uuid)}/download"
+    result = exchange(admin, "GET", path, query={"companySlug": company_slug})
+    status = int(result["status"])
+    raw = result.get("body")
+    if status >= 400:
+        raise problem_request_error(status, raw, path)
+    if isinstance(raw, bytes):
+        return raw
+    if isinstance(raw, str):
+        return raw.encode("utf-8")
+    return b""

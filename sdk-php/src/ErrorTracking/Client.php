@@ -11,7 +11,11 @@ final class Client
 {
     private const MAX_CAPTURES = 20.0;
 
+    private const MAX_CONCURRENT = 4;
+
     private float $tokens = self::MAX_CAPTURES;
+
+    private int $concurrent = 0;
 
     private float $lastRefill;
 
@@ -64,6 +68,9 @@ final class Client
 
     private function tryAcquire(): bool
     {
+        if ($this->concurrent >= self::MAX_CONCURRENT) {
+            return false;
+        }
         $current = $this->now();
         $elapsed = max(0.0, $current - $this->lastRefill);
         $this->lastRefill = $current;
@@ -73,6 +80,7 @@ final class Client
             return false;
         }
         $this->tokens -= 1.0;
+        $this->concurrent++;
 
         return true;
     }
@@ -122,7 +130,11 @@ final class Client
         array $extra = [],
         ?string $userKeyHash = null,
     ): CaptureResult {
-        if ($message === '' || ! self::validOptionalUserKeyHash($userKeyHash)) {
+        if (! $this->config->includeErrorMessage || $message === '' || ! self::validOptionalUserKeyHash($userKeyHash)) {
+            return new CaptureResult(CaptureOutcome::Rejected);
+        }
+        $scrubbed = self::scrubErrorMessage($message);
+        if ($scrubbed === '') {
             return new CaptureResult(CaptureOutcome::Rejected);
         }
         if ($commit !== null && preg_match('/^[0-9a-f]{7,40}$/iD', $commit) === 1) {
@@ -135,7 +147,7 @@ final class Client
             }
             $contexts['trace'] = [...($contexts['trace'] ?? []), ...$trace];
         }
-        $fields = ['level' => $level, 'message' => substr($message, 0, 4096)];
+        $fields = ['level' => $level, 'message' => $scrubbed];
         if ($tags !== []) {
             $fields['tags'] = $tags;
         }
@@ -226,6 +238,8 @@ final class Client
             return new CaptureResult($status >= 200 && $status < 300 ? CaptureOutcome::Accepted : CaptureOutcome::Rejected, $status);
         } catch (\Throwable) {
             return new CaptureResult(CaptureOutcome::Unavailable);
+        } finally {
+            $this->concurrent--;
         }
     }
 

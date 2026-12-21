@@ -438,4 +438,220 @@ describe("SupportClient and SupportEnvironmentClient", () => {
     ).toThrow(/organisation|account/i);
     expect(() => supportActorFromSignInToken("not-a-jwt", fixture.ids.environmentUuid)).toThrow();
   });
+
+  it("supports desk environments, mailbox sources, ticket links, staff attachments, requesters, errorUuid filter, and PublicMessage.attachments (SF7/SF8)", async () => {
+    const sampleSource = {
+      sourceUuid: "src-1",
+      mailboxUuid: fixture.ids.mailboxUuid,
+      sourceSlug: "email",
+      state: "active",
+      intakeAddress: "support@example.test",
+      testVerified: true,
+      createdAt: "2026-12-21T00:00:00Z",
+    };
+    const sampleEnv = {
+      deskUuid: fixture.ids.deskUuid,
+      environmentUuid: fixture.ids.environmentUuid,
+      appName: "Meridian",
+      createdAt: "2026-12-21T00:00:00Z",
+      updatedAt: "2026-12-21T00:00:00Z",
+    };
+    const sampleLink = {
+      linkUuid: "lnk-1",
+      kind: "error_issue",
+      id: "err-1",
+      appEnvironmentUuid: fixture.ids.environmentUuid,
+      consolePath: "/errors/err-1",
+    };
+    const sampleAttachment = {
+      attachmentUuid: "att-staff-1",
+      filename: "logs.txt",
+      contentType: "text/plain",
+      sizeBytes: 9,
+      createdAt: "2026-12-21T00:00:00Z",
+    };
+    const fileBytes = new TextEncoder().encode("log-bytes");
+
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ items: [sampleEnv] }))
+      .mockResolvedValueOnce(jsonResponse(sampleEnv))
+      .mockResolvedValueOnce(jsonResponse(null, 204))
+      .mockResolvedValueOnce(jsonResponse(sampleSource, 201))
+      .mockResolvedValueOnce(jsonResponse(null, 204))
+      .mockResolvedValueOnce(
+        jsonResponse(
+          { sourceUuid: "src-1", sentTo: "ops@example.test", messageId: "m-1", sentAt: "2026-12-21T00:00:00Z" },
+          202,
+        ),
+      )
+      .mockResolvedValueOnce(jsonResponse({ openedCount: 1, tickets: [fixture.staff.staffTicket] }))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.listQueueResponse))
+      .mockResolvedValueOnce(jsonResponse(sampleLink, 201))
+      .mockResolvedValueOnce(jsonResponse(null, 204))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.staffTicket))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.staffTicket))
+      .mockResolvedValueOnce(jsonResponse(sampleAttachment, 201))
+      .mockResolvedValueOnce(jsonResponse(fixture.downloadLinkResponse, 201))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          items: [
+            {
+              requester: fixture.anonymiseRequesterResponse,
+              ticketCount: 3,
+            },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(jsonResponse(fixture.anonymiseRequesterResponse))
+      .mockResolvedValueOnce(jsonResponse(fixture.eraseAccountResponse))
+      .mockResolvedValueOnce(new Response(fileBytes, { status: 200, headers: { "content-type": "text/plain" } }))
+      .mockResolvedValueOnce(jsonResponse(fixture.staff.exportResponse))
+      .mockResolvedValueOnce(
+        jsonResponse({
+          items: [
+            {
+              ...(fixture.listMessagesResponse.items as Array<Record<string, unknown>>)[0],
+              attachments: [sampleAttachment],
+            },
+          ],
+        }),
+      );
+
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "staff-token",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+    const d = fixture.ids.deskUuid;
+    const t = fixture.ids.ticketUuid;
+
+    expect((await client.support.listDeskEnvironments(d)).items).toEqual([sampleEnv]);
+    expect(
+      (await client.support.connectDeskEnvironment(d, fixture.ids.environmentUuid, { appName: "Meridian" })).appName,
+    ).toBe("Meridian");
+    await client.support.disconnectDeskEnvironment(d, fixture.ids.environmentUuid);
+
+    expect(
+      (await client.support.addMailboxSource(d, fixture.ids.mailboxUuid, { sourceSlug: "email" })).sourceUuid,
+    ).toBe("src-1");
+    await client.support.deleteMailboxSource(d, "src-1");
+    expect((await client.support.testMailboxSource(d, "src-1", { forwardEmail: "ops@example.test" })).messageId).toBe(
+      "m-1",
+    );
+    expect((await client.support.openHeldMailboxMail(d, "src-1")).openedCount).toBe(1);
+
+    await client.support.listQueue({ errorUuid: "err-1" });
+
+    expect((await client.support.addStaffTicketLink(d, t, { kind: "error_issue", targetUuid: "err-1" })).linkUuid).toBe(
+      "lnk-1",
+    );
+    await client.support.deleteStaffTicketLink(d, t, "lnk-1");
+    expect((await client.support.moveTicketMailbox(d, t, { mailboxUuid: fixture.ids.mailboxUuid })).ticketUuid).toBe(t);
+    expect(
+      (
+        await client.support.linkTicketAccount(d, t, {
+          environmentUuid: fixture.ids.environmentUuid,
+          accountId: fixture.ids.accountId,
+          accountName: "Acme",
+        })
+      ).ticketUuid,
+    ).toBe(t);
+
+    expect((await client.support.uploadStaffAttachment(d, "logs.txt", fileBytes)).attachmentUuid).toBe("att-staff-1");
+    expect(
+      (await client.support.createStaffAttachmentLink(d, "att-staff-1", { disposition: "inline", ttlSeconds: 60 })).url,
+    ).toContain("tok-123");
+
+    const found = await client.support.searchRequesters(d, "ada@example.test");
+    expect(found.items[0].ticketCount).toBe(3);
+    expect((await client.support.anonymiseStaffRequester(d, fixture.ids.requesterId)).name).toBe("Deleted user");
+    expect((await client.support.eraseStaffAccount(d, fixture.ids.accountId)).erasedTickets).toBe(1);
+
+    const downloaded = await client.support.downloadAttachmentByToken("tok-123");
+    expect(new TextDecoder().decode(downloaded)).toBe("log-bytes");
+
+    await client.support.getExport(d, fixture.ids.exportUuid, { download: true });
+
+    const msgs = await client.support.environment(fixture.ids.environmentUuid).listMessages(t, fixture.ids.accountId);
+    expect(msgs.items[0].attachments).toEqual([sampleAttachment]);
+
+    const calls = fetchImpl.mock.calls.map(([url, init]) => ({
+      method: (init as RequestInit)?.method ?? "GET",
+      url: String(url),
+    }));
+    expect(calls[0]).toEqual({ method: "GET", url: `http://localhost:8080/api/v1/support/desks/${d}/environments` });
+    expect(calls[1]).toEqual({
+      method: "PUT",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/environments/${fixture.ids.environmentUuid}`,
+    });
+    expect(calls[2]).toEqual({
+      method: "DELETE",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/environments/${fixture.ids.environmentUuid}`,
+    });
+    expect(calls[3]).toEqual({
+      method: "POST",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/mailboxes/${fixture.ids.mailboxUuid}/sources`,
+    });
+    expect(calls[4]).toEqual({
+      method: "DELETE",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/sources/src-1`,
+    });
+    expect(calls[5]).toEqual({
+      method: "POST",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/sources/src-1/test`,
+    });
+    expect(calls[6]).toEqual({
+      method: "POST",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/sources/src-1/open-held`,
+    });
+    expect(calls[7]).toEqual({ method: "GET", url: "http://localhost:8080/api/v1/support/queue?errorUuid=err-1" });
+    expect(calls[8]).toEqual({
+      method: "POST",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/staff/tickets/${t}/links`,
+    });
+    expect(calls[9]).toEqual({
+      method: "DELETE",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/staff/tickets/${t}/links/lnk-1`,
+    });
+    expect(calls[10]).toEqual({
+      method: "PUT",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/staff/tickets/${t}/mailbox`,
+    });
+    expect(calls[11]).toEqual({
+      method: "PUT",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/staff/tickets/${t}/account`,
+    });
+    expect(calls[12]).toEqual({
+      method: "POST",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/staff/attachments`,
+    });
+    const staffUploadBody = new TextDecoder().decode((fetchImpl.mock.calls[12][1] as RequestInit).body as Uint8Array);
+    expect(staffUploadBody).not.toContain('name="accountId"');
+    expect(staffUploadBody).toContain('filename="logs.txt"');
+    expect(calls[13]).toEqual({
+      method: "POST",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/staff/attachments/att-staff-1/link`,
+    });
+    expect(calls[14]).toEqual({
+      method: "GET",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/staff/requesters?email=ada%40example.test`,
+    });
+    expect(calls[15]).toEqual({
+      method: "POST",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/staff/requesters/${fixture.ids.requesterId}/anonymise`,
+    });
+    expect(calls[16]).toEqual({
+      method: "DELETE",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/staff/accounts/${fixture.ids.accountId}`,
+    });
+    expect(calls[17]).toEqual({
+      method: "GET",
+      url: "http://localhost:8080/api/v1/support/downloads/tok-123",
+    });
+    expect(calls[18]).toEqual({
+      method: "GET",
+      url: `http://localhost:8080/api/v1/support/desks/${d}/exports/${fixture.ids.exportUuid}?download=true`,
+    });
+  });
 });

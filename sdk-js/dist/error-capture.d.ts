@@ -90,7 +90,7 @@ export declare class ErrorCaptureClient {
     private tryAcquire;
     /** Always resolves: optional diagnostics never changes the operation that failed. */
     captureException(request: CaptureExceptionRequest): Promise<ErrorCaptureResult>;
-    /** Sends an exception-less message event matching Custd's rich error-occurred schema. */
+    /** Sends an exception-less message event matching Custd's rich error-occurred schema when includeErrorMessage is enabled. */
     captureMessage(request: CaptureMessageRequest): Promise<ErrorCaptureResult>;
     /**
      * Relay one event an application formatted with createErrorCaptureEvent. The environment and

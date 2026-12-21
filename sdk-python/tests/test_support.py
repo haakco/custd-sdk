@@ -11,6 +11,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 from custd import (
     CustdClient,
     SupportError,
+    download_support_attachment_by_token,
     is_support_unavailable_error,
     support_actor_from_sign_in_token,
 )
@@ -308,6 +309,173 @@ class SupportDeskTests(unittest.TestCase):
             )
         with self.assertRaises(ValueError):
             support_actor_from_sign_in_token("not-a-jwt", ids["environmentUuid"])
+
+    def test_sf8_routes_and_sf7_public_message_attachments(self) -> None:
+        ids = FIXTURE["ids"]
+        staff = FIXTURE["staff"]
+        recorded: list[tuple[str, str, Any, dict[str, str]]] = []
+        desk_env = {
+            "deskUuid": ids["deskUuid"],
+            "environmentUuid": ids["environmentUuid"],
+            "appName": "Billing",
+            "createdAt": "2026-12-21T00:00:00Z",
+            "updatedAt": "2026-12-21T00:00:00Z",
+        }
+        source = {
+            "sourceUuid": "src-1",
+            "mailboxUuid": ids["mailboxUuid"],
+            "sourceSlug": "email",
+            "state": "active",
+            "createdAt": "2026-12-21T00:00:00Z",
+            "intakeAddress": "help@inbound.example",
+            "testVerified": False,
+        }
+        ticket_link = {
+            "kind": "error_issue",
+            "id": "err-1",
+            "linkUuid": "lnk-1",
+            "appEnvironmentUuid": ids["environmentUuid"],
+            "consolePath": "/errors/err-1",
+        }
+        msg_with_att = {
+            **FIXTURE["addMessageResponse"],
+            "attachments": [FIXTURE["uploadAttachmentResponse"]],
+        }
+        responses: list[dict[str, Any]] = [
+            {"status": 200, "body": json.dumps({"items": [desk_env]})},
+            {"status": 200, "body": json.dumps(desk_env)},
+            {"status": 204, "body": ""},
+            {"status": 201, "body": json.dumps(source)},
+            {"status": 204, "body": ""},
+            {
+                "status": 202,
+                "body": json.dumps(
+                    {
+                        "sourceUuid": "src-1",
+                        "sentTo": "ops@example.com",
+                        "messageId": "msg-test-1",
+                        "sentAt": "2026-12-21T00:00:00Z",
+                    }
+                ),
+            },
+            {"status": 200, "body": json.dumps({"openedCount": 1, "tickets": [staff["staffTicket"]]})},
+            {"status": 200, "body": json.dumps(staff["listQueueResponse"])},
+            {"status": 201, "body": json.dumps(ticket_link)},
+            {"status": 204, "body": ""},
+            {"status": 200, "body": json.dumps(staff["staffTicket"])},
+            {"status": 200, "body": json.dumps(staff["staffTicket"])},
+            {"status": 201, "body": json.dumps(FIXTURE["uploadAttachmentResponse"])},
+            {"status": 201, "body": json.dumps(FIXTURE["downloadLinkResponse"])},
+            {
+                "status": 200,
+                "body": json.dumps(
+                    {"items": [{"requester": FIXTURE["anonymiseRequesterResponse"], "ticketCount": 2}]}
+                ),
+            },
+            {"status": 200, "body": json.dumps(FIXTURE["anonymiseRequesterResponse"])},
+            {"status": 200, "body": json.dumps(FIXTURE["eraseAccountResponse"])},
+            {"status": 200, "body": b"PK\x03\x04desk-export"},
+            {"status": 201, "body": json.dumps(msg_with_att)},
+        ]
+
+        def transport(
+            method: str, url: str, body: Any, headers: dict[str, str], timeout: float
+        ) -> dict[str, Any]:
+            del timeout
+            recorded.append((method, url, body, dict(headers)))
+            return responses.pop(0)
+
+        client = CustdClient(base_url="https://custd.example", token="staff-token", admin_transport=transport)
+        d = ids["deskUuid"]
+        e = ids["environmentUuid"]
+        m = ids["mailboxUuid"]
+        t = ids["ticketUuid"]
+        a = ids["attachmentUuid"]
+
+        self.assertEqual(client.support.list_desk_environments(d)["items"][0]["appName"], "Billing")
+        self.assertEqual(client.support.connect_desk_environment(d, e, {"appName": "Billing"})["environmentUuid"], e)
+        client.support.disconnect_desk_environment(d, e)
+        self.assertEqual(client.support.add_mailbox_source(d, m, {"sourceSlug": "email"})["sourceUuid"], "src-1")
+        client.support.delete_mailbox_source(d, "src-1")
+        self.assertEqual(
+            client.support.test_mailbox_source(d, "src-1", {"forwardEmail": "ops@example.com"})["messageId"],
+            "msg-test-1",
+        )
+        self.assertEqual(client.support.open_held_mailbox_mail(d, "src-1")["openedCount"], 1)
+        self.assertEqual(len(client.support.list_queue(error_uuid="err-1")["items"]), 1)
+        self.assertEqual(
+            client.support.add_ticket_link(d, t, {"kind": "error_issue", "targetUuid": "err-1"})["linkUuid"],
+            "lnk-1",
+        )
+        client.support.delete_ticket_link(d, t, "lnk-1")
+        self.assertEqual(client.support.move_ticket_mailbox(d, t, {"mailboxUuid": m})["ticketUuid"], t)
+        self.assertEqual(
+            client.support.link_ticket_account(
+                d, t, {"environmentUuid": e, "accountId": ids["accountId"], "accountName": "Acme"}
+            )["ticketUuid"],
+            t,
+        )
+        self.assertEqual(client.support.upload_staff_attachment(d, "note.txt", b"hello")["attachmentUuid"], a)
+        self.assertIn(
+            "tok-123",
+            client.support.create_staff_attachment_link(d, a, FIXTURE["createAttachmentLinkRequest"])["url"],
+        )
+        self.assertEqual(client.support.search_requesters(d, email="ada@example.com")["items"][0]["ticketCount"], 2)
+        self.assertEqual(client.support.anonymise_staff_requester(d, "req-1")["name"], "Deleted user")
+        self.assertEqual(client.support.erase_staff_account(d, "acc-uuid-1")["erasedTickets"], 1)
+        self.assertEqual(client.support.download_export(d, ids["exportUuid"]), b"PK\x03\x04desk-export")
+        added = client.support.environment(e).add_message(
+            t, FIXTURE["addMessageRequest"], idempotency_key="idem-sf7"
+        )
+        self.assertEqual(added["attachments"][0]["attachmentUuid"], a)
+
+        dl_recorded: list[tuple[str, str, dict[str, str]]] = []
+
+        def dl_transport(
+            method: str, url: str, body: Any, headers: dict[str, str], timeout: float
+        ) -> dict[str, Any]:
+            del body, timeout
+            dl_recorded.append((method, url, dict(headers)))
+            return {"status": 200, "body": b"png-bytes"}
+
+        self.assertEqual(
+            download_support_attachment_by_token("https://custd.example", "tok-123", transport=dl_transport),
+            b"png-bytes",
+        )
+        self.assertEqual(dl_recorded[0][0], "GET")
+        self.assertEqual(dl_recorded[0][1], "https://custd.example/api/v1/support/downloads/tok-123")
+        self.assertNotIn("Authorization", dl_recorded[0][2])
+
+        base = f"https://custd.example/api/v1/support/desks/{d}"
+        self.assertEqual((recorded[0][0], recorded[0][1]), ("GET", f"{base}/environments"))
+        self.assertEqual((recorded[1][0], recorded[1][1]), ("PUT", f"{base}/environments/{e}"))
+        self.assertEqual((recorded[2][0], recorded[2][1]), ("DELETE", f"{base}/environments/{e}"))
+        self.assertEqual((recorded[3][0], recorded[3][1]), ("POST", f"{base}/mailboxes/{m}/sources"))
+        self.assertEqual((recorded[4][0], recorded[4][1]), ("DELETE", f"{base}/sources/src-1"))
+        self.assertEqual((recorded[5][0], recorded[5][1]), ("POST", f"{base}/sources/src-1/test"))
+        self.assertEqual((recorded[6][0], recorded[6][1]), ("POST", f"{base}/sources/src-1/open-held"))
+        self.assertEqual(
+            (recorded[7][0], recorded[7][1]),
+            ("GET", "https://custd.example/api/v1/support/queue?errorUuid=err-1"),
+        )
+        self.assertEqual((recorded[8][0], recorded[8][1]), ("POST", f"{base}/staff/tickets/{t}/links"))
+        self.assertEqual((recorded[9][0], recorded[9][1]), ("DELETE", f"{base}/staff/tickets/{t}/links/lnk-1"))
+        self.assertEqual((recorded[10][0], recorded[10][1]), ("PUT", f"{base}/staff/tickets/{t}/mailbox"))
+        self.assertEqual((recorded[11][0], recorded[11][1]), ("PUT", f"{base}/staff/tickets/{t}/account"))
+        self.assertEqual((recorded[12][0], recorded[12][1]), ("POST", f"{base}/staff/attachments"))
+        self.assertNotIn(b'name="accountId"', recorded[12][2])
+        self.assertIn(b'filename="note.txt"', recorded[12][2])
+        self.assertEqual((recorded[13][0], recorded[13][1]), ("POST", f"{base}/staff/attachments/{a}/link"))
+        self.assertEqual(
+            (recorded[14][0], recorded[14][1]),
+            ("GET", f"{base}/staff/requesters?email=ada%40example.com"),
+        )
+        self.assertEqual((recorded[15][0], recorded[15][1]), ("POST", f"{base}/staff/requesters/req-1/anonymise"))
+        self.assertEqual((recorded[16][0], recorded[16][1]), ("DELETE", f"{base}/staff/accounts/acc-uuid-1"))
+        self.assertEqual(
+            (recorded[17][0], recorded[17][1]),
+            ("GET", f"{base}/exports/{ids['exportUuid']}?download=true"),
+        )
 
 
 if __name__ == "__main__":

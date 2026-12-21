@@ -2903,6 +2903,85 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api GET /api/v1/error-issues/{issueUuid}": RouteCase(
         "/api/v1/error-issues/a1", lambda c: c.admin.error_issues.get("a1")
     ),
+    "admin-api GET /api/v1/error-issues/exports": RouteCase(
+        "/api/v1/error-issues/exports", lambda c: c.admin.list_error_issue_exports()
+    ),
+    "admin-api POST /api/v1/error-issues/exports": RouteCase(
+        "/api/v1/error-issues/exports",
+        lambda c: c.admin.create_error_issue_export({"format": "json"}),
+    ),
+    "admin-api GET /api/v1/error-issues/exports/{exportUuid}": RouteCase(
+        f"/api/v1/error-issues/exports/{U}",
+        lambda c: c.admin.get_error_issue_export(U),
+    ),
+    "admin-api GET /api/v1/error-issues/exports/{exportUuid}/download": RouteCase(
+        f"/api/v1/error-issues/exports/{U}/download",
+        lambda c: c.admin.download_error_issue_export(U),
+    ),
+    "admin-api GET /api/v1/error-sourcemaps": RouteCase(
+        "/api/v1/error-sourcemaps", lambda c: c.admin.list_error_source_maps()
+    ),
+    "admin-api POST /api/v1/error-sourcemaps": RouteCase(
+        "/api/v1/error-sourcemaps",
+        lambda c: c.admin.upload_error_source_map(
+            {
+                "siteUuid": U,
+                "releaseName": "1.0.0",
+                "artifactPath": "app.js.map",
+                "content": "{}",
+            }
+        ),
+    ),
+    "admin-api DELETE /api/v1/error-sourcemaps/{sourceMapUuid}": RouteCase(
+        f"/api/v1/error-sourcemaps/{U}",
+        lambda c: c.admin.delete_error_source_map(U),
+    ),
+    "admin-api DELETE /api/v1/error-sourcemaps/releases": RouteCase(
+        "/api/v1/error-sourcemaps/releases",
+        lambda c: c.admin.delete_error_source_maps_by_release(U, "1.0.0"),
+    ),
+    "admin-api POST /api/v1/releases/commits": RouteCase(
+        "/api/v1/releases/commits",
+        lambda c: c.admin.upsert_release_commit(
+            {"releaseName": "1.0.0", "repository": "haakco/app", "commitSha": "abc123"}
+        ),
+    ),
+    "admin-api PUT /api/v1/sites/{siteUuid}/app-environment": RouteCase(
+        f"/api/v1/sites/{U}/app-environment",
+        lambda c: c.admin.set_site_app_environment(U, {"environmentId": U}),
+    ),
+    "admin-api GET /api/v1/sites/app-link-suggestions": RouteCase(
+        "/api/v1/sites/app-link-suggestions",
+        lambda c: c.admin.list_site_app_link_suggestions(),
+    ),
+    "admin-api PUT /api/v1/sites/{siteUuid}/error-message-capture": RouteCase(
+        f"/api/v1/sites/{U}/error-message-capture",
+        lambda c: c.admin.set_site_error_message_capture(U, {"enabled": True}),
+    ),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site": RouteCase(
+        f"/api/v1/admin/environments/{U}/server-error-site",
+        lambda c: c.admin.ensure_environment_server_error_site(U),
+    ),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site/rotate-key": RouteCase(
+        f"/api/v1/admin/environments/{U}/server-error-site/rotate-key",
+        lambda c: c.admin.rotate_environment_server_error_site_key(U),
+    ),
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/server-error-site/enabled": RouteCase(
+        f"/api/v1/admin/environments/{U}/server-error-site/enabled",
+        lambda c: c.admin.set_environment_server_error_site_enabled(U, {"enabled": False}),
+    ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/alert-recipients": RouteCase(
+        f"/api/v1/admin/environments/{U}/alert-recipients",
+        lambda c: c.admin.get_environment_alert_recipients(U),
+    ),
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/alert-recipients": RouteCase(
+        f"/api/v1/admin/environments/{U}/alert-recipients",
+        lambda c: c.admin.set_environment_alert_recipients(U, {"memberUuids": [U]}),
+    ),
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/error-message-capture": RouteCase(
+        f"/api/v1/admin/environments/{U}/error-message-capture",
+        lambda c: c.admin.set_environment_error_message_capture(U, {"enabled": True}),
+    ),
     "admin-api GET /api/v1/notification-destinations/members": RouteCase(
         "/api/v1/notification-destinations/members", lambda c: c.admin.notification_destinations.members()
     ),
@@ -3692,6 +3771,15 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api GET /api/v1/admin/usage/export": ("rows",),
     "admin-api GET /api/v1/error-issues": ("issues",),
     "admin-api GET /api/v1/error-issues/{issueUuid}": ("issue", "environments"),
+    "admin-api GET /api/v1/error-issues/exports": ("exports",),
+    "admin-api GET /api/v1/error-sourcemaps": ("sourceMaps",),
+    "admin-api GET /api/v1/sites/app-link-suggestions": ("suggestions",),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/alert-recipients": ("recipients",),
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/alert-recipients": ("recipients",),
+    "admin-api PUT /api/v1/sites/{siteUuid}/app-environment": ("allowedEnvironments",),
+    "admin-api PUT /api/v1/sites/{siteUuid}/error-message-capture": ("allowedEnvironments",),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site": ("site", "allowedEnvironments"),
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/server-error-site/enabled": ("allowedEnvironments",),
     "admin-api GET /api/v1/sites/{siteUuid}/config": ("allowedOrigins",),
     "admin-api PATCH /api/v1/admin/environment-policy": ("activeValues",),
     "admin-api PATCH /api/v1/admin/sites/{siteUuid}": ("allowedEnvironments",),
@@ -3935,7 +4023,10 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     "admin-api GET /api/v1/admin/usage": lambda c: c.admin.usage.list_usage(USAGE_WINDOW),
     "admin-api GET /api/v1/admin/usage/export": lambda c: c.admin.usage.export_usage(USAGE_WINDOW),
     "admin-api GET /api/v1/error-issues": lambda c: c.admin.error_issues.list(
-        site_uuid=U, state="open", sort="last_seen", limit=10, cursor="next"
+        site_uuid=U, app_environment_id="env-1", state="open", sort="last_seen", limit=10, cursor="next"
+    ),
+    "admin-api GET /api/v1/error-sourcemaps": lambda c: c.admin.list_error_source_maps(
+        site_uuid=U, release_name="1.0.0"
     ),
     "notification-api GET /api/v1/campaign-email/tracking-metrics/{companySlug}": (
         lambda c: c.admin.campaign_email.get_tracking_metrics("acme", delivery_uuid=U, run_id=U, journey_id=U)

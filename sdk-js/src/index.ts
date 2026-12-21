@@ -1316,22 +1316,29 @@ export {
   type RuntimeReadinessResult,
 } from "./runtime-readiness.js";
 export {
+  type AddSupportMailboxSourceRequest,
   type AddSupportMessageRequest,
   type AddSupportStaffNoteRequest,
   type AssignSupportTicketRequest,
+  type ConnectSupportEnvironmentRequest,
   type CreateSupportDeskRequest,
   type CreateSupportDeskResponse,
   type CreateSupportDownloadLinkInput,
   type CreateSupportMailboxRequest,
+  type CreateSupportTicketLinkRequest,
   isSupportUnavailableError,
+  type LinkSupportTicketAccountRequest,
   type ListSupportDesksResponse,
+  type ListSupportEnvironmentsResponse,
   type ListSupportMailboxesResponse,
   type ListSupportMessagesResponse,
   type ListSupportQueueQuery,
   type ListSupportQueueResponse,
+  type ListSupportRequestersResponse,
   type ListSupportTicketsQuery,
   type ListSupportTicketsResponse,
   type MarkSupportTicketReadRequest,
+  type MoveSupportTicketMailboxRequest,
   type OpenSupportStaffTicketRequest,
   type OpenSupportTicketRequest,
   type OpenSupportTicketResponse,
@@ -1347,6 +1354,7 @@ export {
   SupportClient,
   type SupportDelivery,
   type SupportDesk,
+  type SupportDeskEnvironment,
   type SupportDeskSettings,
   type SupportDeskStatus,
   type SupportDownloadLink,
@@ -1359,11 +1367,14 @@ export {
   type SupportExportManifest,
   type SupportMailbox,
   type SupportMailboxSource,
+  type SupportOpenHeldMailResponse,
   type SupportPublicMessage,
   type SupportPublicTicketDetail,
   type SupportPublicTicketSummary,
   type SupportRequester,
+  type SupportRequesterSummary,
   type SupportResponseSender,
+  type SupportSourceTestResponse,
   type SupportStaffDraft,
   type SupportStaffMessage,
   type SupportStaffQueueItem,
@@ -1372,6 +1383,7 @@ export {
   type SupportStaffTicketEvent,
   type SupportTicketLink,
   supportActorFromSignInToken,
+  type TestSupportMailboxSourceRequest,
   type UpdateSupportDeskSettingsInput,
   type UpdateSupportMailboxRequest,
 } from "./support.js";
@@ -2087,6 +2099,18 @@ export type AdminSite = {
   rateLimitPerMinute: number;
   retentionDays: number;
   enabled: boolean;
+  /** True when scrubbed error messages are stored for this site. */
+  captureErrorMessages?: boolean;
+  /** True when default PII capture is enabled for this site. */
+  sendDefaultPii?: boolean;
+  /** True when this site is automatically managed by Custd. */
+  managedByCustd?: boolean;
+  /** Linked auth project environment UUID, when linked to an app environment. */
+  linkedAppEnvironmentId?: string;
+  /** Human-readable name of the linked application, when linked. */
+  linkedAppName?: string;
+  /** Human-readable name of the linked environment, when linked. */
+  linkedEnvironmentName?: string;
   /** Absent for a site created before destinations existed. */
   ingestTarget?: AdminSiteIngestTarget;
 };
@@ -3598,6 +3622,7 @@ export class CustdClient {
       (path, options) => this.verifiedDownload(path, "subject export download", options),
       (path, options) => this.auditExportDownload(path, options),
       (method, path, body) => this.campaignContactCSVResponse(method, path, body),
+      (path, options) => this.apiBinaryDownload(path, options),
     );
     this.provisioning = new ProvisioningNamespace((method, path, body, options) =>
       this.apiRequest(method, path, body, options),
@@ -4854,6 +4879,7 @@ class AdminNamespace {
     subjectExportDownload: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>,
     auditExportDownload: AdminAuditDownloader,
     campaignContactCSVRequest?: CampaignContactCSVRequester,
+    nonAdminDownload?: (path: string, options?: RequestOptions) => Promise<Uint8Array>,
   ) {
     this.dataLabels = new DataLabelAdminClient(request);
     this.dataScopes = new DataScopeAdminClient(request);
@@ -4898,7 +4924,7 @@ class AdminNamespace {
     this.emailRelay = new EmailRelayAdminClient(request);
     this.campaignEmail = new CampaignEmailAdminClient(request, nonAdminRequest, campaignContactCSVRequest);
     this.eventTypes = new EventTypeAdminClient(request);
-    this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest);
+    this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest, request, nonAdminDownload);
     this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);
     this.protectedDomains = new ProtectedDomainAdminClient(request);
     this.protectedDomainSync = new ProtectedDomainSyncClient(nonAdminRequest, conditionalRequest);
