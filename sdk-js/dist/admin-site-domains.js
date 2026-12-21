@@ -101,6 +101,30 @@ export const SiteRule = {
     BrokenFragment: "crawl.broken-fragment",
     SitemapBlockedURL: "sitemap.blocked-url",
     LogsCrawlerNotFound: "logs.crawler-not-found",
+    RegistrationHold: "registration.hold",
+    RegistrationNSMismatch: "registration.nameserver-mismatch",
+    DNSDelegationMismatch: "dns.delegation-mismatch",
+    DNSNSNotAuthoritative: "dns.nameserver-not-authoritative",
+    DNSSOAMismatch: "dns.soa-mismatch",
+    DNSNSRedundancy: "dns.nameserver-redundancy",
+    DNSOpenRecursion: "dns.open-recursion",
+    DNSOpenAXFR: "dns.open-axfr",
+    DNSDanglingCNAME: "dns.dangling-cname",
+    DNSCAAIssuerMismatch: "dns.caa-issuer-mismatch",
+    DNSDNSSECDSMismatch: "dns.dnssec-ds-mismatch",
+    DNSDNSSECSigExpiring: "dns.dnssec-signature-expiring",
+    DNSDNSSECWeakAlgorithm: "dns.dnssec-weak-algorithm",
+    HeaderHSTSMissing: "header.hsts-missing",
+    HeaderCSPMissing: "header.csp-missing",
+    HeaderContentTypeOptions: "header.x-content-type-options-missing",
+    HeaderFramingMissing: "header.framing-protection-missing",
+    HeaderReferrerPolicy: "header.referrer-policy-missing",
+    HeaderPermissionsPolicy: "header.permissions-policy-missing",
+    HeaderCookieInsecure: "header.cookie-insecure",
+    HeaderServerVersionExposed: "header.server-version-exposed",
+    CORSWildcardCredentials: "cors.wildcard-with-credentials",
+    CORSOriginReflected: "cors.origin-reflected",
+    CORSPreflightFailed: "cors.preflight-failed",
 };
 export const SITE_FINDING_DISMISSAL_SCOPES = {
     rule: "rule",
@@ -145,6 +169,30 @@ export class SiteDomainAdminClient {
     /** Reads how the domain's records have changed, newest first. */
     listDNSHistory(domainUuid, options) {
         return this.send("GET", `${domainPath(domainUuid)}/dns-history`, {}, undefined, options);
+    }
+    /** Reads change-only RDAP registration readings for a domain, newest first. */
+    getRegistrationHistory(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/registration-history`, {}, undefined, options);
+    }
+    /** Lists a domain's move workflows, newest first. */
+    listDomainMoves(domainUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/moves`, {}, undefined, options);
+    }
+    /** Starts tracking a move-in, move-out, or nameserver change. */
+    startDomainMove(domainUuid, body, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/moves`, {}, body, options);
+    }
+    /** Reads one move workflow by UUID. */
+    getDomainMove(domainUuid, moveUuid, options) {
+        return this.send("GET", `${domainPath(domainUuid)}/moves/${encodeURIComponent(moveUuid)}`, {}, undefined, options);
+    }
+    /** Extends an active move's expiry window. */
+    extendDomainMove(domainUuid, moveUuid, body, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/moves/${encodeURIComponent(moveUuid)}/extend`, {}, body, options);
+    }
+    /** Cancels an active move workflow. */
+    cancelDomainMove(domainUuid, moveUuid, options) {
+        return this.send("POST", `${domainPath(domainUuid)}/moves/${encodeURIComponent(moveUuid)}/cancel`, {}, undefined, options);
     }
     /** Reads what receivers reported about mail sent as the domain. */
     getDMARCReports(domainUuid, options) {

@@ -211,6 +211,30 @@ export const SiteRule = {
   BrokenFragment: "crawl.broken-fragment",
   SitemapBlockedURL: "sitemap.blocked-url",
   LogsCrawlerNotFound: "logs.crawler-not-found",
+  RegistrationHold: "registration.hold",
+  RegistrationNSMismatch: "registration.nameserver-mismatch",
+  DNSDelegationMismatch: "dns.delegation-mismatch",
+  DNSNSNotAuthoritative: "dns.nameserver-not-authoritative",
+  DNSSOAMismatch: "dns.soa-mismatch",
+  DNSNSRedundancy: "dns.nameserver-redundancy",
+  DNSOpenRecursion: "dns.open-recursion",
+  DNSOpenAXFR: "dns.open-axfr",
+  DNSDanglingCNAME: "dns.dangling-cname",
+  DNSCAAIssuerMismatch: "dns.caa-issuer-mismatch",
+  DNSDNSSECDSMismatch: "dns.dnssec-ds-mismatch",
+  DNSDNSSECSigExpiring: "dns.dnssec-signature-expiring",
+  DNSDNSSECWeakAlgorithm: "dns.dnssec-weak-algorithm",
+  HeaderHSTSMissing: "header.hsts-missing",
+  HeaderCSPMissing: "header.csp-missing",
+  HeaderContentTypeOptions: "header.x-content-type-options-missing",
+  HeaderFramingMissing: "header.framing-protection-missing",
+  HeaderReferrerPolicy: "header.referrer-policy-missing",
+  HeaderPermissionsPolicy: "header.permissions-policy-missing",
+  HeaderCookieInsecure: "header.cookie-insecure",
+  HeaderServerVersionExposed: "header.server-version-exposed",
+  CORSWildcardCredentials: "cors.wildcard-with-credentials",
+  CORSOriginReflected: "cors.origin-reflected",
+  CORSPreflightFailed: "cors.preflight-failed",
 } as const;
 
 export type SiteRuleId = (typeof SiteRule)[keyof typeof SiteRule];
@@ -348,9 +372,20 @@ export type SiteProbeList = { probes: SiteProbe[] };
 
 export type SiteDNSCheckState = "queued" | "running" | "completed" | "failed";
 
-export type SiteDNSPurpose = "delegation" | "website" | "mail" | "spf" | "dmarc" | "dkim";
+export type SiteDNSPurpose = "delegation" | "website" | "mail" | "spf" | "dmarc" | "dkim" | "safety";
 
-export type SiteDNSRecordType = "A" | "AAAA" | "CNAME" | "MX" | "NS" | "SOA" | "TXT";
+export type SiteDNSRecordType =
+  | "A"
+  | "AAAA"
+  | "CNAME"
+  | "MX"
+  | "NS"
+  | "SOA"
+  | "TXT"
+  | "CAA"
+  | "DS"
+  | "DNSKEY"
+  | "RRSIG";
 
 /** unknown means no server gave an answer; never read it as missing. */
 export type SiteDNSOutcome = "found" | "missing" | "unknown";
@@ -382,9 +417,28 @@ export type SiteDNSLookup = {
   answers: SiteDNSAnswer[];
 };
 
+export type SiteDNSHealth = {
+  parentNameservers?: string[];
+  zoneNameservers?: string[];
+  glueMatched?: boolean;
+  authoritativeAll?: boolean;
+  soaAgreed?: boolean;
+  distinctNetworks?: number;
+  openRecursion?: string[];
+  openAxfr?: string[];
+  danglingCnames?: string[];
+  dnssecSigned?: boolean;
+  dsMatchesDnskey?: boolean;
+  rrsigEarliestExpiry?: string;
+  /** Base64-encoded DNSSEC algorithm IDs (wire format from Go []uint8). */
+  dnssecAlgorithms?: string;
+  caaIssuers?: string[];
+};
+
 export type SiteDNSSnapshot = {
   checkedAt: string;
   lookups: SiteDNSLookup[];
+  health?: SiteDNSHealth;
 };
 
 /** A domain's DNS check. snapshot is the last completed reading, absent before the first. */
@@ -426,7 +480,18 @@ export type SiteDNSExpectationsRequest = { expectations: readonly DNSExpectation
 export type SiteDNSExpectationList = { expectations: SiteDNSExpectation[] };
 
 /** SPF and DMARC are their TXT policies, followed apart from a name's other TXT records. */
-export type SiteDNSRecordKind = "A" | "AAAA" | "CNAME" | "MX" | "NS" | "TXT" | "SPF" | "DMARC";
+export type SiteDNSRecordKind =
+  | "A"
+  | "AAAA"
+  | "CNAME"
+  | "MX"
+  | "NS"
+  | "TXT"
+  | "SPF"
+  | "DMARC"
+  | "CAA"
+  | "DS"
+  | "DNSKEY";
 
 /**
  * steady is every server giving the same answer; mixed is servers disagreeing, with everything they
@@ -452,6 +517,80 @@ export type SiteDNSPeriod = {
 
 /** A domain's record history, newest first. */
 export type SiteDNSHistory = { periods: SiteDNSPeriod[] };
+
+export type SiteRegistrationPeriod = {
+  domain: string;
+  source?: string;
+  registrar?: string;
+  createdAt?: string;
+  expiresAt?: string;
+  statuses: string[];
+  nameservers: string[];
+  fromStart: boolean;
+  startedAt: string;
+  confirmedAt: string;
+  endedAt?: string;
+};
+
+export type SiteRegistrationHistory = { periods: SiteRegistrationPeriod[] };
+
+export type SiteDomainMoveDirection = "move_in" | "move_out" | "nameserver_change";
+
+export type SiteDomainMoveState = "active" | "completed" | "expired" | "cancelled";
+
+export type SiteDomainMoveWarningCode = "high_ttl" | "dropped_record" | "mail_dropped" | "stale_ds" | "regressed";
+
+export type SiteDomainMoveStep = {
+  key: string;
+  label: string;
+  done: boolean;
+  completedAt?: string;
+  ttlRemainingSeconds?: number;
+  detail?: string;
+};
+
+export type SiteDomainMoveWarning = {
+  code: SiteDomainMoveWarningCode;
+  message: string;
+  detectedAt: string;
+};
+
+export type SiteDomainMoveDiffRecord = {
+  host: string;
+  recordType: SiteDNSRecordType;
+  before: string[];
+  after: string[];
+};
+
+export type SiteDomainMove = {
+  uuid: string;
+  domainUuid: string;
+  direction: SiteDomainMoveDirection;
+  state: SiteDomainMoveState;
+  expectedRecords: DNSExpectation[];
+  beforeSnapshot?: SiteDNSSnapshot;
+  afterSnapshot?: SiteDNSSnapshot;
+  steps: SiteDomainMoveStep[];
+  warnings: SiteDomainMoveWarning[];
+  diff?: SiteDomainMoveDiffRecord[];
+  consecutiveMatches: number;
+  requiredMatches: number;
+  startedAt: string;
+  expiresAt: string;
+  completedAt?: string;
+  lastCheckedAt?: string;
+};
+
+export type SiteDomainMoveList = { moves: SiteDomainMove[] };
+
+export type StartSiteDomainMoveRequest = {
+  direction: SiteDomainMoveDirection;
+  expectedRecords: readonly DNSExpectation[];
+  durationHours?: number;
+  requiredMatches?: number;
+};
+
+export type ExtendSiteDomainMoveRequest = { addHours: number };
 
 export type SiteUptime = {
   status: SiteUptimeStatus;
@@ -513,6 +652,10 @@ export type SiteRegistration = {
   source?: string;
   readAt: string;
   expiresAt?: string;
+  registrar?: string;
+  createdAt?: string;
+  statuses?: string[];
+  nameservers?: string[];
 };
 
 /** What a domain's uptime probe expects from the response, beyond a successful status. */
@@ -845,6 +988,57 @@ export class SiteDomainAdminClient {
   /** Reads how the domain's records have changed, newest first. */
   listDNSHistory(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSHistory> {
     return this.send("GET", `${domainPath(domainUuid)}/dns-history`, {}, undefined, options);
+  }
+
+  /** Reads change-only RDAP registration readings for a domain, newest first. */
+  getRegistrationHistory(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteRegistrationHistory> {
+    return this.send("GET", `${domainPath(domainUuid)}/registration-history`, {}, undefined, options);
+  }
+
+  /** Lists a domain's move workflows, newest first. */
+  listDomainMoves(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomainMoveList> {
+    return this.send("GET", `${domainPath(domainUuid)}/moves`, {}, undefined, options);
+  }
+
+  /** Starts tracking a move-in, move-out, or nameserver change. */
+  startDomainMove(
+    domainUuid: string,
+    body: StartSiteDomainMoveRequest,
+    options?: SiteDomainRequestOptions,
+  ): Promise<SiteDomainMove> {
+    return this.send("POST", `${domainPath(domainUuid)}/moves`, {}, body, options);
+  }
+
+  /** Reads one move workflow by UUID. */
+  getDomainMove(domainUuid: string, moveUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomainMove> {
+    return this.send("GET", `${domainPath(domainUuid)}/moves/${encodeURIComponent(moveUuid)}`, {}, undefined, options);
+  }
+
+  /** Extends an active move's expiry window. */
+  extendDomainMove(
+    domainUuid: string,
+    moveUuid: string,
+    body: ExtendSiteDomainMoveRequest,
+    options?: SiteDomainRequestOptions,
+  ): Promise<SiteDomainMove> {
+    return this.send(
+      "POST",
+      `${domainPath(domainUuid)}/moves/${encodeURIComponent(moveUuid)}/extend`,
+      {},
+      body,
+      options,
+    );
+  }
+
+  /** Cancels an active move workflow. */
+  cancelDomainMove(domainUuid: string, moveUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomainMove> {
+    return this.send(
+      "POST",
+      `${domainPath(domainUuid)}/moves/${encodeURIComponent(moveUuid)}/cancel`,
+      {},
+      undefined,
+      options,
+    );
   }
 
   /** Reads what receivers reported about mail sent as the domain. */
