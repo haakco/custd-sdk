@@ -549,7 +549,11 @@ class TenantManifestReadinessResponse(TypedDict):
 
 
 class ErrorIssue(TypedDict):
+    affectedUsers: NotRequired[int]
+    appEnvironmentId: NotRequired[str]
+    appName: NotRequired[str]
     culprit: str
+    environmentName: NotRequired[str]
     environments: list[str]
     eventCount: int
     exceptionType: str
@@ -1226,6 +1230,7 @@ class ErrorIssueAdminClient:
         *,
         company_slug: str | None = None,
         site_uuid: str | None = None,
+        app_environment_id: str | None = None,
         state: ErrorIssueStateFilter | None = None,
         sort: ErrorIssueSort | None = None,
         limit: int | None = None,
@@ -1241,6 +1246,7 @@ class ErrorIssueAdminClient:
                 query={
                     "companySlug": company_slug,
                     "siteUuid": site_uuid,
+                    "appEnvironmentId": app_environment_id,
                     "state": state,
                     "sort": sort,
                     "limit": limit,

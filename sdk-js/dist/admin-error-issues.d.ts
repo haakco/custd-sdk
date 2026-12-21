@@ -25,10 +25,15 @@ export type ErrorIssue = {
     regressedAt?: string;
     resolvedAt?: string;
     resolvedRelease?: string;
+    appEnvironmentId?: string;
+    appName?: string;
+    environmentName?: string;
+    affectedUsers: number;
 };
 export type ErrorIssueListQuery = {
     companySlug?: string;
     siteUuid?: string;
+    appEnvironmentId?: string;
     state?: ErrorIssueListState;
     sort?: ErrorIssueSort;
     limit?: number;

@@ -148,6 +148,8 @@ pub fn rows() -> Vec<Row> {
                         environment: "test".to_owned(),
                         release: None,
                         correlation_id: None,
+                        message: None,
+                        user_key_hash: None,
                     };
                     drop(collector(c).capture_error(&event))
                 },

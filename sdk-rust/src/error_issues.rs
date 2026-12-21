@@ -23,7 +23,15 @@ pub struct ErrorIssueListResponse {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ErrorIssue {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub affected_users: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_environment_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_name: Option<String>,
     pub culprit: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment_name: Option<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub environments: Vec<String>,
     pub event_count: i64,
@@ -216,7 +224,39 @@ impl ErrorIssuesSort {
     }
 }
 
+/// Filter parameters for listing error issues.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct ErrorIssueListQuery {
+    pub site_uuid: Option<String>,
+    pub app_environment_id: Option<String>,
+    pub state: Option<ErrorIssuesState>,
+    pub sort: Option<ErrorIssuesSort>,
+    pub limit: Option<i64>,
+    pub cursor: Option<String>,
+}
+
 impl CustdClient {
+    /// List a tenant's error issues using a typed filter query.
+    pub fn list_error_issues_query(
+        &self,
+        query: &ErrorIssueListQuery,
+        company_slug: Option<&str>,
+    ) -> Result<ErrorIssueListResponse> {
+        let path = api_path(
+            "/api/v1/error-issues".to_owned(),
+            &[
+                ("siteUuid", query.site_uuid.clone()),
+                ("appEnvironmentId", query.app_environment_id.clone()),
+                ("state", query.state.map(|v| v.as_str().to_owned())),
+                ("sort", query.sort.map(|v| v.as_str().to_owned())),
+                ("limit", query.limit.map(|v| v.to_string())),
+                ("cursor", query.cursor.clone()),
+            ],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
     /// List a tenant's error issues.
     pub fn list_error_issues(
         &self,
@@ -227,18 +267,15 @@ impl CustdClient {
         cursor: Option<&str>,
         company_slug: Option<&str>,
     ) -> Result<ErrorIssueListResponse> {
-        let path = api_path(
-            "/api/v1/error-issues".to_owned(),
-            &[
-                ("siteUuid", site_uuid.map(str::to_owned)),
-                ("state", state.map(|v| v.as_str().to_owned())),
-                ("sort", sort.map(|v| v.as_str().to_owned())),
-                ("limit", limit.map(|v| v.to_string())),
-                ("cursor", cursor.map(str::to_owned)),
-            ],
-            company_slug,
-        );
-        self.call(Method::Get, &path, NO_BODY)
+        let query = ErrorIssueListQuery {
+            site_uuid: site_uuid.map(str::to_owned),
+            app_environment_id: None,
+            state,
+            sort,
+            limit,
+            cursor: cursor.map(str::to_owned),
+        };
+        self.list_error_issues_query(&query, company_slug)
     }
 
     /// Get one error issue with its latest error.

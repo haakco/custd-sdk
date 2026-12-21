@@ -31,9 +31,9 @@ final class ErrorIssueClient
      * @param ErrorIssueListState::*|null $state
      * @param ErrorIssueSort::*|null $sort
      */
-    public function list(?string $siteUuid = null, ?string $state = null, ?string $sort = null, ?int $limit = null, ?string $cursor = null, ?string $companySlug = null): ErrorIssueListResponse
+    public function list(?string $siteUuid = null, ?string $state = null, ?string $sort = null, ?int $limit = null, ?string $cursor = null, ?string $companySlug = null, ?string $appEnvironmentId = null): ErrorIssueListResponse
     {
-        return ErrorIssueListResponse::fromPayload($this->http->object('GET', '/api/v1/error-issues', ['siteUuid' => $siteUuid, 'state' => $state, 'sort' => $sort, 'limit' => $limit, 'cursor' => $cursor, 'companySlug' => $companySlug], null));
+        return ErrorIssueListResponse::fromPayload($this->http->object('GET', '/api/v1/error-issues', ['siteUuid' => $siteUuid, 'state' => $state, 'sort' => $sort, 'limit' => $limit, 'cursor' => $cursor, 'companySlug' => $companySlug, 'appEnvironmentId' => $appEnvironmentId], null));
     }
 
     /**

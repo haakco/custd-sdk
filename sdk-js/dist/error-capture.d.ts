@@ -4,16 +4,31 @@ export interface ErrorCaptureConfig {
     writeKey: string;
     environment: string;
     release?: string;
+    /** Opt-in scrubbed exception messages (default false). */
+    includeErrorMessage?: boolean;
     fetch?: typeof fetch;
     /** Injectable millisecond clock for token-bucket refill tests. Defaults to Date.now. */
     now?: () => number;
     /** Refill rate for the 20-capture burst bucket (default 20/min). */
     refillPerMinute?: number;
 }
+export interface ErrorCaptureEnvOptions extends Omit<ErrorCaptureConfig, "baseUrl" | "writeKey" | "environment"> {
+    baseUrl?: string;
+    writeKey?: string;
+    environment?: string;
+    /** Optional isolated env source for tests; defaults to globalThis.process?.env. */
+    env?: Record<string, string | undefined>;
+}
+/** Reads server error capture defaults from CUSTD_ERROR_WRITE_KEY and CUSTD_API_URL. */
+export declare function createErrorCaptureConfigFromEnv(overrides?: ErrorCaptureEnvOptions): ErrorCaptureConfig;
+/** Constructs an ErrorCaptureClient from server environment defaults with optional overrides. */
+export declare function createErrorCaptureClientFromEnv(overrides?: ErrorCaptureEnvOptions): ErrorCaptureClient;
 export interface CaptureMessageRequest {
     message: string;
     level?: "debug" | "info" | "warning" | "error" | "fatal";
     correlationId?: string;
+    /** Lowercase SHA-256 hex digest from hashUserKey(). Never pass raw IDs or emails. */
+    userKeyHash?: string;
     traceId?: string;
     spanId?: string;
     commit?: string;
@@ -27,6 +42,8 @@ export interface CaptureExceptionRequest {
     mode?: "handled" | "unhandled";
     /** Application-owned ULID; no user, account or request content. */
     correlationId?: string;
+    /** Lowercase SHA-256 hex digest from hashUserKey(). Never pass raw IDs or emails. */
+    userKeyHash?: string;
 }
 export interface ErrorCaptureResult {
     outcome: "accepted" | "unavailable" | "rejected" | "limited";
@@ -48,6 +65,7 @@ export interface ErrorCaptureEvent {
     environment: string;
     release?: string;
     correlationId?: string;
+    userKeyHash?: string;
 }
 export interface ErrorCaptureEventConfig {
     environment: string;
@@ -56,6 +74,8 @@ export interface ErrorCaptureEventConfig {
 }
 /** Pure formatter for authenticated application relays, including Expo without browser globals. */
 export declare function createErrorCaptureEvent(request: CaptureExceptionRequest, config: ErrorCaptureEventConfig): ErrorCaptureEvent;
+/** Pure lowercase SHA-256 hex digest of a trimmed non-empty user key (no node:crypto import). */
+export declare function hashUserKey(key: string): string;
 /** Native Custd collector with a refilling 20-event burst bucket. No persisted queue or retries. */
 export declare class ErrorCaptureClient {
     private readonly config;

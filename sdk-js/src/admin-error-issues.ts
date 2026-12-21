@@ -31,11 +31,16 @@ export type ErrorIssue = {
   regressedAt?: string;
   resolvedAt?: string;
   resolvedRelease?: string;
+  appEnvironmentId?: string;
+  appName?: string;
+  environmentName?: string;
+  affectedUsers: number;
 };
 
 export type ErrorIssueListQuery = {
   companySlug?: string;
   siteUuid?: string;
+  appEnvironmentId?: string;
   state?: ErrorIssueListState;
   sort?: ErrorIssueSort;
   limit?: number;
@@ -95,7 +100,10 @@ type Wire<T, K extends keyof T> = Omit<T, K> & { [P in K]?: T[P] | null };
 type WireFrame = Wire<ErrorIssueFrame, "preContext" | "postContext">;
 type WireException = Omit<ErrorIssueException, "frames"> & { frames?: WireFrame[] | null };
 type WireEvent = Omit<ErrorIssueEvent, "exceptions"> & { exceptions: WireException[] | null };
-type WireIssue = Wire<ErrorIssue, "environments">;
+type WireIssue = Omit<
+  Wire<ErrorIssue, "environments" | "appEnvironmentId" | "appName" | "environmentName">,
+  "affectedUsers"
+> & { affectedUsers?: number | null };
 
 export class ErrorIssueAdminClient {
   constructor(private readonly request: NonAdminRequester) {}
@@ -131,7 +139,14 @@ export class ErrorIssueAdminClient {
 }
 
 function issue(wire: WireIssue): ErrorIssue {
-  return { ...wire, environments: wire.environments ?? [] };
+  return {
+    ...wire,
+    environments: wire.environments ?? [],
+    appEnvironmentId: wire.appEnvironmentId ?? undefined,
+    appName: wire.appName ?? undefined,
+    environmentName: wire.environmentName ?? undefined,
+    affectedUsers: wire.affectedUsers ?? 0,
+  };
 }
 
 function event(wire: WireEvent): ErrorIssueEvent {

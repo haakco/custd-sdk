@@ -18,6 +18,8 @@ pub enum Error {
     InvalidResponse(String),
     /// The caller's input cannot be sent.
     InvalidInput(String),
+    /// A local client rate or concurrency limit refused the call.
+    RateLimited(String),
     /// Device-code login ended without a token.
     DeviceLogin(DeviceLoginError),
 }
@@ -80,6 +82,7 @@ impl fmt::Display for Error {
             Error::Decode(message) => write!(f, "custd: decode response: {message}"),
             Error::InvalidResponse(message) => write!(f, "custd: invalid response: {message}"),
             Error::InvalidInput(message) => write!(f, "custd: invalid input: {message}"),
+            Error::RateLimited(message) => write!(f, "custd: rate limited: {message}"),
             Error::DeviceLogin(error) => write!(f, "{error}"),
         }
     }

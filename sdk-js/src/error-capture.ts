@@ -6,6 +6,8 @@ export interface ErrorCaptureConfig {
   writeKey: string;
   environment: string;
   release?: string;
+  /** Opt-in scrubbed exception messages (default false). */
+  includeErrorMessage?: boolean;
   fetch?: typeof fetch;
   /** Injectable millisecond clock for token-bucket refill tests. Defaults to Date.now. */
   now?: () => number;
@@ -13,10 +15,37 @@ export interface ErrorCaptureConfig {
   refillPerMinute?: number;
 }
 
+export interface ErrorCaptureEnvOptions extends Omit<ErrorCaptureConfig, "baseUrl" | "writeKey" | "environment"> {
+  baseUrl?: string;
+  writeKey?: string;
+  environment?: string;
+  /** Optional isolated env source for tests; defaults to globalThis.process?.env. */
+  env?: Record<string, string | undefined>;
+}
+
+/** Reads server error capture defaults from CUSTD_ERROR_WRITE_KEY and CUSTD_API_URL. */
+export function createErrorCaptureConfigFromEnv(overrides: ErrorCaptureEnvOptions = {}): ErrorCaptureConfig {
+  const { env: customEnv, ...rest } = overrides;
+  const source =
+    customEnv ?? (globalThis as { process?: { env?: Record<string, string | undefined> } }).process?.env ?? {};
+  const writeKey = (rest.writeKey ?? source.CUSTD_ERROR_WRITE_KEY ?? "").trim();
+  if (!writeKey) throw new Error("custd: CUSTD_ERROR_WRITE_KEY is required");
+  const baseUrl = (rest.baseUrl ?? source.CUSTD_API_URL ?? "").trim();
+  const environment = (rest.environment ?? "").trim() || "production";
+  return { ...rest, baseUrl, writeKey, environment };
+}
+
+/** Constructs an ErrorCaptureClient from server environment defaults with optional overrides. */
+export function createErrorCaptureClientFromEnv(overrides: ErrorCaptureEnvOptions = {}): ErrorCaptureClient {
+  return new ErrorCaptureClient(createErrorCaptureConfigFromEnv(overrides));
+}
+
 export interface CaptureMessageRequest {
   message: string;
   level?: "debug" | "info" | "warning" | "error" | "fatal";
   correlationId?: string;
+  /** Lowercase SHA-256 hex digest from hashUserKey(). Never pass raw IDs or emails. */
+  userKeyHash?: string;
   traceId?: string;
   spanId?: string;
   commit?: string;
@@ -31,6 +60,8 @@ export interface CaptureExceptionRequest {
   mode?: "handled" | "unhandled";
   /** Application-owned ULID; no user, account or request content. */
   correlationId?: string;
+  /** Lowercase SHA-256 hex digest from hashUserKey(). Never pass raw IDs or emails. */
+  userKeyHash?: string;
 }
 
 export interface ErrorCaptureResult {
@@ -55,6 +86,7 @@ export interface ErrorCaptureEvent {
   environment: string;
   release?: string;
   correlationId?: string;
+  userKeyHash?: string;
 }
 
 export interface ErrorCaptureEventConfig {
@@ -71,7 +103,8 @@ export function createErrorCaptureEvent(
   if (
     !/^[a-zA-Z0-9._-]{1,64}$/u.test(config.environment) ||
     (config.release !== undefined && !/^[a-zA-Z0-9@._+-]{1,200}$/u.test(config.release)) ||
-    (config.eventId !== undefined && !/^[a-f0-9]{32}$/u.test(config.eventId))
+    (config.eventId !== undefined && !/^[a-f0-9]{32}$/u.test(config.eventId)) ||
+    (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash))
   ) {
     throw new Error("custd: invalid error event configuration");
   }
@@ -84,7 +117,15 @@ export function createErrorCaptureEvent(
     environment: config.environment,
     ...(config.release === undefined ? {} : { release: config.release }),
     ...(request.correlationId && ulid.test(request.correlationId) ? { correlationId: request.correlationId } : {}),
+    ...(request.userKeyHash === undefined ? {} : { userKeyHash: request.userKeyHash }),
   };
+}
+
+/** Pure lowercase SHA-256 hex digest of a trimmed non-empty user key (no node:crypto import). */
+export function hashUserKey(key: string): string {
+  const trimmed = key.trim();
+  if (!trimmed) throw new Error("custd: user key must not be empty");
+  return sha256Hex(new TextEncoder().encode(trimmed));
 }
 
 const maxCaptures = 20;
@@ -92,9 +133,18 @@ const defaultRefillPerMinute = 20;
 const maxConcurrent = 4;
 const maxFrames = 24;
 const maxEnvelopeBytes = 16_384;
+const maxScrubInputChars = 4_096;
+const maxErrorMessageChars = 1_024;
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u;
+const hex64 = /^[a-f0-9]{64}$/u;
 const hex32 = /^[0-9a-f]{32}$/u;
 const hex16 = /^[0-9a-f]{16}$/u;
+const scrubEmail = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu;
+const scrubBearer = /\b(bearer)\s+[A-Za-z0-9._~+/=-]+/giu;
+const scrubApiKey = /\b(?:site_pk_|sk_live_|sk_test_|pk_live_|pk_test_|custd_|gh[pousr]_|AKIA)[A-Za-z0-9_-]{8,}/gu;
+const scrubSecret =
+  /\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|authorization|cookie|set-cookie|client[_-]?secret|private[_-]?key|dsn|credential)\s*([=:])\s*(?:"[^"]*"|'[^']*'|[^\s,;&)]+)/giu;
+const scrubDigits = /\d{8,}/gu;
 const repoFramePath =
   /^(?!.*\.\.)(?:[A-Za-z0-9_.+[\]-]+\/)*[A-Za-z0-9_.+[\]-]{1,128}\.(?:go|[cm]?js|jsx|tsx?|bundle)$/u;
 
@@ -148,12 +198,24 @@ export class ErrorCaptureClient {
 
   /** Always resolves: optional diagnostics never changes the operation that failed. */
   async captureException(request: CaptureExceptionRequest): Promise<ErrorCaptureResult> {
-    return this.deliver(() => createErrorCaptureEvent(request, this.config));
+    if (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash)) {
+      return { outcome: "rejected" };
+    }
+    const scrubbedMessage = this.config.includeErrorMessage
+      ? scrubErrorMessage(extractErrorMessage(request.error))
+      : undefined;
+    return this.deliver(() => createErrorCaptureEvent(request, this.config), scrubbedMessage);
   }
 
   /** Sends an exception-less message event matching Custd's rich error-occurred schema. */
   async captureMessage(request: CaptureMessageRequest): Promise<ErrorCaptureResult> {
-    if (!request.message || typeof request.message !== "string") return { outcome: "rejected" };
+    if (
+      !request.message ||
+      typeof request.message !== "string" ||
+      (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash))
+    ) {
+      return { outcome: "rejected" };
+    }
     if (!this.tryAcquire()) return { outcome: "limited" };
     try {
       const id = createOpaqueEventId();
@@ -179,6 +241,7 @@ export class ErrorCaptureClient {
         sdk: { name: "custd.javascript", version: SDK_VERSION },
         exception: { values: [] },
       };
+      if (request.userKeyHash !== undefined) event.user = { id: request.userKeyHash };
       if (Object.keys(tags).length > 0) event.tags = tags;
       if (Object.keys(contexts).length > 0) event.contexts = contexts;
       if (request.breadcrumbs?.length) event.breadcrumbs = { values: request.breadcrumbs };
@@ -205,24 +268,28 @@ export class ErrorCaptureClient {
     }));
   }
 
-  private async deliver(format: () => ErrorCaptureEvent): Promise<ErrorCaptureResult> {
+  private async deliver(format: () => ErrorCaptureEvent, scrubbedMessage?: string): Promise<ErrorCaptureResult> {
     if (!this.tryAcquire()) return { outcome: "limited" };
     try {
       const capture = format();
       const id = capture.eventId ?? createOpaqueEventId();
+      const message = scrubbedMessage || undefined;
       const event = {
         event_id: id,
         timestamp: new Date(this.now()).toISOString(),
         platform: capture.platform,
         level: "error",
+        ...(message === undefined ? {} : { message }),
         environment: capture.environment,
         release: capture.release,
         sdk: { name: "custd.javascript", version: SDK_VERSION },
+        ...(capture.userKeyHash === undefined ? {} : { user: { id: capture.userKeyHash } }),
         tags: capture.correlationId ? { correlation_id: capture.correlationId } : undefined,
         exception: {
           values: [
             {
               type: capture.exceptionType,
+              ...(message === undefined ? {} : { value: message }),
               mechanism: { handled: capture.mode !== "unhandled" },
               stacktrace: { frames: capture.frames },
             },
@@ -273,6 +340,7 @@ const eventFields = new Set([
   "environment",
   "release",
   "correlationId",
+  "userKeyHash",
 ]);
 const frameFields = new Set(["filename", "function", "lineno", "colno"]);
 const integerWithin = (value: unknown, low: number, high: number): boolean =>
@@ -295,6 +363,7 @@ function validErrorCaptureEvent(value: unknown): value is ErrorCaptureEvent {
     optionalMatch(event.release, /^[a-zA-Z0-9@._+-]{1,200}$/u) &&
     optionalMatch(event.eventId, /^[a-f0-9]{32}$/u) &&
     optionalMatch(event.correlationId, ulid) &&
+    optionalMatch(event.userKeyHash, hex64) &&
     Array.isArray(event.frames) &&
     event.frames.length <= maxFrames &&
     event.frames.every(validErrorFrame)
@@ -420,4 +489,91 @@ export function installNativeUnhandledRejectionCapture(
   return () => {
     tracker.disable();
   };
+}
+
+function extractErrorMessage(error: unknown): string {
+  if (error instanceof Error && typeof error.message === "string") return error.message;
+  if (typeof error === "string") return error;
+  return "";
+}
+
+function scrubErrorMessage(raw: string): string {
+  if (!raw) return "";
+  return raw
+    .slice(0, maxScrubInputChars)
+    .replace(scrubEmail, "[email]")
+    .replace(scrubBearer, "$1 [redacted]")
+    .replace(scrubApiKey, "[redacted]")
+    .replace(scrubSecret, "$1$2[redacted]")
+    .replace(scrubDigits, "[number]")
+    .trim()
+    .slice(0, maxErrorMessageChars);
+}
+
+const sha256K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
+  0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+  0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8,
+  0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+  0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819,
+  0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+  0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+  0xc67178f2,
+]);
+
+function sha256Hex(bytes: Uint8Array): string {
+  const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+  const buf = new Uint8Array(paddedLen);
+  buf.set(bytes);
+  buf[bytes.length] = 0x80;
+  const view = new DataView(buf.buffer);
+  const bitLen = bytes.length * 8;
+  view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+  view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+
+  let h0 = 0x6a09e667;
+  let h1 = 0xbb67ae85;
+  let h2 = 0x3c6ef372;
+  let h3 = 0xa54ff53a;
+  let h4 = 0x510e527f;
+  let h5 = 0x9b05688c;
+  let h6 = 0x1f83d9ab;
+  let h7 = 0x5be0cd19;
+  const w = new Uint32Array(64);
+  const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n));
+
+  for (let offset = 0; offset < paddedLen; offset += 64) {
+    for (let i = 0; i < 16; i += 1) w[i] = view.getUint32(offset + i * 4, false);
+    for (let i = 16; i < 64; i += 1) {
+      const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+      const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+      w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+    }
+    let [a, b, c, d, e, f, g, h] = [h0, h1, h2, h3, h4, h5, h6, h7];
+    for (let i = 0; i < 64; i += 1) {
+      const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const temp1 = (h + s1 + ch + sha256K[i] + w[i]) >>> 0;
+      const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const temp2 = (s0 + maj) >>> 0;
+      h = g;
+      g = f;
+      f = e;
+      e = (d + temp1) >>> 0;
+      d = c;
+      c = b;
+      b = a;
+      a = (temp1 + temp2) >>> 0;
+    }
+    h0 = (h0 + a) >>> 0;
+    h1 = (h1 + b) >>> 0;
+    h2 = (h2 + c) >>> 0;
+    h3 = (h3 + d) >>> 0;
+    h4 = (h4 + e) >>> 0;
+    h5 = (h5 + f) >>> 0;
+    h6 = (h6 + g) >>> 0;
+    h7 = (h7 + h) >>> 0;
+  }
+  return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => v.toString(16).padStart(8, "0")).join("");
 }
