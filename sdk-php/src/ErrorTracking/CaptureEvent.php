@@ -10,7 +10,7 @@ namespace HaakCo\Custd\ErrorTracking;
  */
 final readonly class CaptureEvent
 {
-    private const FIELDS = ['eventId', 'platform', 'exceptionType', 'frames', 'mode', 'environment', 'release', 'correlationId'];
+    private const FIELDS = ['eventId', 'platform', 'exceptionType', 'frames', 'mode', 'environment', 'release', 'correlationId', 'userKeyHash'];
 
     /** @param list<CaptureFrame> $frames */
     public function __construct(
@@ -21,6 +21,7 @@ final readonly class CaptureEvent
         public ?string $release = null,
         public ?string $eventId = null,
         public ?string $correlationId = null,
+        public ?string $userKeyHash = null,
     ) {
         if (! in_array($platform, ['javascript', 'go'], true)
             || preg_match('/^[A-Za-z_$][A-Za-z0-9_$.]{0,127}$/D', $exceptionType) !== 1
@@ -28,6 +29,7 @@ final readonly class CaptureEvent
             || ($release !== null && preg_match('/^[a-zA-Z0-9@._+-]{1,200}$/D', $release) !== 1)
             || ($eventId !== null && preg_match('/^[a-f0-9]{32}$/D', $eventId) !== 1)
             || ($correlationId !== null && preg_match('/^[0-7][0-9A-HJKMNP-TV-Z]{25}$/D', $correlationId) !== 1)
+            || ($userKeyHash !== null && preg_match('/^[a-f0-9]{64}$/D', $userKeyHash) !== 1)
         ) {
             throw new \InvalidArgumentException('custd: invalid error capture event');
         }
@@ -58,6 +60,7 @@ final readonly class CaptureEvent
                 $data['release'] ?? null,
                 $data['eventId'] ?? null,
                 $data['correlationId'] ?? null,
+                $data['userKeyHash'] ?? null,
             );
         } catch (\TypeError|\ValueError) {
             throw new \InvalidArgumentException('custd: invalid error capture event');
@@ -66,10 +69,15 @@ final readonly class CaptureEvent
 
     private static function frame(mixed $frame): CaptureFrame
     {
-        if (! is_array($frame) || array_diff(array_keys($frame), ['filename', 'lineno', 'colno']) !== []) {
+        if (! is_array($frame) || array_diff(array_keys($frame), ['filename', 'function', 'lineno', 'colno']) !== []) {
             throw new \InvalidArgumentException('custd: invalid error capture frame');
         }
 
-        return new CaptureFrame($frame['filename'] ?? null, $frame['lineno'] ?? null, $frame['colno'] ?? null);
+        return new CaptureFrame(
+            $frame['filename'] ?? null,
+            $frame['lineno'] ?? null,
+            $frame['colno'] ?? null,
+            $frame['function'] ?? null,
+        );
     }
 }

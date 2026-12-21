@@ -13,11 +13,16 @@ or a monitoring key as their only authority.
 
 from __future__ import annotations
 
+import hashlib
 import json
+import os
 import re
+import threading
+import time
 import uuid
+from collections.abc import Callable
 from datetime import UTC, datetime
-from typing import Any, Literal, NotRequired, TypedDict, cast
+from typing import Any, Literal, NotRequired, Self, TypedDict, cast
 
 from ._wire import decode, public_request, request
 from .admin_site_insights import SiteReport
@@ -517,6 +522,8 @@ class ErrorCaptureEvent(TypedDict):
     environment: NotRequired[str]
     release: NotRequired[str]
     correlationId: NotRequired[str]
+    message: NotRequired[str]
+    userKeyHash: NotRequired[str]
 
 
 class ErrorCaptureResult(TypedDict):
@@ -725,9 +732,13 @@ def read_auth_domain_monitoring_inventory(
     return decode(AuthDomainMonitoringInventory, body)
 
 
+DEFAULT_CUSTD_API_URL = "https://api.custd.com"
 ERROR_CAPTURE_PLATFORMS = ("javascript", "go")
 ERROR_CAPTURE_MODES = ("handled", "unhandled")
 ERROR_CAPTURE_MAX_CAPTURES = 20
+ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE = 20
+ERROR_CAPTURE_MAX_CONCURRENT = 4
+ERROR_CAPTURE_MAX_MESSAGE_LENGTH = 1024
 ERROR_CAPTURE_MAX_BYTES = 16384
 ERROR_CAPTURE_TIMEOUT_SECONDS = 2.0
 _CAPTURE_KEY = re.compile(r"^site_pk_[A-Za-z0-9_-]{32,128}$")
@@ -737,14 +748,44 @@ _CAPTURE_TYPE = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$.]{0,127}$")
 _CAPTURE_FILENAME = re.compile(r"^[A-Za-z0-9_.+\[\]-]{1,128}\.(go|[cm]?js|jsx|tsx?|bundle)$")
 _CAPTURE_ID = re.compile(r"^[a-f0-9]{32}$")
 _CAPTURE_CORRELATION = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")
+_CAPTURE_USER_KEY_HASH = re.compile(r"^[a-f0-9]{64}$")
+_SCRUB_SECRET_PATTERNS = (
+    re.compile(r"site_pk_[A-Za-z0-9_-]+"),
+    re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]+"),
+    re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
+    re.compile(r"\b(?:sk|pk|rk)_(?:live|test|pk)_[A-Za-z0-9_-]+\b"),
+    re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}\b"),
+    re.compile(
+        r"(?i)\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|token|secret|password)"
+        r"\s*[:=]\s*[^\s,;'\"]+"
+    ),
+)
+_SCRUB_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+_SCRUB_LONG_DIGITS = re.compile(r"\d{8,}")
+
+
+def hash_user_key(user_key: str) -> str:
+    """Return the lowercase SHA-256 hex digest of a user key."""
+    return hashlib.sha256(user_key.encode("utf-8")).hexdigest()
+
+
+def scrub_error_message(message: str) -> str:
+    """Scrub secrets, emails and long digit sequences from an error message and cap at 1024 chars."""
+    scrubbed = message
+    for pattern in _SCRUB_SECRET_PATTERNS:
+        scrubbed = pattern.sub("[redacted]", scrubbed)
+    scrubbed = _SCRUB_EMAIL.sub("[email]", scrubbed)
+    scrubbed = _SCRUB_LONG_DIGITS.sub("[number]", scrubbed)
+    return scrubbed[:ERROR_CAPTURE_MAX_MESSAGE_LENGTH]
 
 
 class ErrorCaptureClient:
     """Relays allowlisted error metadata to the collector's error envelope route.
 
-    Only the exception type, code locations and mode are sent, never a message. The client is
-    request-scoped: it sends at most 20 captures, never retries, and a capture's failure is an
-    outcome, not an exception, so error reporting never changes the caller's result.
+    By default only the exception type, code locations and mode are sent, never a message. Opt in
+    to scrubbed, capped error messages with ``include_error_message=True``. The client uses a
+    thread-safe refilling 20-capture burst bucket with at most four concurrent sends, never retries,
+    and reports capture failures as outcomes rather than exceptions.
     """
 
     def __init__(
@@ -754,6 +795,9 @@ class ErrorCaptureClient:
         write_key: str,
         environment: str,
         release: str | None = None,
+        include_error_message: bool = False,
+        refill_per_minute: int = ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE,
+        now: Callable[[], float] | None = None,
         transport: AdminTransport | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
@@ -764,11 +808,66 @@ class ErrorCaptureClient:
             or (release is not None and not _CAPTURE_RELEASE.match(release))
         ):
             raise ValueError("custd: invalid error capture configuration")
+        rate = refill_per_minute if refill_per_minute > 0 else ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE
         self._write_key = write_key
         self._environment = environment
         self._release = release
+        self._include_error_message = include_error_message
         self._transport = transport or default_admin_transport
-        self._captures = 0
+        self._now: Callable[[], float] = now or time.monotonic
+        self._refill_per_second = rate / 60.0
+        self._tokens = float(ERROR_CAPTURE_MAX_CAPTURES)
+        self._last_refill = self._now()
+        self._concurrent = 0
+        self._lock = threading.Lock()
+
+    @classmethod
+    def from_env(
+        cls,
+        *,
+        environment: str | None = None,
+        release: str | None = None,
+        include_error_message: bool = False,
+        refill_per_minute: int = ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE,
+        now: Callable[[], float] | None = None,
+        transport: AdminTransport | None = None,
+    ) -> Self:
+        """Build a client from ``CUSTD_ERROR_WRITE_KEY`` and ``CUSTD_API_URL`` environment variables."""
+        write_key = os.environ.get("CUSTD_ERROR_WRITE_KEY", "").strip()
+        if not write_key:
+            raise ValueError("custd: CUSTD_ERROR_WRITE_KEY is required")
+        base_url = os.environ.get("CUSTD_API_URL", "").strip() or DEFAULT_CUSTD_API_URL
+        env = environment if environment is not None else (os.environ.get("CUSTD_ENV", "").strip() or "production")
+        return cls(
+            base_url,
+            write_key=write_key,
+            environment=env,
+            release=release,
+            include_error_message=include_error_message,
+            refill_per_minute=refill_per_minute,
+            now=now,
+            transport=transport,
+        )
+
+    def _try_acquire(self) -> bool:
+        with self._lock:
+            current = self._now()
+            elapsed = current - self._last_refill
+            if elapsed > 0:
+                self._tokens = min(
+                    float(ERROR_CAPTURE_MAX_CAPTURES),
+                    self._tokens + elapsed * self._refill_per_second,
+                )
+                self._last_refill = current
+            if self._tokens < 1.0 or self._concurrent >= ERROR_CAPTURE_MAX_CONCURRENT:
+                return False
+            self._tokens -= 1.0
+            self._concurrent += 1
+            return True
+
+    def _release_slot(self) -> None:
+        with self._lock:
+            self._concurrent -= 1
 
     def capture_event(self, event: ErrorCaptureEvent) -> ErrorCaptureResult:
         """Validate the relayed metadata and post it as one envelope with this client's Site key."""
@@ -777,19 +876,23 @@ class ErrorCaptureClient:
             event["release"] = self._release
         if not _valid_capture(event):
             return ErrorCaptureResult(outcome="rejected")
-        if self._captures >= ERROR_CAPTURE_MAX_CAPTURES:
+        if not self._try_acquire():
             return ErrorCaptureResult(outcome="limited")
-        self._captures += 1
-        body = self._envelope(event)
-        if len(body) > ERROR_CAPTURE_MAX_BYTES:
-            return ErrorCaptureResult(outcome="limited")
-        url = self._base_url + "/api/v1/errors/api/1/envelope/"
         try:
-            result = self._transport("POST", url, body, {"Content-Type": "text/plain"}, ERROR_CAPTURE_TIMEOUT_SECONDS)
-        except (OSError, RequestError):
-            return ErrorCaptureResult(outcome="unavailable")
-        status = int(result["status"])
-        return ErrorCaptureResult(outcome="accepted" if 200 <= status < 300 else "rejected", status=status)
+            body = self._envelope(event)
+            if len(body) > ERROR_CAPTURE_MAX_BYTES:
+                return ErrorCaptureResult(outcome="limited")
+            url = self._base_url + "/api/v1/errors/api/1/envelope/"
+            try:
+                result = self._transport(
+                    "POST", url, body, {"Content-Type": "text/plain"}, ERROR_CAPTURE_TIMEOUT_SECONDS
+                )
+            except (OSError, RequestError):
+                return ErrorCaptureResult(outcome="unavailable")
+            status = int(result["status"])
+            return ErrorCaptureResult(outcome="accepted" if 200 <= status < 300 else "rejected", status=status)
+        finally:
+            self._release_slot()
 
     def _envelope(self, event: ErrorCaptureEvent) -> bytes:
         event_id = event.get("eventId") or uuid.uuid4().hex
@@ -813,6 +916,10 @@ class ErrorCaptureClient:
             payload["release"] = event["release"]
         if event.get("correlationId"):
             payload["tags"] = {"correlation_id": event["correlationId"]}
+        if self._include_error_message and event.get("message"):
+            payload["message"] = scrub_error_message(event["message"])
+        if event.get("userKeyHash"):
+            payload["user"] = {"id": event["userKeyHash"]}
         lines = [json.dumps(header), json.dumps({"type": "event"}), json.dumps(payload)]
         return "\n".join(lines).encode("utf-8")
 
@@ -822,6 +929,7 @@ def _valid_capture(event: ErrorCaptureEvent) -> bool:
         (event.get("release"), _CAPTURE_RELEASE),
         (event.get("eventId"), _CAPTURE_ID),
         (event.get("correlationId"), _CAPTURE_CORRELATION),
+        (event.get("userKeyHash"), _CAPTURE_USER_KEY_HASH),
     )
     if (
         event.get("platform") not in ERROR_CAPTURE_PLATFORMS

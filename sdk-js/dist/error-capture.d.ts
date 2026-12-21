@@ -4,13 +4,46 @@ export interface ErrorCaptureConfig {
     writeKey: string;
     environment: string;
     release?: string;
+    /** Opt-in scrubbed exception messages (default false). */
+    includeErrorMessage?: boolean;
     fetch?: typeof fetch;
+    /** Injectable millisecond clock for token-bucket refill tests. Defaults to Date.now. */
+    now?: () => number;
+    /** Refill rate for the 20-capture burst bucket (default 20/min). */
+    refillPerMinute?: number;
+}
+export interface ErrorCaptureEnvOptions extends Omit<ErrorCaptureConfig, "baseUrl" | "writeKey" | "environment"> {
+    baseUrl?: string;
+    writeKey?: string;
+    environment?: string;
+    /** Optional isolated env source for tests; defaults to globalThis.process?.env. */
+    env?: Record<string, string | undefined>;
+}
+/** Reads server error capture defaults from CUSTD_ERROR_WRITE_KEY and CUSTD_API_URL. */
+export declare function createErrorCaptureConfigFromEnv(overrides?: ErrorCaptureEnvOptions): ErrorCaptureConfig;
+/** Constructs an ErrorCaptureClient from server environment defaults with optional overrides. */
+export declare function createErrorCaptureClientFromEnv(overrides?: ErrorCaptureEnvOptions): ErrorCaptureClient;
+export interface CaptureMessageRequest {
+    message: string;
+    level?: "debug" | "info" | "warning" | "error" | "fatal";
+    correlationId?: string;
+    /** Lowercase SHA-256 hex digest from hashUserKey(). Never pass raw IDs or emails. */
+    userKeyHash?: string;
+    traceId?: string;
+    spanId?: string;
+    commit?: string;
+    tags?: Record<string, string>;
+    contexts?: Record<string, Record<string, unknown>>;
+    breadcrumbs?: Array<Record<string, unknown>>;
+    extra?: Record<string, unknown>;
 }
 export interface CaptureExceptionRequest {
     error: unknown;
     mode?: "handled" | "unhandled";
     /** Application-owned ULID; no user, account or request content. */
     correlationId?: string;
+    /** Lowercase SHA-256 hex digest from hashUserKey(). Never pass raw IDs or emails. */
+    userKeyHash?: string;
 }
 export interface ErrorCaptureResult {
     outcome: "accepted" | "unavailable" | "rejected" | "limited";
@@ -18,6 +51,7 @@ export interface ErrorCaptureResult {
 }
 export interface ErrorFrame {
     filename: string;
+    function?: string;
     lineno: number;
     colno?: number;
 }
@@ -31,6 +65,7 @@ export interface ErrorCaptureEvent {
     environment: string;
     release?: string;
     correlationId?: string;
+    userKeyHash?: string;
 }
 export interface ErrorCaptureEventConfig {
     environment: string;
@@ -39,16 +74,24 @@ export interface ErrorCaptureEventConfig {
 }
 /** Pure formatter for authenticated application relays, including Expo without browser globals. */
 export declare function createErrorCaptureEvent(request: CaptureExceptionRequest, config: ErrorCaptureEventConfig): ErrorCaptureEvent;
-/** Native Custd collector. No global scope, persisted queue, retries or third-party collector. */
+/** Pure lowercase SHA-256 hex digest of a trimmed non-empty user key (no node:crypto import). */
+export declare function hashUserKey(key: string): string;
+/** Native Custd collector with a refilling 20-event burst bucket. No persisted queue or retries. */
 export declare class ErrorCaptureClient {
     private readonly config;
     private readonly origin;
     private readonly send;
-    private captures;
+    private readonly now;
+    private readonly refillPerMs;
+    private tokens;
+    private lastRefillMs;
     private concurrent;
     constructor(config: ErrorCaptureConfig);
+    private tryAcquire;
     /** Always resolves: optional diagnostics never changes the operation that failed. */
     captureException(request: CaptureExceptionRequest): Promise<ErrorCaptureResult>;
+    /** Sends an exception-less message event matching Custd's rich error-occurred schema. */
+    captureMessage(request: CaptureMessageRequest): Promise<ErrorCaptureResult>;
     /**
      * Relay one event an application formatted with createErrorCaptureEvent. The environment and
      * Site key are this client's own; its release replaces the event's when set. An unknown field
@@ -56,6 +99,7 @@ export declare class ErrorCaptureClient {
      */
     captureEvent(event: ErrorCaptureEvent): Promise<ErrorCaptureResult>;
     private deliver;
+    private sendEnvelope;
 }
 /** Install once at the application boundary; close it when that application unmounts. */
 export declare function installBrowserErrorCapture(client: Pick<ErrorCaptureClient, "captureException">): () => void;
@@ -67,3 +111,14 @@ export interface NativeErrorSource {
 }
 /** Capture delivery remains bounded by the caller; native error handling always runs. */
 export declare function installNativeErrorCapture(source: NativeErrorSource, capture: (request: CaptureExceptionRequest) => unknown): () => void;
+/** React Native / Hermes promise-rejection tracking seam (e.g. `promise/setimmediate/rejection-tracking`). */
+export interface NativeRejectionTracker {
+    enable(options: {
+        allRejections: boolean;
+        onUnhandled: (id: number, error: unknown) => void;
+        onHandled?: (id: number) => void;
+    }): void;
+    disable(): void;
+}
+/** Capture unhandled promise rejections in React Native / Hermes without crashing or patching globals. */
+export declare function installNativeUnhandledRejectionCapture(tracker: NativeRejectionTracker, capture: (request: CaptureExceptionRequest) => unknown): () => void;

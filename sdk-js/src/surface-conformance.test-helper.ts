@@ -1,12 +1,11 @@
 // Shared shapes for the route conformance table. Each area keeps its rows in its own
 // surface-rows-<area>.test-helper.ts module; surface-conformance.test.ts runs them all and owns
 // the coverage equality check.
-import type { AppItemsClient, CurrentAppProfileClient, ErrorCaptureClient } from "./browser";
+import type { CurrentAppProfileClient, ErrorCaptureClient } from "./browser";
 import type { CustdClient } from "./index";
 
 export type Clients = {
   custd: CustdClient;
-  items: AppItemsClient;
   profile: CurrentAppProfileClient;
   errors: ErrorCaptureClient;
   fetch: typeof fetch;

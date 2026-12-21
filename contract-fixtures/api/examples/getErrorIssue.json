@@ -3,7 +3,10 @@
     "companyName": "example",
     "issue": {
       "affectedUsers": 1,
+      "appEnvironmentId": "example",
+      "appName": "example",
       "culprit": "example",
+      "environmentName": "example",
       "environments": [
         "example"
       ],

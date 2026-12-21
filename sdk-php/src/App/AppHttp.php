@@ -12,8 +12,7 @@ use HaakCo\Custd\MetadataRecorder;
 
 /**
  * AppHttp sends the hosted-app routes. They never carry the operator's credential: each request
- * carries only the headers its route reads, such as the app's Site key, an item link token as the
- * bearer and the signed-in user's token.
+ * carries only the headers its route reads, such as the route's own bearer token.
  *
  * @internal
  */

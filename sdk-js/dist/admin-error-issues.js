@@ -29,7 +29,14 @@ export class ErrorIssueAdminClient {
     }
 }
 function issue(wire) {
-    return { ...wire, environments: wire.environments ?? [] };
+    return {
+        ...wire,
+        environments: wire.environments ?? [],
+        appEnvironmentId: wire.appEnvironmentId ?? undefined,
+        appName: wire.appName ?? undefined,
+        environmentName: wire.environmentName ?? undefined,
+        affectedUsers: wire.affectedUsers ?? 0,
+    };
 }
 function event(wire) {
     return {

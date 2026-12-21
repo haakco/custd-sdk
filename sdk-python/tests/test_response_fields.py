@@ -42,6 +42,18 @@ UNSHOWN_FIELDS: dict[str, str] = {
     "AppHostingDeclaration.storage": (
         "the server sends managed storage volumes in 1B-b; the snapshot example predates that release"
     ),
+    "ErrorIssue.affectedUsers": (
+        "the server sends affected user counts for error issues (E2c); the snapshot example predates that release"
+    ),
+    "ErrorIssue.appEnvironmentId": (
+        "the server sends app environment IDs for error issues (E2c); the snapshot example predates that release"
+    ),
+    "ErrorIssue.appName": (
+        "the server sends app names for error issues (E2c); the snapshot example predates that release"
+    ),
+    "ErrorIssue.environmentName": (
+        "the server sends environment names for error issues (E2c); the snapshot example predates that release"
+    ),
 }
 
 # Literal fields whose example value the SDK rightly does not admit. Keyed by "<DTO>.<field>".
@@ -66,8 +78,6 @@ UNCHECKED_BODY: dict[str, str] = {
 # SDK requires. The test asserts the refusal.
 _ROW_RESULTS = "the SDK requires one result per submitted row; the minimal example has none"
 REFUSED_EXAMPLES: dict[tuple[str, str], str] = {
-    ("admin-api POST /api/v1/app/item/measurements", "minimal"): _ROW_RESULTS,
-    ("admin-api POST /api/v1/app/item/measurements/csv", "minimal"): _ROW_RESULTS,
     ("admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/observations:bulk", "minimal"): _ROW_RESULTS,
     ("admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/observations:csv", "minimal"): _ROW_RESULTS,
 }

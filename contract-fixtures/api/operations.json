@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-17",
     "sha256": {
-      "admin-api.openapi.yaml": "85af6bfe185bcc01332492e6d3ac75341dcc5ca05d242e7b2a48cd14f840d755",
+      "admin-api.openapi.yaml": "4a130e5091e542fee41b229ecd51d82fe0d4f5d201026f47c0a147c494c0e0f5",
       "analytics-api.openapi.yaml": "c909b87475342622d3c6706d21e7421f3fbfc49e9411d32b8327d27f0812f32c",
-      "api-operations.json": "26d1b97147a052d4aa3c956a8dfcd09341f039a072bf829932631e3ee481cfa9",
+      "api-operations.json": "9edc90408523e1e2b0c507b39aeaf3b4d4e232dc2574d289ecc7662eb2cf908b",
       "files-api.openapi.yaml": "8c1a0371c365dbfa987395cde1e15bba0df04067f962db4b5be4a72c392ea28b",
       "notification-api.openapi.yaml": "5551cf10e1946e28832ee1a70090bdfa4ce26977a299446842bdcbd264501595",
       "processing-api.openapi.yaml": "819f65a6ab1cfd6555a2119fb88d948960427c983d893ed5c9e924eb505e717b",
@@ -512,6 +512,29 @@
       "sdk": "required",
       "operationId": "withdrawCompanyDomainApproval",
       "example": "examples/withdrawCompanyDomainApproval.json"
+    },
+    {
+      "id": "admin-api DELETE /api/v1/error-sourcemaps/releases",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/error-sourcemaps/releases",
+      "sdk": "required",
+      "operationId": "deleteErrorSourceMapsByRelease",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        },
+        {
+          "name": "siteUuid",
+          "required": true
+        },
+        {
+          "name": "releaseName",
+          "required": true
+        }
+      ],
+      "example": "examples/deleteErrorSourceMapsByRelease.json"
     },
     {
       "id": "admin-api DELETE /api/v1/error-sourcemaps/{sourceMapUuid}",
@@ -1548,6 +1571,21 @@
         }
       ],
       "example": "examples/getEnvironmentPolicy.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/admin/environments/{environmentId}/alert-recipients",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/admin/environments/{environmentId}/alert-recipients",
+      "sdk": "required",
+      "operationId": "getEnvironmentAlertRecipients",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getEnvironmentAlertRecipients.json"
     },
     {
       "id": "admin-api GET /api/v1/admin/environments/{environmentId}/server-credentials",
@@ -3333,6 +3371,10 @@
           "required": false
         },
         {
+          "name": "appEnvironmentId",
+          "required": false
+        },
+        {
           "name": "state",
           "required": false
         },
@@ -3350,6 +3392,51 @@
         }
       ],
       "example": "examples/listErrorIssues.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/error-issues/exports",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/error-issues/exports",
+      "sdk": "required",
+      "operationId": "listErrorIssueExports",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/listErrorIssueExports.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/error-issues/exports/{exportUuid}",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/error-issues/exports/{exportUuid}",
+      "sdk": "required",
+      "operationId": "getErrorIssueExport",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/getErrorIssueExport.json"
+    },
+    {
+      "id": "admin-api GET /api/v1/error-issues/exports/{exportUuid}/download",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/error-issues/exports/{exportUuid}/download",
+      "sdk": "required",
+      "operationId": "downloadErrorIssueExport",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/downloadErrorIssueExport.json"
     },
     {
       "id": "admin-api GET /api/v1/error-issues/{issueUuid}",
@@ -4627,6 +4714,21 @@
       "sdk": "required"
     },
     {
+      "id": "admin-api GET /api/v1/sites/app-link-suggestions",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/api/v1/sites/app-link-suggestions",
+      "sdk": "required",
+      "operationId": "listSiteAppLinkSuggestions",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/listSiteAppLinkSuggestions.json"
+    },
+    {
       "id": "admin-api GET /api/v1/sites/{siteUuid}/config",
       "service": "admin-api",
       "method": "GET",
@@ -4698,6 +4800,14 @@
       "service": "admin-api",
       "method": "GET",
       "path": "/internal/diag",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "admin-api GET /internal/error-issues/{issueUuid}",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/internal/error-issues/{issueUuid}",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
     },
@@ -4998,21 +5108,6 @@
         }
       ],
       "example": "examples/updateAppItem.json"
-    },
-    {
-      "id": "admin-api PATCH /api/v1/app/item/meeting/minutes",
-      "service": "admin-api",
-      "method": "PATCH",
-      "path": "/api/v1/app/item/meeting/minutes",
-      "sdk": "required",
-      "operationId": "updateAppMeetingMinutes",
-      "query": [
-        {
-          "name": "item",
-          "required": false
-        }
-      ],
-      "example": "examples/updateAppMeetingMinutes.json"
     },
     {
       "id": "admin-api PATCH /api/v1/app/item/plan",
@@ -5866,6 +5961,36 @@
       "sdk": "required",
       "operationId": "createEnvironmentServerCredential",
       "example": "examples/createEnvironmentServerCredential.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/admin/environments/{environmentId}/server-error-site",
+      "sdk": "required",
+      "operationId": "ensureEnvironmentServerErrorSite",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/ensureEnvironmentServerErrorSite.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site/rotate-key",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/admin/environments/{environmentId}/server-error-site/rotate-key",
+      "sdk": "required",
+      "operationId": "rotateEnvironmentServerErrorSiteKey",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/rotateEnvironmentServerErrorSiteKey.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/impersonation-sessions",
@@ -7343,51 +7468,6 @@
       "example": "examples/importAppItemMeasurementsCSV.json"
     },
     {
-      "id": "admin-api POST /api/v1/app/item/meeting/advance",
-      "service": "admin-api",
-      "method": "POST",
-      "path": "/api/v1/app/item/meeting/advance",
-      "sdk": "required",
-      "operationId": "advanceAppItemMeeting",
-      "query": [
-        {
-          "name": "item",
-          "required": false
-        }
-      ],
-      "example": "examples/advanceAppItemMeeting.json"
-    },
-    {
-      "id": "admin-api POST /api/v1/app/item/meeting/end",
-      "service": "admin-api",
-      "method": "POST",
-      "path": "/api/v1/app/item/meeting/end",
-      "sdk": "required",
-      "operationId": "endAppItemMeeting",
-      "query": [
-        {
-          "name": "item",
-          "required": false
-        }
-      ],
-      "example": "examples/endAppItemMeeting.json"
-    },
-    {
-      "id": "admin-api POST /api/v1/app/item/meeting/start",
-      "service": "admin-api",
-      "method": "POST",
-      "path": "/api/v1/app/item/meeting/start",
-      "sdk": "required",
-      "operationId": "startAppItemMeeting",
-      "query": [
-        {
-          "name": "item",
-          "required": false
-        }
-      ],
-      "example": "examples/startAppItemMeeting.json"
-    },
-    {
       "id": "admin-api POST /api/v1/app/item/model/copy",
       "service": "admin-api",
       "method": "POST",
@@ -7611,6 +7691,21 @@
       "sdk": "required",
       "operationId": "takeOverCompanyDomain",
       "example": "examples/takeOverCompanyDomain.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/error-issues/exports",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/error-issues/exports",
+      "sdk": "required",
+      "operationId": "createErrorIssueExport",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/createErrorIssueExport.json"
     },
     {
       "id": "admin-api POST /api/v1/error-issues/{issueUuid}/state",
@@ -8741,6 +8836,51 @@
       "example": "examples/upsertEmailRelay.json"
     },
     {
+      "id": "admin-api PUT /api/v1/admin/environments/{environmentId}/alert-recipients",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/environments/{environmentId}/alert-recipients",
+      "sdk": "required",
+      "operationId": "setEnvironmentAlertRecipients",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/setEnvironmentAlertRecipients.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/admin/environments/{environmentId}/error-message-capture",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/environments/{environmentId}/error-message-capture",
+      "sdk": "required",
+      "operationId": "setEnvironmentErrorMessageCapture",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/setEnvironmentErrorMessageCapture.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/admin/environments/{environmentId}/server-error-site/enabled",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/admin/environments/{environmentId}/server-error-site/enabled",
+      "sdk": "required",
+      "operationId": "setEnvironmentServerErrorSiteEnabled",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/setEnvironmentServerErrorSiteEnabled.json"
+    },
+    {
       "id": "admin-api PUT /api/v1/admin/event-schemas/{schemaUuid}/field-data-labels",
       "service": "admin-api",
       "method": "PUT",
@@ -9258,6 +9398,36 @@
         }
       ],
       "example": "examples/publishSiteStatusPage.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/sites/{siteUuid}/app-environment",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/sites/{siteUuid}/app-environment",
+      "sdk": "required",
+      "operationId": "setSiteAppEnvironment",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/setSiteAppEnvironment.json"
+    },
+    {
+      "id": "admin-api PUT /api/v1/sites/{siteUuid}/error-message-capture",
+      "service": "admin-api",
+      "method": "PUT",
+      "path": "/api/v1/sites/{siteUuid}/error-message-capture",
+      "sdk": "required",
+      "operationId": "setSiteErrorMessageCapture",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ],
+      "example": "examples/setSiteErrorMessageCapture.json"
     },
     {
       "id": "analytics-api ANY /.well-known/oauth-protected-resource",

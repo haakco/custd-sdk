@@ -13,7 +13,7 @@ from collections.abc import Mapping
 from typing import Literal, TypedDict
 
 from ._wire import answer, decode, exchange, request
-from .app_items import APP_READ_MODIFIED, APP_READ_NOT_MODIFIED, AppConditionalRead
+from .app_discovery import APP_READ_MODIFIED, APP_READ_NOT_MODIFIED, AppConditionalRead
 from .client import AdminClient, quote_path
 
 ProtectedDomainSource = Literal["ranking", "operator"]

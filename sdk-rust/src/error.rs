@@ -18,6 +18,8 @@ pub enum Error {
     InvalidResponse(String),
     /// The caller's input cannot be sent.
     InvalidInput(String),
+    /// A local client rate or concurrency limit refused the call.
+    RateLimited(String),
     /// Device-code login ended without a token.
     DeviceLogin(DeviceLoginError),
 }
@@ -56,7 +58,7 @@ pub struct Problem {
 }
 
 impl ApiError {
-    /// The problem's `code`, such as `app_item_meeting_step_refused`, when Custd sent one.
+    /// The problem's `code`, such as `app_alert_no_verified_email`, when Custd sent one.
     pub fn code(&self) -> Option<&str> {
         self.problem.as_ref()?.code.as_deref()
     }
@@ -80,6 +82,7 @@ impl fmt::Display for Error {
             Error::Decode(message) => write!(f, "custd: decode response: {message}"),
             Error::InvalidResponse(message) => write!(f, "custd: invalid response: {message}"),
             Error::InvalidInput(message) => write!(f, "custd: invalid input: {message}"),
+            Error::RateLimited(message) => write!(f, "custd: rate limited: {message}"),
             Error::DeviceLogin(error) => write!(f, "{error}"),
         }
     }

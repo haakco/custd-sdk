@@ -1,9 +1,25 @@
 import { SDK_VERSION } from "./version.js";
+/** Reads server error capture defaults from CUSTD_ERROR_WRITE_KEY and CUSTD_API_URL. */
+export function createErrorCaptureConfigFromEnv(overrides = {}) {
+    const { env: customEnv, ...rest } = overrides;
+    const source = customEnv ?? globalThis.process?.env ?? {};
+    const writeKey = (rest.writeKey ?? source.CUSTD_ERROR_WRITE_KEY ?? "").trim();
+    if (!writeKey)
+        throw new Error("custd: CUSTD_ERROR_WRITE_KEY is required");
+    const baseUrl = (rest.baseUrl ?? source.CUSTD_API_URL ?? "").trim();
+    const environment = (rest.environment ?? "").trim() || "production";
+    return { ...rest, baseUrl, writeKey, environment };
+}
+/** Constructs an ErrorCaptureClient from server environment defaults with optional overrides. */
+export function createErrorCaptureClientFromEnv(overrides = {}) {
+    return new ErrorCaptureClient(createErrorCaptureConfigFromEnv(overrides));
+}
 /** Pure formatter for authenticated application relays, including Expo without browser globals. */
 export function createErrorCaptureEvent(request, config) {
     if (!/^[a-zA-Z0-9._-]{1,64}$/u.test(config.environment) ||
         (config.release !== undefined && !/^[a-zA-Z0-9@._+-]{1,200}$/u.test(config.release)) ||
-        (config.eventId !== undefined && !/^[a-f0-9]{32}$/u.test(config.eventId))) {
+        (config.eventId !== undefined && !/^[a-f0-9]{32}$/u.test(config.eventId)) ||
+        (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash))) {
         throw new Error("custd: invalid error event configuration");
     }
     return {
@@ -15,18 +31,38 @@ export function createErrorCaptureEvent(request, config) {
         environment: config.environment,
         ...(config.release === undefined ? {} : { release: config.release }),
         ...(request.correlationId && ulid.test(request.correlationId) ? { correlationId: request.correlationId } : {}),
+        ...(request.userKeyHash === undefined ? {} : { userKeyHash: request.userKeyHash }),
     };
 }
+/** Pure lowercase SHA-256 hex digest of a trimmed non-empty user key (no node:crypto import). */
+export function hashUserKey(key) {
+    const trimmed = key.trim();
+    if (!trimmed)
+        throw new Error("custd: user key must not be empty");
+    return sha256Hex(new TextEncoder().encode(trimmed));
+}
 const maxCaptures = 20;
+const defaultRefillPerMinute = 20;
 const maxConcurrent = 4;
 const maxFrames = 24;
 const maxEnvelopeBytes = 16384;
+const maxScrubInputChars = 4096;
+const maxErrorMessageChars = 1024;
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u;
-/** Native Custd collector. No global scope, persisted queue, retries or third-party collector. */
+const hex64 = /^[a-f0-9]{64}$/u;
+const hex32 = /^[0-9a-f]{32}$/u;
+const hex16 = /^[0-9a-f]{16}$/u;
+const scrubEmail = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu;
+const scrubBearer = /\b(bearer)\s+[A-Za-z0-9._~+/=-]+/giu;
+const scrubApiKey = /\b(?:site_pk_|sk_live_|sk_test_|pk_live_|pk_test_|custd_|gh[pousr]_|AKIA)[A-Za-z0-9_-]{8,}/gu;
+const scrubSecret = /\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|authorization|cookie|set-cookie|client[_-]?secret|private[_-]?key|dsn|credential)\s*([=:])\s*(?:"[^"]*"|'[^']*'|[^\s,;&)]+)/giu;
+const scrubDigits = /\d{8,}/gu;
+const repoFramePath = /^(?!.*\.\.)(?:[A-Za-z0-9_.+[\]-]+\/)*[A-Za-z0-9_.+[\]-]{1,128}\.(?:go|[cm]?js|jsx|tsx?|bundle)$/u;
+/** Native Custd collector with a refilling 20-event burst bucket. No persisted queue or retries. */
 export class ErrorCaptureClient {
     constructor(config) {
         this.config = config;
-        this.captures = 0;
+        this.tokens = maxCaptures;
         this.concurrent = 0;
         const url = new URL(config.baseUrl);
         const local = ["localhost", "127.0.0.1", "[::1]", "host.docker.internal"].includes(url.hostname);
@@ -43,10 +79,87 @@ export class ErrorCaptureClient {
         }
         this.origin = url.origin;
         this.send = config.fetch ?? globalThis.fetch.bind(globalThis);
+        this.now = config.now ?? Date.now;
+        const rate = config.refillPerMinute !== undefined && config.refillPerMinute >= 0
+            ? config.refillPerMinute
+            : defaultRefillPerMinute;
+        this.refillPerMs = rate / 60000;
+        this.lastRefillMs = this.now();
+    }
+    tryAcquire() {
+        const current = this.now();
+        const elapsed = Math.max(0, current - this.lastRefillMs);
+        this.lastRefillMs = current;
+        this.tokens = Math.min(maxCaptures, this.tokens + elapsed * this.refillPerMs);
+        if (this.tokens < 1 || this.concurrent >= maxConcurrent)
+            return false;
+        this.tokens -= 1;
+        this.concurrent += 1;
+        return true;
     }
     /** Always resolves: optional diagnostics never changes the operation that failed. */
     async captureException(request) {
-        return this.deliver(() => createErrorCaptureEvent(request, this.config));
+        if (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash)) {
+            return { outcome: "rejected" };
+        }
+        const scrubbedMessage = this.config.includeErrorMessage
+            ? scrubErrorMessage(extractErrorMessage(request.error))
+            : undefined;
+        return this.deliver(() => createErrorCaptureEvent(request, this.config), scrubbedMessage);
+    }
+    /** Sends an exception-less message event matching Custd's rich error-occurred schema. */
+    async captureMessage(request) {
+        if (!request.message ||
+            typeof request.message !== "string" ||
+            (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash))) {
+            return { outcome: "rejected" };
+        }
+        if (!this.tryAcquire())
+            return { outcome: "limited" };
+        try {
+            const id = createOpaqueEventId();
+            const tags = { ...(request.tags ?? {}) };
+            if (request.correlationId && ulid.test(request.correlationId))
+                tags.correlation_id = request.correlationId;
+            if (request.commit && /^[0-9a-f]{7,40}$/iu.test(request.commit))
+                tags.commit = request.commit;
+            const contexts = { ...(request.contexts ?? {}) };
+            if (request.traceId && hex32.test(request.traceId)) {
+                contexts.trace = {
+                    ...(contexts.trace ?? {}),
+                    trace_id: request.traceId,
+                    ...(request.spanId && hex16.test(request.spanId) ? { span_id: request.spanId } : {}),
+                };
+            }
+            const event = {
+                event_id: id,
+                timestamp: new Date(this.now()).toISOString(),
+                platform: "javascript",
+                level: request.level ?? "info",
+                message: request.message.slice(0, 4096),
+                environment: this.config.environment,
+                release: this.config.release,
+                sdk: { name: "custd.javascript", version: SDK_VERSION },
+                exception: { values: [] },
+            };
+            if (request.userKeyHash !== undefined)
+                event.user = { id: request.userKeyHash };
+            if (Object.keys(tags).length > 0)
+                event.tags = tags;
+            if (Object.keys(contexts).length > 0)
+                event.contexts = contexts;
+            if (request.breadcrumbs?.length)
+                event.breadcrumbs = { values: request.breadcrumbs };
+            if (request.extra && Object.keys(request.extra).length > 0)
+                event.extra = request.extra;
+            return await this.sendEnvelope(id, event);
+        }
+        catch {
+            return { outcome: "unavailable" };
+        }
+        finally {
+            this.concurrent -= 1;
+        }
     }
     /**
      * Relay one event an application formatted with createErrorCaptureEvent. The environment and
@@ -62,50 +175,36 @@ export class ErrorCaptureClient {
             ...(this.config.release === undefined ? {} : { release: this.config.release }),
         }));
     }
-    async deliver(format) {
-        if (this.captures >= maxCaptures || this.concurrent >= maxConcurrent)
+    async deliver(format, scrubbedMessage) {
+        if (!this.tryAcquire())
             return { outcome: "limited" };
-        this.captures += 1;
-        this.concurrent += 1;
         try {
             const capture = format();
-            const id = capture.eventId ?? crypto.randomUUID().replace(/-/gu, "");
-            const header = {
-                event_id: id,
-                dsn: `${this.origin.replace("://", `://${this.config.writeKey}@`)}/api/v1/errors/1`,
-            };
+            const id = capture.eventId ?? createOpaqueEventId();
+            const message = scrubbedMessage || undefined;
             const event = {
                 event_id: id,
-                timestamp: new Date().toISOString(),
+                timestamp: new Date(this.now()).toISOString(),
                 platform: capture.platform,
                 level: "error",
+                ...(message === undefined ? {} : { message }),
                 environment: capture.environment,
                 release: capture.release,
                 sdk: { name: "custd.javascript", version: SDK_VERSION },
+                ...(capture.userKeyHash === undefined ? {} : { user: { id: capture.userKeyHash } }),
                 tags: capture.correlationId ? { correlation_id: capture.correlationId } : undefined,
                 exception: {
                     values: [
                         {
                             type: capture.exceptionType,
+                            ...(message === undefined ? {} : { value: message }),
                             mechanism: { handled: capture.mode !== "unhandled" },
                             stacktrace: { frames: capture.frames },
                         },
                     ],
                 },
             };
-            const body = [JSON.stringify(header), '{"type":"event"}', JSON.stringify(event)].join("\n");
-            if (new TextEncoder().encode(body).length > maxEnvelopeBytes)
-                return { outcome: "limited" };
-            const response = await this.send(`${this.origin}/api/v1/errors/api/1/envelope/`, {
-                method: "POST",
-                body,
-                headers: { "Content-Type": "text/plain" },
-                credentials: "omit",
-                redirect: "error",
-                referrerPolicy: "no-referrer",
-                signal: AbortSignal.timeout(2000),
-            });
-            return { outcome: response.ok ? "accepted" : "rejected", status: response.status };
+            return await this.sendEnvelope(id, event);
         }
         catch {
             return { outcome: "unavailable" };
@@ -114,6 +213,31 @@ export class ErrorCaptureClient {
             this.concurrent -= 1;
         }
     }
+    async sendEnvelope(id, event) {
+        const header = {
+            event_id: id,
+            dsn: `${this.origin.replace("://", `://${this.config.writeKey}@`)}/api/v1/errors/1`,
+        };
+        const body = [JSON.stringify(header), '{"type":"event"}', JSON.stringify(event)].join("\n");
+        if (new TextEncoder().encode(body).length > maxEnvelopeBytes)
+            return { outcome: "limited" };
+        const response = await this.send(`${this.origin}/api/v1/errors/api/1/envelope/`, {
+            method: "POST",
+            body,
+            headers: { "Content-Type": "text/plain" },
+            credentials: "omit",
+            redirect: "error",
+            referrerPolicy: "no-referrer",
+            signal: AbortSignal.timeout(2000),
+        });
+        return { outcome: response.ok ? "accepted" : "rejected", status: response.status };
+    }
+}
+function createOpaqueEventId() {
+    if (typeof globalThis.crypto?.randomUUID === "function") {
+        return globalThis.crypto.randomUUID().replace(/-/gu, "");
+    }
+    return Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join("");
 }
 const eventFields = new Set([
     "eventId",
@@ -124,8 +248,9 @@ const eventFields = new Set([
     "environment",
     "release",
     "correlationId",
+    "userKeyHash",
 ]);
-const frameFields = new Set(["filename", "lineno", "colno"]);
+const frameFields = new Set(["filename", "function", "lineno", "colno"]);
 const integerWithin = (value, low, high) => typeof value === "number" && Number.isInteger(value) && value >= low && value <= high;
 const optionalMatch = (value, pattern) => value === undefined || (typeof value === "string" && pattern.test(value));
 /** The relay boundary check: the declared type is not trusted, because the value arrived as JSON. */
@@ -143,6 +268,7 @@ function validErrorCaptureEvent(value) {
         optionalMatch(event.release, /^[a-zA-Z0-9@._+-]{1,200}$/u) &&
         optionalMatch(event.eventId, /^[a-f0-9]{32}$/u) &&
         optionalMatch(event.correlationId, ulid) &&
+        optionalMatch(event.userKeyHash, hex64) &&
         Array.isArray(event.frames) &&
         event.frames.length <= maxFrames &&
         event.frames.every(validErrorFrame));
@@ -153,7 +279,9 @@ function validErrorFrame(value) {
     const frame = value;
     return (Object.keys(frame).every((field) => frameFields.has(field)) &&
         typeof frame.filename === "string" &&
-        /^[A-Za-z0-9_.+[\]-]{1,128}\.(?:go|[cm]?js|jsx|tsx?|bundle)$/u.test(frame.filename) &&
+        frame.filename.length <= 256 &&
+        repoFramePath.test(frame.filename) &&
+        optionalMatch(frame.function, /^[A-Za-z0-9_.$/<>()[\]-]{1,200}$/u) &&
         integerWithin(frame.lineno, 1, 1000000) &&
         (frame.colno === undefined || integerWithin(frame.colno, 0, 2147483647)));
 }
@@ -224,4 +352,106 @@ export function installNativeErrorCapture(source, capture) {
         if (source.getGlobalHandler() === handler)
             source.setGlobalHandler(original);
     };
+}
+/** Capture unhandled promise rejections in React Native / Hermes without crashing or patching globals. */
+export function installNativeUnhandledRejectionCapture(tracker, capture) {
+    tracker.enable({
+        allRejections: true,
+        onUnhandled: (_id, error) => {
+            try {
+                void Promise.resolve(capture({ error, mode: "unhandled" })).catch(() => undefined);
+            }
+            catch {
+                // Optional capture cannot disrupt native promise rejection handling.
+            }
+        },
+    });
+    return () => {
+        tracker.disable();
+    };
+}
+function extractErrorMessage(error) {
+    if (error instanceof Error && typeof error.message === "string")
+        return error.message;
+    if (typeof error === "string")
+        return error;
+    return "";
+}
+function scrubErrorMessage(raw) {
+    if (!raw)
+        return "";
+    return raw
+        .slice(0, maxScrubInputChars)
+        .replace(scrubEmail, "[email]")
+        .replace(scrubBearer, "$1 [redacted]")
+        .replace(scrubApiKey, "[redacted]")
+        .replace(scrubSecret, "$1$2[redacted]")
+        .replace(scrubDigits, "[number]")
+        .trim()
+        .slice(0, maxErrorMessageChars);
+}
+const sha256K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,
+    0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786,
+    0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8,
+    0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13,
+    0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819,
+    0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a,
+    0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+    0xc67178f2,
+]);
+function sha256Hex(bytes) {
+    const paddedLen = Math.ceil((bytes.length + 9) / 64) * 64;
+    const buf = new Uint8Array(paddedLen);
+    buf.set(bytes);
+    buf[bytes.length] = 0x80;
+    const view = new DataView(buf.buffer);
+    const bitLen = bytes.length * 8;
+    view.setUint32(paddedLen - 8, Math.floor(bitLen / 0x100000000), false);
+    view.setUint32(paddedLen - 4, bitLen >>> 0, false);
+    let h0 = 0x6a09e667;
+    let h1 = 0xbb67ae85;
+    let h2 = 0x3c6ef372;
+    let h3 = 0xa54ff53a;
+    let h4 = 0x510e527f;
+    let h5 = 0x9b05688c;
+    let h6 = 0x1f83d9ab;
+    let h7 = 0x5be0cd19;
+    const w = new Uint32Array(64);
+    const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+    for (let offset = 0; offset < paddedLen; offset += 64) {
+        for (let i = 0; i < 16; i += 1)
+            w[i] = view.getUint32(offset + i * 4, false);
+        for (let i = 16; i < 64; i += 1) {
+            const s0 = rotr(w[i - 15], 7) ^ rotr(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+            const s1 = rotr(w[i - 2], 17) ^ rotr(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+            w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+        }
+        let [a, b, c, d, e, f, g, h] = [h0, h1, h2, h3, h4, h5, h6, h7];
+        for (let i = 0; i < 64; i += 1) {
+            const s1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+            const ch = (e & f) ^ (~e & g);
+            const temp1 = (h + s1 + ch + sha256K[i] + w[i]) >>> 0;
+            const s0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+            const maj = (a & b) ^ (a & c) ^ (b & c);
+            const temp2 = (s0 + maj) >>> 0;
+            h = g;
+            g = f;
+            f = e;
+            e = (d + temp1) >>> 0;
+            d = c;
+            c = b;
+            b = a;
+            a = (temp1 + temp2) >>> 0;
+        }
+        h0 = (h0 + a) >>> 0;
+        h1 = (h1 + b) >>> 0;
+        h2 = (h2 + c) >>> 0;
+        h3 = (h3 + d) >>> 0;
+        h4 = (h4 + e) >>> 0;
+        h5 = (h5 + f) >>> 0;
+        h6 = (h6 + g) >>> 0;
+        h7 = (h7 + h) >>> 0;
+    }
+    return [h0, h1, h2, h3, h4, h5, h6, h7].map((v) => v.toString(16).padStart(8, "0")).join("");
 }

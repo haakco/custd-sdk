@@ -1,4 +1,3 @@
-import { AppItemsClient } from "./app-items.js";
 import { AppPushChannel, type AppWebSocketFactory } from "./app-push.js";
 import { BrowserSignIn, type CustdDiscoveryDocument, type CustdDiscoverySignIn, type SignInStorage } from "./browser-sign-in.js";
 import { type BrowserIdentityMode, type BrowserTracker, type BrowserTrackerConfig } from "./browser-tracker.js";
@@ -72,9 +71,7 @@ export type HostedApp<TEvents extends AppEventMap = AppEventMap> = {
     errorCapture?: HostedAppErrorCapture;
     /** Present when sign-in is enabled. Call `restore()` on page load (the React provider does). */
     signIn?: BrowserSignIn;
-    /** Present when app data is enabled: create, read and change the app's items. */
-    appItems?: AppItemsClient;
-    /** Shared realtime WebSocket channel for item watches and app realtime channels, when push is enabled. */
+    /** Shared realtime WebSocket channel for app realtime channels, when push is enabled. */
     pushChannel?: AppPushChannel;
     /** Capabilities the discovery file enabled that could not start. The app keeps working. */
     problems: HostedAppError[];
@@ -99,7 +96,7 @@ export type HostedAppOptions = {
     discoveryUrl?: string;
     /** Used for discovery, site config, error capture and sign-in; the tracker uses the global fetch. */
     fetch?: typeof fetch;
-    /** Opens the realtime socket for watched app reads; see `AppItemsClientConfig.webSocket`. */
+    /** Opens the realtime socket for watched app channels. */
     webSocket?: AppWebSocketFactory | null;
     /** Release reported with captured errors, such as the build's commit. */
     release?: string;

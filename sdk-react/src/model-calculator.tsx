@@ -2,18 +2,14 @@ import {
   APP_MODEL_ERROR_CODES,
   APP_MODEL_INPUT_SHAPES,
   APP_MODEL_QUANTITY_KINDS,
-  type AppItemAccess,
   AppItemError,
-  type AppItemsClient,
   type AppModelInput,
   type AppModelQuantity,
   type AppModelQuantityResult,
   type AppModelQueuedRunFailure,
   type AppModelVersion,
-  HOSTED_APP_STATUSES,
 } from "@haakco/custd-sdk/browser";
 import { type CSSProperties, type FormEvent, useId, useState } from "react";
-import { useOptionalCustdHostedApp } from "./hosted-app.js";
 import { formatModelNumber, formatModelValue, parseModelValue, rangeDistributionOf } from "./model-shorthand.js";
 
 /** One input value the calculator tries, in place of the saved one, for this run only. */
@@ -54,15 +50,8 @@ export type ModelCalculatorProps = {
   outputs: string[];
   /** Results shown before the first calculation, such as the latest run. */
   baseline?: ModelCalculatorResult;
-  /**
-   * Runs the version with the form's values without saving anything. Defaults to the client's
-   * `calculateModel` when `access` is given; absent both, the form is read-only.
-   */
+  /** Runs the version with the form's values without saving anything. Absent, the form is read-only. */
   calculate?: (request: ModelCalculatorRequest) => Promise<ModelCalculatorResult>;
-  /** The item's link token, or `{ item }` for a signed-in owner; any link may calculate. */
-  access?: AppItemAccess;
-  /** Defaults to the `CustdHostedAppProvider` app's `appItems`. */
-  client?: AppItemsClient;
   labels?: Partial<ModelCalculatorLabels>;
   className?: string;
   style?: CSSProperties;
@@ -91,19 +80,12 @@ export function ModelCalculator({
   inputs,
   outputs,
   baseline,
-  calculate: given,
-  access,
-  client,
+  calculate,
   labels: overrides,
   className,
   style,
 }: ModelCalculatorProps) {
   const labels = { ...DEFAULT_LABELS, ...overrides };
-  const hosted = useOptionalCustdHostedApp();
-  const runner = client ?? (hosted?.status === HOSTED_APP_STATUSES.ready ? hosted.app.appItems : undefined);
-  const calculate =
-    given ??
-    (runner && access ? (request: ModelCalculatorRequest) => runner.calculateModel(access, request) : undefined);
   const formId = useId();
   const [fields, setFields] = useState<Field[]>(() => calculatorFields(version.quantities, inputs));
   const [errors, setErrors] = useState<Record<string, string>>({});

@@ -31,6 +31,10 @@ final readonly class ErrorIssue
         public ?string $regressedAt = null,
         public ?string $resolvedAt = null,
         public ?string $resolvedRelease = null,
+        public ?string $appEnvironmentId = null,
+        public ?string $appName = null,
+        public ?string $environmentName = null,
+        public int $affectedUsers = 0,
     ) {
     }
 
@@ -55,6 +59,10 @@ final readonly class ErrorIssue
             Fields::optionalString($payload, 'regressedAt'),
             Fields::optionalString($payload, 'resolvedAt'),
             Fields::optionalString($payload, 'resolvedRelease'),
+            Fields::optionalString($payload, 'appEnvironmentId'),
+            Fields::optionalString($payload, 'appName'),
+            Fields::optionalString($payload, 'environmentName'),
+            Fields::optionalInteger($payload, 'affectedUsers') ?? 0,
         );
     }
 }

@@ -126,4 +126,144 @@ final class ErrorCaptureTest extends TestCase
             'missing environment' => [['environment' => null]],
         ];
     }
+
+    public function test_refills_capture_budget_and_supports_message_and_repo_relative_frames(): void
+    {
+        $clock = 1000.0;
+        $lastBody = '';
+        $client = new Client(
+            new Config(
+                'https://errors.example.test',
+                'site_pk_'.str_repeat('a', 48),
+                'production',
+                '1.2.3',
+                '/workspace/app',
+                20,
+                function () use (&$clock): float {
+                    return $clock;
+                },
+            ),
+            function (DeliveryRequest $request) use (&$lastBody): int {
+                $lastBody = $request->body;
+
+                return 202;
+            },
+        );
+        for ($i = 0; $i < 20; $i++) {
+            self::assertSame(CaptureOutcome::Accepted, $client->captureMessage('burst')->outcome);
+        }
+        self::assertSame(CaptureOutcome::Limited, $client->captureMessage('capped')->outcome);
+        $clock += 6.0;
+        $traceId = '0123456789abcdef0123456789abcdef';
+        $spanId = '0123456789abcdef';
+        self::assertSame(
+            CaptureOutcome::Accepted,
+            $client->captureMessage('recovered', 'warning', null, $traceId, $spanId, 'abcdef1234567', ['flow' => 'pay'])->outcome,
+        );
+        self::assertStringContainsString('"message":"recovered"', $lastBody);
+        self::assertStringContainsString($traceId, $lastBody);
+        self::assertStringContainsString('"values":[]', $lastBody);
+
+        $error = new \ErrorException('boom', 0, E_ERROR, '/workspace/app/src/Billing/Charge.php', 55);
+        self::assertSame(CaptureOutcome::Accepted, $client->captureException(new CaptureRequest($error))->outcome);
+        self::assertStringContainsString('src\/Billing\/Charge.php', $lastBody);
+    }
+
+    public function test_from_env_uses_defaults_and_requires_write_key(): void
+    {
+        try {
+            Config::fromEnv(env: []);
+            self::fail('expected InvalidArgumentException');
+        } catch (\InvalidArgumentException $e) {
+            self::assertStringContainsString('CUSTD_ERROR_WRITE_KEY', $e->getMessage());
+        }
+        $key = 'site_pk_'.str_repeat('k', 48);
+        $config = Config::fromEnv(env: [
+            'CUSTD_ERROR_WRITE_KEY' => $key,
+            'CUSTD_API_URL' => 'https://api.example.test',
+        ]);
+        self::assertSame('https://api.example.test', $config->origin);
+        self::assertSame('production', $config->environment);
+        self::assertStringContainsString($key, $config->dsn);
+        $client = Client::fromEnv(
+            transport: static fn (DeliveryRequest $request): int => 202,
+            env: ['CUSTD_ERROR_WRITE_KEY' => $key, 'CUSTD_API_URL' => 'https://api.example.test'],
+        );
+        self::assertSame(CaptureOutcome::Accepted, $client->captureMessage('ok')->outcome);
+    }
+
+    public function test_error_message_is_off_by_default_and_scrubbed_when_opted_in(): void
+    {
+        $lastBody = '';
+        $transport = function (DeliveryRequest $request) use (&$lastBody): int {
+            $lastBody = $request->body;
+
+            return 202;
+        };
+        $raw = 'failed for alice@example.test Bearer eyJhbGciOiJIUzI1NiJ9.abc site_pk_'.str_repeat('x', 32).' password=supersecret order 123456789012';
+        $defaultClient = new Client(new Config('https://errors.example.test', 'site_pk_'.str_repeat('m', 48), 'test'), $transport);
+        self::assertSame(CaptureOutcome::Accepted, $defaultClient->captureException(new CaptureRequest(new \RuntimeException($raw)))->outcome);
+        self::assertStringNotContainsString('"value"', $lastBody);
+        self::assertStringNotContainsString('"message"', $lastBody);
+        self::assertStringNotContainsString('alice@example.test', $lastBody);
+
+        $optInClient = new Client(
+            new Config('https://errors.example.test', 'site_pk_'.str_repeat('m', 48), 'test', includeErrorMessage: true),
+            $transport,
+        );
+        self::assertSame(CaptureOutcome::Accepted, $optInClient->captureException(new CaptureRequest(new \RuntimeException($raw)))->outcome);
+        $event = json_decode(explode("\n", $lastBody)[2], true, flags: JSON_THROW_ON_ERROR);
+        $scrubbed = $event['exception']['values'][0]['value'];
+        self::assertSame($scrubbed, $event['message']);
+        foreach (['alice@example.test', 'eyJhbGciOiJIUzI1NiJ9', 'site_pk_', 'supersecret', '123456789012'] as $forbidden) {
+            self::assertStringNotContainsString($forbidden, $scrubbed);
+        }
+        foreach (['[email]', '[redacted]', '[number]'] as $marker) {
+            self::assertStringContainsString($marker, $scrubbed);
+        }
+
+        self::assertSame(CaptureOutcome::Accepted, $optInClient->captureException(new CaptureRequest(new \RuntimeException(str_repeat('a', 1500))))->outcome);
+        $longEvent = json_decode(explode("\n", $lastBody)[2], true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(1024, strlen($longEvent['exception']['values'][0]['value']));
+    }
+
+    public function test_hash_user_key_and_user_key_hash_validation(): void
+    {
+        $hash = Client::hashUserKey('  alice@example.test  ');
+        self::assertSame($hash, Client::hashUserKey('alice@example.test'));
+        self::assertSame(1, preg_match('/^[a-f0-9]{64}$/D', $hash));
+        self::assertStringNotContainsString('alice', $hash);
+        self::assertSame('ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad', Client::hashUserKey('abc'));
+
+        try {
+            Client::hashUserKey('   ');
+            self::fail('expected InvalidArgumentException');
+        } catch (\InvalidArgumentException) {
+            // expected
+        }
+
+        $sent = 0;
+        $lastBody = '';
+        $client = new Client(
+            new Config('https://errors.example.test', 'site_pk_'.str_repeat('u', 48), 'test'),
+            function (DeliveryRequest $request) use (&$sent, &$lastBody): int {
+                $sent++;
+                $lastBody = $request->body;
+
+                return 202;
+            },
+        );
+        self::assertSame(CaptureOutcome::Rejected, $client->captureException(new CaptureRequest(new \RuntimeException('boom'), userKeyHash: 'alice@example.test'))->outcome);
+        self::assertSame(CaptureOutcome::Rejected, $client->captureMessage('hi', userKeyHash: 'NOTHEX')->outcome);
+        self::assertSame(0, $sent);
+
+        self::assertSame(CaptureOutcome::Accepted, $client->captureException(new CaptureRequest(new \RuntimeException('boom'), userKeyHash: $hash))->outcome);
+        $event = json_decode(explode("\n", $lastBody)[2], true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(['id' => $hash], $event['user']);
+        self::assertStringNotContainsString('alice@example.test', $lastBody);
+
+        self::assertSame(CaptureOutcome::Accepted, $client->captureMessage('hi', userKeyHash: $hash)->outcome);
+        $msgEvent = json_decode(explode("\n", $lastBody)[2], true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(['id' => $hash], $msgEvent['user']);
+    }
 }

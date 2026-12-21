@@ -68,12 +68,13 @@ const (
 // ErrorIssueListOptions filters and pages a tenant's error issues. Empty
 // fields and a zero Limit use the server defaults.
 type ErrorIssueListOptions struct {
-	CompanySlug string
-	SiteUUID    string
-	State       ErrorIssueStateFilter
-	Sort        ErrorIssueSort
-	Limit       int64
-	Cursor      string
+	CompanySlug      string
+	SiteUUID         string
+	AppEnvironmentID string
+	State            ErrorIssueStateFilter
+	Sort             ErrorIssueSort
+	Limit            int64
+	Cursor           string
 }
 
 type AuthDomainImageOverrideSetRequest struct {
@@ -102,6 +103,24 @@ type AuthDomainImageOverrideStatus struct {
 type MintAuthDomainRequest struct {
 	Label string `json:"label"`
 }
+
+// AppItemKind is the kind of an app item.
+type AppItemKind string
+
+const (
+	AppItemKindMeasurementProject AppItemKind = "measurement_project"
+	AppItemKindLinkCollection     AppItemKind = "link_collection"
+	AppItemKindUncertaintyModel   AppItemKind = "uncertainty_model"
+	AppItemKindPlan               AppItemKind = "plan"
+)
+
+// AppItemRole is whether a person owns an app item or has it shared with them.
+type AppItemRole string
+
+const (
+	AppItemRoleOwner AppItemRole = "owner"
+	AppItemRoleShare AppItemRole = "share"
+)
 
 type AppItemEnvironmentLink struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -478,24 +497,28 @@ const (
 )
 
 type ErrorIssue struct {
-	Culprit         string          `json:"culprit"`
-	Environments    []string        `json:"environments"`
-	EventCount      int64           `json:"eventCount"`
-	ExceptionType   string          `json:"exceptionType"`
-	Fingerprint     string          `json:"fingerprint"`
-	FirstRelease    string          `json:"firstRelease"`
-	FirstSeenAt     time.Time       `json:"firstSeenAt"`
-	LastRelease     string          `json:"lastRelease"`
-	LastSeenAt      time.Time       `json:"lastSeenAt"`
-	Platform        string          `json:"platform"`
-	RegressedAt     *time.Time      `json:"regressedAt,omitempty"`
-	ResolvedAt      *time.Time      `json:"resolvedAt,omitempty"`
-	ResolvedRelease string          `json:"resolvedRelease,omitempty"`
-	SiteName        string          `json:"siteName"`
-	SiteUUID        string          `json:"siteUuid"`
-	State           ErrorIssueState `json:"state"`
-	Title           string          `json:"title"`
-	UUID            string          `json:"uuid"`
+	AffectedUsers    int64           `json:"affectedUsers,omitempty"`
+	AppEnvironmentID string          `json:"appEnvironmentId,omitempty"`
+	AppName          string          `json:"appName,omitempty"`
+	Culprit          string          `json:"culprit"`
+	EnvironmentName  string          `json:"environmentName,omitempty"`
+	Environments     []string        `json:"environments"`
+	EventCount       int64           `json:"eventCount"`
+	ExceptionType    string          `json:"exceptionType"`
+	Fingerprint      string          `json:"fingerprint"`
+	FirstRelease     string          `json:"firstRelease"`
+	FirstSeenAt      time.Time       `json:"firstSeenAt"`
+	LastRelease      string          `json:"lastRelease"`
+	LastSeenAt       time.Time       `json:"lastSeenAt"`
+	Platform         string          `json:"platform"`
+	RegressedAt      *time.Time      `json:"regressedAt,omitempty"`
+	ResolvedAt       *time.Time      `json:"resolvedAt,omitempty"`
+	ResolvedRelease  string          `json:"resolvedRelease,omitempty"`
+	SiteName         string          `json:"siteName"`
+	SiteUUID         string          `json:"siteUuid"`
+	State            ErrorIssueState `json:"state"`
+	Title            string          `json:"title"`
+	UUID             string          `json:"uuid"`
 }
 
 type ErrorIssueListResponse struct {
@@ -814,8 +837,8 @@ func (c *RLSAdminClient) GetPlanProof(ctx context.Context, planUUID string) (*RL
 func (c *ErrorIssueAdminClient) List(ctx context.Context, options ErrorIssueListOptions) (*ErrorIssueListResponse, error) {
 	var out ErrorIssueListResponse
 	path := siteQueryPath("/error-issues", url.Values{
-		companySlugQueryParameter: {options.CompanySlug}, "siteUuid": {options.SiteUUID}, "state": {string(options.State)},
-		"sort": {string(options.Sort)}, "limit": {positiveIntQuery(options.Limit)}, "cursor": {options.Cursor},
+		companySlugQueryParameter: {options.CompanySlug}, "siteUuid": {options.SiteUUID}, "appEnvironmentId": {options.AppEnvironmentID},
+		"state": {string(options.State)}, "sort": {string(options.Sort)}, "limit": {positiveIntQuery(options.Limit)}, "cursor": {options.Cursor},
 	})
 	err := c.admin.requestNonAdmin(ctx, http.MethodGet, c.admin.actingCompanyPath(path), nil, &out)
 	return &out, err

@@ -16,6 +16,10 @@
       "scopeCode": "example",
       "scopeUuid": "example"
     },
+    "linkedAppEnvironmentId": "example",
+    "linkedAppName": "example",
+    "linkedEnvironmentName": "example",
+    "managedByCustd": true,
     "name": "example",
     "rateLimitPerMinute": 1,
     "retentionDays": 1,
@@ -28,6 +32,7 @@
     "enabled": true,
     "environment": "example",
     "identityMode": "cookieless",
+    "managedByCustd": true,
     "name": "example",
     "rateLimitPerMinute": 1,
     "retentionDays": 1,

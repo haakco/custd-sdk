@@ -3,6 +3,7 @@ package custd
 import (
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -10,6 +11,10 @@ import (
 
 // SnapshotError freezes safe code locations before an asynchronous handoff. Error messages are never read.
 func SnapshotError(request CaptureExceptionRequest) ErrorCaptureEvent {
+	return snapshotErrorWithRoot(request, "")
+}
+
+func snapshotErrorWithRoot(request CaptureExceptionRequest, repoRoot string) ErrorCaptureEvent {
 	mode := request.Mode
 	if mode == "" {
 		mode = ErrorCaptureHandled
@@ -28,12 +33,14 @@ func SnapshotError(request CaptureExceptionRequest) ErrorCaptureEvent {
 	count := runtime.Callers(2, pcs)
 	iterator := runtime.CallersFrames(pcs[:count])
 	frames := make([]ErrorCaptureFrame, 0, count)
+	normalizedRoot := strings.TrimSuffix(filepath.ToSlash(strings.TrimSpace(repoRoot)), "/")
 	for {
 		frame, more := iterator.Next()
-		name := filepath.Base(frame.File)
-		internal := strings.HasPrefix(frame.Function, "github.com/haakco/custd-sdk-go/v3.") && (name == "error_capture.go" || name == "error_capture_snapshot.go" || name == "error_capture_reporter.go")
-		if !internal && captureFilenamePattern.MatchString(name) && frame.Line > 0 && frame.Line <= 1000000 {
-			frames = append(frames, ErrorCaptureFrame{Filename: name, Lineno: frame.Line})
+		base := filepath.Base(frame.File)
+		internal := strings.HasPrefix(frame.Function, "github.com/haakco/custd-sdk-go/v3.") && (base == "error_capture.go" || base == "error_capture_snapshot.go" || base == "error_capture_reporter.go")
+		relPath, fn := normalizeGoFrame(frame.File, frame.Function, normalizedRoot)
+		if !internal && validFramePath(relPath) && frame.Line > 0 && frame.Line <= 1000000 {
+			frames = append(frames, ErrorCaptureFrame{Filename: relPath, Function: fn, Lineno: frame.Line})
 		}
 		if !more {
 			break
@@ -43,11 +50,67 @@ func SnapshotError(request CaptureExceptionRequest) ErrorCaptureEvent {
 	for left, right := 0, len(frames)-1; left < right; left, right = left+1, right-1 {
 		frames[left], frames[right] = frames[right], frames[left]
 	}
-	return ErrorCaptureEvent{Platform: ErrorPlatformGo, ExceptionType: name, Frames: frames, Mode: mode, CorrelationID: request.CorrelationID}
+	return ErrorCaptureEvent{Platform: ErrorPlatformGo, ExceptionType: name, Frames: frames, Mode: mode, CorrelationID: request.CorrelationID, UserKeyHash: request.UserKeyHash}
+}
+
+func normalizeGoFrame(file, function, normalizedRoot string) (string, string) {
+	if normalizedRoot == "" {
+		return filepath.Base(file), ""
+	}
+	slashed := filepath.ToSlash(file)
+	prefix := normalizedRoot + "/"
+	rel := filepath.Base(file)
+	if strings.HasPrefix(slashed, prefix) {
+		rel = strings.TrimPrefix(slashed, prefix)
+	}
+	fn := ""
+	if captureFunctionPattern.MatchString(function) {
+		fn = function
+	}
+	return rel, fn
+}
+
+var (
+	scrubEmailPattern  = regexp.MustCompile(`[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`)
+	scrubBearerPattern = regexp.MustCompile(`(?i)\b(bearer)\s+[A-Za-z0-9._~+/=-]+`)
+	scrubAPIKeyPattern = regexp.MustCompile(`\b(?:site_pk_|sk_live_|sk_test_|pk_live_|pk_test_|custd_|gh[pousr]_|AKIA)[A-Za-z0-9_-]{8,}`)
+	scrubSecretPattern = regexp.MustCompile(`(?i)\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|authorization|cookie|set-cookie|client[_-]?secret|private[_-]?key|dsn|credential)\s*([=:])\s*(?:"[^"]*"|'[^']*'|[^\s,;&)]+)`)
+	scrubDigitsPattern = regexp.MustCompile(`\d{8,}`)
+)
+
+const (
+	maxScrubInputRunes   = 4096
+	maxErrorMessageRunes = 1024
+)
+
+func extractErrorMessage(value any) string {
+	switch err := value.(type) {
+	case error:
+		if err != nil {
+			return err.Error()
+		}
+	case string:
+		return err
+	}
+	return ""
+}
+
+func scrubErrorMessage(raw string) string {
+	if raw == "" {
+		return ""
+	}
+	s := truncateRunes(raw, maxScrubInputRunes)
+	s = scrubEmailPattern.ReplaceAllString(s, "[email]")
+	s = scrubBearerPattern.ReplaceAllString(s, "$1 [redacted]")
+	s = scrubAPIKeyPattern.ReplaceAllString(s, "[redacted]")
+	s = scrubSecretPattern.ReplaceAllString(s, "$1$2[redacted]")
+	s = scrubDigitsPattern.ReplaceAllString(s, "[number]")
+	return truncateRunes(strings.TrimSpace(s), maxErrorMessageRunes)
 }
 
 type errorEnvelopeException struct {
 	Type      string `json:"type"`
+	Value     string `json:"value,omitempty"`
 	Mechanism struct {
 		Handled bool `json:"handled"`
 	} `json:"mechanism"`
@@ -55,17 +118,22 @@ type errorEnvelopeException struct {
 		Frames []ErrorCaptureFrame `json:"frames"`
 	} `json:"stacktrace"`
 }
+type errorEnvelopeUser struct {
+	ID string `json:"id"`
+}
 type errorEnvelopeEvent struct {
 	ID          string        `json:"event_id"`
 	Timestamp   string        `json:"timestamp"`
 	Platform    ErrorPlatform `json:"platform"`
 	Level       string        `json:"level"`
+	Message     string        `json:"message,omitempty"`
 	Environment string        `json:"environment"`
 	Release     string        `json:"release,omitempty"`
 	SDK         struct {
 		Name    string `json:"name"`
 		Version string `json:"version"`
 	} `json:"sdk"`
+	User      *errorEnvelopeUser `json:"user,omitempty"`
 	Tags      *errorEnvelopeTags `json:"tags,omitempty"`
 	Exception struct {
 		Values []errorEnvelopeException `json:"values"`
@@ -75,14 +143,17 @@ type errorEnvelopeTags struct {
 	CorrelationID string `json:"correlation_id"`
 }
 
-func newErrorEnvelopeEvent(id string, input ErrorCaptureEvent) errorEnvelopeEvent {
-	event := errorEnvelopeEvent{ID: id, Timestamp: time.Now().UTC().Format(time.RFC3339Nano), Platform: input.Platform, Level: "error", Environment: input.Environment, Release: input.Release}
+func newErrorEnvelopeEvent(id string, input ErrorCaptureEvent, message string) errorEnvelopeEvent {
+	event := errorEnvelopeEvent{ID: id, Timestamp: time.Now().UTC().Format(time.RFC3339Nano), Platform: input.Platform, Level: "error", Message: message, Environment: input.Environment, Release: input.Release}
 	event.SDK.Name = "custd.go"
 	event.SDK.Version = Version
+	if input.UserKeyHash != "" {
+		event.User = &errorEnvelopeUser{ID: input.UserKeyHash}
+	}
 	if input.CorrelationID != "" {
 		event.Tags = &errorEnvelopeTags{CorrelationID: input.CorrelationID}
 	}
-	exception := errorEnvelopeException{Type: input.ExceptionType}
+	exception := errorEnvelopeException{Type: input.ExceptionType, Value: message}
 	exception.Mechanism.Handled = input.Mode != ErrorCaptureUnhandled
 	exception.Stacktrace.Frames = append([]ErrorCaptureFrame{}, input.Frames...)
 	event.Exception.Values = []errorEnvelopeException{exception}

@@ -31,6 +31,10 @@ final class ResponseFieldConformanceTest extends TestCase
         'ProtectedDomainExport.etag' => 'the server sends it as the ETag response header, so no body example can show it',
         'HostingStatus.nativeSignIn' => 'the server sends it since native sign-in (Custd N1); the snapshot example predates that release',
         'Declaration.storage' => 'the server sends managed storage volumes in 1B-b; the snapshot example predates that release',
+        'ErrorIssue.appEnvironmentId' => 'the server sends app attribution fields since Error Tracking E2c; the snapshot example predates that release',
+        'ErrorIssue.appName' => 'the server sends app attribution fields since Error Tracking E2c; the snapshot example predates that release',
+        'ErrorIssue.environmentName' => 'the server sends app attribution fields since Error Tracking E2c; the snapshot example predates that release',
+        'ErrorIssue.affectedUsers' => 'the server sends affected user counts since Error Tracking E2c; the snapshot example predates that release',
     ];
 
     /** Operations whose example is not the body the SDK method decodes. */

@@ -10,6 +10,7 @@ final readonly class CaptureRequest
         public \Throwable $error,
         public CaptureMode $mode = CaptureMode::Handled,
         public ?string $correlationId = null,
+        public ?string $userKeyHash = null,
     ) {
     }
 }

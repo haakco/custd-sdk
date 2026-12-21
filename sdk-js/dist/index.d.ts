@@ -2416,7 +2416,7 @@ export * from "./admin-system.js";
 export * from "./admin-uncertainty-models.js";
 export * from "./analytics-reads.js";
 export * from "./app-account.js";
-export { type CaptureExceptionRequest, createErrorCaptureEvent, ErrorCaptureClient, type ErrorCaptureConfig, type ErrorCaptureEvent, type ErrorCaptureEventConfig, type ErrorCaptureResult, type ErrorFrame, installBrowserErrorCapture, installNativeErrorCapture, type NativeErrorHandler, type NativeErrorSource, } from "./error-capture.js";
+export { type CaptureExceptionRequest, type CaptureMessageRequest, createErrorCaptureClientFromEnv, createErrorCaptureConfigFromEnv, createErrorCaptureEvent, ErrorCaptureClient, type ErrorCaptureConfig, type ErrorCaptureEnvOptions, type ErrorCaptureEvent, type ErrorCaptureEventConfig, type ErrorCaptureResult, type ErrorFrame, hashUserKey, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, type NativeErrorHandler, type NativeErrorSource, type NativeRejectionTracker, } from "./error-capture.js";
 export * from "./ingest-operations.js";
 export * from "./measurement.js";
 export * from "./public-reads.js";

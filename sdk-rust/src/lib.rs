@@ -26,8 +26,6 @@
 //!   one site monitor with its own write token.
 //! - [`redeem_site_ai_owner_handoff`] opens a [`SiteAIOwnerSession`] in which a data-space owner
 //!   changes their tenant's AI settings.
-//! - [`AppClient`] calls the hosted-app item routes (`/api/v1/app/`) with an app's Site key and a
-//!   link token, the signed-in user's token, or both: items, meetings, alerts and forecasts.
 //! - [`CustdClient`] also manages a project environment's server-side app hosting: its declaration,
 //!   deploys, removal, status, logs and resources, and the Custd GitHub App connection.
 //! - [`read_hosted_app_discovery`] reads a hosted app's `/.well-known/custd.json`.
@@ -52,7 +50,6 @@ mod app_files;
 mod app_hosting;
 mod app_hosting_domains;
 mod app_item_runs;
-mod app_meetings;
 mod app_models;
 mod app_notifications;
 mod app_processing;
@@ -140,12 +137,12 @@ mod uploads;
 mod workflow_timings;
 
 pub use app::{
-    APP_ITEM_KIND_LINK_COLLECTION, APP_ITEM_KIND_MEASUREMENT_PROJECT, APP_ITEM_KIND_MEETING,
-    APP_ITEM_KIND_PLAN, APP_ITEM_KIND_UNCERTAINTY_MODEL, AppClient, AppItem, AppItemCreate,
-    AppItemCreated, AppItemLink, AppItemLinkRotated, AppItemList, AppItemRead, AppItemSummary,
-    AppLink, AppLinkCollection, AppLinkCollectionEntry, AppMeasurementProjectCreate, AppPlan,
-    AppPlanForecast, AppPlanPart, AppPlanPartUpdate, AppPlanProgressBand, AppPlanProgressPoint,
-    AppPlanUpdate, AppReadOptions, Conditional,
+    APP_ITEM_KIND_LINK_COLLECTION, APP_ITEM_KIND_MEASUREMENT_PROJECT, APP_ITEM_KIND_PLAN,
+    APP_ITEM_KIND_UNCERTAINTY_MODEL, AppItem, AppItemCreate, AppItemCreated, AppItemLink,
+    AppItemLinkRotated, AppItemList, AppItemRead, AppItemSummary, AppLinkCollection,
+    AppLinkCollectionEntry, AppMeasurementProjectCreate, AppPlan, AppPlanForecast, AppPlanPart,
+    AppPlanPartUpdate, AppPlanProgressBand, AppPlanProgressPoint, AppPlanUpdate, AppReadOptions,
+    Conditional,
 };
 pub use app_alerts::{
     APP_ALERT_DESTINATION_SLACK, APP_ALERT_DESTINATION_WEBHOOK, APP_ALERT_EMAIL_CHECK_UNAVAILABLE,
@@ -192,11 +189,6 @@ pub use app_hosting::{
 };
 pub use app_hosting_domains::{
     AppHostingDomain, AppHostingDomainList, AppHostingDomainRecord, AppHostingDomainRequest,
-};
-pub use app_meetings::{
-    APP_ITEM_MEETING_STEP_REFUSED, AppMeeting, AppMeetingAction, AppMeetingAdjustment,
-    AppMeetingAllocationChange, AppMeetingBlock, AppMeetingBlockCreate, AppMeetingCreate,
-    AppMeetingMinutes, AppMeetingMinutesUpdate, AppMeetingSummary, AppPlanMeetingSummary,
 };
 pub use app_models::{
     AppModelHistogram, AppModelPercentiles, AppModelQuantityError, AppModelQuantityResult,
@@ -626,8 +618,8 @@ pub use domain_releases::{
 };
 pub use error_issues::{
     ErrorIssue, ErrorIssueDetail, ErrorIssueDetailWithCompanyName, ErrorIssueEvent,
-    ErrorIssueException, ErrorIssueFrame, ErrorIssueListResponse, ErrorIssueState,
-    ErrorIssueStateRequest, ErrorIssuesSort, ErrorIssuesState,
+    ErrorIssueException, ErrorIssueFrame, ErrorIssueListQuery, ErrorIssueListResponse,
+    ErrorIssueState, ErrorIssueStateRequest, ErrorIssuesSort, ErrorIssuesState,
 };
 pub use event_types::{
     EventCategoryConfig, EventCategoryConfigListResponse, EventCategoryConfigUpdateRequest,
@@ -768,11 +760,10 @@ pub use protected_domains::{
     ProtectedDomainSyncRemoveRequest,
 };
 pub use public_routes::{
-    AppAlertUnsubscribePage, AuthDomainMonitoringInventory, SiteStatusSubscriptionRequest,
-    SiteStatusSubscriptionToken, confirm_status_page_subscription, get_app_alert_unsubscribe_page,
-    get_site_config, read_app_host_discovery, read_auth_domain_monitoring_inventory,
-    read_public_status_page, read_shared_site_report, subscribe_to_status_page,
-    unsubscribe_app_alert_email, unsubscribe_from_status_page,
+    AuthDomainMonitoringInventory, SiteStatusSubscriptionRequest, SiteStatusSubscriptionToken,
+    confirm_status_page_subscription, get_site_config, read_app_host_discovery,
+    read_auth_domain_monitoring_inventory, read_public_status_page, read_shared_site_report,
+    subscribe_to_status_page, unsubscribe_from_status_page,
 };
 #[cfg(feature = "realtime")]
 pub use realtime::{
@@ -863,7 +854,10 @@ pub use site_ai_owner::{
     SiteAIOwnerHandoffRequest, SiteAIOwnerHandoffResponse, SiteAIOwnerSession, SiteAIOwnerSettings,
     redeem_site_ai_owner_handoff,
 };
-pub use site_collector::{ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode, SiteCollector};
+pub use site_collector::{
+    ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode, SiteCollector, hash_user_key,
+    scrub_error_message,
+};
 pub use site_insights_admin::{
     AccessLogHourReplay, AccessLogHourReplayPreviousStatus, AccessLogHourReplayRequest,
     SiteAIPlatformUsage, SiteAIPlatformUsagePeriod, SiteInsightsBacklog, SiteInsightsTaskList,

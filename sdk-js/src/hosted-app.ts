@@ -2,7 +2,6 @@
 // start tracking, error capture and sign-in as the file enables them. Starting
 // never throws; every failure comes back as a typed state the app can show.
 
-import { AppItemsClient } from "./app-items.js";
 import { AppPushChannel, type AppWebSocketFactory, appRealtimeUrl, globalWebSocketFactory } from "./app-push.js";
 import {
   BrowserSignIn,
@@ -109,9 +108,7 @@ export type HostedApp<TEvents extends AppEventMap = AppEventMap> = {
   errorCapture?: HostedAppErrorCapture;
   /** Present when sign-in is enabled. Call `restore()` on page load (the React provider does). */
   signIn?: BrowserSignIn;
-  /** Present when app data is enabled: create, read and change the app's items. */
-  appItems?: AppItemsClient;
-  /** Shared realtime WebSocket channel for item watches and app realtime channels, when push is enabled. */
+  /** Shared realtime WebSocket channel for app realtime channels, when push is enabled. */
   pushChannel?: AppPushChannel;
   /** Capabilities the discovery file enabled that could not start. The app keeps working. */
   problems: HostedAppError[];
@@ -138,7 +135,7 @@ export type HostedAppOptions = {
   discoveryUrl?: string;
   /** Used for discovery, site config, error capture and sign-in; the tracker uses the global fetch. */
   fetch?: typeof fetch;
-  /** Opens the realtime socket for watched app reads; see `AppItemsClientConfig.webSocket`. */
+  /** Opens the realtime socket for watched app channels. */
   webSocket?: AppWebSocketFactory | null;
   /** Release reported with captured errors, such as the build's commit. */
   release?: string;
@@ -183,16 +180,6 @@ export async function startHostedApp<TEvents extends AppEventMap = AppEventMap>(
   const pushChannel = createSocket
     ? new AppPushChannel(appRealtimeUrl(discovery.apiBaseUrl), discovery.browserKey, createSocket)
     : undefined;
-  const appItems = enabled.has(HOSTED_APP_CAPABILITIES.appData)
-    ? AppItemsClient.fromDiscovery(discovery, {
-        fetch: options.fetch,
-        userToken: () => liveAccessToken(signIn),
-        webSocket: options.webSocket,
-        pushChannel,
-      })
-    : undefined;
-  // Ownership is part of every read, so a sign-in, refresh or sign-out re-reads what is watched.
-  const unwatchSignIn = appItems && signIn?.subscribe(() => appItems.refreshAll());
   return {
     status: HOSTED_APP_STATUSES.ready,
     app: hostedApp<TEvents>({
@@ -200,9 +187,7 @@ export async function startHostedApp<TEvents extends AppEventMap = AppEventMap>(
       tracker,
       errorCapture,
       signIn,
-      appItems,
       pushChannel,
-      unwatchSignIn,
       problems,
     }),
   };
@@ -213,9 +198,7 @@ type StartedPieces = {
   tracker?: BrowserTracker;
   errorCapture?: HostedAppErrorCaptureStart;
   signIn?: BrowserSignIn;
-  appItems?: AppItemsClient;
   pushChannel?: AppPushChannel;
-  unwatchSignIn?: () => void;
   problems: HostedAppError[];
 };
 
@@ -227,7 +210,6 @@ function hostedApp<TEvents extends AppEventMap>(pieces: StartedPieces): HostedAp
     tracker,
     errorCapture: errorCapture?.client,
     signIn: pieces.signIn,
-    appItems: pieces.appItems,
     pushChannel: pieces.pushChannel,
     problems: pieces.problems,
     trackAppEvent: async (name, properties) => {
@@ -244,7 +226,6 @@ function hostedApp<TEvents extends AppEventMap>(pieces: StartedPieces): HostedAp
       stopped = true;
       tracker?.close();
       errorCapture?.uninstall();
-      pieces.unwatchSignIn?.();
     },
   };
 }
@@ -353,20 +334,6 @@ async function hostedSiteConfig(discovery: HostedAppDiscovery, fetchImpl: typeof
       HOSTED_APP_CAPABILITIES.tracking,
     );
   });
-}
-
-/** Starts a refresh this long before the access token expires, so long-open pages stay signed in. */
-const ACCESS_TOKEN_REFRESH_MS = 30_000;
-
-/**
- * The signed-in user's access token while it is still valid. Near expiry it starts `restore()`,
- * which refreshes the session (one shared request) or signs out with a visible error state.
- */
-function liveAccessToken(signIn: BrowserSignIn | undefined): string | undefined {
-  const session = signIn?.currentSession();
-  if (!signIn || !session) return undefined;
-  if (session.expiresAtMs - ACCESS_TOKEN_REFRESH_MS <= Date.now()) void signIn.restore();
-  return session.expiresAtMs > Date.now() ? session.accessToken : undefined;
 }
 
 function startErrorCapture(

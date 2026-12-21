@@ -519,9 +519,8 @@ a system administrator names the tenant with the optional `companySlug` argument
 where the route accepts one.
 
 - Hosted apps: `adminApps()`. App data from a hosted app's server side:
-  `appItems($siteKey, $origin, $userToken)` (Site key, link token or signed-in
-  user token; never this client's credential), `appProfile($accessToken)` and the
-  credential-free `publicReads()`: a published status page and its email
+  `appProfile($accessToken)` and the credential-free `publicReads()`: a published
+  status page and its email
   subscriptions (`statusPage()`, `subscribeToStatusPage()`,
   `confirmStatusPageSubscription()`, `unsubscribeFromStatusPage()`), a monitor's
   reports with its report path and write token (`submitSiteHeartbeat()`,

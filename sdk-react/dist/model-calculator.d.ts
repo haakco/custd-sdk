@@ -1,4 +1,4 @@
-import { type AppItemAccess, type AppItemsClient, type AppModelInput, type AppModelQuantityResult, type AppModelQueuedRunFailure, type AppModelVersion } from "@haakco/custd-sdk/browser";
+import { type AppModelInput, type AppModelQuantityResult, type AppModelQueuedRunFailure, type AppModelVersion } from "@haakco/custd-sdk/browser";
 import { type CSSProperties } from "react";
 /** One input value the calculator tries, in place of the saved one, for this run only. */
 export type ModelCalculatorInput = {
@@ -37,18 +37,11 @@ export type ModelCalculatorProps = {
     outputs: string[];
     /** Results shown before the first calculation, such as the latest run. */
     baseline?: ModelCalculatorResult;
-    /**
-     * Runs the version with the form's values without saving anything. Defaults to the client's
-     * `calculateModel` when `access` is given; absent both, the form is read-only.
-     */
+    /** Runs the version with the form's values without saving anything. Absent, the form is read-only. */
     calculate?: (request: ModelCalculatorRequest) => Promise<ModelCalculatorResult>;
-    /** The item's link token, or `{ item }` for a signed-in owner; any link may calculate. */
-    access?: AppItemAccess;
-    /** Defaults to the `CustdHostedAppProvider` app's `appItems`. */
-    client?: AppItemsClient;
     labels?: Partial<ModelCalculatorLabels>;
     className?: string;
     style?: CSSProperties;
 };
 /** A form over chosen inputs and outputs of a saved version. Calculating never changes the model. */
-export declare function ModelCalculator({ version, inputs, outputs, baseline, calculate: given, access, client, labels: overrides, className, style, }: ModelCalculatorProps): import("react").JSX.Element;
+export declare function ModelCalculator({ version, inputs, outputs, baseline, calculate, labels: overrides, className, style, }: ModelCalculatorProps): import("react").JSX.Element;

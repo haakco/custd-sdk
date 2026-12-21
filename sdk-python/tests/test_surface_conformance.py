@@ -37,12 +37,7 @@ from custd.admin_site_status_page import (
     subscribe_to_public_status_page,
     unsubscribe_from_public_status_page,
 )
-from custd.app_items import (
-    AppClient,
-    read_alert_unsubscribe_page,
-    read_app_discovery,
-    unsubscribe_alert_email_by_token,
-)
+from custd.app_discovery import read_app_discovery
 from custd.app_profile import CurrentAppProfileClient
 from custd.ingest_operations import (
     ErrorCaptureClient,
@@ -111,10 +106,6 @@ TIMING_OBSERVATION: Any = {
     "fact": {"kind": "run_started", "occurredAt": "2026-11-01T00:00:00Z"},
 }
 TIMING_DECLARATION: Any = {"workflowKey": "deploy", "name": "Deploy", "steps": []}
-LINK = "l" * 43
-APP_ITEM_PROJECT = {"projectCode": "p-1"}
-PLAN_UPDATE: Any = {"expectedRevision": 1, "parts": []}
-MODEL_RUN: Any = {"versionNumber": 1}
 PROFILE_UPDATE: Any = {"values": [{"fieldKey": "name", "value": "Ada"}]}
 APP_SIGN_IN: Any = {"mode": "open", "expectedRevision": 1}
 ENTITLEMENT: Any = {"enabled": True, "maxActiveDataSpaces": 1, "maxActiveProducersPerDataSpace": 1}
@@ -152,14 +143,6 @@ UPTIME_REPORTS = "/api/v1/site-private-uptime-reports/"
 
 def _error_capture() -> ErrorCaptureClient:
     return ErrorCaptureClient(BASE_URL, write_key="site_pk_" + "k" * 32, environment="production")
-
-
-def _app() -> AppClient:
-    return AppClient(BASE_URL, "site_pk_sample", "https://app.example.com", user_token="user-token")
-
-
-def _link() -> Any:
-    return _app().link(LINK)
 
 
 def _profile() -> CurrentAppProfileClient:
@@ -2078,99 +2061,6 @@ ROUTES: dict[str, RouteCase] = {
     "ingest-api POST /api/v1/raw": RouteCase(
         "/api/v1/raw", lambda c: c.ingest_raw_lines({"content": "line\n", "parserUuid": U})
     ),
-    "admin-api GET /api/v1/app/item": RouteCase("/api/v1/app/item", lambda c: _link().read()),
-    "admin-api PATCH /api/v1/app/item": RouteCase(
-        "/api/v1/app/item", lambda c: _link().update_settings({"name": "Item"})
-    ),
-    "admin-api POST /api/v1/app/items": RouteCase("/api/v1/app/items", lambda c: _app().create_item({"kind": "plan"})),
-    "admin-api GET /api/v1/app/items": RouteCase("/api/v1/app/items", lambda c: _app().list_my_items()),
-    "admin-api POST /api/v1/app/item/claim": RouteCase("/api/v1/app/item/claim", lambda c: _link().claim()),
-    "admin-api GET /api/v1/app/item/plan/forecast": RouteCase(
-        "/api/v1/app/item/plan/forecast", lambda c: _link().plan_forecast()
-    ),
-    "admin-api PATCH /api/v1/app/item/plan": RouteCase(
-        "/api/v1/app/item/plan", lambda c: _link().update_plan(PLAN_UPDATE)
-    ),
-    "admin-api POST /api/v1/app/item/measurements": RouteCase(
-        "/api/v1/app/item/measurements", lambda c: _link().add_measurements({"rows": [{}]})
-    ),
-    "admin-api POST /api/v1/app/item/measurements/csv": RouteCase(
-        "/api/v1/app/item/measurements/csv", lambda c: _link().import_measurements_csv("a,b\n1,2", 1)
-    ),
-    "admin-api GET /api/v1/app/item/measurements": RouteCase(
-        "/api/v1/app/item/measurements", lambda c: _link().list_measurements(limit=10, run=U)
-    ),
-    "admin-api GET /api/v1/app/item/runs": RouteCase("/api/v1/app/item/runs", lambda c: _link().list_runs(limit=10)),
-    "admin-api POST /api/v1/app/item/runs": RouteCase(
-        "/api/v1/app/item/runs", lambda c: _link().start_run(APP_ITEM_PROJECT)
-    ),
-    "admin-api POST /api/v1/app/item/estimates": RouteCase(
-        "/api/v1/app/item/estimates", lambda c: _link().create_estimate({"estimateKind": "date"})
-    ),
-    "admin-api POST /api/v1/app/item/complete": RouteCase("/api/v1/app/item/complete", lambda c: _link().complete({})),
-    "admin-api POST /api/v1/app/item/cancel": RouteCase("/api/v1/app/item/cancel", lambda c: _link().cancel()),
-    "admin-api POST /api/v1/app/item/reopen": RouteCase(
-        "/api/v1/app/item/reopen", lambda c: _app().owned_item(U).reopen()
-    ),
-    "admin-api POST /api/v1/app/item/entries": RouteCase("/api/v1/app/item/entries", lambda c: _link().add_entry(LINK)),
-    "admin-api DELETE /api/v1/app/item/entries/{entryUuid}": RouteCase(
-        f"/api/v1/app/item/entries/{U}", lambda c: _link().remove_entry(U)
-    ),
-    "admin-api DELETE /api/v1/app/item/links/{linkUuid}": RouteCase(
-        f"/api/v1/app/item/links/{U}", lambda c: _link().revoke_link(U)
-    ),
-    "admin-api POST /api/v1/app/item/links/{linkUuid}/rotate": RouteCase(
-        f"/api/v1/app/item/links/{U}/rotate", lambda c: _link().rotate_link(U)
-    ),
-    "admin-api POST /api/v1/app/item/model/versions": RouteCase(
-        "/api/v1/app/item/model/versions", lambda c: _link().add_model_version({"quantities": []})
-    ),
-    "admin-api POST /api/v1/app/item/model/copy": RouteCase(
-        "/api/v1/app/item/model/copy", lambda c: _link().copy_model()
-    ),
-    "admin-api GET /api/v1/app/item/alerts": RouteCase("/api/v1/app/item/alerts", lambda c: _link().alert_settings()),
-    "admin-api GET /api/v1/app/item/alerts/deliveries": RouteCase(
-        "/api/v1/app/item/alerts/deliveries", lambda c: _link().alert_deliveries()
-    ),
-    "admin-api POST /api/v1/app/item/alerts/rules": RouteCase(
-        "/api/v1/app/item/alerts/rules", lambda c: _link().add_alert_rule({"kind": "target_met"})
-    ),
-    "admin-api DELETE /api/v1/app/item/alerts/rules/{ruleUuid}": RouteCase(
-        f"/api/v1/app/item/alerts/rules/{U}", lambda c: _link().remove_alert_rule(U)
-    ),
-    "admin-api POST /api/v1/app/item/alerts/webhooks": RouteCase(
-        "/api/v1/app/item/alerts/webhooks", lambda c: _link().add_alert_webhook("https://hooks.example.com")
-    ),
-    "admin-api POST /api/v1/app/item/alerts/slack": RouteCase(
-        "/api/v1/app/item/alerts/slack", lambda c: _link().add_alert_slack("https://hooks.slack.com/x")
-    ),
-    "admin-api DELETE /api/v1/app/item/alerts/webhooks/{webhookUuid}": RouteCase(
-        f"/api/v1/app/item/alerts/webhooks/{U}", lambda c: _link().remove_alert_webhook(U)
-    ),
-    "admin-api PUT /api/v1/app/item/alerts/subscription": RouteCase(
-        "/api/v1/app/item/alerts/subscription", lambda c: _link().subscribe_alert_email()
-    ),
-    "admin-api DELETE /api/v1/app/item/alerts/subscription": RouteCase(
-        "/api/v1/app/item/alerts/subscription", lambda c: _link().unsubscribe_alert_email()
-    ),
-    "admin-api GET /api/v1/app/item/alerts/unsubscribe": RouteCase(
-        "/api/v1/app/item/alerts/unsubscribe", lambda c: read_alert_unsubscribe_page(BASE_URL, "sealed")
-    ),
-    "admin-api POST /api/v1/app/item/alerts/unsubscribe": RouteCase(
-        "/api/v1/app/item/alerts/unsubscribe", lambda c: unsubscribe_alert_email_by_token(BASE_URL, "sealed")
-    ),
-    "admin-api PATCH /api/v1/app/item/meeting/minutes": RouteCase(
-        "/api/v1/app/item/meeting/minutes", lambda c: _link().update_meeting_minutes({"notes": "n"})
-    ),
-    "admin-api POST /api/v1/app/item/meeting/start": RouteCase(
-        "/api/v1/app/item/meeting/start", lambda c: _link().start_meeting()
-    ),
-    "admin-api POST /api/v1/app/item/meeting/advance": RouteCase(
-        "/api/v1/app/item/meeting/advance", lambda c: _link().advance_meeting(U)
-    ),
-    "admin-api POST /api/v1/app/item/meeting/end": RouteCase(
-        "/api/v1/app/item/meeting/end", lambda c: _link().end_meeting()
-    ),
     "admin-api GET /api/v1/app-hosts/{host}/discovery": RouteCase(
         "/api/v1/app-hosts/app.example.com/discovery", lambda c: read_app_discovery(BASE_URL, "app.example.com")
     ),
@@ -2305,27 +2195,6 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api PUT /api/v1/admin/tenants/{slug}/storage-limit": RouteCase(
         "/api/v1/admin/tenants/acme/storage-limit",
         lambda c: c.admin.tenants.update_storage_limit("acme", STORAGE_LIMIT),
-    ),
-    "analytics-api POST /api/v1/app/forecast/runs": RouteCase(
-        "/api/v1/app/forecast/runs", lambda c: _link().run_forecast()
-    ),
-    "analytics-api GET /api/v1/app/forecast/latest": RouteCase(
-        "/api/v1/app/forecast/latest", lambda c: _link().latest_forecast()
-    ),
-    "analytics-api GET /api/v1/app/forecast/runs/{runUuid}": RouteCase(
-        f"/api/v1/app/forecast/runs/{U}", lambda c: _link().forecast_run(U)
-    ),
-    "analytics-api GET /api/v1/app/forecast/story": RouteCase(
-        "/api/v1/app/forecast/story", lambda c: _link().forecast_story()
-    ),
-    "analytics-api POST /api/v1/app/models/runs": RouteCase(
-        "/api/v1/app/models/runs", lambda c: _link().run_model(MODEL_RUN)
-    ),
-    "analytics-api POST /api/v1/app/models/calculate": RouteCase(
-        "/api/v1/app/models/calculate", lambda c: _link().calculate_model({"outputs": ["total"]})
-    ),
-    "analytics-api GET /api/v1/app/models/latest": RouteCase(
-        "/api/v1/app/models/latest", lambda c: _link().latest_model_run()
     ),
     "admin-api GET /api/v1/admin/workflow-timings/definitions": RouteCase(
         "/api/v1/admin/workflow-timings/definitions",
@@ -3595,16 +3464,6 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api POST /api/v1/app/profile": ("fields",),
     "admin-api POST /api/v1/app/profile/photo": ("fields",),
     "admin-api PUT /api/v1/app/profile/photo": ("fields",),
-    "admin-api GET /api/v1/app/item/alerts": ("webhooks",),
-    "admin-api GET /api/v1/app/item/alerts/deliveries": ("deliveries",),
-    "admin-api GET /api/v1/app/item/measurements": ("rows",),
-    "admin-api GET /api/v1/app/item/plan/forecast": ("projectedProgress",),
-    "admin-api GET /api/v1/app/item/runs": ("runs",),
-    "admin-api GET /api/v1/app/items": ("items",),
-    "analytics-api GET /api/v1/app/forecast/story": ("data", "presentation", "tableRows"),
-    "analytics-api GET /api/v1/app/models/latest": ("data", "quantities"),
-    "analytics-api POST /api/v1/app/models/calculate": ("quantities",),
-    "analytics-api POST /api/v1/app/models/runs": ("boundInputs",),
     "admin-api GET /api/v1/admin/apps": ("apps",),
     "admin-api GET /api/v1/admin/apps/{slug}/deploy-credentials": ("credentials",),
     "admin-api GET /api/v1/admin/apps/{slug}/server-credentials": ("credentials",),
@@ -3893,8 +3752,6 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/releases": (
         lambda c: c.admin.auth_projects.list_app_releases(U, U, 10)
     ),
-    "admin-api GET /api/v1/app/item/measurements": lambda c: _link().list_measurements(after="next", item=U),
-    "admin-api GET /api/v1/app/item/runs": lambda c: _link().list_runs(after="next"),
     "admin-api GET /api/v1/admin/workflow-timings/definitions": (
         lambda c: c.admin.workflow_timings.list_definitions(limit=10)
     ),
@@ -3981,12 +3838,10 @@ def send(case: RouteCase, body: bytes = b"{}") -> list[tuple[str, str]]:
     return urlopen.requests
 
 
-def query_sent(call: Callable[[CustdClient], object], acting_company: str = "", owned_item: bool = False) -> set[str]:
-    """The query parameter names ``call`` sends, optionally with an acting company or as the owned item."""
+def query_sent(call: Callable[[CustdClient], object], acting_company: str = "") -> set[str]:
+    """The query parameter names ``call`` sends, optionally with an acting company."""
     urlopen = RecordingUrlopen()
-    with recording(urlopen), contextlib.ExitStack() as stack:
-        if owned_item:
-            stack.enter_context(mock.patch(f"{__name__}._link", lambda: _app().owned_item(U)))
+    with recording(urlopen):
         try:
             call(CustdClient(base_url=BASE_URL, token="token", acting_company_slug=acting_company))
         except DECODE_ERRORS:
@@ -4031,11 +3886,10 @@ class SurfaceConformanceTest(unittest.TestCase):
         self.assertLessEqual(set(QUERY_CASES), set(ROUTES))
         for operation_id, case in ROUTES.items():
             declared = {q["name"] for q in self.operations[operation_id].get("query") or []}
-            owned = "item" in declared
-            sent = query_sent(case.call, "acme", owned)
+            sent = query_sent(case.call, "acme")
             with self.subTest(operation_id):
                 if operation_id in QUERY_CASES:
-                    extra = query_sent(QUERY_CASES[operation_id], "acme", owned)
+                    extra = query_sent(QUERY_CASES[operation_id], "acme")
                     self.assertTrue(extra - sent, "the query case sends nothing the route case does not")
                     sent |= extra
                 self.assertEqual(set(), declared - sent, "declared but never sent")
