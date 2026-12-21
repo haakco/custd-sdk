@@ -362,4 +362,44 @@ describe("site domain admin client", () => {
     await expect(refusal).rejects.toBeInstanceOf(CustdRequestError);
     await expect(refusal).rejects.toMatchObject({ status: 409, code: SITE_DOMAIN_NOT_VERIFIED_CODE });
   });
+
+  it("reads registration history and manages domain moves", async () => {
+    const move = {
+      uuid: "m-1",
+      domainUuid,
+      direction: "move_in",
+      state: "active",
+      expectedRecords: [],
+      steps: [],
+      warnings: [],
+      consecutiveMatches: 0,
+      requiredMatches: 3,
+      startedAt: "2026-12-21T08:00:00Z",
+      expiresAt: "2026-12-24T08:00:00Z",
+    };
+    const { client, fetchImpl } = newClient(
+      respond(200, { periods: [] }),
+      respond(200, { moves: [move] }),
+      respond(201, move),
+      respond(200, move),
+      respond(200, move),
+      respond(200, { ...move, state: "cancelled" }),
+    );
+    const domains = client.admin.siteDomains;
+    const item = `${base}/site-domains/${domainUuid}`;
+    expect((await domains.getRegistrationHistory(domainUuid)).periods).toEqual([]);
+    expect((await domains.listDomainMoves(domainUuid)).moves).toHaveLength(1);
+    expect((await domains.startDomainMove(domainUuid, { direction: "move_in", expectedRecords: [] })).uuid).toBe("m-1");
+    expect((await domains.getDomainMove(domainUuid, "m-1")).state).toBe("active");
+    expect((await domains.extendDomainMove(domainUuid, "m-1", { addHours: 24 })).uuid).toBe("m-1");
+    expect((await domains.cancelDomainMove(domainUuid, "m-1")).state).toBe("cancelled");
+    expect(fetchImpl.mock.calls.map((_c, i) => sent(fetchImpl, i))).toMatchObject([
+      { url: `${item}/registration-history`, method: "GET" },
+      { url: `${item}/moves`, method: "GET" },
+      { url: `${item}/moves`, method: "POST" },
+      { url: `${item}/moves/m-1`, method: "GET" },
+      { url: `${item}/moves/m-1/extend`, method: "POST", body: { addHours: 24 } },
+      { url: `${item}/moves/m-1/cancel`, method: "POST" },
+    ]);
+  });
 });

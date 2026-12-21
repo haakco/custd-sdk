@@ -120,6 +120,30 @@ export declare const SiteRule: {
     readonly BrokenFragment: "crawl.broken-fragment";
     readonly SitemapBlockedURL: "sitemap.blocked-url";
     readonly LogsCrawlerNotFound: "logs.crawler-not-found";
+    readonly RegistrationHold: "registration.hold";
+    readonly RegistrationNSMismatch: "registration.nameserver-mismatch";
+    readonly DNSDelegationMismatch: "dns.delegation-mismatch";
+    readonly DNSNSNotAuthoritative: "dns.nameserver-not-authoritative";
+    readonly DNSSOAMismatch: "dns.soa-mismatch";
+    readonly DNSNSRedundancy: "dns.nameserver-redundancy";
+    readonly DNSOpenRecursion: "dns.open-recursion";
+    readonly DNSOpenAXFR: "dns.open-axfr";
+    readonly DNSDanglingCNAME: "dns.dangling-cname";
+    readonly DNSCAAIssuerMismatch: "dns.caa-issuer-mismatch";
+    readonly DNSDNSSECDSMismatch: "dns.dnssec-ds-mismatch";
+    readonly DNSDNSSECSigExpiring: "dns.dnssec-signature-expiring";
+    readonly DNSDNSSECWeakAlgorithm: "dns.dnssec-weak-algorithm";
+    readonly HeaderHSTSMissing: "header.hsts-missing";
+    readonly HeaderCSPMissing: "header.csp-missing";
+    readonly HeaderContentTypeOptions: "header.x-content-type-options-missing";
+    readonly HeaderFramingMissing: "header.framing-protection-missing";
+    readonly HeaderReferrerPolicy: "header.referrer-policy-missing";
+    readonly HeaderPermissionsPolicy: "header.permissions-policy-missing";
+    readonly HeaderCookieInsecure: "header.cookie-insecure";
+    readonly HeaderServerVersionExposed: "header.server-version-exposed";
+    readonly CORSWildcardCredentials: "cors.wildcard-with-credentials";
+    readonly CORSOriginReflected: "cors.origin-reflected";
+    readonly CORSPreflightFailed: "cors.preflight-failed";
 };
 export type SiteRuleId = (typeof SiteRule)[keyof typeof SiteRule];
 /** Per-call options. `companySlug` names the tenant when a system administrator acts for one. */
@@ -246,8 +270,8 @@ export type SiteProbeList = {
     probes: SiteProbe[];
 };
 export type SiteDNSCheckState = "queued" | "running" | "completed" | "failed";
-export type SiteDNSPurpose = "delegation" | "website" | "mail" | "spf" | "dmarc" | "dkim";
-export type SiteDNSRecordType = "A" | "AAAA" | "CNAME" | "MX" | "NS" | "SOA" | "TXT";
+export type SiteDNSPurpose = "delegation" | "website" | "mail" | "spf" | "dmarc" | "dkim" | "safety";
+export type SiteDNSRecordType = "A" | "AAAA" | "CNAME" | "MX" | "NS" | "SOA" | "TXT" | "CAA" | "DS" | "DNSKEY" | "RRSIG";
 /** unknown means no server gave an answer; never read it as missing. */
 export type SiteDNSOutcome = "found" | "missing" | "unknown";
 export type SiteDNSAnswerStatus = "answer" | "no_such_name" | "no_records" | "server_failure" | "timeout";
@@ -273,9 +297,27 @@ export type SiteDNSLookup = {
     agreed: boolean;
     answers: SiteDNSAnswer[];
 };
+export type SiteDNSHealth = {
+    parentNameservers?: string[];
+    zoneNameservers?: string[];
+    glueMatched?: boolean;
+    authoritativeAll?: boolean;
+    soaAgreed?: boolean;
+    distinctNetworks?: number;
+    openRecursion?: string[];
+    openAxfr?: string[];
+    danglingCnames?: string[];
+    dnssecSigned?: boolean;
+    dsMatchesDnskey?: boolean;
+    rrsigEarliestExpiry?: string;
+    /** Base64-encoded DNSSEC algorithm IDs (wire format from Go []uint8). */
+    dnssecAlgorithms?: string;
+    caaIssuers?: string[];
+};
 export type SiteDNSSnapshot = {
     checkedAt: string;
     lookups: SiteDNSLookup[];
+    health?: SiteDNSHealth;
 };
 /** A domain's DNS check. snapshot is the last completed reading, absent before the first. */
 export type SiteDNSCheck = {
@@ -313,7 +355,7 @@ export type SiteDNSExpectationList = {
     expectations: SiteDNSExpectation[];
 };
 /** SPF and DMARC are their TXT policies, followed apart from a name's other TXT records. */
-export type SiteDNSRecordKind = "A" | "AAAA" | "CNAME" | "MX" | "NS" | "TXT" | "SPF" | "DMARC";
+export type SiteDNSRecordKind = "A" | "AAAA" | "CNAME" | "MX" | "NS" | "TXT" | "SPF" | "DMARC" | "CAA" | "DS" | "DNSKEY";
 /**
  * steady is every server giving the same answer; mixed is servers disagreeing, with everything they
  * gave in contents; rotating is an address changing inside the pool in contents.
@@ -337,6 +379,74 @@ export type SiteDNSPeriod = {
 /** A domain's record history, newest first. */
 export type SiteDNSHistory = {
     periods: SiteDNSPeriod[];
+};
+export type SiteRegistrationPeriod = {
+    domain: string;
+    source?: string;
+    registrar?: string;
+    createdAt?: string;
+    expiresAt?: string;
+    statuses: string[];
+    nameservers: string[];
+    fromStart: boolean;
+    startedAt: string;
+    confirmedAt: string;
+    endedAt?: string;
+};
+export type SiteRegistrationHistory = {
+    periods: SiteRegistrationPeriod[];
+};
+export type SiteDomainMoveDirection = "move_in" | "move_out" | "nameserver_change";
+export type SiteDomainMoveState = "active" | "completed" | "expired" | "cancelled";
+export type SiteDomainMoveWarningCode = "high_ttl" | "dropped_record" | "mail_dropped" | "stale_ds" | "regressed";
+export type SiteDomainMoveStep = {
+    key: string;
+    label: string;
+    done: boolean;
+    completedAt?: string;
+    ttlRemainingSeconds?: number;
+    detail?: string;
+};
+export type SiteDomainMoveWarning = {
+    code: SiteDomainMoveWarningCode;
+    message: string;
+    detectedAt: string;
+};
+export type SiteDomainMoveDiffRecord = {
+    host: string;
+    recordType: SiteDNSRecordType;
+    before: string[];
+    after: string[];
+};
+export type SiteDomainMove = {
+    uuid: string;
+    domainUuid: string;
+    direction: SiteDomainMoveDirection;
+    state: SiteDomainMoveState;
+    expectedRecords: DNSExpectation[];
+    beforeSnapshot?: SiteDNSSnapshot;
+    afterSnapshot?: SiteDNSSnapshot;
+    steps: SiteDomainMoveStep[];
+    warnings: SiteDomainMoveWarning[];
+    diff?: SiteDomainMoveDiffRecord[];
+    consecutiveMatches: number;
+    requiredMatches: number;
+    startedAt: string;
+    expiresAt: string;
+    completedAt?: string;
+    lastCheckedAt?: string;
+};
+export type SiteDomainMoveList = {
+    moves: SiteDomainMove[];
+};
+export type StartSiteDomainMoveRequest = {
+    direction: SiteDomainMoveDirection;
+    expectedRecords: readonly DNSExpectation[];
+    durationHours?: number;
+    requiredMatches?: number;
+};
+export type ExtendSiteDomainMoveRequest = {
+    addHours: number;
 };
 export type SiteUptime = {
     status: SiteUptimeStatus;
@@ -391,6 +501,10 @@ export type SiteRegistration = {
     source?: string;
     readAt: string;
     expiresAt?: string;
+    registrar?: string;
+    createdAt?: string;
+    statuses?: string[];
+    nameservers?: string[];
 };
 /** What a domain's uptime probe expects from the response, beyond a successful status. */
 export type SiteHTTPExpectations = {
@@ -652,6 +766,18 @@ export declare class SiteDomainAdminClient {
     setDNSExpectations(domainUuid: string, body: SiteDNSExpectationsRequest, options?: SiteDomainRequestOptions): Promise<SiteDNSExpectationList>;
     /** Reads how the domain's records have changed, newest first. */
     listDNSHistory(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDNSHistory>;
+    /** Reads change-only RDAP registration readings for a domain, newest first. */
+    getRegistrationHistory(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteRegistrationHistory>;
+    /** Lists a domain's move workflows, newest first. */
+    listDomainMoves(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomainMoveList>;
+    /** Starts tracking a move-in, move-out, or nameserver change. */
+    startDomainMove(domainUuid: string, body: StartSiteDomainMoveRequest, options?: SiteDomainRequestOptions): Promise<SiteDomainMove>;
+    /** Reads one move workflow by UUID. */
+    getDomainMove(domainUuid: string, moveUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomainMove>;
+    /** Extends an active move's expiry window. */
+    extendDomainMove(domainUuid: string, moveUuid: string, body: ExtendSiteDomainMoveRequest, options?: SiteDomainRequestOptions): Promise<SiteDomainMove>;
+    /** Cancels an active move workflow. */
+    cancelDomainMove(domainUuid: string, moveUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDomainMove>;
     /** Reads what receivers reported about mail sent as the domain. */
     getDMARCReports(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteDMARCReports>;
     /** Keeps one report. The same one again changes nothing; a different one under its key is refused (409). */

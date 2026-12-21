@@ -639,6 +639,10 @@ class SiteRegistration(TypedDict):
     source: NotRequired[str]
     readAt: str
     expiresAt: NotRequired[str]
+    registrar: NotRequired[str]
+    createdAt: NotRequired[str]
+    statuses: NotRequired[list[str]]
+    nameservers: NotRequired[list[str]]
 
 
 class SiteHTTPJSONExpectation(TypedDict):
