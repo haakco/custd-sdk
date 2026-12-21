@@ -9,6 +9,7 @@ use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY};
 use crate::measurement::null_as_empty;
+use crate::support_desk::EnvironmentServerCredential;
 use crate::transport::{Method, percent_encode};
 
 /// A usage batch that would register a meter past the app's 32; nothing in it is stored (409).
@@ -528,6 +529,24 @@ impl CustdClient {
             format!(
                 "/api/v1/admin/apps/{}/server-credentials",
                 percent_encode(slug)
+            ),
+            &[],
+            None,
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Replace an app's server credential in place and return its one-time secret.
+    pub fn replace_app_server_credential(
+        &self,
+        slug: &str,
+        client_id: &str,
+    ) -> Result<EnvironmentServerCredential> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/apps/{}/server-credentials/{}/replace",
+                percent_encode(slug),
+                percent_encode(client_id)
             ),
             &[],
             None,

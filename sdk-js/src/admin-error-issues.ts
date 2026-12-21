@@ -190,6 +190,54 @@ export type ReleaseCommitSummary = {
   activeUntil?: string;
 };
 
+export type MobileErrorKey = {
+  keyUuid: string;
+  siteUuid: string;
+  name: string;
+  keyPrefix: string;
+  enabled: boolean;
+  expiresAt?: string;
+  revokedAt?: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type MobileErrorKeyListResponse = {
+  keys: MobileErrorKey[];
+  mobileErrorIntakeEnabled: boolean;
+};
+
+export type MobileErrorKeyCreateRequest = {
+  name: string;
+};
+
+export type MobileErrorKeyCreateResponse = {
+  key: MobileErrorKey;
+  mobileKey: string;
+};
+
+export type MobileErrorKeyRotateRequest = {
+  overlapHours?: number;
+};
+
+export type MobileErrorKeyRotateResponse = {
+  key: MobileErrorKey;
+  mobileKey: string;
+  previousKey: MobileErrorKey;
+};
+
+export type MobileErrorKeyEnabledRequest = {
+  enabled: boolean;
+};
+
+export type MobileErrorIntakeEnabledRequest = {
+  enabled: boolean;
+};
+
+export type MobileErrorIntakeEnabledResponse = {
+  mobileErrorIntakeEnabled: boolean;
+};
+
 export type ErrorIssueExportFormat = "json" | "csv";
 
 export type ErrorIssueExportStatus = "pending" | "completed" | "failed";
@@ -363,6 +411,81 @@ export class ErrorIssueAdminClient {
     );
   }
 
+  async listSiteMobileErrorKeys(siteUuid: string, companySlug?: string): Promise<MobileErrorKeyListResponse> {
+    const response = await this.request<{ keys?: MobileErrorKey[] | null; mobileErrorIntakeEnabled: boolean }>(
+      "GET",
+      scoped(`${sitePath(siteUuid)}/mobile-error-keys`, companySlug),
+    );
+    return {
+      keys: response.keys ?? [],
+      mobileErrorIntakeEnabled: response.mobileErrorIntakeEnabled,
+    };
+  }
+
+  createSiteMobileErrorKey(
+    siteUuid: string,
+    request: MobileErrorKeyCreateRequest,
+    companySlug?: string,
+  ): Promise<MobileErrorKeyCreateResponse> {
+    return this.request<MobileErrorKeyCreateResponse>(
+      "POST",
+      scoped(`${sitePath(siteUuid)}/mobile-error-keys`, companySlug),
+      request,
+    );
+  }
+
+  rotateSiteMobileErrorKey(
+    siteUuid: string,
+    keyUuid: string,
+    request: MobileErrorKeyRotateRequest = {},
+    companySlug?: string,
+  ): Promise<MobileErrorKeyRotateResponse> {
+    if (
+      request.overlapHours !== undefined &&
+      (!Number.isInteger(request.overlapHours) || request.overlapHours < 0 || request.overlapHours > 168)
+    ) {
+      throw new Error("custd: overlapHours must be an integer between 0 and 168");
+    }
+    const body: MobileErrorKeyRotateRequest =
+      request.overlapHours === undefined ? {} : { overlapHours: request.overlapHours };
+    return this.request<MobileErrorKeyRotateResponse>(
+      "POST",
+      scoped(`${mobileErrorKeyPath(siteUuid, keyUuid)}/rotate`, companySlug),
+      body,
+    );
+  }
+
+  setSiteMobileErrorKeyEnabled(
+    siteUuid: string,
+    keyUuid: string,
+    enabled: boolean,
+    companySlug?: string,
+  ): Promise<MobileErrorKey> {
+    const body: MobileErrorKeyEnabledRequest = { enabled };
+    return this.request<MobileErrorKey>(
+      "PUT",
+      scoped(`${mobileErrorKeyPath(siteUuid, keyUuid)}/enabled`, companySlug),
+      body,
+    );
+  }
+
+  revokeSiteMobileErrorKey(siteUuid: string, keyUuid: string, companySlug?: string): Promise<void> {
+    return this.request<void>("DELETE", scoped(mobileErrorKeyPath(siteUuid, keyUuid), companySlug));
+  }
+
+  setSiteMobileErrorIntakeEnabled(
+    siteUuid: string,
+    enabled: boolean,
+    companySlug?: string,
+  ): Promise<MobileErrorIntakeEnabledResponse> {
+    const body: MobileErrorIntakeEnabledRequest = { enabled };
+    return this.request<MobileErrorIntakeEnabledResponse>(
+      "PUT",
+      scoped(`${sitePath(siteUuid)}/mobile-error-intake`, companySlug),
+      body,
+    );
+  }
+
   async listErrorSourceMaps(query: ErrorSourceMapListQuery = {}): Promise<ErrorSourceMapListResponse> {
     const search = encodeQuery(query);
     const response = await this.request<{ sourceMaps?: ErrorSourceMapSummary[] | null }>(
@@ -464,6 +587,10 @@ function exportPath(exportUuid: string): string {
 
 function sitePath(siteUuid: string): string {
   return `/sites/${encodeURIComponent(siteUuid)}`;
+}
+
+function mobileErrorKeyPath(siteUuid: string, keyUuid: string): string {
+  return `${sitePath(siteUuid)}/mobile-error-keys/${encodeURIComponent(keyUuid)}`;
 }
 
 function environmentPath(environmentId: string): string {

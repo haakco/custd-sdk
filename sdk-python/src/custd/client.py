@@ -73,6 +73,15 @@ if TYPE_CHECKING:
         ErrorSourceMapListResponse,
         ErrorSourceMapsDeleteResponse,
         ErrorSourceMapUploadRequest,
+        MobileErrorIntakeRequest,
+        MobileErrorIntakeResponse,
+        MobileErrorKey,
+        MobileErrorKeyCreateRequest,
+        MobileErrorKeyCreateResponse,
+        MobileErrorKeyEnabledRequest,
+        MobileErrorKeyListResponse,
+        MobileErrorKeyRotateRequest,
+        MobileErrorKeyRotateResponse,
         PublicSiteConfig,
         ReleaseCommit,
         ReleaseCommitRequest,
@@ -1454,6 +1463,79 @@ class AdminClient:
         from .admin_operations import _set_site_error_message_capture
 
         return _set_site_error_message_capture(self, site_uuid, body, company_slug=company_slug)
+
+    def list_site_mobile_error_keys(
+        self,
+        site_uuid: str,
+        *,
+        company_slug: str | None = None,
+    ) -> "MobileErrorKeyListResponse":
+        """List mobile error keys and intake switch for a site."""
+        from .admin_operations import _list_site_mobile_error_keys
+
+        return _list_site_mobile_error_keys(self, site_uuid, company_slug=company_slug)
+
+    def create_site_mobile_error_key(
+        self,
+        site_uuid: str,
+        body: "MobileErrorKeyCreateRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "MobileErrorKeyCreateResponse":
+        """Create a write-only public mobile error key for a site."""
+        from .admin_operations import _create_site_mobile_error_key
+
+        return _create_site_mobile_error_key(self, site_uuid, body, company_slug=company_slug)
+
+    def rotate_site_mobile_error_key(
+        self,
+        site_uuid: str,
+        key_uuid: str,
+        body: "MobileErrorKeyRotateRequest | None" = None,
+        *,
+        company_slug: str | None = None,
+    ) -> "MobileErrorKeyRotateResponse":
+        """Rotate a mobile error key with an optional overlap window (0..168 hours, default 24)."""
+        from .admin_operations import _rotate_site_mobile_error_key
+
+        return _rotate_site_mobile_error_key(self, site_uuid, key_uuid, body, company_slug=company_slug)
+
+    def set_site_mobile_error_key_enabled(
+        self,
+        site_uuid: str,
+        key_uuid: str,
+        body: "MobileErrorKeyEnabledRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "MobileErrorKey":
+        """Enable or disable a mobile error key."""
+        from .admin_operations import _set_site_mobile_error_key_enabled
+
+        return _set_site_mobile_error_key_enabled(self, site_uuid, key_uuid, body, company_slug=company_slug)
+
+    def revoke_site_mobile_error_key(
+        self,
+        site_uuid: str,
+        key_uuid: str,
+        *,
+        company_slug: str | None = None,
+    ) -> None:
+        """Immediately revoke a mobile error key."""
+        from .admin_operations import _revoke_site_mobile_error_key
+
+        _revoke_site_mobile_error_key(self, site_uuid, key_uuid, company_slug=company_slug)
+
+    def set_site_mobile_error_intake_enabled(
+        self,
+        site_uuid: str,
+        body: "MobileErrorIntakeRequest",
+        *,
+        company_slug: str | None = None,
+    ) -> "MobileErrorIntakeResponse":
+        """Enable or disable mobile error intake for a site."""
+        from .admin_operations import _set_site_mobile_error_intake_enabled
+
+        return _set_site_mobile_error_intake_enabled(self, site_uuid, body, company_slug=company_slug)
 
     def ensure_environment_server_error_site(
         self,

@@ -2,7 +2,7 @@ use custd_sdk::{
     AppAuditEventBatch, AppCreateRequest, AppCreation, AppDeployCredential,
     AppDeployCredentialList, AppListResponse, AppOverview, AppPrincipalAuthorityDecision,
     AppPrincipalAuthorityRequest, AppServerCredential, AppServerCredentialList, AppSignInRequest,
-    AppSummary, AppUsageBatch, AppWriteResult,
+    AppSummary, AppUsageBatch, AppWriteResult, EnvironmentServerCredential,
 };
 
 use super::{body, round_trip};
@@ -108,6 +108,23 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/admin/apps/s-1/server-credentials",
             |c| drop(c.custd.create_app_server_credential("s-1")),
             round_trip::<AppServerCredential>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/apps/{slug}/server-credentials/{clientId}/replace",
+            "/api/v1/admin/apps/s-1/server-credentials/c-1/replace",
+            |c| drop(c.custd.replace_app_server_credential("s-1", "c-1")),
+            round_trip::<EnvironmentServerCredential>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/environments/{environmentId}/server-credentials/{clientId}/replace",
+            "/api/v1/admin/environments/env-1/server-credentials/c-1/replace",
+            |c| {
+                drop(
+                    c.custd
+                        .replace_environment_server_credential("env-1", "c-1"),
+                )
+            },
+            round_trip::<EnvironmentServerCredential>,
         ),
         bodiless(
             "admin-api DELETE /api/v1/admin/apps/{slug}/server-credentials/{clientId}",

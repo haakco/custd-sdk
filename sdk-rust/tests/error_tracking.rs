@@ -10,8 +10,10 @@ use custd_sdk::{
     CustdClient, Error, ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode,
     ErrorIssueExportFormat, ErrorIssueExportRequest, ErrorIssueExportStatus, ErrorIssueListQuery,
     ErrorIssueListResponse, ErrorMessageCaptureRequest, ErrorSourceMapUploadRequest,
-    ReleaseCommitRequest, ServerErrorSiteEnabledRequest, SiteAlertDestinationRequest,
-    SiteAppEnvironmentLinkRequest, SiteCollector, hash_user_key, scrub_error_message,
+    MobileErrorIntakeRequest, MobileErrorKeyCreateRequest, MobileErrorKeyEnabledRequest,
+    MobileErrorKeyRotateRequest, ReleaseCommitRequest, ServerErrorSiteEnabledRequest,
+    SiteAlertDestinationRequest, SiteAppEnvironmentLinkRequest, SiteCollector, hash_user_key,
+    scrub_error_message,
 };
 use serde_json::{Value, json};
 use support::{FakeServer, answer};
@@ -647,5 +649,226 @@ fn f4_error_tracking_routes_encode_and_decode() {
     assert_eq!(
         req.target,
         "/api/v1/error-issues/exports/exp-1/download?companySlug=acme"
+    );
+}
+
+#[test]
+fn mobile_error_keys_and_server_credential_replace_routes() {
+    let key_json = json!({
+        "keyUuid": "mk-1",
+        "siteUuid": "site-1",
+        "name": "iOS App",
+        "keyPrefix": "site_mk_abcdef",
+        "enabled": true,
+        "expiresAt": null,
+        "revokedAt": null,
+        "createdAt": "2026-12-20T00:00:00Z",
+        "updatedAt": "2026-12-20T01:00:00Z"
+    });
+    let prev_key_json = json!({
+        "keyUuid": "mk-0",
+        "siteUuid": "site-1",
+        "name": "iOS App",
+        "keyPrefix": "site_mk_oldkey",
+        "enabled": true,
+        "expiresAt": "2026-12-21T01:00:00Z",
+        "createdAt": "2026-12-19T00:00:00Z",
+        "updatedAt": "2026-12-20T01:00:00Z"
+    });
+    let cred_json = json!({
+        "app": "billing",
+        "clientId": "srv-new",
+        "clientSecret": "sec-rotated",
+        "environmentId": "env-1",
+        "scope": "apps.audit.write",
+        "scopes": ["apps.audit.write"],
+        "services": ["support"]
+    });
+    let server = FakeServer::start(vec![
+        answer(
+            200,
+            &json!({"mobileErrorIntakeEnabled": true, "keys": [key_json]}).to_string(),
+        ),
+        answer(
+            201,
+            &json!({"key": key_json, "mobileKey": "site_mk_plaintext_1"}).to_string(),
+        ),
+        answer(
+            200,
+            &json!({
+                "key": key_json,
+                "mobileKey": "site_mk_plaintext_2",
+                "previousKey": prev_key_json
+            })
+            .to_string(),
+        ),
+        answer(
+            200,
+            &json!({
+                "key": key_json,
+                "mobileKey": "site_mk_plaintext_3",
+                "previousKey": prev_key_json
+            })
+            .to_string(),
+        ),
+        answer(200, &key_json.to_string()),
+        support::Answer {
+            status: 204,
+            headers: vec![],
+            body: String::new(),
+        },
+        answer(200, &json!({"mobileErrorIntakeEnabled": false}).to_string()),
+        answer(200, &cred_json.to_string()),
+        answer(200, &cred_json.to_string()),
+    ]);
+    let client = CustdClient::new(&server.base_url, "tok");
+
+    let listed = client
+        .list_site_mobile_error_keys("site-1", Some("acme"))
+        .unwrap();
+    assert!(listed.mobile_error_intake_enabled);
+    assert_eq!(listed.keys[0].key_uuid, "mk-1");
+    assert_eq!(listed.keys[0].site_uuid, "site-1");
+    let req = server.next();
+    assert_eq!(req.method, "GET");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/site-1/mobile-error-keys?companySlug=acme"
+    );
+
+    let created = client
+        .create_site_mobile_error_key(
+            "site-1",
+            &MobileErrorKeyCreateRequest {
+                name: "iOS App".to_owned(),
+            },
+            Some("acme"),
+        )
+        .unwrap();
+    assert_eq!(created.key.key_uuid, "mk-1");
+    assert_eq!(created.key.site_uuid, "site-1");
+    assert_eq!(created.mobile_key, "site_mk_plaintext_1");
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/site-1/mobile-error-keys?companySlug=acme"
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&req.body).unwrap(),
+        json!({"name": "iOS App"})
+    );
+
+    let rotated_default = client
+        .rotate_site_mobile_error_key("site-1", "mk-1", None, Some("acme"))
+        .unwrap();
+    assert_eq!(rotated_default.mobile_key, "site_mk_plaintext_2");
+    assert_eq!(rotated_default.previous_key.key_uuid, "mk-0");
+    assert_eq!(
+        rotated_default.previous_key.expires_at.as_deref(),
+        Some("2026-12-21T01:00:00Z")
+    );
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/site-1/mobile-error-keys/mk-1/rotate?companySlug=acme"
+    );
+    assert!(req.body.is_empty());
+
+    let rotated_zero = client
+        .rotate_site_mobile_error_key(
+            "site-1",
+            "mk-1",
+            Some(&MobileErrorKeyRotateRequest {
+                overlap_hours: Some(0),
+            }),
+            None,
+        )
+        .unwrap();
+    assert_eq!(rotated_zero.key.key_uuid, "mk-1");
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/site-1/mobile-error-keys/mk-1/rotate"
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&req.body).unwrap(),
+        json!({"overlapHours": 0})
+    );
+
+    let toggled = client
+        .set_site_mobile_error_key_enabled(
+            "site-1",
+            "mk-1",
+            &MobileErrorKeyEnabledRequest { enabled: false },
+            Some("acme"),
+        )
+        .unwrap();
+    assert_eq!(toggled.key_uuid, "mk-1");
+    let req = server.next();
+    assert_eq!(req.method, "PUT");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/site-1/mobile-error-keys/mk-1/enabled?companySlug=acme"
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&req.body).unwrap(),
+        json!({"enabled": false})
+    );
+
+    client
+        .revoke_site_mobile_error_key("site-1", "mk-1", Some("acme"))
+        .unwrap();
+    let req = server.next();
+    assert_eq!(req.method, "DELETE");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/site-1/mobile-error-keys/mk-1?companySlug=acme"
+    );
+
+    let intake = client
+        .set_site_mobile_error_intake_enabled(
+            "site-1",
+            &MobileErrorIntakeRequest { enabled: false },
+            Some("acme"),
+        )
+        .unwrap();
+    assert!(!intake.mobile_error_intake_enabled);
+    let req = server.next();
+    assert_eq!(req.method, "PUT");
+    assert_eq!(
+        req.target,
+        "/api/v1/sites/site-1/mobile-error-intake?companySlug=acme"
+    );
+    assert_eq!(
+        serde_json::from_str::<Value>(&req.body).unwrap(),
+        json!({"enabled": false})
+    );
+
+    let app_replaced = client
+        .replace_app_server_credential("billing", "srv-old")
+        .unwrap();
+    assert_eq!(app_replaced.client_id, "srv-new");
+    assert_eq!(app_replaced.client_secret, "sec-rotated");
+    assert_eq!(app_replaced.services, vec!["support".to_owned()]);
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        "/api/v1/admin/apps/billing/server-credentials/srv-old/replace"
+    );
+
+    let env_replaced = client
+        .replace_environment_server_credential("env-1", "srv-old")
+        .unwrap();
+    assert_eq!(env_replaced.client_id, "srv-new");
+    assert_eq!(env_replaced.environment_id.as_deref(), Some("env-1"));
+    let req = server.next();
+    assert_eq!(req.method, "POST");
+    assert_eq!(
+        req.target,
+        "/api/v1/admin/environments/env-1/server-credentials/srv-old/replace"
     );
 }

@@ -2128,6 +2128,14 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/admin/apps/done-when/server-credentials/client-1",
         lambda c: c.admin.auth_projects.delete_app_server_credential("done-when", "client-1"),
     ),
+    "admin-api POST /api/v1/admin/apps/{slug}/server-credentials/{clientId}/replace": RouteCase(
+        "/api/v1/admin/apps/done-when/server-credentials/client-1/replace",
+        lambda c: c.admin.auth_projects.replace_app_server_credential("done-when", "client-1"),
+    ),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/server-credentials/{clientId}/replace": RouteCase(
+        f"/api/v1/admin/environments/{U}/server-credentials/client-1/replace",
+        lambda c: c.admin.auth_projects.replace_environment_server_credential(U, "client-1"),
+    ),
     "admin-api POST /api/v1/admin/apps/{slug}/audit-events": RouteCase(
         "/api/v1/admin/apps/done-when/audit-events",
         lambda c: c.admin.auth_projects.record_app_audit_events(
@@ -2826,6 +2834,30 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api PUT /api/v1/sites/{siteUuid}/error-message-capture": RouteCase(
         f"/api/v1/sites/{U}/error-message-capture",
         lambda c: c.admin.set_site_error_message_capture(U, {"enabled": True}),
+    ),
+    "admin-api GET /api/v1/sites/{siteUuid}/mobile-error-keys": RouteCase(
+        f"/api/v1/sites/{U}/mobile-error-keys",
+        lambda c: c.admin.list_site_mobile_error_keys(U),
+    ),
+    "admin-api POST /api/v1/sites/{siteUuid}/mobile-error-keys": RouteCase(
+        f"/api/v1/sites/{U}/mobile-error-keys",
+        lambda c: c.admin.create_site_mobile_error_key(U, {"name": "iOS"}),
+    ),
+    "admin-api POST /api/v1/sites/{siteUuid}/mobile-error-keys/{keyUuid}/rotate": RouteCase(
+        f"/api/v1/sites/{U}/mobile-error-keys/{U}/rotate",
+        lambda c: c.admin.rotate_site_mobile_error_key(U, U, {"overlapHours": 24}),
+    ),
+    "admin-api PUT /api/v1/sites/{siteUuid}/mobile-error-keys/{keyUuid}/enabled": RouteCase(
+        f"/api/v1/sites/{U}/mobile-error-keys/{U}/enabled",
+        lambda c: c.admin.set_site_mobile_error_key_enabled(U, U, {"enabled": False}),
+    ),
+    "admin-api DELETE /api/v1/sites/{siteUuid}/mobile-error-keys/{keyUuid}": RouteCase(
+        f"/api/v1/sites/{U}/mobile-error-keys/{U}",
+        lambda c: c.admin.revoke_site_mobile_error_key(U, U),
+    ),
+    "admin-api PUT /api/v1/sites/{siteUuid}/mobile-error-intake": RouteCase(
+        f"/api/v1/sites/{U}/mobile-error-intake",
+        lambda c: c.admin.set_site_mobile_error_intake_enabled(U, {"enabled": True}),
     ),
     "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site": RouteCase(
         f"/api/v1/admin/environments/{U}/server-error-site",
@@ -3637,6 +3669,7 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "admin-api PUT /api/v1/admin/environments/{environmentId}/alert-recipients": ("recipients",),
     "admin-api PUT /api/v1/sites/{siteUuid}/app-environment": ("allowedEnvironments",),
     "admin-api PUT /api/v1/sites/{siteUuid}/error-message-capture": ("allowedEnvironments",),
+    "admin-api GET /api/v1/sites/{siteUuid}/mobile-error-keys": ("keys",),
     "admin-api POST /api/v1/admin/environments/{environmentId}/server-error-site": ("site", "allowedEnvironments"),
     "admin-api PUT /api/v1/admin/environments/{environmentId}/server-error-site/enabled": ("allowedEnvironments",),
     "admin-api GET /api/v1/sites/{siteUuid}/config": ("allowedOrigins",),

@@ -267,6 +267,11 @@ export class AuthProjectAdminClient {
     createAppServerCredential(slug, options) {
         return this.request("POST", `${appPath(slug)}/server-credentials`, undefined, options);
     }
+    /** Replace an app server credential's secret and return the new credential once. */
+    replaceAppServerCredential(slug, clientId, options) {
+        const path = `${appPath(slug)}/server-credentials/${encodeURIComponent(clientId)}/replace`;
+        return this.request("POST", path, undefined, options);
+    }
     /** Remove a server credential. Repeating a delete that failed part-way finishes it. */
     async deleteAppServerCredential(slug, clientId, options) {
         const path = `${appPath(slug)}/server-credentials/${encodeURIComponent(clientId)}`;
@@ -286,6 +291,11 @@ export class AuthProjectAdminClient {
     updateEnvironmentServerCredential(environmentId, clientId, request, options) {
         const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}`;
         return this.request("PATCH", path, request, options);
+    }
+    /** Replace an environment server credential's secret and return the new credential once. */
+    replaceEnvironmentServerCredential(environmentId, clientId, options) {
+        const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}/replace`;
+        return this.request("POST", path, undefined, options);
     }
     /** Delete an environment server credential and its OAuth client. */
     async deleteEnvironmentServerCredential(environmentId, clientId, options) {

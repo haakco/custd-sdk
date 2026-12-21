@@ -2431,6 +2431,7 @@ export * from "./app-account.js";
 export { type CaptureExceptionRequest, type CaptureMessageRequest, createErrorCaptureClientFromEnv, createErrorCaptureConfigFromEnv, createErrorCaptureEvent, ErrorCaptureClient, type ErrorCaptureConfig, type ErrorCaptureEnvOptions, type ErrorCaptureEvent, type ErrorCaptureEventConfig, type ErrorCaptureResult, type ErrorFrame, hashUserKey, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, type NativeErrorHandler, type NativeErrorSource, type NativeRejectionTracker, } from "./error-capture.js";
 export * from "./ingest-operations.js";
 export * from "./measurement.js";
+export { buildAllowlistedMobileErrorPayload, type CaptureStartupErrorOptions, extractMobileErrorFrames, type InstallReactNativeErrorCaptureOptions, installReactNativeErrorCapture, MobileErrorCaptureClient, type MobileErrorCaptureConfig, type MobileErrorCaptureResult, type MobileErrorFrame, type MobileErrorMode, type MobileErrorPayload, type MobileErrorPlatform, type ReactNativeErrorCaptureHandle, type ReactNativeErrorUtils, type ReactNativeRejectionTarget, } from "./mobile-error-capture.js";
 export * from "./public-reads.js";
 export * from "./reporting-catalogue.js";
 export type { EventSchemaDocument, EventSchemaRegisterRequest, EventSchemaStateResult, EventSchemaVersion, EventSchemaVersionList, RegisteredEventType, RegisteredEventTypeList, } from "./schema-registry.js";

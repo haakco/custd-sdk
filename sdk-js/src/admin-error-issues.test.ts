@@ -288,4 +288,93 @@ describe("ErrorIssueAdminClient", () => {
     const withoutDownload = new ErrorIssueAdminClient(request);
     expect(() => withoutDownload.downloadErrorIssueExport("exp-1")).toThrow(/binary download/i);
   });
+
+  it("manages site mobile error keys and mobile error intake kill-switch", async () => {
+    const keyRecord = {
+      keyUuid: "key-1",
+      siteUuid: "site-1",
+      name: "ios-prod",
+      keyPrefix: "site_mk_abcd",
+      enabled: true,
+      createdAt: "2026-12-21T00:00:00Z",
+      updatedAt: "2026-12-21T00:00:00Z",
+    };
+    const previousKey = {
+      ...keyRecord,
+      keyUuid: "key-0",
+      expiresAt: "2026-12-22T00:00:00Z",
+    };
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce({ keys: null, mobileErrorIntakeEnabled: true })
+      .mockResolvedValueOnce({ keys: [keyRecord], mobileErrorIntakeEnabled: false })
+      .mockResolvedValueOnce({ key: keyRecord, mobileKey: `site_mk_${"a".repeat(32)}` })
+      .mockResolvedValueOnce({ key: keyRecord, mobileKey: `site_mk_${"b".repeat(32)}`, previousKey })
+      .mockResolvedValueOnce({ key: keyRecord, mobileKey: `site_mk_${"c".repeat(32)}`, previousKey })
+      .mockResolvedValueOnce({ ...keyRecord, enabled: false })
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ mobileErrorIntakeEnabled: false });
+
+    const client = new ErrorIssueAdminClient(request);
+
+    const emptyList = await client.listSiteMobileErrorKeys("site-1", "acme");
+    expect(request).toHaveBeenNthCalledWith(1, "GET", "/sites/site-1/mobile-error-keys?companySlug=acme");
+    expect(emptyList).toEqual({ keys: [], mobileErrorIntakeEnabled: true });
+
+    const list = await client.listSiteMobileErrorKeys("site-1");
+    expect(request).toHaveBeenNthCalledWith(2, "GET", "/sites/site-1/mobile-error-keys");
+    expect(list.keys[0].keyUuid).toBe("key-1");
+    expect(list.keys[0].siteUuid).toBe("site-1");
+
+    const created = await client.createSiteMobileErrorKey("site-1", { name: "ios-prod" }, "acme");
+    expect(request).toHaveBeenNthCalledWith(3, "POST", "/sites/site-1/mobile-error-keys?companySlug=acme", {
+      name: "ios-prod",
+    });
+    expect(created.key.keyUuid).toBe("key-1");
+    expect(created.mobileKey).toMatch(/^site_mk_/u);
+
+    const rotatedDefault = await client.rotateSiteMobileErrorKey("site-1", "key-1", undefined, "acme");
+    expect(request).toHaveBeenNthCalledWith(
+      4,
+      "POST",
+      "/sites/site-1/mobile-error-keys/key-1/rotate?companySlug=acme",
+      {},
+    );
+    expect(rotatedDefault.previousKey.keyUuid).toBe("key-0");
+
+    const rotatedCustom = await client.rotateSiteMobileErrorKey("site-1", "key-1", { overlapHours: 48 }, "acme");
+    expect(request).toHaveBeenNthCalledWith(
+      5,
+      "POST",
+      "/sites/site-1/mobile-error-keys/key-1/rotate?companySlug=acme",
+      {
+        overlapHours: 48,
+      },
+    );
+    expect(rotatedCustom.key.keyUuid).toBe("key-1");
+
+    expect(() => client.rotateSiteMobileErrorKey("site-1", "key-1", { overlapHours: -1 })).toThrow(/0 and 168/u);
+    expect(() => client.rotateSiteMobileErrorKey("site-1", "key-1", { overlapHours: 169 })).toThrow(/0 and 168/u);
+    expect(() => client.rotateSiteMobileErrorKey("site-1", "key-1", { overlapHours: 1.5 })).toThrow(/0 and 168/u);
+
+    const disabled = await client.setSiteMobileErrorKeyEnabled("site-1", "key-1", false, "acme");
+    expect(request).toHaveBeenNthCalledWith(
+      6,
+      "PUT",
+      "/sites/site-1/mobile-error-keys/key-1/enabled?companySlug=acme",
+      {
+        enabled: false,
+      },
+    );
+    expect(disabled.enabled).toBe(false);
+
+    await client.revokeSiteMobileErrorKey("site-1", "key-1", "acme");
+    expect(request).toHaveBeenNthCalledWith(7, "DELETE", "/sites/site-1/mobile-error-keys/key-1?companySlug=acme");
+
+    const intake = await client.setSiteMobileErrorIntakeEnabled("site-1", false, "acme");
+    expect(request).toHaveBeenNthCalledWith(8, "PUT", "/sites/site-1/mobile-error-intake?companySlug=acme", {
+      enabled: false,
+    });
+    expect(intake).toEqual({ mobileErrorIntakeEnabled: false });
+  });
 });

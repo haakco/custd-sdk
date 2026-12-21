@@ -20,6 +20,7 @@ final readonly class MailboxSource
         public ?string $lastItemReceivedAt = null,
         public ?string $lastError = null,
         public bool $testVerified = false,
+        public int $heldCount = 0,
     ) {
     }
 
@@ -36,6 +37,7 @@ final readonly class MailboxSource
             Fields::optionalString($payload, 'lastItemReceivedAt'),
             Fields::optionalString($payload, 'lastError'),
             Fields::optionalBoolean($payload, 'testVerified') ?? false,
+            Fields::optionalInteger($payload, 'heldCount') ?? 0,
         );
     }
 }
