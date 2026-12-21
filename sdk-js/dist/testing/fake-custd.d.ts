@@ -121,14 +121,12 @@ export declare class FakeCustd {
     private mine;
     private claim;
     private projectOf;
-    private meetingOf;
     private settings;
     private complete;
     private setStatus;
     private measure;
     private estimate;
     private addEntry;
-    private advance;
     private runForecast;
     private latestForecast;
     private forecastRun;

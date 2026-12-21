@@ -10,7 +10,6 @@ from __future__ import annotations
 from typing import Literal, NotRequired, TypedDict
 
 from .admin_notifications import NotificationChannel, NotificationWebhookKind
-from .admin_timeplan_operations import TimePlanBlockStatus
 
 AppItemAlertDeliveryOutcome = Literal["pending", "sent", "failed"]
 AppItemAlertRuleType = Literal[
@@ -20,12 +19,11 @@ AppItemAlertRuleType = Literal[
     "forecast_moved_inside_target",
     "model_range_above",
 ]
-AppItemCreateKind = Literal["measurement_project", "link_collection", "meeting", "uncertainty_model", "plan"]
-AppItemKind = Literal["measurement_project", "link_collection", "meeting", "uncertainty_model"]
+AppItemCreateKind = Literal["measurement_project", "link_collection", "uncertainty_model", "plan"]
+AppItemKind = Literal["measurement_project", "link_collection", "uncertainty_model"]
 AppItemOwnership = Literal["unowned", "yours", "other"]
 AppLinkRole = Literal["owner", "share"]
 AppMeasurementProjectKind = Literal["deadline_forecast", "runway_forecast"]
-AppMeetingStatus = Literal["ready", "running", "completed", "cancelled"]
 AppModelBoundState = Literal["resolved", "source_missing", "value_missing"]
 AppModelForecastField = Literal["completion_days", "deadline_probability", "rate_per_day"]
 AppModelInputDistribution = Literal["normal", "lognormal", "uniform"]
@@ -53,11 +51,8 @@ class AppItemRead(TypedDict):
     links: NotRequired[list[AppItemLink]]
     measurementProject: NotRequired[MeasurementProject]
     measurementRuns: NotRequired[AppItemRunPage]
-    meeting: NotRequired[AppMeeting]
-    meetingMinutes: NotRequired[AppMeetingMinutes]
     modelPreview: NotRequired[AppModelPreview]
     plan: NotRequired[AppPlan]
-    planMeetingSummaries: NotRequired[list[AppPlanMeetingSummary]]
     uncertaintyModel: NotRequired[AppModelDetail]
 
 
@@ -65,7 +60,6 @@ class AppItemCreateRequest(TypedDict):
     idleExpirySeconds: NotRequired[int]
     kind: AppItemCreateKind
     measurementProject: NotRequired[AppMeasurementProjectCreate]
-    meeting: NotRequired[AppMeetingCreate]
     name: NotRequired[str]
     uncertaintyModel: NotRequired[AppModelCreate]
 
@@ -238,20 +232,6 @@ class AppAlertUnsubscribeRequest(TypedDict):
     token: str
 
 
-class AppMeetingMinutesUpdate(TypedDict):
-    actions: list[AppMeetingAction]
-    decisions: str
-    expectedRevision: int
-    minutes: str
-    planLinkToken: NotRequired[str]
-    planUuid: NotRequired[str]
-    sharedSummary: NotRequired[str]
-
-
-class AppMeetingAdvanceRequest(TypedDict):
-    blockUuid: str
-
-
 class AppModelCopyRequest(TypedDict):
     name: NotRequired[str]
     versionNumber: NotRequired[int]
@@ -313,25 +293,6 @@ class MeasurementProject(TypedDict):
     updatedAt: str
 
 
-class AppMeeting(TypedDict):
-    adjustments: NotRequired[list[AppMeetingAdjustment]]
-    blocks: list[AppMeetingBlock]
-    currentBlockUuid: NotRequired[str]
-    endsAt: NotRequired[str]
-    name: str
-    startedAt: NotRequired[str]
-    status: AppMeetingStatus
-    summary: AppMeetingSummary
-
-
-class AppMeetingMinutes(TypedDict):
-    actions: list[AppMeetingAction]
-    decisions: str
-    minutes: str
-    planUuid: NotRequired[str]
-    sharedSummary: NotRequired[str]
-
-
 class AppModelPreview(TypedDict):
     p5: float
     p50: float
@@ -344,12 +305,6 @@ class AppPlan(TypedDict):
     name: str
     parts: list[AppPlanPart]
     revision: int
-
-
-class AppPlanMeetingSummary(TypedDict):
-    meetingUuid: str
-    name: str
-    summary: str
 
 
 class AppModelDetail(TypedDict):
@@ -369,11 +324,6 @@ class AppMeasurementProjectCreate(TypedDict):
     name: str
     series: list[MeasurementSeriesCreateRequest]
     target: MeasurementTargetCreateRequest
-
-
-class AppMeetingCreate(TypedDict):
-    blocks: list[AppMeetingBlockCreate]
-    name: str
 
 
 class AppModelCreate(TypedDict):
@@ -473,11 +423,6 @@ class AppItemAlertDelivery(TypedDict):
     webhookUuid: NotRequired[str]
 
 
-class AppMeetingAction(TypedDict):
-    description: str
-    partUuid: NotRequired[str]
-
-
 class AppModelQuantity(TypedDict):
     description: NotRequired[str]
     formula: NotRequired[str]
@@ -526,38 +471,6 @@ class MeasurementTargetResponse(TypedDict):
     targetValue: float
 
 
-class AppMeetingAllocationChange(TypedDict):
-    blockUuid: str
-    beforeMs: int
-    afterMs: int
-
-
-class AppMeetingAdjustment(TypedDict):
-    blockUuid: str
-    changes: list[AppMeetingAllocationChange]
-
-
-class AppMeetingBlock(TypedDict):
-    allocatedAtStartMs: NotRequired[int]
-    actualMs: int
-    allocatedMs: int
-    blockUuid: str
-    endedAt: NotRequired[str]
-    position: int
-    predictedMs: int
-    startedAt: NotRequired[str]
-    status: TimePlanBlockStatus
-    title: str
-
-
-class AppMeetingSummary(TypedDict):
-    finishedActualMs: int
-    finishedBlocks: int
-    finishedPredictedMs: int
-    overrunMs: int
-    predictedMs: int
-
-
 class AppPlanPart(TypedDict):
     itemUuid: str
     prerequisites: list[str]
@@ -593,11 +506,6 @@ class MeasurementTargetCreateRequest(TypedDict):
     targetCode: str
     targetDate: NotRequired[str]
     targetValue: float
-
-
-class AppMeetingBlockCreate(TypedDict):
-    predictedMs: int
-    title: str
 
 
 class AppModelInput(TypedDict):

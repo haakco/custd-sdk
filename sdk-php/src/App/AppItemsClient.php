@@ -374,38 +374,6 @@ final class AppItemsClient
     }
 
     /**
-     * Save owner-only meeting minutes and linked actions.
-     */
-    public function updateMeetingMinutes(string|AppItemRef $access, AppMeetingMinutesUpdate $request): AppItemRead
-    {
-        return AppItemRead::fromPayload($this->object('PATCH', '/api/v1/app/item/meeting/minutes', [], $request->serialise(), $access, true));
-    }
-
-    /**
-     * Start a meeting: its first block goes on.
-     */
-    public function startMeeting(string|AppItemRef $access): AppItemRead
-    {
-        return AppItemRead::fromPayload($this->object('POST', '/api/v1/app/item/meeting/start', [], null, $access, true));
-    }
-
-    /**
-     * Finish the named current block and start the next.
-     */
-    public function advanceMeeting(string|AppItemRef $access, AppMeetingAdvanceRequest $request): AppItemRead
-    {
-        return AppItemRead::fromPayload($this->object('POST', '/api/v1/app/item/meeting/advance', [], $request->serialise(), $access, true));
-    }
-
-    /**
-     * End a meeting now.
-     */
-    public function endMeeting(string|AppItemRef $access): AppItemRead
-    {
-        return AppItemRead::fromPayload($this->object('POST', '/api/v1/app/item/meeting/end', [], null, $access, true));
-    }
-
-    /**
      * @param array<string, string|int|float|bool|list<string>|null> $query
      * @param array<string, mixed>|null $body
      */

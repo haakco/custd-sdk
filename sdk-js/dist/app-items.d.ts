@@ -1,6 +1,5 @@
 import { type AppAlertDeliveryList, type AppAlertRule, type AppAlertRuleSpec, type AppAlertSettings, type AppAlertSlackCreateRequest, type AppAlertSubscription, type AppAlertWebhook, type AppAlertWebhookCreated, type AppAlertWebhookCreateRequest } from "./app-alerts.js";
 import { type AppLiveWatch, type AppLiveWatchOptions } from "./app-live.js";
-import { type AppMeeting, type AppMeetingAdvanceRequest, type AppMeetingCreate, type AppMeetingMinutes, type AppMeetingMinutesUpdate, type AppPlanMeetingSummary } from "./app-meetings.js";
 import { type AppModelCalculateRequest, type AppModelCalculateResult, type AppModelCopyRequest, type AppModelCreate, type AppModelRun, type AppModelRunRequest, type AppModelVersionCreateRequest, type AppUncertaintyModel } from "./app-models.js";
 import { AppPushChannel, type AppWebSocketFactory } from "./app-push.js";
 export declare const APP_ITEM_SITE_KEY_HEADER = "X-Custd-Site-Key";
@@ -17,7 +16,6 @@ export declare const APP_ITEM_KINDS: {
     readonly measurementProject: "measurement_project";
     readonly linkCollection: "link_collection";
     readonly uncertaintyModel: "uncertainty_model";
-    readonly meeting: "meeting";
     readonly plan: "plan";
 };
 export type AppItemKind = (typeof APP_ITEM_KINDS)[keyof typeof APP_ITEM_KINDS];
@@ -99,10 +97,6 @@ export type AppItemCreateRequest = {
     kind: typeof APP_ITEM_KINDS.linkCollection | typeof APP_ITEM_KINDS.plan;
     idleExpirySeconds?: number;
     name?: string;
-} | {
-    kind: typeof APP_ITEM_KINDS.meeting;
-    idleExpirySeconds?: number;
-    meeting: AppMeetingCreate;
 } | {
     kind: typeof APP_ITEM_KINDS.uncertaintyModel;
     idleExpirySeconds?: number;
@@ -341,9 +335,6 @@ export type AppItemRead = {
         name?: string;
         entries: AppLinkCollectionEntry[] | null;
     };
-    meeting?: AppMeeting;
-    meetingMinutes?: AppMeetingMinutes;
-    planMeetingSummaries?: AppPlanMeetingSummary[];
     plan?: AppPlan;
     uncertaintyModel?: AppUncertaintyModel;
     measurementRuns?: {
@@ -383,9 +374,9 @@ export type AppMeasurementBulkResponse = {
 };
 /** One item of "my items", with its kind's name and short status so a list needs no reads. */
 export type AppItemSummary = AppItem & {
-    /** The project's, meeting's or model's name; empty for a link collection. */
+    /** The project's or model's name; empty for a link collection. */
     name: string;
-    /** The project's or meeting run's status; empty for a link collection or a model. */
+    /** The project's status; empty for a link collection or a model. */
     status: string;
     /** The code of a measurement project's first series. */
     seriesCode?: string;
@@ -730,17 +721,6 @@ export declare class AppItemsClient {
     getAlertUnsubscribePage(token: string): Promise<string>;
     /** Stops the alert email an unsubscribe link names; it needs no sign-in. Repeating it succeeds. */
     unsubscribeAlertEmailByToken(request: AppAlertUnsubscribeRequest): Promise<void>;
-    /** Starts the meeting item's first block. Owner only. */
-    updateMeetingMinutes(access: AppItemAccess, request: AppMeetingMinutesUpdate): Promise<AppItemRead>;
-    startMeeting(access: AppItemAccess): Promise<AppItemRead>;
-    /**
-     * Finishes the block `blockUuid` names (the meeting's `currentBlockUuid`) and puts the next one
-     * on. Repeating the advance of the block that just finished returns the meeting unchanged; any
-     * other block is refused with a 409 `stepRefused`, after which watched reads poll at once.
-     */
-    advanceMeeting(access: AppItemAccess, request: AppMeetingAdvanceRequest): Promise<AppItemRead>;
-    /** Ends the meeting now; blocks not reached are recorded as `not_run`. */
-    endMeeting(access: AppItemAccess): Promise<AppItemRead>;
     /** A self-refreshing latest model run; `empty` until the first run exists. */
     watchLatestModelRun(access: AppItemAccess, options?: AppLiveWatchOptions): AppLiveWatch<AppModelRun>;
     /** A self-refreshing item read, shared by every caller watching the same item and link. */
@@ -758,7 +738,6 @@ export declare class AppItemsClient {
     private reach;
     private signedIn;
     private write;
-    private meetingStep;
     private conditional;
     private page;
     private json;

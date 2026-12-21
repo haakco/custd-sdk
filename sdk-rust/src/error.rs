@@ -58,7 +58,7 @@ pub struct Problem {
 }
 
 impl ApiError {
-    /// The problem's `code`, such as `app_item_meeting_step_refused`, when Custd sent one.
+    /// The problem's `code`, such as `app_alert_no_verified_email`, when Custd sent one.
     pub fn code(&self) -> Option<&str> {
         self.problem.as_ref()?.code.as_deref()
     }

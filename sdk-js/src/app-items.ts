@@ -22,15 +22,6 @@ import {
   type AppLiveWatchOptions,
 } from "./app-live.js";
 import {
-  APP_MEETING_ERROR_CODES,
-  type AppMeeting,
-  type AppMeetingAdvanceRequest,
-  type AppMeetingCreate,
-  type AppMeetingMinutes,
-  type AppMeetingMinutesUpdate,
-  type AppPlanMeetingSummary,
-} from "./app-meetings.js";
-import {
   APP_MODEL_ERROR_CODES,
   type AppModelCalculateRequest,
   type AppModelCalculateResult,
@@ -67,7 +58,6 @@ export const APP_ITEM_KINDS = {
   measurementProject: "measurement_project",
   linkCollection: "link_collection",
   uncertaintyModel: "uncertainty_model",
-  meeting: "meeting",
   plan: "plan",
 } as const;
 
@@ -167,7 +157,6 @@ export type AppItemCreateRequest =
       idleExpirySeconds?: number;
       name?: string;
     }
-  | { kind: typeof APP_ITEM_KINDS.meeting; idleExpirySeconds?: number; meeting: AppMeetingCreate }
   | { kind: typeof APP_ITEM_KINDS.uncertaintyModel; idleExpirySeconds?: number; uncertaintyModel: AppModelCreate };
 
 /** Changes only the fields it names. */
@@ -381,9 +370,6 @@ export type AppItemRead = {
   measurementProject?: AppMeasurementProject;
   estimates?: AppProjectEstimateList;
   linkCollection?: { name?: string; entries: AppLinkCollectionEntry[] | null };
-  meeting?: AppMeeting;
-  meetingMinutes?: AppMeetingMinutes;
-  planMeetingSummaries?: AppPlanMeetingSummary[];
   plan?: AppPlan;
   uncertaintyModel?: AppUncertaintyModel;
   measurementRuns?: { runs: AppItemRun[] | null; nextCursor?: string };
@@ -422,9 +408,9 @@ export type AppMeasurementBulkResponse = {
 
 /** One item of "my items", with its kind's name and short status so a list needs no reads. */
 export type AppItemSummary = AppItem & {
-  /** The project's, meeting's or model's name; empty for a link collection. */
+  /** The project's or model's name; empty for a link collection. */
   name: string;
-  /** The project's or meeting run's status; empty for a link collection or a model. */
+  /** The project's status; empty for a link collection or a model. */
   status: string;
   /** The code of a measurement project's first series. */
   seriesCode?: string;
@@ -662,7 +648,6 @@ const ITEM_PATH = "/api/v1/app/item";
 const FORECAST_PATH = "/api/v1/app/forecast";
 const MODELS_PATH = "/api/v1/app/models";
 const ALERTS_PATH = `${ITEM_PATH}/alerts`;
-const MEETING_PATH = `${ITEM_PATH}/meeting`;
 
 export class AppItemsClient {
   private readonly baseUrl: string;
@@ -960,29 +945,6 @@ export class AppItemsClient {
     await this.json<null>({ method: "POST", path: `${ALERTS_PATH}/unsubscribe`, body: request });
   }
 
-  /** Starts the meeting item's first block. Owner only. */
-  updateMeetingMinutes(access: AppItemAccess, request: AppMeetingMinutesUpdate): Promise<AppItemRead> {
-    return this.write<AppItemRead>(access, "PATCH", `${ITEM_PATH}/meeting/minutes`, request);
-  }
-
-  startMeeting(access: AppItemAccess): Promise<AppItemRead> {
-    return this.meetingStep(access, "start");
-  }
-
-  /**
-   * Finishes the block `blockUuid` names (the meeting's `currentBlockUuid`) and puts the next one
-   * on. Repeating the advance of the block that just finished returns the meeting unchanged; any
-   * other block is refused with a 409 `stepRefused`, after which watched reads poll at once.
-   */
-  advanceMeeting(access: AppItemAccess, request: AppMeetingAdvanceRequest): Promise<AppItemRead> {
-    return this.meetingStep(access, "advance", request);
-  }
-
-  /** Ends the meeting now; blocks not reached are recorded as `not_run`. */
-  endMeeting(access: AppItemAccess): Promise<AppItemRead> {
-    return this.meetingStep(access, "end");
-  }
-
   /** A self-refreshing latest model run; `empty` until the first run exists. */
   watchLatestModelRun(access: AppItemAccess, options: AppLiveWatchOptions = {}): AppLiveWatch<AppModelRun> {
     return this.live.watch(
@@ -1063,22 +1025,6 @@ export class AppItemsClient {
     const result = await this.json<T>({ method, path, body, ...this.reach(access) });
     this.live.refreshToken(accessKey(access));
     return result;
-  }
-
-  private async meetingStep(
-    access: AppItemAccess,
-    step: string,
-    body?: AppMeetingAdvanceRequest,
-  ): Promise<AppItemRead> {
-    try {
-      return await this.write<AppItemRead>(access, "POST", `${MEETING_PATH}/${step}`, body);
-    } catch (error) {
-      // A refused step means this page's view is behind: show watchers the meeting as it is.
-      if (error instanceof AppItemError && error.code === APP_MEETING_ERROR_CODES.stepRefused) {
-        this.live.refreshToken(accessKey(access));
-      }
-      throw error;
-    }
   }
 
   private async conditional<T>(

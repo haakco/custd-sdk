@@ -15,7 +15,6 @@ final readonly class AppItemCreateRequest
         public string $kind,
         public ?int $idleExpirySeconds = null,
         public ?AppMeasurementProjectCreate $measurementProject = null,
-        public ?AppMeetingCreate $meeting = null,
         public ?string $name = null,
         public ?CreateModelRequest $uncertaintyModel = null,
     ) {
@@ -32,9 +31,6 @@ final readonly class AppItemCreateRequest
         }
         if ($this->measurementProject !== null) {
             $body['measurementProject'] = $this->measurementProject->serialise();
-        }
-        if ($this->meeting !== null) {
-            $body['meeting'] = $this->meeting->serialise();
         }
         if ($this->name !== null) {
             $body['name'] = $this->name;

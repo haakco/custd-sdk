@@ -417,15 +417,6 @@ Model items add `addModelVersion`, `copyModel`, `runModel`, `latestModelRun`,
 `watchLatestModelRun` and `calculateModel(token, { versionNumber, inputs,
 outputs })`, which any link may call and which stores nothing.
 
-Meeting items are created with `{ kind: "meeting", meeting: { name, blocks:
-[{ title, predictedMs }] } }`. The owner calls `startMeeting`,
-`advanceMeeting(token, { blockUuid })` and `endMeeting`; each returns the item
-read, whose `meeting` holds `status`, `currentBlockUuid`, every block's
-`predictedMs`, `allocatedMs` (rebalanced after an overrun) and `actualMs`, and
-the `summary`. `blockUuid` names the block being finished, so a retried
-advance is a no-op; a stale one fails with 409
-`APP_MEETING_ERROR_CODES.stepRefused` and the client's watchers poll at once.
-
 Alerts manage the item with the owner link or the owning user:
 `alertSettings`, `addAlertRule(token, { type, threshold?, staleDays? })`,
 `removeAlertRule`, `addAlertWebhook(token, { endpoint })` (its
@@ -441,7 +432,7 @@ retryable. The codes are in `APP_ALERT_ERROR_CODES`.
 
 `@haakco/custd-sdk/testing` is an in-memory Custd for an app's tests. It serves
 the discovery file, the app item, link, measurement, estimate, forecast,
-model, alert and meeting routes, and a PKCE sign-in, with deterministic,
+model and alert routes, and a PKCE sign-in, with deterministic,
 deliberately simple results (a straight-line forecast, model midpoints). Its
 answers are built from this SDK's DTOs, so a contract change fails your
 typecheck. `fake.requests` records every request for assertions. Every

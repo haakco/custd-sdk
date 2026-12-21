@@ -15,13 +15,12 @@ use custd_sdk::{
     AppAlertDeliveryList, AppAlertRule, AppAlertRuleSpec, AppAlertSettings, AppAlertSubscription,
     AppAlertWebhook, AppAlertWebhookCreated, AppClient, AppForecastStory, AppItemCreate,
     AppItemCreated, AppItemLinkRotated, AppItemList, AppItemRead, AppLinkCollectionEntry,
-    AppMeetingMinutes, AppMeetingMinutesUpdate, AppModelRun, AppModelRunRequest, AppPlanForecast,
-    AppPlanUpdate, AppReadOptions, CustdClient, MeasurementForecastRun,
-    MeasurementForecastRunRequest, MeasurementObservationBulk, MeasurementObservationImport,
-    MeasurementProject, MeasurementProjectCreate, MeasurementProjectList, MeasurementTargetCreate,
-    ProjectComplete, ProjectEstimate, ProjectEstimateCreate, ProjectEstimateList, SDK_IDENTITY,
-    SiteStatusDraft, SiteStatusPage, SiteStatusPublication, SiteStatusSettings,
-    SiteStatusUpdateHistory, SiteStatusUpdateRequest,
+    AppModelRun, AppModelRunRequest, AppPlanForecast, AppPlanUpdate, AppReadOptions, CustdClient,
+    MeasurementForecastRun, MeasurementForecastRunRequest, MeasurementObservationBulk,
+    MeasurementObservationImport, MeasurementProject, MeasurementProjectCreate,
+    MeasurementProjectList, MeasurementTargetCreate, ProjectComplete, ProjectEstimate,
+    ProjectEstimateCreate, ProjectEstimateList, SDK_IDENTITY, SiteStatusDraft, SiteStatusPage,
+    SiteStatusPublication, SiteStatusSettings, SiteStatusUpdateHistory, SiteStatusUpdateRequest,
 };
 use serde::de::DeserializeOwned;
 use serde_json::Value;
@@ -296,7 +295,7 @@ fn app_rows() -> Vec<Row> {
     ]
 }
 
-fn app_alert_and_meeting_rows() -> Vec<Row> {
+fn app_alert_rows() -> Vec<Row> {
     vec![
         row(
             "admin-api GET /api/v1/app/item/alerts",
@@ -354,43 +353,6 @@ fn app_alert_and_meeting_rows() -> Vec<Row> {
             "admin-api DELETE /api/v1/app/item/alerts/subscription",
             "/api/v1/app/item/alerts/subscription",
             |c| drop(c.app.link(TOKEN).unsubscribe_alert_email()),
-        ),
-        row(
-            "admin-api PATCH /api/v1/app/item/meeting/minutes",
-            "/api/v1/app/item/meeting/minutes",
-            |c| {
-                let update = AppMeetingMinutesUpdate {
-                    minutes: AppMeetingMinutes {
-                        plan_uuid: None,
-                        minutes: String::new(),
-                        decisions: String::new(),
-                        shared_summary: None,
-                        actions: vec![],
-                    },
-                    expected_revision: 1,
-                    plan_link_token: None,
-                };
-                drop(c.app.link(TOKEN).update_meeting_minutes(&update));
-            },
-            shape::<AppItemRead>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/meeting/start",
-            "/api/v1/app/item/meeting/start",
-            |c| drop(c.app.link(TOKEN).start_meeting()),
-            shape::<AppItemRead>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/meeting/advance",
-            "/api/v1/app/item/meeting/advance",
-            |c| drop(c.app.link(TOKEN).advance_meeting("b-1")),
-            shape::<AppItemRead>,
-        ),
-        row(
-            "admin-api POST /api/v1/app/item/meeting/end",
-            "/api/v1/app/item/meeting/end",
-            |c| drop(c.app.link(TOKEN).end_meeting()),
-            shape::<AppItemRead>,
         ),
     ]
 }
@@ -532,7 +494,7 @@ fn status_page_rows() -> Vec<Row> {
 
 fn rows() -> Vec<Row> {
     let mut rows = app_rows();
-    rows.extend(app_alert_and_meeting_rows());
+    rows.extend(app_alert_rows());
     rows.extend(measurement_rows());
     rows.extend(status_page_rows());
     rows.extend(surface_rows::site_rows());

@@ -1,7 +1,6 @@
 // Deterministic stand-ins for the results Custd computes: a straight-line forecast, model runs from
-// each input's midpoint and spread, estimate summaries and meeting steps. They are simple on purpose;
+// each input's midpoint and spread, and estimate summaries. They are simple on purpose;
 // they give pages realistic shapes to render, not real statistics.
-import { APP_MEETING_BLOCK_STATUSES, APP_MEETING_ERROR_CODES, APP_MEETING_STATUSES, } from "../app-meetings.js";
 const DAY_MS = 86400000;
 const HISTOGRAM_COUNTS = [40, 140, 320, 300, 150, 50];
 /** A refusal the fake answers with as an RFC 9457 problem. */
@@ -196,98 +195,4 @@ export function fakeSensitivity(quantities, output) {
         output,
         inputs: inputs.map((name, index) => ({ name, rankCorrelation: 0.8 / (index + 1), share: 1 / inputs.length })),
     };
-}
-// ---- Meetings: start, advance block by block, end; an overrun comes out of the blocks after it ----
-const refused = () => new FakeCustdProblem(409, APP_MEETING_ERROR_CODES.stepRefused);
-export function fakeMeeting(create, blockUuid) {
-    const blocks = create.blocks.map((block, position) => ({
-        blockUuid: blockUuid(),
-        position,
-        title: block.title,
-        status: APP_MEETING_BLOCK_STATUSES.pending,
-        predictedMs: block.predictedMs,
-        allocatedMs: block.predictedMs,
-        actualMs: 0,
-    }));
-    return summarise({ name: create.name, status: APP_MEETING_STATUSES.ready, blocks, summary: emptySummary() });
-}
-function emptySummary() {
-    return { predictedMs: 0, finishedPredictedMs: 0, finishedActualMs: 0, finishedBlocks: 0, overrunMs: 0 };
-}
-function summarise(meeting) {
-    const blocks = meeting.blocks ?? [];
-    const finished = blocks.filter((block) => block.status === APP_MEETING_BLOCK_STATUSES.completed);
-    const finishedPredictedMs = finished.reduce((sum, block) => sum + block.predictedMs, 0);
-    const finishedActualMs = finished.reduce((sum, block) => sum + block.actualMs, 0);
-    meeting.summary = {
-        predictedMs: blocks.reduce((sum, block) => sum + block.predictedMs, 0),
-        finishedPredictedMs,
-        finishedActualMs,
-        finishedBlocks: finished.length,
-        overrunMs: Math.max(0, finishedActualMs - finishedPredictedMs),
-    };
-    return meeting;
-}
-function activate(meeting, block, now) {
-    if (!block) {
-        meeting.status = APP_MEETING_STATUSES.completed;
-        delete meeting.currentBlockUuid;
-        return;
-    }
-    block.status = APP_MEETING_BLOCK_STATUSES.active;
-    block.startedAt = iso(now);
-    meeting.currentBlockUuid = block.blockUuid;
-}
-export function startFakeMeeting(meeting, now) {
-    if (meeting.status !== APP_MEETING_STATUSES.ready)
-        throw refused();
-    meeting.status = APP_MEETING_STATUSES.running;
-    meeting.startedAt = iso(now);
-    meeting.endsAt = iso(now + (meeting.blocks ?? []).reduce((sum, block) => sum + block.predictedMs, 0));
-    activate(meeting, meeting.blocks?.[0], now);
-    summarise(meeting);
-}
-function finish(block, now) {
-    block.status = APP_MEETING_BLOCK_STATUSES.completed;
-    block.endedAt = iso(now);
-    block.actualMs = now - Date.parse(block.startedAt ?? iso(now));
-}
-function takeOverrun(blocks, overrunMs) {
-    let left = overrunMs;
-    for (const block of blocks) {
-        const taken = Math.min(left, block.allocatedMs);
-        block.allocatedMs -= taken;
-        left -= taken;
-    }
-}
-/** Returns false for a repeat of the advance that just happened: the meeting is unchanged. */
-export function advanceFakeMeeting(meeting, blockUuid, now) {
-    const blocks = meeting.blocks ?? [];
-    const current = blocks.find((block) => block.blockUuid === meeting.currentBlockUuid);
-    if (!current || current.blockUuid !== blockUuid) {
-        const lastFinished = fromEnd(blocks.filter((block) => block.status === APP_MEETING_BLOCK_STATUSES.completed), 1);
-        if (lastFinished?.blockUuid === blockUuid)
-            return false;
-        throw refused();
-    }
-    finish(current, now);
-    const later = blocks.filter((block) => block.position > current.position);
-    takeOverrun(later, Math.max(0, current.actualMs - current.allocatedMs));
-    activate(meeting, later[0], now);
-    summarise(meeting);
-    return true;
-}
-export function endFakeMeeting(meeting, now) {
-    if (meeting.status === APP_MEETING_STATUSES.completed || meeting.status === APP_MEETING_STATUSES.cancelled) {
-        throw refused();
-    }
-    for (const block of meeting.blocks ?? []) {
-        if (block.status === APP_MEETING_BLOCK_STATUSES.active)
-            finish(block, now);
-        if (block.status === APP_MEETING_BLOCK_STATUSES.pending)
-            block.status = APP_MEETING_BLOCK_STATUSES.notRun;
-    }
-    meeting.status = APP_MEETING_STATUSES.completed;
-    delete meeting.currentBlockUuid;
-    summarise(meeting);
 }

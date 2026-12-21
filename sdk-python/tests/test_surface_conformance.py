@@ -2159,18 +2159,6 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/app/item/alerts/unsubscribe": RouteCase(
         "/api/v1/app/item/alerts/unsubscribe", lambda c: unsubscribe_alert_email_by_token(BASE_URL, "sealed")
     ),
-    "admin-api PATCH /api/v1/app/item/meeting/minutes": RouteCase(
-        "/api/v1/app/item/meeting/minutes", lambda c: _link().update_meeting_minutes({"notes": "n"})
-    ),
-    "admin-api POST /api/v1/app/item/meeting/start": RouteCase(
-        "/api/v1/app/item/meeting/start", lambda c: _link().start_meeting()
-    ),
-    "admin-api POST /api/v1/app/item/meeting/advance": RouteCase(
-        "/api/v1/app/item/meeting/advance", lambda c: _link().advance_meeting(U)
-    ),
-    "admin-api POST /api/v1/app/item/meeting/end": RouteCase(
-        "/api/v1/app/item/meeting/end", lambda c: _link().end_meeting()
-    ),
     "admin-api GET /api/v1/app-hosts/{host}/discovery": RouteCase(
         "/api/v1/app-hosts/app.example.com/discovery", lambda c: read_app_discovery(BASE_URL, "app.example.com")
     ),

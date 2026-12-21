@@ -1,5 +1,5 @@
 // An in-memory Custd for app tests: the hosted app discovery file, the /api/v1/app/ item, link,
-// measurement, estimate, forecast, model, alert and meeting routes, and a PKCE sign-in. It answers
+// measurement, estimate, forecast, model and alert routes, and a PKCE sign-in. It answers
 // at the wire level (`handle`, for a browser route interceptor) and as a `fetch` (for the SDK's own
 // clients), records every request, and builds every answer from the SDK's DTOs, so a contract
 // change fails the typecheck here first. Results are deterministic and deliberately simple.
@@ -48,7 +48,6 @@ import {
   type AppProjectCompleteRequest,
   type AppProjectEstimate,
 } from "../app-items.js";
-import type { AppMeeting, AppMeetingAdvanceRequest } from "../app-meetings.js";
 import {
   APP_MODEL_ERROR_CODES,
   type AppModelCalculateRequest,
@@ -72,18 +71,14 @@ import {
   type HostedAppOptions,
 } from "../hosted-app.js";
 import {
-  advanceFakeMeeting,
-  endFakeMeeting,
   FakeCustdProblem,
   type FakeObservation,
   fakeEstimateList,
   fakeForecastRun,
   fakeForecastStory,
-  fakeMeeting,
   fakeModelResults,
   fakeSensitivity,
   fromEnd,
-  startFakeMeeting,
 } from "./fake-results.js";
 
 export const FAKE_CUSTD_ORIGIN = "https://app.custd.test";
@@ -146,7 +141,6 @@ type StoredItem = {
   ownerUser: string | null;
   project?: AppMeasurementProject;
   model?: AppUncertaintyModel;
-  meeting?: AppMeeting;
   modelRuns: AppModelRun[];
   observations: FakeObservation[];
   estimates: AppProjectEstimate[];
@@ -397,10 +391,6 @@ export class FakeCustd {
       [`POST ${base}/cancel`]: (c) => this.change(c, (item) => this.setStatus(item, "canceled")),
       [`POST ${base}/reopen`]: (c) => this.change(c, (item) => this.setStatus(item, "active")),
       [`POST ${base}/entries`]: (c) => json(201, this.addEntry(c, c.request.json as AppLinkCollectionEntryAddRequest)),
-      [`POST ${base}/meeting/start`]: (c) =>
-        this.change(c, (item) => startFakeMeeting(this.meetingOf(item), this.now())),
-      [`POST ${base}/meeting/advance`]: (c) => this.advance(c, c.request.json as AppMeetingAdvanceRequest),
-      [`POST ${base}/meeting/end`]: (c) => this.change(c, (item) => endFakeMeeting(this.meetingOf(item), this.now())),
     };
   }
 
@@ -547,7 +537,6 @@ export class FakeCustd {
       if (create.quantities) this.saveVersion(item, create.quantities, create.note ?? "");
     }
     if (request.kind === APP_ITEM_KINDS.measurementProject) item.project = this.newProject(item, request);
-    if (request.kind === APP_ITEM_KINDS.meeting) item.meeting = fakeMeeting(request.meeting, () => this.uuid());
     return this.issueLinks(item);
   }
 
@@ -655,7 +644,6 @@ export class FakeCustd {
     }
     if (item.kind === APP_ITEM_KINDS.linkCollection) read.linkCollection = { entries: [...item.entries] };
     if (item.model) read.uncertaintyModel = structuredClone(item.model);
-    if (item.meeting) read.meeting = structuredClone(item.meeting);
     return read;
   }
 
@@ -677,8 +665,8 @@ export class FakeCustd {
       .sort((a, b) => b.changeSequence - a.changeSequence)
       .map((item) => ({
         ...this.read({ item, role: APP_LINK_ROLES.owner, user }).item,
-        name: item.project?.name ?? item.meeting?.name ?? item.model?.name ?? "",
-        status: item.project?.status ?? item.meeting?.status ?? "",
+        name: item.project?.name ?? item.model?.name ?? "",
+        status: item.project?.status ?? "",
       }));
   }
 
@@ -696,11 +684,6 @@ export class FakeCustd {
   private projectOf(item: StoredItem): AppMeasurementProject {
     if (!item.project) throw new FakeCustdProblem(409, APP_ITEM_ERROR_CODES.wrongKind);
     return item.project;
-  }
-
-  private meetingOf(item: StoredItem): AppMeeting {
-    if (!item.meeting) throw new FakeCustdProblem(409, APP_ITEM_ERROR_CODES.wrongKind);
-    return item.meeting;
   }
 
   private settings(item: StoredItem, request: AppItemSettingsRequest): void {
@@ -786,13 +769,6 @@ export class FakeCustd {
     item.entries.push(entry);
     this.touch(item);
     return entry;
-  }
-
-  private advance(context: RouteContext, request: AppMeetingAdvanceRequest): FakeCustdResponse {
-    const caller = this.caller(context);
-    const item = this.owned(caller);
-    if (advanceFakeMeeting(this.meetingOf(item), request.blockUuid, this.now())) this.touch(item);
-    return json(200, this.read(caller));
   }
 
   // ---- Forecasts ----

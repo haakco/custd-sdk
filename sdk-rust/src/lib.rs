@@ -27,7 +27,7 @@
 //! - [`redeem_site_ai_owner_handoff`] opens a [`SiteAIOwnerSession`] in which a data-space owner
 //!   changes their tenant's AI settings.
 //! - [`AppClient`] calls the hosted-app item routes (`/api/v1/app/`) with an app's Site key and a
-//!   link token, the signed-in user's token, or both: items, meetings, alerts and forecasts.
+//!   link token, the signed-in user's token, or both: items, alerts and forecasts.
 //! - [`CustdClient`] also manages a project environment's server-side app hosting: its declaration,
 //!   deploys, removal, status, logs and resources, and the Custd GitHub App connection.
 //! - [`read_hosted_app_discovery`] reads a hosted app's `/.well-known/custd.json`.
@@ -52,7 +52,6 @@ mod app_files;
 mod app_hosting;
 mod app_hosting_domains;
 mod app_item_runs;
-mod app_meetings;
 mod app_models;
 mod app_notifications;
 mod app_processing;
@@ -140,10 +139,10 @@ mod uploads;
 mod workflow_timings;
 
 pub use app::{
-    APP_ITEM_KIND_LINK_COLLECTION, APP_ITEM_KIND_MEASUREMENT_PROJECT, APP_ITEM_KIND_MEETING,
-    APP_ITEM_KIND_PLAN, APP_ITEM_KIND_UNCERTAINTY_MODEL, AppClient, AppItem, AppItemCreate,
-    AppItemCreated, AppItemLink, AppItemLinkRotated, AppItemList, AppItemRead, AppItemSummary,
-    AppLink, AppLinkCollection, AppLinkCollectionEntry, AppMeasurementProjectCreate, AppPlan,
+    APP_ITEM_KIND_LINK_COLLECTION, APP_ITEM_KIND_MEASUREMENT_PROJECT, APP_ITEM_KIND_PLAN,
+    APP_ITEM_KIND_UNCERTAINTY_MODEL, AppClient, AppItem, AppItemCreate, AppItemCreated,
+    AppItemLink, AppItemLinkRotated, AppItemList, AppItemRead, AppItemSummary, AppLink,
+    AppLinkCollection, AppLinkCollectionEntry, AppMeasurementProjectCreate, AppPlan,
     AppPlanForecast, AppPlanPart, AppPlanPartUpdate, AppPlanProgressBand, AppPlanProgressPoint,
     AppPlanUpdate, AppReadOptions, Conditional,
 };
@@ -192,11 +191,6 @@ pub use app_hosting::{
 };
 pub use app_hosting_domains::{
     AppHostingDomain, AppHostingDomainList, AppHostingDomainRecord, AppHostingDomainRequest,
-};
-pub use app_meetings::{
-    APP_ITEM_MEETING_STEP_REFUSED, AppMeeting, AppMeetingAction, AppMeetingAdjustment,
-    AppMeetingAllocationChange, AppMeetingBlock, AppMeetingBlockCreate, AppMeetingCreate,
-    AppMeetingMinutes, AppMeetingMinutesUpdate, AppMeetingSummary, AppPlanMeetingSummary,
 };
 pub use app_models::{
     AppModelHistogram, AppModelPercentiles, AppModelQuantityError, AppModelQuantityResult,
