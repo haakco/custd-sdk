@@ -772,7 +772,8 @@ application principals a directory holds, through `/api/v1/admin/auth-projects`:
   `disableEnvironmentAuthDomain`, `releaseEnvironmentAuthDomain`, and the incident pin
   `setEnvironmentAuthDomainImageOverride` / `clearEnvironmentAuthDomainImageOverride`
 - Realm branding: `setAuthProjectBrandLogo(projectId, environmentId, logo, filename?)` uploads a
-  `Blob` as multipart `logo`; `clearAuthProjectBrandLogo` removes it
+  `Blob` as multipart `logo`; `clearAuthProjectBrandLogo` removes it.
+  `setAuthProjectBrandFavicon` and `clearAuthProjectBrandFavicon` do the same for the browser-tab icon
 - `listEnvironmentAppLinks` lists the environment's app item owner and share links
 - Hosted app releases: `createAppRelease` (manifest files and routing),
   `uploadAppReleaseFile` (one file's raw bytes, sent as `application/octet-stream`),

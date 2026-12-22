@@ -476,6 +476,17 @@ class AuthProjectAdminClientTest(unittest.TestCase):
 
 
 class AuthProjectUploadTest(unittest.TestCase):
+    def test_brand_favicon_uses_its_own_field_and_route(self) -> None:
+        transport = RecordingTransport({})
+        auth = CustdClient(base_url="http://localhost:8080", token="t", admin_transport=transport).admin.auth_projects
+
+        auth.set_brand_favicon("p", "e", "icon.png", b"png")
+        auth.clear_brand_favicon("p", "e")
+
+        want = "http://localhost:8080/api/v1/admin/auth-projects/p/environments/e/brand/favicon"
+        self.assertEqual([want, want], [call["url"] for call in transport.calls])
+        self.assertIn(b'name="favicon"; filename="icon.png"', transport.calls[0]["payload"])
+
     def test_uploads_send_verbatim_bytes_with_their_content_type_and_owner(self) -> None:
         transport = RecordingTransport({})
         auth = CustdClient(base_url="http://localhost:8080", token="t", admin_transport=transport).admin.auth_projects

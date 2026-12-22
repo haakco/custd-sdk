@@ -99,7 +99,7 @@ export type AuthProjectDomainBinding = {
     observedAt?: string;
     certificateExpiresAt?: string;
 };
-/** The realm's stored brand logo. */
+/** The realm's stored brand logo or favicon. */
 export type AuthProjectBrandLogo = {
     contentType: string;
     updatedAt: string;

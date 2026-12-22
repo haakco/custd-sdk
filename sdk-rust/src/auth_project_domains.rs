@@ -410,4 +410,22 @@ impl CustdClient {
         );
         self.call(Method::Delete, &path, NO_BODY)
     }
+
+    /// Remove the realm's favicon.
+    pub fn clear_auth_project_brand_favicon(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+    ) -> Result<()> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/auth-projects/{}/environments/{}/brand/favicon",
+                percent_encode(project_id),
+                percent_encode(environment_id)
+            ),
+            &[],
+            None,
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+    }
 }

@@ -15,7 +15,7 @@ use crate::{
 };
 
 const PROFILE_PHOTO_PATH: &str = "/api/v1/app/profile/photo";
-const LOGO_BOUNDARY: &str = "custd-sdk-logo-5f0c2a9e7b4d1386";
+const IMAGE_BOUNDARY: &str = "custd-sdk-image-5f0c2a9e7b4d1386";
 
 /// Coordinates identifying one file within a downloadable client release.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -79,14 +79,34 @@ impl CustdClient {
         environment_id: &str,
         logo: &ImageFile,
     ) -> Result<AuthProjectBrandLogo> {
+        self.set_brand_image(project_id, environment_id, "logo", logo)
+    }
+
+    /// Upload an environment's browser-tab icon (PNG or WebP). Without one, its pages show the logo.
+    pub fn set_auth_project_brand_favicon(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        favicon: &ImageFile,
+    ) -> Result<AuthProjectBrandLogo> {
+        self.set_brand_image(project_id, environment_id, "favicon", favicon)
+    }
+
+    fn set_brand_image(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        field: &str,
+        image: &ImageFile,
+    ) -> Result<AuthProjectBrandLogo> {
         let path = format!(
-            "/api/v1/admin/auth-projects/{}/environments/{}/brand/logo",
+            "/api/v1/admin/auth-projects/{}/environments/{}/brand/{field}",
             percent_encode(project_id),
             percent_encode(environment_id)
         );
-        let content_type = format!("multipart/form-data; boundary={LOGO_BOUNDARY}");
-        let response =
-            self.send_bytes(Method::Post, &path, Some((&content_type, logo_form(logo)?)))?;
+        let content_type = format!("multipart/form-data; boundary={IMAGE_BOUNDARY}");
+        let form = image_form(field, image)?;
+        let response = self.send_bytes(Method::Post, &path, Some((&content_type, form)))?;
         decode(&response.body)
     }
 
@@ -374,24 +394,24 @@ fn content_type_of(response: &HttpResponse) -> String {
         .to_owned()
 }
 
-/// A `multipart/form-data` body with the one `logo` file part.
-fn logo_form(logo: &ImageFile) -> Result<Vec<u8>> {
-    let boundary = LOGO_BOUNDARY.as_bytes();
-    if logo
+/// A `multipart/form-data` body with one image file part.
+fn image_form(field: &str, image: &ImageFile) -> Result<Vec<u8>> {
+    let boundary = IMAGE_BOUNDARY.as_bytes();
+    if image
         .bytes
         .windows(boundary.len())
         .any(|window| window == boundary)
     {
         return Err(Error::InvalidInput(
-            "the logo contains the multipart boundary".to_owned(),
+            "the image contains the multipart boundary".to_owned(),
         ));
     }
     let mut form = format!(
-        "--{LOGO_BOUNDARY}\r\nContent-Disposition: form-data; name=\"logo\"; filename=\"logo\"\r\nContent-Type: {}\r\n\r\n",
-        logo.content_type
+        "--{IMAGE_BOUNDARY}\r\nContent-Disposition: form-data; name=\"{field}\"; filename=\"{field}\"\r\nContent-Type: {}\r\n\r\n",
+        image.content_type
     )
     .into_bytes();
-    form.extend_from_slice(&logo.bytes);
-    form.extend_from_slice(format!("\r\n--{LOGO_BOUNDARY}--\r\n").as_bytes());
+    form.extend_from_slice(&image.bytes);
+    form.extend_from_slice(format!("\r\n--{IMAGE_BOUNDARY}--\r\n").as_bytes());
     Ok(form)
 }

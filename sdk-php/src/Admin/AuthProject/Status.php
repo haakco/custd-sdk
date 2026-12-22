@@ -18,7 +18,7 @@ use HaakCo\Custd\Fields;
  * environment's project belongs to; null means explicitly unbound, and a
  * consumer must not treat it as verified ownership unless the provider
  * authorised the read. `companySlug` is the owning company's slug, null while there is none;
- * `brandLogoUrl` is the realm's uploaded logo address, null while it has none; `hosting` is the
+ * `brandLogoUrl` is the realm's uploaded logo address, null while it has none; `brandFaviconUrl` is the same for its own favicon; `hosting` is the
  * derived serving identity of a hosted environment, null when it is not served.
  */
 final readonly class Status
@@ -39,6 +39,7 @@ final readonly class Status
         public ?string $brandLogoUrl = null,
         public ?HostingStatus $hosting = null,
         public ?array $recommendations = null,
+        public ?string $brandFaviconUrl = null,
     ) {
     }
 
@@ -63,6 +64,7 @@ final readonly class Status
             Fields::optionalString($object, 'brandLogoUrl'),
             $hosting === null ? null : HostingStatus::fromPayload($hosting),
             Fields::optionalStrings($object, "recommendations"),
+            Fields::optionalString($object, 'brandFaviconUrl'),
         );
     }
 }

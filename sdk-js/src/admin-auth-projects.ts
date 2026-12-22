@@ -571,6 +571,8 @@ export type AuthProjectStatus = {
   companySlug?: string;
   /** The URL of the realm's uploaded logo, absent when it has none. */
   brandLogoUrl?: string;
+  /** The URL of the realm's own favicon, absent when it has none and its pages show the logo. */
+  brandFaviconUrl?: string;
   /** The derived serving identity of a hosted environment, absent when it is not served. */
   hosting?: AuthProjectHostingStatus;
 };
@@ -1771,6 +1773,30 @@ export class AuthProjectAdminClient {
     form.append("logo", logo, filename);
     const path = `${environmentDesiredStatePath(projectId, environmentId)}/brand/logo`;
     return this.request<AuthProjectBrandLogo>("POST", path, form, options);
+  }
+
+  /** Upload or replace the realm's browser-tab icon. A realm without one shows its logo. */
+  setAuthProjectBrandFavicon(
+    projectId: string,
+    environmentId: string,
+    favicon: Blob,
+    filename = "favicon",
+    options?: RequestOptions,
+  ): Promise<AuthProjectBrandLogo> {
+    const form = new FormData();
+    form.append("favicon", favicon, filename);
+    const path = `${environmentDesiredStatePath(projectId, environmentId)}/brand/favicon`;
+    return this.request<AuthProjectBrandLogo>("POST", path, form, options);
+  }
+
+  /** Remove the realm's favicon. */
+  async clearAuthProjectBrandFavicon(
+    projectId: string,
+    environmentId: string,
+    options?: RequestOptions,
+  ): Promise<void> {
+    const path = `${environmentDesiredStatePath(projectId, environmentId)}/brand/favicon`;
+    await this.request<null>("DELETE", path, undefined, options);
   }
 
   /** Remove the realm's brand logo. */
