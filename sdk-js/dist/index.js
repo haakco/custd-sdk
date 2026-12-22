@@ -2337,6 +2337,7 @@ export * from "./app-account.js";
 export { createErrorCaptureClientFromEnv, createErrorCaptureConfigFromEnv, createErrorCaptureEvent, ErrorCaptureClient, hashUserKey, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, } from "./error-capture.js";
 export * from "./ingest-operations.js";
 export * from "./measurement.js";
+export { buildAllowlistedMobileErrorPayload, extractMobileErrorFrames, installReactNativeErrorCapture, MobileErrorCaptureClient, } from "./mobile-error-capture.js";
 export * from "./public-reads.js";
 export * from "./reporting-catalogue.js";
 export { SiteAIOwnerSession } from "./site-ai-owner.js";

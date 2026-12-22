@@ -769,6 +769,56 @@ class ErrorMessageCaptureRequest(TypedDict):
     enabled: bool
 
 
+class MobileErrorKey(TypedDict):
+    """Write-only public mobile error key metadata for a site (uses ``keyUuid``, not ``uuid``)."""
+
+    createdAt: str
+    enabled: bool
+    expiresAt: NotRequired[str]
+    keyPrefix: str
+    keyUuid: str
+    name: str
+    revokedAt: NotRequired[str]
+    siteUuid: str
+    updatedAt: str
+
+
+class MobileErrorKeyListResponse(TypedDict):
+    keys: list[MobileErrorKey]
+    mobileErrorIntakeEnabled: bool
+
+
+class MobileErrorKeyCreateRequest(TypedDict):
+    name: str
+
+
+class MobileErrorKeyCreateResponse(TypedDict):
+    key: MobileErrorKey
+    mobileKey: str
+
+
+class MobileErrorKeyRotateRequest(TypedDict, total=False):
+    overlapHours: int
+
+
+class MobileErrorKeyRotateResponse(TypedDict):
+    key: MobileErrorKey
+    mobileKey: str
+    previousKey: MobileErrorKey
+
+
+class MobileErrorKeyEnabledRequest(TypedDict):
+    enabled: bool
+
+
+class MobileErrorIntakeRequest(TypedDict):
+    enabled: bool
+
+
+class MobileErrorIntakeResponse(TypedDict):
+    mobileErrorIntakeEnabled: bool
+
+
 class EnvironmentServerErrorSiteResponse(TypedDict):
     created: bool
     site: AdminSite
@@ -1478,6 +1528,121 @@ def _set_site_error_message_capture(
             admin,
             "PUT",
             f"/api/v1/sites/{quote_path(site_uuid)}/error-message-capture",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _list_site_mobile_error_keys(
+    admin: AdminClient,
+    site_uuid: str,
+    *,
+    company_slug: str | None = None,
+) -> MobileErrorKeyListResponse:
+    return decode(
+        MobileErrorKeyListResponse,
+        request(
+            admin,
+            "GET",
+            f"/api/v1/sites/{quote_path(site_uuid)}/mobile-error-keys",
+            query={"companySlug": company_slug},
+        ),
+    )
+
+
+def _create_site_mobile_error_key(
+    admin: AdminClient,
+    site_uuid: str,
+    body: MobileErrorKeyCreateRequest,
+    *,
+    company_slug: str | None = None,
+) -> MobileErrorKeyCreateResponse:
+    return decode(
+        MobileErrorKeyCreateResponse,
+        request(
+            admin,
+            "POST",
+            f"/api/v1/sites/{quote_path(site_uuid)}/mobile-error-keys",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _rotate_site_mobile_error_key(
+    admin: AdminClient,
+    site_uuid: str,
+    key_uuid: str,
+    body: MobileErrorKeyRotateRequest | None = None,
+    *,
+    company_slug: str | None = None,
+) -> MobileErrorKeyRotateResponse:
+    payload: dict[str, Any] = dict(body) if body is not None else {}
+    if "overlapHours" in payload:
+        overlap = payload["overlapHours"]
+        if isinstance(overlap, bool) or not isinstance(overlap, int) or overlap < 0 or overlap > 168:
+            raise ValueError("custd: overlapHours must be an integer between 0 and 168")
+    return decode(
+        MobileErrorKeyRotateResponse,
+        request(
+            admin,
+            "POST",
+            f"/api/v1/sites/{quote_path(site_uuid)}/mobile-error-keys/{quote_path(key_uuid)}/rotate",
+            query={"companySlug": company_slug},
+            body=payload,
+        ),
+    )
+
+
+def _set_site_mobile_error_key_enabled(
+    admin: AdminClient,
+    site_uuid: str,
+    key_uuid: str,
+    body: MobileErrorKeyEnabledRequest,
+    *,
+    company_slug: str | None = None,
+) -> MobileErrorKey:
+    return decode(
+        MobileErrorKey,
+        request(
+            admin,
+            "PUT",
+            f"/api/v1/sites/{quote_path(site_uuid)}/mobile-error-keys/{quote_path(key_uuid)}/enabled",
+            query={"companySlug": company_slug},
+            body=dict(body),
+        ),
+    )
+
+
+def _revoke_site_mobile_error_key(
+    admin: AdminClient,
+    site_uuid: str,
+    key_uuid: str,
+    *,
+    company_slug: str | None = None,
+) -> None:
+    request(
+        admin,
+        "DELETE",
+        f"/api/v1/sites/{quote_path(site_uuid)}/mobile-error-keys/{quote_path(key_uuid)}",
+        query={"companySlug": company_slug},
+    )
+
+
+def _set_site_mobile_error_intake_enabled(
+    admin: AdminClient,
+    site_uuid: str,
+    body: MobileErrorIntakeRequest,
+    *,
+    company_slug: str | None = None,
+) -> MobileErrorIntakeResponse:
+    return decode(
+        MobileErrorIntakeResponse,
+        request(
+            admin,
+            "PUT",
+            f"/api/v1/sites/{quote_path(site_uuid)}/mobile-error-intake",
             query={"companySlug": company_slug},
             body=dict(body),
         ),

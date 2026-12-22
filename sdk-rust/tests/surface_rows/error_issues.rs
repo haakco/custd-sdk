@@ -4,6 +4,9 @@ use custd_sdk::{
     ErrorIssueExportRequest, ErrorIssueListQuery, ErrorIssueListResponse, ErrorIssueStateRequest,
     ErrorIssuesSort, ErrorIssuesState, ErrorMessageCaptureRequest, ErrorSourceMapListResponse,
     ErrorSourceMapReleaseDeleteResponse, ErrorSourceMapSummary, ErrorSourceMapUploadRequest,
+    MobileErrorIntakeRequest, MobileErrorIntakeResponse, MobileErrorKey,
+    MobileErrorKeyCreateRequest, MobileErrorKeyCreateResponse, MobileErrorKeyEnabledRequest,
+    MobileErrorKeyListResponse, MobileErrorKeyRotateRequest, MobileErrorKeyRotateResponse,
     ReleaseCommitRequest, ReleaseCommitSummary, ServerErrorSite, ServerErrorSiteEnabledRequest,
     Site, SiteAlertDestinationRequest, SiteAppEnvironmentLinkRequest, SiteWriteKeyResponse,
 };
@@ -232,6 +235,74 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/error-issues/exports/exp-1/download?companySlug=acme",
             |c| drop(c.custd.download_error_issue_export("exp-1", Some("acme"))),
             round_trip::<String>,
+        ),
+        row(
+            "admin-api GET /api/v1/sites/{siteUuid}/mobile-error-keys",
+            "/api/v1/sites/s-1/mobile-error-keys?companySlug=acme",
+            |c| drop(c.custd.list_site_mobile_error_keys("s-1", Some("acme"))),
+            round_trip::<MobileErrorKeyListResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/sites/{siteUuid}/mobile-error-keys",
+            "/api/v1/sites/s-1/mobile-error-keys?companySlug=acme",
+            |c| {
+                drop(c.custd.create_site_mobile_error_key(
+                    "s-1",
+                    &body::<MobileErrorKeyCreateRequest>(r#"{"name":"iOS"}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<MobileErrorKeyCreateResponse>,
+        ),
+        row(
+            "admin-api POST /api/v1/sites/{siteUuid}/mobile-error-keys/{keyUuid}/rotate",
+            "/api/v1/sites/s-1/mobile-error-keys/k-1/rotate?companySlug=acme",
+            |c| {
+                drop(c.custd.rotate_site_mobile_error_key(
+                    "s-1",
+                    "k-1",
+                    Some(&body::<MobileErrorKeyRotateRequest>(
+                        r#"{"overlapHours":24}"#,
+                    )),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<MobileErrorKeyRotateResponse>,
+        ),
+        row(
+            "admin-api PUT /api/v1/sites/{siteUuid}/mobile-error-keys/{keyUuid}/enabled",
+            "/api/v1/sites/s-1/mobile-error-keys/k-1/enabled?companySlug=acme",
+            |c| {
+                drop(c.custd.set_site_mobile_error_key_enabled(
+                    "s-1",
+                    "k-1",
+                    &body::<MobileErrorKeyEnabledRequest>(r#"{"enabled":false}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<MobileErrorKey>,
+        ),
+        bodiless(
+            "admin-api DELETE /api/v1/sites/{siteUuid}/mobile-error-keys/{keyUuid}",
+            "/api/v1/sites/s-1/mobile-error-keys/k-1?companySlug=acme",
+            |c| {
+                drop(
+                    c.custd
+                        .revoke_site_mobile_error_key("s-1", "k-1", Some("acme")),
+                )
+            },
+        ),
+        row(
+            "admin-api PUT /api/v1/sites/{siteUuid}/mobile-error-intake",
+            "/api/v1/sites/s-1/mobile-error-intake?companySlug=acme",
+            |c| {
+                drop(c.custd.set_site_mobile_error_intake_enabled(
+                    "s-1",
+                    &body::<MobileErrorIntakeRequest>(r#"{"enabled":false}"#),
+                    Some("acme"),
+                ))
+            },
+            round_trip::<MobileErrorIntakeResponse>,
         ),
     ]
 }

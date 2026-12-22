@@ -439,6 +439,76 @@ pub struct ErrorIssueExportListResponse {
     pub exports: Vec<ErrorIssueExport>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MobileErrorKey {
+    pub created_at: String,
+    pub enabled: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    pub key_prefix: String,
+    pub key_uuid: String,
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revoked_at: Option<String>,
+    pub site_uuid: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MobileErrorKeyListResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub keys: Vec<MobileErrorKey>,
+    pub mobile_error_intake_enabled: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MobileErrorKeyCreateRequest {
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MobileErrorKeyCreateResponse {
+    pub key: MobileErrorKey,
+    pub mobile_key: String,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MobileErrorKeyRotateRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub overlap_hours: Option<i64>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MobileErrorKeyRotateResponse {
+    pub key: MobileErrorKey,
+    pub mobile_key: String,
+    pub previous_key: MobileErrorKey,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MobileErrorKeyEnabledRequest {
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MobileErrorIntakeRequest {
+    pub enabled: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MobileErrorIntakeResponse {
+    pub mobile_error_intake_enabled: bool,
+}
+
 /// A downloaded error issue export and its media type.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ErrorIssueExportDownload {
@@ -821,5 +891,117 @@ impl CustdClient {
             content_type,
             bytes: response.body,
         })
+    }
+
+    /// List mobile error-intake keys and intake kill-switch state for a Site.
+    pub fn list_site_mobile_error_keys(
+        &self,
+        site_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<MobileErrorKeyListResponse> {
+        let path = api_path(
+            format!(
+                "/api/v1/sites/{}/mobile-error-keys",
+                percent_encode(site_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Create a mobile error-intake key for a Site; the plaintext key is returned once.
+    pub fn create_site_mobile_error_key(
+        &self,
+        site_uuid: &str,
+        request: &MobileErrorKeyCreateRequest,
+        company_slug: Option<&str>,
+    ) -> Result<MobileErrorKeyCreateResponse> {
+        let path = api_path(
+            format!(
+                "/api/v1/sites/{}/mobile-error-keys",
+                percent_encode(site_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Rotate a Site mobile error-intake key with an optional overlap window (0..168 hours, default 24).
+    pub fn rotate_site_mobile_error_key(
+        &self,
+        site_uuid: &str,
+        key_uuid: &str,
+        request: Option<&MobileErrorKeyRotateRequest>,
+        company_slug: Option<&str>,
+    ) -> Result<MobileErrorKeyRotateResponse> {
+        let path = api_path(
+            format!(
+                "/api/v1/sites/{}/mobile-error-keys/{}/rotate",
+                percent_encode(site_uuid),
+                percent_encode(key_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Post, &path, request)
+    }
+
+    /// Enable or disable a Site mobile error-intake key.
+    pub fn set_site_mobile_error_key_enabled(
+        &self,
+        site_uuid: &str,
+        key_uuid: &str,
+        request: &MobileErrorKeyEnabledRequest,
+        company_slug: Option<&str>,
+    ) -> Result<MobileErrorKey> {
+        let path = api_path(
+            format!(
+                "/api/v1/sites/{}/mobile-error-keys/{}/enabled",
+                percent_encode(site_uuid),
+                percent_encode(key_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Permanently revoke a Site mobile error-intake key.
+    pub fn revoke_site_mobile_error_key(
+        &self,
+        site_uuid: &str,
+        key_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<()> {
+        let path = api_path(
+            format!(
+                "/api/v1/sites/{}/mobile-error-keys/{}",
+                percent_encode(site_uuid),
+                percent_encode(key_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+    }
+
+    /// Enable or disable mobile error intake for a Site.
+    pub fn set_site_mobile_error_intake_enabled(
+        &self,
+        site_uuid: &str,
+        request: &MobileErrorIntakeRequest,
+        company_slug: Option<&str>,
+    ) -> Result<MobileErrorIntakeResponse> {
+        let path = api_path(
+            format!(
+                "/api/v1/sites/{}/mobile-error-intake",
+                percent_encode(site_uuid)
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
     }
 }

@@ -12,7 +12,8 @@ use custd_sdk::{
     ListSupportTicketsOptions, MarkSupportTicketReadRequest, MoveSupportTicketMailboxRequest,
     OpenSupportStaffTicketRequest, OpenSupportTicketRequest, ReplySupportStaffTicketRequest,
     ResolveSupportTicketRequest, SaveSupportDraftRequest, SendSupportSourceTestRequest,
-    SupportAccount, SupportActorUser, SupportEnvironmentClient, SupportPublicMessage,
+    SupportAccount, SupportActiveWriter, SupportActorUser, SupportDesk, SupportEnvironmentClient,
+    SupportMailbox, SupportPublicMessage, SupportStaffQueueItem, SupportStaffTicket,
     UpdateEnvironmentServerCredentialRequest, UpdateSupportDeskSettingsInput,
     UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
 };
@@ -875,4 +876,100 @@ fn support_sf8_routes_and_sf7_public_message_attachments() {
     assert!(without_att.attachments.is_none());
     let encoded = serde_json::to_value(&without_att).unwrap();
     assert!(encoded.get("attachments").is_none());
+}
+
+#[test]
+fn support_sf14_optional_fields_round_trip() {
+    let desk: SupportDesk = serde_json::from_value(json!({
+        "deskUuid": "desk-1",
+        "name": "Main",
+        "enabled": true,
+        "retentionDays": 365,
+        "autoResolveDays": 7,
+        "autoCloseDays": 14,
+        "heldCount": 3,
+        "createdAt": "2026-12-20T00:00:00Z",
+        "updatedAt": "2026-12-20T00:00:00Z"
+    }))
+    .unwrap();
+    assert_eq!(desk.held_count, 3);
+
+    let mailbox: SupportMailbox = serde_json::from_value(json!({
+        "mailboxUuid": "mb-1",
+        "deskUuid": "desk-1",
+        "name": "Support",
+        "senderName": "Support Team",
+        "staffNoticeMode": "all",
+        "isDefault": true,
+        "heldCount": 2,
+        "sources": [{
+            "sourceUuid": "src-1",
+            "mailboxUuid": "mb-1",
+            "sourceSlug": "email",
+            "state": "active",
+            "heldCount": 2,
+            "createdAt": "2026-12-20T00:00:00Z"
+        }],
+        "createdAt": "2026-12-20T00:00:00Z",
+        "updatedAt": "2026-12-20T00:00:00Z"
+    }))
+    .unwrap();
+    assert_eq!(mailbox.held_count, 2);
+    assert_eq!(mailbox.sources[0].held_count, 2);
+
+    let ticket: SupportStaffTicket = serde_json::from_value(json!({
+        "ticketUuid": "t-1",
+        "deskUuid": "desk-1",
+        "number": 1,
+        "mailboxUuid": "mb-1",
+        "sourceSlug": "email",
+        "statusSlug": "open",
+        "isInternal": false,
+        "openedAt": "2026-12-20T00:00:00Z",
+        "lastMessageAt": "2026-12-20T00:00:00Z",
+        "lastSequence": 1,
+        "subject": "Help",
+        "hasFailedDelivery": true
+    }))
+    .unwrap();
+    assert!(ticket.has_failed_delivery);
+
+    let queue_item: SupportStaffQueueItem = serde_json::from_value(json!({
+        "ticket": ticket,
+        "deskName": "Main",
+        "mailboxName": "Support",
+        "unreadCount": 1,
+        "hasFailedDelivery": true
+    }))
+    .unwrap();
+    assert!(queue_item.has_failed_delivery);
+
+    let queue: custd_sdk::ListSupportQueueResponse = serde_json::from_value(json!({
+        "items": [queue_item],
+        "totalCount": 1,
+        "heldCount": 4,
+        "heldSourceUuid": "src-1",
+        "heldDeskUuid": "desk-1"
+    }))
+    .unwrap();
+    assert_eq!(queue.held_count, 4);
+    assert_eq!(queue.held_source_uuid.as_deref(), Some("src-1"));
+    assert_eq!(queue.held_desk_uuid.as_deref(), Some("desk-1"));
+
+    let writer: SupportActiveWriter = serde_json::from_value(json!({
+        "staffUserUuid": "u-1",
+        "authorName": "Alex",
+        "kindSlug": "public",
+        "updatedAt": "2026-12-20T00:00:00Z"
+    }))
+    .unwrap();
+    assert_eq!(writer.author_name.as_deref(), Some("Alex"));
+
+    let writer_minimal: SupportActiveWriter = serde_json::from_value(json!({
+        "staffUserUuid": "u-2",
+        "kindSlug": "note",
+        "updatedAt": "2026-12-20T00:00:00Z"
+    }))
+    .unwrap();
+    assert_eq!(writer_minimal.author_name, None);
 }

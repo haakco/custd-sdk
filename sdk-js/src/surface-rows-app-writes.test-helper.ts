@@ -17,9 +17,19 @@ export const appWriteRows: RowArea = {
       call: (c) => c.custd.admin.authProjects.createAppServerCredential("slug-1"),
     },
     {
+      id: "admin-api POST /api/v1/admin/apps/{slug}/server-credentials/{clientId}/replace",
+      params: { slug: "slug-1", clientId: "clientId-1" },
+      call: (c) => c.custd.admin.authProjects.replaceAppServerCredential("slug-1", "clientId-1"),
+    },
+    {
       id: "admin-api DELETE /api/v1/admin/apps/{slug}/server-credentials/{clientId}",
       params: { slug: "slug-1", clientId: "clientId-1" },
       call: (c) => c.custd.admin.authProjects.deleteAppServerCredential("slug-1", "clientId-1"),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/environments/{environmentId}/server-credentials/{clientId}/replace",
+      params: { environmentId: "environmentId-1", clientId: "clientId-1" },
+      call: (c) => c.custd.admin.authProjects.replaceEnvironmentServerCredential("environmentId-1", "clientId-1"),
     },
     {
       id: "admin-api POST /api/v1/admin/apps/{slug}/audit-events",

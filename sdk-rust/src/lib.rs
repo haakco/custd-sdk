@@ -625,6 +625,9 @@ pub use error_issues::{
     ErrorIssueListResponse, ErrorIssueState, ErrorIssueStateRequest, ErrorIssuesSort,
     ErrorIssuesState, ErrorMessageCaptureRequest, ErrorSourceMapListResponse,
     ErrorSourceMapReleaseDeleteResponse, ErrorSourceMapSummary, ErrorSourceMapUploadRequest,
+    MobileErrorIntakeRequest, MobileErrorIntakeResponse, MobileErrorKey,
+    MobileErrorKeyCreateRequest, MobileErrorKeyCreateResponse, MobileErrorKeyEnabledRequest,
+    MobileErrorKeyListResponse, MobileErrorKeyRotateRequest, MobileErrorKeyRotateResponse,
     ReleaseCommitRequest, ReleaseCommitSummary, ServerErrorSite, ServerErrorSiteEnabledRequest,
     SiteAppEnvironmentLinkRequest,
 };

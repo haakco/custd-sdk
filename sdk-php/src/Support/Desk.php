@@ -19,6 +19,7 @@ final readonly class Desk
         public ?int $reminderHours,
         public string $createdAt,
         public string $updatedAt,
+        public int $heldCount = 0,
     ) {
     }
 
@@ -34,6 +35,7 @@ final readonly class Desk
             Fields::optionalInteger($payload, 'reminderHours'),
             Fields::string($payload, 'createdAt'),
             Fields::string($payload, 'updatedAt'),
+            Fields::optionalInteger($payload, 'heldCount') ?? 0,
         );
     }
 }

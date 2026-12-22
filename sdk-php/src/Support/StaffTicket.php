@@ -37,6 +37,7 @@ final readonly class StaffTicket
         public ?string $closedAt = null,
         public ?string $waitingSince = null,
         public ?string $remindedAt = null,
+        public bool $hasFailedDelivery = false,
     ) {
     }
 
@@ -70,6 +71,7 @@ final readonly class StaffTicket
             Fields::optionalString($payload, 'closedAt'),
             Fields::optionalString($payload, 'waitingSince'),
             Fields::optionalString($payload, 'remindedAt'),
+            Fields::optionalBoolean($payload, 'hasFailedDelivery') ?? false,
         );
     }
 }

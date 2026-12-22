@@ -143,6 +143,21 @@ final class AppClient
     }
 
     /**
+     * Atomically replace an app's server credential secret, keeping its services and scopes. The new secret is in this response only.
+     */
+    public function replaceServerCredential(string $slug, string $clientId): EnvironmentServerCredential
+    {
+        return EnvironmentServerCredential::fromPayload(
+            $this->http->object(
+                'POST',
+                '/api/v1/admin/apps/' . rawurlencode($slug) . '/server-credentials/' . rawurlencode($clientId) . '/replace',
+                [],
+                null,
+            ),
+        );
+    }
+
+    /**
      * Delete an app's server credential. Repeating a delete that failed part-way finishes it.
      */
     public function deleteServerCredential(string $slug, string $clientId): void
@@ -191,6 +206,21 @@ final class AppClient
                 '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-credentials/' . rawurlencode($clientId),
                 [],
                 $request->serialise(),
+            ),
+        );
+    }
+
+    /**
+     * Atomically replace an environment server credential secret, keeping its services and scopes. The new secret is in this response only.
+     */
+    public function replaceEnvironmentServerCredential(string $environmentId, string $clientId): EnvironmentServerCredential
+    {
+        return EnvironmentServerCredential::fromPayload(
+            $this->http->object(
+                'POST',
+                '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-credentials/' . rawurlencode($clientId) . '/replace',
+                [],
+                null,
             ),
         );
     }

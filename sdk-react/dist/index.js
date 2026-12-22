@@ -50,6 +50,7 @@ function toReportingQueryState(query) {
 function renderReportingContent(children, data) {
     return typeof children === "function" ? children(data) : children;
 }
+export { installReactNativeErrorCapture, MobileErrorCaptureClient, } from "@haakco/custd-sdk";
 export { CustdAccountMenu, currentAppProfileIdentity, } from "./account-menu.js";
 export { CustdAccountMenuItem } from "./account-menu-item.js";
 export { CUSTD_CHANNEL_STATUSES, useChannel, } from "./app-channel.js";

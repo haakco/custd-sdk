@@ -306,6 +306,8 @@ pub struct SupportDesk {
     pub auto_close_days: i64,
     #[serde(default)]
     pub reminder_hours: Option<i64>,
+    #[serde(default)]
+    pub held_count: i64,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -352,6 +354,8 @@ pub struct SupportMailboxSource {
     pub last_error: Option<String>,
     #[serde(default)]
     pub test_verified: bool,
+    #[serde(default)]
+    pub held_count: i64,
     pub created_at: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<String>,
@@ -370,6 +374,8 @@ pub struct SupportMailbox {
     pub is_default: bool,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub sources: Vec<SupportMailboxSource>,
+    #[serde(default)]
+    pub held_count: i64,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -620,6 +626,8 @@ pub struct SupportStaffTicket {
     pub reminded_at: Option<String>,
     pub last_sequence: i64,
     pub subject: String,
+    #[serde(default)]
+    pub has_failed_delivery: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -629,6 +637,8 @@ pub struct SupportStaffQueueItem {
     pub desk_name: String,
     pub mailbox_name: String,
     pub unread_count: i64,
+    #[serde(default)]
+    pub has_failed_delivery: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -639,6 +649,12 @@ pub struct ListSupportQueueResponse {
     pub total_count: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next_cursor: Option<String>,
+    #[serde(default)]
+    pub held_count: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_source_uuid: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub held_desk_uuid: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -705,6 +721,8 @@ pub struct SupportStaffDraft {
 #[serde(rename_all = "camelCase")]
 pub struct SupportActiveWriter {
     pub staff_user_uuid: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_name: Option<String>,
     pub kind_slug: String,
     pub updated_at: String,
 }
@@ -1874,6 +1892,19 @@ impl CustdClient {
             percent_encode(client_id)
         );
         self.call(Method::Patch, &path, Some(request))
+    }
+
+    pub fn replace_environment_server_credential(
+        &self,
+        environment_id: &str,
+        client_id: &str,
+    ) -> crate::Result<EnvironmentServerCredential> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/server-credentials/{}/replace",
+            percent_encode(environment_id),
+            percent_encode(client_id)
+        );
+        self.call(Method::Post, &path, NO_BODY)
     }
 
     pub fn delete_environment_server_credential(

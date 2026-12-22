@@ -654,4 +654,89 @@ describe("SupportClient and SupportEnvironmentClient", () => {
       url: `http://localhost:8080/api/v1/support/desks/${d}/exports/${fixture.ids.exportUuid}?download=true`,
     });
   });
+
+  it("replaces app and environment server credentials and types optional SF14 support fields", async () => {
+    const replacedApp = {
+      clientId: "app-srv-1",
+      clientSecret: "sec-new-app",
+      app: "meridian",
+      environmentId: fixture.ids.environmentUuid,
+      scope: "apps.audit.write",
+      scopes: ["apps.audit.write"],
+      services: ["support"],
+    };
+    const replacedEnv = {
+      clientId: "env-srv-1",
+      clientSecret: "sec-new-env",
+      environmentId: fixture.ids.environmentUuid,
+      scope: "support.manage",
+      scopes: ["support.manage"],
+      services: ["support", "files"],
+    };
+    const baseQueueItems = (fixture.staff.listQueueResponse as { items: Array<{ ticket: Record<string, unknown> }> })
+      .items;
+    const queue = {
+      items: [
+        {
+          ticket: {
+            ...baseQueueItems[0].ticket,
+            hasFailedDelivery: true,
+          },
+          deskName: "Main",
+          mailboxName: "Inbox",
+          unreadCount: 1,
+          hasFailedDelivery: true,
+        },
+      ],
+      totalCount: 1,
+      heldCount: 2,
+      heldSourceUuid: "src-held-1",
+      heldDeskUuid: fixture.ids.deskUuid,
+    };
+    const detail = {
+      ...fixture.staff.staffTicketDetailResponse,
+      activeWriters: [
+        {
+          staffUserUuid: "user-1",
+          authorName: "Alice Writer",
+          kindSlug: "public",
+          updatedAt: "2026-12-21T00:00:00Z",
+        },
+      ],
+    };
+
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(replacedApp))
+      .mockResolvedValueOnce(jsonResponse(replacedEnv))
+      .mockResolvedValueOnce(jsonResponse(queue))
+      .mockResolvedValueOnce(jsonResponse(detail));
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "tok",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(await client.admin.authProjects.replaceAppServerCredential("meridian", "app-srv-1")).toEqual(replacedApp);
+    expect(
+      await client.admin.authProjects.replaceEnvironmentServerCredential(fixture.ids.environmentUuid, "env-srv-1"),
+    ).toEqual(replacedEnv);
+    const gotQueue = await client.support.listQueue();
+    expect(gotQueue.heldCount).toBe(2);
+    expect(gotQueue.heldSourceUuid).toBe("src-held-1");
+    expect(gotQueue.heldDeskUuid).toBe(fixture.ids.deskUuid);
+    expect(gotQueue.items[0].hasFailedDelivery).toBe(true);
+    expect(gotQueue.items[0].ticket.hasFailedDelivery).toBe(true);
+    const gotDetail = await client.support.getStaffTicket(fixture.ids.deskUuid, fixture.ids.ticketUuid);
+    expect(gotDetail.activeWriters[0].authorName).toBe("Alice Writer");
+
+    expect(fetchImpl.mock.calls[0][0]).toBe(
+      "http://localhost:8080/api/v1/admin/apps/meridian/server-credentials/app-srv-1/replace",
+    );
+    expect((fetchImpl.mock.calls[0][1] as RequestInit).method).toBe("POST");
+    expect(fetchImpl.mock.calls[1][0]).toBe(
+      `http://localhost:8080/api/v1/admin/environments/${fixture.ids.environmentUuid}/server-credentials/env-srv-1/replace`,
+    );
+    expect((fetchImpl.mock.calls[1][1] as RequestInit).method).toBe("POST");
+  });
 });

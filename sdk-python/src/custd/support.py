@@ -198,6 +198,7 @@ class SupportDesk(TypedDict):
     reminderHours: int | None
     createdAt: str
     updatedAt: str
+    heldCount: NotRequired[int]
 
 
 class ListSupportDesksResponse(TypedDict):
@@ -226,6 +227,7 @@ class SupportMailboxSource(TypedDict):
     lastItemReceivedAt: NotRequired[str]
     lastError: NotRequired[str]
     testVerified: NotRequired[bool]
+    heldCount: NotRequired[int]
 
 
 class SupportMailbox(TypedDict):
@@ -239,6 +241,7 @@ class SupportMailbox(TypedDict):
     updatedAt: str
     replyDomain: NotRequired[str | None]
     sources: NotRequired[list[SupportMailboxSource]]
+    heldCount: NotRequired[int]
 
 
 class CreateSupportDeskResponse(TypedDict):
@@ -380,6 +383,7 @@ class SupportStaffTicket(TypedDict):
     closedAt: NotRequired[str]
     waitingSince: NotRequired[str]
     remindedAt: NotRequired[str]
+    hasFailedDelivery: NotRequired[bool]
 
 
 class SupportStaffQueueItem(TypedDict):
@@ -387,12 +391,16 @@ class SupportStaffQueueItem(TypedDict):
     deskName: str
     mailboxName: str
     unreadCount: int
+    hasFailedDelivery: NotRequired[bool]
 
 
 class ListSupportQueueResponse(TypedDict):
     items: list[SupportStaffQueueItem]
     totalCount: int
     nextCursor: NotRequired[str]
+    heldCount: NotRequired[int]
+    heldSourceUuid: NotRequired[str]
+    heldDeskUuid: NotRequired[str]
 
 
 class OpenSupportStaffTicketRequest(TypedDict):
@@ -442,6 +450,7 @@ class SupportActiveWriter(TypedDict):
     staffUserUuid: str
     kindSlug: str
     updatedAt: str
+    authorName: NotRequired[str]
 
 
 class SupportDelivery(TypedDict):
