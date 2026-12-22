@@ -51,4 +51,10 @@ fn settings_carry_the_own_keys_and_provider() {
         serde_json::to_value(&key).expect("encode"),
         json!({"provider": "openai", "apiKey": "test-only-key", "activeUntil": "2027-01-01T00:00:00Z"})
     );
+    let meta = SiteAIProvider::Meta;
+    assert_eq!(serde_json::to_value(meta).expect("encode"), meta.as_str());
+    assert_eq!(
+        serde_json::from_value::<SiteAIProvider>(json!("meta")).expect("decode"),
+        meta
+    );
 }
