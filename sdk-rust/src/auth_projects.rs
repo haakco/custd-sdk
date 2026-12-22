@@ -432,6 +432,9 @@ pub struct AuthProjectChange {
 pub struct AuthProjectStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub brand_logo_url: Option<String>,
+    /// The realm's own favicon, absent when it has none.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub brand_favicon_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub client_sync: Option<AuthProjectClientSyncStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

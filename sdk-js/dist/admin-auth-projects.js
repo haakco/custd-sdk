@@ -454,6 +454,18 @@ export class AuthProjectAdminClient {
         const path = `${environmentDesiredStatePath(projectId, environmentId)}/brand/logo`;
         return this.request("POST", path, form, options);
     }
+    /** Upload or replace the realm's browser-tab icon. A realm without one shows its logo. */
+    setAuthProjectBrandFavicon(projectId, environmentId, favicon, filename = "favicon", options) {
+        const form = new FormData();
+        form.append("favicon", favicon, filename);
+        const path = `${environmentDesiredStatePath(projectId, environmentId)}/brand/favicon`;
+        return this.request("POST", path, form, options);
+    }
+    /** Remove the realm's favicon. */
+    async clearAuthProjectBrandFavicon(projectId, environmentId, options) {
+        const path = `${environmentDesiredStatePath(projectId, environmentId)}/brand/favicon`;
+        await this.request("DELETE", path, undefined, options);
+    }
     /** Remove the realm's brand logo. */
     async clearAuthProjectBrandLogo(projectId, environmentId, options) {
         const path = `${environmentDesiredStatePath(projectId, environmentId)}/brand/logo`;

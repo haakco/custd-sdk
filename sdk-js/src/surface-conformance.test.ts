@@ -2057,9 +2057,19 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.authProjects.setAuthProjectBrandLogo("project-1", "environment-1", pngPhoto()),
   },
   {
+    id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/favicon",
+    params: environmentParams,
+    call: (c) => c.custd.admin.authProjects.setAuthProjectBrandFavicon("project-1", "environment-1", pngPhoto()),
+  },
+  {
     id: "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/logo",
     params: environmentParams,
     call: (c) => c.custd.admin.authProjects.clearAuthProjectBrandLogo("project-1", "environment-1"),
+  },
+  {
+    id: "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/favicon",
+    params: environmentParams,
+    call: (c) => c.custd.admin.authProjects.clearAuthProjectBrandFavicon("project-1", "environment-1"),
   },
   {
     id: "ingest-api POST /api/v1/collect/events",

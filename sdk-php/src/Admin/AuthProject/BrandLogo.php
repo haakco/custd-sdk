@@ -6,7 +6,7 @@ namespace HaakCo\Custd\Admin\AuthProject;
 
 use HaakCo\Custd\Fields;
 
-/** BrandLogo is the stored realm logo's metadata; the image itself is served by the realm. */
+/** BrandLogo is the stored realm logo's or favicon's metadata; the image itself is served by the realm. */
 final readonly class BrandLogo
 {
     public function __construct(

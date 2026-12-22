@@ -623,6 +623,8 @@ class AuthProjectStatus(TypedDict):
     companyUuid: str | None
     companySlug: NotRequired[str]
     brandLogoUrl: NotRequired[str]
+    # The realm's own favicon, absent when it has none and its pages show the logo.
+    brandFaviconUrl: NotRequired[str]
     hosting: NotRequired[AuthProjectHostingStatus]
 
 
@@ -1697,7 +1699,7 @@ class AuthProjectAdminClient:
         options: AdminRequestOptions | None = None,
     ) -> AuthProjectBrandLogo:
         """Upload the realm logo as one multipart "logo" part; the server checks the real format."""
-        body, content_type = _brand_logo_form(filename, data)
+        body, content_type = _brand_image_form("logo", filename, data)
         path = f"{_environment_path(project_id, environment_id)}/brand/logo"
         return cast(AuthProjectBrandLogo, self._admin.upload("POST", path, body, content_type, options))
 
@@ -1705,6 +1707,24 @@ class AuthProjectAdminClient:
         self, project_id: str, environment_id: str, options: AdminRequestOptions | None = None
     ) -> None:
         self._admin.request("DELETE", f"{_environment_path(project_id, environment_id)}/brand/logo", None, options)
+
+    def set_brand_favicon(
+        self,
+        project_id: str,
+        environment_id: str,
+        filename: str,
+        data: bytes,
+        options: AdminRequestOptions | None = None,
+    ) -> AuthProjectBrandLogo:
+        """Upload the realm's browser-tab icon; a realm without one shows its logo."""
+        body, content_type = _brand_image_form("favicon", filename, data)
+        path = f"{_environment_path(project_id, environment_id)}/brand/favicon"
+        return cast(AuthProjectBrandLogo, self._admin.upload("POST", path, body, content_type, options))
+
+    def clear_brand_favicon(
+        self, project_id: str, environment_id: str, options: AdminRequestOptions | None = None
+    ) -> None:
+        self._admin.request("DELETE", f"{_environment_path(project_id, environment_id)}/brand/favicon", None, options)
 
     def create_app(self, body: AppCreateRequest, options: AdminRequestOptions | None = None) -> AppCreation:
         """Create a hosted app; a repeat with the same Idempotency-Key replays the first receipt."""
@@ -2373,14 +2393,14 @@ def _path_segment(value: str) -> str:
     return urllib.parse.quote(value, safe="")
 
 
-def _brand_logo_form(filename: str, data: bytes) -> tuple[bytes, str]:
-    """Pack one image under the multipart "logo" field with its boundary-bearing content type."""
+def _brand_image_form(field: str, filename: str, data: bytes) -> tuple[bytes, str]:
+    """Pack one image under one multipart field with its boundary-bearing content type."""
     if any(char in filename for char in '"\r\n'):
-        raise ValueError("custd: brand logo filename must not contain quotes or line breaks")
+        raise ValueError("custd: brand image filename must not contain quotes or line breaks")
     boundary = uuid.uuid4().hex
     head = (
         f"--{boundary}\r\n"
-        f'Content-Disposition: form-data; name="logo"; filename="{filename}"\r\n'
+        f'Content-Disposition: form-data; name="{field}"; filename="{filename}"\r\n'
         "Content-Type: application/octet-stream\r\n\r\n"
     ).encode()
     return head + data + f"\r\n--{boundary}--\r\n".encode(), f"multipart/form-data; boundary={boundary}"

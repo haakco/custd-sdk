@@ -2049,9 +2049,17 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/admin/auth-projects/{U}/environments/{U}/brand/logo",
         lambda c: c.admin.auth_projects.set_brand_logo(U, U, "logo.png", b"png"),
     ),
+    "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/favicon": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/brand/favicon",
+        lambda c: c.admin.auth_projects.set_brand_favicon(U, U, "favicon.png", b"png"),
+    ),
     "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/logo": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/environments/{U}/brand/logo",
         lambda c: c.admin.auth_projects.clear_brand_logo(U, U),
+    ),
+    "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/favicon": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/brand/favicon",
+        lambda c: c.admin.auth_projects.clear_brand_favicon(U, U),
     ),
     "ingest-api POST /api/v1/events/batch": RouteCase("/api/v1/events/batch", lambda c: _track_in_batch()),
     "ingest-api POST /api/v1/events": RouteCase("/api/v1/events", lambda c: c.ingest_event(EVENT)),

@@ -166,6 +166,14 @@
       "operationId": "deleteAppServerCredential"
     },
     {
+      "id": "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/favicon",
+      "service": "admin-api",
+      "method": "DELETE",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/favicon",
+      "sdk": "required",
+      "operationId": "clearAuthProjectBrandFavicon"
+    },
+    {
       "id": "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/logo",
       "service": "admin-api",
       "method": "DELETE",
@@ -5168,6 +5176,15 @@
       "sdk": "required",
       "operationId": "applyAuthProject",
       "example": "examples/applyAuthProject.json"
+    },
+    {
+      "id": "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/favicon",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/favicon",
+      "sdk": "required",
+      "operationId": "setAuthProjectBrandFavicon",
+      "example": "examples/setAuthProjectBrandFavicon.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/logo",

@@ -86,5 +86,10 @@ pub fn rows() -> Vec<Row> {
             "/api/v1/admin/auth-projects/p-1/environments/e-1/brand/logo",
             |c| drop(c.custd.clear_auth_project_brand_logo("p-1", "e-1")),
         ),
+        bodiless(
+            "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/favicon",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/brand/favicon",
+            |c| drop(c.custd.clear_auth_project_brand_favicon("p-1", "e-1")),
+        ),
     ]
 }

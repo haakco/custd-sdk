@@ -628,6 +628,16 @@ describe("realm brand logo", () => {
     expect(part.size).toBe(4);
     expect(init.headers).not.toHaveProperty("Content-Type");
   });
+
+  it("uploads a favicon under its own field and route", async () => {
+    const fetchImpl = mockFetch({ contentType: "image/png", updatedAt: "", byteSize: 1, width: 1, height: 1 });
+
+    await newClient(fetchImpl).admin.authProjects.setAuthProjectBrandFavicon("p", "e", new Blob(["x"]), "icon.png");
+
+    const { url, init } = sentRequest(fetchImpl);
+    expect(url).toMatch(/\/brand\/favicon$/);
+    expect(((init.body as FormData).get("favicon") as File).name).toBe("icon.png");
+  });
 });
 
 describe("realm auth domain", () => {

@@ -189,7 +189,7 @@ class AppReleasePromotion(TypedDict):
 
 
 class AuthProjectBrandLogo(TypedDict):
-    """The stored realm logo; the image bytes are served by the realm, never returned here."""
+    """The stored realm logo or favicon; the image bytes are served by the realm, never returned here."""
 
     contentType: str
     byteSize: int

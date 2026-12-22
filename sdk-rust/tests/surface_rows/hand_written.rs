@@ -122,6 +122,12 @@ pub fn rows() -> Vec<Row> {
             round_trip::<AuthProjectBrandLogo>,
         ),
         row(
+            "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/brand/favicon",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/brand/favicon",
+            |c| drop(c.custd.set_auth_project_brand_favicon("p-1", "e-1", &png())),
+            round_trip::<AuthProjectBrandLogo>,
+        ),
+        row(
             "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/releases/{releaseId}/files",
             "/api/v1/admin/auth-projects/p-1/environments/e-1/releases/r-1/files?path=assets%2Findex.js",
             |c| {
