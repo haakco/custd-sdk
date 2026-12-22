@@ -1,6 +1,6 @@
 export type SiteAIMode = "off" | "platform" | "own-key";
 /** The AI provider that holds the key. Platform mode is always DeepSeek. */
-export type SiteAIProvider = "deepseek" | "openai" | "anthropic" | "google";
+export type SiteAIProvider = "deepseek" | "openai" | "anthropic" | "google" | "meta";
 export type SiteAIUsagePeriod = "day" | "month" | "previous-month";
 export type SiteAIProduct = "hosting" | "custd" | "cb" | "awthy";
 

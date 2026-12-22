@@ -14,4 +14,5 @@ final class SiteAIProvider
     public const OPENAI = 'openai';
     public const ANTHROPIC = 'anthropic';
     public const GOOGLE = 'google';
+    public const META = 'meta';
 }
