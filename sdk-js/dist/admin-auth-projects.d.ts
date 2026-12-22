@@ -452,6 +452,8 @@ export type AuthProjectStatus = {
     companySlug?: string;
     /** The URL of the realm's uploaded logo, absent when it has none. */
     brandLogoUrl?: string;
+    /** The URL of the realm's own favicon, absent when it has none and its pages show the logo. */
+    brandFaviconUrl?: string;
     /** The derived serving identity of a hosted environment, absent when it is not served. */
     hosting?: AuthProjectHostingStatus;
 };
@@ -1084,6 +1086,10 @@ export declare class AuthProjectAdminClient {
     clearEnvironmentAuthDomainImageOverride(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Upload or replace the realm's brand logo. The server checks the image format from its bytes. */
     setAuthProjectBrandLogo(projectId: string, environmentId: string, logo: Blob, filename?: string, options?: RequestOptions): Promise<AuthProjectBrandLogo>;
+    /** Upload or replace the realm's browser-tab icon. A realm without one shows its logo. */
+    setAuthProjectBrandFavicon(projectId: string, environmentId: string, favicon: Blob, filename?: string, options?: RequestOptions): Promise<AuthProjectBrandLogo>;
+    /** Remove the realm's favicon. */
+    clearAuthProjectBrandFavicon(projectId: string, environmentId: string, options?: RequestOptions): Promise<void>;
     /** Remove the realm's brand logo. */
     clearAuthProjectBrandLogo(projectId: string, environmentId: string, options?: RequestOptions): Promise<void>;
     /** List the owner and share links to app items in the environment. */

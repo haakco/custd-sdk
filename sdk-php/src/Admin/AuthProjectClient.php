@@ -508,9 +508,43 @@ final class AuthProjectClient
         string $bytes,
         ?RequestOptions $options = null,
     ): AuthProject\BrandLogo {
+        return $this->uploadBrandImage($projectId, $environmentId, 'logo', $filename, $bytes, $options);
+    }
+
+    /** Remove the realm's stored logo. */
+    public function clearEnvironmentBrandLogo(string $projectId, string $environmentId, ?RequestOptions $options = null): void
+    {
+        $this->call("DELETE", self::environmentPath($projectId, $environmentId) . "/brand/logo", null, $options);
+    }
+
+    /** Upload the realm's browser-tab icon under the same rules as its logo; a realm without one shows its logo. */
+    public function setEnvironmentBrandFavicon(
+        string $projectId,
+        string $environmentId,
+        string $filename,
+        string $bytes,
+        ?RequestOptions $options = null,
+    ): AuthProject\BrandLogo {
+        return $this->uploadBrandImage($projectId, $environmentId, 'favicon', $filename, $bytes, $options);
+    }
+
+    /** Remove the realm's stored favicon. */
+    public function clearEnvironmentBrandFavicon(string $projectId, string $environmentId, ?RequestOptions $options = null): void
+    {
+        $this->call("DELETE", self::environmentPath($projectId, $environmentId) . "/brand/favicon", null, $options);
+    }
+
+    private function uploadBrandImage(
+        string $projectId,
+        string $environmentId,
+        string $field,
+        string $filename,
+        string $bytes,
+        ?RequestOptions $options,
+    ): AuthProject\BrandLogo {
         $boundary = "custd-" . bin2hex(random_bytes(12));
         $body = "--{$boundary}\r\n"
-            . "Content-Disposition: form-data; name=\"logo\"; filename=\"" . addcslashes($filename, "\"\\\r\n") . "\"\r\n"
+            . "Content-Disposition: form-data; name=\"{$field}\"; filename=\"" . addcslashes($filename, "\"\\\r\n") . "\"\r\n"
             . "Content-Type: application/octet-stream\r\n\r\n"
             . $bytes . "\r\n--{$boundary}--\r\n";
 
@@ -519,19 +553,13 @@ final class AuthProjectClient
             $this->token,
             $this->transport,
             "POST",
-            self::environmentPath($projectId, $environmentId) . "/brand/logo",
+            self::environmentPath($projectId, $environmentId) . "/brand/" . $field,
             $body,
             "multipart/form-data; boundary={$boundary}",
             "/api/v1/admin",
             null,
             self::owningUserUuid($options),
         ));
-    }
-
-    /** Remove the realm's stored logo. */
-    public function clearEnvironmentBrandLogo(string $projectId, string $environmentId, ?RequestOptions $options = null): void
-    {
-        $this->call("DELETE", self::environmentPath($projectId, $environmentId) . "/brand/logo", null, $options);
     }
 
     /** Publish and promote the environment's hosted releases. */
