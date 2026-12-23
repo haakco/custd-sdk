@@ -8,12 +8,12 @@ use serde::{Deserialize, Serialize};
 use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY};
-use crate::measurement::null_as_empty;
 use crate::support_desk::{
     ListSupportTicketsResponse, OpenSupportTicketResponse, SupportPublicMessage,
     SupportPublicTicketSummary,
 };
 use crate::transport::{Method, percent_encode};
+use crate::wire::null_as_empty;
 
 const ACCOUNT_HELP_TICKETS: &str = "/api/v1/account/help/tickets";
 

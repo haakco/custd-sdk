@@ -5,17 +5,15 @@
 //! a broken connection after sending, an unreadable answer) ends the login instead of polling
 //! again, because the device code may already have been redeemed.
 
-use std::fmt;
-use std::thread;
 use std::time::{Duration, Instant};
+use std::{fmt, thread};
 
 use serde::Deserialize;
 
-use crate::error::Error;
 use crate::transport::{
     HttpRequest, HttpResponse, Method, Transport, TransportError, UreqTransport, form_body,
 };
-use crate::{Result, SDK_IDENTITY};
+use crate::{Error, Result, SDK_IDENTITY};
 
 const DEVICE_CODE_GRANT: &str = "urn:ietf:params:oauth:grant-type:device_code";
 const REFRESH_TOKEN_GRANT: &str = "refresh_token";

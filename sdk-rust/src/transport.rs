@@ -1,6 +1,7 @@
 //! One HTTP exchange, behind a trait so the device flow can be tested without TLS.
 
-use std::io::{self, Read};
+use std::io;
+use std::io::Read;
 use std::time::Duration;
 
 use crate::SDK_IDENTITY;

@@ -3,8 +3,6 @@
 
 mod support;
 
-use std::time::Duration;
-
 use custd_sdk::{
     AnalyticsQuerySource, AnalyticsResultSource, AppDeployCredential,
     AppHostingDatabaseExportRequest, AppHostingEnvironment, CampaignRunScheduleRequest,
@@ -13,7 +11,8 @@ use custd_sdk::{
     MeasurementPredictionPauseRequest, MeasurementPredictionRunNowRequest, MobileErrorFrame,
     MobileErrorMode, MobileErrorPlatform, MobileErrorReport, NotificationWebhookCreateRequest,
     OAuthClientCreateRequest, OpenAccountHelpTicketRequest, ProducerEnvironmentUpdateRequest,
-    SchemaActionEnableRequest, SiteIdentityMode, SiteUpdateRequest, TelemetryIncidentRequest,
+    SchemaActionEnableRequest, SiteIdentityMode, SiteMailCheck, SiteMailCheckKind,
+    SiteMailCheckResult, SiteMailSendersRequest, SiteUpdateRequest, TelemetryIncidentRequest,
     TelemetryLogContextRequest, TelemetryLogFilter, TelemetryTraceFilter,
     UpdateAuthProjectOrganisationRequest, capture_mobile_error,
 };
@@ -139,7 +138,7 @@ fn telemetry_filters_send_only_set_fields_under_the_server_names() {
     client
         .get_telemetry_log_context(&TelemetryLogContextRequest {
             anchor: Some("2026-12-20T00:00:00Z".to_owned()),
-            window: Some(Duration::from_secs(90)),
+            window: Some(90_000_000_000),
             ..Default::default()
         })
         .unwrap();
@@ -253,7 +252,7 @@ fn mobile_error_uses_the_mobile_key_and_no_bearer_token() {
 
 #[test]
 fn database_export_names_a_backup_only_when_given_one() {
-    let export = r#"{"id":"exp-1","status":"pending","format":"pg_dump_custom","restoreTool":"pg_restore","downloadable":false}"#;
+    let export = r#"{"id":"exp-1","status":"pending","format":"pg_dump_custom","restoreTool":"pg_restore","downloadable":false,"restorable":false}"#;
     let server = FakeServer::start(vec![answer(202, export), answer(202, export)]);
     let client = CustdClient::new(&server.base_url, "tok");
     let env = AppHostingEnvironment {
@@ -264,15 +263,15 @@ fn database_export_names_a_backup_only_when_given_one() {
     client
         .request_app_hosting_database_export(
             &env,
-            &AppHostingDatabaseExportRequest {
+            Some(&AppHostingDatabaseExportRequest {
                 source_id: Some("backup-1".to_owned()),
-            },
+            }),
         )
         .unwrap();
     assert_eq!(sent(&server.next()), json!({"sourceId": "backup-1"}));
 
     client
-        .request_app_hosting_database_export(&env, &AppHostingDatabaseExportRequest::default())
+        .request_app_hosting_database_export(&env, None)
         .unwrap();
     assert_eq!(server.next().body, "");
 }
@@ -416,4 +415,26 @@ fn organisation_update_always_states_the_mfa_policy() {
         json!({"mfaRequired": false})
     );
     assert!(serde_json::from_str::<UpdateAuthProjectOrganisationRequest>("{}").is_err());
+}
+
+#[test]
+fn mail_check_tolerates_null_lists_and_keeps_the_last_definite_result() {
+    let check: SiteMailCheck = serde_json::from_str(
+        r#"{"domainUuid":"d-1","state":"completed","senders":null,"snapshot":{
+            "checkedAt":"2026-12-08T09:00:00Z","subjects":[
+            {"host":"mx.example.com","checks":null},
+            {"host":"mail1.example.com","address":"192.0.2.1","checks":[{"kind":"blocklist-psbl",
+             "result":"unknown","detail":"No answer","lastResult":"passed"}]}]}}"#,
+    )
+    .unwrap();
+    assert!(check.senders.is_empty());
+    let subjects = check.snapshot.unwrap().subjects;
+    assert!(subjects[0].address.is_none() && subjects[0].checks.is_empty());
+    let blocklist = &subjects[1].checks[0];
+    assert_eq!(blocklist.kind, SiteMailCheckKind::BlocklistPsbl);
+    assert_eq!(blocklist.result, SiteMailCheckResult::Unknown);
+    assert_eq!(blocklist.last_result, Some(SiteMailCheckResult::Passed));
+
+    let clear = serde_json::to_string(&SiteMailSendersRequest::default()).unwrap();
+    assert_eq!(clear, r#"{"senders":[]}"#);
 }

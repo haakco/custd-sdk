@@ -6,8 +6,8 @@ use custd_sdk::{
     AuditEventExport, AuditEventQuery, AuditEventsFormat, AuthDirectoryAction,
     AuthDomainBindingStatus, AuthProjectBrandMode, AuthProjectBrandPalette,
     AuthProjectDesiredState, AuthProjectDirectoryRequest, CampaignDraftSource,
-    CampaignSignupFormRequest, CustdClient, EmailRelayView, ImageFile, OAuthClientCreateRequest,
-    OAuthClientRolesRequest, OffboardingDownload, OffboardingRequestBody,
+    CampaignSignupFormRequest, CustdClient, EmailRelayView, Error, ImageFile,
+    OAuthClientCreateRequest, OAuthClientRolesRequest, OffboardingDownload, OffboardingRequestBody,
     PreviewOwnedCampaignEmailDraftRequest, PreviewOwnedCampaignEmailRevisionRequest,
     PublishOwnedCampaignEmailRevisionRequest, SiteAIConsentAction, SiteAIConsentRequest,
     SiteAIOwnerHandoffResponse, SiteMonitorDestination, SubjectExportScope,
@@ -253,7 +253,7 @@ fn an_offboarding_request_sends_its_idempotency_key() {
 
 #[test]
 fn images_travel_as_raw_bytes_and_a_multipart_logo() {
-    let photo = r#"{"fields":[],"managedPhoto":true}"#;
+    let photo = r#"{"fields":[],"managedPhoto":true,"phoneNumberVerified":false}"#;
     let server = FakeServer::start(vec![
         Answer {
             status: 200,
@@ -412,7 +412,7 @@ fn audit_exports_stream_to_the_writer_with_their_metadata_and_realm_filter() {
     let client = CustdClient::new(&server.base_url, "t");
     let query = AuditEventQuery {
         environment_id: Some("env-1".to_owned()),
-        changes_only: true,
+        changes_only: Some(true),
         ..AuditEventQuery::default()
     };
 
@@ -1105,8 +1105,10 @@ fn mint_auth_project_domain_sends_label() {
 
 #[test]
 fn site_domains_list_without_a_site_reads_every_site() {
-    let fixture: serde_json::Value =
+    let mut fixture: serde_json::Value =
         serde_json::from_str(include_str!("../../contract-fixtures/site-insights.json")).unwrap();
+    fixture["domain"]["watch"] = json!("website");
+    fixture["domain"]["addressKind"] = json!("canonical");
     let mut other = fixture["domain"].clone();
     other["siteUuid"] = json!("0198a3b2-0000-7000-8000-0000000000ff");
     let response = json!({"domains": [fixture["domain"], other]}).to_string();
@@ -1132,4 +1134,40 @@ fn site_domains_list_without_a_site_reads_every_site() {
             "0198a3b2-0000-7000-8000-0000000000ff"
         ]
     );
+}
+
+#[test]
+fn calls_with_two_ids_put_each_in_its_own_place() {
+    let server = FakeServer::start((0..6).map(|_| answer(500, "{}")).collect());
+    let client = CustdClient::new(&server.base_url, "t");
+
+    drop(client.acknowledge_site_incident("i-1", "d-1", None));
+    drop(client.restore_site_finding("f-1", "d-1", None));
+    drop(client.rotate_site_heartbeat("h-1", "d-1", None));
+    drop(client.delete_site_heartbeat("h-1", "d-1", None));
+    drop(client.rotate_private_uptime("m-1", "d-1", None));
+    drop(client.delete_private_uptime("m-1", "d-1", None));
+
+    let sent: Vec<_> = (0..6).map(|_| server.next().target).collect();
+    let site = "/api/v1/site-domains/d-1";
+    assert_eq!(
+        sent,
+        [
+            format!("{site}/incidents/i-1/acknowledgment"),
+            format!("{site}/finding-dismissals/f-1"),
+            format!("{site}/heartbeats/h-1/credential"),
+            format!("{site}/heartbeats/h-1"),
+            format!("{site}/private-uptime/m-1/credential"),
+            format!("{site}/private-uptime/m-1"),
+        ]
+    );
+}
+
+#[test]
+fn a_path_value_that_would_address_another_route_is_refused_before_sending() {
+    let client = CustdClient::new("http://127.0.0.1:9", "t");
+    for value in ["", " ", ".", ".."] {
+        let refused = client.get_site_domain(value, None);
+        assert!(matches!(refused, Err(Error::InvalidInput(_))), "{value:?}");
+    }
 }

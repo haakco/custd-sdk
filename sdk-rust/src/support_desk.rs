@@ -12,9 +12,9 @@ use serde_json::Value;
 
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY};
-use crate::error::{Error, Problem};
-use crate::measurement::null_as_empty;
 use crate::transport::{HttpResponse, Method, percent_encode};
+use crate::wire::null_as_empty;
+use crate::{Error, Problem};
 
 pub const SUPPORT_CODE_NOT_ENABLED: &str = "support_not_enabled";
 pub const SUPPORT_CODE_NOT_FOUND: &str = "not_found";
@@ -844,76 +844,6 @@ pub struct SupportExport {
 }
 
 // --- Environment Server Credentials DTOs (P0d) ---
-
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CreateEnvironmentServerCredentialRequest {
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub services: Vec<String>,
-    #[serde(default)]
-    pub allow_support_erase: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateEnvironmentServerCredentialRequest {
-    pub services: Vec<String>,
-    #[serde(default)]
-    pub allow_support_erase: bool,
-}
-
-/// A new or replaced server credential; `client_secret` is in this response only.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentServerCredential {
-    pub client_id: String,
-    pub client_secret: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub app: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub environment_id: Option<String>,
-    pub scope: String,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub scopes: Vec<String>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub services: Vec<String>,
-}
-
-impl fmt::Debug for EnvironmentServerCredential {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("EnvironmentServerCredential")
-            .field("client_id", &self.client_id)
-            .field("client_secret", &"<redacted>")
-            .field("app", &self.app)
-            .field("environment_id", &self.environment_id)
-            .field("scope", &self.scope)
-            .field("scopes", &self.scopes)
-            .field("services", &self.services)
-            .finish()
-    }
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentServerCredentialSummary {
-    pub client_id: String,
-    pub created_at: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub app: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub environment_id: Option<String>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub scopes: Vec<String>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub services: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentServerCredentialList {
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub credentials: Vec<EnvironmentServerCredentialSummary>,
-}
 
 // --- Sign-in Token Helper ---
 
@@ -1871,69 +1801,6 @@ impl CustdClient {
     }
 
     // --- Environment Server Credentials (P0d) ---
-
-    pub fn list_environment_server_credentials(
-        &self,
-        environment_id: &str,
-    ) -> crate::Result<EnvironmentServerCredentialList> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/server-credentials",
-            percent_encode(environment_id)
-        );
-        self.call(Method::Get, &path, NO_BODY)
-    }
-
-    pub fn create_environment_server_credential(
-        &self,
-        environment_id: &str,
-        request: &CreateEnvironmentServerCredentialRequest,
-    ) -> crate::Result<EnvironmentServerCredential> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/server-credentials",
-            percent_encode(environment_id)
-        );
-        self.call(Method::Post, &path, Some(request))
-    }
-
-    pub fn update_environment_server_credential(
-        &self,
-        environment_id: &str,
-        client_id: &str,
-        request: &UpdateEnvironmentServerCredentialRequest,
-    ) -> crate::Result<EnvironmentServerCredentialSummary> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/server-credentials/{}",
-            percent_encode(environment_id),
-            percent_encode(client_id)
-        );
-        self.call(Method::Patch, &path, Some(request))
-    }
-
-    pub fn replace_environment_server_credential(
-        &self,
-        environment_id: &str,
-        client_id: &str,
-    ) -> crate::Result<EnvironmentServerCredential> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/server-credentials/{}/replace",
-            percent_encode(environment_id),
-            percent_encode(client_id)
-        );
-        self.call(Method::Post, &path, NO_BODY)
-    }
-
-    pub fn delete_environment_server_credential(
-        &self,
-        environment_id: &str,
-        client_id: &str,
-    ) -> crate::Result<()> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/server-credentials/{}",
-            percent_encode(environment_id),
-            percent_encode(client_id)
-        );
-        self.call(Method::Delete, &path, NO_BODY)
-    }
 }
 
 fn desk_path(desk_uuid: &str) -> SupportResult<String> {

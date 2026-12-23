@@ -3,15 +3,16 @@
 //! offboarding archive and the subject export bundle stream into the caller's writer instead of
 //! memory.
 
-use std::io::{self, Read, Write};
+use std::io;
+use std::io::{Read, Write};
 
-use crate::api_path::api_path;
+use crate::api_path::{api_path, path_value};
 use crate::client::{CustdClient, decode};
-use crate::error::Error;
-use crate::transport::{HttpResponse, HttpStream, Method, percent_encode};
+use crate::transport::{HttpResponse, HttpStream, Method};
 use crate::{
     AuditEventQuery, AuditEventsFormat, AuthProjectAppUploadedFile, AuthProjectBrandLogo,
-    AuthProjectClientReleaseUploadedFile, CurrentApplicationProfile, Result, SubjectExportScope,
+    AuthProjectClientReleaseUploadedFile, CurrentApplicationProfile, Error, Result,
+    SubjectExportScope,
 };
 
 const PROFILE_PHOTO_PATH: &str = "/api/v1/app/profile/photo";
@@ -71,6 +72,28 @@ pub struct ImageFile {
     pub bytes: Vec<u8>,
 }
 
+impl ReportExportDownload {
+    pub(crate) fn read(response: HttpResponse) -> Result<Self> {
+        Ok(Self {
+            content_type: content_type_of(&response),
+            bytes: response.body,
+        })
+    }
+}
+
+impl ImageFile {
+    pub(crate) fn read(response: HttpResponse) -> Result<Self> {
+        let content_type = response
+            .header("content-type")
+            .ok_or_else(|| Error::Decode("the image has no content type".to_owned()))?
+            .to_owned();
+        Ok(Self {
+            content_type,
+            bytes: response.body,
+        })
+    }
+}
+
 impl CustdClient {
     /// Upload an environment's sign-in brand logo (PNG or WebP).
     pub fn set_auth_project_brand_logo(
@@ -101,8 +124,8 @@ impl CustdClient {
     ) -> Result<AuthProjectBrandLogo> {
         let path = format!(
             "/api/v1/admin/auth-projects/{}/environments/{}/brand/{field}",
-            percent_encode(project_id),
-            percent_encode(environment_id)
+            path_value(project_id)?,
+            path_value(environment_id)?
         );
         let content_type = format!("multipart/form-data; boundary={IMAGE_BOUNDARY}");
         let form = image_form(field, image)?;
@@ -121,10 +144,10 @@ impl CustdClient {
     ) -> Result<AuthProjectAppUploadedFile> {
         let path = format!(
             "/api/v1/admin/auth-projects/{}/environments/{}/releases/{}/files?path={}",
-            percent_encode(project_id),
-            percent_encode(environment_id),
-            percent_encode(release_id),
-            percent_encode(file_path)
+            path_value(project_id)?,
+            path_value(environment_id)?,
+            path_value(release_id)?,
+            path_value(file_path)?
         );
         let content = Some(("application/octet-stream", bytes.to_vec()));
         decode(&self.send_bytes(Method::Post, &path, content)?.body)
@@ -142,33 +165,15 @@ impl CustdClient {
     ) -> Result<AuthProjectClientReleaseUploadedFile> {
         let path = format!(
             "/api/v1/admin/auth-projects/{}/environments/{}/client-releases/{}/files/{}/{}/{}",
-            percent_encode(project_id),
-            percent_encode(environment_id),
-            percent_encode(release_id),
-            percent_encode(target.os),
-            percent_encode(target.arch),
-            percent_encode(target.name)
+            path_value(project_id)?,
+            path_value(environment_id)?,
+            path_value(release_id)?,
+            path_value(target.os)?,
+            path_value(target.arch)?,
+            path_value(target.name)?
         );
         let content = Some(("application/octet-stream", bytes.to_vec()));
         decode(&self.send_bytes(Method::Post, &path, content)?.body)
-    }
-
-    /// Download one artifact of a finished report export.
-    pub fn download_report_export(
-        &self,
-        export_id: &str,
-        artifact_id: &str,
-    ) -> Result<ReportExportDownload> {
-        let path = format!(
-            "/api/v1/reporting/exports/{}/artifacts/{}",
-            percent_encode(export_id),
-            percent_encode(artifact_id)
-        );
-        let response = self.send_bytes(Method::Get, &path, None)?;
-        Ok(ReportExportDownload {
-            content_type: content_type_of(&response),
-            bytes: response.body,
-        })
     }
 
     /// Export the audit events the filters select, as CSV or JSON, streaming them into `sink`.
@@ -195,7 +200,7 @@ impl CustdClient {
                 ("outcome", query.outcome.clone()),
                 ("correlationId", query.correlation_id.clone()),
                 ("environmentId", query.environment_id.clone()),
-                ("changesOnly", query.changes_only.then(|| "true".to_owned())),
+                ("changesOnly", query.changes_only.map(|v| v.to_string())),
                 ("format", Some(format.as_str().to_owned())),
             ],
             company_slug,
@@ -219,7 +224,7 @@ impl CustdClient {
     ) -> Result<OffboardingDownload> {
         let path = format!(
             "/api/v1/admin/offboarding/requests/{}/download",
-            percent_encode(request_uuid)
+            path_value(request_uuid)?
         );
         let mut stream = self.stream_get(&path)?;
         let (checksum_sha256, byte_size) =
@@ -247,7 +252,7 @@ impl CustdClient {
         let path = api_path(
             format!(
                 "/api/v1/admin/subject-exports/{}/download",
-                percent_encode(request_id)
+                path_value(request_id)?
             ),
             &[("scope", Some(scope.as_str().to_owned()))],
             company_slug,
@@ -260,20 +265,6 @@ impl CustdClient {
             request_id: stream.header(REQUEST_ID_HEADER).map(str::to_owned),
             checksum_sha256,
             byte_size,
-        })
-    }
-
-    /// Read the signed-in member's profile photo. The client's token is the member's application
-    /// access token with the profile grant.
-    pub fn get_current_app_profile_photo(&self) -> Result<ImageFile> {
-        let response = self.send_bytes(Method::Get, PROFILE_PHOTO_PATH, None)?;
-        let content_type = response
-            .header("content-type")
-            .ok_or_else(|| Error::Decode("the profile photo has no content type".to_owned()))?
-            .to_owned();
-        Ok(ImageFile {
-            content_type,
-            bytes: response.body,
         })
     }
 

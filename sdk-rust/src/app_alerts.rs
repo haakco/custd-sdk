@@ -6,7 +6,7 @@ use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
-use crate::measurement::null_as_empty;
+use crate::wire::null_as_empty;
 
 pub const APP_ALERT_RULE_DEADLINE_PROBABILITY_BELOW: &str = "deadline_probability_below";
 pub const APP_ALERT_RULE_TARGET_REACHED: &str = "target_reached";

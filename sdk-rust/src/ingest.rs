@@ -11,12 +11,11 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY, decode};
-use crate::error::{Error, Problem};
-use crate::measurement::null_as_empty;
 use crate::transport::{Method, percent_encode};
+use crate::wire::null_as_empty;
+use crate::{Error, Problem, Result};
 
 const CLEANUP_JOBS: &str = "/api/v1/cleanup/jobs";
 const CLEANUP_PLANS: &str = "/api/v1/admin/cleanup/plans";
@@ -785,33 +784,6 @@ pub struct CleanupJobProof {
     pub proof: Value,
 }
 
-/// The authenticated caller's own account, as the API publishes it.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CurrentAccount {
-    /// Set only for a human principal; a machine has no user.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub user_uuid: Option<String>,
-    pub company_slug: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub company_name: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub effective_company_slug: Option<String>,
-    pub email: String,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub roles: Vec<String>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub permissions: Vec<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub principal_kind: Option<String>,
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub scopes: Vec<String>,
-}
-
 /// The POST /api/v1/raw acceptance body. The route always
 /// answers 202 Accepted, so the HTTP status alone is not per-record success:
 /// read Processed and Failed. A 202 with Failed > 0 is a partial failure. A body
@@ -825,11 +797,6 @@ pub struct RawIngestResult {
 }
 
 impl CustdClient {
-    /// Read the authenticated caller's own account.
-    pub fn get_current_account(&self) -> Result<CurrentAccount> {
-        self.call(Method::Get, "/api/v1/account/me", NO_BODY)
-    }
-
     /// Send one event. A receipt that does not acknowledge this event is an error.
     pub fn send_event(&self, event: &EventEnvelope) -> Result<EventIngestReceipt> {
         let receipt: EventIngestReceipt = self.call(Method::Post, "/api/v1/events", Some(event))?;

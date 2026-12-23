@@ -2,7 +2,7 @@
 
 use custd_sdk::{
     EventSchemaCheckRequest, EventSchemaInferRequest, EventSchemaRegisterRequest,
-    ParserPreviewRequest, ParserSaveRequest,
+    EventSchemaValidationRequest, ParserPreviewRequest, ParserSaveRequest,
 };
 
 use super::body;
@@ -45,7 +45,7 @@ pub fn rows() -> Vec<Row> {
             |c| {
                 drop(
                     c.custd
-                        .validate_event_schema(&EventSchemaCheckRequest::default()),
+                        .validate_event_schema(&EventSchemaValidationRequest::default()),
                 )
             },
         ),

@@ -3,14 +3,14 @@
 
 use std::fmt;
 
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+use base64::Engine;
+use base64::engine::general_purpose::URL_SAFE_NO_PAD;
 use serde::{Deserialize, Serialize};
 use url::Url;
 
-use crate::Result;
 use crate::client::{CustdClient, json_request};
-use crate::error::{ApiError, Error};
 use crate::transport::Method;
+use crate::{ApiError, Error, Result};
 
 const SETTINGS_ENTRY_PATH: &str = "/settings/entry";
 /// The issuer's bound on the page hosted settings links back to.

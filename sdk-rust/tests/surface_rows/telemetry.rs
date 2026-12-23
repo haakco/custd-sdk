@@ -1,9 +1,9 @@
 use custd_sdk::{
     TelemetryIncidentContext, TelemetryIncidentRequest, TelemetryLogContextRequest,
-    TelemetryLogEntry, TelemetryLogFilter, TelemetryPage, TelemetryResult, TelemetryRuntimeHealth,
-    TelemetryRuntimeHealthQuery, TelemetrySavedQuery, TelemetryServiceDependency,
-    TelemetryTraceDetail, TelemetryTraceFilter, TelemetryTraceSummary,
-    UpsertTelemetrySavedQueryRequest,
+    TelemetryLogEntryPage, TelemetryLogFilter, TelemetryRuntimeHealthQuery,
+    TelemetryRuntimeHealthResult, TelemetrySavedQuery, TelemetrySavedQueryPage,
+    TelemetryServiceDependencyPage, TelemetryTraceDetailResult, TelemetryTraceFilter,
+    TelemetryTraceSummaryPage, UpsertTelemetrySavedQueryRequest,
 };
 
 use super::round_trip;
@@ -15,7 +15,7 @@ pub fn rows() -> Vec<Row> {
             "analytics-api GET /api/v1/telemetry/traces/{traceId}",
             "/api/v1/telemetry/traces/t-1",
             |c| drop(c.custd.get_telemetry_trace("t-1")),
-            round_trip::<TelemetryResult<TelemetryTraceDetail>>,
+            round_trip::<TelemetryTraceDetailResult>,
         ),
         row(
             "analytics-api POST /api/v1/telemetry/traces/search",
@@ -26,7 +26,7 @@ pub fn rows() -> Vec<Row> {
                         .search_telemetry_traces(&TelemetryTraceFilter::default()),
                 )
             },
-            round_trip::<TelemetryPage<TelemetryTraceSummary>>,
+            round_trip::<TelemetryTraceSummaryPage>,
         ),
         row(
             "analytics-api POST /api/v1/telemetry/logs/search",
@@ -37,7 +37,7 @@ pub fn rows() -> Vec<Row> {
                         .search_telemetry_logs(&TelemetryLogFilter::default()),
                 )
             },
-            round_trip::<TelemetryPage<TelemetryLogEntry>>,
+            round_trip::<TelemetryLogEntryPage>,
         ),
         row(
             "analytics-api POST /api/v1/telemetry/logs/context",
@@ -48,13 +48,13 @@ pub fn rows() -> Vec<Row> {
                         .get_telemetry_log_context(&TelemetryLogContextRequest::default()),
                 )
             },
-            round_trip::<TelemetryPage<TelemetryLogEntry>>,
+            round_trip::<TelemetryLogEntryPage>,
         ),
         row(
             "analytics-api GET /api/v1/telemetry/dependencies",
             "/api/v1/telemetry/dependencies?from=f-1&to=t-1",
             |c| drop(c.custd.get_telemetry_dependencies(Some("f-1"), Some("t-1"))),
-            round_trip::<TelemetryPage<TelemetryServiceDependency>>,
+            round_trip::<TelemetryServiceDependencyPage>,
         ),
         row(
             "analytics-api GET /api/v1/telemetry/health",
@@ -69,7 +69,7 @@ pub fn rows() -> Vec<Row> {
                         }),
                 )
             },
-            round_trip::<TelemetryResult<TelemetryRuntimeHealth>>,
+            round_trip::<TelemetryRuntimeHealthResult>,
         ),
         row(
             "analytics-api POST /api/v1/telemetry/incidents",
@@ -86,7 +86,7 @@ pub fn rows() -> Vec<Row> {
             "analytics-api GET /api/v1/telemetry/saved-queries",
             "/api/v1/telemetry/saved-queries",
             |c| drop(c.custd.list_telemetry_saved_queries()),
-            round_trip::<TelemetryPage<TelemetrySavedQuery>>,
+            round_trip::<TelemetrySavedQueryPage>,
         ),
         row(
             "analytics-api POST /api/v1/telemetry/saved-queries",

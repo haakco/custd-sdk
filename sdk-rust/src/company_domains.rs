@@ -8,11 +8,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::CustdClient;
-use crate::measurement::null_as_empty;
 use crate::transport::{Method, percent_encode};
+use crate::wire::null_as_empty;
+use crate::{CompanyDomainRecord, Result};
 
 const DOMAINS: &str = "/api/v1/domains";
 
@@ -53,14 +53,6 @@ pub const TAKEOVER_REFUSAL_RECORD_PUBLISHED: &str = "record_published";
 pub const TAKEOVER_REFUSAL_OPERATOR_PROVEN: &str = "operator_proven";
 /// DNS could not be read; try again.
 pub const TAKEOVER_REFUSAL_RESOLVER_UNAVAILABLE: &str = "resolver_unavailable";
-
-/// The one DNS record that proves a domain; `type` is always TXT.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CompanyDomainRecord {
-    pub r#type: String,
-    pub name: String,
-    pub value: String,
-}
 
 /// A domain a company has proven, or asked to prove. `state` is [`COMPANY_DOMAIN_STATE_PROVEN`]
 /// or [`COMPANY_DOMAIN_STATE_UNPROVEN`]; `proven_at` and `proven_by` are set once it is proven, and

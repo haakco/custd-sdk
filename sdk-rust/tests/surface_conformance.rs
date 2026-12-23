@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use custd_sdk::{
     CustdClient, MeasurementForecastRun, MeasurementForecastRunRequest, MeasurementObservationBulk,
     MeasurementObservationImport, MeasurementProject, MeasurementProjectCreate,
-    MeasurementProjectList, MeasurementTargetCreate, ProjectComplete, ProjectEstimate,
+    MeasurementProjectList, MeasurementTargetCreateRequest, ProjectComplete, ProjectEstimate,
     ProjectEstimateCreate, ProjectEstimateList, SDK_IDENTITY, SiteStatusDraft, SiteStatusPage,
     SiteStatusPublication, SiteStatusSettings, SiteStatusUpdateHistory, SiteStatusUpdateRequest,
 };
@@ -89,7 +89,7 @@ fn project_create() -> MeasurementProjectCreate {
         kind: "deadline_forecast".to_owned(),
         description: None,
         series: vec![],
-        target: MeasurementTargetCreate {
+        target: MeasurementTargetCreateRequest {
             target_code: "all".to_owned(),
             name: "All".to_owned(),
             target_value: 10.0,

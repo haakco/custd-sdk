@@ -2,16 +2,14 @@
 //! imports, and client-facing S3 buckets (`/api/v1/files/...`).
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt;
 use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 
-use crate::api_path::{NO_BODY, api_path};
+use crate::api_path::{api_path, path_value};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY, decode};
-use crate::measurement::null_as_empty;
-use crate::transport::{HttpResponse, Method, percent_encode};
-use crate::{Error, Result};
+use crate::transport::{HttpResponse, Method};
+use crate::{AppFileIdempotencyMatch, AppFileRecord, Error, Result};
 
 /// Maximum number of idempotency keys sent in a single `lookup_idempotency_keys` request.
 pub const BULK_IMPORT_MAX_LOOKUP_KEYS: usize = 500;
@@ -21,44 +19,6 @@ pub const BULK_IMPORT_DEFAULT_CONCURRENCY: usize = 4;
 
 const CONTENT_SHA256_HEADER: &str = "X-Content-SHA256";
 const OCTET_STREAM: &str = "application/octet-stream";
-
-/// Active private file and current version metadata.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppFileRecord {
-    pub file_id: String,
-    pub company_id: String,
-    pub project_id: String,
-    pub environment_id: String,
-    pub organisation_id: String,
-    pub current_version_id: String,
-    pub profile: String,
-    pub original_filename: String,
-    pub byte_size: i64,
-    pub sha256_hex: String,
-    pub declared_content_type: String,
-    pub detected_content_type: String,
-    pub created_by_subject: String,
-    pub created_at: String,
-    pub updated_at: String,
-}
-
-/// A page of active organisation files and the total matching count.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppFileList {
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub files: Vec<AppFileRecord>,
-    pub total: i64,
-}
-
-/// Optional filters and pagination for listing organisation files.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct AppFileListQuery {
-    pub profile: Option<String>,
-    pub limit: Option<i64>,
-    pub offset: Option<i64>,
-}
 
 /// Optional metadata and idempotency headers for uploading a private file.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -78,35 +38,6 @@ pub struct AppFileReplaceOptions<'a> {
     pub content_sha256: Option<&'a str>,
 }
 
-/// Request minting a short-lived signed download grant.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppFileGrantRequest {
-    pub disposition: String,
-    pub ttl_seconds: i64,
-}
-
-/// A minted signed download grant and relative download URL.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppFileGrant {
-    pub grant_token: String,
-    pub download_url: String,
-    pub disposition: String,
-    pub expires_at: String,
-}
-
-impl fmt::Debug for AppFileGrant {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("AppFileGrant")
-            .field("grant_token", &"<redacted>")
-            .field("download_url", &"<redacted>")
-            .field("disposition", &self.disposition)
-            .field("expires_at", &self.expires_at)
-            .finish()
-    }
-}
-
 /// Optional tenant assertions passed when downloading via a signed grant token.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AppFileDownloadQuery {
@@ -122,50 +53,11 @@ pub struct AppFileDownload {
     pub bytes: Vec<u8>,
 }
 
-/// Storage usage and effective quota limits for an organisation, including package ceilings.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppFileUsage {
-    pub company_id: String,
-    pub environment_id: String,
-    pub organisation_id: String,
-    pub used_bytes: i64,
-    pub file_count: i64,
-    pub max_bytes: i64,
-    pub max_files: i64,
-    pub package_max_bytes: i64,
-    pub package_max_files: i64,
-}
-
-/// Request updating an organisation's byte and file-count storage quota within package bounds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppFileQuotaRequest {
-    pub max_bytes: i64,
-    pub max_files: i64,
-}
-
 /// Request body for batch idempotency-key lookup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppFileIdempotencyLookupRequest {
     pub keys: Vec<String>,
-}
-
-/// One existing active file matched by its upload idempotency key.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppFileIdempotencyMatch {
-    pub idempotency_key: String,
-    pub file: AppFileRecord,
-}
-
-/// Active files matched during a batch idempotency-key lookup.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppFileIdempotencyLookupResponse {
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub matches: Vec<AppFileIdempotencyMatch>,
 }
 
 /// One file item submitted to [`CustdClient::bulk_import_files`].
@@ -210,213 +102,6 @@ pub struct BulkImportResult {
     pub failed: Vec<BulkImportFailure>,
 }
 
-/// S3 connection coordinates for a client-facing bucket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BucketConnection {
-    pub endpoint: String,
-    pub bucket: String,
-    pub region: String,
-    pub path_style: bool,
-}
-
-/// Observed storage usage for a client-facing S3 bucket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BucketUsage {
-    pub observed_bytes: Option<i64>,
-    pub observed_object_count: Option<i64>,
-    pub observed_at: Option<String>,
-    pub stale: bool,
-}
-
-/// Declared and applied versioning state for a client-facing S3 bucket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct BucketVersioning {
-    pub mode: String,
-    pub state: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub applied_at: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub applied_mode: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub applied_retention_days: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub noncurrent_retention_days: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub error: Option<String>,
-}
-
-/// Request creating a client-facing S3 bucket for an environment.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CreateEnvironmentBucketRequest {
-    pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub maximum_bytes: Option<i64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub encryption: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub versioning: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub noncurrent_retention_days: Option<i64>,
-}
-
-/// Client-facing S3 bucket metadata and latest Hosting state.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentBucket {
-    pub bucket_id: String,
-    pub company_id: String,
-    pub project_id: String,
-    pub environment_id: String,
-    pub name: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bucket_name: Option<String>,
-    pub status: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status_message: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub maximum_bytes: Option<i64>,
-    pub encryption: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub access_key_hint: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub connection: Option<BucketConnection>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub usage: Option<BucketUsage>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub versioning: Option<BucketVersioning>,
-    pub created_by_subject: String,
-    pub created_at: String,
-    pub updated_at: String,
-}
-
-/// Client-facing S3 buckets registered for an environment.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentBucketList {
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub buckets: Vec<EnvironmentBucket>,
-}
-
-/// Request updating versioning mode and optional retention policy on a client bucket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateEnvironmentBucketVersioningRequest {
-    pub versioning: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub noncurrent_retention_days: Option<i64>,
-}
-
-/// Optional filters and pagination markers for listing bucket object versions.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct EnvironmentBucketVersionQuery {
-    pub prefix: Option<String>,
-    pub key_marker: Option<String>,
-    pub version_id_marker: Option<String>,
-    pub limit: Option<i64>,
-}
-
-/// One object version or delete marker in a client S3 bucket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentBucketObjectVersion {
-    pub key: String,
-    pub version_id: String,
-    pub is_latest: bool,
-    pub is_delete_marker: bool,
-    pub size: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub etag: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub last_modified: Option<String>,
-}
-
-/// Page of object versions in a client S3 bucket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentBucketObjectVersionPage {
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub versions: Vec<EnvironmentBucketObjectVersion>,
-    pub truncated: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub next_key_marker: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub next_version_id_marker: Option<String>,
-}
-
-/// Request restoring a historical object version as current. `confirm` must be true.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct RestoreEnvironmentBucketObjectRequest {
-    pub key: String,
-    pub version_id: String,
-    pub confirm: bool,
-}
-
-/// Receipt describing a restored bucket object version.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentBucketObjectRestore {
-    pub key: String,
-    pub source_version_id: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub restored_version_id: Option<String>,
-    pub restored_at: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub etag: Option<String>,
-}
-
-/// Summary metadata of an issued bucket access key credential (never contains the secret).
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentBucketCredentialSummary {
-    pub uuid: String,
-    pub access_key_hint: String,
-    pub state: String,
-    pub created_at: String,
-    pub activated_at: Option<String>,
-    pub revoked_at: Option<String>,
-}
-
-/// Access credentials issued for a client-facing S3 bucket.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentBucketCredentialList {
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub credentials: Vec<EnvironmentBucketCredentialSummary>,
-}
-
-/// Newly issued bucket access key pair returned once at creation time.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct IssuedEnvironmentBucketCredential {
-    pub credential_id: String,
-    pub access_key_id: String,
-    pub secret_access_key: String,
-    pub access_key_hint: String,
-    pub state: String,
-    pub created_at: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub connection: Option<BucketConnection>,
-}
-
-impl fmt::Debug for IssuedEnvironmentBucketCredential {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("IssuedEnvironmentBucketCredential")
-            .field("credential_id", &self.credential_id)
-            .field("access_key_id", &self.access_key_id)
-            .field("secret_access_key", &"<redacted>")
-            .field("access_key_hint", &self.access_key_hint)
-            .field("state", &self.state)
-            .field("created_at", &self.created_at)
-            .field("connection", &self.connection)
-            .finish()
-    }
-}
-
 fn download_from_response(response: HttpResponse) -> AppFileDownload {
     let content_type = response
         .header("content-type")
@@ -440,10 +125,7 @@ impl CustdClient {
         options: &AppFileUploadOptions<'_>,
     ) -> Result<AppFileRecord> {
         let path = api_path(
-            format!(
-                "/api/v1/files/organisations/{}/files",
-                percent_encode(org_id)
-            ),
+            format!("/api/v1/files/organisations/{}/files", path_value(org_id)?),
             &[
                 ("profile", options.profile.map(str::to_owned)),
                 ("filename", options.filename.map(str::to_owned)),
@@ -481,8 +163,8 @@ impl CustdClient {
         let path = api_path(
             format!(
                 "/api/v1/files/organisations/{}/files/{}/content",
-                percent_encode(org_id),
-                percent_encode(file_id)
+                path_value(org_id)?,
+                path_value(file_id)?
             ),
             &[
                 ("filename", options.filename.map(str::to_owned)),
@@ -506,48 +188,6 @@ impl CustdClient {
         decode(&response.body)
     }
 
-    /// Lists active private files for an organisation.
-    pub fn list_files(&self, org_id: &str, query: &AppFileListQuery) -> Result<AppFileList> {
-        let path = api_path(
-            format!(
-                "/api/v1/files/organisations/{}/files",
-                percent_encode(org_id)
-            ),
-            &[
-                ("profile", query.profile.clone()),
-                ("limit", query.limit.map(|n| n.to_string())),
-                ("offset", query.offset.map(|n| n.to_string())),
-            ],
-            None,
-        );
-        self.call(Method::Get, &path, NO_BODY)
-    }
-
-    /// Reads metadata for one private file in an organisation.
-    pub fn get_file(&self, org_id: &str, file_id: &str) -> Result<AppFileRecord> {
-        let path = format!(
-            "/api/v1/files/organisations/{}/files/{}",
-            percent_encode(org_id),
-            percent_encode(file_id)
-        );
-        self.call(Method::Get, &path, NO_BODY)
-    }
-
-    /// Mints a short-lived signed download grant for one private file.
-    pub fn create_download_grant(
-        &self,
-        org_id: &str,
-        file_id: &str,
-        request: &AppFileGrantRequest,
-    ) -> Result<AppFileGrant> {
-        let path = format!(
-            "/api/v1/files/organisations/{}/files/{}/grants",
-            percent_encode(org_id),
-            percent_encode(file_id)
-        );
-        self.call(Method::Post, &path, Some(request))
-    }
-
     /// Downloads a private file using a signed grant token.
     pub fn download_file(
         &self,
@@ -555,7 +195,7 @@ impl CustdClient {
         query: &AppFileDownloadQuery,
     ) -> Result<AppFileDownload> {
         let path = api_path(
-            format!("/api/v1/files/downloads/{}", percent_encode(grant_token)),
+            format!("/api/v1/files/downloads/{}", path_value(grant_token)?),
             &[
                 ("organisationId", query.organisation_id.clone()),
                 ("environmentId", query.environment_id.clone()),
@@ -569,65 +209,14 @@ impl CustdClient {
         )?))
     }
 
-    /// Deletes a private file in an organisation.
-    pub fn delete_file(&self, org_id: &str, file_id: &str) -> Result<()> {
-        let path = format!(
-            "/api/v1/files/organisations/{}/files/{}",
-            percent_encode(org_id),
-            percent_encode(file_id)
-        );
-        self.call(Method::Delete, &path, NO_BODY)
-    }
-
-    /// Reads storage usage, active quotas, and package ceilings for an organisation.
-    pub fn get_file_usage(&self, org_id: &str) -> Result<AppFileUsage> {
-        let path = format!(
-            "/api/v1/files/organisations/{}/usage",
-            percent_encode(org_id)
-        );
-        self.call(Method::Get, &path, NO_BODY)
-    }
-
-    /// Updates an organisation's byte and file-count quota within package bounds.
-    pub fn set_file_quota(
-        &self,
-        org_id: &str,
-        request: &AppFileQuotaRequest,
-    ) -> Result<AppFileUsage> {
-        let path = format!(
-            "/api/v1/files/organisations/{}/quota",
-            percent_encode(org_id)
-        );
-        self.call(Method::Put, &path, Some(request))
-    }
-
     /// Exports all active organisation files as a deterministic tar.gz archive.
     pub fn export_organisation_files(&self, org_id: &str) -> Result<AppFileDownload> {
-        let path = format!(
-            "/api/v1/files/organisations/{}/export",
-            percent_encode(org_id)
-        );
+        let path = format!("/api/v1/files/organisations/{}/export", path_value(org_id)?);
         Ok(download_from_response(self.send_bytes(
             Method::Get,
             &path,
             None,
         )?))
-    }
-
-    /// Looks up active files matching the provided idempotency keys (max 500 per call).
-    pub fn lookup_idempotency_keys(
-        &self,
-        org_id: &str,
-        keys: &[String],
-    ) -> Result<AppFileIdempotencyLookupResponse> {
-        let path = format!(
-            "/api/v1/files/organisations/{}/files/lookup-idempotency",
-            percent_encode(org_id)
-        );
-        let body = AppFileIdempotencyLookupRequest {
-            keys: keys.to_vec(),
-        };
-        self.call(Method::Post, &path, Some(&body))
     }
 
     /// Resumable bulk file uploader. Chunks [`CustdClient::lookup_idempotency_keys`] at
@@ -719,145 +308,5 @@ impl CustdClient {
             uploaded,
             failed,
         })
-    }
-
-    /// Creates a client-facing S3 bucket in an environment.
-    pub fn create_bucket(
-        &self,
-        env_id: &str,
-        request: &CreateEnvironmentBucketRequest,
-    ) -> Result<EnvironmentBucket> {
-        let path = format!(
-            "/api/v1/files/environments/{}/buckets",
-            percent_encode(env_id)
-        );
-        self.call(Method::Post, &path, Some(request))
-    }
-
-    /// Lists client-facing S3 buckets for an environment.
-    pub fn list_buckets(&self, env_id: &str) -> Result<EnvironmentBucketList> {
-        let path = format!(
-            "/api/v1/files/environments/{}/buckets",
-            percent_encode(env_id)
-        );
-        self.call(Method::Get, &path, NO_BODY)
-    }
-
-    /// Reads one client-facing S3 bucket in an environment.
-    pub fn get_bucket(&self, env_id: &str, bucket_id: &str) -> Result<EnvironmentBucket> {
-        let path = format!(
-            "/api/v1/files/environments/{}/buckets/{}",
-            percent_encode(env_id),
-            percent_encode(bucket_id)
-        );
-        self.call(Method::Get, &path, NO_BODY)
-    }
-
-    /// Retires a client-facing S3 bucket in an environment.
-    pub fn delete_bucket(&self, env_id: &str, bucket_id: &str) -> Result<()> {
-        let path = format!(
-            "/api/v1/files/environments/{}/buckets/{}",
-            percent_encode(env_id),
-            percent_encode(bucket_id)
-        );
-        self.call(Method::Delete, &path, NO_BODY)
-    }
-
-    /// Updates versioning mode and noncurrent retention days on a client bucket.
-    pub fn update_bucket_versioning(
-        &self,
-        env_id: &str,
-        bucket_id: &str,
-        request: &UpdateEnvironmentBucketVersioningRequest,
-    ) -> Result<EnvironmentBucket> {
-        let path = format!(
-            "/api/v1/files/environments/{}/buckets/{}/versioning",
-            percent_encode(env_id),
-            percent_encode(bucket_id)
-        );
-        self.call(Method::Put, &path, Some(request))
-    }
-
-    /// Lists historical object versions in a client S3 bucket.
-    pub fn list_bucket_versions(
-        &self,
-        env_id: &str,
-        bucket_id: &str,
-        query: &EnvironmentBucketVersionQuery,
-    ) -> Result<EnvironmentBucketObjectVersionPage> {
-        let path = api_path(
-            format!(
-                "/api/v1/files/environments/{}/buckets/{}/versions",
-                percent_encode(env_id),
-                percent_encode(bucket_id)
-            ),
-            &[
-                ("prefix", query.prefix.clone()),
-                ("keyMarker", query.key_marker.clone()),
-                ("versionIdMarker", query.version_id_marker.clone()),
-                ("limit", query.limit.map(|n| n.to_string())),
-            ],
-            None,
-        );
-        self.call(Method::Get, &path, NO_BODY)
-    }
-
-    /// Restores a historical object version as current in a client S3 bucket.
-    pub fn restore_bucket_object(
-        &self,
-        env_id: &str,
-        bucket_id: &str,
-        request: &RestoreEnvironmentBucketObjectRequest,
-    ) -> Result<EnvironmentBucketObjectRestore> {
-        let path = format!(
-            "/api/v1/files/environments/{}/buckets/{}/restore",
-            percent_encode(env_id),
-            percent_encode(bucket_id)
-        );
-        self.call(Method::Post, &path, Some(request))
-    }
-
-    /// Lists access key credentials issued for a client S3 bucket.
-    pub fn list_bucket_credentials(
-        &self,
-        env_id: &str,
-        bucket_id: &str,
-    ) -> Result<EnvironmentBucketCredentialList> {
-        let path = format!(
-            "/api/v1/files/environments/{}/buckets/{}/credentials",
-            percent_encode(env_id),
-            percent_encode(bucket_id)
-        );
-        self.call(Method::Get, &path, NO_BODY)
-    }
-
-    /// Issues a new access key credential for a client S3 bucket. The secret is returned once.
-    pub fn issue_bucket_credential(
-        &self,
-        env_id: &str,
-        bucket_id: &str,
-    ) -> Result<IssuedEnvironmentBucketCredential> {
-        let path = format!(
-            "/api/v1/files/environments/{}/buckets/{}/credentials",
-            percent_encode(env_id),
-            percent_encode(bucket_id)
-        );
-        self.call(Method::Post, &path, NO_BODY)
-    }
-
-    /// Revokes an access key credential on a client S3 bucket.
-    pub fn revoke_bucket_credential(
-        &self,
-        env_id: &str,
-        bucket_id: &str,
-        credential_id: &str,
-    ) -> Result<()> {
-        let path = format!(
-            "/api/v1/files/environments/{}/buckets/{}/credentials/{}",
-            percent_encode(env_id),
-            percent_encode(bucket_id),
-            percent_encode(credential_id)
-        );
-        self.call(Method::Delete, &path, NO_BODY)
     }
 }

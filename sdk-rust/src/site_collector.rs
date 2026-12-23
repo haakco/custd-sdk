@@ -13,13 +13,12 @@ use serde_json::json;
 use url::Url;
 
 use crate::client::{decode, execute, json_request, trim_base_url};
-use crate::error::Error;
 use crate::ingest::{
     EventEnvelope, EventIngestReceipt, SendEventsRequest, SendEventsResponse, check_batch_size,
     check_receipt, checked_batch,
 };
 use crate::transport::{Method, UreqTransport};
-use crate::{Result, VERSION};
+use crate::{Error, Result, VERSION};
 
 const WRITE_KEY_PREFIX: &str = "site_pk_";
 const DEFAULT_CUSTD_API_URL: &str = "https://api.custd.com";

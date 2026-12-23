@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 use custd_sdk::{
-    CustdClient, Error, ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode,
+    CustdClient, Error, ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode, ErrorIssueEvent,
     ErrorIssueExportFormat, ErrorIssueExportRequest, ErrorIssueExportStatus, ErrorIssueListQuery,
     ErrorIssueListResponse, ErrorMessageCaptureRequest, ErrorSourceMapUploadRequest,
     MobileErrorIntakeRequest, MobileErrorKeyCreateRequest, MobileErrorKeyEnabledRequest,
@@ -260,7 +260,7 @@ fn user_key_hash_validates_and_maps_to_user_id() {
 }
 
 #[test]
-fn list_error_issues_query_sends_app_environment_id_and_decodes_app_fields() {
+fn list_error_issues_sends_app_environment_id_and_decodes_app_fields() {
     let body = r#"{
         "issues": [
             {
@@ -332,7 +332,7 @@ fn list_error_issues_query_sends_app_environment_id_and_decodes_app_fields() {
         ..Default::default()
     };
 
-    let listed: ErrorIssueListResponse = client.list_error_issues_query(&query, None).unwrap();
+    let listed: ErrorIssueListResponse = client.list_error_issues(&query, None).unwrap();
     let req = server.next();
     assert_eq!(req.method, "GET");
     assert_eq!(req.target, "/api/v1/error-issues?appEnvironmentId=env-123");
@@ -806,7 +806,12 @@ fn mobile_error_keys_and_server_credential_replace_routes() {
     );
 
     let rotated_default = client
-        .rotate_site_mobile_error_key("site-1", "mk-1", None, Some("acme"))
+        .rotate_site_mobile_error_key(
+            "site-1",
+            "mk-1",
+            &MobileErrorKeyRotateRequest::default(),
+            Some("acme"),
+        )
         .unwrap();
     assert_eq!(rotated_default.mobile_key, "site_mk_plaintext_2");
     assert_eq!(rotated_default.previous_key.key_uuid, "mk-0");
@@ -820,15 +825,15 @@ fn mobile_error_keys_and_server_credential_replace_routes() {
         req.target,
         "/api/v1/sites/site-1/mobile-error-keys/mk-1/rotate?companySlug=acme"
     );
-    assert!(req.body.is_empty());
+    assert_eq!(req.body, "{}");
 
     let rotated_zero = client
         .rotate_site_mobile_error_key(
             "site-1",
             "mk-1",
-            Some(&MobileErrorKeyRotateRequest {
+            &MobileErrorKeyRotateRequest {
                 overlap_hours: Some(0),
-            }),
+            },
             None,
         )
         .unwrap();
@@ -917,4 +922,14 @@ fn mobile_error_keys_and_server_credential_replace_routes() {
         req.target,
         "/api/v1/admin/environments/env-1/server-credentials/srv-old/replace"
     );
+}
+
+#[test]
+fn an_issue_event_keeps_the_values_of_its_contexts() {
+    let mut event = serde_json::to_value(ErrorIssueEvent::default()).unwrap();
+    event["contexts"] = json!({"os": {"name": "iOS", "version": "19.1"}});
+
+    let read: ErrorIssueEvent = serde_json::from_value(event).unwrap();
+
+    assert_eq!(read.contexts["os"]["name"], "iOS");
 }

@@ -1,11 +1,10 @@
 use custd_sdk::{
     AppAuditEventBatch, AppCreateRequest, AppCreation, AppDeployCredential,
     AppDeployCredentialList, AppListResponse, AppNativeSignInRequest, AppOverview,
-    AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppServerCredential,
-    AppServerCredentialList, AppServerCredentialScopeAudit, AppSignInRequest, AppSummary,
-    AppUsageBatch, AppWriteResult, CreateEnvironmentServerCredentialRequest,
-    EnvironmentServerCredential, EnvironmentServerCredentialList,
-    EnvironmentServerCredentialSummary, HostedAppRemovalResult,
+    AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppServerCredentialScopeAudit,
+    AppSignInRequest, AppSummary, AppUsageBatch, AppWriteResult,
+    CreateEnvironmentServerCredentialRequest, EnvironmentServerCredential,
+    EnvironmentServerCredentialList, EnvironmentServerCredentialSummary, HostedAppRemovalResult,
     UpdateEnvironmentServerCredentialRequest,
 };
 
@@ -105,7 +104,7 @@ pub fn rows() -> Vec<Row> {
             "admin-api GET /api/v1/admin/apps/{slug}/server-credentials",
             "/api/v1/admin/apps/s-1/server-credentials",
             |c| drop(c.custd.list_app_server_credentials("s-1")),
-            round_trip::<AppServerCredentialList>,
+            round_trip::<EnvironmentServerCredentialList>,
         ),
         row(
             "admin-api POST /api/v1/admin/apps/{slug}/server-credentials",
@@ -118,7 +117,7 @@ pub fn rows() -> Vec<Row> {
                     ),
                 ))
             },
-            round_trip::<AppServerCredential>,
+            round_trip::<EnvironmentServerCredential>,
         ),
         row(
             "admin-api POST /api/v1/admin/apps/{slug}/server-credentials/{clientId}/replace",

@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 use crate::Result;
 use crate::api_path::{NO_BODY, SITE_DOMAINS, api_path};
 use crate::client::CustdClient;
-use crate::measurement::null_as_empty;
 use crate::site_dns::{DnsExpectation, SiteDnsSnapshot};
 use crate::transport::{Method, percent_encode};
+use crate::wire::null_as_empty;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]

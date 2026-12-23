@@ -5,11 +5,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
 use crate::api_path::{NO_BODY, SITE_DOMAINS, api_path};
 use crate::client::CustdClient;
-use crate::measurement::null_as_empty;
 use crate::transport::{Method, percent_encode};
+use crate::wire::null_as_empty;
+use crate::{Result, SiteDnsCheckState};
 
 /// A domain's DNS check; `snapshot` is the last completed reading, absent before the first.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -171,31 +171,6 @@ pub struct SiteDnsPeriod {
     /// Absent while it is the current answer.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ended_at: Option<String>,
-}
-
-/// Where a domain's DNS check stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SiteDnsCheckState {
-    #[serde(rename = "queued")]
-    Queued,
-    #[serde(rename = "running")]
-    Running,
-    #[serde(rename = "completed")]
-    Completed,
-    #[serde(rename = "failed")]
-    Failed,
-}
-
-impl SiteDnsCheckState {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Queued => "queued",
-            Self::Running => "running",
-            Self::Completed => "completed",
-            Self::Failed => "failed",
-        }
-    }
 }
 
 /// What a DNS lookup is for.

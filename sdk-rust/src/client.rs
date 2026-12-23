@@ -5,9 +5,8 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::error::{ApiError, Error, Problem};
 use crate::transport::{HttpRequest, HttpResponse, HttpStream, Method, Transport, UreqTransport};
-use crate::{Result, SDK_IDENTITY};
+use crate::{ApiError, Error, Problem, Result, SDK_IDENTITY};
 
 /// The signed-in Custd API: measurement projects, observations, estimates and forecasts.
 ///
@@ -155,6 +154,16 @@ impl CustdClient {
 
 /// The header that makes a retried write safe: a repeat with the same key returns the first answer.
 pub(crate) const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
+
+/// The headers that have a value.
+pub(crate) fn given_headers<'a>(
+    headers: &[(&'static str, Option<&'a str>)],
+) -> Vec<(&'static str, &'a str)> {
+    headers
+        .iter()
+        .filter_map(|(name, value)| value.filter(|v| !v.is_empty()).map(|v| (*name, v)))
+        .collect()
+}
 
 /// The header that asks for grant-backed support context for one client company.
 const EFFECTIVE_COMPANY_HEADER: &str = "X-Custd-Effective-Company";

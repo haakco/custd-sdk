@@ -5,9 +5,10 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::app_models::AppUncertaintyModel;
-use crate::measurement::{
-    MeasurementProject, MeasurementSeriesCreate, MeasurementTargetCreate, ProjectEstimateList,
-    null_as_empty,
+use crate::wire::null_as_empty;
+use crate::{
+    MeasurementProject, MeasurementSeriesCreateRequest, MeasurementTargetCreateRequest,
+    ProjectEstimateList,
 };
 
 pub const APP_ITEM_KIND_MEASUREMENT_PROJECT: &str = "measurement_project";
@@ -50,8 +51,8 @@ pub struct AppMeasurementProjectCreate {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    pub series: Vec<MeasurementSeriesCreate>,
-    pub target: MeasurementTargetCreate,
+    pub series: Vec<MeasurementSeriesCreateRequest>,
+    pub target: MeasurementTargetCreateRequest,
 }
 
 /// A new item and its two link tokens, each shown only this once.
