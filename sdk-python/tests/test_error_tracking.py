@@ -8,6 +8,7 @@ import os
 import pathlib
 import sys
 import threading
+import time
 import unittest
 from typing import Any
 from unittest import mock
@@ -23,6 +24,8 @@ from custd import (
 )
 
 WRITE_KEY = "site_pk_" + "k" * 32
+CONTRACT_FIXTURES = pathlib.Path(__file__).resolve().parents[2] / "contract-fixtures"
+REDACTION = json.loads((CONTRACT_FIXTURES / "error-message-redaction.json").read_text(encoding="utf-8"))
 
 
 def _base_event(
@@ -210,7 +213,9 @@ class ErrorCaptureMessageScrubbingTest(unittest.TestCase):
         )
         res = capture.capture_event(_base_event(message=raw))
         self.assertEqual("accepted", res["outcome"])
-        msg = _envelope_payload(transport.bodies[0])["message"]
+        payload = _envelope_payload(transport.bodies[0])
+        msg = payload["message"]
+        self.assertEqual(msg, payload["exception"]["values"][0]["value"])
         self.assertIn("[email]", msg)
         self.assertIn("[redacted]", msg)
         self.assertIn("[number]", msg)
@@ -223,6 +228,40 @@ class ErrorCaptureMessageScrubbingTest(unittest.TestCase):
 
         long_msg = scrub_error_message("x" * 2000)
         self.assertEqual(1024, len(long_msg))
+
+    def test_message_survives_odd_text_and_a_wrong_type_is_rejected(self) -> None:
+        transport = RecordingTransport()
+        capture = ErrorCaptureClient(
+            "http://localhost:8080",
+            write_key=WRITE_KEY,
+            environment="production",
+            include_error_message=True,
+            transport=transport,
+        )
+        for message, expected in (("😀" * 2000, "😀" * 1024), ("cut \ud83d", "cut ?")):
+            self.assertEqual("accepted", capture.capture_event(_base_event(message=message))["outcome"])
+            self.assertEqual(expected, _envelope_payload(transport.bodies[-1])["message"])
+        self.assertEqual("accepted", capture.capture_event(_base_event(message=" "))["outcome"])
+        self.assertNotIn("message", _envelope_payload(transport.bodies[-1]))
+        wrong_type: Any = {**_base_event(), "message": 42}
+        self.assertEqual("rejected", capture.capture_event(wrong_type)["outcome"])
+
+    def test_scrubs_the_shared_examples_and_keeps_diagnostic_text(self) -> None:
+        for example in REDACTION["redacted"]:
+            for text in (example["input"], example["expected"]):
+                with self.subTest(text):
+                    self.assertEqual(example["expected"], scrub_error_message(text))
+        for example in REDACTION["secrets"]:
+            self.assertNotIn(example["absent"], scrub_error_message(example["input"]))
+        for text in REDACTION["unchanged"]:
+            with self.subTest(text):
+                self.assertEqual(text, scrub_error_message(text))
+
+    def test_scrubbing_stays_fast_on_hostile_messages(self) -> None:
+        started = time.process_time()
+        for seed in REDACTION["hostileSeeds"]:
+            self.assertTrue(scrub_error_message("start " + seed * 100_000).startswith("start"))
+        self.assertLess(time.process_time() - started, 2)
 
 
 class ErrorCaptureUserKeyHashTest(unittest.TestCase):

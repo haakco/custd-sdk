@@ -165,10 +165,9 @@ fn message_excluded_by_default_and_scrubbed_when_opted_in() {
     ));
     opt_in.capture_error(&event).unwrap();
     let second = server.next();
-    let msg = envelope_payload(&second.body)["message"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let payload = envelope_payload(&second.body);
+    let msg = payload["message"].as_str().unwrap().to_owned();
+    assert_eq!(payload["exception"]["values"][0]["value"], msg.as_str());
     assert!(msg.contains("[email]"), "{msg}");
     assert!(msg.contains("[redacted]"), "{msg}");
     assert!(msg.contains("[number]"), "{msg}");
@@ -180,6 +179,47 @@ fn message_excluded_by_default_and_scrubbed_when_opted_in() {
     assert!(!msg.contains("12345678"), "{msg}");
 
     assert_eq!(scrub_error_message(&"é".repeat(2000)).chars().count(), 1024);
+}
+
+fn redaction_fixture() -> Value {
+    serde_json::from_str(include_str!(
+        "../../contract-fixtures/error-message-redaction.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn scrubs_the_shared_examples_and_keeps_diagnostic_text() {
+    let fixture = redaction_fixture();
+    for example in fixture["redacted"].as_array().unwrap() {
+        let expected = example["expected"].as_str().unwrap();
+        assert_eq!(
+            scrub_error_message(example["input"].as_str().unwrap()),
+            expected
+        );
+        assert_eq!(scrub_error_message(expected), expected);
+    }
+    for example in fixture["secrets"].as_array().unwrap() {
+        let scrubbed = scrub_error_message(example["input"].as_str().unwrap());
+        assert!(
+            !scrubbed.contains(example["absent"].as_str().unwrap()),
+            "{scrubbed}"
+        );
+    }
+    for text in fixture["unchanged"].as_array().unwrap() {
+        let text = text.as_str().unwrap();
+        assert_eq!(scrub_error_message(text), text);
+    }
+}
+
+#[test]
+fn scrubbing_stays_fast_on_hostile_messages() {
+    let started = std::time::Instant::now();
+    for seed in redaction_fixture()["hostileSeeds"].as_array().unwrap() {
+        let hostile = format!("start {}", seed.as_str().unwrap().repeat(100_000));
+        assert!(scrub_error_message(&hostile).starts_with("start"));
+    }
+    assert!(started.elapsed() < Duration::from_secs(10));
 }
 
 #[test]

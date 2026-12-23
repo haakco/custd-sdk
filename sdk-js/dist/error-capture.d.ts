@@ -55,7 +55,7 @@ export interface ErrorFrame {
     lineno: number;
     colno?: number;
 }
-/** Sanitized app-to-server relay contract. Credentials and raw error content never enter it. */
+/** Sanitized app-to-server relay contract. Credentials and raw error content never enter it; a scrubbed message is opt-in. */
 export interface ErrorCaptureEvent {
     eventId?: string;
     platform: "javascript" | "go";
@@ -66,11 +66,15 @@ export interface ErrorCaptureEvent {
     release?: string;
     correlationId?: string;
     userKeyHash?: string;
+    /** Scrubbed error message of at most 1024 characters. A relay scrubs it again and may drop it. */
+    message?: string;
 }
 export interface ErrorCaptureEventConfig {
     environment: string;
     release?: string;
     eventId?: string;
+    /** Opt-in scrubbed error message (default false). */
+    includeErrorMessage?: boolean;
 }
 /** Pure formatter for authenticated application relays, including Expo without browser globals. */
 export declare function createErrorCaptureEvent(request: CaptureExceptionRequest, config: ErrorCaptureEventConfig): ErrorCaptureEvent;
@@ -95,7 +99,8 @@ export declare class ErrorCaptureClient {
     /**
      * Relay one event an application formatted with createErrorCaptureEvent. The environment and
      * Site key are this client's own; its release replaces the event's when set. An unknown field
-     * or an unsafe value is rejected without a request.
+     * or an unsafe value is rejected without a request. Its message is scrubbed again, and dropped
+     * unless this client has includeErrorMessage.
      */
     captureEvent(event: ErrorCaptureEvent): Promise<ErrorCaptureResult>;
     private deliver;

@@ -784,6 +784,7 @@ ERROR_CAPTURE_MAX_CAPTURES = 20
 ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE = 20
 ERROR_CAPTURE_MAX_CONCURRENT = 4
 ERROR_CAPTURE_MAX_MESSAGE_LENGTH = 1024
+_SCRUB_MAX_INPUT_LENGTH = 4096
 ERROR_CAPTURE_MAX_BYTES = 16384
 ERROR_CAPTURE_TIMEOUT_SECONDS = 2.0
 _CAPTURE_KEY = re.compile(r"^site_pk_[A-Za-z0-9_-]{32,128}$")
@@ -803,7 +804,7 @@ _MOBILE_MAX_FILENAME_BYTES = 256
 _MOBILE_UNSAFE_FILENAME = re.compile(r"[\x00-\x1f\x7f?#]|://|^[/\\]|^.:|(?:^|[/\\])\.\.(?:[/\\]|$)", re.DOTALL)
 _SCRUB_SECRET_PATTERNS = (
     re.compile(r"site_pk_[A-Za-z0-9_-]+"),
-    re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]+"),
+    re.compile(r"""(?i)bearer\s+[^\s"',;]+"""),
     re.compile(r"\beyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b"),
     re.compile(r"\b(?:sk|pk|rk)_(?:live|test|pk)_[A-Za-z0-9_-]+\b"),
     re.compile(r"\b(?:ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{16,}\b"),
@@ -811,6 +812,36 @@ _SCRUB_SECRET_PATTERNS = (
         r"(?i)\b(?:api[_-]?key|access[_-]?token|refresh[_-]?token|id[_-]?token|client[_-]?secret|token|secret|password)"
         r"\s*[:=]\s*[^\s,;'\"]+"
     ),
+)
+_SCRUB_AUTHORIZATION = re.compile(
+    r"""(?i)\b((?:proxy-)?authorization\\?["']?\s*[:=]>?\s*)"""
+    r"""(?:"[^"]*"|'[^']*'|\\?["']?(?:(?:bearer|basic|digest|negotiate|token|apikey)\s+)?[^\s"',;&)\\]+)"""
+)
+# The query, location and phone patterns are the same in every SDK.
+_SCRUB_URL_QUERY = re.compile(r"""([A-Za-z][A-Za-z0-9+.-]{1,30}://[^\s?"'<>`]*)\?[^\s"'<>`]+""")
+_SCRUB_PATH_QUERY = re.compile(r"""([A-Za-z0-9_/.~%-])\?[A-Za-z0-9_.%~\[\]-]+=[^\s"'<>`]*""")
+_SCRUB_LOCATION = re.compile(
+    r"(^|[^A-Za-z0-9_.])(?:[-+]?[0-9]{1,3}\.[0-9]{4,}(?:\s{0,3},\s{0,3}|\s{1,3})[-+]?[0-9]{1,3}\.[0-9]{2,}"
+    r"|[-+]?[0-9]{1,3}\.[0-9]{2,}(?:\s{0,3},\s{0,3}|\s{1,3})[-+]?[0-9]{1,3}\.[0-9]{4,})\b",
+    re.ASCII,
+)
+_SCRUB_INTERNATIONAL_PHONE = re.compile(
+    r"(^|[^A-Za-z0-9_.+-])(?:"
+    r"\+[1-9][0-9]{0,2}[ -]?\([0-9]{1,4}\)[ -]?[0-9]{2,4}(?:[ -][0-9]{2,7}){1,4}"
+    r"|\+[1-9][0-9]{0,2}\)?[ -](?:[0-9]{1,4}(?:[ -][0-9]{2,4}){2,4}|[0-9]{2,4}[ -][0-9]{4,9}|[0-9]{7,12})"
+    r"|\+[2-9][0-9]{3,6}(?:(?:[ -][0-9]{3,4}){2}|[ -][0-9]{5,9})"
+    r"|\+1[2-9][0-9]{2}[ -][0-9]{3}[ -][0-9]{4}"
+    r")\b",
+    re.ASCII,
+)
+_SCRUB_NATIONAL_PHONE = re.compile(
+    r"(^|[^A-Za-z0-9_.+-])(?:"
+    r"\(?0[0-9]{1,4}\)?[ -][0-9]{3,4}[ -][0-9]{3,4}"
+    r"|\(?0[0-9]{2,4}\)?[ -][0-9]{6,9}"
+    r"|0[1-9](?:[ -][0-9]{2}){4}"
+    r"|(?:\([0-9]{3}\) ?|[0-9]{3}[ -])[0-9]{3}[ -][0-9]{4}"
+    r")\b",
+    re.ASCII,
 )
 _SCRUB_EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
 _SCRUB_LONG_DIGITS = re.compile(r"\d{8,}")
@@ -825,13 +856,23 @@ def hash_user_key(user_key: str) -> str:
 
 
 def scrub_error_message(message: str) -> str:
-    """Scrub secrets, emails and long digit sequences from an error message and cap at 1024 chars."""
-    scrubbed = message
+    """Scrub secrets and common personal data from an error message and cap at 1024 chars.
+
+    Names and street addresses are not recognized.
+    """
+    # A lone surrogate (from a message cut elsewhere) cannot be encoded for delivery.
+    scrubbed = message[:_SCRUB_MAX_INPUT_LENGTH].encode("utf-8", "replace").decode("utf-8")
+    scrubbed = _SCRUB_AUTHORIZATION.sub(r"\1[redacted]", scrubbed)
     for pattern in _SCRUB_SECRET_PATTERNS:
         scrubbed = pattern.sub("[redacted]", scrubbed)
     scrubbed = _SCRUB_EMAIL.sub("[email]", scrubbed)
+    scrubbed = _SCRUB_URL_QUERY.sub(r"\1?[query]", scrubbed)
+    scrubbed = _SCRUB_PATH_QUERY.sub(r"\1?[query]", scrubbed)
+    scrubbed = _SCRUB_LOCATION.sub(r"\1[location]", scrubbed)
+    scrubbed = _SCRUB_INTERNATIONAL_PHONE.sub(r"\1[phone]", scrubbed)
+    scrubbed = _SCRUB_NATIONAL_PHONE.sub(r"\1[phone]", scrubbed)
     scrubbed = _SCRUB_LONG_DIGITS.sub("[number]", scrubbed)
-    return scrubbed[:ERROR_CAPTURE_MAX_MESSAGE_LENGTH]
+    return scrubbed.strip()[:ERROR_CAPTURE_MAX_MESSAGE_LENGTH]
 
 
 class ErrorCaptureClient:
@@ -953,7 +994,7 @@ class ErrorCaptureClient:
         event_id = event.get("eventId") or uuid.uuid4().hex
         scheme, host = self._base_url.split("://", 1)
         header = {"event_id": event_id, "dsn": f"{scheme}://{self._write_key}@{host}/api/v1/errors/1"}
-        exception = {
+        exception: dict[str, Any] = {
             "type": event["exceptionType"],
             "mechanism": {"handled": event["mode"] != "unhandled"},
             "stacktrace": {"frames": list(event["frames"])},
@@ -971,11 +1012,13 @@ class ErrorCaptureClient:
             payload["release"] = event["release"]
         if event.get("correlationId"):
             payload["tags"] = {"correlation_id": event["correlationId"]}
-        if self._include_error_message and event.get("message"):
-            payload["message"] = scrub_error_message(event["message"])
+        message = scrub_error_message(event.get("message") or "") if self._include_error_message else ""
+        if message:
+            payload["message"] = message
+            exception["value"] = message
         if event.get("userKeyHash"):
             payload["user"] = {"id": event["userKeyHash"]}
-        lines = [json.dumps(header), json.dumps({"type": "event"}), json.dumps(payload)]
+        lines = [json.dumps(header), json.dumps({"type": "event"}), json.dumps(payload, ensure_ascii=False)]
         return "\n".join(lines).encode("utf-8")
 
 
@@ -993,6 +1036,7 @@ def _valid_capture(event: ErrorCaptureEvent) -> bool:
         or not _CAPTURE_ENVIRONMENT.match(str(event.get("environment", "")))
         or any(value and not pattern.match(str(value)) for value, pattern in optional)
         or len(event.get("frames", [])) > 24
+        or not isinstance(event.get("message") or "", str)
     ):
         return False
     return all(_valid_frame(cast(dict[str, Any], frame)) for frame in event.get("frames", []))

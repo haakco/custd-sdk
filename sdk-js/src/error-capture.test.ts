@@ -18,6 +18,20 @@ const config = {
   release: "awthy@1.0.14",
 };
 
+function readFixture(name: string) {
+  return JSON.parse(readFileSync(new URL(`../../contract-fixtures/${name}`, import.meta.url), "utf8"));
+}
+
+function sentEvent(send: { mock: { calls: Parameters<typeof fetch>[] } }, call: number) {
+  return JSON.parse(String(send.mock.calls[call][1]?.body).split("\n")[2]);
+}
+
+async function scrubbed(message: string): Promise<string> {
+  const send = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 202 }));
+  await new ErrorCaptureClient({ ...config, fetch: send, includeErrorMessage: true }).captureMessage({ message });
+  return sentEvent(send, 0).message;
+}
+
 describe("native error capture", () => {
   it("creates opaque event IDs without native Web Crypto", () => {
     vi.stubGlobal("crypto", undefined);
@@ -190,7 +204,9 @@ describe("native error capture", () => {
     );
 
     for (const change of [
-      { message: "private" },
+      { details: "private" },
+      { message: 42 },
+      { message: "x".repeat(1025) },
       { frames: [{ filename: "/srv/app/secret.js", lineno: 1 }] },
       { frames: [{ filename: "a.js", lineno: 1, context: "private" }] },
       { exceptionType: ["TypeError"] },
@@ -386,6 +402,58 @@ describe("native error capture", () => {
     });
     const longEvent = JSON.parse(String(send.mock.calls[2][1]?.body).split("\n")[2]);
     expect(longEvent.exception.values[0].value).toHaveLength(1024);
+  });
+
+  it("carries a scrubbed message in a formatted event only when opted in", () => {
+    const request = { error: new Error("no route to alice@example.test") };
+    expect(createErrorCaptureEvent(request, { environment: "test" })).not.toHaveProperty("message");
+    const optedIn = { environment: "test", includeErrorMessage: true };
+    expect(createErrorCaptureEvent(request, optedIn).message).toBe("no route to [email]");
+    expect(createErrorCaptureEvent({ error: new Error("") }, optedIn)).not.toHaveProperty("message");
+  });
+
+  it("scrubs a relayed message again and delivers it only when the relay opts in", async () => {
+    const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 202 }));
+    const fixture = readFixture("error-capture-relay.json");
+    const relayed = { ...fixture, message: "no route to alice@example.test" };
+
+    expect((await new ErrorCaptureClient({ ...config, fetch: send }).captureEvent(relayed)).outcome).toBe("accepted");
+    expect(String(send.mock.calls[0][1]?.body)).not.toContain("no route");
+
+    const client = new ErrorCaptureClient({ ...config, fetch: send, includeErrorMessage: true });
+    expect((await client.captureEvent(relayed)).outcome).toBe("accepted");
+    const event = sentEvent(send, 1);
+    expect(event.message).toBe("no route to [email]");
+    expect(event.exception.values[0].value).toBe("no route to [email]");
+
+    for (const withoutText of [fixture, { ...fixture, message: "" }]) {
+      expect((await client.captureEvent(withoutText)).outcome).toBe("accepted");
+      expect(String(send.mock.lastCall?.[1]?.body)).not.toContain('"message"');
+    }
+    // The limit counts characters, so 1024 emoji from another SDK are accepted.
+    expect((await client.captureEvent({ ...fixture, message: "😀".repeat(1024) })).outcome).toBe("accepted");
+  });
+
+  it("redacts the shared examples and keeps diagnostic text", async () => {
+    const fixture = readFixture("error-message-redaction.json");
+    for (const { input, expected } of fixture.redacted) {
+      expect(await scrubbed(input)).toBe(expected);
+      expect(await scrubbed(expected)).toBe(expected);
+    }
+    for (const { input, absent } of fixture.secrets) expect(await scrubbed(input)).not.toContain(absent);
+    for (const input of fixture.unchanged) expect(await scrubbed(input)).toBe(input);
+  });
+
+  it("stays fast on hostile messages", async () => {
+    const started = performance.now();
+    for (const seed of readFixture("error-message-redaction.json").hostileSeeds) {
+      expect(await scrubbed(`start ${seed.repeat(4096)}`)).toMatch(/^start/u);
+    }
+    expect(performance.now() - started).toBeLessThan(10_000);
+  }, 30_000);
+
+  it("never cuts a message through a surrogate pair", async () => {
+    expect(await scrubbed(`a${"😀".repeat(1000)}`)).toBe(`a${"😀".repeat(511)}\uFFFD`);
   });
 
   it("hashes user keys deterministically and validates userKeyHash strictly", async () => {
