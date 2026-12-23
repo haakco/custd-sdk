@@ -36,9 +36,7 @@ pub fn rows() -> Vec<Row> {
                     "p-1",
                     "e-1",
                     "o-1",
-                    &UpdateAuthProjectOrganisationRequest {
-                        mfa_required: Some(true),
-                    },
+                    &UpdateAuthProjectOrganisationRequest { mfa_required: true },
                 );
             },
             round_trip::<AuthProjectEnvironmentOrganisation>,

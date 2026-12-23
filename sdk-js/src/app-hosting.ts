@@ -1007,7 +1007,12 @@ export type AppHostingScopedDatabaseRestore = {
   uuid: string;
   databaseUuid: string;
   status: string;
-  recoveryTargetTime?: string;
+  phase: string;
+  /** Null unless the restore failed. */
+  failureReason: string | null;
+  requestedAt: string;
+  /** Null until the restore ends. */
+  completedAt: string | null;
 };
 
 export type AppHostingOrgDatabaseRetireRequest = { retainDays?: number; confirm: boolean };

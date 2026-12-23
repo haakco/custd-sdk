@@ -19,8 +19,8 @@ use custd_sdk::{
     SiteStatusPublication, SiteStatusSettings, SiteStatusUpdateHistory, SiteStatusUpdateRequest,
 };
 use serde::de::DeserializeOwned;
-use serde_json::Value;
-use support::{Answer, FakeServer, answer};
+use serde_json::{Map, Value};
+use support::{Answer, FakeServer, Received, answer};
 
 struct Clients {
     custd: CustdClient,
@@ -280,22 +280,27 @@ fn read_json(path: &Path) -> Value {
     serde_json::from_str(&text).unwrap()
 }
 
+/// Runs the row's call against a fake server and returns the operation's own request.
+fn capture(row: &Row) -> Received {
+    let mut answers = (row.prelude)();
+    let skipped = answers.len();
+    answers.push(answer(204, ""));
+    let server = FakeServer::start(answers);
+    let clients = Clients {
+        custd: CustdClient::new(&server.base_url, "t"),
+        base_url: server.base_url.clone(),
+    };
+    (row.call)(&clients);
+    for _ in 0..skipped {
+        server.next();
+    }
+    server.next()
+}
+
 #[test]
 fn every_row_sends_its_operation_method_and_path() {
     for row in rows() {
-        let mut answers = (row.prelude)();
-        let skipped = answers.len();
-        answers.push(answer(204, ""));
-        let server = FakeServer::start(answers);
-        let clients = Clients {
-            custd: CustdClient::new(&server.base_url, "t"),
-            base_url: server.base_url.clone(),
-        };
-        (row.call)(&clients);
-        for _ in 0..skipped {
-            server.next();
-        }
-        let received = server.next();
+        let received = capture(&row);
         let method = row
             .method
             .unwrap_or_else(|| row.id.split(' ').nth(1).unwrap());
@@ -314,6 +319,53 @@ fn every_row_sends_its_operation_method_and_path() {
             row.id
         );
     }
+}
+
+/// What is wrong with the body a row sent, one entry per field.
+fn body_mistakes(fields: &[Value], body: &str) -> Vec<String> {
+    let sent = if body.is_empty() {
+        Map::new()
+    } else {
+        match serde_json::from_str(body) {
+            Ok(Value::Object(sent)) => sent,
+            _ => return vec!["the body is not a JSON object".to_owned()],
+        }
+    };
+    let known: BTreeSet<&str> = fields
+        .iter()
+        .map(|field| field["name"].as_str().unwrap())
+        .collect();
+    let missing = fields
+        .iter()
+        .filter(|field| field["required"].as_bool().unwrap())
+        .map(|field| field["name"].as_str().unwrap())
+        .filter(|name| !sent.contains_key(*name))
+        .map(|name| format!("required body field `{name}` is not sent"));
+    let unknown = sent
+        .keys()
+        .filter(|name| !known.contains(name.as_str()))
+        .map(|name| format!("body field `{name}` is not in the API description"));
+    missing.chain(unknown).collect()
+}
+
+/// Each row's call sends every body field its operation requires and none it does not
+/// know.
+#[test]
+fn every_row_sends_the_body_its_operation_describes() {
+    let snapshot = read_json(&api_dir().join("operations.json"));
+    let operations = snapshot["operations"].as_array().unwrap();
+    let mut failures = Vec::new();
+    for row in rows() {
+        let operation = operations.iter().find(|o| o["id"] == row.id).unwrap();
+        let Some(fields) = operation["body"].as_array().filter(|f| !f.is_empty()) else {
+            continue;
+        };
+        let mistakes = body_mistakes(fields, &capture(&row).body);
+        if !mistakes.is_empty() {
+            failures.push(format!("{}\n    {}", row.id, mistakes.join("\n    ")));
+        }
+    }
+    assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
 
 /// Declared query parameters a row cannot send together with the others, with the reason.

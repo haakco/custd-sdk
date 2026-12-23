@@ -118,11 +118,8 @@ pub struct SiteCreateResponse {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteUpdateRequest {
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
+    /// Replaces the restriction; empty allows every environment.
+    #[serde(default, deserialize_with = "null_as_empty")]
     pub allowed_environments: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub allowed_origins: Vec<String>,

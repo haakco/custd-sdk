@@ -157,7 +157,7 @@ export type TimePlanDefinition = {
   blocks: TimePlanDefinitionBlock[];
 };
 
-/** A stored plan's definition: the server always reports the redistribution mode and auto-advance it applied. */
+/** A stored plan's definition, with the defaults filled in for whatever the server left out. */
 export type TimePlanStoredDefinition = TimePlanDefinition & {
   redistributionMode: string;
   autoAdvance: boolean;
@@ -192,6 +192,23 @@ export type TimePlan = {
 export type TimePlanListResponse = {
   plans: TimePlan[];
 };
+
+type TimePlanAnswer = Omit<TimePlan, "description" | "definition"> & {
+  description?: string;
+  definition: TimePlanDefinition;
+};
+
+function storedTimePlan(plan: TimePlanAnswer): TimePlan {
+  return {
+    ...plan,
+    description: plan.description ?? "",
+    definition: {
+      ...plan.definition,
+      redistributionMode: plan.definition.redistributionMode || "proportional_current",
+      autoAdvance: plan.definition.autoAdvance ?? false,
+    },
+  };
+}
 
 export type TimePlanVersion = {
   uuid: string;
@@ -611,17 +628,21 @@ type AdminRequester = <T>(method: string, path: string, body?: unknown, options?
 export class TimePlanAdminClient {
   constructor(private readonly request: AdminRequester) {}
 
-  list(companySlug: string, limit?: number, options?: RequestOptions): Promise<TimePlanListResponse> {
-    return this.request("GET", collectionPath("/time-plans", companySlug, limit), undefined, options);
+  async list(companySlug: string, limit?: number, options?: RequestOptions): Promise<TimePlanListResponse> {
+    const path = collectionPath("/time-plans", companySlug, limit);
+    const list = await this.request<{ plans: TimePlanAnswer[] | null }>("GET", path, undefined, options);
+    return { ...list, plans: (list.plans ?? []).map(storedTimePlan) };
   }
 
   get(companySlug: string, planUuid: string, options?: RequestOptions): Promise<TimePlan> {
-    return this.request("GET", resourcePath(`/time-plans/${planUuid}`, companySlug), undefined, options);
+    const path = resourcePath(`/time-plans/${planUuid}`, companySlug);
+    return this.request<TimePlanAnswer>("GET", path, undefined, options).then(storedTimePlan);
   }
 
   create(companySlug: string, body: TimePlanDraftRequest, options?: RequestOptions): Promise<TimePlan> {
     validateTimePlanDefinition(body.definition);
-    return this.request("POST", collectionPath("/time-plans", companySlug), body, options);
+    const path = collectionPath("/time-plans", companySlug);
+    return this.request<TimePlanAnswer>("POST", path, body, options).then(storedTimePlan);
   }
 
   preview(
@@ -640,7 +661,8 @@ export class TimePlanAdminClient {
     options?: RequestOptions,
   ): Promise<TimePlan> {
     validateTimePlanDefinition(body.definition);
-    return this.request("PATCH", resourcePath(`/time-plans/${planUuid}`, companySlug), body, options);
+    const path = resourcePath(`/time-plans/${planUuid}`, companySlug);
+    return this.request<TimePlanAnswer>("PATCH", path, body, options).then(storedTimePlan);
   }
 
   publish(
@@ -653,7 +675,8 @@ export class TimePlanAdminClient {
   }
 
   retire(companySlug: string, planUuid: string, options?: RequestOptions): Promise<TimePlan> {
-    return this.request("POST", resourcePath(`/time-plans/${planUuid}/retire`, companySlug), undefined, options);
+    const path = resourcePath(`/time-plans/${planUuid}/retire`, companySlug);
+    return this.request<TimePlanAnswer>("POST", path, undefined, options).then(storedTimePlan);
   }
 
   createRun(companySlug: string, body: TimePlanRunRequest, options?: RequestOptions): Promise<TimePlanCreatedRun> {

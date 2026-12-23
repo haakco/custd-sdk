@@ -81,7 +81,7 @@ pub fn rows() -> Vec<Row> {
                     "t-1",
                     "e-1",
                     &body::<SchemaActionEnableRequest>(
-                        r#"{"enabledAt":"x","eventTypeSlug":"x","tenantSlug":"x","version":"x"}"#,
+                        r#"{"eventTypeSlug":"x","tenantSlug":"x","version":"x"}"#,
                     ),
                 ))
             },

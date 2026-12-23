@@ -700,7 +700,7 @@ export type PrincipalImportResponse = {
 };
 
 export type OrganisationPolicyUpdateRequest = {
-  mfaRequired: boolean | null;
+  mfaRequired: boolean;
 };
 
 export type EnvironmentAccountWebhookUpsertRequest = {
@@ -2542,7 +2542,7 @@ function principalAudiencesPath(target: ApplicationPrincipalTarget): string {
 }
 
 export type CreateEnvironmentServerCredentialRequest = {
-  services?: string[];
+  services: string[];
   allowSupportErase?: boolean;
 };
 

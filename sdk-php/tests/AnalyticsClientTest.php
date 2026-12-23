@@ -27,10 +27,27 @@ final class AnalyticsClientTest extends TestCase
         // The server's own completeness and freshness assessment is surfaced verbatim;
         // the SDK must not substitute a confidence judgement of its own.
         self::assertTrue($response->sources[0]->complete);
+        // A source a request may no longer name stays readable in a response.
+        self::assertSame("postgres", $response->sources[0]->name);
         self::assertTrue($response->sources[0]->fresh);
         self::assertSame(20, $response->timing->eventLagP95Ms);
         self::assertSame([["eventTypeSlug" => "page_view", "payload" => ["path" => "/"]]], $response->results);
         self::assertSame(["date" => "2026-09-14", "eventType" => "page_view", "limit" => 50], $calls[0]["body"]);
+    }
+
+    public function testQuerySourceOffersOnlyWhatTheServerAccepts(): void
+    {
+        foreach (["auto", "duckdb"] as $source) {
+            self::assertSame($source, (new AnalyticsEventsQueryRequest("2026-09-14", source: $source))->serialise()["source"]);
+        }
+        foreach (["postgres", "rollup", "materialized"] as $source) {
+            try {
+                new AnalyticsEventsQueryRequest("2026-09-14", source: Unchecked::string($source));
+                self::fail("expected source {$source} to be rejected");
+            } catch (\InvalidArgumentException $error) {
+                self::assertSame("custd: analytics source must be one of auto, duckdb", $error->getMessage());
+            }
+        }
     }
 
     public function testRejectsInvalidRequestsBeforeSending(): void
@@ -145,7 +162,7 @@ final class AnalyticsClientTest extends TestCase
                 $client->analytics()->queryRange(new RangeQueryRequest(
                     from: "2026-09-14",
                     to: "2026-09-15",
-                    source: $source,
+                    source: Unchecked::string($source),
                 ));
                 self::fail("expected {$source} to be rejected");
             } catch (\InvalidArgumentException $error) {

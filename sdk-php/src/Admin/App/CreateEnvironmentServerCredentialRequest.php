@@ -9,7 +9,7 @@ final readonly class CreateEnvironmentServerCredentialRequest
 {
     /** @param list<string> $services */
     public function __construct(
-        public array $services = [],
+        public array $services,
         public bool $allowSupportErase = false,
     ) {
     }
@@ -17,10 +17,7 @@ final readonly class CreateEnvironmentServerCredentialRequest
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        $out = [];
-        if ($this->services !== []) {
-            $out['services'] = $this->services;
-        }
+        $out = ['services' => $this->services];
         if ($this->allowSupportErase) {
             $out['allowSupportErase'] = true;
         }

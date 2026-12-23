@@ -101,7 +101,7 @@ export { type SubjectExport, type SubjectExportArtifactScope, SubjectExportClien
 export { TenantStorageClient, type TenantStorageListResponse, type TenantStorageLocation, } from "./admin-tenant-storage.js";
 export { type TimePlan, TimePlanAdminClient, type TimePlanAllocation, type TimePlanAllocationBasis, type TimePlanAllocationPreview, type TimePlanAnnotation, type TimePlanAnnotationField, type TimePlanAnnotationInput, type TimePlanAnnotationListResponse, type TimePlanAnnotationSchema, type TimePlanAnnotationType, type TimePlanCalculationChange, type TimePlanCalculationReceipt, type TimePlanCommandRequest, type TimePlanCommandResult, type TimePlanCorrectedCommand, type TimePlanCreatedRun, type TimePlanDefinition, type TimePlanDefinitionBlock, type TimePlanDraftRequest, type TimePlanDraftRevisionRequest, type TimePlanHistoryResponse, type TimePlanListResponse, type TimePlanRedactionRequest, type TimePlanRevisionRequest, type TimePlanRun, type TimePlanRunBlock, type TimePlanRunRequest, type TimePlanStoredDefinition, type TimePlanThresholdCue, type TimePlanThresholdCueSeverity, type TimePlanTransition, type TimePlanVersion, validateTimePlanDefinition, } from "./admin-timeplans.js";
 export { USAGE_DEFAULT_LIMIT, USAGE_MAX_LIMIT, UsageAdminClient, type UsageCompletenessState, type UsageQuery, type UsageReport, type UsageRow, type UsageTotal, } from "./admin-usage.js";
-export { ANALYTICS_MAX_LABEL_FILTERS, ANALYTICS_MAX_RANGE_DAYS, ANALYTICS_RANGE_GROUP_BY, AnalyticsEventClient, type AnalyticsEventQueryRequest, type AnalyticsEventQueryResponse, type AnalyticsEventRangeBucket, type AnalyticsEventRangeQueryRequest, type AnalyticsEventRangeQueryResponse, type AnalyticsEventRow, type AnalyticsEventSourceSummary, type AnalyticsEventTiming, type AnalyticsLabelFilter, type AnalyticsQuerySource, type AnalyticsRangeQuerySource, } from "./analytics-events.js";
+export { ANALYTICS_MAX_LABEL_FILTERS, ANALYTICS_MAX_RANGE_DAYS, ANALYTICS_RANGE_GROUP_BY, AnalyticsEventClient, type AnalyticsEventQueryRequest, type AnalyticsEventQueryResponse, type AnalyticsEventRangeBucket, type AnalyticsEventRangeQueryRequest, type AnalyticsEventRangeQueryResponse, type AnalyticsEventRow, type AnalyticsEventSourceSummary, type AnalyticsEventTiming, type AnalyticsLabelFilter, type AnalyticsQuerySource, type AnalyticsRequestSource, } from "./analytics-events.js";
 export { type AppFileListQuery, type AppFileListResponse, type AppFileRecord, type AppFileReplaceContentOptions, AppFilesClient, type AppFileUploadOptions, type BucketConnection, type BucketCredentialSummary, type BucketObjectRestoreResult, type BucketObjectVersion, type BucketObjectVersionPage, type BucketUsage, type BucketVersioning, type BulkImportFileFailure, type BulkImportFileItem, type BulkImportFilesOptions, type BulkImportFilesProgress, type BulkImportFilesResult, type CreateEnvironmentBucketRequest, type CreateFileDownloadGrantRequest, DEFAULT_BULK_IMPORT_CONCURRENCY, type DownloadFileByGrantQuery, type EnvironmentBucket, type FileDownloadGrantResponse, type FileUsageRecord, type IdempotencyFileMatch, type IssuedBucketCredential, type ListBucketCredentialsResponse, type ListBucketVersionsQuery, type ListEnvironmentBucketsResponse, type LookupIdempotencyKeysRequest, type LookupIdempotencyKeysResponse, MAX_IDEMPOTENCY_LOOKUP_KEYS, type RestoreBucketObjectRequest, type SetFileQuotaRequest, type UpdateEnvironmentBucketVersioningRequest, } from "./app-files.js";
 export { APP_CHANNEL_WATCH_MODES, APP_LIVE_DEFAULT_INTERVAL_MS, APP_LIVE_PUSHED_INTERVAL_MS, type AppChannelChangeEvent, type AppChannelChangeReason, type AppChannelWatchHandle, type AppChannelWatchMode, type AppChannelWatchState, type WatchChannelOptions, watchChannel, } from "./app-live.js";
 export { type AppNotificationDeliveryStatus, AppNotificationsClient, type AppNotificationTemplate, type AppSmsProviderView, appNotificationsPath, type CancelAppNotificationRequest, type CancelAppNotificationResult, type CreateAppNotificationTemplateRequest, type ListAppNotificationTemplatesResponse, type PreviewAppNotificationTemplateRequest, type RenderedAppNotificationTemplate, type SendAppNotificationRequest, type SendAppNotificationResult, type UpsertAppSmsProviderRequest, } from "./app-notifications.js";
@@ -703,7 +703,7 @@ export type AdminSiteCreate = {
     identityMode?: "cookieless" | "extended";
     allowedOrigins: string[];
     /** The environment events default to when they do not declare one. */
-    environment?: string;
+    environment: string;
     /** Restricts the Site to these environments; omitted or empty allows every environment. */
     allowedEnvironments?: string[];
     rateLimitPerMinute?: number;
@@ -739,12 +739,13 @@ export type AdminSite = {
     /** Absent for a site created before destinations existed. */
     ingestTarget?: AdminSiteIngestTarget;
 };
-/** Replaces a site's browser settings. Omit `allowedEnvironments` or `ingestTarget` to keep them. */
+/** Replaces a site's browser settings. Omit `ingestTarget` to keep it. */
 export type AdminSiteUpdate = {
     identityMode: "cookieless" | "extended";
     allowedOrigins: string[];
     environment: string;
-    allowedEnvironments?: string[];
+    /** Restricts the Site to these environments; an empty list allows every environment. */
+    allowedEnvironments: string[];
     ingestTarget?: AdminSiteIngestTarget;
 };
 export type AdminSiteCreateResponse = AdminSite & {
@@ -757,8 +758,6 @@ export type AdminSiteWriteKeyResponse = {
     writeKey: string;
 };
 export type AdminOAuthClientUpdateScopesRequest = {
-    companySlug?: string;
-    profile?: string;
     scopes: string[];
 };
 /** Replaces the roles a tenant machine credential holds. */
@@ -1586,7 +1585,8 @@ export type ProducerReservationListResponse = {
 };
 export type ProducerReservationCreateRequest = {
     producerSlug: string;
-    ttlSeconds?: number;
+    /** How long the reservation holds the slug; must be positive. */
+    ttlSeconds: number;
 };
 export type ProducerReservationClaimRequest = {
     claimedByClientId: string;

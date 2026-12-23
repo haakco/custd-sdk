@@ -11,6 +11,8 @@ export type PredictionDefinition = {
     schedule_kind: string;
     default_horizon_seconds?: number;
     is_paused: boolean;
+    /** Send it back as `updateDefinition`'s `revision`. */
+    revision: number;
     active_version_uuid?: string;
     candidate_version_uuid?: string;
     candidate_version_count?: number;
@@ -24,7 +26,7 @@ export type PredictionDefinitionCreateRequest = {
     project_kind?: PredictionProjectKind;
 };
 export type PredictionDefinitionUpdateRequest = {
-    definition_key?: string;
+    definition_key: string;
     display_name?: string;
     description?: string;
     revision: number;

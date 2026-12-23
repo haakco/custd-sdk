@@ -1,7 +1,6 @@
-"""Notification delivery: webhooks, delivery attempts, destinations and the email relay.
+"""Notification destinations and the email relay.
 
-``client.admin.webhooks`` subscribes signed webhooks to platform events, rotates their secrets
-and reads or replays deliveries; ``client.admin.notification_destinations`` routes one event to
+``client.admin.notification_destinations`` routes one event to
 the tenant's chosen destination; ``client.admin.email_relay`` configures and tests the SMTP relay
 a tenant's email goes out through.
 """
@@ -35,7 +34,6 @@ NotificationEventSlug = Literal[
     "site_status_page_confirm",
     "site_status_page_update",
 ]
-NotificationWebhookKind = Literal["webhook", "slack"]
 
 
 class EmailRelayEffectiveSender(TypedDict):
@@ -65,65 +63,6 @@ class EmailRelayView(TypedDict):
     relay: EmailRelay | None
 
 
-class NotificationHostingAcceptance(TypedDict):
-    acceptedAt: str
-    messageId: str
-    recipientIds: list[str]
-
-
-class NotificationDeliveryAttempt(TypedDict):
-    """One try at handing a delivery to its provider."""
-
-    attemptNumber: int
-    attemptedAt: str
-    durationMs: int
-    errorClass: NotRequired[str]
-    outcome: str
-    providerStatus: NotRequired[int]
-
-
-class NotificationDeliveryStatus(TypedDict):
-    attemptCount: int
-    attempts: NotRequired[list[NotificationDeliveryAttempt]]
-    bouncedAt: NotRequired[str]
-    cancelledAt: NotRequired[str]
-    channel: str
-    createdAt: str
-    deliveryUuid: str
-    failureReason: NotRequired[str]
-    hostingAcceptance: NotRequired[NotificationHostingAcceptance]
-    lastErrorClass: NotRequired[str]
-    lastProviderStatus: NotRequired[int]
-    messageUuid: str
-    nextAction: NotRequired[str]
-    nextAttemptAt: NotRequired[str]
-    providerDeliveryStatus: NotRequired[str]
-    providerMessageId: NotRequired[str]
-    providerReceiptAt: NotRequired[str]
-    sentAt: NotRequired[str]
-    state: str
-    templateId: str
-    terminalAt: NotRequired[str]
-    updatedAt: str
-
-
-class NotificationWebhookSubscription(TypedDict):
-    appSlug: NotRequired[str]
-    createdAt: str
-    enabled: bool
-    endpoint: str
-    environmentId: NotRequired[str]
-    eventTypes: NotRequired[list[str]]
-    kind: NotificationWebhookKind
-    name: str
-    updatedAt: str
-    uuid: str
-
-
-class NotificationWebhookListResponse(TypedDict):
-    subscriptions: list[NotificationWebhookSubscription]
-
-
 class AlertMember(TypedDict):
     """A company member an email alert can be sent to."""
 
@@ -148,10 +87,6 @@ class NotificationDestination(TypedDict):
     eventSlug: NotificationEventSlug
 
 
-class NotificationWebhookEnabledRequest(TypedDict):
-    enabled: bool
-
-
 class CampaignTestSelection(TypedDict):
     revision: str
     values: dict[str, str]
@@ -168,39 +103,6 @@ class EmailRelayTestSendResult(TypedDict):
     deliveryUuids: list[str]
     messageUuid: str
     sender: EmailRelayEffectiveSender
-
-
-class NotificationDeliveryReplayRequest(TypedDict):
-    """``reason`` is recorded in the audit log: 1 to 255 characters."""
-
-    reason: str
-
-
-class NotificationWebhookCreateRequest(TypedDict):
-    appSlug: NotRequired[str]
-    companySlug: str
-    enabled: bool
-    endpoint: str
-    environmentId: NotRequired[str]
-    eventTypes: NotRequired[list[str]]
-    # Defaults to webhook.
-    kind: NotRequired[NotificationWebhookKind]
-    name: str
-
-
-class NotificationWebhookSecret(TypedDict):
-    appSlug: NotRequired[str]
-    createdAt: str
-    enabled: bool
-    endpoint: str
-    environmentId: NotRequired[str]
-    eventTypes: NotRequired[list[str]]
-    kind: NotificationWebhookKind
-    name: str
-    # Shown once; empty for a Slack subscription, whose URL is its secret.
-    signingSecret: str
-    updatedAt: str
-    uuid: str
 
 
 class EmailRelayWriteRequest(TypedDict):
@@ -252,76 +154,6 @@ class EmailRelayAdminClient:
         return decode(
             EmailRelay,
             request(self._admin, "PUT", f"/api/v1/admin/email-relay/{quote_path(tenant_slug)}", body=dict(body)),
-        )
-
-
-class NotificationWebhookAdminClient:
-    """Manages the tenant's notification webhooks and their deliveries."""
-
-    def __init__(self, admin: AdminClient) -> None:
-        self._admin = admin
-
-    def delete(self, uuid: str) -> None:
-        """Delete notification webhook."""
-        request(self._admin, "DELETE", f"/api/v1/admin/notification-webhooks/{quote_path(uuid)}")
-
-    def get_delivery(self, uuid: str, *, company_slug: str | None = None) -> NotificationDeliveryStatus:
-        """Get notification delivery."""
-        return decode(
-            NotificationDeliveryStatus,
-            request(
-                self._admin,
-                "GET",
-                f"/api/v1/admin/notification-deliveries/{quote_path(uuid)}",
-                query={"companySlug": company_slug},
-            ),
-        )
-
-    def list(self) -> NotificationWebhookListResponse:
-        """List notification webhooks."""
-        return decode(
-            NotificationWebhookListResponse, request(self._admin, "GET", "/api/v1/admin/notification-webhooks")
-        )
-
-    def set_enabled(
-        self, uuid: str, body: NotificationWebhookEnabledRequest, *, company_slug: str | None = None
-    ) -> NotificationWebhookSubscription:
-        """Update notification webhook."""
-        return decode(
-            NotificationWebhookSubscription,
-            request(
-                self._admin,
-                "PATCH",
-                f"/api/v1/admin/notification-webhooks/{quote_path(uuid)}",
-                query={"companySlug": company_slug},
-                body=dict(body),
-            ),
-        )
-
-    def replay_delivery(
-        self, uuid: str, body: NotificationDeliveryReplayRequest, *, company_slug: str | None = None
-    ) -> None:
-        """Replay notification delivery."""
-        path = f"/api/v1/admin/notification-deliveries/{quote_path(uuid)}/replay"
-        request(self._admin, "POST", path, query={"companySlug": company_slug}, body=dict(body))
-
-    def create(self, body: NotificationWebhookCreateRequest) -> NotificationWebhookSecret:
-        """Create notification webhook."""
-        return decode(
-            NotificationWebhookSecret,
-            request(self._admin, "POST", "/api/v1/admin/notification-webhooks", body=dict(body)),
-        )
-
-    def rotate_secret(self, uuid: str, *, company_slug: str | None = None) -> NotificationWebhookSecret:
-        """Rotate notification webhook secret."""
-        return decode(
-            NotificationWebhookSecret,
-            request(
-                self._admin,
-                "POST",
-                f"/api/v1/admin/notification-webhooks/{quote_path(uuid)}/rotate-secret",
-                query={"companySlug": company_slug},
-            ),
         )
 
 

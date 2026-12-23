@@ -25,31 +25,31 @@ final readonly class LogFilter
     {
         $body = [];
         if ($this->serviceName !== null) {
-            $body['ServiceName'] = $this->serviceName;
+            $body['serviceName'] = $this->serviceName;
         }
         if ($this->severity !== null) {
-            $body['Severity'] = $this->severity;
+            $body['severity'] = $this->severity;
         }
         if ($this->traceId !== null) {
-            $body['TraceID'] = $this->traceId;
+            $body['traceId'] = $this->traceId;
         }
         if ($this->route !== null) {
-            $body['Route'] = $this->route;
+            $body['route'] = $this->route;
         }
         if ($this->contains !== null) {
-            $body['Contains'] = $this->contains;
+            $body['contains'] = $this->contains;
         }
         if ($this->from !== null) {
-            $body['From'] = $this->from;
+            $body['from'] = $this->from;
         }
         if ($this->to !== null) {
-            $body['To'] = $this->to;
+            $body['to'] = $this->to;
         }
         if ($this->limit !== null) {
-            $body['Limit'] = $this->limit;
+            $body['limit'] = $this->limit;
         }
         if ($this->cursor !== null) {
-            $body['Cursor'] = $this->cursor;
+            $body['cursor'] = $this->cursor;
         }
 
         return $body;

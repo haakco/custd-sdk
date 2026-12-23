@@ -106,7 +106,6 @@ export const publicRows: RowArea = {
     {
       id: "admin-api GET /api/v1/site-ai-owner/settings",
       call: async (c) => (await ownerSession(c, false)).getSettings(),
-      response: () => json({ tenantSlug: "acme", sessionBinding: "binding-1", settings: {} }),
     },
     {
       id: "admin-api PUT /api/v1/site-ai-owner/settings",

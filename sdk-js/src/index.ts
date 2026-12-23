@@ -1121,7 +1121,7 @@ export {
   type AnalyticsEventTiming,
   type AnalyticsLabelFilter,
   type AnalyticsQuerySource,
-  type AnalyticsRangeQuerySource,
+  type AnalyticsRequestSource,
 } from "./analytics-events.js";
 export {
   type AppFileListQuery,
@@ -2086,7 +2086,7 @@ export type AdminSiteCreate = {
   identityMode?: "cookieless" | "extended";
   allowedOrigins: string[];
   /** The environment events default to when they do not declare one. */
-  environment?: string;
+  environment: string;
   /** Restricts the Site to these environments; omitted or empty allows every environment. */
   allowedEnvironments?: string[];
   rateLimitPerMinute?: number;
@@ -2124,12 +2124,13 @@ export type AdminSite = {
   ingestTarget?: AdminSiteIngestTarget;
 };
 
-/** Replaces a site's browser settings. Omit `allowedEnvironments` or `ingestTarget` to keep them. */
+/** Replaces a site's browser settings. Omit `ingestTarget` to keep it. */
 export type AdminSiteUpdate = {
   identityMode: "cookieless" | "extended";
   allowedOrigins: string[];
   environment: string;
-  allowedEnvironments?: string[];
+  /** Restricts the Site to these environments; an empty list allows every environment. */
+  allowedEnvironments: string[];
   ingestTarget?: AdminSiteIngestTarget;
 };
 
@@ -2146,8 +2147,6 @@ export type AdminSiteWriteKeyResponse = {
 };
 
 export type AdminOAuthClientUpdateScopesRequest = {
-  companySlug?: string;
-  profile?: string;
   scopes: string[];
 };
 
@@ -3102,7 +3101,8 @@ export type ProducerReservationListResponse = {
 
 export type ProducerReservationCreateRequest = {
   producerSlug: string;
-  ttlSeconds?: number;
+  /** How long the reservation holds the slug; must be positive. */
+  ttlSeconds: number;
 };
 
 export type ProducerReservationClaimRequest = {

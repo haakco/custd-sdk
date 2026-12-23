@@ -24,7 +24,9 @@ from .telemetry_queries import (
     TelemetryTraceSearchResponse,
 )
 
-AnalyticsQuerySource = Literal["auto", "postgres", "duckdb", "rollup", "materialized"]
+# What a query may ask for. An answer can also name postgres, rollup or materialized.
+AnalyticsQuerySource = Literal["auto", "duckdb"]
+AnalyticsAnswerSource = Literal["auto", "postgres", "duckdb", "rollup", "materialized"]
 
 
 ANALYTICS_QUERY_PATH = "/analytics/query"
@@ -40,14 +42,7 @@ ANALYTICS_MAX_RANGE_DAYS = 120
 # ANALYTICS_RANGE_GROUP_BY is the only bucket granularity the service supports today.
 ANALYTICS_RANGE_GROUP_BY = "day"
 
-ANALYTICS_QUERY_SOURCES = ("auto", "postgres", "duckdb", "rollup", "materialized")
-
-# ANALYTICS_RANGE_QUERY_SOURCES is the range query's named source contract. The
-# range API accepts only omitted/empty, auto, or duckdb; the single-day query's
-# retired postgres, rollup, and materialized sources are not part of it. An empty
-# source is accepted as the default and normalized to an omitted wire field.
-AnalyticsRangeQuerySource = Literal["auto", "duckdb"]
-ANALYTICS_RANGE_QUERY_SOURCES: tuple[AnalyticsRangeQuerySource, ...] = ("auto", "duckdb")
+ANALYTICS_QUERY_SOURCES: tuple[AnalyticsQuerySource, ...] = ("auto", "duckdb")
 
 
 class AnalyticsLabelFilter(TypedDict):
@@ -88,7 +83,7 @@ class AnalyticsEventSourceSummary(TypedDict, total=False):
     own heuristic.
     """
 
-    name: AnalyticsQuerySource
+    name: AnalyticsAnswerSource
     count: int
     parquetUriCount: int
     complete: bool
@@ -133,7 +128,7 @@ AnalyticsEventRangeQueryRequest = TypedDict(
         "to": str,
         "eventType": NotRequired[str],
         "limit": NotRequired[int],
-        "source": NotRequired[AnalyticsRangeQuerySource],
+        "source": NotRequired[AnalyticsQuerySource],
         "groupBy": NotRequired[str],
         "labelFilters": NotRequired[list[AnalyticsLabelFilter]],
         "severity": NotRequired[str],
@@ -154,7 +149,7 @@ class AnalyticsEventRangeBucket(TypedDict, total=False):
 
     date: str
     count: int
-    source: AnalyticsQuerySource
+    source: AnalyticsAnswerSource
     complete: bool
     queryDurationMs: int
     parquetUriCount: int
@@ -217,17 +212,17 @@ class AnalyticsEventClient:
         return decode(TelemetryTraceResponse, self._request("GET", "/telemetry/traces/" + quote_path(trace_id)))
 
     def search_telemetry_traces(self, request: TelemetryTraceFilter) -> TelemetryTraceSearchResponse:
-        """Search trace summaries; pass the answer's ``cursor`` as the next ``Cursor`` while ``hasMore``."""
+        """Search trace summaries; pass the answer's ``cursor`` as the next ``cursor`` while ``hasMore``."""
         return decode(TelemetryTraceSearchResponse, self._request("POST", "/telemetry/traces/search", dict(request)))
 
     def search_telemetry_logs(self, request: TelemetryLogFilter) -> TelemetryLogSearchResponse:
-        """Search logs, newest first; pass the answer's ``cursor`` as the next ``Cursor`` while ``hasMore``."""
+        """Search logs, newest first; pass the answer's ``cursor`` as the next ``cursor`` while ``hasMore``."""
         return decode(TelemetryLogSearchResponse, self._request("POST", "/telemetry/logs/search", dict(request)))
 
     def get_telemetry_log_context(self, request: TelemetryLogContextRequest) -> TelemetryLogSearchResponse:
         """Return the logs around one moment."""
-        # The service reads Window as whole nanoseconds.
-        payload = {**request, "Window": request["Window"] // timedelta(microseconds=1) * 1000}
+        # The service reads window as whole nanoseconds.
+        payload = {**request, "window": request["window"] // timedelta(microseconds=1) * 1000}
         return decode(TelemetryLogSearchResponse, self._request("POST", "/telemetry/logs/context", payload))
 
     def get_telemetry_dependencies(
@@ -240,7 +235,7 @@ class AnalyticsEventClient:
     def get_telemetry_runtime_health(
         self, *, service: str | None = None, route: str | None = None, window_hours: int | None = None
     ) -> TelemetryRuntimeHealthResponse:
-        """Return a service or route's error rate, latency and coverage; the default window is 24 hours."""
+        """Return a service or route's error rate, latency and coverage; the window is 1 to 720 hours, else 24."""
         query = query_string({"service": service, "route": route, "windowHours": window_hours})
         return decode(TelemetryRuntimeHealthResponse, self._request("GET", "/telemetry/health" + query))
 
@@ -375,10 +370,11 @@ def _public_range_query_payload(request: AnalyticsEventRangeQueryRequest) -> dic
     if request.get("limit") is not None:
         payload["limit"] = request["limit"]
     source = request.get("source")
+    # An empty source means the default, so it is left out.
     if source:
-        if source not in ANALYTICS_RANGE_QUERY_SOURCES:
+        if source not in ANALYTICS_QUERY_SOURCES:
             raise ValueError(
-                f"custd: analytics range query source must be one of {', '.join(ANALYTICS_RANGE_QUERY_SOURCES)}"
+                f"custd: analytics range query source must be one of {', '.join(ANALYTICS_QUERY_SOURCES)}"
             )
         payload["source"] = source
     if group_by is not None:

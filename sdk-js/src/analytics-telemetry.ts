@@ -1,8 +1,5 @@
 // Telemetry query contracts: traces, logs, service dependencies, runtime health, incident context
 // and saved queries. The operations live on `analytics`.
-//
-// The service names its search request fields in Go's spelling (`TraceID`, `MinDurationMS`), so the
-// functions below map each camelCase request onto the wire names and omit what the caller left out.
 
 /** One telemetry answer: the data, how many items it holds and which store answered. */
 export type TelemetryEnvelope<T> = {
@@ -140,8 +137,8 @@ export type TelemetryLogContextRequest = {
   serviceName?: string;
   traceId?: string;
   anchor?: string;
-  /** How far to look on each side of the anchor, in whole nanoseconds. */
-  windowNanoseconds?: number;
+  /** How far to look on each side of the anchor, in whole nanoseconds. Omitted means two minutes. */
+  window?: number;
   limit?: number;
 };
 
@@ -159,100 +156,8 @@ export type TelemetryIncidentContextRequest = {
 /** The dependency window as RFC 3339 times. The server defaults to a recent window. */
 export type TelemetryDependenciesQuery = { from?: string; to?: string };
 
-/** The service or route to check. `windowHours` is 1 to 720 and defaults to 24. */
+/** The service or route to check. `windowHours` is 1 to 720; any other value means 24. */
 export type TelemetryRuntimeHealthQuery = { service?: string; route?: string; windowHours?: number };
-
-export type TelemetryTraceFilterWire = {
-  ServiceName?: string;
-  HTTPRoute?: string;
-  MinDurationMS?: number;
-  ErrorsOnly?: boolean;
-  From?: string;
-  To?: string;
-  Limit?: number;
-  Cursor?: string;
-};
-
-export type TelemetryLogFilterWire = {
-  ServiceName?: string;
-  Severity?: string;
-  TraceID?: string;
-  Route?: string;
-  Contains?: string;
-  From?: string;
-  To?: string;
-  Limit?: number;
-  Cursor?: string;
-};
-
-export type TelemetryLogContextWire = {
-  ServiceName?: string;
-  TraceID?: string;
-  Anchor?: string;
-  Window?: number;
-  Limit?: number;
-};
-
-export type TelemetryIncidentWire = {
-  TraceID?: string;
-  IssueUUID?: string;
-  SiteUUID?: string;
-  Service?: string;
-  Route?: string;
-  From?: string;
-  To?: string;
-};
-
-// JSON drops an undefined field, so an omitted filter never reaches the service, which would
-// refuse an empty string as a time.
-export function traceFilterWire(request: TelemetryTraceSearchRequest): TelemetryTraceFilterWire {
-  return {
-    ServiceName: request.serviceName,
-    HTTPRoute: request.httpRoute,
-    MinDurationMS: request.minDurationMs,
-    ErrorsOnly: request.errorsOnly,
-    From: request.from,
-    To: request.to,
-    Limit: request.limit,
-    Cursor: request.cursor,
-  };
-}
-
-export function logFilterWire(request: TelemetryLogSearchRequest): TelemetryLogFilterWire {
-  return {
-    ServiceName: request.serviceName,
-    Severity: request.severity,
-    TraceID: request.traceId,
-    Route: request.route,
-    Contains: request.contains,
-    From: request.from,
-    To: request.to,
-    Limit: request.limit,
-    Cursor: request.cursor,
-  };
-}
-
-export function logContextWire(request: TelemetryLogContextRequest): TelemetryLogContextWire {
-  return {
-    ServiceName: request.serviceName,
-    TraceID: request.traceId,
-    Anchor: request.anchor,
-    Window: request.windowNanoseconds,
-    Limit: request.limit,
-  };
-}
-
-export function incidentWire(request: TelemetryIncidentContextRequest): TelemetryIncidentWire {
-  return {
-    TraceID: request.traceId,
-    IssueUUID: request.issueUuid,
-    SiteUUID: request.siteUuid,
-    Service: request.service,
-    Route: request.route,
-    From: request.from,
-    To: request.to,
-  };
-}
 
 export function telemetryPath(path: string, query: TelemetryDependenciesQuery | TelemetryRuntimeHealthQuery): string {
   const params = new URLSearchParams();

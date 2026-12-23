@@ -9,97 +9,19 @@ function analyticsRecording() {
 }
 
 const from = "2026-11-20T06:00:00Z";
-const to = "2026-11-20T07:00:00Z";
 
 describe("telemetry searches", () => {
-  it("sends every trace filter under the service's field names", async () => {
+  it("sends each request under its own field names and leaves its values alone", async () => {
     const { analytics, sentBody } = analyticsRecording();
-    await analytics.searchTelemetryTraces({
-      serviceName: "api",
-      httpRoute: "/cases",
-      minDurationMs: 0,
-      errorsOnly: false,
-      from,
-      to,
-      limit: 10,
-      cursor: "c",
-    });
-    expect(sentBody()).toEqual({
-      ServiceName: "api",
-      HTTPRoute: "/cases",
-      MinDurationMS: 0,
-      ErrorsOnly: false,
-      From: from,
-      To: to,
-      Limit: 10,
-      Cursor: "c",
-    });
+    const context = { serviceName: "api", traceId: "t", anchor: from, window: 60_000_000_000, limit: 10 };
+    await analytics.getTelemetryLogContext(context);
+    expect(sentBody()).toEqual(context);
   });
 
-  it("sends every log filter under the service's field names", async () => {
+  it("sends a zero duration and a false flag", async () => {
     const { analytics, sentBody } = analyticsRecording();
-    await analytics.searchTelemetryLogs({
-      serviceName: "api",
-      severity: "error",
-      traceId: "t",
-      route: "/cases",
-      contains: "timeout",
-      from,
-      to,
-      limit: 10,
-      cursor: "c",
-    });
-    expect(sentBody()).toEqual({
-      ServiceName: "api",
-      Severity: "error",
-      TraceID: "t",
-      Route: "/cases",
-      Contains: "timeout",
-      From: from,
-      To: to,
-      Limit: 10,
-      Cursor: "c",
-    });
-  });
-
-  it("sends the log context window under the service's field names", async () => {
-    const { analytics, sentBody } = analyticsRecording();
-    await analytics.getTelemetryLogContext({
-      serviceName: "api",
-      traceId: "t",
-      anchor: from,
-      windowNanoseconds: 60_000_000_000,
-      limit: 10,
-    });
-    expect(sentBody()).toEqual({
-      ServiceName: "api",
-      TraceID: "t",
-      Anchor: from,
-      Window: 60_000_000_000,
-      Limit: 10,
-    });
-  });
-
-  it("sends every incident anchor under the service's field names", async () => {
-    const { analytics, sentBody } = analyticsRecording();
-    await analytics.getTelemetryIncidentContext({
-      traceId: "t",
-      issueUuid: "i",
-      siteUuid: "s",
-      service: "api",
-      route: "/cases",
-      from,
-      to,
-    });
-    expect(sentBody()).toEqual({
-      TraceID: "t",
-      IssueUUID: "i",
-      SiteUUID: "s",
-      Service: "api",
-      Route: "/cases",
-      From: from,
-      To: to,
-    });
+    await analytics.searchTelemetryTraces({ minDurationMs: 0, errorsOnly: false });
+    expect(sentBody()).toEqual({ minDurationMs: 0, errorsOnly: false });
   });
 
   it("omits what the caller leaves out, in a body and in a query", async () => {

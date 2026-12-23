@@ -108,8 +108,41 @@ pub fn audit_query() -> AuditEventQuery {
 /// Decodes an example and encodes it again: every field the example sets must survive, so a
 /// misspelt optional field fails here instead of silently decoding as `None`.
 pub fn round_trip<T: DeserializeOwned + Serialize>(value: &Value) -> Result<(), serde_json::Error> {
+    encodes_as::<T>(value, value)
+}
+
+/// [`round_trip`] for an answer whose object at `pointer` may leave out the fields in `defaults`:
+/// they must come back with those values.
+pub fn round_trip_filling<T: DeserializeOwned + Serialize>(
+    value: &Value,
+    pointer: &str,
+    defaults: Value,
+) -> Result<(), serde_json::Error> {
+    let mut filled = value.clone();
+    let object = filled.pointer_mut(pointer).unwrap();
+    let sent = std::mem::replace(object, defaults);
+    let Value::Object(sent) = sent else {
+        panic!("{pointer} is not an object");
+    };
+    object.as_object_mut().unwrap().extend(sent);
+    encodes_as::<T>(value, &filled)
+}
+
+/// Accepts only `{}`, the whole answer of an action that returns nothing.
+pub fn empty_object(value: &Value) -> Result<(), serde_json::Error> {
+    if value.as_object().is_some_and(serde_json::Map::is_empty) {
+        Ok(())
+    } else {
+        Err(serde_json::Error::custom(format!("{value} is not empty")))
+    }
+}
+
+fn encodes_as<T: DeserializeOwned + Serialize>(
+    value: &Value,
+    expected: &Value,
+) -> Result<(), serde_json::Error> {
     let encoded = serde_json::to_value(T::deserialize(value)?)?;
-    if set_fields(value) == set_fields(&encoded) {
+    if set_fields(expected) == set_fields(&encoded) {
         Ok(())
     } else {
         Err(serde_json::Error::custom(format!(

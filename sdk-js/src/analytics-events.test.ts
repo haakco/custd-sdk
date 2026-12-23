@@ -166,6 +166,17 @@ describe("analytics event range query", () => {
     }
   });
 
+  it("rejects retired single-day sources before sending", async () => {
+    for (const source of ["postgres", "rollup", "materialized"] as const) {
+      const fetchImpl = mockFetch(responseBody);
+      const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "token", fetch: fetchImpl });
+      await expect(client.analytics.query({ date: "2026-09-14", source: source as unknown as "auto" })).rejects.toThrow(
+        RangeError,
+      );
+      expect(fetchImpl).not.toHaveBeenCalled();
+    }
+  });
+
   it("rejects retired sources before sending", async () => {
     for (const source of ["postgres", "rollup", "materialized"] as const) {
       const fetchImpl = mockFetch(rangeResponseBody);

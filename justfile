@@ -1,6 +1,6 @@
 set shell := ["bash", "-eu", "-o", "pipefail", "-c"]
 
-test: infisical-test test-go test-js test-python test-php test-rust test-release-mirrors test-tag-on-merge
+test: infisical-test test-sdkgen test-go test-js test-python test-php test-rust test-release-mirrors test-tag-on-merge
 
 check: test sdk-version-identity surface-check lint-workflows lint-markdown diff-check
 
@@ -19,6 +19,15 @@ surface-check *args:
 sync-api-contract source="https://custd.com/docs/openapi":
   uv run --with pyyaml python scripts/sync-api-contract.py --source {{source}}
   pnpm -C sdk-js run generate:response-lists
+  just generate-clients
+
+# Write the generated SDK clients (tools/sdkgen/README.md). Pass --check to fail when they differ instead.
+generate-clients *args:
+  bash tools/sdkgen/run.sh tools/sdkgen/generate.py {{args}}
+
+test-sdkgen:
+  bash tools/sdkgen/run.sh -m unittest discover -s tools/sdkgen
+  just generate-clients --check
 
 diff-check:
   git diff --check

@@ -654,7 +654,6 @@ describe("admin oauth updateScopes + admin schema audit/validate/dryRun/enable",
     const client = newClient(fetchMock);
 
     const updated = await client.admin.oauthClients.updateScopes("custd-acme", {
-      profile: "standard",
       scopes: ["events.write", "events.read"],
     });
     // OAuthClient shape is deliberately write-key-free; assert it stays that way.

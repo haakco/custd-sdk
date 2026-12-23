@@ -3,15 +3,20 @@
 // It reads a tenant's own ingested events, including payloads, behind the dedicated
 // `events.read` scope. Effective-tenant authority is enforced server-side, so the caller
 // never supplies a tenant slug — the credential already names the tenant.
-import { incidentWire, logContextWire, logFilterWire, telemetryPath, traceFilterWire, } from "./analytics-telemetry.js";
+import { telemetryPath, } from "./analytics-telemetry.js";
 import { optionalInteger, optionalRecord, optionalString, requireBoolean, requireInteger, requireObjectList, requireRecord, requireString, } from "./response-validation.js";
-const ANALYTICS_RANGE_QUERY_SOURCES = ["", "auto", "duckdb"];
+const ANALYTICS_REQUEST_SOURCES = ["", "auto", "duckdb"];
 /** The longest inclusive range the service accepts, in days. */
 export const ANALYTICS_MAX_RANGE_DAYS = 120;
 /** The only bucket granularity the service supports today. */
 export const ANALYTICS_RANGE_GROUP_BY = "day";
 /** The server accepts at most this many label filters on one query. */
 export const ANALYTICS_MAX_LABEL_FILTERS = 4;
+function assertRequestSource(source) {
+    if (source !== undefined && !ANALYTICS_REQUEST_SOURCES.includes(source)) {
+        throw new RangeError(`custd: analytics query source must be one of ${ANALYTICS_REQUEST_SOURCES.filter((value) => value !== "").join(", ")}`);
+    }
+}
 export class AnalyticsEventClient {
     constructor(request) {
         this.request = request;
@@ -24,11 +29,12 @@ export class AnalyticsEventClient {
      * deliberately absent from its public JSON contract, so this client must not transmit
      * them even when a caller passes extra properties.
      */
-    query(request, options) {
+    async query(request, options) {
         const labelFilters = request.labelFilters ?? [];
         if (labelFilters.length > ANALYTICS_MAX_LABEL_FILTERS) {
-            return Promise.reject(new RangeError(`custd: analytics query accepts at most ${ANALYTICS_MAX_LABEL_FILTERS} label filters, received ${labelFilters.length}`));
+            throw new RangeError(`custd: analytics query accepts at most ${ANALYTICS_MAX_LABEL_FILTERS} label filters, received ${labelFilters.length}`);
         }
+        assertRequestSource(request.source);
         const body = { date: request.date };
         if (request.eventType !== undefined) {
             body.eventType = request.eventType;
@@ -36,7 +42,7 @@ export class AnalyticsEventClient {
         if (request.limit !== undefined) {
             body.limit = request.limit;
         }
-        if (request.source !== undefined) {
+        if (request.source) {
             body.source = request.source;
         }
         if (labelFilters.length > 0) {
@@ -60,9 +66,7 @@ export class AnalyticsEventClient {
         if (request.groupBy !== undefined && request.groupBy !== ANALYTICS_RANGE_GROUP_BY) {
             throw new RangeError(`custd: analytics range query groupBy must be "${ANALYTICS_RANGE_GROUP_BY}"`);
         }
-        if (request.source !== undefined && !ANALYTICS_RANGE_QUERY_SOURCES.includes(request.source)) {
-            throw new RangeError(`custd: analytics range query source must be one of ${ANALYTICS_RANGE_QUERY_SOURCES.filter((value) => value !== "").join(", ")}`);
-        }
+        assertRequestSource(request.source);
         assertRangeWithinLimit(request.from, request.to);
         const body = { from: request.from, to: request.to };
         if (request.eventType !== undefined) {
@@ -106,7 +110,7 @@ export class AnalyticsEventClient {
     }
     /** Finds the tenant's traces. */
     searchTelemetryTraces(request = {}, options) {
-        return this.request("POST", "/telemetry/traces/search", traceFilterWire(request), options);
+        return this.request("POST", "/telemetry/traces/search", request, options);
     }
     /** Reads one trace's spans by its 32-hex W3C trace ID. */
     async getTelemetryTrace(traceId, options) {
@@ -117,11 +121,11 @@ export class AnalyticsEventClient {
     }
     /** Finds the tenant's telemetry logs. */
     searchTelemetryLogs(request = {}, options) {
-        return this.request("POST", "/telemetry/logs/search", logFilterWire(request), options);
+        return this.request("POST", "/telemetry/logs/search", request, options);
     }
     /** Reads the logs on both sides of one moment. */
     getTelemetryLogContext(request, options) {
-        return this.request("POST", "/telemetry/logs/context", logContextWire(request), options);
+        return this.request("POST", "/telemetry/logs/context", request, options);
     }
     /** Reads which services call which, with call counts and latency. */
     getTelemetryDependencies(query = {}, options) {
@@ -133,7 +137,7 @@ export class AnalyticsEventClient {
     }
     /** Joins the trace, logs, health and dependencies around one incident anchor. */
     getTelemetryIncidentContext(request, options) {
-        return this.request("POST", "/telemetry/incidents", incidentWire(request), options);
+        return this.request("POST", "/telemetry/incidents", request, options);
     }
     listTelemetrySavedQueries(options) {
         return this.request("GET", "/telemetry/saved-queries", undefined, options);

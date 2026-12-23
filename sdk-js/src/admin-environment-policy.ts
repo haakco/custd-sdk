@@ -18,8 +18,7 @@ export type EnvironmentPolicy = {
   reasons: EnvironmentPolicyReason[];
 };
 
-/** `autoCreateEnvironments: null` leaves the setting unchanged. */
-export type EnvironmentPolicyUpdateRequest = { autoCreateEnvironments: boolean | null };
+export type EnvironmentPolicyUpdateRequest = { autoCreateEnvironments: boolean };
 
 type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 

@@ -81,19 +81,34 @@ function validateTimePlanEnumList(values, allowed, field, maxItems) {
         throw new Error(`custd: time-plan ${field} contains an unsupported value`);
     }
 }
+function storedTimePlan(plan) {
+    return {
+        ...plan,
+        description: plan.description ?? "",
+        definition: {
+            ...plan.definition,
+            redistributionMode: plan.definition.redistributionMode || "proportional_current",
+            autoAdvance: plan.definition.autoAdvance ?? false,
+        },
+    };
+}
 export class TimePlanAdminClient {
     constructor(request) {
         this.request = request;
     }
-    list(companySlug, limit, options) {
-        return this.request("GET", collectionPath("/time-plans", companySlug, limit), undefined, options);
+    async list(companySlug, limit, options) {
+        const path = collectionPath("/time-plans", companySlug, limit);
+        const list = await this.request("GET", path, undefined, options);
+        return { ...list, plans: (list.plans ?? []).map(storedTimePlan) };
     }
     get(companySlug, planUuid, options) {
-        return this.request("GET", resourcePath(`/time-plans/${planUuid}`, companySlug), undefined, options);
+        const path = resourcePath(`/time-plans/${planUuid}`, companySlug);
+        return this.request("GET", path, undefined, options).then(storedTimePlan);
     }
     create(companySlug, body, options) {
         validateTimePlanDefinition(body.definition);
-        return this.request("POST", collectionPath("/time-plans", companySlug), body, options);
+        const path = collectionPath("/time-plans", companySlug);
+        return this.request("POST", path, body, options).then(storedTimePlan);
     }
     preview(companySlug, definition, options) {
         validateTimePlanDefinition(definition);
@@ -101,13 +116,15 @@ export class TimePlanAdminClient {
     }
     revise(companySlug, planUuid, body, options) {
         validateTimePlanDefinition(body.definition);
-        return this.request("PATCH", resourcePath(`/time-plans/${planUuid}`, companySlug), body, options);
+        const path = resourcePath(`/time-plans/${planUuid}`, companySlug);
+        return this.request("PATCH", path, body, options).then(storedTimePlan);
     }
     publish(companySlug, planUuid, body, options) {
         return this.request("POST", resourcePath(`/time-plans/${planUuid}/publish`, companySlug), body, options);
     }
     retire(companySlug, planUuid, options) {
-        return this.request("POST", resourcePath(`/time-plans/${planUuid}/retire`, companySlug), undefined, options);
+        const path = resourcePath(`/time-plans/${planUuid}/retire`, companySlug);
+        return this.request("POST", path, undefined, options).then(storedTimePlan);
     }
     createRun(companySlug, body, options) {
         return this.request("POST", collectionPath("/time-plans/runs", companySlug), body, options);

@@ -1,0 +1,83 @@
+{
+  "NotificationDeliveryAttempt": [
+    "attemptNumber",
+    "attemptedAt",
+    "durationMs",
+    "outcome",
+    "errorClass",
+    "providerStatus"
+  ],
+  "NotificationDeliveryReplayRequest": [
+    "reason"
+  ],
+  "NotificationDeliveryStatus": [
+    "attemptCount",
+    "channel",
+    "createdAt",
+    "deliveryUuid",
+    "messageUuid",
+    "state",
+    "templateId",
+    "updatedAt",
+    "failureReason",
+    "lastErrorClass",
+    "nextAction",
+    "providerMessageId",
+    "sentAt",
+    "terminalAt",
+    "hostingAcceptance",
+    "attempts",
+    "bouncedAt",
+    "cancelledAt",
+    "lastProviderStatus",
+    "nextAttemptAt",
+    "providerDeliveryStatus",
+    "providerReceiptAt"
+  ],
+  "NotificationHostingAcceptance": [
+    "acceptedAt",
+    "messageId",
+    "recipientIds"
+  ],
+  "NotificationWebhookCreateRequest": [
+    "companySlug",
+    "enabled",
+    "endpoint",
+    "name",
+    "kind",
+    "appSlug",
+    "environmentId",
+    "eventTypes"
+  ],
+  "NotificationWebhookEnabledRequest": [
+    "enabled"
+  ],
+  "NotificationWebhookListResponse": [
+    "subscriptions"
+  ],
+  "NotificationWebhookSecret": [
+    "createdAt",
+    "enabled",
+    "endpoint",
+    "kind",
+    "name",
+    "signingSecret",
+    "updatedAt",
+    "uuid",
+    "appSlug",
+    "environmentId",
+    "eventTypes"
+  ],
+  "NotificationWebhookSubscription": [
+    "createdAt",
+    "enabled",
+    "endpoint",
+    "kind",
+    "name",
+    "updatedAt",
+    "uuid",
+    "appSlug",
+    "environmentId",
+    "eventTypes"
+  ]
+}

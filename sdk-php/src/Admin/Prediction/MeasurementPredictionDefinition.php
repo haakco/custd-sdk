@@ -9,6 +9,7 @@ use HaakCo\Custd\Fields;
 final readonly class MeasurementPredictionDefinition
 {
     /**
+     * @param int $revision The value an update must send back; Custd refuses an older one.
      * @param PredictionProjectKind::* $projectKind
      */
     public function __construct(
@@ -16,6 +17,7 @@ final readonly class MeasurementPredictionDefinition
         public string $displayName,
         public bool $isPaused,
         public string $projectKind,
+        public int $revision,
         public string $scheduleKind,
         public string $status,
         public string $uuid,
@@ -36,6 +38,7 @@ final readonly class MeasurementPredictionDefinition
             Fields::string($payload, 'display_name'),
             Fields::boolean($payload, 'is_paused'),
             Fields::string($payload, 'project_kind'),
+            Fields::integer($payload, 'revision'),
             Fields::string($payload, 'schedule_kind'),
             Fields::string($payload, 'status'),
             Fields::string($payload, 'uuid'),

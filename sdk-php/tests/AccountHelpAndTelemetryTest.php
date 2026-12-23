@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Tests;
 
+use HaakCo\Custd\Analytics\Telemetry\IncidentRequest;
 use HaakCo\Custd\Analytics\Telemetry\LogContextRequest;
+use HaakCo\Custd\Analytics\Telemetry\LogFilter;
 use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthQuery;
 use HaakCo\Custd\Analytics\Telemetry\SavedQueryRequest;
 use HaakCo\Custd\Analytics\Telemetry\SavedQuerySignal;
@@ -43,11 +45,31 @@ final class AccountHelpAndTelemetryTest extends TestCase
         $reads->telemetryRuntimeHealth(new RuntimeHealthQuery('api', '/users', 48));
         $reads->telemetryDependencies('2026-01-01T00:00:00Z');
 
-        self::assertSame('{"ServiceName":"api","MinDurationMS":50,"ErrorsOnly":true}', $calls[0]['body']);
-        self::assertSame('{"TraceID":"t-1","Window":60000000000}', $calls[1]['body']);
+        self::assertSame('{"serviceName":"api","minDurationMs":50,"errorsOnly":true}', $calls[0]['body']);
+        self::assertSame('{"traceId":"t-1","window":60000000000}', $calls[1]['body']);
         self::assertSame('{"queryName":"Slow","signalKind":"traces","filter":{}}', $calls[2]['body']);
         self::assertStringEndsWith('/api/v1/telemetry/health?service=api&route=%2Fusers&windowHours=48', $calls[3]['url']);
         self::assertStringEndsWith('/api/v1/telemetry/dependencies?from=2026-01-01T00%3A00%3A00Z', $calls[4]['url']);
+    }
+
+    public function testEveryTelemetryFilterUsesItsDescribedName(): void
+    {
+        self::assertSame(
+            ['serviceName', 'httpRoute', 'minDurationMs', 'errorsOnly', 'from', 'to', 'limit', 'cursor'],
+            array_keys((new TraceFilter('api', '/users', 50, true, 'f', 't', 10, 'c'))->serialise()),
+        );
+        self::assertSame(
+            ['serviceName', 'severity', 'traceId', 'route', 'contains', 'from', 'to', 'limit', 'cursor'],
+            array_keys((new LogFilter('api', 'error', 't-1', '/users', 'x', 'f', 't', 10, 'c'))->serialise()),
+        );
+        self::assertSame(
+            ['serviceName', 'traceId', 'anchor', 'window', 'limit'],
+            array_keys((new LogContextRequest('api', 't-1', 'a', 60, 10))->serialise()),
+        );
+        self::assertSame(
+            ['traceId', 'issueUuid', 'siteUuid', 'service', 'route', 'from', 'to'],
+            array_keys((new IncidentRequest('t-1', 'i-1', 's-1', 'api', '/users', 'f', 't'))->serialise()),
+        );
     }
 
     public function testRolesCanBeListedForOneOrganisation(): void

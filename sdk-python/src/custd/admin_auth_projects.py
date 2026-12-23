@@ -724,7 +724,7 @@ class AuthProjectEnvironmentOrganisationList(TypedDict):
 class AuthProjectOrganisationUpdateRequest(TypedDict):
     """Update mutable policy settings on one environment organisation."""
 
-    mfaRequired: bool | None
+    mfaRequired: bool
 
 
 class PrincipalImportRow(TypedDict):

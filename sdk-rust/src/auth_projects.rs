@@ -288,7 +288,11 @@ pub struct AuthProjectDesiredState {
     /// Account return label. `None` keeps; `Some("")` clears.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub account_return_label: Option<String>,
+    /// Empty when the realm has not chosen a name.
+    #[serde(default)]
     pub display_name: String,
+    /// `application` or `hosting`; empty when no owner is recorded.
+    #[serde(default)]
     pub display_name_source: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hosting: Option<AuthProjectHosting>,

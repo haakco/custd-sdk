@@ -550,6 +550,18 @@ final class AuthProjectClientTest extends TestCase
         self::assertSame("application", $payload["displayNameSource"]);
     }
 
+    public function testReadsAnEmptyDisplayNameSourceAsUnknown(): void
+    {
+        $desiredState = DesiredState::fromPayload((object) [
+            "identityMode" => "isolated",
+            "registrationPolicy" => "invite_only",
+            "displayNameSource" => "",
+        ]);
+
+        self::assertNull($desiredState->displayNameSource);
+        self::assertArrayNotHasKey("displayNameSource", $desiredState->toPayload());
+    }
+
     public function testOmitsAnUnknownDisplayNameSoTheStoredNameSurvives(): void
     {
         $desiredState = DesiredState::fromPayload((object) [

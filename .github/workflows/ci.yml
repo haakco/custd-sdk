@@ -42,6 +42,7 @@ jobs:
       python: ${{ steps.select.outputs.python }}
       php: ${{ steps.select.outputs.php }}
       rust: ${{ steps.select.outputs.rust }}
+      sdkgen: ${{ steps.select.outputs.sdkgen }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -173,14 +174,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ["8.3.37", "8.4.28", "8.5.13"]
+        # The shared runner image moves patch releases on its own, so only the PHP line is chosen here.
+        php-version: ["8.3", "8.4", "8.5"]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - name: Select runner-image PHP for ${{ matrix.php-version }}
         env:
           PHP_VERSION: ${{ matrix.php-version }}
         run: |
-          sudo update-alternatives --set php "/usr/bin/php${PHP_VERSION%.*}"
+          sudo update-alternatives --set php "/usr/bin/php${PHP_VERSION}"
       - name: Use this cluster's package cache
         run: bash scripts/use-composer-cache.sh
       - name: Resolve Composer cache directory
@@ -197,16 +199,9 @@ jobs:
         env:
           EXPECTED_PHP_VERSION: ${{ matrix.php-version }}
         run: |
-          case "$EXPECTED_PHP_VERSION" in
-            8.3.37) expected=80337 ;;
-            8.4.28) expected=80428 ;;
-            8.5.13) expected=80513 ;;
-            *) echo "::error::Unexpected PHP matrix value: $EXPECTED_PHP_VERSION"; exit 1 ;;
-          esac
-          actual=$(php -r 'echo PHP_VERSION_ID;')
-          if [ "$actual" -ne "$expected" ]; then
-            actual_version=$(php -r 'echo PHP_VERSION;')
-            printf 'Expected PHP %s (PHP_VERSION_ID %s); got %s (PHP_VERSION_ID %s)\n' "$EXPECTED_PHP_VERSION" "$expected" "$actual_version" "$actual" >&2
+          actual="$(php -r 'echo PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION;')"
+          if [ "$actual" != "$EXPECTED_PHP_VERSION" ]; then
+            echo "::error::Expected PHP $EXPECTED_PHP_VERSION; got $actual"
             exit 1
           fi
       - name: Install PHP dependencies
@@ -229,7 +224,7 @@ jobs:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Select runner-image PHP for 8.4.28
+      - name: Select runner-image PHP for 8.4
         run: |
           sudo update-alternatives --set php /usr/bin/php8.4
       - name: Use this cluster's package cache
@@ -244,8 +239,8 @@ jobs:
           key: ${{ runner.os }}-custd-sdk-composer-php-analysis-${{ hashFiles('sdk-php/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-custd-sdk-composer-
-      - name: Verify PHP 8.4.28
-        run: php -r 'if (PHP_VERSION_ID !== 80428) { fwrite(STDERR, "Expected PHP 8.4.28 (PHP_VERSION_ID 80428); got " . PHP_VERSION . " (PHP_VERSION_ID " . PHP_VERSION_ID . ")" . PHP_EOL); exit(1); }'
+      - name: Verify PHP 8.4
+        run: php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== "8.4") { fwrite(STDERR, "Expected PHP 8.4; got " . PHP_VERSION . PHP_EOL); exit(1); }'
       - name: Install sdk-php dependencies
         run: cd sdk-php && composer install
       - name: Analyse PHP SDK (PHPStan)
@@ -268,7 +263,7 @@ jobs:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Select runner-image PHP for 8.4.28
+      - name: Select runner-image PHP for 8.4
         run: |
           sudo update-alternatives --set php /usr/bin/php8.4
       - name: Use this cluster's package cache
@@ -283,8 +278,8 @@ jobs:
           key: ${{ runner.os }}-custd-sdk-composer-laravel-${{ hashFiles('laravel-package/composer.lock', 'laravel-package/composer.json') }}
           restore-keys: |
             ${{ runner.os }}-custd-sdk-composer-
-      - name: Verify PHP 8.4.28
-        run: php -r 'if (PHP_VERSION_ID !== 80428) { fwrite(STDERR, "Expected PHP 8.4.28 (PHP_VERSION_ID 80428); got " . PHP_VERSION . " (PHP_VERSION_ID " . PHP_VERSION_ID . ")" . PHP_EOL); exit(1); }'
+      - name: Verify PHP 8.4
+        run: php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== "8.4") { fwrite(STDERR, "Expected PHP 8.4; got " . PHP_VERSION . PHP_EOL); exit(1); }'
       - name: Install Laravel package dependencies
         run: cd laravel-package && composer install
       - name: Test Laravel package
@@ -305,7 +300,7 @@ jobs:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Select runner-image PHP for 8.4.28
+      - name: Select runner-image PHP for 8.4
         run: |
           sudo update-alternatives --set php /usr/bin/php8.4
       - name: Use this cluster's package cache
@@ -320,8 +315,8 @@ jobs:
           key: ${{ runner.os }}-custd-sdk-composer-wordpress-${{ hashFiles('wordpress-plugin/composer.lock', 'wordpress-plugin/composer.json') }}
           restore-keys: |
             ${{ runner.os }}-custd-sdk-composer-
-      - name: Verify PHP 8.4.28
-        run: php -r 'if (PHP_VERSION_ID !== 80428) { fwrite(STDERR, "Expected PHP 8.4.28 (PHP_VERSION_ID 80428); got " . PHP_VERSION . " (PHP_VERSION_ID " . PHP_VERSION_ID . ")" . PHP_EOL); exit(1); }'
+      - name: Verify PHP 8.4
+        run: php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== "8.4") { fwrite(STDERR, "Expected PHP 8.4; got " . PHP_VERSION . PHP_EOL); exit(1); }'
       - name: Install WordPress package dependencies
         run: cd wordpress-plugin && composer install
       - name: Test WordPress package
@@ -367,6 +362,25 @@ jobs:
         run: cd sdk-rust && cargo clippy --all-targets -- -D warnings
       - name: Test Rust SDK
         run: cd sdk-rust && cargo test
+
+  # The clients tools/sdkgen writes must equal what it writes from the committed API description.
+  sdkgen:
+    needs: [changes]
+    if: needs.changes.outputs.sdkgen == 'true'
+    runs-on: haakco-build
+    container:
+      image: ghcr.io/haakco/actions-runner:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user root
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: ./.github/actions/setup-sdkgen
+      - name: Test the generator
+        run: bash tools/sdkgen/run.sh -m unittest discover -s tools/sdkgen
+      - name: Check the generated clients are current
+        run: bash tools/sdkgen/run.sh tools/sdkgen/generate.py --check
 
   workflows:
     runs-on: haakco-build
@@ -426,7 +440,7 @@ jobs:
   ci-gate:
     name: CI gate
     if: always()
-    needs: [changes, go, js, python, php, php-analysis, php-laravel, php-wordpress, rust, workflows]
+    needs: [changes, go, js, python, php, php-analysis, php-laravel, php-wordpress, rust, sdkgen, workflows]
     runs-on: haakco-build
     timeout-minutes: 5
     container:

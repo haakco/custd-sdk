@@ -163,6 +163,7 @@ describe("CustdClient admin", () => {
       name: "Docs",
       identityMode: "cookieless",
       allowedOrigins: ["https://example.com"],
+      environment: "production",
       ingestTarget: {
         scopeUuid: "11111111-1111-4111-8111-111111111111",
         resourceUuid: "22222222-2222-4222-8222-222222222222",

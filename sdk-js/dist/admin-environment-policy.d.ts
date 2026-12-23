@@ -18,9 +18,8 @@ export type EnvironmentPolicy = {
     disabledValues: string[];
     reasons: EnvironmentPolicyReason[];
 };
-/** `autoCreateEnvironments: null` leaves the setting unchanged. */
 export type EnvironmentPolicyUpdateRequest = {
-    autoCreateEnvironments: boolean | null;
+    autoCreateEnvironments: boolean;
 };
 type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 export declare class EnvironmentPolicyAdminClient {
