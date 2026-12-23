@@ -6,6 +6,7 @@ namespace HaakCo\Custd\Storefront;
 
 use HaakCo\Custd\Fields;
 
+/** Exactly one of consentedByUserUuid and consentedByClientId names who opted the company in. */
 final readonly class UsageSchedule
 {
     public function __construct(
@@ -18,12 +19,16 @@ final readonly class UsageSchedule
         public ?string $completedAt = null,
         public ?string $invoiceUuid = null,
         public ?string $reason = null,
+        public ?UsageConsentBasis $consentBasis = null,
+        public ?string $consentedByUserUuid = null,
+        public ?string $consentedByClientId = null,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
         $invoiceNotice = Fields::optionalObject($payload, 'invoiceNotice');
+        $consentBasis = Fields::optionalString($payload, 'consentBasis');
 
         return new self(
             Fields::string($payload, 'enrollmentUuid'),
@@ -35,6 +40,9 @@ final readonly class UsageSchedule
             Fields::optionalString($payload, 'completedAt'),
             Fields::optionalString($payload, 'invoiceUuid'),
             Fields::optionalString($payload, 'reason'),
+            $consentBasis === null ? null : UsageConsentBasis::from($consentBasis),
+            Fields::optionalString($payload, 'consentedByUserUuid'),
+            Fields::optionalString($payload, 'consentedByClientId'),
         );
     }
 }

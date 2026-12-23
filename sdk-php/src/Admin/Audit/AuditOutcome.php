@@ -16,4 +16,8 @@ final class AuditOutcome
     public const DENIED = 'denied';
     public const PENDING = 'pending';
     public const UNKNOWN = 'unknown';
+    /** A read by platform staff, which has no separate outcome. */
+    public const VIEWED = 'viewed';
+    /** An attempted change whose outcome was never recorded. */
+    public const NOT_RECORDED = 'not_recorded';
 }

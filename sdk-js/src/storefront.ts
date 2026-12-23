@@ -407,7 +407,9 @@ export type PublishPartnerProductTermsRequest = {
 
 export type PartnerProductTermsVersion = PublishPartnerProductTermsRequest & {
   termsUuid: string;
-  recordedByUserUuid: string;
+  /** Exactly one of `recordedByUserUuid` and `recordedByClientId` names who recorded the terms. */
+  recordedByUserUuid?: string;
+  recordedByClientId?: string;
   currency: string;
   holdDays: number;
 };
@@ -439,6 +441,15 @@ export type StorefrontAnalyticsDestination = { siteUuid?: string; enabled: boole
 export type SelectStorefrontAnalyticsDestination = { siteUuid: string };
 
 /** Browse a seller's offers and check out using the current buyer identity. */
+/** Options for a call that issues an invoice. */
+export type StorefrontInvoiceOptions = RequestOptions & {
+  /**
+   * The company address the invoice is billed to. Platform staff acting for a company must name it;
+   * a company's own invoices are billed to the signed-in person.
+   */
+  buyerEmail?: string;
+};
+
 export class StorefrontClient {
   constructor(private readonly request: StorefrontRequester) {}
 
@@ -732,12 +743,12 @@ export class StorefrontClient {
   async issueUsageInvoice(
     storefront: string,
     enrollmentUuid: string,
-    options?: RequestOptions,
+    options?: StorefrontInvoiceOptions,
   ): Promise<IssueUsageResult> {
     const result = await this.request<IssueUsageResult>(
       "POST",
       storefrontPath(storefront, "usage-enrollments", enrollmentUuid, "issue"),
-      undefined,
+      invoiceBuyer(options),
       options,
     );
     validateUsageCertificate(result.usage);
@@ -947,20 +958,22 @@ export class StorefrontClient {
   }
 
   /** Start or resume the purchase for an accepted quote. */
-  async checkout(storefront: string, quoteUuid: string, options?: RequestOptions): Promise<StorefrontPurchase> {
-    return validatePurchase(
-      await this.request("POST", storefrontPath(storefront, "quotes", quoteUuid, "checkout"), undefined, options),
-    );
+  async checkout(
+    storefront: string,
+    quoteUuid: string,
+    options?: StorefrontInvoiceOptions,
+  ): Promise<StorefrontPurchase> {
+    const path = storefrontPath(storefront, "quotes", quoteUuid, "checkout");
+    return validatePurchase(await this.request("POST", path, invoiceBuyer(options), options));
   }
 
   async issueStorefrontInvoice(
     storefront: string,
     quoteUuid: string,
-    options?: RequestOptions,
+    options?: StorefrontInvoiceOptions,
   ): Promise<StorefrontPurchase> {
-    return validatePurchase(
-      await this.request("POST", storefrontPath(storefront, "quotes", quoteUuid, "invoice"), undefined, options),
-    );
+    const path = storefrontPath(storefront, "quotes", quoteUuid, "invoice");
+    return validatePurchase(await this.request("POST", path, invoiceBuyer(options), options));
   }
 
   getStorefrontSetOffEligibility(
@@ -998,6 +1011,10 @@ export class StorefrontClient {
       await this.request("POST", storefrontPath(storefront, "purchases", invoiceUuid, "payment"), undefined, options),
     );
   }
+}
+
+function invoiceBuyer(options?: StorefrontInvoiceOptions): { buyerEmail: string } | undefined {
+  return options?.buyerEmail === undefined ? undefined : { buyerEmail: options.buyerEmail };
 }
 
 function storefrontPath(...parts: string[]): string {

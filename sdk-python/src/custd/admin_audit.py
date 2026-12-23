@@ -18,7 +18,9 @@ AuditExportFormat = Literal["csv", "json"]
 
 
 AuditScope = Literal["tenant", "global"]
-AuditOutcome = Literal["attempted", "success", "failure", "denied", "pending", "unknown"]
+# "viewed" is a read by platform staff, which has no separate outcome; "not_recorded" is an attempted
+# change whose outcome was never recorded.
+AuditOutcome = Literal["attempted", "success", "failure", "denied", "pending", "viewed", "not_recorded", "unknown"]
 AuditDisclosureState = Literal["available", "redacted", "not_recorded"]
 
 
@@ -75,6 +77,11 @@ class AuditEvent(TypedDict, total=False):
     network: AuditNetworkDisclosure
     domainHistory: AuditDomainHistory
     createdAt: str
+    # The request platform staff made for the company; path is the route pattern.
+    service: str
+    method: str
+    path: str
+    permission: str
 
 
 class AuditListOptions(TypedDict, total=False):
@@ -201,6 +208,10 @@ def _safe_event(value: object) -> AuditEvent:
         "correlationId",
         "operationId",
         "createdAt",
+        "service",
+        "method",
+        "path",
+        "permission",
     ):
         if key in value:
             event[key] = value[key]

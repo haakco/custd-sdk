@@ -392,7 +392,7 @@ null list always comes back as `[]`.
   diagnostics and generated-data cleanup plans and jobs; `client.admin.get_account()`
   reads the caller's account.
   A system administrator names a tenant with `CustdClient(..., acting_company_slug="acme")`:
-  every admin route call that names no `companySlug` then sends that one, and the cleanup-job
+  every admin and billing route call that names no `companySlug` then sends that one, and the cleanup-job
   list, get, proof and cancel name it in `X-Custd-Effective-Company`, the only place
   ingest-api reads it.
 - Operator areas: `system` (jobs, scheduled tasks, status), `rls`, `environment_policy`,

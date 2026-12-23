@@ -62,6 +62,17 @@ pub struct AuditEvent {
     pub resource_id: Option<String>,
     pub resource_type: String,
     pub tenant_slug: String,
+    /// The service that handled a request platform staff made for the company.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    /// The route pattern, without identifiers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// The permission the action needs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -197,6 +208,12 @@ pub enum AuditEventOutcome {
     Denied,
     #[serde(rename = "pending")]
     Pending,
+    /// A read by platform staff, which has no separate outcome.
+    #[serde(rename = "viewed")]
+    Viewed,
+    /// An attempted change whose outcome was never recorded.
+    #[serde(rename = "not_recorded")]
+    NotRecorded,
     #[serde(rename = "unknown")]
     Unknown,
 }
@@ -210,6 +227,8 @@ impl AuditEventOutcome {
             Self::Failure => "failure",
             Self::Denied => "denied",
             Self::Pending => "pending",
+            Self::Viewed => "viewed",
+            Self::NotRecorded => "not_recorded",
             Self::Unknown => "unknown",
         }
     }
@@ -355,7 +374,7 @@ pub struct AuditEventQuery {
     pub resource_type: Option<String>,
     /// Optional resource_id filter.
     pub resource_id: Option<String>,
-    /// Optional outcome metadata filter.
+    /// Optional outcome filter, a value of [`AuditEventOutcome`].
     pub outcome: Option<String>,
     /// Optional request or operation correlation filter.
     pub correlation_id: Option<String>,

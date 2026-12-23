@@ -358,6 +358,31 @@ fn every_row_sends_each_declared_query_parameter() {
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
 
+/// Billing reads the company platform staff act for from `companySlug` on every route.
+#[test]
+fn every_billing_row_names_the_acting_company() {
+    let billing: Vec<Row> = rows()
+        .into_iter()
+        .filter(|row| row.id.starts_with("billing "))
+        .collect();
+    assert!(!billing.is_empty());
+    for row in billing {
+        let server = FakeServer::start(vec![answer(204, "")]);
+        (row.call)(&Clients {
+            custd: CustdClient::new(&server.base_url, "t").with_acting_company("acme"),
+            base_url: server.base_url.clone(),
+        });
+        let received = server.next();
+        assert!(
+            query_names(&received.target).contains("companySlug"),
+            "{} sent {}",
+            row.id,
+            received.target
+        );
+        assert_eq!(received.header("x-custd-effective-company"), None);
+    }
+}
+
 #[test]
 fn coverage_file_lists_exactly_the_rows() {
     let rows: BTreeSet<&str> = rows().iter().map(|row| row.id).collect();

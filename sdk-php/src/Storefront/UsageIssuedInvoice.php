@@ -6,6 +6,7 @@ namespace HaakCo\Custd\Storefront;
 
 use HaakCo\Custd\Fields;
 
+/** Exactly one of buyerUserUuid and buyerClientId names who issued the invoice for the buyer. */
 final readonly class UsageIssuedInvoice
 {
     /**
@@ -18,6 +19,8 @@ final readonly class UsageIssuedInvoice
         public string $issuedAt,
         public Totals $totals,
         public array $lines,
+        public ?string $buyerUserUuid = null,
+        public ?string $buyerClientId = null,
     ) {
     }
 
@@ -30,6 +33,8 @@ final readonly class UsageIssuedInvoice
             Fields::string($payload, 'issuedAt'),
             Totals::fromPayload(Fields::object($payload, 'totals')),
             array_map(QuoteLine::fromPayload(...), Fields::optionalObjects($payload, 'lines') ?? []),
+            Fields::optionalString($payload, 'buyerUserUuid'),
+            Fields::optionalString($payload, 'buyerClientId'),
         );
     }
 }

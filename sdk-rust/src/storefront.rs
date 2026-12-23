@@ -347,6 +347,24 @@ pub struct UsageSchedule {
     pub invoice_uuid: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub consent_basis: Option<UsageConsentBasis>,
+    /// The person who opted the company in; otherwise `consented_by_client_id` names the machine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub consented_by_user_uuid: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub consented_by_client_id: Option<String>,
+}
+
+/// The authority under which a company was opted in to scheduled issuance.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum UsageConsentBasis {
+    #[serde(rename = "company_member")]
+    CompanyMember,
+    #[serde(rename = "superadmin")]
+    Superadmin,
+    #[serde(rename = "platform_operator")]
+    PlatformOperator,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -750,7 +768,12 @@ pub struct ReferralTermsVersion {
     pub effective_from: String,
     pub agreement_date: String,
     pub agreement_reference: String,
+    /// The person who recorded the terms; empty when a machine did.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub recorded_by_user_uuid: String,
+    /// The machine credential that recorded the terms, when no person did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recorded_by_client_id: Option<String>,
     pub share: String,
     pub months: i64,
     pub hold_days: i64,
@@ -860,7 +883,12 @@ pub struct PartnerProductTermsVersion {
     pub unit_cost: String,
     pub seller_cut: String,
     pub terms_uuid: String,
+    /// The person who recorded the terms; empty when a machine did.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub recorded_by_user_uuid: String,
+    /// The machine credential that recorded the terms, when no person did.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub recorded_by_client_id: Option<String>,
     pub currency: String,
     pub hold_days: i64,
 }
@@ -1256,6 +1284,12 @@ pub struct UsageIssuedInvoice {
     pub totals: StorefrontTotals,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub lines: Vec<StorefrontQuoteLine>,
+    /// The person who issued the invoice for the buyer; otherwise `buyer_client_id` names the
+    /// machine.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub buyer_user_uuid: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub buyer_client_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1330,6 +1364,23 @@ pub struct IssueUsageResult {
 #[serde(rename_all = "camelCase")]
 pub struct UsageInvoiceOptIn {
     pub invoice_only_attested: bool,
+}
+
+/// The company address an invoice is billed to. Platform staff acting for a company must name it;
+/// a company's own invoices are billed to the signed-in person.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorefrontInvoiceBuyer {
+    pub buyer_email: String,
+}
+
+/// Consent to scheduled issuance with the address to bill, as one request body.
+#[derive(Serialize)]
+struct UsageInvoiceOptInWithBuyer<'a> {
+    #[serde(flatten)]
+    opt_in: &'a UsageInvoiceOptIn,
+    #[serde(flatten)]
+    buyer: &'a StorefrontInvoiceBuyer,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1417,7 +1468,7 @@ fn billing_path(prefix: &str, parts: &[&str]) -> Result<String> {
 
 impl CustdClient {
     pub fn list_storefront_offers(&self, storefront: &str) -> Result<StorefrontCatalogue> {
-        self.call(
+        self.call_billing(
             Method::Get,
             &storefront_path(&[storefront, "offers"])?,
             NO_BODY,
@@ -1429,7 +1480,7 @@ impl CustdClient {
         storefront: &str,
         request: &StorefrontPublishOffer,
     ) -> Result<StorefrontOffer> {
-        self.call(
+        self.call_billing(
             Method::Post,
             &storefront_path(&[storefront, "offers"])?,
             Some(request),
@@ -1437,7 +1488,7 @@ impl CustdClient {
     }
 
     pub fn create_storefront_cart(&self, storefront: &str) -> Result<StorefrontCart> {
-        self.call(
+        self.call_billing(
             Method::Post,
             &storefront_path(&[storefront, "carts"])?,
             NO_BODY,
@@ -1445,7 +1496,7 @@ impl CustdClient {
     }
 
     pub fn get_storefront_cart(&self, storefront: &str, cart_uuid: &str) -> Result<StorefrontCart> {
-        self.call(
+        self.call_billing(
             Method::Get,
             &storefront_path(&[storefront, "carts", cart_uuid])?,
             NO_BODY,
@@ -1460,7 +1511,7 @@ impl CustdClient {
         request: &StorefrontLineQuantity,
     ) -> Result<StorefrontCart> {
         let path = storefront_path(&[storefront, "carts", cart_uuid, "lines", offer_uuid])?;
-        self.call(Method::Put, &path, Some(request))
+        self.call_billing(Method::Put, &path, Some(request))
     }
 
     pub fn create_storefront_quote(
@@ -1468,7 +1519,7 @@ impl CustdClient {
         storefront: &str,
         cart_uuid: &str,
     ) -> Result<StorefrontQuote> {
-        self.call(
+        self.call_billing(
             Method::Post,
             &storefront_path(&[storefront, "carts", cart_uuid, "quotes"])?,
             NO_BODY,
@@ -1480,7 +1531,7 @@ impl CustdClient {
         storefront: &str,
         quote_uuid: &str,
     ) -> Result<StorefrontQuote> {
-        self.call(
+        self.call_billing(
             Method::Get,
             &storefront_path(&[storefront, "quotes", quote_uuid])?,
             NO_BODY,
@@ -1492,11 +1543,22 @@ impl CustdClient {
         storefront: &str,
         quote_uuid: &str,
     ) -> Result<StorefrontPurchase> {
-        self.call(
+        self.call_billing(
             Method::Post,
             &storefront_path(&[storefront, "quotes", quote_uuid, "checkout"])?,
             NO_BODY,
         )
+    }
+
+    /// [`CustdClient::checkout_storefront_quote`] for platform staff acting for a company.
+    pub fn checkout_storefront_quote_with_buyer(
+        &self,
+        storefront: &str,
+        quote_uuid: &str,
+        buyer: &StorefrontInvoiceBuyer,
+    ) -> Result<StorefrontPurchase> {
+        let path = storefront_path(&[storefront, "quotes", quote_uuid, "checkout"])?;
+        self.call_billing(Method::Post, &path, Some(buyer))
     }
 
     pub fn get_storefront_purchase(
@@ -1504,7 +1566,7 @@ impl CustdClient {
         storefront: &str,
         invoice_uuid: &str,
     ) -> Result<StorefrontPurchase> {
-        self.call(
+        self.call_billing(
             Method::Get,
             &storefront_path(&[storefront, "purchases", invoice_uuid])?,
             NO_BODY,
@@ -1516,7 +1578,7 @@ impl CustdClient {
         storefront: &str,
         invoice_uuid: &str,
     ) -> Result<StorefrontPurchase> {
-        self.call(
+        self.call_billing(
             Method::Post,
             &storefront_path(&[storefront, "purchases", invoice_uuid, "payment"])?,
             NO_BODY,
@@ -1530,12 +1592,12 @@ impl CustdClient {
         request: &StorefrontAdjustmentRequest,
     ) -> Result<StorefrontCreditNote> {
         let path = storefront_path(&[storefront, "invoices", invoice_uuid, "credit-note"])?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn revoke_merchant(&self, request: &RevokeMerchant) -> Result<MerchantAccountResponse> {
         let path = billing_path("/api/v1/billing", &["merchant"])?;
-        self.call(Method::Delete, &path, Some(request))
+        self.call_billing(Method::Delete, &path, Some(request))
     }
 
     pub fn disable_analytics_destination(
@@ -1546,7 +1608,7 @@ impl CustdClient {
             "/api/v1/billing/storefronts",
             &[slug, "analytics-destination"],
         )?;
-        self.call(Method::Delete, &path, NO_BODY)
+        self.call_billing(Method::Delete, &path, NO_BODY)
     }
 
     pub fn cancel_usage_schedule(
@@ -1560,7 +1622,7 @@ impl CustdClient {
             enrollment_uuid,
             "scheduled-issuance",
         ])?;
-        self.call(Method::Delete, &path, NO_BODY)
+        self.call_billing(Method::Delete, &path, NO_BODY)
     }
 
     pub fn read_accounting_export(
@@ -1577,12 +1639,12 @@ impl CustdClient {
             ],
             None,
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_merchant(&self) -> Result<MerchantAccountResponse> {
         let path = billing_path("/api/v1/billing", &["merchant"])?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn list_billing_partners(
@@ -1591,7 +1653,7 @@ impl CustdClient {
     ) -> Result<BillingPartnerPage> {
         let path = billing_path("/api/v1/billing", &["partners"])?;
         let path = api_path(path, &[("after", request.after.clone())], None);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn list_referral_reviews(
@@ -1600,7 +1662,7 @@ impl CustdClient {
     ) -> Result<ReferralReviewPage> {
         let path = billing_path("/api/v1/billing", &["partners", "referral-reviews"])?;
         let path = api_path(path, &[("before", request.before.clone())], None);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn list_billing_partner_sellers(
@@ -1609,7 +1671,7 @@ impl CustdClient {
     ) -> Result<BillingPartnerSellerPage> {
         let path = billing_path("/api/v1/billing", &["partners", "sellers"])?;
         let path = api_path(path, &[("after", request.after.clone())], None);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_seller_settlement_preference(
@@ -1620,7 +1682,7 @@ impl CustdClient {
             "/api/v1/billing",
             &["partners", "sellers", seller_uuid, "settlement-preference"],
         )?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_seller_tax_disclosure(
@@ -1631,7 +1693,7 @@ impl CustdClient {
             "/api/v1/billing",
             &["partners", "sellers", seller_uuid, "tax-disclosure"],
         )?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_partner_fee_balance(
@@ -1644,7 +1706,7 @@ impl CustdClient {
             &["partners", partner_uuid, "fee-balance"],
         )?;
         let path = api_path(path, &[("asOf", Some(request.as_of.clone()))], None);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn list_partner_payouts(
@@ -1656,7 +1718,7 @@ impl CustdClient {
             &["partners", &request.partner_company_uuid, "payouts"],
         )?;
         let path = api_path(path, &[("before", request.before.clone())], None);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn list_partner_referral_terms(
@@ -1669,7 +1731,7 @@ impl CustdClient {
             &["partners", partner_uuid, "referral-terms"],
         )?;
         let path = api_path(path, &[("before", request.before.clone())], None);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_partner_settlement_preference(
@@ -1680,7 +1742,7 @@ impl CustdClient {
             "/api/v1/billing",
             &["partners", partner_uuid, "settlement-preference"],
         )?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_partner_tax_disclosure(
@@ -1691,12 +1753,12 @@ impl CustdClient {
             "/api/v1/billing",
             &["partners", partner_uuid, "tax-disclosure"],
         )?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn list_owned_storefronts(&self) -> Result<OwnedStorefronts> {
         let path = "/api/v1/billing/storefronts".to_owned();
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_analytics_destination(&self, slug: &str) -> Result<StorefrontAnalyticsDestination> {
@@ -1704,7 +1766,7 @@ impl CustdClient {
             "/api/v1/billing/storefronts",
             &[slug, "analytics-destination"],
         )?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn list_seller_invoices(
@@ -1716,7 +1778,7 @@ impl CustdClient {
             &[&request.storefront, "invoices"],
         )?;
         let path = api_path(path, &[("before", request.before.clone())], None);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn list_partner_product_terms(
@@ -1733,7 +1795,7 @@ impl CustdClient {
             ],
         )?;
         let path = api_path(path, &[("before", request.before.clone())], None);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_partner_statement(
@@ -1757,7 +1819,7 @@ impl CustdClient {
             ],
             None,
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_purchase_handoff(
@@ -1769,12 +1831,12 @@ impl CustdClient {
             "/api/v1/billing/storefronts",
             &[storefront, "purchase-handoffs", handoff_uuid],
         )?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_receipt_template(&self, slug: &str) -> Result<StorefrontReceiptTemplateSelection> {
         let path = billing_path("/api/v1/billing/storefronts", &[slug, "receipt-template"])?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_storefront_set_off_eligibility(
@@ -1783,7 +1845,7 @@ impl CustdClient {
         invoice_uuid: &str,
     ) -> Result<StorefrontSetOffEligibility> {
         let path = storefront_path(&[storefront, "purchases", invoice_uuid, "set-off"])?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn list_usage_enrollments(
@@ -1792,7 +1854,7 @@ impl CustdClient {
     ) -> Result<UsageEnrollmentPage> {
         let path = storefront_path(&[&request.storefront, "usage-enrollments"])?;
         let path = api_path(path, &[("before", request.before.clone())], None);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_usage_schedule(
@@ -1806,7 +1868,7 @@ impl CustdClient {
             enrollment_uuid,
             "scheduled-issuance",
         ])?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn list_usage_tariffs(
@@ -1815,7 +1877,7 @@ impl CustdClient {
     ) -> Result<UsageTariffPage> {
         let path = storefront_path(&[&request.storefront, "usage-tariffs"])?;
         let path = api_path(path, &[("before", request.before.clone())], None);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn get_usage_tariff(
@@ -1824,17 +1886,17 @@ impl CustdClient {
         revision_uuid: &str,
     ) -> Result<UsageTariffRevision> {
         let path = storefront_path(&[storefront, "usage-tariffs", revision_uuid])?;
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_billing(Method::Get, &path, NO_BODY)
     }
 
     pub fn verify_merchant(&self, request: &VerifyMerchant) -> Result<VerifyMerchantResult> {
         let path = billing_path("/api/v1/billing", &["merchant", "test"])?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn create_billing_partner_invitation(&self) -> Result<BillingPartnerInvitation> {
         let path = billing_path("/api/v1/billing", &["partners", "invitations"])?;
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_billing(Method::Post, &path, NO_BODY)
     }
 
     pub fn accept_billing_partner_invitation(
@@ -1842,7 +1904,7 @@ impl CustdClient {
         request: &AcceptBillingPartnerInvitationRequest,
     ) -> Result<AcceptedBillingPartnerInvitation> {
         let path = billing_path("/api/v1/billing", &["partners", "invitations", "accept"])?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn retry_referral_review(&self, attribution_uuid: &str) -> Result<ReferralReviewRetry> {
@@ -1850,7 +1912,7 @@ impl CustdClient {
             "/api/v1/billing",
             &["partners", "referral-reviews", attribution_uuid, "retry"],
         )?;
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_billing(Method::Post, &path, NO_BODY)
     }
 
     pub fn record_partner_settlement_preference(
@@ -1862,7 +1924,7 @@ impl CustdClient {
             "/api/v1/billing",
             &["partners", "sellers", seller_uuid, "settlement-preference"],
         )?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn record_partner_tax_disclosure(
@@ -1874,7 +1936,7 @@ impl CustdClient {
             "/api/v1/billing",
             &["partners", "sellers", seller_uuid, "tax-disclosure"],
         )?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn record_partner_payout(
@@ -1883,7 +1945,7 @@ impl CustdClient {
         request: &RecordPartnerPayoutRequest,
     ) -> Result<PartnerPayout> {
         let path = billing_path("/api/v1/billing", &["partners", partner_uuid, "payouts"])?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn publish_partner_referral_terms(
@@ -1895,12 +1957,12 @@ impl CustdClient {
             "/api/v1/billing",
             &["partners", partner_uuid, "referral-terms"],
         )?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn register_storefront(&self, request: &RegisterStorefront) -> Result<StorefrontBinding> {
         let path = "/api/v1/billing/storefronts".to_owned();
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn publish_capacity_offer(
@@ -1912,7 +1974,7 @@ impl CustdClient {
             "/api/v1/billing/storefronts",
             &[storefront, "capacity-offers"],
         )?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn publish_partner_product_terms(
@@ -1925,7 +1987,7 @@ impl CustdClient {
             "/api/v1/billing/storefronts",
             &[storefront, "offers", offer_uuid, "partner-terms"],
         )?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn create_purchase_handoff(
@@ -1937,7 +1999,7 @@ impl CustdClient {
             "/api/v1/billing/storefronts",
             &[storefront, "purchase-handoffs"],
         )?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn cancel_purchase_handoff(
@@ -1949,7 +2011,7 @@ impl CustdClient {
             "/api/v1/billing/storefronts",
             &[storefront, "purchase-handoffs", handoff_uuid, "cancel"],
         )?;
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_billing(Method::Post, &path, NO_BODY)
     }
 
     pub fn request_refund(
@@ -1959,7 +2021,7 @@ impl CustdClient {
         request: &StorefrontAdjustmentRequest,
     ) -> Result<StorefrontRefund> {
         let path = storefront_path(&[storefront, "invoices", invoice_uuid, "refund"])?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn reconcile_refund(
@@ -1968,7 +2030,7 @@ impl CustdClient {
         invoice_uuid: &str,
     ) -> Result<StorefrontRefund> {
         let path = storefront_path(&[storefront, "invoices", invoice_uuid, "refund", "reconcile"])?;
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_billing(Method::Post, &path, NO_BODY)
     }
 
     pub fn redeem_purchase_handoff(
@@ -1977,7 +2039,7 @@ impl CustdClient {
         handoff_uuid: &str,
     ) -> Result<StorefrontQuote> {
         let path = storefront_path(&[storefront, "purchase-handoffs", handoff_uuid, "redeem"])?;
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_billing(Method::Post, &path, NO_BODY)
     }
 
     pub fn apply_storefront_set_off(
@@ -1986,7 +2048,7 @@ impl CustdClient {
         invoice_uuid: &str,
     ) -> Result<StorefrontSetOff> {
         let path = storefront_path(&[storefront, "purchases", invoice_uuid, "set-off"])?;
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_billing(Method::Post, &path, NO_BODY)
     }
 
     pub fn issue_storefront_invoice(
@@ -1995,7 +2057,18 @@ impl CustdClient {
         quote_uuid: &str,
     ) -> Result<StorefrontPurchase> {
         let path = storefront_path(&[storefront, "quotes", quote_uuid, "invoice"])?;
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_billing(Method::Post, &path, NO_BODY)
+    }
+
+    /// [`CustdClient::issue_storefront_invoice`] for platform staff acting for a company.
+    pub fn issue_storefront_invoice_with_buyer(
+        &self,
+        storefront: &str,
+        quote_uuid: &str,
+        buyer: &StorefrontInvoiceBuyer,
+    ) -> Result<StorefrontPurchase> {
+        let path = storefront_path(&[storefront, "quotes", quote_uuid, "invoice"])?;
+        self.call_billing(Method::Post, &path, Some(buyer))
     }
 
     pub fn enroll_usage(
@@ -2004,7 +2077,7 @@ impl CustdClient {
         request: &EnrollUsageRequest,
     ) -> Result<UsageEnrollment> {
         let path = storefront_path(&[storefront, "usage-enrollments"])?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn issue_usage_invoice(
@@ -2013,7 +2086,18 @@ impl CustdClient {
         enrollment_uuid: &str,
     ) -> Result<IssueUsageResult> {
         let path = storefront_path(&[storefront, "usage-enrollments", enrollment_uuid, "issue"])?;
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_billing(Method::Post, &path, NO_BODY)
+    }
+
+    /// [`CustdClient::issue_usage_invoice`] for platform staff acting for a company.
+    pub fn issue_usage_invoice_with_buyer(
+        &self,
+        storefront: &str,
+        enrollment_uuid: &str,
+        buyer: &StorefrontInvoiceBuyer,
+    ) -> Result<IssueUsageResult> {
+        let path = storefront_path(&[storefront, "usage-enrollments", enrollment_uuid, "issue"])?;
+        self.call_billing(Method::Post, &path, Some(buyer))
     }
 
     pub fn schedule_usage_invoice(
@@ -2028,7 +2112,28 @@ impl CustdClient {
             enrollment_uuid,
             "scheduled-issuance",
         ])?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
+    }
+
+    /// [`CustdClient::schedule_usage_invoice`] for platform staff acting for a company.
+    pub fn schedule_usage_invoice_with_buyer(
+        &self,
+        storefront: &str,
+        enrollment_uuid: &str,
+        request: &UsageInvoiceOptIn,
+        buyer: &StorefrontInvoiceBuyer,
+    ) -> Result<UsageSchedule> {
+        let path = storefront_path(&[
+            storefront,
+            "usage-enrollments",
+            enrollment_uuid,
+            "scheduled-issuance",
+        ])?;
+        let body = UsageInvoiceOptInWithBuyer {
+            opt_in: request,
+            buyer,
+        };
+        self.call_billing(Method::Post, &path, Some(&body))
     }
 
     pub fn publish_usage_tariff(
@@ -2037,7 +2142,7 @@ impl CustdClient {
         request: &PublishUsageTariffRequest,
     ) -> Result<UsageTariffRevision> {
         let path = storefront_path(&[storefront, "usage-tariffs"])?;
-        self.call(Method::Post, &path, Some(request))
+        self.call_billing(Method::Post, &path, Some(request))
     }
 
     pub fn configure_merchant(
@@ -2045,7 +2150,7 @@ impl CustdClient {
         request: &ConfigureMerchant,
     ) -> Result<MerchantAccountResponse> {
         let path = billing_path("/api/v1/billing", &["merchant"])?;
-        self.call(Method::Put, &path, Some(request))
+        self.call_billing(Method::Put, &path, Some(request))
     }
 
     pub fn select_analytics_destination(
@@ -2057,7 +2162,7 @@ impl CustdClient {
             "/api/v1/billing/storefronts",
             &[slug, "analytics-destination"],
         )?;
-        self.call(Method::Put, &path, Some(request))
+        self.call_billing(Method::Put, &path, Some(request))
     }
 
     pub fn select_receipt_template(
@@ -2066,7 +2171,7 @@ impl CustdClient {
         request: &SelectStorefrontReceiptTemplate,
     ) -> Result<StorefrontReceiptTemplateSelection> {
         let path = billing_path("/api/v1/billing/storefronts", &[slug, "receipt-template"])?;
-        self.call(Method::Put, &path, Some(request))
+        self.call_billing(Method::Put, &path, Some(request))
     }
 }
 

@@ -2436,7 +2436,7 @@ describe("route conformance", () => {
     ).toEqual([]);
   });
 
-  // Admin routes take companySlug from the client's actingCompanySlug, so a row need not pass it.
+  // Admin and billing routes take companySlug from the client's actingCompanySlug, so a row need not pass it.
   it.each(rows.filter((row) => actingCompanyRow(row)).map((row) => [row.id, row] as const))(
     "%s sends the acting company",
     async (_, row) => {
@@ -2466,6 +2466,8 @@ function actingCompanyCarries(operation: Operation, name: string): boolean {
 }
 
 function actingCompanyRow(row: Row): boolean {
+  // Custd publishes no OpenAPI for billing, so its snapshot rows declare no query parameters.
+  if (row.id.startsWith("billing ")) return true;
   const operation = operations.get(row.id);
   return operation?.query?.some((parameter) => actingCompanyCarries(operation, parameter.name)) ?? false;
 }

@@ -1781,7 +1781,7 @@ export type ClientConfig = {
   fetch?: typeof fetch;
   defaultHeaders?: Record<string, string>;
   /**
-   * The client company a system administrator's requests target. Admin routes
+   * The client company a system administrator's requests target. Admin and billing routes
    * receive it as the `companySlug` query parameter unless the call names its own;
    * it never opens support context there. The ingest cleanup-job reads and cancel
    * name their tenant only through `X-Custd-Effective-Company`, so those calls send
@@ -2414,6 +2414,13 @@ export type AdminAuditEvent = {
   network?: AdminAuditNetworkDisclosure;
   domainHistory?: AdminAuditDomainHistory;
   createdAt: string;
+  /** The service that handled a request platform staff made for the company. */
+  service?: string;
+  method?: string;
+  /** The route pattern, without identifiers. */
+  path?: string;
+  /** The permission the action needs. */
+  permission?: string;
 };
 
 /** The domain state change an audit event recorded, from the resource's own history stream. */
@@ -2435,7 +2442,19 @@ export type AdminAuditListCursor = {
   cursor?: string;
 };
 
-export type AdminAuditOutcome = "attempted" | "success" | "failure" | "denied" | "pending" | "unknown";
+/**
+ * `viewed` is a read by platform staff, which has no separate outcome; `not_recorded` is an attempted
+ * change whose outcome was never recorded.
+ */
+export type AdminAuditOutcome =
+  | "attempted"
+  | "success"
+  | "failure"
+  | "denied"
+  | "pending"
+  | "viewed"
+  | "not_recorded"
+  | "unknown";
 
 export type AdminAuditDisclosureState = "available" | "redacted" | "not_recorded";
 
@@ -3642,7 +3661,7 @@ export class CustdClient {
       (path, options) => this.apiDownload(path, options),
     );
     this.storefronts = new StorefrontClient((method, path, body, options) =>
-      this.apiRequest(method, path, body, options),
+      this.apiRequest(method, this.actingCompanyPath(path), body, options),
     );
     this.schemas = new SchemaNamespace((method, path, body) => this.apiRequest(method, path, body));
     this.analytics = new AnalyticsEventClient((method, path, body, options) =>
@@ -4045,7 +4064,7 @@ export class CustdClient {
   }
 
   // actingCompanyPath names the configured acting company in the `companySlug` query
-  // the admin routes read, keeping a selector the call already set.
+  // the admin and billing routes read, keeping a selector the call already set.
   private actingCompanyPath(path: string): string {
     if (this.actingCompanySlug === "") {
       return path;
@@ -5562,6 +5581,10 @@ function mapAdminAuditEvent(event: AdminAuditEventWire): AdminAuditEvent {
     ...(network !== undefined ? { network } : {}),
     ...(event.domainHistory !== undefined ? { domainHistory: event.domainHistory } : {}),
     createdAt: event.createdAt,
+    ...(event.service !== undefined ? { service: event.service } : {}),
+    ...(event.method !== undefined ? { method: event.method } : {}),
+    ...(event.path !== undefined ? { path: event.path } : {}),
+    ...(event.permission !== undefined ? { permission: event.permission } : {}),
   };
 }
 
