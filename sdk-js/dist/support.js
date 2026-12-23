@@ -198,6 +198,14 @@ export class SupportClient {
     getDeskStatus(deskUuid, options) {
         return supportJson(this.send, "GET", `${deskPath(deskUuid)}/status`, undefined, options);
     }
+    /** Lists who can get emails about new and unassigned tickets, and whether each person does. */
+    listTicketEmailStaff(options) {
+        return supportJson(this.send, "GET", "/support/ticket-emails/staff", undefined, options);
+    }
+    /** Turns emails about new and unassigned tickets on or off for one person. */
+    setTicketEmailStaff(userUuid, enabled, options) {
+        return supportJson(this.send, "PUT", `/support/ticket-emails/staff/${encodeURIComponent(requireId(userUuid, "userUuid"))}`, { enabled }, options);
+    }
     listMailboxes(deskUuid, options) {
         return supportJson(this.send, "GET", `${deskPath(deskUuid)}/mailboxes`, undefined, options);
     }

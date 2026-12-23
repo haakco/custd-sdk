@@ -1385,6 +1385,8 @@ export {
   type SupportStaffTicket,
   type SupportStaffTicketDetail,
   type SupportStaffTicketEvent,
+  type SupportTicketEmailStaff,
+  type SupportTicketEmailStaffMember,
   type SupportTicketLink,
   supportActorFromSignInToken,
   type TestSupportMailboxSourceRequest,

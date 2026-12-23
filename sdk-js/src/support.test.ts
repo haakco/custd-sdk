@@ -655,6 +655,29 @@ describe("SupportClient and SupportEnvironmentClient", () => {
     });
   });
 
+  it("lists who gets ticket emails and changes one person", async () => {
+    const answer = {
+      items: [{ userUuid: "user-1", name: "Priya Shah", email: "priya@example.com", enabled: false }],
+      everyoneTurnedOff: true,
+    };
+    const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse(answer));
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "staff-token",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(await client.support.listTicketEmailStaff()).toEqual(answer);
+    expect((await client.support.setTicketEmailStaff("user-1", false)).everyoneTurnedOff).toBe(true);
+    expect(() => client.support.setTicketEmailStaff(" ", false)).toThrow("userUuid is required");
+
+    const sent = fetchImpl.mock.calls.map(([url, init]) => [init.method, new URL(String(url)).pathname, init.body]);
+    expect(sent).toEqual([
+      ["GET", "/api/v1/support/ticket-emails/staff", undefined],
+      ["PUT", "/api/v1/support/ticket-emails/staff/user-1", JSON.stringify({ enabled: false })],
+    ]);
+  });
+
   it("replaces app and environment server credentials and types optional SF14 support fields", async () => {
     const replacedApp = {
       clientId: "app-srv-1",

@@ -434,6 +434,30 @@ pub struct SupportDeskStatus {
     pub last_inbound_reply_at: Option<String>,
 }
 
+/// One person who can get ticket emails and whether they do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportTicketEmailStaffMember {
+    pub user_uuid: String,
+    pub name: String,
+    pub email: String,
+    pub enabled: bool,
+}
+
+/// Everyone in the company who can get ticket emails.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportTicketEmailStaff {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub items: Vec<SupportTicketEmailStaffMember>,
+    pub everyone_turned_off: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct SetTicketEmailStaffRequest {
+    enabled: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ListSupportMailboxesResponse {
@@ -1327,6 +1351,33 @@ impl CustdClient {
     pub fn get_support_desk_status(&self, desk_uuid: &str) -> SupportResult<SupportDeskStatus> {
         let base = desk_path(desk_uuid)?;
         support_json(self, Method::Get, &format!("{base}/status"), NO_BODY, None)
+    }
+
+    /// Lists who can get emails about new and unassigned tickets, and whether each person does.
+    pub fn list_support_ticket_email_staff(&self) -> SupportResult<SupportTicketEmailStaff> {
+        support_json(
+            self,
+            Method::Get,
+            "/api/v1/support/ticket-emails/staff",
+            NO_BODY,
+            None,
+        )
+    }
+
+    /// Turns emails about new and unassigned tickets on or off for one person.
+    pub fn set_support_ticket_email_staff(
+        &self,
+        user_uuid: &str,
+        enabled: bool,
+    ) -> SupportResult<SupportTicketEmailStaff> {
+        let user = percent_encode(require_non_empty(user_uuid, "userUuid")?);
+        support_json(
+            self,
+            Method::Put,
+            &format!("/api/v1/support/ticket-emails/staff/{user}"),
+            Some(&SetTicketEmailStaffRequest { enabled }),
+            None,
+        )
     }
 
     pub fn list_support_mailboxes(

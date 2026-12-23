@@ -973,3 +973,29 @@ fn support_sf14_optional_fields_round_trip() {
     .unwrap();
     assert_eq!(writer_minimal.author_name, None);
 }
+
+#[test]
+fn lists_who_gets_ticket_emails_and_changes_one_person() {
+    let body = fixture_root()["staff"]["ticketEmailStaffResponse"].to_string();
+    let server = FakeServer::start(vec![answer(200, &body), answer(200, &body)]);
+    let client = CustdClient::new(&server.base_url, "staff-token");
+
+    let list = client.list_support_ticket_email_staff().unwrap();
+    assert_eq!(list.items[0].email, "priya@example.com");
+    assert!(!list.items[0].enabled && list.everyone_turned_off);
+    client
+        .set_support_ticket_email_staff("user-1", false)
+        .unwrap();
+    assert!(client.set_support_ticket_email_staff(" ", false).is_err());
+
+    let listed = server.next();
+    assert_eq!(listed.method, "GET");
+    assert_eq!(listed.target, "/api/v1/support/ticket-emails/staff");
+    let changed = server.next();
+    assert_eq!(changed.method, "PUT");
+    assert_eq!(changed.target, "/api/v1/support/ticket-emails/staff/user-1");
+    assert_eq!(
+        serde_json::from_str::<Value>(&changed.body).unwrap(),
+        json!({ "enabled": false })
+    );
+}
