@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin\SiteDomain;
 
 /**
- * Site ai usage row sampling product.
+ * Site ai answer sample product.
  * A value Custd adds later still decodes as a plain string.
  */
 final class SiteAIProduct

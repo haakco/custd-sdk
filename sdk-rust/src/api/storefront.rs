@@ -114,7 +114,7 @@ pub struct StorefrontPublishOffer {
     pub unit_price: StorefrontUnitPrice,
     pub tax_rate: String,
     pub tax_label: String,
-    /// Only month is supported; omitted means no interval.
+    /// Omitted means no interval.
     #[serde(default)]
     pub billing_interval: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

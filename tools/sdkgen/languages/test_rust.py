@@ -1,5 +1,4 @@
 import unittest
-from unittest.mock import patch
 
 from fixtures import CLIENTS, STRING, contract, document, operation, spec, types
 from languages import rust
@@ -15,8 +14,7 @@ def module(description: dict, op: dict | None = None, kind: dict | None = None, 
                "types": {"admin-api:Thing": kind or {}}}
     api = contract(description, **config)
     names = Names("rust", entries, api)
-    with patch.object(rust, "READY", ("things",)):
-        areas, models = select(api, names, rust)
+    areas, models = select(api, names, rust)
     files = rust.render(areas, models, names, {})
     return next(text for path, text in files.items() if not path.endswith("/mod.rs"))
 
@@ -34,6 +32,12 @@ class TypeTest(unittest.TestCase):
     def test_a_map_of_maps_keeps_its_depth(self) -> None:
         nested = {"type": "object", "additionalProperties": {"type": "object", "additionalProperties": {}}}
         self.assertIn("pub contexts: BTreeMap<String, BTreeMap<String, Value>>,", module(spec({"contexts": nested})))
+
+    def test_a_whole_field_can_keep_a_handwritten_type(self) -> None:
+        context = {"type": "object", "additionalProperties": {}}
+        text = module(spec({"context": context}), kind={"whole": {"context": "EventContext"}})
+        self.assertIn("pub context: Option<EventContext>,", text)
+        self.assertNotIn("pub struct EventContext", text)
 
     def test_a_secret_is_hidden_from_debug(self) -> None:
         text = module(spec({"token": STRING, "name": STRING}), secrets={"admin-api:Thing": ["token"]})
@@ -56,6 +60,16 @@ class CallTest(unittest.TestCase):
         self.assertNotIn("custd_company_id", alone)
         both = module(document(operation(parameters=[COMPANY_HEADER, COMPANY_ID])))
         self.assertIn("custd_company_id: Option<&str>", both)
+
+    def test_the_client_gives_the_headers_that_say_who_it_acts_for(self) -> None:
+        owner = COMPANY_HEADER | {"name": "X-Custd-Owning-User-UUID"}
+        text = module(document(operation(parameters=[owner])))
+        self.assertIn("(OWNING_USER, self.owning_user())", text)
+        self.assertNotIn("owning_user_uuid", text)
+
+    def test_an_enum_parameter_can_stay_text(self) -> None:
+        kind = {"in": "query", "name": "kind", "schema": {"type": "string", "enum": ["a", "b"]}}
+        self.assertIn("kind: Option<&str>", module(document(operation(parameters=[kind])), op={"text": ["kind"]}))
 
 
 if __name__ == "__main__":

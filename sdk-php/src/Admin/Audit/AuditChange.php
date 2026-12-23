@@ -13,6 +13,10 @@ use HaakCo\Custd\Fields;
  */
 final readonly class AuditChange
 {
+    /**
+     * @param mixed $after New value: a string, number or boolean. Omitted when there is none.
+     * @param mixed $before Earlier value: a string, number or boolean. Omitted when there was none.
+     */
     public function __construct(
         public string $field,
         public mixed $after = null,

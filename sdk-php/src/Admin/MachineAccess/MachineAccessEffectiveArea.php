@@ -13,6 +13,12 @@ use HaakCo\Custd\Fields;
  */
 final readonly class MachineAccessEffectiveArea
 {
+    /**
+     * @param MachineAccessArea::* $area
+     * @param MachineAccessEffectiveAreaDecidedBy::* $decidedBy
+     * @param MachineAccessCompanyState::* $companyState
+     * @param MachineAccessState::* $machineState
+     */
     public function __construct(
         public string $area,
         public bool $allowed,

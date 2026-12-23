@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class EventTypeConfig
 {
+    /**
+     * @param array<string, list<string>> $rollupDimensions Rollup slot to its ordered scope:key lookups.
+     */
     public function __construct(
         public bool $categoryIsAudit,
         public string $categorySlug,
@@ -20,7 +23,7 @@ final readonly class EventTypeConfig
         public string $slug,
         public ?int $categoryRetentionDays,
         public ?int $retentionDays,
-        public mixed $rollupDimensions = null,
+        public array $rollupDimensions = [],
     ) {
     }
 
@@ -33,7 +36,7 @@ final readonly class EventTypeConfig
             Fields::string($payload, 'slug'),
             Fields::optionalInteger($payload, 'categoryRetentionDays'),
             Fields::optionalInteger($payload, 'retentionDays'),
-            Fields::raw($payload, 'rollupDimensions'),
+            Fields::optionalListMap($payload, 'rollupDimensions') ?? [],
         );
     }
 }

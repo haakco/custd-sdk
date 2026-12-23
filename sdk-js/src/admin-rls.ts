@@ -28,7 +28,8 @@ export type RlsPlan = {
   catalog_version: string;
   catalog_digest: string;
   target_tables: string[];
-  expected_state: unknown;
+  /** The catalogue's decision for every table when the plan was made. */
+  expected_state: RlsExpectedTable[];
   reversible_sql_digest: string;
   created_at: string;
   expires_at: string;
@@ -77,6 +78,21 @@ export type RlsStatus = {
   tables: RlsTableDiff[];
 };
 
+/** Rls table decision. */
+export type RlsExpectedTable = {
+  classification: RlsExpectedTableClassification;
+  table: string;
+  /** Why the table is not tenant-enforced. */
+  reason?: string;
+};
+
+/** Rls table decision classification. */
+export type RlsExpectedTableClassification =
+  | "tenant_enforced"
+  | "deferred_with_reason"
+  | "operator_only"
+  | "global_reference";
+
 /** Rls table diff. */
 export type RlsTableDiff = {
   table: string;
@@ -88,7 +104,7 @@ export type RlsTableDiff = {
 };
 
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
-const rlsPlanLists = ["target_tables"];
+const rlsPlanLists = ["target_tables", "expected_state"];
 const rlsExecuteResponseLists = ["diff", "diff[].drift"];
 const rlsProofLists = ["diff", "diff[].drift", "before{}", "after{}"];
 const rlsStatusLists = ["tables"];
@@ -100,7 +116,7 @@ export class RlsAdminClient {
   /** Create an RLS reconciliation plan. */
   async createPlan(body: RlsPlanRequest, options?: RequestOptions): Promise<RlsPlan> {
     return fillLists(
-      await this.request<RlsPlan>("POST", "/admin/rls/reconciliation-plans", body, options),
+      await this.request<RlsPlan>("POST", "/admin/rls/reconciliation-plans", body, requireIdempotencyKey(options)),
       rlsPlanLists,
     );
   }

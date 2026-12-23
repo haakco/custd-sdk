@@ -24,8 +24,9 @@ func (c *EventTypeAdminClient) List(ctx context.Context) (*EventTypeConfigListRe
 func (c *EventTypeAdminClient) Update(ctx context.Context, slug string, req EventTypeConfigUpdateRequest) error {
 	return callNothing(ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPatch, path: "/api/v1/admin/event-types/{slug}",
-		values: []string{slug},
-		body:   req,
+		values:        []string{slug},
+		actingCompany: true,
+		body:          req,
 	})
 }
 

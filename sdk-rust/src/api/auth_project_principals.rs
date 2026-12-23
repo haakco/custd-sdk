@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::api_path::{NO_BODY, api_path, path_value};
-use crate::client::{CustdClient, IDEMPOTENCY_KEY};
+use crate::client::{CustdClient, IDEMPOTENCY_KEY, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{
@@ -19,6 +19,7 @@ use crate::{
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ApplicationIdentityTrait {
     pub name: String,
+    /// The provider's own JSON: a string, number, boolean, object or array.
     pub value: Value,
 }
 
@@ -508,7 +509,12 @@ impl CustdClient {
             ],
             None,
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Bulk import application principals (JSON or CSV, max 500).
@@ -523,7 +529,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Read an addressed principal's registered audience entitlements.
@@ -544,7 +555,12 @@ impl CustdClient {
             &[("directoryId", Some(directory_id.to_owned()))],
             None,
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Grant one workload audience to an addressed principal.
@@ -565,7 +581,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -588,7 +607,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -609,7 +631,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -625,7 +650,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Replace one live invitation's link and offer it again.
@@ -644,7 +674,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -665,7 +698,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -690,7 +726,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -710,7 +749,12 @@ impl CustdClient {
             path_value(directory_id)?,
             path_value(provider_subject)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// List an application identity's organisations.
@@ -728,7 +772,12 @@ impl CustdClient {
             path_value(directory_id)?,
             path_value(provider_subject)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// End an application identity's membership of one organisation.
@@ -747,7 +796,12 @@ impl CustdClient {
             path_value(directory_id)?,
             path_value(provider_subject)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Set one application principal's profile values.
@@ -770,7 +824,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -790,7 +847,12 @@ impl CustdClient {
             path_value(directory_id)?,
             path_value(provider_subject)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Restore one suspended application principal.
@@ -812,7 +874,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             NO_BODY,
         )
     }
@@ -832,7 +897,12 @@ impl CustdClient {
             path_value(directory_id)?,
             path_value(provider_subject)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Revoke exactly one of an application principal's sessions.
@@ -855,7 +925,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -880,7 +953,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -904,7 +980,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             NO_BODY,
         )
     }

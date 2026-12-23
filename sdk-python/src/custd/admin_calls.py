@@ -11,7 +11,7 @@ from ._wire import (
     segment,
     send,
 )
-from .shared_types import AdminSite, AlertMember, EnvironmentAlertRecipientsRequest
+from .shared_types import AdminSite, AlertMember, EnvironmentAlertRecipientsRequest, ErrorIssueState
 
 # Error issue export format.
 ErrorIssueExportFormat = Literal["json", "csv"]
@@ -85,6 +85,34 @@ class ErrorIssueExportCreateRequest(TypedDict):
 
     format: ErrorIssueExportFormat
     appEnvironmentId: NotRequired[str]
+
+
+class ErrorIssueExportRow(TypedDict):
+    """Error issue export row."""
+
+    uuid: str
+    siteUuid: str
+    siteName: str
+    fingerprint: str
+    exceptionType: str
+    title: str
+    culprit: str
+    platform: str
+    state: ErrorIssueState
+    eventCount: int
+    affectedUsers: int
+    firstRelease: str
+    lastRelease: str
+    environments: list[str]
+    firstSeenAt: str
+    lastSeenAt: str
+    appEnvironmentId: NotRequired[str]
+    appName: NotRequired[str]
+    environmentName: NotRequired[str]
+    latestEventSummary: NotRequired[str]
+    regressedAt: NotRequired[str]
+    resolvedAt: NotRequired[str]
+    resolvedRelease: NotRequired[str]
 
 
 class ErrorMessageCaptureRequest(TypedDict):

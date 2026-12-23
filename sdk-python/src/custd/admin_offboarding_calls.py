@@ -36,6 +36,17 @@ class OffboardingCancelRequest(TypedDict):
     reason: str
 
 
+class OffboardingExecuteRequest(TypedDict):
+    """Execute request."""
+
+    # Refused when set.
+    waiver_reason: NotRequired[str]
+    # Refused when set: a caller cannot approve its own waiver.
+    waiver_role: NotRequired[str]
+    # Refused when set.
+    waiver_timestamp: NotRequired[str]
+
+
 class OffboardingExportResponse(TypedDict):
     """Offboarding export response."""
 

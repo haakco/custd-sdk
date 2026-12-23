@@ -144,6 +144,23 @@ const (
 	ErrorPlatformAndroid     ErrorPlatform = "android"
 )
 
+// MachineAccessBlock: Problem machine access.
+type MachineAccessBlock struct {
+	Area        MachineAccessArea      `json:"area"`
+	BlockedBy   MachineAccessBlockedBy `json:"blockedBy"`
+	CompanySlug string                 `json:"companySlug"`
+	ClientID    string                 `json:"clientId"`
+}
+
+// MachineAccessBlockedBy: Problem machine access blocked by.
+type MachineAccessBlockedBy string
+
+const (
+	MachineAccessBlockedByCompany           MachineAccessBlockedBy = "company"
+	MachineAccessBlockedByMachine           MachineAccessBlockedBy = "machine"
+	MachineAccessBlockedBySupportAutomation MachineAccessBlockedBy = "support_automation"
+)
+
 // IngestNextActionHintAction: Problem next action hint action.
 type IngestNextActionHintAction string
 

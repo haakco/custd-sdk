@@ -24,6 +24,9 @@ APP_AUDIT_OUTCOME_SUCCESS: Final = "success"
 APP_AUDIT_OUTCOME_FAILURE: Final = "failure"
 APP_AUDIT_OUTCOME_DENIED: Final = "denied"
 
+# App creation traffic reporting.
+AppTrafficReporting = Literal["ready", "unavailable"]
+
 # App item environment link kind.
 AppItemKind = Literal["measurement_project", "link_collection", "uncertainty_model"]
 
@@ -34,6 +37,9 @@ AppLinkRole = Literal["owner", "share"]
 AppPrincipalAuthorityReason = Literal[
     "authorized", "not_member", "suspended", "app_access_revoked", "unknown_principal"
 ]
+
+# App reason code.
+AppReasonCode = Literal["site_registration_incomplete", "sign_in_not_ready", "directory_retirement_pending"]
 
 # App sign in request mode.
 AppSignInMode = Literal["off", "invite_only", "open"]
@@ -60,6 +66,12 @@ AuthDomainBindingLifecycle = Literal["unclaimed", "admitted", "paused", "retirin
 
 # Auth domain binding status.
 AuthDomainBindingStatus = Literal["pending", "active", "proof-withdrawn", "dns-removed", "disabled", "releasing"]
+
+# Auth domain image override set request component.
+AuthDomainImageOverrideComponent = Literal["gateway", "hydra"]
+
+# Auth domain image override status state.
+AuthDomainImageOverrideState = Literal["active", "cleared", "expired"]
 
 # Auth domain images convergence.
 AuthDomainImageConvergence = Literal["converged", "drifted", "not-running", "unverified", "rolling-out"]
@@ -94,7 +106,7 @@ AuthProjectBrandMode = Literal["shared", "white_label"]
 # Selects a fixed realm palette. Omitted or null keeps the stored palette.
 AuthProjectBrandPalette = Literal["default", "light", "dark"]
 
-# Desired state display name source.
+# Who owns displayName: application, or hosting. Empty leaves it unsaid, which records application.
 AuthProjectDisplayNameSource = Literal["", "application", "hosting"]
 
 # Directory view state.
@@ -102,6 +114,12 @@ AuthProjectDirectoryState = Literal["draft", "provisioning", "ready", "paused", 
 
 # Header rule framing.
 AppReleaseFramingMode = Literal["deny", "same-origin", "any"]
+
+# Hosting capabilities.
+AuthProjectHostingCapability = Literal["tracking", "error_capture", "app_data", "sign_in"]
+
+# Hosting mode.
+AuthProjectHostingMode = Literal["disabled", "enabled"]
 
 # Principal import row result status.
 PrincipalImportRowStatus = Literal["created", "linked", "refused"]
@@ -117,6 +135,12 @@ AuthProjectSocialProviderMode = Literal["shared", "own"]
 
 # Social provider status state.
 AuthProjectSocialProviderState = Literal["active", "applying", "unavailable", "waiting_for_directory"]
+
+# Create job request mode.
+AppProcessingMode = Literal["deterministic", "auto", "vision"]
+APP_PROCESSING_MODE_DETERMINISTIC: Final = "deterministic"
+APP_PROCESSING_MODE_AUTO: Final = "auto"
+APP_PROCESSING_MODE_VISION: Final = "vision"
 
 
 class AppAuditEvent(TypedDict):
@@ -153,7 +177,7 @@ class AppCreateRequest(TypedDict):
 class AppReason(TypedDict):
     """App reason."""
 
-    code: str
+    code: AppReasonCode
     message: str
 
 
@@ -179,7 +203,7 @@ class AppCreation(TypedDict):
 
     app: AppSummary
     replayed: bool
-    trafficReporting: str
+    trafficReporting: AppTrafficReporting
 
 
 class AppDeployCredentialSummary(TypedDict):
@@ -331,6 +355,7 @@ class ApplicationIdentityTrait(TypedDict):
     """Application identity trait."""
 
     name: str
+    # The provider's own JSON: a string, number, boolean, object or array.
     value: Any
 
 
@@ -574,12 +599,12 @@ class AuthDomainImageSet(TypedDict):
 class AuthDomainImageOverrideStatus(TypedDict):
     """Auth domain image override status."""
 
-    component: str
+    component: AuthDomainImageOverrideComponent
     imageDigest: str
     incidentReference: str
     actorKind: str
     receiptId: str
-    state: str
+    state: AuthDomainImageOverrideState
     setAt: str
     expiresAt: str
     actorSubject: NotRequired[str]
@@ -617,7 +642,7 @@ class AuthDomainBinding(TypedDict):
 class AuthDomainImageOverrideRequest(TypedDict):
     """Auth domain image override set request."""
 
-    component: str
+    component: AuthDomainImageOverrideComponent
     imageDigest: str
     incidentReference: str
     expiresAt: str
@@ -1082,8 +1107,8 @@ class AuthProjectNativeSignIn(TypedDict):
 class AuthProjectHosting(TypedDict):
     """Hosting."""
 
-    mode: str
-    capabilities: list[str]
+    mode: AuthProjectHostingMode
+    capabilities: list[AuthProjectHostingCapability]
     ingestTarget: NotRequired[AuthProjectHostingIngestTarget]
     nativeSignIn: NotRequired[AuthProjectNativeSignIn]
 
@@ -1160,6 +1185,7 @@ class AuthProjectDesiredState(TypedDict):
     # clears it.
     brandSupportUrl: NotRequired[str | None]
     displayName: NotRequired[str]
+    # Who owns displayName: application, or hosting. Empty leaves it unsaid, which records application.
     displayNameSource: NotRequired[AuthProjectDisplayNameSource]
     hosting: NotRequired[AuthProjectHosting]
     # Whether the realm's sign-in is paused. Omitted or null keeps the stored setting; true or false sets it.
@@ -1694,10 +1720,23 @@ class AppProcessingCreateJobRequest(TypedDict):
 
     fileId: str
     organisationId: str
-    mode: NotRequired[str]
+    mode: NotRequired[AppProcessingMode]
     modelKey: NotRequired[str]
     pipelineVersion: NotRequired[str]
     promptVersion: NotRequired[str]
+
+
+class AppProcessingJobConfigSummary(TypedDict):
+    """Job config summary."""
+
+    categoriesCount: NotRequired[int]
+    # Digest of the document categories.
+    categoriesDigest: NotRequired[str]
+    # Monthly spend cap in millionths of a US dollar.
+    monthlyCapMicrosUsd: NotRequired[int]
+    preferredModel: NotRequired[str]
+    preferredProvider: NotRequired[str]
+    visionOptedIn: NotRequired[bool]
 
 
 class AppProcessingJob(TypedDict):
@@ -1711,7 +1750,7 @@ class AppProcessingJob(TypedDict):
     environmentId: str
     organisationId: str
     fileId: str
-    mode: str
+    mode: AppProcessingMode
     pipelineVersion: str
     promptVersion: str
     attemptCount: int
@@ -1728,12 +1767,14 @@ class AppProcessingJob(TypedDict):
     classificationStatus: NotRequired[str]
     completedAt: NotRequired[str]
     confidence: NotRequired[float]
-    configSummary: NotRequired[Any]
+    # The app's processing settings the job ran with.
+    configSummary: NotRequired[AppProcessingJobConfigSummary]
     detectedContentType: NotRequired[str]
     engineUsed: NotRequired[str]
     errorCode: NotRequired[str]
     errorMessage: NotRequired[str]
-    extractedMetadata: NotRequired[Any]
+    # Facts read from the document, by its type.
+    extractedMetadata: NotRequired[dict[str, Any]]
     extractedText: NotRequired[str]
     fallbackReason: NotRequired[str]
     modelKey: NotRequired[str]

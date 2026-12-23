@@ -15,6 +15,7 @@ final readonly class UsageWindowEvidence
 {
     /**
      * @param string $quantity Whole number sent as a string.
+     * @param UsageWindowEvidenceState::* $state
      * @param string $sourceWatermark Whole number sent as a string.
      */
     public function __construct(

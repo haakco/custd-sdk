@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class SellerInvoiceItem
 {
+    /**
+     * @param RefundStatus::*|null $refundStatus
+     */
     public function __construct(
         public string $invoiceUuid,
         public string $invoiceNumber,

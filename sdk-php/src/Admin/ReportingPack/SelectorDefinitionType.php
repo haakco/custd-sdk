@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin\ReportingPack;
 
 /**
- * Selector definition type.
+ * The JSON type the selector reads; empty when the selector is unset.
  * A value Custd adds later still decodes as a plain string.
  */
 final class SelectorDefinitionType

@@ -44,23 +44,26 @@ func (c *IngestAdminClient) CheckIntegrity(ctx context.Context) (*IngestIntegrit
 // ListCleanupJobs sends GET /api/v1/cleanup/jobs: list cleanup jobs.
 func (c *IngestAdminClient) ListCleanupJobs(ctx context.Context) (*CleanupJobList, error) {
 	return callFor[CleanupJobList](ctx, c.admin.client, apiCall{
-		surface: cleanupJobsSurface, method: http.MethodGet, path: "/api/v1/cleanup/jobs",
+		surface: plainSurface, method: http.MethodGet, path: "/api/v1/cleanup/jobs",
+		companyHeader: true,
 	})
 }
 
 // CancelCleanupJob sends POST /api/v1/cleanup/jobs/{uuid}: cancel a cleanup job.
 func (c *IngestAdminClient) CancelCleanupJob(ctx context.Context, uuid string) (*CleanupJob, error) {
 	return callFor[CleanupJob](ctx, c.admin.client, apiCall{
-		surface: cleanupJobsSurface, method: http.MethodPost, path: "/api/v1/cleanup/jobs/{uuid}",
-		values: []string{uuid},
+		surface: plainSurface, method: http.MethodPost, path: "/api/v1/cleanup/jobs/{uuid}",
+		values:        []string{uuid},
+		companyHeader: true,
 	})
 }
 
 // GetCleanupJobProof sends GET /api/v1/cleanup/jobs/{uuid}/proof: get a cleanup job's deletion proof.
 func (c *IngestAdminClient) GetCleanupJobProof(ctx context.Context, uuid string) (*CleanupJobProof, error) {
 	return callFor[CleanupJobProof](ctx, c.admin.client, apiCall{
-		surface: cleanupJobsSurface, method: http.MethodGet, path: "/api/v1/cleanup/jobs/{uuid}/proof",
-		values: []string{uuid},
+		surface: plainSurface, method: http.MethodGet, path: "/api/v1/cleanup/jobs/{uuid}/proof",
+		values:        []string{uuid},
+		companyHeader: true,
 	})
 }
 
@@ -118,8 +121,8 @@ func (c *IngestAdminClient) MonitoringAlerts(ctx context.Context) (*IngestMonito
 }
 
 // MonitoringSummary sends GET /api/v1/monitoring/summary: get the company's ingest counters.
-func (c *IngestAdminClient) MonitoringSummary(ctx context.Context) (map[string]int64, error) {
-	return callValue[map[string]int64](ctx, c.admin.client, apiCall{
+func (c *IngestAdminClient) MonitoringSummary(ctx context.Context) (*IngestMonitoringSummary, error) {
+	return callFor[IngestMonitoringSummary](ctx, c.admin.client, apiCall{
 		surface: plainSurface, method: http.MethodGet, path: "/api/v1/monitoring/summary",
 	})
 }
@@ -135,16 +138,18 @@ func (c *IngestAdminClient) SystemMonitoringSummary(ctx context.Context) (*Syste
 // CreateCleanupJob sends POST /api/v1/cleanup/jobs: start a generated-data cleanup job.
 func (c *IngestAdminClient) CreateCleanupJob(ctx context.Context, req CleanupJobCreateRequest) (*CleanupJob, error) {
 	return callFor[CleanupJob](ctx, c.admin.client, apiCall{
-		surface: cleanupJobsSurface, method: http.MethodPost, path: "/api/v1/cleanup/jobs",
-		body: req,
+		surface: plainSurface, method: http.MethodPost, path: "/api/v1/cleanup/jobs",
+		companyHeader: true,
+		body:          req,
 	})
 }
 
 // GetCleanupJob sends GET /api/v1/cleanup/jobs/{uuid}: get a cleanup job.
 func (c *IngestAdminClient) GetCleanupJob(ctx context.Context, uuid string) (*CleanupJob, error) {
 	return callFor[CleanupJob](ctx, c.admin.client, apiCall{
-		surface: cleanupJobsSurface, method: http.MethodGet, path: "/api/v1/cleanup/jobs/{uuid}",
-		values: []string{uuid},
+		surface: plainSurface, method: http.MethodGet, path: "/api/v1/cleanup/jobs/{uuid}",
+		values:        []string{uuid},
+		companyHeader: true,
 	})
 }
 

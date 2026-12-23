@@ -26,19 +26,6 @@ const (
 	MaxParserFramingLines = 256
 )
 
-// ParserFramingOutcome is the visible per-record result of one framing pass. It
-// is populated on a preview row only for a non-none framing mode.
-const (
-	// ParserFramingOutcomeComplete is one assembled record.
-	ParserFramingOutcomeComplete = "complete"
-	// ParserFramingOutcomeMalformed is a record the framing mode could not decode.
-	ParserFramingOutcomeMalformed = "malformed"
-	// ParserFramingOutcomeIncomplete is a trailing partial record.
-	ParserFramingOutcomeIncomplete = "incomplete"
-	// ParserFramingOutcomeOversize is a record past a framing bound.
-	ParserFramingOutcomeOversize = "oversize"
-)
-
 // Validate refuses a framing the server would refuse. A nil framing is valid; the server applies its own default.
 func (r ParserSaveRequest) Validate() error {
 	if r.Framing == nil {
@@ -53,7 +40,7 @@ func (r ParserPreviewRequest) Validate() error {
 	if framing == nil {
 		return nil
 	}
-	return validateParserFraming(ParserFramingType(framing.Type), framing.MaxRecordBytes, framing.MaxLines)
+	return validateParserFraming(framing.Type, framing.MaxRecordBytes, framing.MaxLines)
 }
 
 func validateParserFraming(kind ParserFramingType, maxRecordBytes, maxLines *int64) error {

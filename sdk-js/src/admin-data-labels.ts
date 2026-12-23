@@ -53,10 +53,10 @@ export type DataLabelDefinition = {
   displayName: string;
   description: string;
   allowedScopes: string[];
-  sensitivity: string;
+  sensitivity: DataLabelSensitivity;
   intendedUse: string;
   synonyms: string[];
-  propagationPolicy: string;
+  propagationPolicy: DataLabelPropagationPolicy;
 };
 
 /** Data label definition create request. */

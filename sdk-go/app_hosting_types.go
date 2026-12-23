@@ -576,7 +576,8 @@ type AppHostingPackage struct {
 	AppFilesFloorGib int64                 `json:"appFilesFloorGib"`
 }
 
-// AppHostingPackageSize: App hosting package budget size.
+// AppHostingPackageSize: A server package size. The limits operation lists what each one includes. `1x`: the
+// smallest package, and the default; `2x`: the middle package; `3x`: the largest package.
 type AppHostingPackageSize string
 
 const (
@@ -593,7 +594,9 @@ type AppHostingPool struct {
 
 type AppHostingPoolBudget struct {
 	CPURequestMillicores int64 `json:"cpuRequestMillicores"`
+	CPULimitMillicores   int64 `json:"cpuLimitMillicores"`
 	MemoryRequestMib     int64 `json:"memoryRequestMib"`
+	MemoryLimitMib       int64 `json:"memoryLimitMib"`
 	StorageLimitMib      int64 `json:"storageLimitMib"`
 }
 
@@ -720,6 +723,8 @@ type AppHostingServer struct {
 	HealthPath string                    `json:"healthPath"`
 	Resources  AppHostingServerResources `json:"resources"`
 	Port       int64                     `json:"port"`
+	// Left out, the repository's default branch.
+	Branch string `json:"branch,omitempty"`
 	// The command that builds the server in the source root, such as ["go", "build", "-o", "bin/server", "."]; a
 	// compiled runtime's build must write the executable runCommand names. 1 to 32 items.
 	BuildCommand []string `json:"buildCommand,omitzero"`
@@ -728,8 +733,8 @@ type AppHostingServer struct {
 	// Extra two-copy NVMe storage added on top of the package's included storage, in whole GiB (rounded up to 10
 	// GiB steps, up to 1000 GiB). Add-only on a running environment. 0 to 1000.
 	ExtraStorageGib *int64 `json:"extraStorageGib,omitempty"`
-	// The server package size (1x, 2x or 3x). Empty defaults to 1x.
-	PackageSize AppHostingServerPackageSize `json:"packageSize,omitempty"`
+	// The server package size. Left out, it is 1x.
+	PackageSize AppHostingPackageSize `json:"packageSize,omitempty"`
 	// Path prefixes on the app's own domain proxied to this server, such as ["/api/"] for SPA + API or ["/"] for
 	// full SSR. Empty defaults to ["/api/"] with a static release, or ["/"] without one. Custd-owned paths
 	// (/.well-known/custd.json, /downloads/, /cards/) always stay served by Custd. At most 16 items.
@@ -762,15 +767,6 @@ func (v AppHostingServer) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(plain(v))
 }
-
-// AppHostingServerPackageSize: The server package size (1x, 2x or 3x). Empty defaults to 1x.
-type AppHostingServerPackageSize string
-
-const (
-	AppHostingServerPackageSizeValue1X AppHostingServerPackageSize = "1x"
-	AppHostingServerPackageSizeValue2X AppHostingServerPackageSize = "2x"
-	AppHostingServerPackageSizeValue3X AppHostingServerPackageSize = "3x"
-)
 
 type AppHostingServerResources struct {
 	CPURequestMillicores int64  `json:"cpuRequestMillicores"`

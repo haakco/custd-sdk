@@ -117,14 +117,14 @@ class PrivacyAdminClient:
         )
 
     def delete_consent(
-        self, subject_id: str, purpose: str, *, company_slug: str | None = None, source: str | None = None
+        self, subject_id: str, purpose: PrivacyConsentPurpose, *, company_slug: str | None = None, source: str
     ) -> PrivacyConsentRecord:
         """Revoke a subject's consent for one purpose.
 
         ``subject_id``: Subject identifier whose consent is being revoked.
-        ``purpose``: Consent purpose: analytics, product_improvement, or marketing.
+        ``purpose``: Consent purpose.
         ``company_slug``: Tenant override for system administrators.
-        ``source``: Source of the revocation (defaults to admin-api).
+        ``source``: Where the revocation came from, such as preference-center.
         """
         return decode(
             PrivacyConsentRecord,

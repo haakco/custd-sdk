@@ -74,6 +74,7 @@ impl AnalyticsQuerySource {
 /// Analytics events query response.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AnalyticsEventsQueryResponse {
+    /// One object per event: column name to value. The selected columns decide the keys.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub results: Vec<BTreeMap<String, Value>>,
     pub count: i64,
@@ -122,6 +123,7 @@ pub struct AnalyticsRangeQueryRequest {
 /// Analytics range query response.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AnalyticsRangeQueryResponse {
+    /// One object per event: column name to value. The selected columns decide the keys.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub rows: Vec<BTreeMap<String, Value>>,
     pub count: i64,

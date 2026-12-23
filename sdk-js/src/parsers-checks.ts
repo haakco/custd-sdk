@@ -19,9 +19,6 @@ export const DEFAULT_PARSER_FRAMING_MAX_LINES = 32;
 export const MAX_PARSER_FRAMING_RECORD_BYTES = 1 << 20;
 export const MAX_PARSER_FRAMING_LINES = 256;
 
-/** The visible per-record result of one framing pass. */
-export type ParserFramingOutcome = "complete" | "malformed" | "incomplete" | "oversize";
-
 const parserFramingTypes: readonly string[] = ["none", "docker-json", "k8s-cri", "php-multiline"];
 
 // These bodies name the documented fields one by one, so an extra caller property never reaches the server, which refuses

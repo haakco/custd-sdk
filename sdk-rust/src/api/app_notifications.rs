@@ -43,6 +43,7 @@ pub struct AppNotificationSendRequest {
     pub recipient_phone: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub scheduled_at: Option<String>,
+    /// Values for the template's declared variables, by name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variables: Option<BTreeMap<String, Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -180,6 +181,7 @@ impl fmt::Debug for AppSMSProviderView {
 pub struct AppNotificationTemplatePreviewRequest {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub template_key: Option<String>,
+    /// Values for the template's declared variables, by name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub variables: Option<BTreeMap<String, Value>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

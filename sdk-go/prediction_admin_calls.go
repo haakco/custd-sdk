@@ -21,7 +21,8 @@ func (c *PredictionAdminClient) CreateDefinition(ctx context.Context, companySlu
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -35,6 +36,7 @@ func (c *PredictionAdminClient) ListDefinitions(ctx context.Context, companySlug
 			"pageSize":    queryInteger(pageSize),
 			"pageToken":   queryText(pageToken),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -47,6 +49,7 @@ func (c *PredictionAdminClient) GetDefinition(ctx context.Context, companySlug s
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -64,7 +67,8 @@ func (c *PredictionAdminClient) UpdateDefinition(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -82,7 +86,8 @@ func (c *PredictionAdminClient) ActivateVersion(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -100,7 +105,8 @@ func (c *PredictionAdminClient) ArchiveDefinition(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -119,7 +125,8 @@ func (c *PredictionAdminClient) EvaluateDurationHistory(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -132,6 +139,7 @@ func (c *PredictionAdminClient) GetEvaluation(ctx context.Context, companySlug s
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -145,6 +153,7 @@ func (c *PredictionAdminClient) ListOutcomes(ctx context.Context, companySlug st
 			"companySlug": queryText(companySlug),
 			"pageSize":    queryInteger(pageSize),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -162,7 +171,8 @@ func (c *PredictionAdminClient) PauseDefinition(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -183,7 +193,8 @@ func (c *PredictionAdminClient) PublishVersion(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -201,7 +212,8 @@ func (c *PredictionAdminClient) ResumeDefinition(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -219,7 +231,8 @@ func (c *PredictionAdminClient) RunNow(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -233,6 +246,7 @@ func (c *PredictionAdminClient) ListRuns(ctx context.Context, companySlug string
 			"companySlug": queryText(companySlug),
 			"pageSize":    queryInteger(pageSize),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -246,6 +260,7 @@ func (c *PredictionAdminClient) ListThresholdEvents(ctx context.Context, company
 			"companySlug": queryText(companySlug),
 			"pageSize":    queryInteger(pageSize),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -259,6 +274,7 @@ func (c *PredictionAdminClient) GetVersion(ctx context.Context, companySlug stri
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -273,7 +289,8 @@ func (c *PredictionAdminClient) CreateSignalSource(ctx context.Context, companyS
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -287,6 +304,7 @@ func (c *PredictionAdminClient) ListSignalSources(ctx context.Context, companySl
 			"pageSize":    queryInteger(pageSize),
 			"pageToken":   queryText(pageToken),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -299,6 +317,7 @@ func (c *PredictionAdminClient) GetSignalSource(ctx context.Context, companySlug
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -311,6 +330,7 @@ func (c *PredictionAdminClient) ActivateSignalSource(ctx context.Context, compan
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -323,5 +343,6 @@ func (c *PredictionAdminClient) ArchiveSignalSource(ctx context.Context, company
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }

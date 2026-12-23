@@ -28,7 +28,6 @@ final class ResponseFieldConformanceTest extends TestCase
 
     /** DTO properties the server sends that the maximal example cannot show. Keyed by "<DTO>.<property>". */
     private const UNSHOWN_FIELDS = [
-        'ThresholdCue.remainingFractionBps' => 'a cue carries remainingMs or remainingFractionBps (a oneOf); the example shows remainingMs',
         'ProtectedDomainExport.etag' => 'the server sends it as the ETag response header, so no body example can show it',
     ];
 

@@ -12,6 +12,7 @@ use crate::wire::null_as_empty;
 use crate::{
     Result, SiteAIAnswerSampleProduct, SiteAIConsentRequest, SiteAIKeyRequest, SiteAIMode,
     SiteAIPlatformUsagePeriod, SiteAISettings, SiteAISettingsRequest, SiteAIUsageRow,
+    SiteTrafficCount, SiteTrafficCoverage, SiteTrafficCrawler,
 };
 
 /// Site ai answer sample.
@@ -109,118 +110,104 @@ pub struct SiteAIVisibility {
     pub answer_sample: Option<SiteAIAnswerSample>,
 }
 
-/// Site traffic count.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct SiteTrafficCount {
-    /// (other) collects the rest beyond each day's top rows.
-    pub key: String,
-    pub requests: i64,
-}
-
-/// Site traffic coverage.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SiteTrafficCoverage {
-    pub hours_expected: i64,
-    /// Hours read whole.
-    pub hours_read: i64,
-    /// Hours read in part (a line cap or read budget); their numbers are a lower bound.
-    pub hours_partial: i64,
-    /// Hours whose read failed; they are retried.
-    pub hours_failed: i64,
-    /// Hours not read yet, or read before the domain was added.
-    pub hours_missing: i64,
-    /// Every expected hour was read whole.
-    pub complete: bool,
-}
-
-/// Site traffic crawler.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SiteTrafficCrawler {
-    /// Crawler slug, such as googlebot or gptbot; other-bot is any other self-declared bot.
-    pub crawler: String,
-    pub identity: SiteTrafficCrawlerIdentity,
-    /// The crawler fetches pages for an AI assistant or its training.
-    pub ai: bool,
-    pub requests: i64,
-    /// Requests answered 404.
-    pub not_found: i64,
-}
-
-/// Site traffic crawler identity.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum SiteTrafficCrawlerIdentity {
-    #[serde(rename = "verified")]
-    Verified,
-    #[serde(rename = "claims_to_be")]
-    ClaimsToBe,
-}
-
-impl SiteTrafficCrawlerIdentity {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Verified => "verified",
-            Self::ClaimsToBe => "claims_to_be",
-        }
-    }
-}
-
 impl CustdClient {
     /// Read the tenant's Site Insights AI settings.
-    pub fn get_site_ai_settings(&self) -> Result<SiteAISettings> {
-        self.call(Method::Get, "/api/v1/site-domains/ai-settings", NO_BODY)
+    pub fn get_site_ai_settings(&self, company_slug: Option<&str>) -> Result<SiteAISettings> {
+        let path = api_path(
+            "/api/v1/site-domains/ai-settings".to_owned(),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Replace the tenant's Site Insights AI mode and cap.
-    pub fn set_site_ai_settings(&self, request: &SiteAISettingsRequest) -> Result<SiteAISettings> {
-        self.call(
-            Method::Put,
-            "/api/v1/site-domains/ai-settings",
-            Some(request),
-        )
+    pub fn set_site_ai_settings(
+        &self,
+        request: &SiteAISettingsRequest,
+        company_slug: Option<&str>,
+    ) -> Result<SiteAISettings> {
+        let path = api_path(
+            "/api/v1/site-domains/ai-settings".to_owned(),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
     }
 
     /// Grant or revoke the tenant's Site Insights AI consent.
-    pub fn set_site_ai_consent(&self, request: &SiteAIConsentRequest) -> Result<SiteAISettings> {
-        self.call(
-            Method::Put,
-            "/api/v1/site-domains/ai-settings/consent",
-            Some(request),
-        )
+    pub fn set_site_ai_consent(
+        &self,
+        request: &SiteAIConsentRequest,
+        company_slug: Option<&str>,
+    ) -> Result<SiteAISettings> {
+        let path = api_path(
+            "/api/v1/site-domains/ai-settings/consent".to_owned(),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Put, &path, Some(request))
     }
 
     /// Add a Site Insights AI provider key.
-    pub fn add_site_ai_key(&self, request: &SiteAIKeyRequest) -> Result<SiteAISettings> {
-        self.call(
-            Method::Post,
-            "/api/v1/site-domains/ai-settings/keys",
-            Some(request),
-        )
+    pub fn add_site_ai_key(
+        &self,
+        request: &SiteAIKeyRequest,
+        company_slug: Option<&str>,
+    ) -> Result<SiteAISettings> {
+        let path = api_path(
+            "/api/v1/site-domains/ai-settings/keys".to_owned(),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Post, &path, Some(request))
     }
 
     /// Remove a Site Insights AI provider key.
-    pub fn remove_site_ai_key(&self, key_uuid: &str) -> Result<SiteAISettings> {
-        let path = format!(
-            "/api/v1/site-domains/ai-settings/keys/{}",
-            path_value(key_uuid)?
+    pub fn remove_site_ai_key(
+        &self,
+        key_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<SiteAISettings> {
+        let path = api_path(
+            format!(
+                "/api/v1/site-domains/ai-settings/keys/{}",
+                path_value(key_uuid)?
+            ),
+            &[],
+            company_slug,
         );
         self.call(Method::Delete, &path, NO_BODY)
     }
 
     /// Check a Site Insights AI provider key again.
-    pub fn check_site_ai_key(&self, key_uuid: &str) -> Result<SiteAISettings> {
-        let path = format!(
-            "/api/v1/site-domains/ai-settings/keys/{}/check",
-            path_value(key_uuid)?
+    pub fn check_site_ai_key(
+        &self,
+        key_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<SiteAISettings> {
+        let path = api_path(
+            format!(
+                "/api/v1/site-domains/ai-settings/keys/{}/check",
+                path_value(key_uuid)?
+            ),
+            &[],
+            company_slug,
         );
         self.call(Method::Post, &path, NO_BODY)
     }
 
     /// Read the tenant's current month of Site Insights AI usage.
-    pub fn get_site_ai_tenant_usage(&self) -> Result<SiteAITenantUsage> {
-        self.call(Method::Get, "/api/v1/site-domains/ai-usage", NO_BODY)
+    pub fn get_site_ai_tenant_usage(
+        &self,
+        company_slug: Option<&str>,
+    ) -> Result<SiteAITenantUsage> {
+        let path = api_path(
+            "/api/v1/site-domains/ai-usage".to_owned(),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Issue a one-time browser handoff for a data space owner's Site Insights AI settings.

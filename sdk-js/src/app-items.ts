@@ -1,4 +1,4 @@
-import { APP_LINK_ROLES, type AppLinkRole } from "./admin-auth-project-calls.js";
+import { type APP_ITEM_KINDS, APP_LINK_ROLES, type AppItemKind, type AppLinkRole } from "./admin-auth-project-calls.js";
 import type { AppProjectEstimateList } from "./admin-measurement-project-calls.js";
 import type { AppModelCreate, AppUncertaintyModel } from "./admin-uncertainty-models.js";
 import { APP_ALERT_ERROR_CODES } from "./app-alerts.js";
@@ -19,15 +19,6 @@ export const APP_ITEM_OWNERSHIPS = {
 
 /** How the item's owner relates to the signed-in caller. */
 export type AppItemOwnership = (typeof APP_ITEM_OWNERSHIPS)[keyof typeof APP_ITEM_OWNERSHIPS];
-
-export const APP_ITEM_KINDS = {
-  measurementProject: "measurement_project",
-  linkCollection: "link_collection",
-  uncertaintyModel: "uncertainty_model",
-  plan: "plan",
-} as const;
-
-export type AppItemKind = (typeof APP_ITEM_KINDS)[keyof typeof APP_ITEM_KINDS];
 
 export const APP_MEASUREMENT_PROJECT_KINDS = {
   deadlineForecast: "deadline_forecast",
@@ -104,7 +95,7 @@ export type AppItemCreateRequest =
       measurementProject: AppMeasurementProjectCreate;
     }
   | {
-      kind: typeof APP_ITEM_KINDS.linkCollection | typeof APP_ITEM_KINDS.plan;
+      kind: typeof APP_ITEM_KINDS.linkCollection;
       idleExpirySeconds?: number;
       name?: string;
     }

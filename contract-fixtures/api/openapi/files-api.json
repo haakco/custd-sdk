@@ -40,21 +40,15 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "*/*": {
                 "schema": {
-                  "contentEncoding": "base64",
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
                   "type": "string"
                 }
               }
             },
-            "description": "OK",
-            "headers": {
-              "Content-Type": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
       }
@@ -574,21 +568,15 @@
         "responses": {
           "200": {
             "content": {
-              "application/json": {
+              "application/gzip": {
                 "schema": {
-                  "contentEncoding": "base64",
+                  "contentMediaType": "application/octet-stream",
+                  "format": "binary",
                   "type": "string"
                 }
               }
             },
-            "description": "OK",
-            "headers": {
-              "Content-Type": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            }
+            "description": "OK"
           }
         }
       }

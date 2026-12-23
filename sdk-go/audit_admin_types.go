@@ -8,8 +8,10 @@ import (
 )
 
 type AuditChange struct {
-	Field  string          `json:"field"`
-	After  json.RawMessage `json:"after,omitzero"`
+	Field string `json:"field"`
+	// New value: a string, number or boolean. Omitted when there is none.
+	After json.RawMessage `json:"after,omitzero"`
+	// Earlier value: a string, number or boolean. Omitted when there was none.
 	Before json.RawMessage `json:"before,omitzero"`
 }
 
@@ -27,23 +29,24 @@ type AuditDomainHistory struct {
 }
 
 type AuditEvent struct {
-	EventID          string                  `json:"eventId"`
-	TenantSlug       string                  `json:"tenantSlug"`
-	ActorKind        string                  `json:"actorKind"`
-	Action           string                  `json:"action"`
-	ResourceType     string                  `json:"resourceType"`
-	CreatedAt        time.Time               `json:"createdAt"`
-	Outcome          AuditOutcome            `json:"outcome"`
-	ActorDisplayName string                  `json:"actorDisplayName"`
-	ActorReference   string                  `json:"actorReference,omitempty"`
-	ActorRoles       []string                `json:"actorRoles,omitzero"`
-	Changes          []AuditChange           `json:"changes,omitzero"`
-	CorrelationID    string                  `json:"correlationId,omitempty"`
-	Details          map[string]any          `json:"details,omitzero"`
-	DomainHistory    *AuditDomainHistory     `json:"domainHistory,omitempty"`
-	Network          *AuditNetworkDisclosure `json:"network,omitempty"`
-	OperationID      string                  `json:"operationId,omitempty"`
-	ResourceID       string                  `json:"resourceId,omitempty"`
+	EventID          string        `json:"eventId"`
+	TenantSlug       string        `json:"tenantSlug"`
+	ActorKind        string        `json:"actorKind"`
+	Action           string        `json:"action"`
+	ResourceType     string        `json:"resourceType"`
+	CreatedAt        time.Time     `json:"createdAt"`
+	Outcome          AuditOutcome  `json:"outcome"`
+	ActorDisplayName string        `json:"actorDisplayName"`
+	ActorReference   string        `json:"actorReference,omitempty"`
+	ActorRoles       []string      `json:"actorRoles,omitzero"`
+	Changes          []AuditChange `json:"changes,omitzero"`
+	CorrelationID    string        `json:"correlationId,omitempty"`
+	// Further facts about the action; the keys depend on the action.
+	Details       map[string]any          `json:"details,omitzero"`
+	DomainHistory *AuditDomainHistory     `json:"domainHistory,omitempty"`
+	Network       *AuditNetworkDisclosure `json:"network,omitempty"`
+	OperationID   string                  `json:"operationId,omitempty"`
+	ResourceID    string                  `json:"resourceId,omitempty"`
 }
 
 // AuditOutcome: Audit event outcome.

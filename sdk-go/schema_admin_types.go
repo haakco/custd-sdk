@@ -9,11 +9,12 @@ import (
 
 // AdminSchemaDryRunRequest: Schema action dry run request.
 type AdminSchemaDryRunRequest struct {
-	TenantSlug    string            `json:"tenantSlug"`
-	EventTypeSlug string            `json:"eventTypeSlug"`
-	SchemaJSON    string            `json:"schemaJson"`
-	Dialect       string            `json:"dialect"`
-	Samples       []json.RawMessage `json:"samples,omitzero"`
+	TenantSlug    string `json:"tenantSlug"`
+	EventTypeSlug string `json:"eventTypeSlug"`
+	SchemaJSON    string `json:"schemaJson"`
+	Dialect       string `json:"dialect"`
+	// Events to check against the schema, each any JSON value.
+	Samples []json.RawMessage `json:"samples,omitzero"`
 }
 
 // AdminSchemaDryRunResult: Schema action dry run result.

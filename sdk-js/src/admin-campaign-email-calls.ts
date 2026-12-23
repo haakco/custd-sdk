@@ -543,11 +543,14 @@ export type CampaignLeadScoreRule = {
   dateValue?: string;
   eventName?: string;
   fieldKey?: string;
-  fieldType?: string;
+  fieldType?: CampaignLeadScoreRuleFieldType;
   integerValue?: number;
   maxPerContact?: number;
   textValue?: string;
 };
+
+/** Lead score rule field type. */
+export type CampaignLeadScoreRuleFieldType = "text" | "integer" | "boolean" | "date";
 
 /** Lead score rule list. */
 export type CampaignLeadScoreRuleList = {
@@ -564,11 +567,14 @@ export type CampaignLeadScoreRuleRequest = {
   enabled?: boolean;
   eventName?: string;
   fieldKey?: string;
-  fieldType?: string;
+  fieldType?: CampaignLeadScoreRuleRequestFieldType;
   integerValue?: number;
   maxPerContact?: number;
   textValue?: string;
 };
+
+/** Lead score rule request field type. */
+export type CampaignLeadScoreRuleRequestFieldType = "text" | "integer" | "boolean" | "date";
 
 /** Lead score rule request trigger kind. */
 export type CampaignLeadScoreTriggerKind = "event" | "field";

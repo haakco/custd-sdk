@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin\SiteDomain;
 
 /**
- * Site mail check state.
+ * Site dns check state.
  * A value Custd adds later still decodes as a plain string.
  */
 final class SiteDNSCheckState

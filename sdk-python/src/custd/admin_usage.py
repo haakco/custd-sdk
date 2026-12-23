@@ -204,9 +204,15 @@ class UsageAdminClient:
             ),
         )
 
-    def list_storage_usage(self) -> StorageUsageSummary:
-        """List tenant storage usage."""
-        return decode(StorageUsageSummary, send(self._api, "GET", "/api/v1/admin/storage-usage"))
+    def list_storage_usage(self, *, company_slug: str | None = None) -> StorageUsageSummary:
+        """List tenant storage usage.
+
+        ``company_slug``: Tenant override for system administrators.
+        """
+        return decode(
+            StorageUsageSummary,
+            send(self._api, "GET", "/api/v1/admin/storage-usage", query={"companySlug": company_slug}),
+        )
 
     def get_retained_usage(self) -> TenantStorageUsage:
         """Get current tenant storage usage."""

@@ -28,13 +28,19 @@ export type MerchantAccount = {
   accountUuid: string;
   sellerCompanyUuid: string;
   merchantId: string;
-  mode: string;
+  mode: MerchantAccountMode;
   revision: number;
-  status: string;
+  status: MerchantAccountStatus;
   refundsEnabled: boolean;
   businessTimeZone: string;
   updatedAt: string;
 };
+
+/** Account mode. */
+export type MerchantAccountMode = "live" | "test";
+
+/** Account status. */
+export type MerchantAccountStatus = "active" | "revoked";
 
 /** Accounting document. */
 export type AccountingDocument = {
@@ -56,13 +62,19 @@ export type AccountingExport = {
   month: string;
   businessTimeZone: string;
   records: AccountingRecord[];
-  sourceGaps: string[];
+  sourceGaps: AccountingGap[];
   nextAfter?: string;
 };
 
+/** Accounting export source gaps. */
+export type AccountingGap =
+  | "provider_fee_evidence_missing"
+  | "provider_net_deposit_evidence_missing"
+  | "provider_settlement_batch_reference_missing";
+
 /** Accounting movement. */
 export type AccountingMovement = {
-  feeKind: string;
+  feeKind: AccountingFeeKind;
   partnerCompanyUuid: string;
   paymentUuid: string;
   termsUuid: string;
@@ -73,16 +85,22 @@ export type AccountingMovement = {
   originalMovementUuid?: string;
 };
 
+/** Accounting movement fee kind. */
+export type AccountingFeeKind = "product_fee" | "referral_fee";
+
 /** Accounting payment. */
 export type AccountingPayment = {
   amount: StorefrontMoney;
   verifiedAt: string;
   provider: string;
   providerReference: string;
-  postingBasis: string;
+  postingBasis: AccountingPostingBasis;
   providerAccountUuid?: string;
   providerReceivedAt?: string;
 };
+
+/** Accounting payment posting basis. */
+export type AccountingPostingBasis = "provider_received_at" | "recorded_received_date" | "verification_date";
 
 /** Accounting payout. */
 export type AccountingPayout = {
@@ -103,7 +121,7 @@ export type AccountingProjectionGap = {
 
 /** Accounting record. */
 export type AccountingRecord = {
-  kind: string;
+  kind: AccountingRecordKind;
   recordUuid: string;
   postedOn: string;
   appUuid?: string;
@@ -118,6 +136,19 @@ export type AccountingRecord = {
   paymentAllocation?: AccountingPayment;
   refund?: AccountingRefund;
 };
+
+/** Accounting record kind. */
+export type AccountingRecordKind =
+  | "invoice"
+  | "credit_note"
+  | "payment_allocation"
+  | "refund"
+  | "partner_movement"
+  | "partner_payout"
+  | "partner_setoff"
+  | "partner_setoff_reversal"
+  | "partner_product_projection_gap"
+  | "partner_referral_projection_gap";
 
 /** Accounting refund. */
 export type AccountingRefund = {
@@ -185,7 +216,7 @@ export type StorefrontCapacityGrant = {
 export type StorefrontCart = {
   cartUuid: string;
   revision: number;
-  status: string;
+  status: StorefrontCartStatus;
   currency: string;
   createdAt: string;
   lines: StorefrontCartLine[];
@@ -197,6 +228,9 @@ export type StorefrontCartLine = {
   priceRevisionUuid: string;
   quantity: string;
 };
+
+/** Cart status. */
+export type StorefrontCartStatus = "open" | "checked_out";
 
 /** Catalogue view. */
 export type StorefrontCatalogue = {
@@ -278,7 +312,7 @@ export type UsageEnrollment = {
 export type UsageIssuedInvoice = {
   invoiceUuid: string;
   invoiceNumber: string;
-  status: string;
+  status: StorefrontInvoiceStatus;
   issuedAt: string;
   businessTimeZone: string;
   lines: StorefrontQuoteLine[];
@@ -294,9 +328,22 @@ export type UsageIssuedInvoice = {
 
 /** Invoice notice. */
 export type InvoiceNotice = {
-  status: string;
-  reason?: string;
+  status: InvoiceNoticeStatus;
+  reason?: InvoiceNoticeReason;
 };
+
+/** Invoice notice reason. */
+export type InvoiceNoticeReason = "invalid_document" | "payload_mismatch";
+
+/** Invoice notice status. */
+export type InvoiceNoticeStatus =
+  | "pending"
+  | "queued"
+  | "sent"
+  | "failed"
+  | "unknown"
+  | "seller_unavailable"
+  | "review_required";
 
 /** Invoice set off. */
 export type StorefrontSetOff = {
@@ -321,6 +368,9 @@ export type StorefrontSetOffReversal = {
   reversedAt: string;
 };
 
+/** Invoice status. */
+export type StorefrontInvoiceStatus = "open" | "paid";
+
 /** Issue credit note request. */
 export type StorefrontAdjustmentRequest = {
   reason: string;
@@ -330,6 +380,9 @@ export type StorefrontAdjustmentRequest = {
 export type IssueUsageResult = {
   usage: UsageCertificate;
 } & ({ status: "invoice_issued"; invoice: UsageIssuedInvoice } | { status: "no_amount_due" });
+
+/** Issue usage result status. */
+export type IssueUsageResultStatus = "invoice_issued" | "no_amount_due";
 
 /** Merchant test request. */
 export type VerifyMerchant = {
@@ -433,10 +486,13 @@ export type BillingPartnerSellerPage = {
 /** Partner settlement preference. */
 export type PartnerSettlementPreference = {
   preferenceUuid: string;
-  mode: string;
+  mode: PartnerSettlementMode;
   effectiveFrom: string;
   recordedAt: string;
 };
+
+/** Partner settlement preference mode. */
+export type PartnerSettlementMode = "payout" | "set_off";
 
 /** Partner settlement selection. */
 export type PartnerSettlementSelection = {
@@ -449,7 +505,7 @@ export type PartnerSettlementSelection = {
 /** Partner tax disclosure. */
 export type PartnerTaxDisclosure = {
   disclosureUuid: string;
-  status: string;
+  status: PartnerTaxDisclosureStatus;
   jurisdiction: string;
   effectiveFrom: string;
   recordedAt: string;
@@ -463,6 +519,9 @@ export type PartnerTaxDisclosureSelection = {
   current?: PartnerTaxDisclosure;
   next?: PartnerTaxDisclosure;
 };
+
+/** Partner tax disclosure status. */
+export type PartnerTaxDisclosureStatus = "registered" | "not_registered";
 
 /** Period. */
 export type UsagePeriod = {
@@ -525,11 +584,14 @@ export type PublishStorefrontCapacityOffer = {
   taxRate: string;
   taxLabel: string;
   dataSpaceCapacity: StorefrontCapacityGrant;
-  /** Only month is supported; omitted means no interval. */
-  billingInterval?: string;
+  /** Omitted means no interval. */
+  billingInterval?: PublishStorefrontCapacityOfferBillingInterval;
   /** Omitted means now. */
   effectiveFrom?: string;
 };
+
+/** Omitted means no interval. */
+export type PublishStorefrontCapacityOfferBillingInterval = "" | "month";
 
 /** Publish offer. */
 export type StorefrontPublishOffer = {
@@ -537,13 +599,16 @@ export type StorefrontPublishOffer = {
   unitPrice: StorefrontUnitPrice;
   taxRate: string;
   taxLabel: string;
-  /** Only month is supported; omitted means no interval. */
-  billingInterval?: string;
+  /** Omitted means no interval. */
+  billingInterval?: StorefrontPublishOfferBillingInterval;
   complementaryForOfferUuid?: string;
   /** Omitted means now. */
   effectiveFrom?: string;
   offerUuid?: string;
 };
+
+/** Omitted means no interval. */
+export type StorefrontPublishOfferBillingInterval = "" | "month";
 
 /** Publish product terms. */
 export type PublishPartnerProductTermsRequest = {
@@ -598,19 +663,28 @@ export type StorefrontPurchaseHandoff = {
 export type StorefrontPurchase = {
   invoiceUuid: string;
   invoiceNumber: string;
-  status: string;
+  status: StorefrontInvoiceStatus;
   totals: StorefrontTotals;
-  activationStatus?: string;
-  checkoutState?: string;
+  activationStatus?: StorefrontPurchaseActivationStatus;
+  checkoutState?: StorefrontCheckoutState;
   creditNote?: StorefrontCreditNoteSummary;
   invoiceNotice?: InvoiceNotice;
-  paymentStatus?: string;
+  paymentStatus?: StorefrontPaymentStatus;
   paymentUrl?: string;
   receipt?: StorefrontReceipt;
   refund?: StorefrontRefund;
   setOff?: StorefrontSetOff;
   usage?: UsageCertificate;
 };
+
+/** Purchase view activation status. */
+export type StorefrontPurchaseActivationStatus = "pending" | "applied" | "review_required";
+
+/** Purchase view checkout state. */
+export type StorefrontCheckoutState = "creating" | "ready" | "review_required";
+
+/** Purchase view payment status. */
+export type StorefrontPaymentStatus = "pending" | "settled" | "failed";
 
 /** Quote. */
 export type StorefrontQuote = {
@@ -680,18 +754,21 @@ export type RecordPartnerPayoutRequest = {
 /** Record partner settlement preference. */
 export type RecordPartnerSettlementPreferenceRequest = {
   preferenceUuid: string;
-  mode: string;
+  mode: PartnerSettlementMode;
   effectiveFrom?: string;
 };
 
 /** Record partner tax disclosure. */
 export type RecordPartnerTaxDisclosureRequest = {
   disclosureUuid: string;
-  status: string;
+  status: RecordPartnerTaxDisclosureRequestStatus;
   jurisdiction: string;
   effectiveFrom?: string;
   registrationNumber?: string;
 };
+
+/** Record partner tax disclosure status. */
+export type RecordPartnerTaxDisclosureRequestStatus = "registered" | "not_registered";
 
 /** Referral code terms. */
 export type ReferralCodeTerms = {
@@ -708,12 +785,22 @@ export type ReferralReviewItem = {
   buyerCompanyUuid: string;
   partnerCompanyUuid: string;
   invoiceUuid: string;
-  eventType: string;
+  eventType: ReferralReviewEventType;
   failureCode: string;
   reviewedAt: string;
   retryEligible: boolean;
   firstReceivedOn?: string;
 };
+
+/** Referral review item event type. */
+export type ReferralReviewEventType =
+  | "billing.invoice.issued"
+  | "billing.invoice.set_off"
+  | "billing.invoice.set_off_reversed"
+  | "billing.payment.settled"
+  | "billing.payment.refunded"
+  | "billing.receipt.issued"
+  | "billing.credit_note.issued";
 
 /** Referral review page. */
 export type ReferralReviewPage = {
@@ -724,11 +811,14 @@ export type ReferralReviewPage = {
 /** Referral review retry. */
 export type ReferralReviewRetry = {
   attributionUuid: string;
-  status: string;
+  status: ReferralRetryStatus;
   requeuedCount: number;
   hasMore: boolean;
   failureCode?: string;
 };
+
+/** Referral review retry status. */
+export type ReferralRetryStatus = "blocked" | "requeued" | "no_review_to_retry";
 
 /** Referral terms version. */
 export type ReferralTermsVersion = {
@@ -747,11 +837,14 @@ export type StorefrontRefund = {
   refundUuid: string;
   invoiceUuid: string;
   paymentUuid: string;
-  status: string;
+  status: StorefrontRefundStatus;
   amount: StorefrontMoney;
   requestedAt: string;
   processedAt?: string;
 };
+
+/** Refund status. */
+export type StorefrontRefundStatus = "submitting" | "pending" | "succeeded" | "review_required";
 
 /** Registered partner. */
 export type BillingPartner = {
@@ -767,9 +860,9 @@ export type RevokeMerchant = {
 
 /** Scope. */
 export type StorefrontInvoiceScope = {
-  SellerCompanyUUID: string;
-  AppUUID: string;
-  BuyerCompanyUUID: string;
+  sellerCompanyUuid: string;
+  appUuid: string;
+  buyerCompanyUuid: string;
 };
 
 /** Select analytics destination. */
@@ -788,11 +881,11 @@ export type SellerInvoiceItem = {
   invoiceNumber: string;
   issuedAt: string;
   totals: StorefrontTotals;
-  status: string;
-  checkoutState?: string;
+  status: StorefrontInvoiceStatus;
+  checkoutState?: StorefrontCheckoutState;
   creditNoteUuid?: string;
-  paymentStatus?: string;
-  refundStatus?: string;
+  paymentStatus?: StorefrontPaymentStatus;
+  refundStatus?: StorefrontRefundStatus;
 };
 
 /** Seller invoice list. */
@@ -841,8 +934,8 @@ export type StorefrontPartnerEarning = {
 /** Statement item. */
 export type StorefrontPartnerMovement = {
   movementUuid: string;
-  kind: string;
-  feeKind: string;
+  kind: StorefrontPartnerMovementKind;
+  feeKind: AccountingFeeKind;
   postedOn: string;
   availableOn: string;
   partnerDelta: StorefrontMoney;
@@ -855,6 +948,9 @@ export type StorefrontPartnerMovement = {
   earning?: StorefrontPartnerEarning;
   originalMovementUuid?: string;
 };
+
+/** Statement item kind. */
+export type StorefrontPartnerMovementKind = "accrual" | "reversal";
 
 /** Tariff revision. */
 export type UsageTariffRevision = {
@@ -905,12 +1001,15 @@ export type UsageEnrollmentItem = {
   tariffRevisionUuid: string;
   periodStart: string;
   closeNotBefore: string;
-  status: string;
+  status: UsageEnrollmentItemStatus;
   closedAt?: string;
   dataSpaceCompanyUuid?: string;
   dataSpaceName?: string;
   invoiceUuid?: string;
 };
+
+/** Usage enrollment item status. */
+export type UsageEnrollmentItemStatus = "awaiting_cutoff" | "awaiting_closure" | "certified" | "invoice_issued";
 
 /** Usage enrollment page. */
 export type UsageEnrollmentPage = {
@@ -927,15 +1026,21 @@ export type UsageInvoiceOptIn = {
 /** Usage schedule. */
 export type UsageSchedule = {
   enrollmentUuid: string;
-  state: string;
+  state: UsageScheduleState;
   consentedAt: string;
   attempts: number;
   completedAt?: string;
   invoiceNotice?: InvoiceNotice;
   invoiceUuid?: string;
   nextAttemptAt?: string;
-  reason?: string;
+  reason?: UsageScheduleReason;
 };
+
+/** Usage schedule reason. */
+export type UsageScheduleReason = "coverage_pending" | "billing_unavailable" | "contact_unavailable";
+
+/** Usage schedule state. */
+export type UsageScheduleState = "scheduled" | "cancelled" | "invoice_issued" | "no_amount_due" | "review_required";
 
 /** Usage scope. */
 export type StorefrontUsageScope = {
@@ -955,12 +1060,15 @@ export type UsageWindowEvidence = {
   period: UsagePeriod;
   /** Whole number sent as a string. */
   quantity: string;
-  state: string;
+  state: UsageWindowEvidenceState;
   /** Whole number sent as a string. */
   sourceWatermark: string;
   correctionGeneration: number;
   calculationVersion: number;
 };
+
+/** Window evidence state. */
+export type UsageWindowEvidenceState = "final" | "corrected" | "certified";
 
 /** What `readAccountingExport` asks for. */
 export type AccountingExportRequest = {

@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class Refund
 {
+    /**
+     * @param RefundStatus::* $status
+     */
     public function __construct(
         public string $refundUuid,
         public string $status,

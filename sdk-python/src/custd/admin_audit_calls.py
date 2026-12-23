@@ -28,7 +28,9 @@ class AuditChange(TypedDict):
     """Audit change."""
 
     field: str
+    # New value: a string, number or boolean. Omitted when there is none.
     after: NotRequired[Any]
+    # Earlier value: a string, number or boolean. Omitted when there was none.
     before: NotRequired[Any]
 
 
@@ -71,6 +73,7 @@ class AuditEvent(TypedDict):
     actorRoles: NotRequired[list[str]]
     changes: NotRequired[list[AuditChange]]
     correlationId: NotRequired[str]
+    # Further facts about the action; the keys depend on the action.
     details: NotRequired[dict[str, Any]]
     domainHistory: NotRequired[AuditDomainHistory]
     network: NotRequired[AuditNetworkDisclosure]

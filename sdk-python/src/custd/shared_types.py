@@ -7,9 +7,6 @@ from ._wire import (
     SECRET,
 )
 
-# Accounting evidence create request unit.
-CanonicalUnit = Literal["W", "kW", "Wh", "kWh", "V", "A", "L", "Cel", "By", "1"]
-
 # Activation rule identity.
 PackRuleIdentity = Literal["subject", "session", "correlation"]
 
@@ -31,7 +28,7 @@ ReportingComparison = Literal["previous_period", "previous_year"]
 # Dashboard interaction rule reset behavior.
 DashboardResetBehavior = Literal["interaction", "dashboard"]
 
-# Dashboard share policy relative ranges.
+# The last that many days, such as 7d.
 DashboardRelativeRange = Literal["1d", "7d", "14d", "30d", "90d"]
 
 # Domain holding state.
@@ -55,6 +52,9 @@ RenderedEmailDeliveryRoute = Literal["shared_pool", "dedicated", "mailbox"]
 
 # Email delivery recipient outcome.
 RenderedEmailDeliveryOutcome = Literal["deferred", "remote_accepted", "terminal_failure", "spam_complaint"]
+
+# Error issue export row state.
+ErrorIssueState = Literal["open", "resolved", "ignored"]
 
 # Executive comparison result basis.
 ExecutiveComparisonBasis = Literal["none", "previous-period", "target"]
@@ -81,6 +81,26 @@ AppModelSourceKind = Literal["counter_forecast"]
 
 # Lighthouse page comparison profile.
 SiteLighthouseProfile = Literal["desktop", "mobile"]
+
+# Machine access area setting area.
+MachineAccessArea = Literal[
+    "sites",
+    "reporting",
+    "privacy_erasure",
+    "destructive_jobs",
+    "users_access",
+    "provisioning_credentials",
+    "ingest_schemas",
+    "usage_billing",
+]
+MACHINE_ACCESS_AREA_SITES: Final = "sites"
+MACHINE_ACCESS_AREA_REPORTING: Final = "reporting"
+MACHINE_ACCESS_AREA_PRIVACY_ERASURE: Final = "privacy_erasure"
+MACHINE_ACCESS_AREA_DESTRUCTIVE_JOBS: Final = "destructive_jobs"
+MACHINE_ACCESS_AREA_USERS_ACCESS: Final = "users_access"
+MACHINE_ACCESS_AREA_PROVISIONING_CREDENTIALS: Final = "provisioning_credentials"
+MACHINE_ACCESS_AREA_INGEST_SCHEMAS: Final = "ingest_schemas"
+MACHINE_ACCESS_AREA_USAGE_BILLING: Final = "usage_billing"
 
 # Narrative value reference value.
 NarrativeValueKind = Literal["primary", "delta"]
@@ -110,6 +130,9 @@ RenderedUnit = Literal[
     "L/s",
     "score",
 ]
+
+# Operational stage summary status.
+SystemHealthStatus = Literal["healthy", "degraded", "failing", "unknown"]
 
 # Pack metric calculation.
 PackMetricCalculation = Literal[
@@ -189,6 +212,26 @@ PresentationSummaryTemplate = Literal[
 # Private uptime report failure.
 PrivateUptimeFailure = Literal["dns", "connection", "tls", "timeout"]
 
+# Producer provision request scope template.
+ProducerScopeTemplate = Literal[
+    "events",
+    "hosting-campaign-render",
+    "hosting-email-delivery",
+    "hosting-email-export",
+    "hosting-panel-read",
+    "managed-audit",
+    "managed-audit-event-read",
+    "managed-audit-reporting-read",
+    "managed-audit-reporting-subject-insight",
+    "schemas",
+    "site-ai-manage",
+    "site-ai-read",
+    "site-insights",
+    "site-insights-attesting",
+    "site-insights-read",
+    "site-search-pool",
+]
+
 # Project update request forecast method.
 MeasurementForecastMethod = Literal["bootstrap_quantile", "bayesian_linear_regression", "seasonal_7_day"]
 
@@ -235,7 +278,7 @@ SiteSearchQueryKind = Literal["search", "url", "brand_navigational"]
 # Search source granularity.
 SiteSearchGranularity = Literal["daily", "weekly"]
 
-# Selector definition type.
+# The JSON type the selector reads; empty when the selector is unset.
 PackSelectorType = Literal["", "string", "integer", "number"]
 
 # Site ai consent request action.
@@ -281,6 +324,14 @@ SourceReconciliationMode = Literal["priority", "freshness", "availability", "agr
 
 # Stepped rate schedule billing boundary.
 BillingBoundary = Literal["calendar_month", "calendar_day"]
+
+# System tenant hotspot rank reason.
+SystemTenantRankReason = Literal["largest-storage", "most-rejects"]
+
+# A measured value's unit, as a UCUM code. `W`: watts; `kW`: kilowatts; `Wh`: watt-hours; `kWh`: kilowatt-
+# hours; `V`: volts; `A`: amperes; `L`: litres; `Cel`: degrees Celsius; `By`: bytes; `1`: a plain number with
+# no unit.
+CanonicalUnit = Literal["W", "kW", "Wh", "kWh", "V", "A", "L", "Cel", "By", "1"]
 
 # Widget definition kind.
 WidgetKind = Literal[
@@ -701,6 +752,7 @@ class SelectorDefinition(TypedDict):
     """Selector definition."""
 
     selector: str
+    # The JSON type the selector reads; empty when the selector is unset.
     type: PackSelectorType
 
 
@@ -1014,7 +1066,7 @@ class ProducerProvisionRequest(TypedDict):
     allowedEnvironments: NotRequired[list[str]]
     displayName: NotRequired[str]
     environment: NotRequired[str]
-    scopeTemplate: NotRequired[str]
+    scopeTemplate: NotRequired[ProducerScopeTemplate]
     scopes: NotRequired[list[str]]
 
 

@@ -22,6 +22,7 @@ SHARED = "shared-types"
 RETURNED_BY_HANDWRITTEN = ("getSiteConfig", "importCampaignEmailContacts")
 KEY = "Idempotency-Key"
 COMPANY = "companySlug"
+COMPANY_HEADER = "X-Custd-Effective-Company"
 OPERATION_KEYS = {"method", "client", "file", "args", "flatten", "empty_body", "query", "company", "rename", "options", "send",
                   "prepare", "check", "wrap", "result"}
 
@@ -199,7 +200,7 @@ class Call:
         method = Method(op.id, op.name, sentence(op.summary), self.args, returns, below_api(op.path), op.method, read=read,
                         params=literal({p: self.values.get(p) or self.fixed[p] for p in self.path}), query=self.query_literal(),
                         body=self.body or ("{}" if op.body and op.body.required else ""), result=self.kind(),
-                        headers=literal(self.headers) if self.headers else "")
+                        headers=self.header_literal())
         if method.params or method.query:
             file.helpers.add("apiPath")
         self.keys(method)
@@ -292,7 +293,8 @@ class Call:
         self.args.append(Arg("query", name, empty=not any(f.required for f in fields)))
 
     def add_options(self, wires: list[str]) -> None:
-        company, rest = COMPANY in wires, [self.query[w] for w in wires if w != COMPANY and w in self.query]
+        by_header = COMPANY_HEADER in {h.wire for h in self.op.headers}
+        company, rest = COMPANY in wires or by_header, [self.query[w] for w in wires if w != COMPANY and w in self.query]
         base = "CompanyRequestOptions" if company else "RequestOptions"
         name = self.entry.get("options")
         if rest and not name:
@@ -313,6 +315,12 @@ class Call:
             rest = {w: v for w, v in values.items() if w not in plain}
             return f"{{ ...query, {literal(rest)[2:]}" if rest else "query"
         return literal(values)
+
+    def header_literal(self) -> str:
+        if COMPANY_HEADER in {h.wire for h in self.op.headers}:
+            self.file.helpers.add("companyHeader")
+            return "companyHeader(options)"
+        return literal(self.headers) if self.headers else ""
 
     def kind(self) -> str:
         """How to read the answer."""

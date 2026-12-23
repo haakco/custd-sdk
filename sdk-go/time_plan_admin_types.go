@@ -625,13 +625,12 @@ type TimePlanRun struct {
 	StartPolicy         TimePlanStartPolicy `json:"startPolicy,omitempty"`
 }
 
-// TimePlanThresholdCue: Set exactly one of remainingMs, remainingFractionBps.
 type TimePlanThresholdCue struct {
 	Severity TimePlanThresholdCueSeverity `json:"severity"`
-	// 0 to 2419200000.
-	RemainingMS *int64 `json:"remainingMs,omitempty"`
-	// 0 to 10000.
+	// Send one trigger. 0 to 10000.
 	RemainingFractionBPS *int64 `json:"remainingFractionBps,omitempty"`
+	// Send one trigger. 0 to 2419200000.
+	RemainingMS *int64 `json:"remainingMs,omitempty"`
 }
 
 type TimePlanThresholdCueSeverity string

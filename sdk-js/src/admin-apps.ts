@@ -7,14 +7,6 @@
  * `admin.authProjects`.
  */
 
-/** Why an app needs attention. The set is closed. */
-export const APP_REASON_CODES = {
-  siteRegistrationIncomplete: "site_registration_incomplete",
-  signInNotReady: "sign_in_not_ready",
-} as const;
-
-export type AppReasonCode = (typeof APP_REASON_CODES)[keyof typeof APP_REASON_CODES];
-
 /** Problem codes the app routes answer with. */
 export const APP_ERROR_CODES = {
   notFound: "app_not_found",
@@ -31,6 +23,3 @@ export const APP_ERROR_CODES = {
   signInHostingOff: "app_sign_in_hosting_off",
   signInApplyPending: "app_sign_in_apply_pending",
 } as const;
-
-/** Whether a created app's traffic reports are published. */
-export type AppTrafficReporting = "ready" | "unavailable";

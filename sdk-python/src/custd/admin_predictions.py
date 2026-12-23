@@ -228,7 +228,10 @@ class PredictionVersion(TypedDict):
     version_number: int
     version_status: str
     definition_hash: str
-    definition: Any
+    # The prediction's rules. For an event probability: baseline, clamp_min, clamp_max, output_kind,
+    # horizon_seconds, evaluation_delay_seconds, features, cooldown, thresholds, override and outcome. For a
+    # duration: schema_version, method, method_version, prior_weight and minimum_history.
+    definition: dict[str, Any]
     feature_count: int
     source_count: int
     created_by: str
@@ -238,7 +241,10 @@ class PredictionVersion(TypedDict):
 class PredictionVersionPublishRequest(TypedDict):
     """Measurement prediction version publish request."""
 
-    definition: Any
+    # The prediction's rules. For an event probability: baseline, clamp_min, clamp_max, output_kind,
+    # horizon_seconds, evaluation_delay_seconds, features, cooldown, thresholds, override and outcome. For a
+    # duration: schema_version, method, method_version, prior_weight and minimum_history.
+    definition: dict[str, Any]
     created_by: NotRequired[str]
 
 
@@ -259,12 +265,25 @@ class PredictionSignalSource(TypedDict):
     poll_interval_seconds: NotRequired[int]
 
 
+class PredictionSourceConfig(TypedDict):
+    """Source config."""
+
+    conditional: NotRequired[bool]
+    etag_enabled: NotRequired[bool]
+    feed_channel_title: NotRequired[str]
+    field_mapping: NotRequired[dict[str, str]]
+    item_selector: NotRequired[str]
+    producer_code: NotRequired[str]
+    url: NotRequired[str]
+
+
 class PredictionSignalSourceCreateRequest(TypedDict):
     """Measurement signal source create request."""
 
     source_key: str
     source_mode: str
-    configuration: Any
+    # What the collector reads. An unknown key is refused.
+    configuration: PredictionSourceConfig
     description: NotRequired[str]
     display_name: NotRequired[str]
     poll_interval_seconds: NotRequired[int]

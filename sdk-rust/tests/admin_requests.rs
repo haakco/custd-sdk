@@ -1171,3 +1171,25 @@ fn a_path_value_that_would_address_another_route_is_refused_before_sending() {
         assert!(matches!(refused, Err(Error::InvalidInput(_))), "{value:?}");
     }
 }
+
+#[test]
+fn the_owning_user_goes_only_to_the_calls_that_read_it() {
+    let server = FakeServer::start(vec![
+        answer(200, r#"{"apps":[]}"#),
+        answer(200, "{}"),
+        answer(200, r#"{"eventTypes":[]}"#),
+    ]);
+    let client = CustdClient::new(&server.base_url, "t").with_owning_user("u-1");
+    let logo = ImageFile {
+        content_type: "image/png".to_owned(),
+        bytes: vec![1],
+    };
+
+    drop(client.list_apps(None));
+    drop(client.set_auth_project_brand_logo("p-1", "e-1", &logo));
+    drop(client.list_event_types(None));
+
+    for sent in [Some("u-1"), Some("u-1"), None] {
+        assert_eq!(server.next().header("x-custd-owning-user-uuid"), sent);
+    }
+}

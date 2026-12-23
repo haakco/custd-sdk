@@ -98,6 +98,14 @@
     "preferredProvider",
     "preferredModel"
   ],
+  "Admin\\App\\AppProcessingConfigSummary": [
+    "categoriesCount",
+    "categoriesDigest",
+    "monthlyCapMicrosUsd",
+    "preferredModel",
+    "preferredProvider",
+    "visionOptedIn"
+  ],
   "Admin\\App\\AppProcessingConfigUpdateRequest": [
     "visionOptedIn",
     "monthlyCapMicrosUsd",
@@ -361,9 +369,6 @@
   ],
   "Admin\\AuthProject\\AppLinkList": [
     "links"
-  ],
-  "Admin\\AuthProject\\AppRelease": [
-    "manifest"
   ],
   "Admin\\AuthProject\\AppReleaseCacheRule": [
     "match",
@@ -643,9 +648,6 @@
     "audience",
     "clientId",
     "observed"
-  ],
-  "Admin\\AuthProject\\ClientRelease": [
-    "manifest"
   ],
   "Admin\\AuthProject\\ClientReleaseFile": [
     "os",
@@ -2157,6 +2159,31 @@
     "format",
     "appEnvironmentId"
   ],
+  "Admin\\ErrorIssue\\ErrorIssueExportRow": [
+    "affectedUsers",
+    "culprit",
+    "environments",
+    "eventCount",
+    "exceptionType",
+    "fingerprint",
+    "firstRelease",
+    "firstSeenAt",
+    "lastRelease",
+    "lastSeenAt",
+    "platform",
+    "siteName",
+    "siteUuid",
+    "state",
+    "title",
+    "uuid",
+    "appEnvironmentId",
+    "appName",
+    "environmentName",
+    "latestEventSummary",
+    "regressedAt",
+    "resolvedAt",
+    "resolvedRelease"
+  ],
   "Admin\\ErrorIssue\\ErrorIssueListResponse": [
     "issues",
     "openCount",
@@ -2826,6 +2853,11 @@
   "Admin\\Offboarding\\CancellationRequest": [
     "reason"
   ],
+  "Admin\\Offboarding\\ExecuteRequest": [
+    "waiver_reason",
+    "waiver_role",
+    "waiver_timestamp"
+  ],
   "Admin\\Offboarding\\OffboardingCancelRequest": [
     "reason"
   ],
@@ -3041,6 +3073,11 @@
     "catalog_digest",
     "catalog_version",
     "tables"
+  ],
+  "Admin\\Operations\\RLSTableDecision": [
+    "classification",
+    "table",
+    "reason"
   ],
   "Admin\\Operations\\RLSTableDiff": [
     "classification",
@@ -3517,6 +3554,15 @@
     "sources",
     "next_page_token"
   ],
+  "Admin\\Prediction\\SourceConfig": [
+    "conditional",
+    "etag_enabled",
+    "feed_channel_title",
+    "field_mapping",
+    "item_selector",
+    "producer_code",
+    "url"
+  ],
   "Admin\\Privacy\\PrivacyConsentListResponse": [
     "companySlug",
     "records",
@@ -3640,9 +3686,6 @@
     "companySlug",
     "name",
     "reason"
-  ],
-  "Admin\\ProtectedDomain\\ProtectedDomainExport": [
-    "names"
   ],
   "Admin\\ProtectedDomain\\ProtectedDomainExportName": [
     "name",
@@ -4475,9 +4518,6 @@
     "observedAt",
     "answer"
   ],
-  "Admin\\SiteDomain\\SiteAIConsentRequest": [
-    "termsVersion"
-  ],
   "Admin\\SiteDomain\\SiteAIKey": [
     "uuid",
     "provider",
@@ -4515,9 +4555,6 @@
     "claimedCrawlerHits",
     "referralVisits"
   ],
-  "Admin\\SiteDomain\\SiteAIPlatformUsage": [
-    "samplingMonthlyCapUsdMicros"
-  ],
   "Admin\\SiteDomain\\SiteAISettings": [
     "aiMode",
     "aiProvider",
@@ -4533,11 +4570,6 @@
     "aiMode",
     "monthlyCapUsdMicros",
     "aiProvider"
-  ],
-  "Admin\\SiteDomain\\SiteAITenantUsage": [
-    "aiMode",
-    "monthlyCapUsdMicros",
-    "monthlyCapUsedUsdMicros"
   ],
   "Admin\\SiteDomain\\SiteAIUsageRow": [
     "tenantSlug",
@@ -6086,6 +6118,22 @@
     "observations",
     "pool"
   ],
+  "Admin\\SiteDomain\\SiteTraffic": [
+    "domainUuid",
+    "from",
+    "to",
+    "generatedAt",
+    "days",
+    "statusClasses",
+    "notFoundPaths",
+    "slowPaths",
+    "countries",
+    "referrerClasses",
+    "referrers",
+    "crawlers",
+    "coverage",
+    "totals"
+  ],
   "Admin\\SiteDomain\\SiteTrafficCount": [
     "key",
     "requests"
@@ -6104,6 +6152,56 @@
     "ai",
     "requests",
     "notFound"
+  ],
+  "Admin\\SiteDomain\\SiteTrafficDay": [
+    "date",
+    "coverage",
+    "hoursRead",
+    "hoursPartial",
+    "hoursFailed",
+    "hoursMissing",
+    "requests",
+    "bytes",
+    "notFound"
+  ],
+  "Admin\\SiteDomain\\SiteTrafficReferrer": [
+    "class",
+    "domain",
+    "requests"
+  ],
+  "Admin\\SiteDomain\\SiteTrafficReferrerClass": [
+    "class",
+    "requests"
+  ],
+  "Admin\\SiteDomain\\SiteTrafficSlowPath": [
+    "path",
+    "requests",
+    "p95Ms",
+    "maxMs",
+    "method",
+    "p50Ms",
+    "p99Ms",
+    "peakAt",
+    "peakP95Ms",
+    "days",
+    "errorCount"
+  ],
+  "Admin\\SiteDomain\\SiteTrafficSlowPathDay": [
+    "date",
+    "requests",
+    "p50Ms",
+    "p95Ms",
+    "p99Ms",
+    "maxMs",
+    "errorCount"
+  ],
+  "Admin\\SiteDomain\\SiteTrafficTotals": [
+    "requests",
+    "bytes",
+    "notFound",
+    "p95Ms",
+    "p50Ms",
+    "p99Ms"
   ],
   "Admin\\SiteDomain\\SiteTrendMonth": [
     "month",
@@ -8018,7 +8116,6 @@
     "logs",
     "health",
     "dependencies",
-    "codeEvidence",
     "nextCalls"
   ],
   "Analytics\\Telemetry\\IncidentRequest": [
@@ -8510,7 +8607,9 @@
   "AppHosting\\PoolBudget": [
     "cpuRequestMillicores",
     "memoryRequestMib",
-    "storageLimitMib"
+    "storageLimitMib",
+    "cpuLimitMillicores",
+    "memoryLimitMib"
   ],
   "AppHosting\\RemovalReceipt": [
     "reference",
@@ -8608,7 +8707,8 @@
     "packageSize",
     "sourceExclude",
     "routes",
-    "extraStorageGib"
+    "extraStorageGib",
+    "branch"
   ],
   "AppHosting\\ServerResources": [
     "cpuRequestMillicores",
@@ -9019,7 +9119,17 @@
     "scopes",
     "userUuid"
   ],
-  "Ingest\\CleanupApproval": [],
+  "Ingest\\Approval": [
+    "identity",
+    "expiresAt"
+  ],
+  "Ingest\\CleanupApproval": [
+    "expiresAt"
+  ],
+  "Ingest\\CleanupJetStream": [
+    "stream",
+    "consumers"
+  ],
   "Ingest\\CleanupJetStreamSelection": [
     "stream",
     "consumers",
@@ -9042,8 +9152,8 @@
     "reason",
     "approvedS3Prefixes",
     "approval",
-    "tenantSlug",
-    "jetStream"
+    "jetStream",
+    "tenantSlug"
   ],
   "Ingest\\CleanupJobItem": [
     "id",
@@ -9231,6 +9341,14 @@
     "title",
     "message"
   ],
+  "Ingest\\IngestMonitoringSummary": [
+    "ingest_requests_total",
+    "ingest_errors_total",
+    "event_segments_verified_rows_total",
+    "raw_events_landed_total",
+    "raw_storage_s3_total",
+    "raw_landing_s3_upload_failures_total"
+  ],
   "Ingest\\IngestObjectStorageState": [
     "available",
     "acceptedRawLandingPending",
@@ -9295,7 +9413,9 @@
     "rollupVerified",
     "rollupFailed",
     "compactionEligibleSources",
-    "compactionEstimatedObjectReduction"
+    "compactionEstimatedObjectReduction",
+    "eventsLastFailureUnix",
+    "eventsLastVerifiedUnix"
   ],
   "Ingest\\IngestSilentDropState": [
     "dropRatePerSecond"
@@ -9343,11 +9463,6 @@
     "lastFailureUnix",
     "lastFailureReason",
     "scheduler"
-  ],
-  "Ingest\\SystemMonitoringSummary": [
-    "generatedAt",
-    "totals",
-    "topTenants"
   ],
   "Ingest\\SystemMonitoringTenant": [
     "companySlug",
@@ -9446,18 +9561,6 @@
     "fieldMapping",
     "framing",
     "enabled"
-  ],
-  "Problem": [
-    "type",
-    "title",
-    "status",
-    "detail",
-    "code",
-    "instance",
-    "traceId",
-    "fields",
-    "retryability",
-    "machineAccess"
   ],
   "ProjectSecrets\\BindingMetadata": [
     "bindingId",
@@ -10744,9 +10847,9 @@
     "expectedRevision"
   ],
   "Storefront\\Scope": [
-    "AppUUID",
-    "BuyerCompanyUUID",
-    "SellerCompanyUUID"
+    "appUuid",
+    "buyerCompanyUuid",
+    "sellerCompanyUuid"
   ],
   "Storefront\\SelectStorefrontAnalyticsDestination": [
     "siteUuid"

@@ -1,16 +1,17 @@
 mod support;
 
-use custd_sdk::{CustdClient, Error, EventEnvelope, SendEventsRequest};
+use custd_sdk::{CleanupJobCreateRequest, CustdClient, Error, EventEnvelope, SendEventsRequest};
 use support::{FakeServer, answer};
 
 const JOB: &str = r#"{"jobId":1,"jobUuid":"j-1","status":"queued","tenantSlug":"acme","scopeHash":"h",
-"holdKind":"none","approval":{"Identity":"ops","ExpiresAt":"2026-12-01T00:00:00Z"},"items":null,
+"holdKind":"none","approval":{"identity":"ops","expiresAt":"2026-12-01T00:00:00Z"},"items":null,
 "createdAt":"2026-11-26T00:00:00Z"}"#;
 
 #[test]
 fn cleanup_job_calls_alone_carry_the_acting_company() {
     let server = FakeServer::start(vec![
         answer(200, r#"{"jobs":[]}"#),
+        answer(202, JOB),
         answer(200, JOB),
         answer(200, JOB),
         answer(200, r#"{"jobUuid":"j-1","status":"completed","proof":{}}"#),
@@ -22,13 +23,22 @@ fn cleanup_job_calls_alone_carry_the_acting_company() {
     let client = CustdClient::new(&server.base_url, "t").with_acting_company("acme");
 
     client.list_cleanup_jobs().unwrap();
-    client.get_cleanup_job("j-1").unwrap();
+    client
+        .create_cleanup_job(&CleanupJobCreateRequest {
+            tenant_slug: Some("acme".to_owned()),
+            ..CleanupJobCreateRequest::default()
+        })
+        .unwrap();
+    let job = client.get_cleanup_job("j-1").unwrap();
+    assert_eq!(job.approval.identity, "ops");
+    assert_eq!(job.approval.expires_at, "2026-12-01T00:00:00Z");
     client.cancel_cleanup_job("j-1").unwrap();
     client.get_cleanup_job_proof("j-1").unwrap();
     client.get_current_account().unwrap();
 
     for (method, target) in [
         ("GET", "/api/v1/cleanup/jobs"),
+        ("POST", "/api/v1/cleanup/jobs"),
         ("GET", "/api/v1/cleanup/jobs/j-1"),
         ("POST", "/api/v1/cleanup/jobs/j-1"),
         ("GET", "/api/v1/cleanup/jobs/j-1/proof"),

@@ -19,6 +19,17 @@ from .shared_types import (
     ReportingQueryRequest,
 )
 
+# Kind of a listed setup template.
+ReportingPackSetupTemplateKind = Literal[
+    "managed_audit_security",
+    "commerce_funnel",
+    "export_health",
+    "performance_timing",
+    "source_investigation",
+    "log_observability",
+    "app_traffic",
+]
+
 # Executive confidence status.
 ReportingTrustStatus = Literal["healthy", "partial", "unavailable", "unknown"]
 
@@ -217,7 +228,7 @@ class ReportingPackSetupBindingField(TypedDict):
 class ReportingPackSetupTemplate(TypedDict):
     """Reporting pack setup template."""
 
-    kind: str
+    kind: ReportingPackSetupTemplateKind
     displayName: str
     definition: PackDefinition
     bindings: list[ReportingPackSetupBindingField]
@@ -233,7 +244,7 @@ class ReportingPackSetupTemplateBindRequest(TypedDict):
 class ReportingPackSetupTemplateBindResponse(TypedDict):
     """Reporting pack setup template bind response."""
 
-    kind: str
+    kind: ReportingPackSetupTemplateKind
     definition: PackDefinition
 
 
@@ -343,9 +354,12 @@ class ReportingPacksAdminClient:
         )
 
     def bind_setup_template(
-        self, kind: str, request: ReportingPackSetupTemplateBindRequest
+        self, kind: ReportingPackSetupTemplateKind, request: ReportingPackSetupTemplateBindRequest
     ) -> ReportingPackSetupTemplateBindResponse:
-        """Bind a reviewed setup template to client fields."""
+        """Bind a reviewed setup template to client fields.
+
+        ``kind``: Kind of a listed setup template.
+        """
         return decode(
             ReportingPackSetupTemplateBindResponse,
             send(

@@ -5,7 +5,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Result;
 use crate::api_path::{NO_BODY, path_value};
-use crate::client::CustdClient;
+use crate::client::{CustdClient, OWNING_USER, given_headers};
 use crate::transport::Method;
 
 /// Auth domain binding.
@@ -229,7 +229,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Reserve a hostname a proven company domain covers for the environment.
@@ -244,7 +249,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Put, &path, Some(request))
+        self.call_with_headers(
+            Method::Put,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Admit the environment's reserved realm into installed capacity.
@@ -258,7 +268,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Disable the authentication domain.
@@ -272,7 +287,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Pin one realm component to an exact incident image identity.
@@ -316,7 +336,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Release the authentication domain.
@@ -330,7 +355,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Retry authentication domain provisioning.
@@ -344,6 +374,11 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 }

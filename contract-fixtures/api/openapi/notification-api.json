@@ -568,6 +568,7 @@
           },
           "variables": {
             "additionalProperties": {},
+            "description": "Values for the template's declared variables, by name.",
             "type": "object"
           },
           "version": {
@@ -861,6 +862,7 @@
           },
           "variables": {
             "additionalProperties": {},
+            "description": "Values for the template's declared variables, by name.",
             "type": "object"
           },
           "version": {

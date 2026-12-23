@@ -15,6 +15,8 @@ final readonly class RLSPlan
 {
     /**
      * @param list<string> $targetTables
+     * @param list<RLSTableDecision> $expectedState The catalogue's decision for every table when the plan was
+     *     made.
      */
     public function __construct(
         public string $actorId,
@@ -28,7 +30,7 @@ final readonly class RLSPlan
         public string $planUuid,
         public string $reversibleSqlDigest,
         public array $targetTables,
-        public mixed $expectedState,
+        public array $expectedState,
     ) {
     }
 
@@ -46,7 +48,7 @@ final readonly class RLSPlan
             Fields::string($payload, 'plan_uuid'),
             Fields::string($payload, 'reversible_sql_digest'),
             Fields::strings($payload, 'target_tables'),
-            Fields::raw($payload, 'expected_state'),
+            array_map(RLSTableDecision::fromPayload(...), Fields::objects($payload, 'expected_state')),
         );
     }
 }

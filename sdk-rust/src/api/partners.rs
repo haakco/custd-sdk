@@ -9,10 +9,7 @@ use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
-use crate::{
-    PartnerSettlementMode, PartnerTaxStatus, ReferralRetryStatus, ReferralReviewEventType, Result,
-    StorefrontMoney,
-};
+use crate::{Result, StorefrontMoney};
 
 /// Accept partner invitation.
 #[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -135,6 +132,25 @@ pub struct PartnerSettlementPreference {
     pub recorded_at: String,
 }
 
+/// Partner settlement preference mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PartnerSettlementMode {
+    #[serde(rename = "payout")]
+    Payout,
+    #[serde(rename = "set_off")]
+    SetOff,
+}
+
+impl PartnerSettlementMode {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Payout => "payout",
+            Self::SetOff => "set_off",
+        }
+    }
+}
+
 /// Partner settlement selection.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -170,6 +186,25 @@ pub struct PartnerTaxDisclosureSelection {
     pub current: Option<PartnerTaxDisclosure>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub next: Option<PartnerTaxDisclosure>,
+}
+
+/// Partner tax disclosure status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum PartnerTaxStatus {
+    #[serde(rename = "registered")]
+    Registered,
+    #[serde(rename = "not_registered")]
+    NotRegistered,
+}
+
+impl PartnerTaxStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Registered => "registered",
+            Self::NotRegistered => "not_registered",
+        }
+    }
 }
 
 /// Product terms page.
@@ -291,6 +326,40 @@ pub struct ReferralReviewItem {
     pub first_received_on: Option<String>,
 }
 
+/// Referral review item event type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ReferralReviewEventType {
+    #[serde(rename = "billing.invoice.issued")]
+    BillingInvoiceIssued,
+    #[serde(rename = "billing.invoice.set_off")]
+    BillingInvoiceSetOff,
+    #[serde(rename = "billing.invoice.set_off_reversed")]
+    BillingInvoiceSetOffReversed,
+    #[serde(rename = "billing.payment.settled")]
+    BillingPaymentSettled,
+    #[serde(rename = "billing.payment.refunded")]
+    BillingPaymentRefunded,
+    #[serde(rename = "billing.receipt.issued")]
+    BillingReceiptIssued,
+    #[serde(rename = "billing.credit_note.issued")]
+    BillingCreditNoteIssued,
+}
+
+impl ReferralReviewEventType {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::BillingInvoiceIssued => "billing.invoice.issued",
+            Self::BillingInvoiceSetOff => "billing.invoice.set_off",
+            Self::BillingInvoiceSetOffReversed => "billing.invoice.set_off_reversed",
+            Self::BillingPaymentSettled => "billing.payment.settled",
+            Self::BillingPaymentRefunded => "billing.payment.refunded",
+            Self::BillingReceiptIssued => "billing.receipt.issued",
+            Self::BillingCreditNoteIssued => "billing.credit_note.issued",
+        }
+    }
+}
+
 /// Referral review page.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -311,6 +380,28 @@ pub struct ReferralReviewRetry {
     pub has_more: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub failure_code: Option<String>,
+}
+
+/// Referral review retry status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ReferralRetryStatus {
+    #[serde(rename = "blocked")]
+    Blocked,
+    #[serde(rename = "requeued")]
+    Requeued,
+    #[serde(rename = "no_review_to_retry")]
+    NoReviewToRetry,
+}
+
+impl ReferralRetryStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Blocked => "blocked",
+            Self::Requeued => "requeued",
+            Self::NoReviewToRetry => "no_review_to_retry",
+        }
+    }
 }
 
 /// Referral terms version.

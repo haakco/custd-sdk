@@ -3,28 +3,6 @@
 
 use serde::{Deserialize, Serialize};
 
-/// Extraction tier policy for an app processing job.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AppProcessingMode {
-    #[serde(rename = "deterministic")]
-    Deterministic,
-    #[serde(rename = "auto")]
-    Auto,
-    #[serde(rename = "vision")]
-    Vision,
-}
-
-impl AppProcessingMode {
-    /// Returns the wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Deterministic => "deterministic",
-            Self::Auto => "auto",
-            Self::Vision => "vision",
-        }
-    }
-}
-
 /// Strategy controlling conflict resolution during [`three_way_merge`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ProcessingMergeStrategy {

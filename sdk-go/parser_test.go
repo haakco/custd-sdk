@@ -82,7 +82,7 @@ func TestParserCreateSendsTheSaveBody(t *testing.T) {
 	parser, err := client.Parsers.Create(context.Background(), ParserSaveRequest{
 		Code:            "nginx-combined",
 		Name:            "Nginx combined",
-		ParserType:      string(ParserTypeRegex),
+		ParserType:      ParserTypeRegex,
 		Pattern:         strPtr(`^\S+`),
 		TimestampFormat: "2006-01-02T15:04:05Z07:00",
 		FieldMapping:    map[string]string{"client_ip": "context.ip"},
@@ -118,7 +118,7 @@ func TestParserUpdateAndDeleteAddressTheExplicitUUID(t *testing.T) {
 	doer := newCaptureDoer(http.StatusOK, parserDefinitionFixture)
 	client := newAdminTestClient(t, doer, "http://localhost:8080")
 	if _, err := client.Parsers.Update(context.Background(), uuid, ParserSaveRequest{
-		Code: "nginx-combined", Name: "Nginx combined", ParserType: string(ParserTypeRegex),
+		Code: "nginx-combined", Name: "Nginx combined", ParserType: ParserTypeRegex,
 		Pattern: strPtr(`^\S+`), FieldMapping: map[string]string{}, Enabled: &enabled,
 	}); err != nil {
 		t.Fatal(err)
@@ -199,7 +199,7 @@ func TestParserFramingRoundTripsAndIsRevisionPinned(t *testing.T) {
 	client := newAdminTestClient(t, doer, "http://localhost:8080")
 
 	parser, err := client.Parsers.Create(context.Background(), ParserSaveRequest{
-		Code: "docker", Name: "Docker", ParserType: string(ParserTypeJSON),
+		Code: "docker", Name: "Docker", ParserType: ParserTypeJSON,
 		TimestampFormat: "2006-01-02T15:04:05Z07:00", FieldMapping: map[string]string{},
 		Framing: &ParserFramingRequest{Type: ParserFramingDockerJSON, MaxRecordBytes: new(int64(262144)), MaxLines: new(int64(200))},
 	})
@@ -214,7 +214,7 @@ func TestParserFramingRoundTripsAndIsRevisionPinned(t *testing.T) {
 	if !sameJSON(string(body["framing"]), `{"type":"docker-json","maxRecordBytes":262144,"maxLines":200}`) {
 		t.Fatalf("framing body = %s", body["framing"])
 	}
-	if parser.Framing.Type != string(ParserFramingDockerJSON) ||
+	if parser.Framing.Type != ParserFramingDockerJSON ||
 		parser.Framing.MaxLines != 200 {
 		t.Fatalf("decoded framing = %+v", parser.Framing)
 	}
@@ -233,7 +233,7 @@ func TestParserRejectsUnsupportedFramingBeforeSending(t *testing.T) {
 	}{
 		{"create", func(p *ParserClient) error {
 			_, err := p.Create(context.Background(), ParserSaveRequest{
-				Code: "x", Name: "x", ParserType: string(ParserTypeJSON),
+				Code: "x", Name: "x", ParserType: ParserTypeJSON,
 				TimestampFormat: "t", FieldMapping: map[string]string{}, Framing: framing,
 			})
 			return err
@@ -273,7 +273,7 @@ func TestParserPreviewDecodesFramingOutcome(t *testing.T) {
 		Parser: ParserPreviewDefinition{
 			Code: "php", Name: "PHP", ParserType: ParserTypeRegex, Pattern: strPtr(`^\S+`),
 			FieldMapping: map[string]string{},
-			Framing:      &ParserPreviewFraming{Type: string(ParserFramingPHPMultiline)},
+			Framing:      &ParserPreviewFraming{Type: ParserFramingPHPMultiline},
 		},
 		Sample: "x", MaxLines: new(int64(5)),
 	})
@@ -303,7 +303,7 @@ func TestParserFramingRejectsOutOfRangeBounds(t *testing.T) {
 			doer := newCaptureDoer(http.StatusCreated, parserDefinitionFixture)
 			client := newAdminTestClient(t, doer, "http://localhost:8080")
 			_, err := client.Parsers.Create(context.Background(), ParserSaveRequest{
-				Code: "x", Name: "x", ParserType: string(ParserTypeJSON),
+				Code: "x", Name: "x", ParserType: ParserTypeJSON,
 				TimestampFormat: "t", FieldMapping: map[string]string{}, Framing: testCase.framing,
 			})
 			if err == nil {

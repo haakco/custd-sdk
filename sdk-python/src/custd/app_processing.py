@@ -3,10 +3,6 @@
 from typing import Literal, NotRequired, TypedDict
 
 __all__ = [
-    "APP_PROCESSING_MODE_AUTO",
-    "APP_PROCESSING_MODE_DETERMINISTIC",
-    "APP_PROCESSING_MODE_VISION",
-    "AppProcessingMode",
     "PROCESSING_MERGE_KEEP_USER_EDITS",
     "PROCESSING_MERGE_MANUAL",
     "PROCESSING_MERGE_PREFER_NEW_RESULT",
@@ -16,10 +12,6 @@ __all__ = [
     "three_way_merge",
 ]
 
-AppProcessingMode = Literal["deterministic", "auto", "vision"]
-APP_PROCESSING_MODE_DETERMINISTIC: AppProcessingMode = "deterministic"
-APP_PROCESSING_MODE_AUTO: AppProcessingMode = "auto"
-APP_PROCESSING_MODE_VISION: AppProcessingMode = "vision"
 ProcessingMergeStrategy = Literal["KEEP_USER_EDITS", "PREFER_NEW_RESULT", "MANUAL"]
 PROCESSING_MERGE_KEEP_USER_EDITS: ProcessingMergeStrategy = "KEEP_USER_EDITS"
 PROCESSING_MERGE_PREFER_NEW_RESULT: ProcessingMergeStrategy = "PREFER_NEW_RESULT"

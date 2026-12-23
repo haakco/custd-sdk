@@ -20,7 +20,8 @@ func (c *OAuthClientAdmissionAdminClient) List(ctx context.Context, companySlug 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		needs: []string{"companySlug"},
+		needs:         []string{"companySlug"},
+		actingCompany: true,
 	})
 }
 

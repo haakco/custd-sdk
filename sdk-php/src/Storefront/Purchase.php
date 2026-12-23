@@ -13,6 +13,12 @@ use HaakCo\Custd\Fields;
  */
 final readonly class Purchase
 {
+    /**
+     * @param PurchaseStatus::* $status
+     * @param PurchaseCheckoutState::*|null $checkoutState
+     * @param PurchasePaymentStatus::*|null $paymentStatus
+     * @param PurchaseActivationStatus::*|null $activationStatus
+     */
     public function __construct(
         public string $invoiceUuid,
         public string $invoiceNumber,

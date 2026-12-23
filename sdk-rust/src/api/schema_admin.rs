@@ -19,6 +19,7 @@ pub struct SchemaActionDryRunRequest {
     pub event_type_slug: String,
     pub schema_json: String,
     pub dialect: String,
+    /// Events to check against the schema, each any JSON value.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub samples: Vec<Value>,
 }

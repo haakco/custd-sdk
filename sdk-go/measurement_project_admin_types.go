@@ -14,7 +14,8 @@ type MeasurementCalibrationExerciseCreate struct {
 	ActualValue *float64 `json:"actualValue,omitempty"`
 	Contained   *bool    `json:"contained,omitempty"`
 	// Omitted means 0.
-	LowerBound *float64       `json:"lowerBound,omitempty"`
+	LowerBound *float64 `json:"lowerBound,omitempty"`
+	// Your own facts about the exercise; any JSON.
 	Metadata   map[string]any `json:"metadata,omitzero"`
 	PriorUUID  string         `json:"priorUuid,omitempty"`
 	ResolvedAt string         `json:"resolvedAt,omitempty"`

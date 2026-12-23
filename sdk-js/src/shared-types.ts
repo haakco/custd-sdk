@@ -171,7 +171,7 @@ export type DashboardSharePolicy = {
 /** Dashboard share policy comparison presets. */
 export type DashboardSharePolicyComparisonPresets = "previous_period" | "previous_year";
 
-/** Dashboard share policy relative ranges. */
+/** The last that many days, such as 7d. */
 export type DashboardSharePolicyRelativeRanges = "1d" | "7d" | "14d" | "30d" | "90d";
 
 /** Data space entitlement state. */
@@ -431,6 +431,20 @@ export type SiteLighthouseScores = {
   seo?: number;
 };
 
+/** Machine access area setting area. */
+export const MACHINE_ACCESS_AREAS = {
+  sites: "sites",
+  reporting: "reporting",
+  privacyErasure: "privacy_erasure",
+  destructiveJobs: "destructive_jobs",
+  usersAccess: "users_access",
+  provisioning: "provisioning_credentials",
+  ingestSchemas: "ingest_schemas",
+  usageBilling: "usage_billing",
+} as const;
+/** Machine access area setting area. */
+export type MachineAccessArea = (typeof MACHINE_ACCESS_AREAS)[keyof typeof MACHINE_ACCESS_AREAS];
+
 /** Match predicate. */
 export type MatchPredicate = {
   selector: string;
@@ -599,9 +613,6 @@ export type PackMetricCalculation =
   | "rate"
   | "integral";
 
-/** Pack metric canonical unit. */
-export type CanonicalUnit = "W" | "kW" | "Wh" | "kWh" | "V" | "A" | "L" | "Cel" | "By" | "1";
-
 /** Pack metric flow result. */
 export type PackMetricFlowResult =
   | "steps"
@@ -724,9 +735,28 @@ export type ProducerProvisionCreate = {
   allowedEnvironments?: string[];
   displayName?: string;
   environment?: string;
-  scopeTemplate?: string;
+  scopeTemplate?: ProducerScopeTemplate;
   scopes?: string[];
 };
+
+/** Producer provision request scope template. */
+export type ProducerScopeTemplate =
+  | "events"
+  | "hosting-campaign-render"
+  | "hosting-email-delivery"
+  | "hosting-email-export"
+  | "hosting-panel-read"
+  | "managed-audit"
+  | "managed-audit-event-read"
+  | "managed-audit-reporting-read"
+  | "managed-audit-reporting-subject-insight"
+  | "schemas"
+  | "site-ai-manage"
+  | "site-ai-read"
+  | "site-insights"
+  | "site-insights-attesting"
+  | "site-insights-read"
+  | "site-search-pool";
 
 /** Producer provision response. */
 export type ProvisionedProducerCredentials = {
@@ -803,7 +833,7 @@ export type ReportingReconciliation = {
   observedAt?: string;
   selectedSourceKey?: string;
   selectedSourceSeries?: string;
-  unit?: ReportingReconciliationUnit;
+  unit?: CanonicalUnit;
   value?: number;
 };
 
@@ -812,9 +842,6 @@ export type ReportingReconciliationAvailability = "available" | "unavailable";
 
 /** Reconciliation result status. */
 export type ReportingReconciliationStatus = "available" | "stale" | "unavailable";
-
-/** Reconciliation result unit. */
-export type ReportingReconciliationUnit = "W" | "kW" | "Wh" | "kWh" | "V" | "A" | "L" | "Cel" | "By" | "1";
 
 /** Record. */
 export type CompanyDomainRecord = {
@@ -1135,10 +1162,11 @@ export type SiteSearchTotals = {
 /** Selector definition. */
 export type SelectorDefinition = {
   selector: string;
+  /** The JSON type the selector reads; empty when the selector is unset. */
   type: SelectorDefinitionType;
 };
 
-/** Selector definition type. */
+/** The JSON type the selector reads; empty when the selector is unset. */
 export type SelectorDefinitionType = "" | "string" | "integer" | "number";
 
 /** Semantic series. */
@@ -1489,15 +1517,12 @@ export type ReportingSourceContribution = {
   observedAt?: string;
   selected?: boolean;
   stale?: boolean;
-  unit?: ReportingSourceContributionUnit;
+  unit?: CanonicalUnit;
   value?: number;
 };
 
 /** Source contribution availability. */
 export type ReportingSourceContributionAvailability = "available" | "unavailable";
-
-/** Source contribution unit. */
-export type ReportingSourceContributionUnit = "W" | "kW" | "Wh" | "kWh" | "V" | "A" | "L" | "Cel" | "By" | "1";
 
 /** Source divergence. */
 export type ReportingSourceDivergence = {
@@ -1614,6 +1639,13 @@ export type TrustDiagnostics = {
   safeFields: string[];
   redactionGuard: string[];
 };
+
+/**
+ * A measured value's unit, as a UCUM code. `W`: watts; `kW`: kilowatts; `Wh`: watt-hours; `kWh`: kilowatt-
+ * hours; `V`: volts; `A`: amperes; `L`: litres; `Cel`: degrees Celsius; `By`: bytes; `1`: a plain number with
+ * no unit.
+ */
+export type CanonicalUnit = "W" | "kW" | "Wh" | "kWh" | "V" | "A" | "L" | "Cel" | "By" | "1";
 
 /** Widget definition. */
 export type PackWidgetDefinition = {

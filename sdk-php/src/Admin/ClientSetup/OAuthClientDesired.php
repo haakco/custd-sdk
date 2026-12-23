@@ -11,6 +11,9 @@ namespace HaakCo\Custd\Admin\ClientSetup;
  */
 final readonly class OAuthClientDesired
 {
+    /**
+     * @param OAuthClientPurposeProfile::* $purposeProfile
+     */
     public function __construct(
         public string $clientId,
         public string $purposeProfile,

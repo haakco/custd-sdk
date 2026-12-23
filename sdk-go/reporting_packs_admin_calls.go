@@ -124,10 +124,14 @@ func (c *ReportingPacksAdminClient) ListSetupTemplates(ctx context.Context) (*Re
 
 // BindSetupTemplate sends POST /api/v1/admin/reporting-packs/setup-templates/{kind}/bind: bind a reviewed
 // setup template to client fields.
-func (c *ReportingPacksAdminClient) BindSetupTemplate(ctx context.Context, kind string, req ReportingPackSetupTemplateBindRequest) (*ReportingPackSetupTemplateBindResponse, error) {
+func (c *ReportingPacksAdminClient) BindSetupTemplate(
+	ctx context.Context,
+	kind ReportingPackSetupTemplateKind,
+	req ReportingPackSetupTemplateBindRequest,
+) (*ReportingPackSetupTemplateBindResponse, error) {
 	return callFor[ReportingPackSetupTemplateBindResponse](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/admin/reporting-packs/setup-templates/{kind}/bind",
-		values: []string{kind},
+		values: []string{string(kind)},
 		body:   req,
 	})
 }

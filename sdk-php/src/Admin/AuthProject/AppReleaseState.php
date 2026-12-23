@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin\AuthProject;
 
 /**
- * Release summary state.
+ * Release state.
  * A value Custd adds later still decodes as a plain string.
  */
 final class AppReleaseState

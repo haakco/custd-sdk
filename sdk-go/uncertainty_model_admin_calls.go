@@ -22,7 +22,8 @@ func (c *UncertaintyModelAdminClient) Create(ctx context.Context, companySlug st
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -34,6 +35,7 @@ func (c *UncertaintyModelAdminClient) List(ctx context.Context, companySlug stri
 			"companySlug": queryText(companySlug),
 			"source":      queryText(source),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -46,6 +48,7 @@ func (c *UncertaintyModelAdminClient) Get(ctx context.Context, companySlug strin
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -58,6 +61,7 @@ func (c *UncertaintyModelAdminClient) Delete(ctx context.Context, companySlug st
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -75,7 +79,8 @@ func (c *UncertaintyModelAdminClient) Copy(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -93,7 +98,8 @@ func (c *UncertaintyModelAdminClient) CreateVersion(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -106,6 +112,7 @@ func (c *UncertaintyModelAdminClient) ListVersions(ctx context.Context, companyS
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -118,5 +125,6 @@ func (c *UncertaintyModelAdminClient) GetVersion(ctx context.Context, companySlu
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }

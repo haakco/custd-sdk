@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\Offboarding\CancellationRequest;
+use HaakCo\Custd\Admin\Offboarding\ExecuteRequest;
 use HaakCo\Custd\Admin\Offboarding\OffboardingCancelRequest;
 use HaakCo\Custd\Admin\Offboarding\OffboardingExportResponse;
 use HaakCo\Custd\Admin\Offboarding\OffboardingPreviewResponse;
@@ -56,11 +57,12 @@ trait OffboardingClientOperations
     /**
      * Execute destructive tenant offboarding.
      */
-    public function execute(string $requestUuid): TenantOffboardingReceipt
+    public function execute(string $requestUuid, ?ExecuteRequest $request = null): TenantOffboardingReceipt
     {
         return TenantOffboardingReceipt::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/offboarding/requests/' . Path::segment($requestUuid) . '/execute',
+            body: $request?->serialise(),
         ));
     }
 

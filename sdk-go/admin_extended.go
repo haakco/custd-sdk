@@ -31,7 +31,8 @@ func (c *SubjectExportAdminClient) Download(
 ) (*SubjectExportDownload, error) {
 	file, err := c.admin.client.openDownload(ctx, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/admin/subject-exports/{requestId}/download",
-		values: []string{requestID}, query: url.Values{"scope": queryText(scope)}, needs: []string{"scope"},
+		actingCompany: true,
+		values:        []string{requestID}, query: url.Values{"scope": queryText(scope)}, needs: []string{"scope"},
 	}, "subject export download")
 	if err != nil {
 		return nil, err
@@ -80,6 +81,7 @@ func (c *AuditAdminClient) ExportEvents(
 	params.Set("format", string(format))
 	file, err := c.admin.client.openDownload(ctx, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/admin/audit/events/export", query: params,
+		actingCompany: true,
 	}, "audit export")
 	if err != nil {
 		return nil, err

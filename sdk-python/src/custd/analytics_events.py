@@ -84,6 +84,7 @@ class AnalyticsEventTiming(TypedDict):
 class AnalyticsEventQueryResponse(TypedDict):
     """Analytics events query response."""
 
+    # One object per event: column name to value. The selected columns decide the keys.
     results: list[dict[str, Any]]
     count: int
     sources: list[AnalyticsEventSourceSummary]
@@ -131,6 +132,7 @@ class AnalyticsEventRangeBucket(TypedDict):
 class AnalyticsEventRangeQueryResponse(TypedDict):
     """Analytics range query response."""
 
+    # One object per event: column name to value. The selected columns decide the keys.
     rows: list[dict[str, Any]]
     count: int
     buckets: list[AnalyticsEventRangeBucket]
@@ -266,6 +268,7 @@ class TelemetrySavedQuery(TypedDict):
     queryUuid: str
     queryName: str
     signalKind: str
+    # The filter as it was saved; the caller's own JSON.
     filter: dict[str, Any]
     createdAt: str
     updatedAt: str
@@ -389,7 +392,6 @@ class TelemetryIncidentContext(TypedDict):
     """Incident context."""
 
     anchor: str
-    codeEvidence: NotRequired[Any]
     dependencies: NotRequired[list[TelemetryServiceDependency]]
     health: NotRequired[TelemetryRuntimeHealth]
     logs: NotRequired[list[TelemetryLogEntry]]
@@ -443,6 +445,7 @@ class SavedQueryRequest(TypedDict):
     signalKind: SavedQueryRequestSignalKind
     # Ignored; the server sets it.
     createdAt: NotRequired[str]
+    # Stored and returned unchanged; the caller's own JSON.
     filter: NotRequired[dict[str, Any]]
     # Query to update; omitted creates a new one.
     queryUuid: NotRequired[str]

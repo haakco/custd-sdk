@@ -6,17 +6,18 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
+use crate::{ErrorIssueState, Result};
 
 /// Breadcrumb.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ErrorIssueBreadcrumb {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub category: Option<String>,
+    /// Facts about the breadcrumb; the keys depend on its type.
     #[serde(
         default,
         deserialize_with = "null_as_empty",
@@ -92,28 +93,6 @@ pub struct ErrorIssueListResponse {
     pub next_cursor: Option<String>,
 }
 
-/// Error issue state.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ErrorIssueState {
-    #[serde(rename = "open")]
-    Open,
-    #[serde(rename = "resolved")]
-    Resolved,
-    #[serde(rename = "ignored")]
-    Ignored,
-}
-
-impl ErrorIssueState {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Open => "open",
-            Self::Resolved => "resolved",
-            Self::Ignored => "ignored",
-        }
-    }
-}
-
 /// Error issue state request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ErrorIssueStateRequest {
@@ -133,6 +112,7 @@ pub struct ErrorIssueEvent {
     pub breadcrumbs: Vec<ErrorIssueBreadcrumb>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub commit: Option<String>,
+    /// Named groups of facts, such as os or runtime; any JSON.
     #[serde(
         default,
         deserialize_with = "null_as_empty",
@@ -149,6 +129,7 @@ pub struct ErrorIssueEvent {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub exceptions: Vec<ErrorIssueException>,
+    /// Facts the app attached; any JSON.
     #[serde(
         default,
         deserialize_with = "null_as_empty",

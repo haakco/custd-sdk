@@ -16,8 +16,9 @@ final readonly class Event
     /**
      * @param list<Exception> $exceptions
      * @param list<Breadcrumb> $breadcrumbs
-     * @param array<string, array<string, mixed>> $contexts
-     * @param array<string, mixed> $extra
+     * @param array<string, array<string, mixed>> $contexts Named groups of facts, such as os or runtime; any
+     *     JSON.
+     * @param array<string, mixed> $extra Facts the app attached; any JSON.
      * @param array<string, string> $tags
      * @param list<Thread> $threads
      */

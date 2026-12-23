@@ -4,11 +4,11 @@
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
+use crate::{CompanyDomainRecord, Result};
 
 /// Campaign tracking counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -198,17 +198,6 @@ pub struct CampaignMessageArchiveItem {
 pub struct CampaignMessageArchiveList {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub items: Vec<CampaignMessageArchiveItem>,
-}
-
-/// Record.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct CompanyDomainRecord {
-    /// Always TXT.
-    pub r#type: String,
-    /// The record's full name, such as _custd-challenge.example.com.
-    pub name: String,
-    /// The record's value.
-    pub value: String,
 }
 
 /// What to read: read campaign open and click tracking metrics.

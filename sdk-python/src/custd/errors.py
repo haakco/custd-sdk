@@ -1,13 +1,17 @@
 """What a refused or failed call raises."""
 
+from __future__ import annotations
+
 import json
 from contextvars import ContextVar
-from typing import Any, TypedDict
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    from .ingest_types import MachineAccessBlock
 
 __all__ = [
     "MACHINE_ACCESS_BLOCKED_CODE",
     "MACHINE_ACCESS_UNAVAILABLE_CODE",
-    "MachineAccessBlock",
     "RequestError",
     "RetryableError",
     "ValidationError",
@@ -27,18 +31,6 @@ class RetryableError(RuntimeError):
 
 MACHINE_ACCESS_BLOCKED_CODE = "machine_access_blocked"
 MACHINE_ACCESS_UNAVAILABLE_CODE = "machine_access_unavailable"
-
-
-class MachineAccessBlock(TypedDict):
-    """Why a machine access setting refused a request: the area, and which setting blocked it.
-
-    ``blockedBy`` is ``company``, ``machine`` or ``support_automation`` (an open set).
-    """
-
-    area: str
-    blockedBy: str
-    companySlug: str
-    clientId: str
 
 
 class RequestError(RuntimeError):
@@ -100,12 +92,8 @@ def _machine_access_block(payload: dict[str, Any]) -> MachineAccessBlock | None:
     block = payload.get("machineAccess")
     if not isinstance(block, dict):
         return None
-    return MachineAccessBlock(
-        area=str(block.get("area") or ""),
-        blockedBy=str(block.get("blockedBy") or ""),
-        companySlug=str(block.get("companySlug") or ""),
-        clientId=str(block.get("clientId") or ""),
-    )
+    keys = ("area", "blockedBy", "companySlug", "clientId")
+    return cast("MachineAccessBlock", {key: str(block.get(key) or "") for key in keys})
 
 
 def _problem_retryability(payload: dict[str, Any], status: int) -> str:

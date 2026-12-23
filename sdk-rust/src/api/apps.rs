@@ -8,7 +8,7 @@ use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
 use crate::api_path::{NO_BODY, api_path, path_value};
-use crate::client::{CustdClient, IDEMPOTENCY_KEY};
+use crate::client::{CustdClient, IDEMPOTENCY_KEY, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{
@@ -375,7 +375,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             "/api/v1/admin/apps",
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -387,13 +390,23 @@ impl CustdClient {
             &[("after", after.map(str::to_owned))],
             None,
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Read one app.
     pub fn get_app(&self, slug: &str) -> Result<AppOverview> {
         let path = format!("/api/v1/admin/apps/{}", path_value(slug)?);
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Record an app's audit events.
@@ -412,7 +425,12 @@ impl CustdClient {
             "/api/v1/admin/apps/{}/deploy-credentials",
             path_value(slug)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// List an app's CI deploy credentials.
@@ -421,7 +439,12 @@ impl CustdClient {
             "/api/v1/admin/apps/{}/deploy-credentials",
             path_value(slug)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Delete an app's CI deploy credential.
@@ -431,14 +454,24 @@ impl CustdClient {
             path_value(slug)?,
             path_value(client_id)?
         );
-        self.call(Method::Delete, &path, NO_BODY)
-            .map(|_: IgnoredAny| ())
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+        .map(|_: IgnoredAny| ())
     }
 
     /// Remove an app's hosting only.
     pub fn remove_hosted_app_only(&self, slug: &str) -> Result<HostedAppRemovalResult> {
         let path = format!("/api/v1/admin/apps/{}/hosting", path_value(slug)?);
-        self.call(Method::Delete, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Declare an app's native sign-in client.
@@ -452,7 +485,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -463,7 +499,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             NO_BODY,
         )
     }
@@ -490,7 +529,12 @@ impl CustdClient {
             "/api/v1/admin/apps/{}/purchase-handoff-credentials",
             path_value(slug)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// List an app's purchase handoff credentials.
@@ -502,7 +546,12 @@ impl CustdClient {
             "/api/v1/admin/apps/{}/purchase-handoff-credentials",
             path_value(slug)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Revoke a purchase handoff credential.
@@ -512,8 +561,13 @@ impl CustdClient {
             path_value(slug)?,
             path_value(client_id)?
         );
-        self.call(Method::Delete, &path, NO_BODY)
-            .map(|_: IgnoredAny| ())
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+        .map(|_: IgnoredAny| ())
     }
 
     /// Repair an app's setup.
@@ -522,7 +576,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             NO_BODY,
         )
     }
@@ -533,7 +590,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             NO_BODY,
         )
     }
@@ -548,7 +608,12 @@ impl CustdClient {
             "/api/v1/admin/apps/{}/server-credentials",
             path_value(slug)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// List an app's server credentials.
@@ -560,7 +625,12 @@ impl CustdClient {
             "/api/v1/admin/apps/{}/server-credentials",
             path_value(slug)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Update an app's server credential services.
@@ -575,7 +645,12 @@ impl CustdClient {
             path_value(slug)?,
             path_value(client_id)?
         );
-        self.call(Method::Patch, &path, Some(request))
+        self.call_with_headers(
+            Method::Patch,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Delete an app's server credential.
@@ -585,8 +660,13 @@ impl CustdClient {
             path_value(slug)?,
             path_value(client_id)?
         );
-        self.call(Method::Delete, &path, NO_BODY)
-            .map(|_: IgnoredAny| ())
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+        .map(|_: IgnoredAny| ())
     }
 
     /// Replace an app's server credential secret.
@@ -600,7 +680,12 @@ impl CustdClient {
             path_value(slug)?,
             path_value(client_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Set an app's sign-in mode.
@@ -614,7 +699,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }

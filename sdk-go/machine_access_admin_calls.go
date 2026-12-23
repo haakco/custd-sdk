@@ -20,6 +20,7 @@ func (c *MachineAccessAdminClient) Get(ctx context.Context, companySlug string) 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -30,7 +31,8 @@ func (c *MachineAccessAdminClient) Update(ctx context.Context, companySlug strin
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 

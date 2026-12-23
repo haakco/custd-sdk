@@ -12,6 +12,7 @@ export type MeasurementCalibrationExerciseCreate = {
   contained?: boolean;
   /** Omitted means 0. */
   lowerBound?: number;
+  /** Your own facts about the exercise; any JSON. */
   metadata?: Record<string, unknown>;
   priorUuid?: string;
   resolvedAt?: string;

@@ -16,8 +16,9 @@ final readonly class ParserPreviewRow
     use ParserPreviewRowHelpers;
 
     /**
-     * @param array<string, mixed> $context
-     * @param array<string, mixed> $payload
+     * @param ParserPreviewRowFraming::*|null $framing
+     * @param array<string, mixed> $context Context the parser read from the line.
+     * @param array<string, mixed> $payload Payload the parser read from the line.
      */
     public function __construct(
         public int $line,

@@ -587,7 +587,7 @@ type CampaignLeadScoreRule struct {
 	DateValue     *string                      `json:"dateValue,omitempty"`
 	EventName     string                       `json:"eventName,omitempty"`
 	FieldKey      string                       `json:"fieldKey,omitempty"`
-	FieldType     string                       `json:"fieldType,omitempty"`
+	FieldType     CampaignContactFieldType     `json:"fieldType,omitempty"`
 	IntegerValue  *int64                       `json:"integerValue,omitempty"`
 	MaxPerContact *int64                       `json:"maxPerContact,omitempty"`
 	TextValue     *string                      `json:"textValue,omitempty"`
@@ -606,7 +606,7 @@ type CampaignLeadScoreRuleRequest struct {
 	Enabled       *bool                        `json:"enabled,omitempty"`
 	EventName     string                       `json:"eventName,omitempty"`
 	FieldKey      string                       `json:"fieldKey,omitempty"`
-	FieldType     string                       `json:"fieldType,omitempty"`
+	FieldType     CampaignContactFieldType     `json:"fieldType,omitempty"`
 	IntegerValue  *int64                       `json:"integerValue,omitempty"`
 	MaxPerContact *int64                       `json:"maxPerContact,omitempty"`
 	TextValue     *string                      `json:"textValue,omitempty"`

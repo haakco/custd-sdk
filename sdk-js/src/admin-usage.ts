@@ -190,9 +190,14 @@ export class UsageAdminClient {
   }
 
   /** List tenant storage usage. */
-  async listStorageUsage(options?: RequestOptions): Promise<StorageUsageSummary> {
+  async listStorageUsage(options?: CompanyRequestOptions): Promise<StorageUsageSummary> {
     return fillLists(
-      await this.request<StorageUsageSummary>("GET", "/admin/storage-usage", undefined, options),
+      await this.request<StorageUsageSummary>(
+        "GET",
+        apiPath("/admin/storage-usage", {}, { companySlug: options?.companySlug }),
+        undefined,
+        options,
+      ),
       storageUsageSummaryLists,
     );
   }

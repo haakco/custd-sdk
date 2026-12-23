@@ -14,18 +14,18 @@ use HaakCo\Custd\Fields;
 final readonly class Scope
 {
     public function __construct(
-        public string $AppUUID,
-        public string $BuyerCompanyUUID,
-        public string $SellerCompanyUUID,
+        public string $appUuid,
+        public string $buyerCompanyUuid,
+        public string $sellerCompanyUuid,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
         return new self(
-            Fields::string($payload, 'AppUUID'),
-            Fields::string($payload, 'BuyerCompanyUUID'),
-            Fields::string($payload, 'SellerCompanyUUID'),
+            Fields::string($payload, 'appUuid'),
+            Fields::string($payload, 'buyerCompanyUuid'),
+            Fields::string($payload, 'sellerCompanyUuid'),
         );
     }
 }

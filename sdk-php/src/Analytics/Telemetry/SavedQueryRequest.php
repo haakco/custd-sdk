@@ -14,7 +14,7 @@ final readonly class SavedQueryRequest
     /**
      * @param string $queryName 1 to 120 characters.
      * @param SavedQuerySignal::* $signalKind
-     * @param array<string, mixed> $filter
+     * @param array<string, mixed> $filter Stored and returned unchanged; the caller's own JSON.
      * @param string|null $queryUuid Query to update; omitted creates a new one.
      * @param string|null $createdAt Ignored; the server sets it.
      * @param string|null $updatedAt Ignored; the server sets it.

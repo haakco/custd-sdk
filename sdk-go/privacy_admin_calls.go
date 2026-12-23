@@ -29,13 +29,20 @@ func (c *PrivacyAdminClient) ListConsent(ctx context.Context, companySlug string
 			"subjectId":   queryText(subjectID),
 			"companySlug": queryText(companySlug),
 		},
-		needs: []string{"subjectId"},
+		needs:         []string{"subjectId"},
+		actingCompany: true,
 	})
 }
 
 // DeleteConsent sends DELETE /api/v1/admin/privacy/consent/{subjectId}: revoke a subject's consent for one
 // purpose.
-func (c *PrivacyAdminClient) DeleteConsent(ctx context.Context, companySlug string, subjectID string, purpose string, source string) (*PrivacyConsentRecord, error) {
+func (c *PrivacyAdminClient) DeleteConsent(
+	ctx context.Context,
+	companySlug string,
+	subjectID string,
+	purpose PrivacyConsentPurpose,
+	source string,
+) (*PrivacyConsentRecord, error) {
 	return callFor[PrivacyConsentRecord](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodDelete, path: "/api/v1/admin/privacy/consent/{subjectId}",
 		values: []string{subjectID},
@@ -44,7 +51,8 @@ func (c *PrivacyAdminClient) DeleteConsent(ctx context.Context, companySlug stri
 			"purpose":     queryText(purpose),
 			"source":      queryText(source),
 		},
-		needs: []string{"purpose"},
+		needs:         []string{"purpose", "source"},
+		actingCompany: true,
 	})
 }
 
@@ -74,6 +82,7 @@ func (c *PrivacyAdminClient) GetRules(ctx context.Context, companySlug string) (
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 

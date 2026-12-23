@@ -47,15 +47,15 @@ func TestCallNeedsItsQueryAndItsKey(t *testing.T) {
 	}
 }
 
-func TestCallSendsTheActingCompanyWhereTheSurfaceReadsIt(t *testing.T) {
+func TestCallSendsTheActingCompanyWhereTheRouteReadsIt(t *testing.T) {
 	for name, test := range map[string]struct {
 		call          apiCall
 		query, header string
 	}{
-		"admin":         {apiCall{surface: adminSurface}, "acme", ""},
-		"named company": {apiCall{surface: adminSurface, query: url.Values{"companySlug": {"other"}}}, "other", ""},
+		"admin":         {apiCall{surface: adminSurface, actingCompany: true}, "acme", ""},
+		"named company": {apiCall{surface: adminSurface, actingCompany: true, query: url.Values{"companySlug": {"other"}}}, "other", ""},
 		"plain":         {apiCall{surface: plainSurface}, "", ""},
-		"cleanup jobs":  {apiCall{surface: cleanupJobsSurface}, "", "acme"},
+		"cleanup jobs":  {apiCall{surface: plainSurface, companyHeader: true}, "", "acme"},
 	} {
 		request, err := callClient("acme").callRequest(&test.call)
 		if err != nil {

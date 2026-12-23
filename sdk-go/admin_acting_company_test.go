@@ -120,14 +120,14 @@ func TestActingCompanyTargetsByQueryOnMetadataRequests(t *testing.T) {
 	client := newAdminTestClient(t, doer, "http://localhost:8080")
 	client.config.ActingCompanySlug = "haakco"
 	client.config.ClientLabel = "custdctl"
-	client.config.CommandLabel = "impersonate.list"
+	client.config.CommandLabel = "webhooks.list"
 
-	if _, _, err := client.Admin.Impersonation.List(context.Background()); err != nil {
+	if _, _, err := client.Admin.Webhooks.List(context.Background(), ""); err != nil {
 		t.Fatalf("List returned error: %v", err)
 	}
 	request := recordDoerRequest(doer)
 	assertTenantTargetedByQueryOnly(t, request, "haakco")
-	assertAuditLabels(t, request, "custdctl", "impersonate.list")
+	assertAuditLabels(t, request, "custdctl", "webhooks.list")
 }
 
 // TestActingCompanyTargetsByQueryOnMetadataRequestsOverHTTP proves the metadata helper's
@@ -136,7 +136,7 @@ func TestActingCompanyTargetsByQueryOnMetadataRequestsOverHTTP(t *testing.T) {
 	admin, lastRequest := newNativeAdmin(t, `{"sessions":[]}`)
 	admin.client.config.ActingCompanySlug = "haakco"
 
-	if _, _, err := admin.Impersonation.List(context.Background()); err != nil {
+	if _, _, err := admin.Webhooks.List(context.Background(), ""); err != nil {
 		t.Fatalf("List returned error: %v", err)
 	}
 	assertTenantTargetedByQueryOnly(t, lastRequest(), "haakco")
@@ -195,7 +195,7 @@ func TestExplicitSupportHeaderIsPreserved(t *testing.T) {
 	client := newAdminTestClient(t, doer, "http://localhost:8080")
 	client.config.ActingCompanySlug = "haakco"
 	if _, err := callFor[DataScopeListResponse](context.Background(), client, apiCall{
-		surface: adminSurface, method: http.MethodGet, path: "/api/v1/admin/data-scopes",
+		surface: adminSurface, method: http.MethodGet, path: "/api/v1/admin/data-scopes", actingCompany: true,
 		headers: map[string]string{supportContextHeader: "awthy"},
 	}); err != nil {
 		t.Fatalf("request returned error: %v", err)

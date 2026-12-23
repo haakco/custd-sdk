@@ -3,18 +3,18 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
+use crate::{CanonicalUnit, Result};
 
 /// Accounting evidence.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccountingEvidence {
     pub kind: AccountingEvidenceKind,
-    pub unit: AccountingEvidenceUnit,
+    pub unit: CanonicalUnit,
     pub id: String,
     pub tenant_key: String,
     pub actor: String,
@@ -46,7 +46,7 @@ pub struct AccountingEvidenceCreateRequest {
     pub audit_correlation_id: String,
     pub observed_at: String,
     pub effective_at: String,
-    pub unit: AccountingEvidenceUnit,
+    pub unit: CanonicalUnit,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub balance: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -79,49 +79,6 @@ impl AccountingEvidenceKind {
             Self::Purchase => "purchase",
             Self::Balance => "balance",
             Self::Correction => "correction",
-        }
-    }
-}
-
-/// Accounting evidence create request unit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AccountingEvidenceUnit {
-    #[serde(rename = "W")]
-    W,
-    #[serde(rename = "kW")]
-    KW,
-    #[serde(rename = "Wh")]
-    Wh,
-    #[serde(rename = "kWh")]
-    KWh,
-    #[serde(rename = "V")]
-    V,
-    #[serde(rename = "A")]
-    A,
-    #[serde(rename = "L")]
-    L,
-    #[serde(rename = "Cel")]
-    Cel,
-    #[serde(rename = "By")]
-    By,
-    #[serde(rename = "1")]
-    N1,
-}
-
-impl AccountingEvidenceUnit {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::W => "W",
-            Self::KW => "kW",
-            Self::Wh => "Wh",
-            Self::KWh => "kWh",
-            Self::V => "V",
-            Self::A => "A",
-            Self::L => "L",
-            Self::Cel => "Cel",
-            Self::By => "By",
-            Self::N1 => "1",
         }
     }
 }

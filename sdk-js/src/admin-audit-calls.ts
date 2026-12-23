@@ -6,7 +6,9 @@ import { type ApiRequester, apiPath, type CompanyRequestOptions, fillLists, type
 /** Audit change. */
 export type AdminAuditChange = {
   field: string;
+  /** New value: a string, number or boolean. Omitted when there is none. */
   after?: unknown;
+  /** Earlier value: a string, number or boolean. Omitted when there was none. */
   before?: unknown;
 };
 
@@ -38,6 +40,7 @@ export type AdminAuditEvent = {
   actorRoles?: string[];
   changes?: AdminAuditChange[];
   correlationId?: string;
+  /** Further facts about the action; the keys depend on the action. */
   details?: Record<string, unknown>;
   domainHistory?: AdminAuditDomainHistory;
   network?: AdminAuditNetworkDisclosure;

@@ -14,6 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class ReportingPackSetupTemplate
 {
     /**
+     * @param ReportingPackSetupTemplateKind::* $kind
      * @param list<ReportingPackSetupBindingField> $bindings
      */
     public function __construct(

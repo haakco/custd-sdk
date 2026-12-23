@@ -472,6 +472,11 @@
             "type": "string"
           },
           "mode": {
+            "enum": [
+              "deterministic",
+              "auto",
+              "vision"
+            ],
             "type": "string"
           },
           "modelKey": {
@@ -512,6 +517,34 @@
         ],
         "type": "object"
       },
+      "JobConfigSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "categoriesCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "categoriesDigest": {
+            "description": "Digest of the document categories.",
+            "type": "string"
+          },
+          "monthlyCapMicrosUsd": {
+            "description": "Monthly spend cap in millionths of a US dollar.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "preferredModel": {
+            "type": "string"
+          },
+          "preferredProvider": {
+            "type": "string"
+          },
+          "visionOptedIn": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "JobRecord": {
         "additionalProperties": false,
         "properties": {
@@ -549,7 +582,10 @@
             "format": "double",
             "type": "number"
           },
-          "configSummary": {},
+          "configSummary": {
+            "$ref": "#/components/schemas/JobConfigSummary",
+            "description": "The app's processing settings the job ran with."
+          },
           "costMicrosUsd": {
             "format": "int64",
             "type": "integer"
@@ -573,7 +609,11 @@
           "errorMessage": {
             "type": "string"
           },
-          "extractedMetadata": {},
+          "extractedMetadata": {
+            "additionalProperties": {},
+            "description": "Facts read from the document, by its type.",
+            "type": "object"
+          },
           "extractedText": {
             "type": "string"
           },
@@ -591,6 +631,11 @@
             "type": "string"
           },
           "mode": {
+            "enum": [
+              "deterministic",
+              "auto",
+              "vision"
+            ],
             "type": "string"
           },
           "modelKey": {

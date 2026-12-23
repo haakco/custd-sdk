@@ -748,17 +748,18 @@ pub struct TimePlanRunView {
 }
 
 /// Threshold cue.
-/// Exactly one of `remaining_ms`, `remaining_fraction_bps` is set.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TimePlanThresholdCue {
     pub severity: TimePlanThresholdCueSeverity,
-    /// 0 to 2419200000.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub remaining_ms: Option<i64>,
+    /// Send one trigger.
     /// 0 to 10000.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub remaining_fraction_bps: Option<i64>,
+    /// Send one trigger.
+    /// 0 to 2419200000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remaining_ms: Option<i64>,
 }
 
 /// Threshold cue severity.

@@ -8,7 +8,10 @@ use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
-use crate::{Result, SiteAnalyticsConnectionStatus, SiteCampaignLink, SiteCampaignLinkList};
+use crate::{
+    Result, SiteAnalyticsConnectionStatus, SiteCampaignLink, SiteCampaignLinkList,
+    SiteTrafficCount, SiteTrafficCoverage, SiteTrafficCrawler,
+};
 
 /// Browser collector.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -173,6 +176,195 @@ pub struct SiteCampaignLinkRequest {
     pub term: Option<String>,
 }
 
+/// The kind of site a visitor came from. `search`: a search engine; `ai`: an AI assistant;
+/// `social`: a social network; `other`: any other site.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteTrafficClass {
+    #[serde(rename = "search")]
+    Search,
+    #[serde(rename = "ai")]
+    Ai,
+    #[serde(rename = "social")]
+    Social,
+    #[serde(rename = "other")]
+    Other,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
+}
+
+impl SiteTrafficClass {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Search => "search",
+            Self::Ai => "ai",
+            Self::Social => "social",
+            Self::Other => "other",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// Site traffic.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteTraffic {
+    pub domain_uuid: String,
+    /// First UTC day, YYYY-MM-DD.
+    pub from: String,
+    /// Last UTC day, YYYY-MM-DD.
+    pub to: String,
+    pub generated_at: String,
+    pub coverage: SiteTrafficCoverage,
+    /// Every day of the range, oldest first.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub days: Vec<SiteTrafficDay>,
+    /// Requests by 2xx, 3xx, 4xx, 5xx and other.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub status_classes: Vec<SiteTrafficCount>,
+    /// The most requested paths that answered 404.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub not_found_paths: Vec<SiteTrafficCount>,
+    /// The paths with the slowest p95, from each day's slowest.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub slow_paths: Vec<SiteTrafficSlowPath>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub countries: Vec<SiteTrafficCount>,
+    /// Referred requests by class; empty when none was recorded.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub referrer_classes: Vec<SiteTrafficReferrerClass>,
+    /// The external referrer domains with the most requests.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub referrers: Vec<SiteTrafficReferrer>,
+    /// Crawler requests, verified apart from claims to be.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub crawlers: Vec<SiteTrafficCrawler>,
+    /// Absent when no hour of the range was read.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub totals: Option<SiteTrafficTotals>,
+}
+
+/// Site traffic day.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteTrafficDay {
+    /// UTC day, YYYY-MM-DD.
+    pub date: String,
+    pub coverage: SiteTrafficDayCoverage,
+    pub hours_read: i64,
+    pub hours_partial: i64,
+    pub hours_failed: i64,
+    pub hours_missing: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bytes: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub not_found: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub requests: Option<i64>,
+}
+
+/// Site traffic day coverage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteTrafficDayCoverage {
+    #[serde(rename = "complete")]
+    Complete,
+    #[serde(rename = "partial")]
+    Partial,
+    #[serde(rename = "missing")]
+    Missing,
+}
+
+impl SiteTrafficDayCoverage {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Complete => "complete",
+            Self::Partial => "partial",
+            Self::Missing => "missing",
+        }
+    }
+}
+
+/// Site traffic referrer.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SiteTrafficReferrer {
+    pub class: SiteTrafficClass,
+    pub domain: String,
+    pub requests: i64,
+}
+
+/// Site traffic referrer class.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SiteTrafficReferrerClass {
+    pub class: SiteTrafficClass,
+    pub requests: i64,
+}
+
+/// Site traffic slow path.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteTrafficSlowPath {
+    pub path: String,
+    pub requests: i64,
+    pub error_count: i64,
+    pub p95_ms: i64,
+    pub max_ms: i64,
+    /// Daily slow-path response series, oldest first.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub days: Vec<SiteTrafficSlowPathDay>,
+    /// HTTP method when captured.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p50_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p99_ms: Option<i64>,
+    /// UTC hour (RFC3339) or day of peak p95.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak_at: Option<String>,
+    /// p95 response time during the peak slow window.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub peak_p95_ms: Option<i64>,
+}
+
+/// Site traffic slow path day.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteTrafficSlowPathDay {
+    /// UTC day, YYYY-MM-DD.
+    pub date: String,
+    pub requests: i64,
+    pub error_count: i64,
+    pub p50_ms: i64,
+    pub p95_ms: i64,
+    pub p99_ms: i64,
+    pub max_ms: i64,
+}
+
+/// Site traffic totals.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteTrafficTotals {
+    pub requests: i64,
+    pub bytes: i64,
+    /// Requests answered 404.
+    pub not_found: i64,
+    /// Median response time; absent without a request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p50_ms: Option<i64>,
+    /// 95th percentile response time; absent without a request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p95_ms: Option<i64>,
+    /// 99th percentile response time; absent without a request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p99_ms: Option<i64>,
+}
+
 impl CustdClient {
     /// Get a domain's GA4 organic landing pages, key events and channels.
     pub fn get_site_analytics(
@@ -232,10 +424,15 @@ impl CustdClient {
         &self,
         domain_uuid: &str,
         request: &SiteBrowserCollectorRequest,
+        company_slug: Option<&str>,
     ) -> Result<SiteBrowserCollector> {
-        let path = format!(
-            "/api/v1/site-domains/{}/browser-collector",
-            path_value(domain_uuid)?
+        let path = api_path(
+            format!(
+                "/api/v1/site-domains/{}/browser-collector",
+                path_value(domain_uuid)?
+            ),
+            &[],
+            company_slug,
         );
         self.call(Method::Put, &path, Some(request))
     }
@@ -293,5 +490,24 @@ impl CustdClient {
             company_slug,
         );
         self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Get a domain's access-log traffic, errors, referrers and crawlers over a range of days.
+    pub fn get_site_traffic(
+        &self,
+        domain_uuid: &str,
+        from: Option<&str>,
+        to: Option<&str>,
+        company_slug: Option<&str>,
+    ) -> Result<SiteTraffic> {
+        let path = api_path(
+            format!("/api/v1/site-domains/{}/traffic", path_value(domain_uuid)?),
+            &[
+                ("from", from.map(str::to_owned)),
+                ("to", to.map(str::to_owned)),
+            ],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 }

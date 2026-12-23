@@ -120,9 +120,9 @@ class AdminUserListQuery(TypedDict):
     # Filter by tenant role.
     role: NotRequired[str]
     # Filter by global identity state.
-    globalState: NotRequired[str]
+    globalState: NotRequired[AdminUserGlobalState]
     # Filter by tenant membership state.
-    membershipState: NotRequired[str]
+    membershipState: NotRequired[AdminUserMembershipState]
     # Filter by onboarding notification state.
     welcomeStatus: NotRequired[str]
     # Include ended memberships.

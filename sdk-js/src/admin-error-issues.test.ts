@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ErrorIssueAdminClient } from "./admin-error-issues.js";
+import { ErrorIssueAdminClient } from "./admin-error-issue-calls.js";
 
 const sampleSiteWire = {
   siteUuid: "site-1",

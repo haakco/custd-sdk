@@ -13,19 +13,16 @@ use HaakCo\Custd\Fields;
  */
 final readonly class ThresholdCue
 {
-    use ThresholdCueHelpers;
-
     /**
      * @param TimePlanThresholdCueSeverity::* $severity
-     * @param int|null $remainingFractionBps 0 to 10000.
-     * @param int|null $remainingMs 0 to 2419200000.
+     * @param int|null $remainingFractionBps Send one trigger. 0 to 10000.
+     * @param int|null $remainingMs Send one trigger. 0 to 2419200000.
      */
     public function __construct(
         public string $severity,
         public ?int $remainingFractionBps = null,
         public ?int $remainingMs = null,
     ) {
-        $this->assertValid();
     }
 
     public static function fromPayload(\stdClass $payload): self

@@ -12,11 +12,14 @@ from ._wire import (
     send,
 )
 
-# Parser preview definition parser type.
-ParserPreviewDefinitionParserType = Literal["regex", "json", "xml", "csv", "syslog"]
+# Framing type.
+ParserFramingType = Literal["none", "docker-json", "k8s-cri", "php-multiline"]
 
-# Omitted means none.
-ParserFramingRequestType = Literal["none", "docker-json", "k8s-cri", "php-multiline"]
+# Parser preview definition parser type.
+ParserType = Literal["regex", "json", "xml", "csv", "syslog"]
+
+# Preview row framing.
+ParserFramingOutcome = Literal["complete", "malformed", "incomplete", "oversize"]
 
 
 class ParserPreviewFraming(TypedDict):
@@ -24,13 +27,13 @@ class ParserPreviewFraming(TypedDict):
 
     maxLines: NotRequired[int]
     maxRecordBytes: NotRequired[int]
-    type: NotRequired[str]
+    type: NotRequired[ParserFramingType]
 
 
 class ParserPreviewDefinition(TypedDict):
     """Parser preview definition."""
 
-    parserType: ParserPreviewDefinitionParserType
+    parserType: ParserType
     code: NotRequired[str]
     fieldMapping: NotRequired[dict[str, str]]
     # Omitted means no framing.
@@ -56,10 +59,12 @@ class ParserPreviewRow(TypedDict):
 
     line: int
     ok: bool
+    # Context the parser read from the line.
     context: NotRequired[dict[str, Any]]
     error: NotRequired[str]
     eventTypeSlug: NotRequired[str]
-    framing: NotRequired[str]
+    framing: NotRequired[ParserFramingOutcome]
+    # Payload the parser read from the line.
     payload: NotRequired[dict[str, Any]]
     timestamp: NotRequired[str]
 
@@ -88,7 +93,7 @@ class ParserGeneratedFieldConfig(TypedDict):
 class ParserFraming(TypedDict):
     """Parser framing."""
 
-    type: str
+    type: ParserFramingType
     maxRecordBytes: int
     maxLines: int
 
@@ -101,7 +106,7 @@ class ParserFramingRequest(TypedDict):
     # Omitted means the default bound.
     maxRecordBytes: NotRequired[int]
     # Omitted means none.
-    type: NotRequired[ParserFramingRequestType]
+    type: NotRequired[ParserFramingType]
 
 
 class ParserPreset(TypedDict):
@@ -111,7 +116,7 @@ class ParserPreset(TypedDict):
     name: str
     family: str
     description: str
-    parserType: str
+    parserType: ParserType
     pattern: str
     timestampFormat: str
     fieldMapping: dict[str, str]
@@ -130,7 +135,7 @@ class ParserSaveRequest(TypedDict):
 
     code: str
     name: str
-    parserType: str
+    parserType: ParserType
     fieldMapping: dict[str, str]
     # Omitted means enabled.
     enabled: NotRequired[bool | None]
@@ -147,7 +152,7 @@ class ParserDefinition(TypedDict):
     uuid: str
     code: str
     name: str
-    parserType: str
+    parserType: ParserType
     pattern: str | None
     timestampFormat: str
     fieldMapping: dict[str, str]

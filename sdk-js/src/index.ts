@@ -12,12 +12,11 @@ import { validDataScopeCode } from "./admin-data-scopes-checks.js";
 import { DomainReleaseAdminClient } from "./admin-domain-releases.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
-import { ErrorIssueAdminClient } from "./admin-error-issues.js";
+import { ErrorIssueAdminClient } from "./admin-error-issue-calls.js";
 import { EventTypeAdminClient } from "./admin-event-types.js";
 import { ImpersonationAdminClient } from "./admin-impersonation.js";
 import { IngestClaimAdminClient } from "./admin-ingest-claims.js";
 import { MachineAccessAdminClient } from "./admin-machine-access.js";
-import type { MachineAccessBlock } from "./admin-machine-access-constants.js";
 import { ManagedAuditAdminClient } from "./admin-managed-audit.js";
 import { AdminMeasurementNamespace } from "./admin-measurement-projects.js";
 import { NotificationDestinationAdminClient } from "./admin-notification-destinations.js";
@@ -61,7 +60,7 @@ import {
 } from "./download-stream.js";
 import { createHttpEndpointTimingEvent, type HttpEndpointTimingInput } from "./http-endpoint-timing.js";
 import { IngestOperationsClient } from "./ingest-operations.js";
-import type { EventBatchResponse, EventResult, RawIngestResult } from "./ingest-types.js";
+import type { EventBatchResponse, EventResult, IngestProblem, RawIngestResult } from "./ingest-types.js";
 import { MeasurementClient } from "./measurement.js";
 import { basicAuthorization } from "./oauth.js";
 import { ParserClient } from "./parsers.js";
@@ -71,12 +70,7 @@ import { ProvisioningDataSpaceNamespace } from "./provisioning-data-spaces.js";
 import { ProvisioningProducerNamespace } from "./provisioning-producers.js";
 import { ProvisioningReservationsNamespace } from "./provisioning-reservations.js";
 import { PublicReadClient } from "./public-reads.js";
-import {
-  type PreparedDataAvailability,
-  type PreparedDataNextAction,
-  type PreparedDataState,
-  ReportingNamespace,
-} from "./reporting.js";
+import { ReportingNamespace } from "./reporting.js";
 import type { ApiRequester, ApiResponder, RequestOptions } from "./request.js";
 import { SchemaCalls } from "./schema-calls.js";
 import { isLocalHostname } from "./secure-url.js";
@@ -87,8 +81,6 @@ import { SupportClient } from "./support.js";
 import { SDK_IDENTITY } from "./version.js";
 
 export {
-  APP_PROCESSING_MODES,
-  type AppProcessingMode,
   PROCESSING_MERGE_STRATEGIES,
   type ProcessingMergeResult,
   type ProcessingMergeStats,
@@ -109,16 +101,10 @@ export {
   type AppRealtimeWindowCounts,
 } from "./admin-app-realtime.js";
 export { APP_WRITE_PROBLEM_CODES, type AppWriteProblemCode } from "./admin-app-writes.js";
-export { APP_ERROR_CODES, APP_REASON_CODES, type AppReasonCode, type AppTrafficReporting } from "./admin-apps.js";
-export {
-  AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS,
-  type AuthProjectDomainImageComponent,
-} from "./admin-auth-project-domain.js";
+export { APP_ERROR_CODES } from "./admin-apps.js";
 export {
   type ApplicationIdentityTraitValue,
   AuthProjectAdminClient,
-  type AuthProjectHostingCapability,
-  type AuthProjectHostingMode,
   AuthProjectRealmNotConvergedError,
   AuthProjectRealmProvisionError,
   type AuthProjectRealmProvisionReceipt,
@@ -138,7 +124,6 @@ export {
   OffboardingClient,
   type OffboardingDownloadResponse,
   type OffboardingDownloadStream,
-  type OffboardingRequesterKind,
 } from "./admin-offboarding.js";
 export {
   PrivacyErasureClient,
@@ -146,7 +131,6 @@ export {
   type PrivacyErasureRetryClassification,
   type PrivacyErasureWaitOptions,
 } from "./admin-privacy-erasures.js";
-export type { SiteAIUsage } from "./admin-site-ai.js";
 export {
   SITE_ANALYTICS_CONNECTION_NOT_FOUND_CODE,
   SITE_ANALYTICS_PROPERTY_INVALID_CODE,
@@ -163,7 +147,6 @@ export {
   SITE_CAMPAIGN_LINK_TAKEN_CODE,
   SITE_CAMPAIGN_LINKS_MAX,
 } from "./admin-site-campaign-links.js";
-export type { DMARCTotals } from "./admin-site-dmarc.js";
 export {
   SITE_DOMAIN_NOT_VERIFIED_CODE,
   SITE_SEARCH_CONNECTION_NOT_FOUND_CODE,
@@ -174,7 +157,6 @@ export {
 export {
   SITE_INSIGHTS_EXPORT_SCHEMA,
   SITE_INSIGHTS_EXPORT_SEARCH_METRICS_MAX_LIMIT,
-  SiteSearchMetricDimension,
 } from "./admin-site-export.js";
 export {
   SITE_CHOICE_REQUIRED_CODE,
@@ -190,7 +172,6 @@ export {
   SITE_SEARCH_INSPECTION_LIMIT_CODE,
   SITE_SEARCH_INSPECTION_NOT_CONNECTED_CODE,
   SITE_SEARCH_INSPECTION_URL_INVALID_CODE,
-  SiteGeneratedFormat,
 } from "./admin-site-insights.js";
 export { SiteInsightsTaskName } from "./admin-site-insights-tasks-constants.js";
 export {
@@ -211,7 +192,6 @@ export {
   SITE_TRACKED_KEYWORD_NOT_FOUND_CODE,
   SITE_TRACKED_KEYWORDS_MAX,
   SiteRankDevice,
-  SiteRankState,
 } from "./admin-site-rankings.js";
 export {
   SAVED_SITE_REPORT_LIMIT_CODE,
@@ -243,15 +223,6 @@ export {
 export { siteStatusPagePublicUrl } from "./admin-site-status-page.js";
 export {
   ACCESS_LOG_HOUR_INVALID_CODE,
-  SiteReferrerClass,
-  type SiteTraffic,
-  type SiteTrafficDay,
-  SiteTrafficDayCoverage,
-  type SiteTrafficReferrer,
-  type SiteTrafficReferrerClass,
-  type SiteTrafficSlowPath,
-  type SiteTrafficSlowPathDay,
-  type SiteTrafficTotals,
   TRAFFIC_OTHER_KEY,
 } from "./admin-site-traffic.js";
 export {
@@ -383,7 +354,6 @@ export {
   DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES,
   MAX_PARSER_FRAMING_LINES,
   MAX_PARSER_FRAMING_RECORD_BYTES,
-  type ParserFramingOutcome,
 } from "./parsers-checks.js";
 export {
   classifyReportingData,
@@ -549,28 +519,11 @@ export type DogfoodEventInput = {
   payload?: Record<string, unknown>;
 };
 
-// ProblemDetails is an RFC 9457 problem document (application/problem+json).
-// The ingest API returns it for error responses and embeds it as the `error`
-// field of a failed per-event batch result. detail/code/instance/traceId/fields
-// are omitempty server-side and may be absent.
-export type ProblemDetails = {
-  type: string;
-  title: string;
-  status: number;
-  detail?: string;
-  code?: string;
-  instance?: string;
-  traceId?: string;
-  fields?: Record<string, string>;
-  retryability?: "none" | "bounded";
-  nextAction?: {
-    action: "none" | "poll" | "retry" | "rotate" | "escalate";
-    pollAfterSeconds?: number;
-    maxRetries?: number;
-  };
-  /** Present on a `machine_access_blocked` problem: the setting that refused the request. */
-  machineAccess?: MachineAccessBlock;
-};
+/**
+ * An RFC 9457 problem document as received. Custd sends every required field, but a proxy in front of it may not, so
+ * only the first three can be relied on.
+ */
+export type ProblemDetails = Pick<IngestProblem, "type" | "title" | "status"> & Partial<IngestProblem>;
 
 /**
  * The declarative default data-scope target for one raw upload. Both fields are
@@ -650,9 +603,9 @@ export type ClientConfig = {
   /**
    * The client company a system administrator's requests target. Admin routes
    * receive it as the `companySlug` query parameter unless the call names its own;
-   * it never opens support context there. The ingest cleanup-job reads and cancel
-   * name their tenant only through `X-Custd-Effective-Company`, so those calls send
-   * it in that header, and the server then requires an active support grant for it.
+   * it never opens support context there. The ingest cleanup-job calls take it in the
+   * `X-Custd-Effective-Company` header, and the server then requires an active support
+   * grant for it.
    * Ordinary tenant callers leave it unset.
    */
   actingCompanySlug?: string;
@@ -736,18 +689,6 @@ export class CustdRawAcceptanceUnknownError extends Error {
     this.operationKey = options?.operationKey;
   }
 }
-export type PreparedDataStatus = {
-  tenantSlug: string;
-  processingState: PreparedDataState;
-  availability: PreparedDataAvailability;
-  observedAt: string;
-  watermark?: string;
-  provenance: { owner: string; generation?: string; sourceUrn?: string; watermark?: string };
-  retryability: "none" | "bounded";
-  warnings?: Array<{ code: string; message: string }> | null;
-  nextAction: { action: PreparedDataNextAction; pollAfterSeconds?: number; maxRetries?: number };
-};
-
 export type BrokerEnv = Record<string, string | undefined>;
 
 export type BrokerEnvClientOptions = Omit<ClientConfig, "baseUrl" | "getToken" | "oauth"> & {
@@ -2162,10 +2103,10 @@ function randomUUID(): string {
 
 export type { AdminAuditExportResponse } from "./admin-audit.js";
 export * from "./admin-campaign-email.js";
-export { type ClientSetupOAuthPurposeProfile, validateClientSetupManifest } from "./admin-client-setup-checks.js";
+export { validateClientSetupManifest } from "./admin-client-setup-checks.js";
 export * from "./admin-company-domains-constants.js";
 export * from "./admin-domain-releases-constants.js";
-export * from "./admin-error-issues.js";
+export * from "./admin-error-issue-calls.js";
 export * from "./admin-machine-access-constants.js";
 export * from "./admin-measurement-projects.js";
 export {
@@ -2176,12 +2117,10 @@ export {
   PROTECTED_DOMAIN_NOT_FOUND_CODE,
   PROTECTED_DOMAIN_RANKING_CODE,
 } from "./admin-protected-domains-constants.js";
-export type { TelemetrySavedQueryFilter } from "./analytics-telemetry.js";
 export * from "./app-account.js";
 export { MAX_IDEMPOTENCY_LOOKUP_KEYS } from "./app-files-checks.js";
 export {
   APP_HOSTING_PROBLEM_CODES,
-  type AppHostingBucketVersioningState,
   type AppHostingProblemCode,
 } from "./app-hosting-checks.js";
 export {

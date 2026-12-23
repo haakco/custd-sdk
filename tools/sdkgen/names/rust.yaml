@@ -1,12 +1,12 @@
 # Rust names: only what cannot be derived from the API description.
 #
 # Derived, so not listed: a method is snake_case(operationId), where OAuth and GitHub count as one word and digits stay
-# with the letters before them; a type is its schema name, and an inline enum its type and field; an enum variant is its value in PascalCase. The arguments are
-# the path parameters, the body as `request`, the described headers, the query parameters in the described order, and
-# last `company_slug`. An operation that needs no sign-in is a free function that takes `base_url` first.
-#
-# READY in languages/rust.py names the areas that are generated so far. Every call is a method of CustdClient; `file` is
-# the module under src/api.
+# with the letters before them; a type is its schema name, and an inline enum its type and field; an enum variant is its
+# value in PascalCase. The arguments are the path parameters, the body as `request`, the described headers without
+# `X-Custd-`, the query parameters in the described order, and last `company_slug`. `X-Custd-Effective-Company` and
+# `X-Custd-Owning-User-UUID` are not arguments: the client gives them. An operation that needs no sign-in is
+# a free function that takes `base_url` first. Every other call is a method of CustdClient; `file` is the module under
+# src/api.
 #
 # clients:    group: the struct that carries the first two path parameters of a call below an environment.
 # operations: args: the whole argument list when it differs. `request` is the body, `a=body.b` one field of it, `a!` a
@@ -17,11 +17,11 @@
 #             flatten: every field of a small body is an argument. send: fixed query values.
 #             body: `impl Serialize`, for a document that is sent as the caller wrote it.
 #             prepare, check: the call of the function in src/checks.rs that runs on the arguments, or on the answer.
-#             headers: the method of the client that gives the extra headers. public: a free function without sign-in.
-#             wrap: the struct and field that hold a bare answer. result: the handwritten type of the answer; that of
-#             a file has a `read` function.
+#             wrap: the struct and field that hold a bare answer. result: the handwritten type whose `read` function
+#             takes an answer that is a file, or text.
 # types:      a name, or {name, ...}. values: variant names. fields: wire name to field name.
 #             as: wire name to the innermost Rust type of the field, when it is not the described one.
+#             whole: wire name to the Rust type of the whole field. A handwritten struct there must have a Default and Eq.
 #             plain: optional for the API, but never an Option. always: an optional list that is sent even when empty.
 #             maybe: an optional list that is an Option, because absent and empty differ.
 #             send_null: an Option that is sent as null, not left out.
@@ -152,7 +152,7 @@ clients:
 operations:
   listAccountHelpTickets: {query: AccountHelpTicketQuery}
   getCurrentAppProfilePhoto: {result: ImageFile}
-  listAdminUsers: {query: AdminUserQuery}
+  listAdminUsers: {query: AdminUserQuery, text: [globalState, membershipState]}
   disableAdminUser: {args: [user_uuid, global_user, request!, company_slug]}
   enableAdminUser: {args: [user_uuid, global_user, request!, company_slug]}
   listAuditEvents: {query: AuditEventQuery}
@@ -201,9 +201,6 @@ operations:
   exportUsage: {send: {format: json}}
   runRetentionCleanup: {method: run_ingest_cleanup}
   checkRawEventIntegrity: {method: check_ingest_integrity}
-  listCleanupJobs: {headers: acting_company_header}
-  cancelCleanupJob: {headers: acting_company_header}
-  getCleanupJobProof: {headers: acting_company_header}
   listErrorIssues: {query: ErrorIssueListQuery}
   setOwnedSendingConnection: {method: set_sending_connection}
   removeOwnedSendingConnection: {method: remove_sending_connection}
@@ -219,7 +216,7 @@ operations:
   listCampaignLeadScores: {query: CampaignLeadScoresQuery}
   getCampaignTrackingMetrics: {query: CampaignTrackingMetricsQuery}
   listCampaignMessageArchives: {query: CampaignMessageArchiveQuery}
-  getSiteConfig: {public: true}
+  getSiteConfig: {args: [site_uuid]}
   setSiteProjectContext: {args: [site_uuid, request, company_slug]}
   setSiteAlertDestination: {args: [site_uuid, request, company_slug]}
   restoreSiteFinding: {args: [dismissal_uuid, domain_uuid, company_slug]}
@@ -238,7 +235,7 @@ operations:
   listSiteSearchRows: {query: SiteSearchRowsQuery}
   saveSiteKeywordList: {args: [site_uuid, request, company_slug]}
   listSiteWebPages: {query: SiteWebPagesQuery}
-  getAppDiscovery: {method: read_app_host_discovery, public: true}
+  getAppDiscovery: {method: read_app_host_discovery}
   getPublicStatusPage: {method: read_public_status_page}
   getSharedSiteReport: {method: read_shared_site_report}
   completeMeasurementProject: {method: complete_project}
@@ -318,9 +315,7 @@ operations:
   updateEnvironmentBucketVersioning: {method: update_bucket_versioning}
   listEnvironmentBucketVersions: {method: list_bucket_versions, query: EnvironmentBucketVersionQuery}
   listMonitoringAlerts: {method: list_ingest_monitoring_alerts, wrap: {type: IngestMonitoringAlertList, field: alerts}}
-  getMonitoringSummary: {method: get_ingest_monitoring_summary, args: [], result: IngestMonitoringSummary}
-  createCleanupJob: {headers: acting_company_header}
-  getCleanupJob: {headers: acting_company_header}
+  getMonitoringSummary: {method: get_ingest_monitoring_summary, text: [counters]}
   reportMobileError: {method: capture_mobile_error}
   getAppNotificationDeliveryStatus: {method: get_app_notification_status}
   listAppProcessingJobs: {query: AppProcessingJobListQuery}
@@ -343,9 +338,7 @@ types:
   admin-api:AccountingContract: ReportingPackAccountingContract
   admin-api:AccountingEvidenceCreateRequestKind: AccountingEvidenceKind
   admin-api:AccountingEvidenceCreateRequestTargetKind: AccountingEvidenceKind
-  admin-api:AccountingEvidenceCreateRequestUnit: {name: AccountingEvidenceUnit, values: {'1': N1}}
   admin-api:AccountingEvidenceTargetKind: AccountingEvidenceKind
-  admin-api:AccountingEvidenceUnit: {values: {'1': N1}}
   admin-api:ActOnAuthDirectoryAction: AuthDirectoryAction
   admin-api:ActivationRule: ReportingPackActivationRule
   admin-api:ActivityRule: ReportingPackActivityRule
@@ -370,6 +363,7 @@ types:
   admin-api:AnnotationSchema: TimePlanAnnotationSchema
   admin-api:AnnotationType: TimePlanAnnotationSchemaAllowedTypes
   admin-api:AppAuditEventOutcome: AppAuditOutcome
+  admin-api:AppCreation: {as: {trafficReporting: String}}
   admin-api:AppHostingBucket: {as: {versioning: String}}
   admin-api:AppHostingDatabase: {as: {engine: String}}
   admin-api:AppHostingDomain: {as: {target: String, state: String}}
@@ -390,6 +384,7 @@ types:
   admin-api:AppHostingStorage: AppHostingStorageVolume
   admin-api:AppNativeSignInRequest: {plain: [enabled]}
   admin-api:AppPrincipalAuthorityResponse: {name: AppPrincipalAuthorityDecision, as: {reason: String}}
+  admin-api:AppReason: {as: {code: String}}
   admin-api:AppServerCredentialScopeAuditResponse: AppServerCredentialScopeAudit
   admin-api:ApplicationMembershipChoiceRole: ApplicationPrincipalMembershipViewRole
   admin-api:ApplicationProfileFieldEditableBy: AuthProjectProfileFieldEditableBy
@@ -411,6 +406,8 @@ types:
   admin-api:AuthDirectoryStoreEraseApprovalRequest: DirectoryStoreEraseApprovalRequest
   admin-api:AuthDomainBindingLifecycle: {unknown: true}
   admin-api:AuthDomainBindingStatus: {unknown: true}
+  admin-api:AuthDomainImageOverrideSetRequest: {as: {component: String}}
+  admin-api:AuthDomainImageOverrideStatus: {as: {component: String, state: String}}
   admin-api:AuthDomainImagesConvergence: {unknown: true}
   admin-api:AuthDomainImagesSource: {unknown: true}
   admin-api:AuthProjectEnvironmentCreateRequestAudienceEntitlementMode: AuthProjectCreateRequestAudienceEntitlementMode
@@ -524,6 +521,7 @@ types:
   admin-api:DashboardInteractionRuleComparisonPreset: ReportingQueryRequestComparison
   admin-api:DashboardSharePolicyComparisonPresets: ReportingQueryRequestComparison
   admin-api:DashboardSharePolicyRelativeRanges: {values: {1d: N1d, 7d: N7d, 14d: N14d, 30d: N30d, 90d: N90d}}
+  admin-api:DataLabelDefinition: {as: {sensitivity: String, propagationPolicy: String}}
   admin-api:DataLabelDefinitionCreateRequest: {plain: [description, intendedUse], always: [synonyms]}
   admin-api:DataLabelDefinitionCreateRequestPropagationPolicy: DataLabelPropagationPolicy
   admin-api:DataLabelDefinitionCreateRequestSensitivity: DataLabelSensitivity
@@ -570,7 +568,7 @@ types:
   admin-api:DiscoverySignIn: HostedAppSignIn
   admin-api:DomainHolding: {as: {surface: String, state: String, inUse: String}}
   admin-api:DomainMove: SiteDomainMove
-  admin-api:DomainMoveDiffRecord: SiteDomainMoveDiffRecord
+  admin-api:DomainMoveDiffRecord: {name: SiteDomainMoveDiffRecord, as: {recordType: String}}
   admin-api:DomainMoveList: SiteDomainMoveList
   admin-api:DomainMoveStep: SiteDomainMoveStep
   admin-api:DomainMoveWarning: SiteDomainMoveWarning
@@ -611,6 +609,7 @@ types:
   admin-api:EnvironmentRoleUpdateRequest: {name: AuthProjectRoleUpdateRequest, always: [permissions]}
   admin-api:ErrorAlertRoute: {name: SiteErrorAlertRoute, as: {source: String}}
   admin-api:ErrorIssueExportRequestFormat: ErrorIssueExportFormat
+  admin-api:ErrorIssueExportRowState: ErrorIssueState
   admin-api:ErrorIssueStateRequestState: ErrorIssueState
   admin-api:ErrorMessageCaptureRequest: {plain: [enabled]}
   admin-api:EvaluationResponse: WorkflowTimingEvaluationResponse
@@ -619,6 +618,7 @@ types:
   admin-api:EventTypeConfigUpdateRequest: {send_null: [retentionDays]}
   admin-api:Exception: {name: ErrorIssueException, as: {captureMechanism: String}}
   admin-api:ExcludedStepOutcome: WorkflowTimingExcludedStepOutcome
+  admin-api:ExecuteRequest: OffboardingExecuteRequest
   admin-api:ExecutiveComparisonResultBasis: ExecutiveReportDefinitionComparisonBasis
   admin-api:ExecutiveConfidenceStatus: ReportingTrustStatus
   admin-api:ExecutiveReportRecipe: ExecutiveReportDefinitionRecipe
@@ -649,7 +649,7 @@ types:
   admin-api:HeldName: {name: ProtectedDomainHeldName, as: {surface: String}}
   admin-api:HeldNameList: ProtectedDomainHeldNameList
   admin-api:HostedSignIn: AuthProjectHostedSignIn
-  admin-api:Hosting: AuthProjectHosting
+  admin-api:Hosting: {name: AuthProjectHosting, as: {mode: String, capabilities: String}}
   admin-api:HostingConnectionSetRequest: SendingConnectionRequest
   admin-api:HostingIngestTarget: AuthProjectHostingIngestTarget
   admin-api:HostingStatus: AuthProjectHostingStatus
@@ -672,9 +672,9 @@ types:
   admin-api:InvitationRedeliveryRequest: AuthProjectInvitationRedeliveryRequest
   admin-api:InvitationRevocationRequest: AuthProjectInvitationRevocationRequest
   admin-api:InvitationView: AuthProjectInvitationView
-  admin-api:LeadScoreRule: CampaignLeadScoreRule
+  admin-api:LeadScoreRule: {name: CampaignLeadScoreRule, as: {fieldType: String}}
   admin-api:LeadScoreRuleList: CampaignLeadScoreRuleList
-  admin-api:LeadScoreRuleRequest: CampaignLeadScoreRuleRequest
+  admin-api:LeadScoreRuleRequest: {name: CampaignLeadScoreRuleRequest, as: {fieldType: String}}
   admin-api:LeadScoreRuleRequestTriggerKind: CampaignLeadScoreTriggerKind
   admin-api:LeadScoreRuleTriggerKind: CampaignLeadScoreTriggerKind
   admin-api:LighthouseDiagnostics: SiteLighthouseDiagnostics
@@ -701,7 +701,10 @@ types:
   admin-api:ListTicketsResponse: ListSupportTicketsResponse
   admin-api:ListUncertaintyModelsSource: UncertaintyModelSource
   admin-api:LogObservabilityBindings: ReportingPackLogObservabilityBindings
+  admin-api:MachineAccessAreaSetting: {as: {area: String, state: String}}
   admin-api:MachineAccessCompanyUpdateRequest: {maybe: [areas]}
+  admin-api:MachineAccessEffectiveArea:
+    as: {area: String, decidedBy: String, companyState: String, machineState: String}
   admin-api:MailCheck: {as: {lastResult: SiteMailCheckResult}}
   admin-api:MailCheckKind: SiteMailCheckKind
   admin-api:MailCheckResult: SiteMailCheckResult
@@ -723,7 +726,7 @@ types:
   admin-api:MeasurementTargetCreateRequest: {plain: [targetValue]}
   admin-api:MembershipRolesAssignment: AuthProjectMembershipRoles
   admin-api:MembershipRolesSetRequest: AuthProjectMembershipRolesRequest
-  admin-api:Message: SupportPublicMessage
+  admin-api:Message: AccountHelpMessage
   admin-api:MintAuthDomainRequest: AuthDomainMintRequest
   admin-api:MobileErrorIntakeRequest: {plain: [enabled]}
   admin-api:MobileErrorKeyEnabledRequest: {plain: [enabled]}
@@ -743,6 +746,7 @@ types:
   admin-api:NumericSelector: {name: ReportingPackNumericSelector, as: {type: ReportingPackSelectorDefinitionType}}
   admin-api:NumericSelectorUnit: RenderedMetricValueUnit
   admin-api:OAuthClientCreateRequest: {plain: [profile], always: [scopes]}
+  admin-api:OAuthClientDesired: {as: {purposeProfile: String}}
   admin-api:OAuthClientRolesRequest: {maybe: [capabilities]}
   admin-api:ObservationAsset: ReportingPackObservationAsset
   admin-api:ObservationContract: ReportingPackObservationContract
@@ -766,7 +770,6 @@ types:
   admin-api:PackDimension: ReportingPackDimension
   admin-api:PackExportFormats: DashboardCatalogueEntryExportFormats
   admin-api:PackMetric: ReportingPackMetric
-  admin-api:PackMetricCanonicalUnit: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
   admin-api:PackTemplate: ReportingPackTemplate
   admin-api:Participant: AccountHelpParticipant
   admin-api:PartnerCreateRequest: ProtectedDomainSyncAddRequest
@@ -797,6 +800,7 @@ types:
   admin-api:PrivateUptimeWork: SitePrivateUptimeWork
   admin-api:ProbeDetail: SiteProbeDetail
   admin-api:ProducerEnvironmentUpdateRequest: {maybe: [allowedEnvironments]}
+  admin-api:ProducerProvisionRequest: {as: {scopeTemplate: String}}
   admin-api:ProfileField: AuthProjectProfileField
   admin-api:ProfileValue: {name: ApplicationProfileValue, plain: [value]}
   admin-api:ProfileValuesRequest: ApplicationProfileValuesRequest
@@ -827,7 +831,6 @@ types:
   admin-api:RebuildResult: WorkflowTimingRebuildResult
   admin-api:Recipient: CampaignRecipient
   admin-api:ReconciliationResult: ReportingReconciliationResult
-  admin-api:ReconciliationResultUnit: {values: {'1': N1}}
   admin-api:Record: {name: CompanyDomainRecord, as: {type: String}}
   admin-api:RegistrationExpiry: {name: SiteRegistrationExpiry, maybe: [nameservers, statuses]}
   admin-api:RegistrationPeriod: SiteRegistrationPeriod
@@ -840,7 +843,9 @@ types:
   admin-api:RemoveOwnedSendingConnectionStream: SendingStream
   admin-api:ReplyRequest: ReplyAccountHelpTicketRequest
   admin-api:ReportSectionDefinition: ReportingReportSectionDefinition
+  admin-api:ReportingPackSetupTemplate: {as: {kind: String}}
   admin-api:ReportingPackSetupTemplateBindRequest: {plain: [bindings]}
+  admin-api:ReportingPackSetupTemplateBindResponse: {as: {kind: String}}
   admin-api:ReprocessOutcome: IngestReprocessOutcome
   admin-api:ReprocessResponse: IngestReprocessResult
   admin-api:RequestContext: ErrorIssueRequestContext
@@ -930,8 +935,6 @@ types:
   admin-api:SelectorDefinition: ReportingPackSelectorDefinition
   admin-api:SelectorDefinitionType: {values: {'': Unset}}
   admin-api:SemanticSeries: ReportingPackSemanticSeries
-  admin-api:SemanticSeriesAllowedSourceUnits: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
-  admin-api:SemanticSeriesCanonicalUnit: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
   admin-api:SemanticSeriesMeasurementKind: ReportingPackMetricMeasurementKind
   admin-api:ServerCredential: EnvironmentServerCredential
   admin-api:ServerCredentialCreateRequest: {name: CreateEnvironmentServerCredentialRequest, plain: [allowSupportErase]}
@@ -1003,6 +1006,7 @@ types:
   admin-api:SiteProbeSpecProtocol: SiteProbeProtocol
   admin-api:SiteProbesRequest: {always: [probes]}
   admin-api:SiteProjectContextRequest: {always: [brandNames, competitorDomains, markets]}
+  admin-api:SiteReferrerClass: {name: SiteTrafficClass, unknown: true}
   admin-api:SiteReferringDomain: {as: {sources: String}}
   admin-api:SiteReferringDomainsRole: SiteWebDomainRole
   admin-api:SiteRegionalTrendMarketEmptyCause: SiteTrendEmptyCause
@@ -1017,8 +1021,6 @@ types:
   admin-api:SiteStatusPageSettings: SiteStatusSettings
   admin-api:SiteTechnicalTrendsEmptyCause: SiteTrendEmptyCause
   admin-api:SiteTopicTrendsEmptyCause: SiteTrendEmptyCause
-  admin-api:SiteTrafficReferrerClass: {name: SiteTrafficClass, unknown: true}
-  admin-api:SiteTrafficReferrerClassClass: {name: SiteTrafficClass, unknown: true}
   admin-api:SiteUpdateRequest: {always: [allowedOrigins]}
   admin-api:SiteUpdateRequestIdentityMode: SiteIdentityMode
   admin-api:SiteWebDomainInventoryState: SiteInventoryState
@@ -1034,16 +1036,15 @@ types:
   admin-api:SocialProviderStatusProvider: AuthProjectSocialProviderProvider
   admin-api:SocialSignIn: AuthProjectSocialSignIn
   admin-api:SocialSignInStatus: AuthProjectSocialSignInStatus
+  admin-api:SourceConfig: MeasurementSignalSourceConfig
   admin-api:SourceContribution: ReportingSourceContribution
   admin-api:SourceContributionAvailability: ReportingReconciliationResultAvailability
-  admin-api:SourceContributionUnit: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
   admin-api:SourceDivergence: ReportingSourceDivergence
   admin-api:SourceMapListResponse: ErrorSourceMapListResponse
   admin-api:SourceMapReleaseDeleteResponse: ErrorSourceMapReleaseDeleteResponse
   admin-api:SourceMapSummary: ErrorSourceMapSummary
   admin-api:SourceRange: ReportingSourceRange
   admin-api:SourceReconciliation: ReportingPackSourceReconciliation
-  admin-api:SourceReconciliationCanonicalUnit: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
   admin-api:SourceSeries: ReportingPackSourceSeries
   admin-api:StartDomainMoveRequest: StartSiteDomainMoveRequest
   admin-api:StartDomainMoveRequestDirection: SiteDomainMoveDirection
@@ -1053,7 +1054,6 @@ types:
   admin-api:StepDurationFact: WorkflowTimingStepDurationFact
   admin-api:StepFact: WorkflowTimingStepFact
   admin-api:SteppedRateSchedule: ReportingPackSteppedRateSchedule
-  admin-api:SteppedRateScheduleUsageUnit: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
   admin-api:StorageAlertEventChannel: StorageAlertChannel
   admin-api:StorageAlertRuleCreateRequest: {plain: [enabled]}
   admin-api:StorageLimitUpdateRequest: {plain: [hardLimitEnabled, includedStorageBytes, purchasedStorageBytes]}
@@ -1091,6 +1091,7 @@ types:
   admin-api:TransitionRuleIdentity: ReportingPackActivationRuleIdentity
   admin-api:TransitionView: TimePlanTransitionView
   admin-api:TrustDiagnostics: ReportingPackTrustDiagnostics
+  admin-api:Unit: {name: CanonicalUnit, values: {'1': N1}}
   admin-api:UploadRequest: ErrorSourceMapUploadRequest
   admin-api:UploadedFile: AuthProjectAppUploadedFile
   admin-api:UserContext: ErrorIssueUserContext
@@ -1200,7 +1201,6 @@ types:
   analytics-api:PackDimension: ReportingPackDimension
   analytics-api:PackExportFormats: DashboardCatalogueEntryExportFormats
   analytics-api:PackMetric: ReportingPackMetric
-  analytics-api:PackMetricCanonicalUnit: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
   analytics-api:PackTemplate: ReportingPackTemplate
   analytics-api:Percentiles: AppModelPercentiles
   analytics-api:ProgressCounter: ReportExportProgressCounter
@@ -1218,7 +1218,6 @@ types:
   analytics-api:ReceiptStatusProcessingState: PreparedDataOutputStatusProcessingState
   analytics-api:ReceiptStatusRetryability: ReportingTrustRetryability
   analytics-api:ReconciliationResult: ReportingReconciliationResult
-  analytics-api:ReconciliationResultUnit: {values: {'1': N1}}
   analytics-api:ReportSectionDefinition: ReportingReportSectionDefinition
   analytics-api:RequestedFilter: ReportingRequestedFilter
   analytics-api:RetentionRule: ReportingPackRetentionRule
@@ -1237,8 +1236,6 @@ types:
   analytics-api:SelectorDefinition: ReportingPackSelectorDefinition
   analytics-api:SelectorDefinitionType: {values: {'': Unset}}
   analytics-api:SemanticSeries: ReportingPackSemanticSeries
-  analytics-api:SemanticSeriesAllowedSourceUnits: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
-  analytics-api:SemanticSeriesCanonicalUnit: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
   analytics-api:SemanticSeriesMeasurementKind: ReportingPackMetricMeasurementKind
   analytics-api:Sensitivity: UncertaintyModelSensitivity
   analytics-api:ServiceDependency: TelemetryServiceDependency
@@ -1248,17 +1245,14 @@ types:
   analytics-api:SnapshotLabelValue: ReportingSnapshotLabelValue
   analytics-api:SourceContribution: ReportingSourceContribution
   analytics-api:SourceContributionAvailability: ReportingReconciliationResultAvailability
-  analytics-api:SourceContributionUnit: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
   analytics-api:SourceDivergence: ReportingSourceDivergence
   analytics-api:SourceRange: ReportingSourceRange
   analytics-api:SourceReconciliation: ReportingPackSourceReconciliation
-  analytics-api:SourceReconciliationCanonicalUnit: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
   analytics-api:SourceSeries: ReportingPackSourceSeries
   analytics-api:SourceSummary: AnalyticsSourceSummary
   analytics-api:SourceSummaryName: AnalyticsResultSource
   analytics-api:SpanRecord: TelemetrySpan
   analytics-api:SteppedRateSchedule: ReportingPackSteppedRateSchedule
-  analytics-api:SteppedRateScheduleUsageUnit: {name: ReportingReconciliationResultUnit, values: {'1': N1}}
   analytics-api:SubjectInsightRequest: ReportingSubjectInsightRequest
   analytics-api:SubjectInsightResponse: ReportingSubjectInsightResponse
   analytics-api:SubjectScopeRule: ReportingPackSubjectScopeRule
@@ -1270,22 +1264,22 @@ types:
   analytics-api:TransitionRule: ReportingPackTransitionRule
   analytics-api:TransitionRuleIdentity: ReportingPackActivationRuleIdentity
   analytics-api:TrustDiagnostics: ReportingPackTrustDiagnostics
+  analytics-api:Unit: {name: CanonicalUnit, values: {'1': N1}}
   analytics-api:Warning: ReportingWarning
   analytics-api:WidgetDefinition: ReportingWidgetDefinition
   billing:AcceptPartnerInvitation: AcceptBillingPartnerInvitationRequest
   billing:AcceptedPartnerInvitation: AcceptedBillingPartnerInvitation
-  billing:Account: MerchantAccount
-  billing:AccountingExport: {as: {sourceGaps: AccountingGap}}
-  billing:AccountingMovement: {as: {feeKind: AccountingFeeKind}}
-  billing:AccountingPayment: {as: {postingBasis: AccountingPostingBasis}}
-  billing:AccountingRecord: {as: {kind: AccountingRecordKind}}
+  billing:Account: {name: MerchantAccount, as: {mode: String, status: String}}
+  billing:AccountingExportSourceGaps: AccountingGap
+  billing:AccountingMovementFeeKind: AccountingFeeKind
+  billing:AccountingPaymentPostingBasis: AccountingPostingBasis
   billing:AnalyticsDestination: StorefrontAnalyticsDestination
   billing:Balance: PartnerFeeBalanceCurrency
   billing:BillingContact: StorefrontBillingContact
   billing:BindRequest: RegisterStorefront
   billing:Binding: StorefrontBinding
   billing:CapacityGrant: {name: StorefrontCapacityGrant, plain: [extraProducersPerSpacePerUnit, extraSpacesPerUnit]}
-  billing:Cart: StorefrontCart
+  billing:Cart: {name: StorefrontCart, as: {status: String}}
   billing:CartLine: StorefrontCartLine
   billing:CatalogueView: StorefrontCatalogue
   billing:Certificate: UsageCertificate
@@ -1296,13 +1290,13 @@ types:
   billing:DataSpaceCapacity: StorefrontDataSpaceCapacity
   billing:EnrollUsage: EnrollUsageRequest
   billing:Enrollment: UsageEnrollment
-  billing:Invoice: {name: UsageIssuedInvoice, as: {status: StorefrontInvoiceStatus}}
-  billing:InvoiceNotice: {as: {status: InvoiceNoticeStatus, reason: InvoiceNoticeReason}}
+  billing:Invoice: UsageIssuedInvoice
   billing:InvoiceSetOff: StorefrontSetOff
   billing:InvoiceSetOffEligibility: StorefrontSetOffEligibility
   billing:InvoiceSetOffReversal: StorefrontSetOffReversal
+  billing:InvoiceStatus: StorefrontInvoiceStatus
   billing:IssueCreditNoteRequest: StorefrontAdjustmentRequest
-  billing:IssueUsageResult: {as: {status: UsageIssuanceStatus}}
+  billing:IssueUsageResultStatus: UsageIssuanceStatus
   billing:MerchantTestRequest: VerifyMerchant
   billing:MerchantTestResult: VerifyMerchantResult
   billing:MerchantView: MerchantAccountResponse
@@ -1314,20 +1308,25 @@ types:
   billing:PartnerPage: BillingPartnerPage
   billing:PartnerSeller: BillingPartnerSeller
   billing:PartnerSellerPage: BillingPartnerSellerPage
-  billing:PartnerSettlementPreference: {as: {mode: PartnerSettlementMode}}
-  billing:PartnerTaxDisclosure: {as: {status: PartnerTaxStatus}}
+  billing:PartnerSettlementPreferenceMode: PartnerSettlementMode
+  billing:PartnerTaxDisclosureStatus: PartnerTaxStatus
   billing:Period: UsagePeriod
   billing:PriceRevision: StorefrontPriceRevision
   billing:PricedLine: UsagePricedLine
   billing:ProductTermsPage: PartnerProductTermsPage
   billing:ProductTermsVersion: PartnerProductTermsVersion
-  billing:PublishCapacityOffer: {name: PublishStorefrontCapacityOffer, plain: [billingInterval]}
-  billing:PublishOffer: {name: StorefrontPublishOffer, plain: [billingInterval]}
+  billing:PublishCapacityOffer:
+    name: PublishStorefrontCapacityOffer
+    plain: [billingInterval]
+    as: {billingInterval: String}
+  billing:PublishOffer: {name: StorefrontPublishOffer, plain: [billingInterval], as: {billingInterval: String}}
   billing:PublishProductTerms: PublishPartnerProductTermsRequest
   billing:PublishReferralTerms: {plain: [holdDays]}
   billing:PublishUsageTariff: PublishUsageTariffRequest
   billing:PurchaseHandoffView: StorefrontPurchaseHandoff
-  billing:PurchaseView: StorefrontPurchase
+  billing:PurchaseView:
+    name: StorefrontPurchase
+    as: {status: String, activationStatus: String, checkoutState: String, paymentStatus: String}
   billing:Quote: StorefrontQuote
   billing:QuoteLine: StorefrontQuoteLine
   billing:Rate: UsageRate
@@ -1335,38 +1334,38 @@ types:
   billing:ReceiptDelivery: StorefrontReceiptDelivery
   billing:ReceiptTemplateSelection: StorefrontReceiptTemplateSelection
   billing:RecordPartnerPayout: RecordPartnerPayoutRequest
-  billing:RecordPartnerSettlementPreference:
-    name: RecordPartnerSettlementPreferenceRequest
-    as: {mode: PartnerSettlementMode}
-  billing:RecordPartnerTaxDisclosure: {name: RecordPartnerTaxDisclosureRequest, as: {status: PartnerTaxStatus}}
-  billing:ReferralReviewItem: {as: {eventType: ReferralReviewEventType}}
-  billing:ReferralReviewRetry: {as: {status: ReferralRetryStatus}}
-  billing:Refund: StorefrontRefund
+  billing:RecordPartnerSettlementPreference: RecordPartnerSettlementPreferenceRequest
+  billing:RecordPartnerSettlementPreferenceMode: PartnerSettlementMode
+  billing:RecordPartnerTaxDisclosure: RecordPartnerTaxDisclosureRequest
+  billing:RecordPartnerTaxDisclosureStatus: PartnerTaxStatus
+  billing:ReferralReviewItemEventType: ReferralReviewEventType
+  billing:ReferralReviewRetryStatus: ReferralRetryStatus
+  billing:Refund: {name: StorefrontRefund, as: {status: String}}
   billing:RegisteredPartner: BillingPartner
   billing:RequestRefund: StorefrontAdjustmentRequest
   billing:RevokeRequest: RevokeMerchant
   billing:Scope: UsageCertificateScope
   billing:SelectAnalyticsDestination: SelectStorefrontAnalyticsDestination
   billing:SelectReceiptTemplateRequest: SelectStorefrontReceiptTemplate
-  billing:SellerInvoiceItem:
-    as:
-      status: StorefrontInvoiceStatus
-      checkoutState: StorefrontCheckoutState
-      paymentStatus: StorefrontPaymentStatus
+  billing:SellerInvoiceItem: {as: {refundStatus: String}}
+  billing:SellerInvoiceItemCheckoutState: StorefrontCheckoutState
+  billing:SellerInvoiceItemPaymentStatus: StorefrontPaymentStatus
+  billing:SellerInvoiceItemStatus: StorefrontInvoiceStatus
   billing:ServicePeriod: StorefrontServicePeriod
   billing:SetQuantityRequest: StorefrontLineQuantity
   billing:Source: UsageSource
   billing:Statement: StorefrontPartnerStatement
   billing:StatementEarning: StorefrontPartnerEarning
-  billing:StatementItem: StorefrontPartnerMovement
+  billing:StatementItem: {name: StorefrontPartnerMovement, as: {kind: String, feeKind: String}}
   billing:TariffRevision: UsageTariffRevision
   billing:Tax: StorefrontTax
   billing:TaxRate: UsageTax
   billing:Totals: StorefrontTotals
   billing:UnitPrice: StorefrontUnitPrice
-  billing:UsageSchedule: {as: {state: UsageScheduleState}}
+  billing:UsageEnrollmentItem: {as: {status: String}}
+  billing:UsageSchedule: {as: {reason: String}}
   billing:UsageScope: UsageInvoiceScope
-  billing:WindowEvidence: UsageWindowEvidence
+  billing:WindowEvidence: {name: UsageWindowEvidence, as: {state: String}}
   files-api:BucketResponse: EnvironmentBucket
   files-api:CreateBucketRequest: CreateEnvironmentBucketRequest
   files-api:CreateGrantRequest: AppFileGrantRequest
@@ -1389,20 +1388,21 @@ types:
   ingest-api:AccountResponse: CurrentAccount
   ingest-api:Alert: {name: IngestMonitoringAlert, fields: {type: severity}}
   ingest-api:Approval: CleanupApproval
-  ingest-api:BufferSnapshot: IngestBufferState
+  ingest-api:BufferSnapshot: {name: IngestBufferState, fields: {jetstream: jet_stream}}
   ingest-api:CleanupApproval: CleanupApprovalRequest
   ingest-api:CleanupJob: {as: {status: String}}
   ingest-api:CleanupJobItem: {as: {status: String}}
   ingest-api:CleanupJobRequest: {name: CleanupJobCreateRequest, as: {mode: String}, plain: [mode, reason]}
-  ingest-api:CollectorEvent: {plain: [anonymousId, sessionId], always: [context, payload]}
+  ingest-api:CollectorEvent: {whole: {context: EventContext, payload: Value}}
   ingest-api:DatabasePoolState: IngestDatabasePoolState
   ingest-api:DatabaseState: IngestDatabaseState
-  ingest-api:DiagnosticsSnapshot: IngestDiagnosticsSnapshot
+  ingest-api:DiagnosticsSnapshot: {name: IngestDiagnosticsSnapshot, as: {status: String}}
   ingest-api:EventBatch: SendEventsRequest
   ingest-api:EventBatchResponse: SendEventsResponse
   ingest-api:EventBatchResult: EventIngestResult
   ingest-api:Frame: MobileErrorFrame
-  ingest-api:Framing: {name: ParserPreviewFraming, as: {type: ParserFramingType}, plain: [type]}
+  ingest-api:Framing: {name: ParserPreviewFraming, plain: [type]}
+  ingest-api:FramingType: {name: ParserFramingType, values: {k8s-cri: K8sCri}}
   ingest-api:IngestResponse: EventIngestReceipt
   ingest-api:IngestSnapshot: IngestDiagnosticsIngestState
   ingest-api:JetStreamConsumerState: IngestJetStreamConsumerState
@@ -1412,25 +1412,36 @@ types:
   ingest-api:MobileErrorIntakeResponse: MobileErrorReceipt
   ingest-api:MobileErrorReportMode: MobileErrorMode
   ingest-api:MobileErrorReportPlatform: {name: MobileErrorPlatform, values: {javascript: JavaScript}}
+  ingest-api:MonitoringSummary: IngestMonitoringSummary
   ingest-api:ParserPreviewDefinition:
     plain: [code, name, timestampFormat]
     always: [fieldMapping]
     send_null: [pattern]
   ingest-api:ParserPreviewDefinitionParserType: ParserType
   ingest-api:ParserPreviewRequest: {plain: [maxLines, sample]}
-  ingest-api:PipelineStage: IngestPipelineStage
+  ingest-api:PipelineStage: {name: IngestPipelineStage, as: {status: String}}
   ingest-api:PreviewResult: ParserPreviewResponse
-  ingest-api:PreviewRow: {name: ParserPreviewRow, as: {framing: ParserFramingOutcome}}
-  ingest-api:Problem: {fields: {type: problem_type}, as: {retryability: String}}
-  ingest-api:ProducerEvent: EventEnvelope
+  ingest-api:PreviewRow: ParserPreviewRow
+  ingest-api:PreviewRowFraming: ParserFramingOutcome
+  ingest-api:Problem:
+    fields: {type: problem_type}
+    as: {retryability: String}
+    plain: [type, title, status, retryability, nextAction]
+  ingest-api:ProblemMachineAccess:
+    name: MachineAccessBlock
+    as: {area: String, blockedBy: String}
+    plain: [area, blockedBy, companySlug, clientId]
+  ingest-api:ProblemNextActionHint: {as: {action: String}, plain: [action]}
+  ingest-api:ProducerEvent: {name: EventEnvelope, whole: {context: EventContext, payload: Value}}
   ingest-api:RawIngestResponse: RawIngestResult
   ingest-api:ReportingInput: IngestReportingState
   ingest-api:RollupSchedulerInput: IngestRollupSchedulerState
   ingest-api:S3Input: IngestObjectStorageState
   ingest-api:SegmentInput: IngestSegmentState
   ingest-api:SilentDropsInput: IngestSilentDropState
-  ingest-api:StageProgress: IngestStageProgress
+  ingest-api:StageProgress: {name: IngestStageProgress, as: {classification: String}}
   ingest-api:StatusCounts: {name: IngestStatusCounts, fields: {2xx: two_xx, 4xx: four_xx, 5xx: five_xx}}
+  ingest-api:SystemMonitoringTenant: {as: {rankReason: String}}
   ingest-api:TableSize: IngestTableSize
   ingest-api:TopStatement: IngestTopStatement
   ingest-api:WaitEvent: IngestWaitEvent
@@ -1444,9 +1455,11 @@ types:
   notification-api:RenderedAppTemplate: RenderedAppNotificationTemplate
   processing-api:AppProcessingConfigResponse: AppProcessingConfig
   processing-api:AppProcessingUsageResponse: AppProcessingUsage
-  processing-api:CreateJobRequest: {name: AppProcessingCreateJobRequest, as: {mode: AppProcessingMode}}
+  processing-api:CreateJobRequest: AppProcessingCreateJobRequest
+  processing-api:CreateJobRequestMode: AppProcessingMode
   processing-api:DocumentCategory: AppProcessingCategory
-  processing-api:JobRecord: AppProcessingJob
+  processing-api:JobConfigSummary: AppProcessingConfigSummary
+  processing-api:JobRecord: {name: AppProcessingJob, as: {mode: String}}
   processing-api:ListJobsResponse: AppProcessingJobList
   processing-api:MergeCandidatesRequest: AppProcessingMergeCandidatesRequest
   processing-api:StatusResponse: AppProcessingStatus
@@ -1464,16 +1477,15 @@ types:
   schema-registry:ExampleValidationResponse: EventSchemaExampleResult
   schema-registry:GeneratedFieldConfig: ParserGeneratedFieldConfig
   schema-registry:InferSchemaRequest: EventSchemaInferRequest
-  schema-registry:ParserFraming: {as: {type: ParserFramingType}}
   schema-registry:ParserFramingRequest: {plain: [type]}
   schema-registry:ParserFramingRequestType: {name: ParserFramingType, values: {k8s-cri: K8sCri}}
-  schema-registry:ParserPresetResponse: {name: ParserPreset, as: {parserType: ParserType}}
-  schema-registry:ParserRequest:
-    name: ParserSaveRequest
-    as: {parserType: ParserType}
-    plain: [timestampFormat]
-    send_null: [pattern]
-  schema-registry:ParserResponse: {name: ParserDefinition, as: {parserType: ParserType}}
+  schema-registry:ParserFramingType: {values: {k8s-cri: K8sCri}}
+  schema-registry:ParserPresetResponse: ParserPreset
+  schema-registry:ParserPresetResponseParserType: ParserType
+  schema-registry:ParserRequest: {name: ParserSaveRequest, plain: [timestampFormat], send_null: [pattern]}
+  schema-registry:ParserRequestParserType: ParserType
+  schema-registry:ParserResponse: ParserDefinition
+  schema-registry:ParserResponseParserType: ParserType
   schema-registry:RegisterSchemaRequest: {name: EventSchemaRegisterRequest, plain: [enabled, isActive]}
   schema-registry:SchemaConflictResponse: EventSchemaConflict
   schema-registry:SchemaInferenceResponse: EventSchemaInferResult
@@ -1503,7 +1515,6 @@ handwritten:
   downloadSubjectExport: streams into a writer and verifies the checksum
   importCampaignEmailContacts: a 422 answer that lists refused rows becomes a typed error
   exportProtectedDomains: 'sends the last ETag and answers with a Conditional: changed or not'
-  executeOffboarding: sends the waiver, which the description leaves out
   uploadOrganisationFile: file upload
   replaceOrganisationFileContent: file upload
   uploadAuthProjectClientReleaseFile: file upload

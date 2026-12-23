@@ -194,6 +194,7 @@ func (c *SiteDomainAdminClient) Verify(ctx context.Context, domainUUID string) (
 func (c *SiteDomainAdminClient) GetAISettings(ctx context.Context) (*SiteAISettings, error) {
 	return callFor[SiteAISettings](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/site-domains/ai-settings",
+		actingCompany: true,
 	})
 }
 
@@ -202,7 +203,8 @@ func (c *SiteDomainAdminClient) GetAISettings(ctx context.Context) (*SiteAISetti
 func (c *SiteDomainAdminClient) SetAISettings(ctx context.Context, req SiteAISettingsRequest) (*SiteAISettings, error) {
 	return callFor[SiteAISettings](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPut, path: "/api/v1/site-domains/ai-settings",
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -211,7 +213,8 @@ func (c *SiteDomainAdminClient) SetAISettings(ctx context.Context, req SiteAISet
 func (c *SiteDomainAdminClient) SetAIConsent(ctx context.Context, req SiteAIConsentRequest) (*SiteAISettings, error) {
 	return callFor[SiteAISettings](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPut, path: "/api/v1/site-domains/ai-settings/consent",
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -219,7 +222,8 @@ func (c *SiteDomainAdminClient) SetAIConsent(ctx context.Context, req SiteAICons
 func (c *SiteDomainAdminClient) AddAIKey(ctx context.Context, req SiteAIKeyRequest) (*SiteAISettings, error) {
 	return callFor[SiteAISettings](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/site-domains/ai-settings/keys",
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -228,7 +232,8 @@ func (c *SiteDomainAdminClient) AddAIKey(ctx context.Context, req SiteAIKeyReque
 func (c *SiteDomainAdminClient) RemoveAIKey(ctx context.Context, keyUUID string) (*SiteAISettings, error) {
 	return callFor[SiteAISettings](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodDelete, path: "/api/v1/site-domains/ai-settings/keys/{keyUuid}",
-		values: []string{keyUUID},
+		values:        []string{keyUUID},
+		actingCompany: true,
 	})
 }
 
@@ -237,7 +242,8 @@ func (c *SiteDomainAdminClient) RemoveAIKey(ctx context.Context, keyUUID string)
 func (c *SiteDomainAdminClient) CheckAIKey(ctx context.Context, keyUUID string) (*SiteAISettings, error) {
 	return callFor[SiteAISettings](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/site-domains/ai-settings/keys/{keyUuid}/check",
-		values: []string{keyUUID},
+		values:        []string{keyUUID},
+		actingCompany: true,
 	})
 }
 
@@ -246,6 +252,7 @@ func (c *SiteDomainAdminClient) CheckAIKey(ctx context.Context, keyUUID string) 
 func (c *SiteDomainAdminClient) GetAIUsage(ctx context.Context) (*SiteAITenantUsage, error) {
 	return callFor[SiteAITenantUsage](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/site-domains/ai-usage",
+		actingCompany: true,
 	})
 }
 
@@ -342,8 +349,9 @@ func (c *SiteDomainAdminClient) DisconnectAnalytics(ctx context.Context, domainU
 func (c *SiteDomainAdminClient) SetBrowserCollector(ctx context.Context, domainUUID string, req SiteBrowserCollectorRequest) (*SiteBrowserCollector, error) {
 	return callFor[SiteBrowserCollector](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPut, path: "/api/v1/site-domains/{domainUuid}/browser-collector",
-		values: []string{domainUUID},
-		body:   req,
+		values:        []string{domainUUID},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -377,6 +385,20 @@ func (c *SiteDomainAdminClient) ArchiveCampaignLink(ctx context.Context, domainU
 	return callFor[AdminSiteCampaignLink](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/site-domains/{domainUuid}/campaign-links/{linkUuid}/archive",
 		values:        []string{domainUUID, linkUUID},
+		actingCompany: true,
+	})
+}
+
+// GetTraffic sends GET /api/v1/site-domains/{domainUuid}/traffic: get a domain's access-log traffic, errors,
+// referrers and crawlers over a range of days.
+func (c *SiteDomainAdminClient) GetTraffic(ctx context.Context, domainUUID string, from string, to string) (*AdminSiteTraffic, error) {
+	return callFor[AdminSiteTraffic](ctx, c.admin.client, apiCall{
+		surface: adminSurface, method: http.MethodGet, path: "/api/v1/site-domains/{domainUuid}/traffic",
+		values: []string{domainUUID},
+		query: url.Values{
+			"from": queryText(from),
+			"to":   queryText(to),
+		},
 		actingCompany: true,
 	})
 }
@@ -692,8 +714,9 @@ func (c *SiteDomainAdminClient) DNSHistory(ctx context.Context, domainUUID strin
 func (c *SiteDomainAdminClient) StartDomainMove(ctx context.Context, domainUUID string, req AdminStartDomainMoveRequest) (*AdminDomainMove, error) {
 	return callFor[AdminDomainMove](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/site-domains/{domainUuid}/moves",
-		values: []string{domainUUID},
-		body:   req,
+		values:        []string{domainUUID},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -712,7 +735,8 @@ func (c *SiteDomainAdminClient) DomainMoves(ctx context.Context, domainUUID stri
 func (c *SiteDomainAdminClient) DomainMove(ctx context.Context, domainUUID string, moveUUID string) (*AdminDomainMove, error) {
 	return callFor[AdminDomainMove](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/site-domains/{domainUuid}/moves/{moveUuid}",
-		values: []string{domainUUID, moveUUID},
+		values:        []string{domainUUID, moveUUID},
+		actingCompany: true,
 	})
 }
 
@@ -721,7 +745,8 @@ func (c *SiteDomainAdminClient) DomainMove(ctx context.Context, domainUUID strin
 func (c *SiteDomainAdminClient) CancelDomainMove(ctx context.Context, domainUUID string, moveUUID string) (*AdminDomainMove, error) {
 	return callFor[AdminDomainMove](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/site-domains/{domainUuid}/moves/{moveUuid}/cancel",
-		values: []string{domainUUID, moveUUID},
+		values:        []string{domainUUID, moveUUID},
+		actingCompany: true,
 	})
 }
 
@@ -730,8 +755,9 @@ func (c *SiteDomainAdminClient) CancelDomainMove(ctx context.Context, domainUUID
 func (c *SiteDomainAdminClient) ExtendDomainMove(ctx context.Context, domainUUID string, moveUUID string, req AdminExtendDomainMoveRequest) (*AdminDomainMove, error) {
 	return callFor[AdminDomainMove](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/site-domains/{domainUuid}/moves/{moveUuid}/extend",
-		values: []string{domainUUID, moveUUID},
-		body:   req,
+		values:        []string{domainUUID, moveUUID},
+		actingCompany: true,
+		body:          req,
 	})
 }
 

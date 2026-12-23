@@ -77,10 +77,16 @@ trait StorageClientOperations
 
     /**
      * List tenant storage usage.
+     *
+     * @param string|null $companySlug Tenant override for system administrators.
      */
-    public function listUsage(): StorageUsageSummary
+    public function listUsage(?string $companySlug = null): StorageUsageSummary
     {
-        return StorageUsageSummary::fromPayload($this->http->object('GET', '/api/v1/admin/storage-usage'));
+        return StorageUsageSummary::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/storage-usage',
+            ['companySlug' => $companySlug],
+        ));
     }
 
     /**

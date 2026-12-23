@@ -11,33 +11,14 @@ from description import Field, Model, Operation, Type, Unsupported, named, pasca
 from languages.common import environment
 from names import Area, Client, Names, placed_models
 
-# The areas whose handwritten code is replaced so far. Remove it once it lists every area.
-READY = (
-    "app_profile", "tenants", "tenant_manifest", "client_setup", "users", "superusers", "company_roles",
-    "machine_access", "impersonation", "oauth_clients", "oauth_client_admissions", "producers", "audit",
-    "managed_audit", "apps", "environment_server_credentials", "environment_policy", "auth_projects",
-    "auth_project_domains", "auth_project_releases", "auth_project_roles", "auth_project_principals",
-    "auth_directories", "auth_domain_monitoring", "domain_releases", "protected_domains", "protected_domain_sync",
-    "app_hosting", "app_hosting_databases", "data_spaces", "producer_reservations", "data_labels", "data_scopes",
-    "event_types", "schema_admin", "privacy", "privacy_erasures", "subject_exports", "offboarding", "retention",
-    "tenant_storage", "storage_alerts", "usage", "system", "rls", "ingest_claims", "sdk_usage", "site_access_logs",
-    "error_capture", "error_issues", "error_issue_exports", "error_releases", "notification_webhooks",
-    "notification_destinations", "alert_recipients", "email_relay", "campaign_email", "data_space_campaign_email",
-    "campaign_email_contacts", "campaign_email_journeys", "campaign_email_crm", "campaign_email_delivery", "sites",
-    "site_app_links", "site_config", "site_domains", "site_ai", "site_ai_owner", "site_insights", "site_alerts",
-    "site_analytics", "site_checks", "site_mail", "site_monitoring", "site_status_page", "site_reports",
-    "site_search", "site_market_search", "site_monitor_reports", "app_discovery", "public_status_pages",
-    "shared_site_reports", "accounting_evidence", "measurement_projects", "prediction_admin", "uncertainty_models",
-    "reporting_packs", "time_plans", "workflow_timings", "analytics", "measurement_overview",
-    "measurement_predictions", "measurement_project_runs", "uncertainty_model_runs", "reporting",
-    "time_plan_exports", "telemetry", "merchant", "partners", "storefront_admin", "storefront", "storefront_usage",
-    "files", "file_buckets", "parser_preview", "account", "mobile_errors", "app_notifications", "app_processing",
-    "project_secrets", "schemas", "parsers",
-)
 SOURCES = ("sdk-rust/src/*.rs", "sdk-rust/src/api/*.rs")
 FORMATTERS = {".rs": [["rustfmt", "--edition", "2024"]]}
 CRATE_ROOT = Path(__file__).resolve().parents[3] / "sdk-rust/src/lib.rs"
 SHARED = "shared"
+# The headers that say who the client acts for: the constant and the method that give them. Set once on the client
+# (`with_acting_company`, `with_owning_user`) and never an argument.
+CLIENT_HEADERS = {"X-Custd-Effective-Company": ("ACTING_COMPANY", "acting_company"),
+                  "X-Custd-Owning-User-UUID": ("OWNING_USER", "owning_user")}
 SCALARS = {"string": "String", "datetime": "String", "bytes": "String", "integer": "i64", "number": "f64",
            "boolean": "bool", "any": "Value"}
 KEYWORDS = {"as", "break", "const", "continue", "dyn", "else", "enum", "extern", "false", "fn", "for", "if", "impl", "in",
@@ -126,8 +107,13 @@ class Call:
         return ", ".join([*own, *(f"{a.name}: {a.type}" for a in self.arguments)])
 
     @property
+    def reads_file(self) -> bool:
+        """Whether a handwritten type reads the answer as it came."""
+        return bool(self.entry.get("result"))
+
+    @property
     def free(self) -> bool:
-        return is_public(self.op, self.entry)
+        return is_public(self.op)
 
 
 @dataclass
@@ -141,8 +127,8 @@ class Module:
     calls: list[Call]
 
 
-def is_public(op: Operation, entry: dict) -> bool:
-    return op.auth in ("none", "mobile-key") or bool(entry.get("public"))
+def is_public(op: Operation) -> bool:
+    return op.auth in ("none", "mobile-key")
 
 
 class Writer:
@@ -151,17 +137,22 @@ class Writer:
     def __init__(self, models: dict[str, Model], names: Names) -> None:
         self.names = names
         self.models = {name: self.retyped(model) for name, model in models.items()}
-        # The enums the names file keeps handwritten: no fields and no file, but a type like any other.
+        # The types the names file keeps handwritten: no fields and no file, but a type like any other.
         kept = {named(f.type) for model in self.models.values() for f in model.fields} - {"", *self.models}
         self.handwritten = {name: Model(name, "") for name in kept}
         self.models |= self.handwritten
 
     def retyped(self, model: Model) -> Model:
-        """The model with the field types the names file keeps under `as`."""
-        kept = self.names.type(model).get("as") or {}
-        self.known(model, kept)
-        return replace(model, fields=[replace(f, type=innermost(f.type, kept[f.wire])) if f.wire in kept else f
-                                      for f in model.fields])
+        """The model with the field types the names file keeps under `as` and `whole`."""
+        entry = self.names.type(model)
+        inner, whole = entry.get("as") or {}, entry.get("whole") or {}
+        self.known(model, {*inner, *whole})
+
+        def kept(f: Field) -> Type:
+            if f.wire in whole:
+                return kept_type(whole[f.wire], "ref")
+            return innermost(f.type, inner[f.wire]) if f.wire in inner else f.type
+        return replace(model, fields=[replace(f, type=kept(f)) for f in model.fields])
 
     def known(self, model: Model, wires: object) -> None:
         unknown = set(wires) - {f.wire for f in model.fields}
@@ -265,7 +256,7 @@ class Writer:
         renamed = entry.get("rename") or {}
         members = []
         for f in fields:
-            base = SCALARS["string"] if f.wire in (entry.get("text") or ()) else self.base(f.type)
+            base = self.base(f.type)
             members.append(Member(f, renamed.get(f.wire) or snake(f.wire), base if f.required else f"Option<{base}>", []))
         derives = ["Debug", "Clone", "PartialEq"]
         derives += ["Eq"] if all(f.type.kind != "number" for f in fields) else []
@@ -286,7 +277,24 @@ def innermost(type_: Type, name: str) -> Type:
     """The type with its innermost part replaced by the one the names file keeps."""
     if type_.item:
         return replace(type_, item=innermost(type_.item, name))
-    return {"String": Type("string"), "Value": Type("any")}.get(name) or Type("enum", name)
+    return kept_type(name, "enum")
+
+
+def kept_type(name: str, kind: str) -> Type:
+    """The type a names file gives a field: plain text, any value, or a handwritten type."""
+    return {"String": Type("string"), "Value": Type("any")}.get(name) or Type(kind, name)
+
+
+def with_text(op: Operation, entry: dict) -> Operation:
+    """The operation with the enum parameters that the names file keeps as plain text."""
+    text = set(entry.get("text") or ())
+    unknown = text - {p.wire for p in (*op.path_params, *op.query)}
+    if unknown:
+        raise Unsupported(f"{op.id} has no parameter {', '.join(sorted(unknown))} to keep as text")
+
+    def plain(fields: list[Field]) -> list[Field]:
+        return [replace(f, type=Type("string")) if f.wire in text else f for f in fields]
+    return replace(op, path_params=plain(op.path_params), query=plain(op.query))
 
 
 class Signature:
@@ -296,7 +304,6 @@ class Signature:
         self.writer, self.op, self.entry, self.group = writer, op, entry, group
         self.uses: set[str] = set()
         self.values: dict[str, str] = {}  # Parameter to the expression that holds its value.
-        self.text = set(entry.get("text") or ())
         self.send = entry.get("send") or {}
 
     def call(self) -> Call:
@@ -330,7 +337,7 @@ class Signature:
             if name.split(".")[0] not in given:
                 del self.values[wire]
         first = []
-        if is_public(self.op, self.entry):
+        if is_public(self.op):
             first.append(Argument("base_url", "&str"))
             if self.op.auth == "mobile-key":
                 first.append(Argument("mobile_key", "&str"))
@@ -340,7 +347,6 @@ class Signature:
         """An argument the caller must give although the API leaves it out."""
         wire = next((w for w, name in self.values.items() if name == argument.name), None)
         if wire:
-            self.text.discard(wire)
             self.op = replace(self.op, query=[replace(q, required=True) if q.wire == wire else q for q in self.op.query])
         elif self.op.body:
             self.op = replace(self.op, body=replace(self.op.body, required=True))
@@ -362,7 +368,7 @@ class Signature:
             else:
                 inside.append(p)
         found += self.body_arguments()
-        found += [self.parameter(h) for h in self.op.headers]
+        found += [self.parameter(h) for h in self.op.headers if h.wire not in CLIENT_HEADERS]
         company = [q for q in self.op.query if q.wire == "companySlug"]
         query = [q for q in self.op.query if q.wire != "companySlug" and q.wire not in self.send]
         if self.entry.get("query"):
@@ -389,7 +395,7 @@ class Signature:
         return Argument(name, base if f.required else f"Option<{base}>")
 
     def parameter_type(self, f: Field) -> str:
-        if f.type.kind == "enum" and f.wire not in self.text:
+        if f.type.kind == "enum":
             self.uses.add(f.type.name)
             return f.type.name
         return {"integer": "i64", "number": "f64", "boolean": "bool"}.get(f.type.kind, "&str")
@@ -447,7 +453,7 @@ class Signature:
         if not self.op.path_params and not query and not company:
             return f'"{self.op.path}"', False
         if self.op.path_params:
-            self.uses |= {"path_value"} if any(p.type.kind == "string" or p.wire in self.text for p in self.op.path_params) else set()
+            self.uses |= {"path_value"} if any(p.type.kind == "string" for p in self.op.path_params) else set()
             template = re.sub(r"{\w+}", "{}", self.op.path)
             route = f'format!("{template}", {", ".join(self.path_part(p) for p in self.op.path_params)})'
         else:
@@ -463,7 +469,7 @@ class Signature:
 
     def path_part(self, p: Field) -> str:
         value = self.values[p.wire]
-        if p.type.kind == "enum" and p.wire not in self.text:
+        if p.type.kind == "enum":
             return f"{value}.as_str()"
         if p.type.kind == "integer":
             return value
@@ -476,7 +482,7 @@ class Signature:
         in_struct = "." in value
         if q.type.kind == "list":
             return f'("{q.wire}", Some({value}.join(",")))'
-        if q.type.kind == "enum" and q.wire not in self.text:
+        if q.type.kind == "enum":
             text = f"Some({value}.as_str().to_owned())" if q.required else f"{value}.map(|v| v.as_str().to_owned())"
         elif q.type.kind in ("integer", "number", "boolean"):
             text = f"Some({value}.to_string())" if q.required else f"{value}.map(|v| v.to_string())"
@@ -488,8 +494,6 @@ class Signature:
 
     def headers(self) -> str:
         """The extra headers: nothing, or an expression."""
-        if self.entry.get("headers"):
-            return f"&self.{self.entry['headers']}()"
         given = [h for h in self.op.headers if h.wire in self.values]
         pairs = []
         for h in given:
@@ -498,7 +502,10 @@ class Signature:
                 self.uses.add("IDEMPOTENCY_KEY")
                 name = "IDEMPOTENCY_KEY"
             pairs.append((name, self.values[h.wire], h.required))
-        if is_public(self.op, self.entry):
+        for constant, method in (CLIENT_HEADERS[h.wire] for h in self.op.headers if h.wire in CLIENT_HEADERS):
+            self.uses.add(constant)
+            pairs.append((constant, f"self.{method}()", False))
+        if is_public(self.op):
             if self.op.auth == "mobile-key":
                 pairs.append(('"X-Custd-Mobile-Key"', "mobile_key", True))
             if any(not required for _, _, required in pairs):
@@ -516,8 +523,9 @@ class Signature:
     def answer(self) -> tuple[str, str]:
         result, wrap = self.op.result, self.entry.get("wrap")
         self.uses |= {name for name in (self.entry.get("result"), wrap and wrap["type"]) if name}
-        if self.op.other_results and not self.send:
-            raise Unsupported(f"{self.op.id}: answers in several content types; fix one under `send`")
+        if self.op.other_results and not self.send and not self.entry.get("result"):
+            raise Unsupported(f"{self.op.id}: answers in several content types; fix one under `send`, or read any of them "
+                              "with the type under `result`")
         if self.entry.get("result"):
             return self.entry["result"], ""
         if result.kind == "none":
@@ -536,6 +544,7 @@ class Signature:
 
 def render(areas: list[Area], models: dict[str, Model], names: Names, state: dict) -> dict[str, str]:
     writer = Writer(models, names)
+    areas = [replace(area, operations=[with_text(op, names.operation(op)) for op in area.operations]) for area in areas]
     clients = names.clients(areas)
     modules = {client.file: module(client, writer) for client in clients}
     own, shared = placed_models(clients, writer.models)
@@ -591,7 +600,8 @@ def refuse_hidden(modules: dict[str, Module], names: Names) -> None:
                           f"{', '.join(sorted(hidden))}")
 
 
-HELPERS = {"IDEMPOTENCY_KEY": "client", "api_path": "api_path", "path_value": "api_path", "given_headers": "client"}
+HELPERS = {"IDEMPOTENCY_KEY": "client", "ACTING_COMPANY": "client", "OWNING_USER": "client",
+           "api_path": "api_path", "path_value": "api_path", "given_headers": "client"}
 
 
 def used(found: Module) -> dict[str, list[str]]:
@@ -625,9 +635,11 @@ def used(found: Module) -> dict[str, list[str]]:
             lines["serde::de"] = {"IgnoredAny"}
         if any(not c.free for c in found.calls):
             lines.setdefault("crate::client", set()).add("CustdClient")
-        if any(c.free for c in found.calls):
+        if any(c.free and not c.reads_file for c in found.calls):
             lines.setdefault("crate::client", set()).add("call_public")
-        if any(c.body == "NO_BODY" and not c.entry.get("result") for c in found.calls):
+        if any(c.free and c.reads_file for c in found.calls):
+            lines.setdefault("crate::client", set()).add("fetch_public")
+        if any(c.body == "NO_BODY" and not c.reads_file for c in found.calls):
             lines.setdefault("crate::api_path", set()).add("NO_BODY")
     hooks = {hook.split("(")[0] for c in found.calls for hook in (c.entry.get("prepare"), c.entry.get("check")) if hook}
     if hooks:

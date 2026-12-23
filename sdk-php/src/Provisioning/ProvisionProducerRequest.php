@@ -12,6 +12,7 @@ namespace HaakCo\Custd\Provisioning;
 final readonly class ProvisionProducerRequest
 {
     /**
+     * @param ProducerScopeTemplate::*|null $scopeTemplate
      * @param list<string>|null $allowedEnvironments
      * @param list<string>|null $scopes
      */

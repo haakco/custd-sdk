@@ -42,6 +42,14 @@ final class Fields
         return $value;
     }
 
+    /** An optional string that is null when the answer has it as empty text. */
+    public static function filledString(\stdClass $payload, string $key): ?string
+    {
+        $value = self::optionalString($payload, $key);
+
+        return $value === '' ? null : $value;
+    }
+
     public static function integer(\stdClass $payload, string $key): int
     {
         return self::optionalInteger($payload, $key) ?? self::missing($key);
@@ -248,6 +256,27 @@ final class Fields
     public static function optionalObjectMap(\stdClass $payload, string $key): ?array
     {
         return self::mapOf($payload, $key, static fn (mixed $item): bool => $item instanceof \stdClass, 'objects');
+    }
+
+    /**
+     * An object whose values are lists of anything.
+     *
+     * @return array<string, list<mixed>>
+     */
+    public static function listMap(\stdClass $payload, string $key): array
+    {
+        return self::optionalListMap($payload, $key) ?? self::whenNull($payload, $key);
+    }
+
+    /** @return array<string, list<mixed>>|null */
+    public static function optionalListMap(\stdClass $payload, string $key): ?array
+    {
+        return self::mapOf(
+            $payload,
+            $key,
+            static fn (mixed $item): bool => is_array($item) && array_is_list($item),
+            'lists',
+        );
     }
 
     /**

@@ -24,13 +24,14 @@ type AppNotificationCancelResult struct {
 
 // SendAppNotificationRequest: App notification send request.
 type SendAppNotificationRequest struct {
-	TemplateKey    string         `json:"templateKey"`
-	SourceKey      string         `json:"sourceKey"`
-	RecipientEmail string         `json:"recipientEmail,omitempty"`
-	RecipientPhone string         `json:"recipientPhone,omitempty"`
-	ScheduledAt    *time.Time     `json:"scheduledAt,omitempty"`
-	Variables      map[string]any `json:"variables,omitzero"`
-	Version        *int64         `json:"version,omitempty"`
+	TemplateKey    string     `json:"templateKey"`
+	SourceKey      string     `json:"sourceKey"`
+	RecipientEmail string     `json:"recipientEmail,omitempty"`
+	RecipientPhone string     `json:"recipientPhone,omitempty"`
+	ScheduledAt    *time.Time `json:"scheduledAt,omitempty"`
+	// Values for the template's declared variables, by name.
+	Variables map[string]any `json:"variables,omitzero"`
+	Version   *int64         `json:"version,omitempty"`
 }
 
 type AppNotificationSendResult struct {
@@ -118,9 +119,10 @@ func (v AppSMSProviderView) LogValue() slog.Value { return slog.StringValue(v.St
 
 // AppNotificationPreviewRequest: App template preview request.
 type AppNotificationPreviewRequest struct {
-	TemplateKey string         `json:"templateKey,omitempty"`
-	Variables   map[string]any `json:"variables,omitzero"`
-	Version     *int64         `json:"version,omitempty"`
+	TemplateKey string `json:"templateKey,omitempty"`
+	// Values for the template's declared variables, by name.
+	Variables map[string]any `json:"variables,omitzero"`
+	Version   *int64         `json:"version,omitempty"`
 }
 
 // CreateAppNotificationTemplateRequest: Create app template request.

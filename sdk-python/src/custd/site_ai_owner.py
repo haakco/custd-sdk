@@ -15,7 +15,7 @@ from collections.abc import Mapping
 from typing import Any, TypedDict
 
 from ._wire import PUBLIC_TIMEOUT_SECONDS, AdminRequestOptions, PublicCaller, answer
-from .admin_site_domain_calls import SiteAIOwnerHandoff
+from .admin_site_domains import SiteAIOwnerHandoff
 from .site_ai_owner_calls import SiteAIOwnerCalls
 from .transport import AdminTransport, TransportResult, assert_secure_or_local_http, header, no_redirect_transport
 from .version import IDENTITY

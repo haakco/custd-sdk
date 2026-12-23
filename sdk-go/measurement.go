@@ -56,7 +56,8 @@ func (c *MeasurementProjectAdminClient) SubmitObservations(
 ) (*MeasurementObservationBulkResponse, error) {
 	response, err := callFor[MeasurementObservationBulkResponse](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/admin/measurement/projects/{projectUuid}/observations:bulk",
-		values: []string{projectUuid}, body: req,
+		actingCompany: true,
+		values:        []string{projectUuid}, body: req,
 	})
 	if err != nil {
 		return nil, err
@@ -75,7 +76,8 @@ func (c *MeasurementProjectAdminClient) ImportCSVString(
 ) (*MeasurementCSVImportResponse, error) {
 	response, err := callFor[MeasurementCSVImportResponse](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/admin/measurement/projects/{projectUuid}/observations:csv",
-		values: []string{projectUuid}, body: map[string]string{"csv": csv},
+		actingCompany: true,
+		values:        []string{projectUuid}, body: map[string]string{"csv": csv},
 	})
 	if err != nil {
 		return nil, err

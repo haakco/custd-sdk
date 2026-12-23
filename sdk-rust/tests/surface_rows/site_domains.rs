@@ -87,11 +87,12 @@ pub fn rows() -> Vec<Row> {
         ),
         row(
             "admin-api PUT /api/v1/site-domains/{domainUuid}/browser-collector",
-            "/api/v1/site-domains/d-1/browser-collector",
+            "/api/v1/site-domains/d-1/browser-collector?companySlug=acme",
             |c| {
                 drop(c.custd.converge_site_browser_collector(
                     "d-1",
                     &body::<SiteBrowserCollectorRequest>(r#"{"mode":"enabled"}"#),
+                    Some("acme"),
                 ))
             },
             round_trip::<SiteBrowserCollector>,

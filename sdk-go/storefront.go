@@ -24,14 +24,3 @@ func (money *StorefrontMoney) UnmarshalJSON(data []byte) error {
 	*money = StorefrontMoney(decoded)
 	return nil
 }
-
-const (
-	StorefrontInvoiceOpen            = "open"
-	StorefrontInvoicePaid            = "paid"
-	StorefrontPaymentPending         = "pending"
-	StorefrontPaymentSettled         = "settled"
-	StorefrontPaymentFailed          = "failed"
-	StorefrontCheckoutCreating       = "creating"
-	StorefrontCheckoutReady          = "ready"
-	StorefrontCheckoutReviewRequired = "review_required"
-)

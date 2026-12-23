@@ -34,8 +34,7 @@ final readonly class Server
      * @param list<Schedule>|null $schedules Named recurring jobs run from the app's release bundle with the
      *     server's environment. Removing a job from the list removes it from Hosting on the next apply. At
      *     most 32 items.
-     * @param AppHostingServerPackageSize::*|null $packageSize The server package size (1x, 2x or 3x). Empty
-     *     defaults to 1x.
+     * @param AppHostingPackageSize::*|null $packageSize The server package size. Left out, it is 1x.
      * @param list<string>|null $sourceExclude Repository paths dropped from the uploaded source archive before
      *     it is measured and sent, such as ["packages/frontend"] in a monorepo whose build needs only part of
      *     the tree. The build never sees them. A path must not be the source root or above it. At most 32
@@ -47,6 +46,7 @@ final readonly class Server
      * @param int|null $extraStorageGib Extra two-copy NVMe storage added on top of the package's included
      *     storage, in whole GiB (rounded up to 10 GiB steps, up to 1000 GiB). Add-only on a running
      *     environment. 0 to 1000.
+     * @param string|null $branch Left out, the repository's default branch.
      */
     public function __construct(
         public string $repositorySelectionUuid,
@@ -66,6 +66,7 @@ final readonly class Server
         public ?array $sourceExclude = null,
         public ?array $routes = null,
         public ?int $extraStorageGib = null,
+        public ?string $branch = null,
     ) {
     }
 
@@ -89,6 +90,7 @@ final readonly class Server
             Fields::optionalStrings($payload, 'sourceExclude'),
             Fields::optionalStrings($payload, 'routes'),
             Fields::optionalInteger($payload, 'extraStorageGib'),
+            Fields::optionalString($payload, 'branch'),
         );
     }
 
@@ -135,6 +137,9 @@ final readonly class Server
         }
         if ($this->extraStorageGib !== null) {
             $body['extraStorageGib'] = $this->extraStorageGib;
+        }
+        if ($this->branch !== null) {
+            $body['branch'] = $this->branch;
         }
 
         return $body;

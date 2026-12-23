@@ -10,6 +10,7 @@ from ._wire import (
     segment,
     send,
 )
+from .shared_types import SystemHealthStatus, SystemTenantRankReason
 
 # Cleanup job item status.
 CleanupJobItemStatus = Literal["selected", "running", "completed", "failed", "quarantined"]
@@ -28,6 +29,9 @@ CleanupJobCreateRequestMode = Literal["generated-data"]
 
 # measured counts the records now instead of using recent totals.
 GetMonitoringSummaryCounters = Literal["measured"]
+
+# Stage progress classification.
+IngestStageProgressClassification = Literal["recovering", "growing", "steady", "idle", "disabled", "unknown"]
 
 
 class CleanupApproval(TypedDict):
@@ -458,7 +462,7 @@ class IngestSilentDropState(TypedDict):
 class IngestStageProgress(TypedDict):
     """Stage progress."""
 
-    classification: str
+    classification: IngestStageProgressClassification
     depth: int
     drainRatePerSecond: NotRequired[float]
     etaSeconds: NotRequired[int]
@@ -470,7 +474,7 @@ class IngestPipelineStage(TypedDict):
     """Pipeline stage."""
 
     name: str
-    status: str
+    status: SystemHealthStatus
     headline: str
     detailKey: str
     progress: NotRequired[IngestStageProgress]
@@ -479,7 +483,7 @@ class IngestPipelineStage(TypedDict):
 class IngestDiagnosticsSnapshot(TypedDict):
     """Diagnostics snapshot."""
 
-    status: str
+    status: SystemHealthStatus
     generatedAt: str
     ingest: IngestDiagnosticsIngestState
     buffers: IngestBufferState
@@ -490,12 +494,25 @@ class IngestDiagnosticsSnapshot(TypedDict):
     pipeline: list[IngestPipelineStage]
 
 
+class IngestMonitoringSummary(TypedDict):
+    """Monitoring summary."""
+
+    event_segments_verified_rows_total: int
+    ingest_errors_total: int
+    ingest_requests_total: int
+    raw_events_landed_total: int
+    # Counted by the answering server for every company.
+    raw_landing_s3_upload_failures_total: int
+    # Counted by the answering server for every company.
+    raw_storage_s3_total: int
+
+
 class SystemMonitoringTenant(TypedDict):
     """System monitoring tenant."""
 
     companySlug: str
     companyName: str
-    rankReason: str
+    rankReason: SystemTenantRankReason
     attributedStorageBytes: int
     effectiveLimitBytes: int
     percentUsed: float
@@ -584,13 +601,13 @@ class IngestAdminClient:
         """List the company's ingest alerts."""
         return {"alerts": decode_list(IngestMonitoringAlert, send(self._api, "GET", "/api/v1/monitoring/alerts"))}
 
-    def monitoring_summary(self, *, counters: GetMonitoringSummaryCounters | None = None) -> dict[str, int]:
+    def monitoring_summary(self, *, counters: GetMonitoringSummaryCounters | None = None) -> IngestMonitoringSummary:
         """Get the company's ingest counters.
 
         ``counters``: measured counts the records now instead of using recent totals.
         """
         return decode(
-            dict[str, int], send(self._api, "GET", "/api/v1/monitoring/summary", query={"counters": counters})
+            IngestMonitoringSummary, send(self._api, "GET", "/api/v1/monitoring/summary", query={"counters": counters})
         )
 
     def system_monitoring_summary(self) -> SystemMonitoringSummary:

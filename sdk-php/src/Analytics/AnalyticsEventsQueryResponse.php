@@ -14,7 +14,8 @@ use HaakCo\Custd\Fields;
 final readonly class AnalyticsEventsQueryResponse
 {
     /**
-     * @param list<array<string, mixed>> $results
+     * @param list<array<string, mixed>> $results One object per event: column name to value. The selected
+     *     columns decide the keys.
      * @param list<SourceSummary> $sources
      */
     public function __construct(

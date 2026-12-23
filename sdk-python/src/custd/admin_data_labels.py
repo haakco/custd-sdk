@@ -126,10 +126,10 @@ class DataLabelDefinition(TypedDict):
     displayName: str
     description: str
     allowedScopes: list[str]
-    sensitivity: str
+    sensitivity: DataLabelSensitivity
     intendedUse: str
     synonyms: list[str]
-    propagationPolicy: str
+    propagationPolicy: DataLabelPropagationPolicy
 
 
 class DataLabelDefinitionCreateRequest(TypedDict):

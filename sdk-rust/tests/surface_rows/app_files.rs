@@ -7,7 +7,7 @@ use custd_sdk::{
     EnvironmentBucketCredentialList, EnvironmentBucketList, EnvironmentBucketObjectRestore,
     EnvironmentBucketObjectVersionPage, EnvironmentBucketVersionQuery,
     IssuedEnvironmentBucketCredential, RestoreEnvironmentBucketObjectRequest,
-    UpdateEnvironmentBucketVersioningRequest,
+    UpdateEnvironmentBucketVersioningRequest, download_file,
 };
 
 use super::round_trip;
@@ -92,7 +92,8 @@ pub fn rows() -> Vec<Row> {
             "files-api GET /api/v1/files/downloads/{grantToken}",
             "/api/v1/files/downloads/tok-1?organisationId=o-1&environmentId=e-1",
             |c| {
-                let _ = c.custd.download_file(
+                let _ = download_file(
+                    &c.base_url,
                     "tok-1",
                     &AppFileDownloadQuery {
                         organisation_id: Some("o-1".to_owned()),

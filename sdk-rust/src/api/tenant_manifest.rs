@@ -215,6 +215,7 @@ pub struct RetentionDesired {
 pub struct SchemaDesired {
     pub event_type_slug: String,
     pub version: String,
+    /// The JSON Schema document itself, not a string holding it.
     pub schema_json: Value,
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

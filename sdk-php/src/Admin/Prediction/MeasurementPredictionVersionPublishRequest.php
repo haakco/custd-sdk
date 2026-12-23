@@ -11,22 +11,24 @@ namespace HaakCo\Custd\Admin\Prediction;
  */
 final readonly class MeasurementPredictionVersionPublishRequest
 {
+    /**
+     * @param array<string, mixed> $definition The prediction's rules. For an event probability: baseline,
+     *     clamp_min, clamp_max, output_kind, horizon_seconds, evaluation_delay_seconds, features, cooldown,
+     *     thresholds, override and outcome. For a duration: schema_version, method, method_version,
+     *     prior_weight and minimum_history.
+     */
     public function __construct(
-        public ?string $createdBy,
-        public mixed $definition,
+        public string $createdBy,
+        public array $definition,
     ) {
     }
 
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        $body = [
-            'definition' => $this->definition,
+        return [
+            'created_by' => $this->createdBy,
+            'definition' => (object) $this->definition,
         ];
-        if ($this->createdBy !== null) {
-            $body['created_by'] = $this->createdBy;
-        }
-
-        return $body;
     }
 }

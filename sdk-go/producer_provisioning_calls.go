@@ -29,6 +29,7 @@ func (c *ProducerProvisioningClient) List(ctx context.Context, companySlug strin
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 

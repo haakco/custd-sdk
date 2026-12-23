@@ -39,7 +39,6 @@
 //!
 //! Every call is blocking. Every request reports this release in `X-Custd-Sdk`.
 
-mod account_help;
 mod admin_apps;
 mod admin_users;
 mod api;
@@ -69,16 +68,11 @@ mod http_endpoint_timing;
 mod ingest;
 mod machine_access;
 mod native_sign_in;
-mod offboarding;
-mod parsers;
 mod protected_domains;
 #[cfg(feature = "realtime")]
 mod realtime;
 mod site_ai_owner;
-mod site_analytics;
 mod site_collector;
-mod site_dns;
-mod site_domain_moves;
 mod site_monitor_reports;
 mod site_status_page;
 mod storefront;
@@ -89,12 +83,10 @@ mod wire;
 
 pub use api::*;
 pub use app::{
-    APP_ITEM_KIND_LINK_COLLECTION, APP_ITEM_KIND_MEASUREMENT_PROJECT, APP_ITEM_KIND_PLAN,
+    APP_ITEM_KIND_LINK_COLLECTION, APP_ITEM_KIND_MEASUREMENT_PROJECT,
     APP_ITEM_KIND_UNCERTAINTY_MODEL, AppItem, AppItemCreate, AppItemCreated, AppItemLink,
     AppItemLinkRotated, AppItemList, AppItemRead, AppItemSummary, AppLinkCollection,
-    AppLinkCollectionEntry, AppMeasurementProjectCreate, AppPlan, AppPlanForecast, AppPlanPart,
-    AppPlanPartUpdate, AppPlanProgressBand, AppPlanProgressPoint, AppPlanUpdate, AppReadOptions,
-    Conditional,
+    AppLinkCollectionEntry, AppMeasurementProjectCreate, AppReadOptions, Conditional,
 };
 pub use app_alerts::{
     APP_ALERT_DESTINATION_SLACK, APP_ALERT_DESTINATION_WEBHOOK, APP_ALERT_EMAIL_CHECK_UNAVAILABLE,
@@ -133,17 +125,16 @@ pub use company_domains::{
     COMPANY_DOMAIN_PLATFORM_NAME_CODE, COMPANY_DOMAIN_PROOF_METHOD_DNS,
     COMPANY_DOMAIN_PROOF_METHOD_OPERATOR, COMPANY_DOMAIN_PUBLIC_SUFFIX_CODE,
     COMPANY_DOMAIN_SCOPE_DOMAIN, COMPANY_DOMAIN_SCOPE_INVALID_CODE, COMPANY_DOMAIN_SCOPE_NAME,
-    COMPANY_DOMAIN_STATE_PROVEN, COMPANY_DOMAIN_STATE_UNPROVEN, CompanyDomain,
-    CompanyDomainCreateRequest, CompanyDomainList, DOMAIN_PROOF_MISSING_CODE,
-    DOMAIN_TAKEOVER_REFUSED_CODE, DomainTakeover, TAKEOVER_REFUSAL_OPERATOR_PROVEN,
-    TAKEOVER_REFUSAL_RECORD_PUBLISHED, TAKEOVER_REFUSAL_RESOLVER_UNAVAILABLE, TakeoverHolding,
+    COMPANY_DOMAIN_STATE_PROVEN, COMPANY_DOMAIN_STATE_UNPROVEN, DOMAIN_PROOF_MISSING_CODE,
+    DOMAIN_TAKEOVER_REFUSED_CODE, TAKEOVER_REFUSAL_OPERATOR_PROVEN,
+    TAKEOVER_REFUSAL_RECORD_PUBLISHED, TAKEOVER_REFUSAL_RESOLVER_UNAVAILABLE,
 };
 pub use device::{
     DeviceInstructions, DeviceLogin, DeviceLoginError, DeviceRefreshError, DeviceToken,
     device_user_code_groups,
 };
 pub use discovery::{HOSTED_APP_DISCOVERY_PATH, read_hosted_app_discovery};
-pub use error::{ApiError, Error, Problem};
+pub use error::{ApiError, Error};
 pub use http_endpoint_timing::{
     HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH,
     HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH,
@@ -154,38 +145,16 @@ pub use http_endpoint_timing::{
 pub use native_sign_in::{
     KeyringTokenStore, MemoryTokenStore, NativeSignIn, StoredTokens, TokenStore,
 };
-pub use site_analytics::{
-    SiteTraffic, SiteTrafficClass, SiteTrafficDay, SiteTrafficDayCoverage, SiteTrafficReferrer,
-    SiteTrafficReferrerClass, SiteTrafficSlowPath, SiteTrafficSlowPathDay, SiteTrafficTotals,
-};
-pub use site_dns::{
-    DnsExpectation, SiteDnsAnswer, SiteDnsAnswerState, SiteDnsAnswerStatus, SiteDnsCheck,
-    SiteDnsExpectation, SiteDnsExpectationList, SiteDnsExpectationResult,
-    SiteDnsExpectationsRequest, SiteDnsHealth, SiteDnsHistory, SiteDnsLookup, SiteDnsMatch,
-    SiteDnsOutcome, SiteDnsPeriod, SiteDnsPurpose, SiteDnsRecord, SiteDnsRecordKind,
-    SiteDnsRecordType, SiteDnsSnapshot,
-};
-pub use site_domain_moves::{
-    ExtendSiteDomainMoveRequest, SiteDomainMove, SiteDomainMoveDiffRecord, SiteDomainMoveDirection,
-    SiteDomainMoveList, SiteDomainMoveState, SiteDomainMoveStep, SiteDomainMoveWarning,
-    SiteDomainMoveWarningCode, SiteRegistrationHistory, SiteRegistrationPeriod,
-    StartSiteDomainMoveRequest,
-};
 
-pub use account_help::{
-    AccountHelpParticipant, AccountHelpTicketDetail, AccountHelpTicketLink,
-    AccountHelpTicketLinkInput, AccountHelpTicketQuery, AccountHelpTicketStatus,
-    MarkAccountHelpTicketReadRequest, OpenAccountHelpTicketRequest, ReplyAccountHelpTicketRequest,
-};
 pub use admin_apps::{
     APP_AUDIT_REPLAY_CHANGED_CODE, APP_SERVER_CREDENTIAL_LIMIT_CODE, APP_USAGE_METER_LIMIT_CODE,
 };
 pub use admin_users::TenantRole;
 pub use app_account_entry::{AppAccountEntry, AppAccountEntryRequest};
 pub use app_files::{
-    AppFileDownload, AppFileDownloadQuery, AppFileIdempotencyLookupRequest, AppFileReplaceOptions,
-    AppFileUploadOptions, BULK_IMPORT_DEFAULT_CONCURRENCY, BULK_IMPORT_MAX_LOOKUP_KEYS,
-    BulkImportFailure, BulkImportItem, BulkImportOptions, BulkImportResult,
+    AppFileDownload, AppFileIdempotencyLookupRequest, AppFileReplaceOptions, AppFileUploadOptions,
+    BULK_IMPORT_DEFAULT_CONCURRENCY, BULK_IMPORT_MAX_LOOKUP_KEYS, BulkImportFailure,
+    BulkImportItem, BulkImportOptions, BulkImportResult,
 };
 pub use app_item_runs::{
     AppAlertUnsubscribeRequest, AppItemMeasurement, AppItemMeasurementPage, AppItemRun,
@@ -193,8 +162,7 @@ pub use app_item_runs::{
     AppModelInputOverride, AppModelVersionRequest,
 };
 pub use app_processing::{
-    AppProcessingMode, ProcessingMergeResult, ProcessingMergeStats, ProcessingMergeStrategy,
-    three_way_merge,
+    ProcessingMergeResult, ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
 };
 pub use app_realtime::{
     AppRealtimeChange, AppRealtimeGrant, AppRealtimeGrantRequest, AppRealtimeLimits,
@@ -218,22 +186,7 @@ pub use domain_releases::{
     DOMAIN_ROUTE_UNKNOWN_CODE,
 };
 pub use error_issues::ErrorIssueExportDownload;
-pub use ingest::{
-    CleanupApproval, CleanupJetStreamSelection, CleanupJob, CleanupJobCreateRequest,
-    CleanupJobItem, CleanupJobList, CleanupJobProof, CleanupObjectProgress, CleanupPlan,
-    CleanupPlanCreateRequest, CleanupPlanItem, CleanupPlanList, CleanupPlanScope, DeviceContext,
-    EventContext, EventEnvelope, EventIngestReceipt, EventIngestResult, IngestBufferState,
-    IngestCleanupResult, IngestDatabasePoolState, IngestDatabaseState,
-    IngestDiagnosticsIngestState, IngestDiagnosticsSection, IngestDiagnosticsSnapshot,
-    IngestIntegrityResult, IngestJetStreamCluster, IngestJetStreamConsumerState,
-    IngestJetStreamState, IngestJetStreamStreamState, IngestMonitoringAlert,
-    IngestMonitoringAlertList, IngestMonitoringSummary, IngestObjectStorageState,
-    IngestPipelineStage, IngestReportingState, IngestReprocessOutcome, IngestReprocessResult,
-    IngestRollupSchedulerState, IngestSegmentState, IngestSilentDropState, IngestStageProgress,
-    IngestStatusCounts, IngestTableSize, IngestTopStatement, IngestWaitEvent, IngestWorkerState,
-    PageContext, RawIngestRequest, RawIngestResult, RawSourceTarget, SendEventsRequest,
-    SendEventsResponse, SystemMonitoringSummary, SystemMonitoringTenant, SystemMonitoringTotals,
-};
+pub use ingest::{DeviceContext, EventContext, PageContext, RawIngestRequest, RawSourceTarget};
 pub use machine_access::{
     MACHINE_ACCESS_ALLOWED, MACHINE_ACCESS_AREA_DESTRUCTIVE_JOBS,
     MACHINE_ACCESS_AREA_INGEST_SCHEMAS, MACHINE_ACCESS_AREA_PRIVACY_ERASURE,
@@ -241,10 +194,8 @@ pub use machine_access::{
     MACHINE_ACCESS_AREA_SITES, MACHINE_ACCESS_AREA_USAGE_BILLING, MACHINE_ACCESS_AREA_USERS_ACCESS,
     MACHINE_ACCESS_BLOCKED, MACHINE_ACCESS_BLOCKED_CODE, MACHINE_ACCESS_DECIDED_BY_COMPANY,
     MACHINE_ACCESS_DECIDED_BY_MACHINE, MACHINE_ACCESS_DECIDED_BY_SUPPORT_AUTOMATION,
-    MACHINE_ACCESS_INHERIT, MACHINE_ACCESS_UNAVAILABLE_CODE, MachineAccessBlock,
+    MACHINE_ACCESS_INHERIT, MACHINE_ACCESS_UNAVAILABLE_CODE,
 };
-pub use offboarding::OffboardingExecuteRequest;
-pub use parsers::ParserFramingOutcome;
 pub use protected_domains::{
     DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE,
     PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE,
@@ -271,23 +222,23 @@ pub use support_desk::{
     CreateSupportTicketLinkRequest, LinkSupportTicketAccountRequest,
     ListSupportDeskEnvironmentsResponse, ListSupportDesksResponse, ListSupportMailboxesResponse,
     ListSupportMessagesResponse, ListSupportQueueOptions, ListSupportQueueResponse,
-    ListSupportRequestersResponse, ListSupportTicketsOptions, ListSupportTicketsResponse,
-    MarkSupportTicketReadRequest, MoveSupportTicketMailboxRequest, OpenHeldSupportMailResponse,
-    OpenSupportStaffTicketRequest, OpenSupportTicketRequest, OpenSupportTicketResponse,
-    ReplySupportStaffTicketRequest, ResolveSupportTicketRequest, SUPPORT_CODE_FILE_TOO_LARGE,
-    SUPPORT_CODE_FILE_TYPE_REFUSED, SUPPORT_CODE_KEY_REUSED, SUPPORT_CODE_NOT_ENABLED,
-    SUPPORT_CODE_NOT_FOUND, SUPPORT_CODE_TICKET_CHANGED, SUPPORT_CODE_TICKET_CLOSED,
-    SUPPORT_CODE_TOO_MANY_MESSAGES, SUPPORT_CODE_TOO_MANY_OPEN_TICKETS, SUPPORT_CODE_UNAVAILABLE,
-    SaveSupportDraftRequest, SendSupportSourceTestRequest, SupportAccount, SupportActiveWriter,
-    SupportActor, SupportActorUser, SupportAttachment, SupportDelivery, SupportDesk,
-    SupportDeskEnvironment, SupportDeskSettings, SupportDeskStatus, SupportDownloadLink,
-    SupportDownloadedAttachment, SupportEnvironmentClient, SupportEnvironmentNoticeStaff,
-    SupportErasureSummary, SupportError, SupportExport, SupportExportCounts, SupportExportManifest,
-    SupportMailbox, SupportMailboxSource, SupportPublicMessage, SupportPublicTicketDetail,
-    SupportPublicTicketSummary, SupportRequester, SupportRequesterSummary, SupportResult,
-    SupportSourceTestResponse, SupportStaffDraft, SupportStaffMessage, SupportStaffQueueItem,
-    SupportStaffTicket, SupportStaffTicketDetail, SupportStaffTicketEvent, SupportTicketLink,
-    UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
+    ListSupportRequestersResponse, ListSupportTicketsOptions, MarkSupportTicketReadRequest,
+    MoveSupportTicketMailboxRequest, OpenHeldSupportMailResponse, OpenSupportStaffTicketRequest,
+    OpenSupportTicketRequest, ReplySupportStaffTicketRequest, ResolveSupportTicketRequest,
+    SUPPORT_CODE_FILE_TOO_LARGE, SUPPORT_CODE_FILE_TYPE_REFUSED, SUPPORT_CODE_KEY_REUSED,
+    SUPPORT_CODE_NOT_ENABLED, SUPPORT_CODE_NOT_FOUND, SUPPORT_CODE_TICKET_CHANGED,
+    SUPPORT_CODE_TICKET_CLOSED, SUPPORT_CODE_TOO_MANY_MESSAGES, SUPPORT_CODE_TOO_MANY_OPEN_TICKETS,
+    SUPPORT_CODE_UNAVAILABLE, SaveSupportDraftRequest, SendSupportSourceTestRequest,
+    SupportAccount, SupportActiveWriter, SupportActor, SupportActorUser, SupportAttachment,
+    SupportDelivery, SupportDesk, SupportDeskEnvironment, SupportDeskSettings, SupportDeskStatus,
+    SupportDownloadLink, SupportDownloadedAttachment, SupportEnvironmentClient,
+    SupportEnvironmentNoticeStaff, SupportErasureSummary, SupportError, SupportExport,
+    SupportExportCounts, SupportExportManifest, SupportMailbox, SupportMailboxSource,
+    SupportPublicMessage, SupportPublicTicketDetail, SupportRequester, SupportRequesterSummary,
+    SupportResult, SupportSourceTestResponse, SupportStaffDraft, SupportStaffMessage,
+    SupportStaffQueueItem, SupportStaffTicket, SupportStaffTicketDetail, SupportStaffTicketEvent,
+    SupportTicketLink, UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest,
+    support_actor_from_sign_in_token,
 };
 pub use uploads::{
     AuditEventExport, ClientReleaseFileTarget, ImageFile, OffboardingDownload,
@@ -302,10 +253,3 @@ pub const SDK_IDENTITY: &str = concat!("rust/", env!("CARGO_PKG_VERSION"));
 
 /// The result of a request, or the error that stopped it.
 pub type Result<T> = std::result::Result<T, Error>;
-
-pub use storefront::{
-    AccountingFeeKind, AccountingGap, AccountingPostingBasis, AccountingRecordKind,
-    InvoiceNoticeReason, InvoiceNoticeStatus, PartnerSettlementMode, PartnerTaxStatus,
-    ReferralRetryStatus, ReferralReviewEventType, StorefrontCheckoutState, StorefrontInvoiceStatus,
-    StorefrontPaymentStatus, UsageIssuanceStatus, UsageScheduleState,
-};

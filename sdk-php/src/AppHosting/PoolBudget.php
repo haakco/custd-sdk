@@ -17,6 +17,8 @@ final readonly class PoolBudget
         public int $cpuRequestMillicores,
         public int $memoryRequestMib,
         public int $storageLimitMib,
+        public int $cpuLimitMillicores,
+        public int $memoryLimitMib,
     ) {
     }
 
@@ -26,6 +28,8 @@ final readonly class PoolBudget
             Fields::integer($payload, 'cpuRequestMillicores'),
             Fields::integer($payload, 'memoryRequestMib'),
             Fields::integer($payload, 'storageLimitMib'),
+            Fields::integer($payload, 'cpuLimitMillicores'),
+            Fields::integer($payload, 'memoryLimitMib'),
         );
     }
 }

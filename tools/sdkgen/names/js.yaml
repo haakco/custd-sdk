@@ -2,7 +2,8 @@
 #
 # Derived, so not listed: the method is the operationId; the arguments are the path parameters, the body, the query
 # parameters (one of them as itself, two or more as one `query` object) and `options`; an inline enum is the public name
-# of its type plus the field. `companySlug` goes in `options` unless `args` or `company` places it.
+# of its type plus the field. `companySlug` goes in `options` unless `args` or `company` places it, also on a call that
+# sends it in the X-Custd-Effective-Company header.
 #
 # clients:    transport: who signs the call, when it is not the client's own token. groups: one object that carries several
 #             path parameters; `default: true` folds it in every call. keys: `created` makes a missing idempotency key
@@ -76,12 +77,12 @@ clients:
   sdk_usage: {client: SdkUsageAdminClient, file: admin-sdk-usage}
   data_cleanup: {client: IngestOperationsCalls, file: ingest-operations-calls, title: "Ingest health, diagnostics, cleanup jobs and reprocessing."}
   site_access_logs: {client: SiteDomainCalls, file: admin-site-domain-calls, title: "Domains of a site with their checks, monitoring, search, reports and analytics."}
-  error_capture: {client: ErrorIssueCalls, file: admin-error-issue-calls, title: "Error issues, their exports, releases, source maps, sites and alert recipients."}
-  error_issues: {client: ErrorIssueCalls, file: admin-error-issue-calls}
-  error_issue_exports: {client: ErrorIssueCalls, file: admin-error-issue-calls}
-  error_releases: {client: ErrorIssueCalls, file: admin-error-issue-calls}
+  error_capture: {client: ErrorIssueAdminClient, file: admin-error-issue-calls, title: "Error issues, their exports, releases, source maps, sites and alert recipients."}
+  error_issues: {client: ErrorIssueAdminClient, file: admin-error-issue-calls}
+  error_issue_exports: {client: ErrorIssueAdminClient, file: admin-error-issue-calls}
+  error_releases: {client: ErrorIssueAdminClient, file: admin-error-issue-calls}
   notification_destinations: {client: NotificationDestinationAdminClient, file: admin-notification-destinations}
-  alert_recipients: {client: ErrorIssueCalls, file: admin-error-issue-calls}
+  alert_recipients: {client: ErrorIssueAdminClient, file: admin-error-issue-calls}
   email_relay: {client: EmailRelayAdminClient, file: admin-email-relay}
   campaign_email: {client: CampaignEmailCalls, file: admin-campaign-email-calls, title: "Campaign email: revisions, runs, contacts, journeys, CRM and delivery."}
   data_space_campaign_email: {client: ProvisioningDataSpaceNamespace, file: provisioning-data-spaces}
@@ -90,7 +91,7 @@ clients:
   campaign_email_crm: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
   campaign_email_delivery: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
   sites: {client: AdminSiteNamespace, file: admin-sites}
-  site_app_links: {client: ErrorIssueCalls, file: admin-error-issue-calls}
+  site_app_links: {client: ErrorIssueAdminClient, file: admin-error-issue-calls}
   site_domains: {client: SiteDomainCalls, file: admin-site-domain-calls}
   site_ai: {client: SiteDomainCalls, file: admin-site-domain-calls}
   site_ai_owner: {client: SiteAIOwnerCalls, file: site-ai-owner-calls, transport: site-owner}
@@ -145,6 +146,10 @@ clients:
   site_monitor_reports: {client: SiteMonitorReportTypes, file: site-monitor-types}
 
 operations:
+  updateEventType: {method: update, args: [slug, body, companySlug, options]}
+  downloadErrorIssueExport: {args: [exportUuid, companySlug, options], result: bytes}
+  getSiteTraffic: {method: getTraffic, args: [domainUuid, from, to, options]}
+  executeOffboarding: {method: execute, args: [requestUuid, options]}
   createNotificationWebhook: {method: create}
   listNotificationWebhooks: {method: list, args: [companySlug, options]}
   updateNotificationWebhook: {method: setEnabled, flatten: true, args: [uuid, body.enabled, companySlug, options]}
@@ -373,7 +378,6 @@ operations:
   listEventCategories: {method: listCategories}
   listEventTypes: {method: list, args: [companySlug, options]}
   updateEventCategory: {method: updateCategory}
-  updateEventType: {method: update}
   auditSchemas: {method: audit}
   validateSchema: {method: validate}
   dryRunSchema: {method: dryRun}
@@ -400,7 +404,6 @@ operations:
   getOffboarding: {method: getSchedule}
   getOffboardingRequest: {method: getRequest}
   acknowledgeOffboarding: {method: acknowledge}
-  executeOffboarding: {method: execute}
   exportOffboarding: {method: export}
   previewOffboarding: {method: preview}
   retryOffboarding: {method: retry}
@@ -460,7 +463,6 @@ operations:
   updateErrorIssueState: {method: setState, args: [issueUuid, body.state, companySlug, options]}
   listErrorIssueExports: {args: [companySlug, options]}
   getErrorIssueExport: {args: [exportUuid, companySlug, options]}
-  downloadErrorIssueExport: {args: [exportUuid, companySlug, options]}
   createErrorIssueExport: {args: [body, companySlug, options]}
   deleteErrorSourceMapsByRelease: {query: DeleteErrorSourceMapsByReleaseQuery, company: query}
   deleteErrorSourceMap: {args: [sourceMapUuid, companySlug, options]}
@@ -573,7 +575,6 @@ operations:
   disconnectSiteAnalytics: {method: disconnectAnalytics}
   getSiteAnalytics: {method: getAnalytics}
   listSiteCampaignLinks: {method: listCampaignLinks}
-  getSiteTraffic: {method: getTraffic, args: [domainUuid, from, to, options]}
   createSiteCampaignLink: {method: createCampaignLink}
   archiveSiteCampaignLink: {method: archiveCampaignLink}
   connectSiteAnalytics: {method: connectAnalytics}
@@ -876,7 +877,6 @@ operations:
   createUsageEnrollment: {method: enrollUsage}
   issueUsageInvoice: {check: validateUsageInvoice}
   deleteOrganisationFile: {method: deleteFile}
-  downloadFileByGrant: {method: downloadFile, query: DownloadFileByGrantQuery}
   listOrganisationFiles: {method: listFiles, query: AppFileListQuery}
   getOrganisationFile: {method: getFile}
   getOrganisationFileUsage: {method: getFileUsage}
@@ -931,10 +931,72 @@ operations:
   searchTelemetryTraces: {empty_body: true}
 
 types:
+  admin-api:AppReasonCode: {name: AppReasonCode, const: APP_REASON_CODES}
+  admin-api:AppItemEnvironmentLinkKind: {name: AppItemKind, const: APP_ITEM_KINDS}
+  admin-api:SearchMetricDayDimension: {name: SiteSearchMetricDimension, const: SiteSearchMetricDimension}
+  admin-api:SiteGeneratedFixFormat: {name: SiteGeneratedFormat, const: SiteGeneratedFormat, values: {html: HTML}}
+  admin-api:RankObservationState: {name: SiteRankState, const: SiteRankState}
+  admin-api:MachineAccessEffectiveAreaDecidedBy: {name: MachineAccessDecidedBy, const: MACHINE_ACCESS_DECIDED_BY}
+  ingest-api:ProblemMachineAccess: MachineAccessBlock
+  ingest-api:ProblemMachineAccessBlockedBy: MachineAccessBlockedBy
+  ingest-api:Problem: IngestProblem
+  ingest-api:MonitoringSummary: IngestMonitoringSummary
+  admin-api:SourceConfig: PredictionSourceConfig
+  processing-api:JobConfigSummary: AppProcessingJobConfigSummary
+  admin-api:DomainMoveDiffRecordRecordType: SiteDomainMoveDiffRecordType
+  admin-api:ProducerProvisionRequestScopeTemplate: ProducerScopeTemplate
+  admin-api:Unit: CanonicalUnit
+  admin-api:AppCreationTrafficReporting: AppTrafficReporting
+  admin-api:HostingCapabilities: AuthProjectHostingCapability
+  admin-api:AuthDomainImageOverrideStatusComponent: {name: AuthProjectDomainImageComponent, const: AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS}
+  admin-api:AuthDomainImageOverrideSetRequestComponent: {name: AuthProjectDomainImageComponent, const: AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS}
+  admin-api:DataLabelDefinitionSensitivity: DataLabelSensitivity
+  admin-api:DataLabelDefinitionPropagationPolicy: DataLabelPropagationPolicy
+  admin-api:MachineAccessAreaSettingArea: {name: MachineAccessArea, const: MACHINE_ACCESS_AREAS, values: {provisioning_credentials: provisioning}}
+  admin-api:MachineAccessAreaSettingState: {name: MachineAccessState, const: MACHINE_ACCESS_STATES}
+  admin-api:MachineAccessEffectiveAreaArea: {name: MachineAccessArea, const: MACHINE_ACCESS_AREAS, values: {provisioning_credentials: provisioning}}
+  admin-api:MachineAccessEffectiveAreaCompanyState: MachineAccessCompanyState
+  admin-api:MachineAccessEffectiveAreaMachineState: {name: MachineAccessState, const: MACHINE_ACCESS_STATES}
+  admin-api:RevokePrivacyConsentPurpose: AdminPrivacyConsentPurpose
+  admin-api:BindReportingPackSetupTemplateKind: ReportingPackSetupTemplateKind
+  admin-api:ReportingPackSetupTemplateBindResponseKind: ReportingPackSetupTemplateKind
+  admin-api:OAuthClientDesiredPurposeProfile: ClientSetupOAuthPurposeProfile
+  admin-api:ListAdminUsersGlobalState: {name: AdminUserGlobalState, const: ADMIN_USER_GLOBAL_STATES}
+  admin-api:ListAdminUsersMembershipState: {name: AdminUserMembershipState, const: ADMIN_USER_MEMBERSHIP_STATES}
+  admin-api:ErrorIssueExportRowState: ErrorIssueState
+  admin-api:SiteReferrerClass: {name: SiteReferrerClass, const: SiteReferrerClass, values: {ai: AI}}
+  analytics-api:Unit: CanonicalUnit
+  billing:AccountingMovementFeeKind: AccountingFeeKind
+  billing:AccountingPaymentPostingBasis: AccountingPostingBasis
+  billing:AccountingExportSourceGaps: AccountingGap
+  billing:ReferralReviewItemEventType: ReferralReviewEventType
+  billing:ReferralReviewRetryStatus: ReferralRetryStatus
+  billing:PartnerSettlementPreferenceMode: PartnerSettlementMode
+  billing:RecordPartnerSettlementPreferenceMode: PartnerSettlementMode
+  billing:SellerInvoiceItemStatus: StorefrontInvoiceStatus
+  billing:SellerInvoiceItemCheckoutState: StorefrontCheckoutState
+  billing:SellerInvoiceItemPaymentStatus: StorefrontPaymentStatus
+  billing:SellerInvoiceItemRefundStatus: StorefrontRefundStatus
+  billing:StatementItemFeeKind: AccountingFeeKind
+  billing:PurchaseViewStatus: StorefrontInvoiceStatus
+  billing:PurchaseViewCheckoutState: StorefrontCheckoutState
+  billing:PurchaseViewPaymentStatus: StorefrontPaymentStatus
+  billing:InvoiceStatus: StorefrontInvoiceStatus
+  ingest-api:ProblemMachineAccessArea: {name: MachineAccessArea, const: MACHINE_ACCESS_AREAS, values: {provisioning_credentials: provisioning}}
+  ingest-api:DiagnosticsSnapshotStatus: IngestHealthStatus
+  ingest-api:PipelineStageStatus: IngestHealthStatus
+  ingest-api:PreviewRowFraming: ParserFramingOutcome
+  ingest-api:FramingType: ParserFramingType
+  ingest-api:SystemMonitoringTenantRankReason: SystemMonitoringRankReason
+  processing-api:JobRecordMode: {name: AppProcessingMode, const: APP_PROCESSING_MODES}
+  processing-api:CreateJobRequestMode: {name: AppProcessingMode, const: APP_PROCESSING_MODES}
+  schema-registry:ParserResponseParserType: ParserType
+  schema-registry:ParserRequestParserType: ParserType
+  schema-registry:ParserPresetResponseParserType: ParserType
+  admin-api:RLSTableDecision: RlsExpectedTable
   admin-api:AccessLogHourReplayPreviousStatus: {name: AccessLogHourStatus, const: AccessLogHourStatus}
   admin-api:AccountingEvidenceCreateRequestKind: AccountingEvidenceKind
   admin-api:AccountingEvidenceCreateRequestTargetKind: AccountingEvidenceKind
-  admin-api:AccountingEvidenceCreateRequestUnit: AccountingEvidenceUnit
   admin-api:AccountingEvidenceTargetKind: AccountingEvidenceKind
   admin-api:ActOnAuthDirectoryAction: AuthProjectDirectoryAction
   admin-api:Address: ApplicationProfileAddress
@@ -957,11 +1019,9 @@ types:
   admin-api:AppHostingDomainRequestTarget: AppHostingDomainTarget
   admin-api:AppHostingEnvironmentSummaryState: AppHostingState
   admin-api:AppHostingOrgDatabaseRestore: AppHostingScopedDatabaseRestore
-  admin-api:AppHostingServerPackageSize: AppHostingPackageSize
   admin-api:AppHostingStatusState: AppHostingState
   admin-api:AppHostingStorage: AppHostingStorageVolume
   admin-api:AppItemEnvironmentLink: AuthProjectAppLink
-  admin-api:AppItemEnvironmentLinkKind: AuthProjectAppLinkKind
   admin-api:AppItemEnvironmentLinkList: AuthProjectAppLinkList
   admin-api:AppItemEnvironmentLinkRole: {name: AppLinkRole, const: APP_LINK_ROLES}
   admin-api:AppPrincipalAuthorityResponse: AppPrincipalAuthorityDecision
@@ -1353,7 +1413,6 @@ types:
   admin-api:OutboxStatusLastRetryReason: JobOutboxRetryReason
   admin-api:OutcomeCounts: WorkflowTimingOutcomeCounts
   admin-api:Pack: PackDefinition
-  admin-api:PackMetricCanonicalUnit: CanonicalUnit
   admin-api:Participant: SupportRequester
   admin-api:PartnerCreateRequest: ProtectedDomainSyncAddRequest
   admin-api:PartnerRemoveRequest: ProtectedDomainSyncRemoveRequest
@@ -1549,8 +1608,6 @@ types:
   admin-api:SearchTotals: SiteSearchTotals
   admin-api:SearchUnavailable: SiteSearchUnavailable
   admin-api:SearchUnavailableProvider: SiteSearchProvider
-  admin-api:SemanticSeriesAllowedSourceUnits: CanonicalUnit
-  admin-api:SemanticSeriesCanonicalUnit: CanonicalUnit
   admin-api:ServerCredential: EnvironmentServerCredential
   admin-api:ServerCredentialCreateRequest: CreateEnvironmentServerCredentialRequest
   admin-api:ServerCredentialList: EnvironmentServerCredentialList
@@ -1653,7 +1710,6 @@ types:
   admin-api:SiteTopicTrendsEmptyCause: {name: SiteTrendEmptyCause, const: SiteTrendEmptyCause}
   admin-api:SiteTrafficCrawlerIdentity: {name: SiteCrawlerIdentity, const: SiteCrawlerIdentity}
   admin-api:SiteTrafficDayCoverage: {name: SiteTrafficDayCoverage, const: SiteTrafficDayCoverage}
-  admin-api:SiteTrafficReferrerClassClass: {name: SiteReferrerClass, const: SiteReferrerClass, values: {ai: AI}}
   admin-api:SiteTrendMonth: SiteTopicTrendMonth
   admin-api:SiteUpdateRequest: AdminSiteUpdate
   admin-api:SiteWebDomainInventoryState: {name: SiteInventoryState, const: SiteInventoryState}
@@ -1676,7 +1732,6 @@ types:
   admin-api:SourceMapListResponse: ErrorSourceMapListResponse
   admin-api:SourceMapSummary: ErrorSourceMapSummary
   admin-api:SourceRange: ReportingSourceRange
-  admin-api:SourceReconciliationCanonicalUnit: CanonicalUnit
   admin-api:StartDomainMoveRequest: StartSiteDomainMoveRequest
   admin-api:StartDomainMoveRequestDirection: SiteDomainMoveDirection
   admin-api:Status: AuthProjectStatus
@@ -1685,7 +1740,6 @@ types:
   admin-api:StepDurationFact: WorkflowTimingStepDuration
   admin-api:StepFact: WorkflowTimingStepFact
   admin-api:StepFactState: WorkflowTimingStepFactState
-  admin-api:SteppedRateScheduleUsageUnit: CanonicalUnit
   admin-api:StorageAlertDelivery: AdminStorageAlertDelivery
   admin-api:StorageAlertEvaluation: AdminStorageAlertEvaluation
   admin-api:StorageAlertEvent: AdminStorageAlertEvent
@@ -1857,7 +1911,6 @@ types:
   analytics-api:OutputStatusAvailability: PreparedDataAvailability
   analytics-api:OutputStatusProcessingState: PreparedDataState
   analytics-api:Pack: PackDefinition
-  analytics-api:PackMetricCanonicalUnit: CanonicalUnit
   analytics-api:Percentiles: AppModelPercentiles
   analytics-api:PreparedDataOutputListResponse: PreparedDataOutputList
   analytics-api:ProgressCounter: ReportExportProgressCounter
@@ -1887,8 +1940,6 @@ types:
   analytics-api:SavedQuery: TelemetrySavedQuery
   analytics-api:SavedQueryRequest: TelemetrySavedQueryUpsertRequest
   analytics-api:ScatterPoint: AppModelScatterPoint
-  analytics-api:SemanticSeriesAllowedSourceUnits: CanonicalUnit
-  analytics-api:SemanticSeriesCanonicalUnit: CanonicalUnit
   analytics-api:Sensitivity: AppModelSensitivity
   analytics-api:ServiceDependency: TelemetryServiceDependency
   analytics-api:SnapshotColumn: ReportingSnapshotColumn
@@ -1897,11 +1948,9 @@ types:
   analytics-api:SourceContribution: ReportingSourceContribution
   analytics-api:SourceDivergence: ReportingSourceDivergence
   analytics-api:SourceRange: ReportingSourceRange
-  analytics-api:SourceReconciliationCanonicalUnit: CanonicalUnit
   analytics-api:SourceSummary: AnalyticsEventSourceSummary
   analytics-api:SourceSummaryName: AnalyticsQuerySource
   analytics-api:SpanRecord: TelemetrySpan
-  analytics-api:SteppedRateScheduleUsageUnit: CanonicalUnit
   analytics-api:TemporalTrust: ReportingTemporalTrust
   analytics-api:TimingSummary: AnalyticsEventTiming
   analytics-api:TraceDetail: TelemetryTrace
@@ -2030,7 +2079,6 @@ types:
   ingest-api:PipelineStage: IngestPipelineStage
   ingest-api:PreviewResult: ParserPreviewResponse
   ingest-api:PreviewRow: ParserPreviewRow
-  ingest-api:Problem: IngestProblem
   ingest-api:ProblemNextActionHint: IngestProblemNextAction
   ingest-api:ProblemNextActionHintAction: IngestProblemNextActionKind
   ingest-api:ProblemRetryability: IngestProblemRetryability
@@ -2095,6 +2143,7 @@ types:
   billing:IssueUsageResult: {name: IssueUsageResult, union: {tag: status, cases: {invoice_issued: [invoice], no_amount_due: []}}}
 
 handwritten:
+  downloadFileByGrant: the grant in the path signs it, so it must not carry the client token
   downloadOffboarding: streams the archive and verifies its SHA-256 against the response header
   downloadSubjectExport: streams the archive and verifies its SHA-256 against the response header
   getCurrentAppProfilePhoto: "binary photo, with its type and size checked on the way in and out"

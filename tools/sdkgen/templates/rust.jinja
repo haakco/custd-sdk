@@ -113,8 +113,10 @@ pub fn {{ op.name }}({{ call.signature }}) -> Result<{{ call.answer }}> {
 {% else %}
 {% set request = 'self.call(Method::' ~ op.method | capitalize ~ ', ' ~ path ~ ', ' ~ call.body ~ ')' %}
 {% endif %}
-{% if call.entry.get('result') and op.result.kind != 'json' %}
-{% if op.result.kind == 'text' %}
+{% if call.reads_file %}
+{% if call.free %}
+    let response = fetch_public(base_url, {{ path }})?;
+{% elif op.result.kind == 'text' %}
     let response = self.send_bytes_with_headers(Method::{{ op.method | capitalize }}, {{ path }}, &[("Accept", "{{ op.result.media[0] }}")], None)?;
 {% else %}
     let response = self.send_bytes(Method::{{ op.method | capitalize }}, {{ path }}, None)?;

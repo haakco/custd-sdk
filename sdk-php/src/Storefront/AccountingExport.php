@@ -15,7 +15,7 @@ final readonly class AccountingExport
 {
     /**
      * @param list<AccountingRecord> $records
-     * @param list<string> $sourceGaps
+     * @param list<AccountingSourceGap::*> $sourceGaps
      */
     public function __construct(
         public string $sellerCompanyUuid,

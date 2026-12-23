@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class LeadScoreRule
 {
+    /**
+     * @param LeadScoreRuleFieldType::*|null $fieldType
+     */
     public function __construct(
         public string $uuid,
         public string $name,

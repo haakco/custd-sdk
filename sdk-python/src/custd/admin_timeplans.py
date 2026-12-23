@@ -444,10 +444,10 @@ class TimePlanThresholdCue:
     """Threshold cue."""
 
     severity: TimePlanThresholdCueSeverity
-    # 0 to 2419200000.
-    remainingMs: int | None = None
-    # 0 to 10000.
+    # Send one trigger. 0 to 10000.
     remainingFractionBps: int | None = None
+    # Send one trigger. 0 to 2419200000.
+    remainingMs: int | None = None
 
     def __post_init__(self) -> None:
         threshold_cue(self)

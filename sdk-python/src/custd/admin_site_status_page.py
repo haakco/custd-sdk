@@ -1,6 +1,6 @@
 """The public address of a status page; its calls are generated."""
 
-from .admin_site_domain_calls import SiteStatusPublication
+from .admin_site_domains import SiteStatusPublication
 from .public_status_pages import confirm_public_status_page_subscription as confirm_public_status_page_subscription
 from .public_status_pages import read_public_status_page as read_public_status_page
 from .public_status_pages import subscribe_to_public_status_page as subscribe_to_public_status_page

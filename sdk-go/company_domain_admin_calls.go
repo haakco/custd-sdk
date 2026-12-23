@@ -16,7 +16,8 @@ type CompanyDomainAdminClient struct {
 func (c *CompanyDomainAdminClient) Add(ctx context.Context, req CompanyDomainCreateRequest) (*CompanyDomain, error) {
 	return callFor[CompanyDomain](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/domains",
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -24,6 +25,7 @@ func (c *CompanyDomainAdminClient) Add(ctx context.Context, req CompanyDomainCre
 func (c *CompanyDomainAdminClient) List(ctx context.Context) (*CompanyDomainList, error) {
 	return callFor[CompanyDomainList](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/domains",
+		actingCompany: true,
 	})
 }
 
@@ -31,7 +33,8 @@ func (c *CompanyDomainAdminClient) List(ctx context.Context) (*CompanyDomainList
 func (c *CompanyDomainAdminClient) Get(ctx context.Context, domainUUID string) (*CompanyDomain, error) {
 	return callFor[CompanyDomain](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/domains/{domainUuid}",
-		values: []string{domainUUID},
+		values:        []string{domainUUID},
+		actingCompany: true,
 	})
 }
 
@@ -39,7 +42,8 @@ func (c *CompanyDomainAdminClient) Get(ctx context.Context, domainUUID string) (
 func (c *CompanyDomainAdminClient) Remove(ctx context.Context, domainUUID string) error {
 	return callNothing(ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodDelete, path: "/api/v1/domains/{domainUuid}",
-		values: []string{domainUUID},
+		values:        []string{domainUUID},
+		actingCompany: true,
 	})
 }
 
@@ -47,7 +51,8 @@ func (c *CompanyDomainAdminClient) Remove(ctx context.Context, domainUUID string
 func (c *CompanyDomainAdminClient) Approve(ctx context.Context, domainUUID string) (*CompanyDomain, error) {
 	return callFor[CompanyDomain](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/domains/{domainUuid}/approval",
-		values: []string{domainUUID},
+		values:        []string{domainUUID},
+		actingCompany: true,
 	})
 }
 
@@ -55,7 +60,8 @@ func (c *CompanyDomainAdminClient) Approve(ctx context.Context, domainUUID strin
 func (c *CompanyDomainAdminClient) WithdrawApproval(ctx context.Context, domainUUID string) (*CompanyDomain, error) {
 	return callFor[CompanyDomain](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodDelete, path: "/api/v1/domains/{domainUuid}/approval",
-		values: []string{domainUUID},
+		values:        []string{domainUUID},
+		actingCompany: true,
 	})
 }
 
@@ -63,7 +69,8 @@ func (c *CompanyDomainAdminClient) WithdrawApproval(ctx context.Context, domainU
 func (c *CompanyDomainAdminClient) Check(ctx context.Context, domainUUID string) (*CompanyDomain, error) {
 	return callFor[CompanyDomain](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/domains/{domainUuid}/check",
-		values: []string{domainUUID},
+		values:        []string{domainUUID},
+		actingCompany: true,
 	})
 }
 
@@ -71,7 +78,8 @@ func (c *CompanyDomainAdminClient) Check(ctx context.Context, domainUUID string)
 func (c *CompanyDomainAdminClient) TakeOver(ctx context.Context, domainUUID string) (*DomainTakeover, error) {
 	return callFor[DomainTakeover](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/domains/{domainUuid}/take-over",
-		values: []string{domainUUID},
+		values:        []string{domainUUID},
+		actingCompany: true,
 	})
 }
 
@@ -80,6 +88,7 @@ func (c *CompanyDomainAdminClient) TakeOver(ctx context.Context, domainUUID stri
 func (c *CompanyDomainAdminClient) PreviewTakeover(ctx context.Context, domainUUID string) (*DomainTakeover, error) {
 	return callFor[DomainTakeover](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/domains/{domainUuid}/take-over",
-		values: []string{domainUUID},
+		values:        []string{domainUUID},
+		actingCompany: true,
 	})
 }

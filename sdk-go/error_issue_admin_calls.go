@@ -60,6 +60,7 @@ func (c *ErrorIssueAdminClient) EnsureEnvironmentServerErrorSite(ctx context.Con
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -77,7 +78,8 @@ func (c *ErrorIssueAdminClient) SetEnvironmentServerErrorSiteEnabled(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -90,6 +92,7 @@ func (c *ErrorIssueAdminClient) RotateEnvironmentServerErrorSiteKey(ctx context.
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -107,7 +110,8 @@ func (c *ErrorIssueAdminClient) SetEnvironmentErrorMessageCapture(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -124,6 +128,7 @@ func (c *ErrorIssueAdminClient) List(ctx context.Context, query ErrorIssueListOp
 			"limit":            queryInteger(query.Limit),
 			"cursor":           queryText(query.Cursor),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -135,6 +140,7 @@ func (c *ErrorIssueAdminClient) Get(ctx context.Context, companySlug string, iss
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -146,7 +152,8 @@ func (c *ErrorIssueAdminClient) SetState(ctx context.Context, companySlug string
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -157,7 +164,8 @@ func (c *ErrorIssueAdminClient) CreateExport(ctx context.Context, companySlug st
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -168,6 +176,7 @@ func (c *ErrorIssueAdminClient) ListExports(ctx context.Context, companySlug str
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -179,6 +188,7 @@ func (c *ErrorIssueAdminClient) GetExport(ctx context.Context, companySlug strin
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -189,7 +199,8 @@ func (c *ErrorIssueAdminClient) UploadSourceMap(ctx context.Context, companySlug
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -202,6 +213,7 @@ func (c *ErrorIssueAdminClient) ListSourceMaps(ctx context.Context, query ErrorS
 			"siteUuid":    queryText(query.SiteUUID),
 			"releaseName": queryText(query.ReleaseName),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -215,7 +227,8 @@ func (c *ErrorIssueAdminClient) DeleteSourceMapsByRelease(ctx context.Context, q
 			"siteUuid":    queryText(query.SiteUUID),
 			"releaseName": queryText(query.ReleaseName),
 		},
-		needs: []string{"siteUuid", "releaseName"},
+		needs:         []string{"siteUuid", "releaseName"},
+		actingCompany: true,
 	})
 }
 
@@ -227,6 +240,7 @@ func (c *ErrorIssueAdminClient) DeleteSourceMap(ctx context.Context, companySlug
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -237,7 +251,8 @@ func (c *ErrorIssueAdminClient) UpsertReleaseCommit(ctx context.Context, company
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -249,6 +264,7 @@ func (c *ErrorIssueAdminClient) GetReleaseRetentionHorizon(ctx context.Context, 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -261,6 +277,7 @@ func (c *ErrorIssueAdminClient) GetEnvironmentAlertRecipients(ctx context.Contex
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -278,6 +295,7 @@ func (c *ErrorIssueAdminClient) SetEnvironmentAlertRecipients(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }

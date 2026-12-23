@@ -24,7 +24,6 @@ final readonly class IncidentContext
         public array $logs = [],
         public ?RuntimeHealth $health = null,
         public array $dependencies = [],
-        public mixed $codeEvidence = null,
         public array $nextCalls = [],
     ) {
     }
@@ -37,7 +36,6 @@ final readonly class IncidentContext
             array_map(LogEntry::fromPayload(...), Fields::optionalObjects($payload, 'logs') ?? []),
             isset($payload->health) ? RuntimeHealth::fromPayload(Fields::object($payload, 'health')) : null,
             array_map(ServiceDependency::fromPayload(...), Fields::optionalObjects($payload, 'dependencies') ?? []),
-            Fields::raw($payload, 'codeEvidence'),
             Fields::optionalStrings($payload, 'nextCalls') ?? [],
         );
     }

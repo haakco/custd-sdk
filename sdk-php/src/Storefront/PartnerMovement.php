@@ -13,6 +13,10 @@ use HaakCo\Custd\Fields;
  */
 final readonly class PartnerMovement
 {
+    /**
+     * @param PartnerMovementKind::* $kind
+     * @param PartnerMovementFeeKind::* $feeKind
+     */
     public function __construct(
         public string $movementUuid,
         public string $kind,

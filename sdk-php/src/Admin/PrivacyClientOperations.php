@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\Privacy\PrivacyConsentListResponse;
+use HaakCo\Custd\Admin\Privacy\PrivacyConsentPurpose;
 use HaakCo\Custd\Admin\Privacy\PrivacyConsentRecord;
 use HaakCo\Custd\Admin\Privacy\PrivacyConsentRecordRequest;
 use HaakCo\Custd\Admin\Privacy\PrivacyIdentifierListResponse;
@@ -54,14 +55,14 @@ trait PrivacyClientOperations
      * Revoke a subject's consent for one purpose.
      *
      * @param string $subjectId Subject identifier whose consent is being revoked.
-     * @param string $purpose Consent purpose: analytics, product_improvement, or marketing.
-     * @param string|null $source Source of the revocation (defaults to admin-api).
+     * @param PrivacyConsentPurpose::* $purpose Consent purpose.
+     * @param string $source Where the revocation came from, such as preference-center.
      * @param string|null $companySlug Tenant override for system administrators.
      */
     public function revokeConsent(
         string $subjectId,
         string $purpose,
-        ?string $source = null,
+        string $source,
         ?string $companySlug = null,
     ): PrivacyConsentRecord {
         return PrivacyConsentRecord::fromPayload($this->http->object(

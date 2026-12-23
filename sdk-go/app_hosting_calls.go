@@ -321,10 +321,11 @@ func (c *AppHostingClient) SetSecret(ctx context.Context, target AppHostingEnvir
 // GiveServerCredential sends POST /api/v1/app-
 // hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/server-credential: give the app's
 // server its credential.
-func (c *AppHostingClient) GiveServerCredential(ctx context.Context, target AppHostingEnvironment) error {
+func (c *AppHostingClient) GiveServerCredential(ctx context.Context, target AppHostingEnvironment, owningUserUUID string) error {
 	return callNothing(ctx, c.client, apiCall{
 		surface: appHostingSurface, method: http.MethodPost, path: "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/server-credential",
-		values: []string{target.CompanySlug, target.ProjectEnvironmentUUID},
+		values:  []string{target.CompanySlug, target.ProjectEnvironmentUUID},
+		headers: map[string]string{"X-Custd-Owning-User-UUID": owningUserUUID},
 	})
 }
 

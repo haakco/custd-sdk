@@ -13,6 +13,7 @@ use crate::wire::null_as_empty;
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct MachineAccessAreaSetting {
     pub area: String,
+    /// Only a machine's own setting can be inherit, which leaves the area to the company's setting.
     pub state: String,
 }
 

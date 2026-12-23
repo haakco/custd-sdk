@@ -499,15 +499,18 @@ export type AppHostingOrgDatabaseState = "provisioning" | "migrating" | "ready" 
 
 /** App hosting package budget. */
 export type AppHostingPackageBudget = {
-  size: AppHostingPackageBudgetSize;
+  size: AppHostingPackageSize;
   cpuMillicores: number;
   memoryMib: number;
   storageGib: number;
   appFilesFloorGib: number;
 };
 
-/** App hosting package budget size. */
-export type AppHostingPackageBudgetSize = "1x" | "2x" | "3x";
+/**
+ * A server package size. The limits operation lists what each one includes. `1x`: the smallest package, and
+ * the default; `2x`: the middle package; `3x`: the largest package.
+ */
+export type AppHostingPackageSize = "1x" | "2x" | "3x";
 
 /** App hosting pool. */
 export type AppHostingPool = {
@@ -519,7 +522,9 @@ export type AppHostingPool = {
 /** App hosting pool budget. */
 export type AppHostingPoolBudget = {
   cpuRequestMillicores: number;
+  cpuLimitMillicores: number;
   memoryRequestMib: number;
+  memoryLimitMib: number;
   storageLimitMib: number;
 };
 
@@ -630,6 +635,8 @@ export type AppHostingServer = {
   healthPath: string;
   resources: AppHostingServerResources;
   port: number;
+  /** Left out, the repository's default branch. */
+  branch?: string;
   /**
    * The command that builds the server in the source root, such as ["go", "build", "-o", "bin/server", "."];
    * a compiled runtime's build must write the executable runCommand names. 1 to 32 items.
@@ -642,7 +649,7 @@ export type AppHostingServer = {
    * 10 GiB steps, up to 1000 GiB). Add-only on a running environment. 0 to 1000.
    */
   extraStorageGib?: number;
-  /** The server package size (1x, 2x or 3x). Empty defaults to 1x. */
+  /** The server package size. Left out, it is 1x. */
   packageSize?: AppHostingPackageSize;
   /**
    * Path prefixes on the app's own domain proxied to this server, such as ["/api/"] for SPA + API or ["/"]
@@ -679,9 +686,6 @@ export type AppHostingServer = {
    */
   systemPackages?: string[];
 };
-
-/** The server package size (1x, 2x or 3x). Empty defaults to 1x. */
-export type AppHostingPackageSize = "1x" | "2x" | "3x";
 
 /** App hosting server resources. */
 export type AppHostingServerResources = {

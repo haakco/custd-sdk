@@ -5,16 +5,6 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\SiteDomain\SavedSiteReportList;
-use HaakCo\Custd\Admin\SiteDomain\SiteDNSCheck;
-use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationList;
-use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationsRequest;
-use HaakCo\Custd\Admin\SiteDomain\SiteDNSHistory;
-use HaakCo\Custd\Admin\SiteDomain\SiteRegistrationHistory;
-use HaakCo\Custd\Admin\SiteDomain\SiteDomainMove;
-use HaakCo\Custd\Admin\SiteDomain\SiteDomainMoveList;
-use HaakCo\Custd\Admin\SiteDomain\StartSiteDomainMoveRequest;
-use HaakCo\Custd\Admin\SiteDomain\ExtendSiteDomainMoveRequest;
-use HaakCo\Custd\Path;
 
 /**
  * SiteDomainClient claims the hosts a site serves, proves the tenant controls
@@ -153,100 +143,5 @@ final class SiteDomainClient
     public function monitoring(): SiteMonitoringClient
     {
         return new SiteMonitoringClient($this->http);
-    }
-
-    /** Read a domain's DNS check state and its last completed reading. */
-    public function getDNSCheck(string $domainUuid, ?string $companySlug = null): SiteDNSCheck
-    {
-        return SiteDNSCheck::fromPayload($this->http->object('GET', '/api/v1/site-domains/' . Path::segment($domainUuid) . '/dns-check', ['companySlug' => $companySlug]));
-    }
-
-    /** Queue a DNS check; the route answers 202. Read the result with getDNSCheck(). */
-    public function requestDNSCheck(string $domainUuid, ?string $companySlug = null): SiteDNSCheck
-    {
-        return SiteDNSCheck::fromPayload($this->http->object('POST', '/api/v1/site-domains/' . Path::segment($domainUuid) . '/dns-check', ['companySlug' => $companySlug]));
-    }
-
-    /** Read the records the domain should publish and whether each does. */
-    public function listDNSExpectations(string $domainUuid, ?string $companySlug = null): SiteDNSExpectationList
-    {
-        return SiteDNSExpectationList::fromPayload(
-            $this->http->object('GET', '/api/v1/site-domains/' . Path::segment($domainUuid) . '/dns-expectations', ['companySlug' => $companySlug])
-        );
-    }
-
-    /** Replace the records the domain should publish. An empty list removes them all. */
-    public function setDNSExpectations(
-        string $domainUuid,
-        SiteDNSExpectationsRequest $request,
-        ?string $companySlug = null,
-    ): SiteDNSExpectationList {
-        return SiteDNSExpectationList::fromPayload(
-            $this->http->object('PUT', '/api/v1/site-domains/' . Path::segment($domainUuid) . '/dns-expectations', ['companySlug' => $companySlug], $request->toPayload())
-        );
-    }
-
-    /** Read how the domain's records have changed, newest first. */
-    public function listDNSHistory(string $domainUuid, ?string $companySlug = null): SiteDNSHistory
-    {
-        return SiteDNSHistory::fromPayload($this->http->object('GET', '/api/v1/site-domains/' . Path::segment($domainUuid) . '/dns-history', ['companySlug' => $companySlug]));
-    }
-
-    /** Read change-only RDAP registration readings for a domain, newest first. */
-    public function getRegistrationHistory(string $domainUuid, ?string $companySlug = null): SiteRegistrationHistory
-    {
-        return SiteRegistrationHistory::fromPayload(
-            $this->http->object('GET', '/api/v1/site-domains/' . Path::segment($domainUuid) . '/registration-history', ['companySlug' => $companySlug])
-        );
-    }
-
-    /** List a domain's move workflows, newest first. */
-    public function listDomainMoves(string $domainUuid, ?string $companySlug = null): SiteDomainMoveList
-    {
-        return SiteDomainMoveList::fromPayload($this->http->object('GET', '/api/v1/site-domains/' . Path::segment($domainUuid) . '/moves', ['companySlug' => $companySlug]));
-    }
-
-    /** Start tracking a move-in, move-out, or nameserver change. */
-    public function startDomainMove(
-        string $domainUuid,
-        StartSiteDomainMoveRequest $request,
-        ?string $companySlug = null,
-    ): SiteDomainMove {
-        return SiteDomainMove::fromPayload(
-            $this->http->object('POST', '/api/v1/site-domains/' . Path::segment($domainUuid) . '/moves', ['companySlug' => $companySlug], $request->toPayload())
-        );
-    }
-
-    /** Read one move workflow by UUID. */
-    public function getDomainMove(string $domainUuid, string $moveUuid, ?string $companySlug = null): SiteDomainMove
-    {
-        return SiteDomainMove::fromPayload(
-            $this->http->object('GET', '/api/v1/site-domains/' . Path::segment($domainUuid) . '/moves/' . Path::segment($moveUuid), ['companySlug' => $companySlug])
-        );
-    }
-
-    /** Extend an active move's expiry window. */
-    public function extendDomainMove(
-        string $domainUuid,
-        string $moveUuid,
-        ExtendSiteDomainMoveRequest $request,
-        ?string $companySlug = null,
-    ): SiteDomainMove {
-        return SiteDomainMove::fromPayload(
-            $this->http->object(
-                'POST',
-                '/api/v1/site-domains/' . Path::segment($domainUuid) . '/moves/' . Path::segment($moveUuid) . '/extend',
-                ['companySlug' => $companySlug],
-                $request->toPayload(),
-            )
-        );
-    }
-
-    /** Cancel an active move workflow. */
-    public function cancelDomainMove(string $domainUuid, string $moveUuid, ?string $companySlug = null): SiteDomainMove
-    {
-        return SiteDomainMove::fromPayload(
-            $this->http->object('POST', '/api/v1/site-domains/' . Path::segment($domainUuid) . '/moves/' . Path::segment($moveUuid) . '/cancel', ['companySlug' => $companySlug])
-        );
     }
 }

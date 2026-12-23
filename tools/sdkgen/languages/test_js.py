@@ -50,6 +50,12 @@ class ClientTest(unittest.TestCase):
         self.assertIn("async saveThing(thingUuid: string, body: Thing, options?: RequestOptions): Promise<Thing>", text)
         self.assertIn('apiPath("/admin/things/{thingUuid}", { thingUuid })', text)
 
+    def test_a_company_that_travels_in_a_header_comes_from_the_options(self) -> None:
+        header = {"name": "X-Custd-Effective-Company", "in": "header", "schema": STRING}
+        text = self.client(document(operation(parameters=[header])))
+        self.assertIn("async saveThing(body: Thing, options?: CompanyRequestOptions)", text)
+        self.assertIn("companyHeader(options)", text)
+
     def test_an_empty_body_may_be_left_out(self) -> None:
         text = self.client(spec({"name": STRING}), operations={"saveThing": {"empty_body": True}})
         self.assertIn("body: Thing = {}", text)

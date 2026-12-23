@@ -326,10 +326,10 @@ type AdminDomainMove struct {
 }
 
 type AdminDomainMoveDiffRecord struct {
-	Host       string   `json:"host"`
-	RecordType string   `json:"recordType"`
-	Before     []string `json:"before"`
-	After      []string `json:"after"`
+	Host       string                   `json:"host"`
+	RecordType AdminDNSLookupRecordType `json:"recordType"`
+	Before     []string                 `json:"before"`
+	After      []string                 `json:"after"`
 }
 
 type AdminDomainMoveDirection string
@@ -3057,6 +3057,17 @@ const (
 	AdminSiteRankingsSourceRevoked      AdminSiteRankingsSource = "revoked"
 )
 
+// AdminSiteReferrerClass: The kind of site a visitor came from. `search`: a search engine; `ai`: an AI
+// assistant; `social`: a social network; `other`: any other site.
+type AdminSiteReferrerClass string
+
+const (
+	AdminSiteReferrerClassSearch AdminSiteReferrerClass = "search"
+	AdminSiteReferrerClassAI     AdminSiteReferrerClass = "ai"
+	AdminSiteReferrerClassSocial AdminSiteReferrerClass = "social"
+	AdminSiteReferrerClassOther  AdminSiteReferrerClass = "other"
+)
+
 type AdminSiteReferringDomain struct {
 	Domain string `json:"domain"`
 	// The sources that saw it link.
@@ -3416,6 +3427,33 @@ type AdminSiteTopicTrends struct {
 	EmptyCause AdminSiteTrendEmptyCause `json:"emptyCause,omitempty"`
 }
 
+type AdminSiteTraffic struct {
+	DomainUUID string `json:"domainUuid"`
+	// First UTC day, YYYY-MM-DD.
+	From string `json:"from"`
+	// Last UTC day, YYYY-MM-DD.
+	To          string                   `json:"to"`
+	GeneratedAt time.Time                `json:"generatedAt"`
+	Coverage    AdminSiteTrafficCoverage `json:"coverage"`
+	// Every day of the range, oldest first.
+	Days []AdminSiteTrafficDay `json:"days"`
+	// Requests by 2xx, 3xx, 4xx, 5xx and other.
+	StatusClasses []AdminSiteTrafficCount `json:"statusClasses"`
+	// The most requested paths that answered 404.
+	NotFoundPaths []AdminSiteTrafficCount `json:"notFoundPaths"`
+	// The paths with the slowest p95, from each day's slowest.
+	SlowPaths []AdminSiteTrafficSlowPath `json:"slowPaths"`
+	Countries []AdminSiteTrafficCount    `json:"countries"`
+	// Referred requests by class; empty when none was recorded.
+	ReferrerClasses []AdminSiteTrafficReferrerClass `json:"referrerClasses"`
+	// The external referrer domains with the most requests.
+	Referrers []AdminSiteTrafficReferrer `json:"referrers"`
+	// Crawler requests, verified apart from claims to be.
+	Crawlers []AdminSiteTrafficCrawler `json:"crawlers"`
+	// Absent when no hour of the range was read.
+	Totals *AdminSiteTrafficTotals `json:"totals,omitempty"`
+}
+
 type AdminSiteTrafficCount struct {
 	// (other) collects the rest beyond each day's top rows.
 	Key      string `json:"key"`
@@ -3454,6 +3492,81 @@ const (
 	AdminSiteCrawlerVerified   AdminSiteCrawlerIdentity = "verified"
 	AdminSiteCrawlerClaimsToBe AdminSiteCrawlerIdentity = "claims_to_be"
 )
+
+type AdminSiteTrafficDay struct {
+	// UTC day, YYYY-MM-DD.
+	Date         string                        `json:"date"`
+	Coverage     AdminSiteTrafficCoverageState `json:"coverage"`
+	HoursRead    int64                         `json:"hoursRead"`
+	HoursPartial int64                         `json:"hoursPartial"`
+	HoursFailed  int64                         `json:"hoursFailed"`
+	HoursMissing int64                         `json:"hoursMissing"`
+	Bytes        *int64                        `json:"bytes,omitempty"`
+	NotFound     *int64                        `json:"notFound,omitempty"`
+	Requests     *int64                        `json:"requests,omitempty"`
+}
+
+// AdminSiteTrafficCoverageState: Site traffic day coverage.
+type AdminSiteTrafficCoverageState string
+
+const (
+	AdminSiteTrafficCoverageComplete AdminSiteTrafficCoverageState = "complete"
+	AdminSiteTrafficCoveragePartial  AdminSiteTrafficCoverageState = "partial"
+	AdminSiteTrafficCoverageMissing  AdminSiteTrafficCoverageState = "missing"
+)
+
+type AdminSiteTrafficReferrer struct {
+	Class    AdminSiteReferrerClass `json:"class"`
+	Domain   string                 `json:"domain"`
+	Requests int64                  `json:"requests"`
+}
+
+type AdminSiteTrafficReferrerClass struct {
+	Class    AdminSiteReferrerClass `json:"class"`
+	Requests int64                  `json:"requests"`
+}
+
+type AdminSiteTrafficSlowPath struct {
+	Path       string `json:"path"`
+	Requests   int64  `json:"requests"`
+	ErrorCount int64  `json:"errorCount"`
+	P95Ms      int64  `json:"p95Ms"`
+	MaxMs      int64  `json:"maxMs"`
+	// Daily slow-path response series, oldest first.
+	Days []AdminSiteTrafficSlowPathDay `json:"days,omitzero"`
+	// HTTP method when captured.
+	Method string `json:"method,omitempty"`
+	P50Ms  *int64 `json:"p50Ms,omitempty"`
+	P99Ms  *int64 `json:"p99Ms,omitempty"`
+	// UTC hour (RFC3339) or day of peak p95.
+	PeakAt string `json:"peakAt,omitempty"`
+	// p95 response time during the peak slow window.
+	PeakP95Ms *int64 `json:"peakP95Ms,omitempty"`
+}
+
+type AdminSiteTrafficSlowPathDay struct {
+	// UTC day, YYYY-MM-DD.
+	Date       string `json:"date"`
+	Requests   int64  `json:"requests"`
+	ErrorCount int64  `json:"errorCount"`
+	P50Ms      int64  `json:"p50Ms"`
+	P95Ms      int64  `json:"p95Ms"`
+	P99Ms      int64  `json:"p99Ms"`
+	MaxMs      int64  `json:"maxMs"`
+}
+
+type AdminSiteTrafficTotals struct {
+	Requests int64 `json:"requests"`
+	Bytes    int64 `json:"bytes"`
+	// Requests answered 404.
+	NotFound int64 `json:"notFound"`
+	// Median response time; absent without a request.
+	P50Ms *int64 `json:"p50Ms,omitempty"`
+	// 95th percentile response time; absent without a request.
+	P95Ms *int64 `json:"p95Ms,omitempty"`
+	// 99th percentile response time; absent without a request.
+	P99Ms *int64 `json:"p99Ms,omitempty"`
+}
 
 type AdminSiteTrendMonth struct {
 	// YYYY-MM.

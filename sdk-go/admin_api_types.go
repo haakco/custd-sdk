@@ -25,40 +25,6 @@ func (v AccountingContract) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain(v))
 }
 
-// Unit: Accounting evidence create request unit.
-type Unit string
-
-const (
-	UnitWatt         Unit = "W"
-	UnitKilowatt     Unit = "kW"
-	UnitWattHour     Unit = "Wh"
-	UnitKilowattHour Unit = "kWh"
-	UnitVolt         Unit = "V"
-	UnitAmpere       Unit = "A"
-	UnitLitre        Unit = "L"
-	UnitCelsius      Unit = "Cel"
-	UnitByte         Unit = "By"
-	UnitNone         Unit = "1"
-)
-
-// Valid reports whether this SDK knows the value.
-func (v Unit) Valid() bool {
-	switch v {
-	case UnitWatt,
-		UnitKilowatt,
-		UnitWattHour,
-		UnitKilowattHour,
-		UnitVolt,
-		UnitAmpere,
-		UnitLitre,
-		UnitCelsius,
-		UnitByte,
-		UnitNone:
-		return true
-	}
-	return false
-}
-
 type ActivationRule struct {
 	Key              string         `json:"key"`
 	Identity         IdentityRole   `json:"identity"`
@@ -351,7 +317,7 @@ type DashboardSharePolicy struct {
 	RelativeRanges    []DashboardRelativeRange    `json:"relativeRanges,omitzero"`
 }
 
-// DashboardRelativeRange: Dashboard share policy relative ranges.
+// DashboardRelativeRange: The last that many days, such as 7d.
 type DashboardRelativeRange string
 
 const (
@@ -724,6 +690,20 @@ type AdminSiteLighthouseScores struct {
 	SEO           *int64 `json:"seo,omitempty"`
 }
 
+// MachineAccessArea: Machine access area setting area.
+type MachineAccessArea string
+
+const (
+	MachineAccessSites           MachineAccessArea = "sites"
+	MachineAccessReporting       MachineAccessArea = "reporting"
+	MachineAccessPrivacyErasure  MachineAccessArea = "privacy_erasure"
+	MachineAccessDestructiveJobs MachineAccessArea = "destructive_jobs"
+	MachineAccessUsersAccess     MachineAccessArea = "users_access"
+	MachineAccessProvisioning    MachineAccessArea = "provisioning_credentials"
+	MachineAccessIngestSchemas   MachineAccessArea = "ingest_schemas"
+	MachineAccessUsageBilling    MachineAccessArea = "usage_billing"
+)
+
 type MatchPredicate struct {
 	Selector string   `json:"selector"`
 	AnyOf    []string `json:"anyOf,omitzero"`
@@ -880,6 +860,16 @@ type ObservationSource struct {
 	Key   string `json:"key"`
 	Label string `json:"label"`
 }
+
+// SystemHealthStatus: Operational stage summary status.
+type SystemHealthStatus string
+
+const (
+	SystemHealthStatusHealthy  SystemHealthStatus = "healthy"
+	SystemHealthStatusDegraded SystemHealthStatus = "degraded"
+	SystemHealthStatusFailing  SystemHealthStatus = "failing"
+	SystemHealthStatusUnknown  SystemHealthStatus = "unknown"
+)
 
 type Pack struct {
 	Key             string                 `json:"key"`
@@ -1276,14 +1266,35 @@ type PrivateUptimeWork struct {
 }
 
 type ProducerProvisionRequest struct {
-	CompanySlug         string    `json:"companySlug"`
-	ProducerSlug        string    `json:"producerSlug"`
-	AllowedEnvironments *[]string `json:"allowedEnvironments,omitempty"`
-	DisplayName         string    `json:"displayName,omitempty"`
-	Environment         string    `json:"environment,omitempty"`
-	ScopeTemplate       string    `json:"scopeTemplate,omitempty"`
-	Scopes              []string  `json:"scopes,omitzero"`
+	CompanySlug         string                                `json:"companySlug"`
+	ProducerSlug        string                                `json:"producerSlug"`
+	AllowedEnvironments *[]string                             `json:"allowedEnvironments,omitempty"`
+	DisplayName         string                                `json:"displayName,omitempty"`
+	Environment         string                                `json:"environment,omitempty"`
+	ScopeTemplate       ProducerProvisionRequestScopeTemplate `json:"scopeTemplate,omitempty"`
+	Scopes              []string                              `json:"scopes,omitzero"`
 }
+
+type ProducerProvisionRequestScopeTemplate string
+
+const (
+	ProducerProvisionRequestScopeTemplateEvents                              ProducerProvisionRequestScopeTemplate = "events"
+	ProducerProvisionRequestScopeTemplateHostingCampaignRender               ProducerProvisionRequestScopeTemplate = "hosting-campaign-render"
+	ProducerProvisionRequestScopeTemplateHostingEmailDelivery                ProducerProvisionRequestScopeTemplate = "hosting-email-delivery"
+	ProducerProvisionRequestScopeTemplateHostingEmailExport                  ProducerProvisionRequestScopeTemplate = "hosting-email-export"
+	ProducerProvisionRequestScopeTemplateHostingPanelRead                    ProducerProvisionRequestScopeTemplate = "hosting-panel-read"
+	ProducerProvisionRequestScopeTemplateManagedAudit                        ProducerProvisionRequestScopeTemplate = "managed-audit"
+	ProducerProvisionRequestScopeTemplateManagedAuditEventRead               ProducerProvisionRequestScopeTemplate = "managed-audit-event-read"
+	ProducerProvisionRequestScopeTemplateManagedAuditReportingRead           ProducerProvisionRequestScopeTemplate = "managed-audit-reporting-read"
+	ProducerProvisionRequestScopeTemplateManagedAuditReportingSubjectInsight ProducerProvisionRequestScopeTemplate = "managed-audit-reporting-subject-insight"
+	ProducerProvisionRequestScopeTemplateSchemas                             ProducerProvisionRequestScopeTemplate = "schemas"
+	ProducerProvisionRequestScopeTemplateSiteAIManage                        ProducerProvisionRequestScopeTemplate = "site-ai-manage"
+	ProducerProvisionRequestScopeTemplateSiteAIRead                          ProducerProvisionRequestScopeTemplate = "site-ai-read"
+	ProducerProvisionRequestScopeTemplateSiteInsights                        ProducerProvisionRequestScopeTemplate = "site-insights"
+	ProducerProvisionRequestScopeTemplateSiteInsightsAttesting               ProducerProvisionRequestScopeTemplate = "site-insights-attesting"
+	ProducerProvisionRequestScopeTemplateSiteInsightsRead                    ProducerProvisionRequestScopeTemplate = "site-insights-read"
+	ProducerProvisionRequestScopeTemplateSiteSearchPool                      ProducerProvisionRequestScopeTemplate = "site-search-pool"
+)
 
 type ProducerProvisionResponse struct {
 	BaseURL             string   `json:"baseUrl"`
@@ -1793,11 +1804,12 @@ type AdminSiteSearchTotals struct {
 }
 
 type SelectorDefinition struct {
-	Selector string       `json:"selector"`
-	Type     SelectorType `json:"type"`
+	Selector string `json:"selector"`
+	// The JSON type the selector reads; empty when the selector is unset.
+	Type SelectorType `json:"type"`
 }
 
-// SelectorType: Selector definition type.
+// SelectorType: The JSON type the selector reads; empty when the selector is unset.
 type SelectorType string
 
 const (
@@ -2392,6 +2404,14 @@ type AdminSiteAuditSummary struct {
 	Truncated    bool  `json:"truncated"`
 }
 
+// SystemTenantRankReason: System tenant hotspot rank reason.
+type SystemTenantRankReason string
+
+const (
+	SystemTenantRankReasonLargestStorage SystemTenantRankReason = "largest-storage"
+	SystemTenantRankReasonMostRejects    SystemTenantRankReason = "most-rejects"
+)
+
 type TemporalTrust struct {
 	CalculationVersion string                `json:"calculationVersion,omitempty"`
 	CoverageEnd        *time.Time            `json:"coverageEnd,omitempty"`
@@ -2436,6 +2456,42 @@ func (v TrustDiagnostics) MarshalJSON() ([]byte, error) {
 		v.RedactionGuard = []string{}
 	}
 	return json.Marshal(plain(v))
+}
+
+// Unit: A measured value's unit, as a UCUM code. `W`: watts; `kW`: kilowatts; `Wh`: watt-hours; `kWh`:
+// kilowatt-hours; `V`: volts; `A`: amperes; `L`: litres; `Cel`: degrees Celsius; `By`: bytes; `1`: a plain
+// number with no unit.
+type Unit string
+
+const (
+	UnitWatt         Unit = "W"
+	UnitKilowatt     Unit = "kW"
+	UnitWattHour     Unit = "Wh"
+	UnitKilowattHour Unit = "kWh"
+	UnitVolt         Unit = "V"
+	UnitAmpere       Unit = "A"
+	UnitLitre        Unit = "L"
+	UnitCelsius      Unit = "Cel"
+	UnitByte         Unit = "By"
+	UnitNone         Unit = "1"
+)
+
+// Valid reports whether this SDK knows the value.
+func (v Unit) Valid() bool {
+	switch v {
+	case UnitWatt,
+		UnitKilowatt,
+		UnitWattHour,
+		UnitKilowattHour,
+		UnitVolt,
+		UnitAmpere,
+		UnitLitre,
+		UnitCelsius,
+		UnitByte,
+		UnitNone:
+		return true
+	}
+	return false
 }
 
 type PreparedDataWarning struct {

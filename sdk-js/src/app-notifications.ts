@@ -23,6 +23,7 @@ export type SendAppNotificationRequest = {
   recipientEmail?: string;
   recipientPhone?: string;
   scheduledAt?: string;
+  /** Values for the template's declared variables, by name. */
   variables?: Record<string, unknown>;
   version?: number;
 };
@@ -104,6 +105,7 @@ export type AppSmsProviderView = {
 /** App template preview request. */
 export type PreviewAppNotificationTemplateRequest = {
   templateKey?: string;
+  /** Values for the template's declared variables, by name. */
   variables?: Record<string, unknown>;
   version?: number;
 };

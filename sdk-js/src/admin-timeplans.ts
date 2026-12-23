@@ -629,13 +629,13 @@ export type TimePlanRun = {
 /** Run view start policy. */
 export type TimePlanRunStartPolicy = "full_duration" | "fit_scheduled_window";
 
-/** Threshold cue. Set exactly one of `remainingMs` and `remainingFractionBps`. */
+/** Threshold cue. */
 export type TimePlanThresholdCue = {
   severity: TimePlanThresholdCueSeverity;
-  /** 0 to 2419200000. */
-  remainingMs?: number;
-  /** 0 to 10000. */
+  /** Send one trigger. 0 to 10000. */
   remainingFractionBps?: number;
+  /** Send one trigger. 0 to 2419200000. */
+  remainingMs?: number;
 };
 
 /** Threshold cue severity. */

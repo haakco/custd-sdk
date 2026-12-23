@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Result;
 use crate::api_path::{NO_BODY, api_path, path_value};
-use crate::client::CustdClient;
+use crate::client::{CustdClient, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 
@@ -152,7 +152,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// List environment and organisation-custom application roles.
@@ -171,7 +176,12 @@ impl CustdClient {
             &[("organisationId", organisation_id.map(str::to_owned))],
             None,
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Update an application role's name and permission set.
@@ -188,7 +198,12 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(role_id)?
         );
-        self.call(Method::Put, &path, Some(request))
+        self.call_with_headers(
+            Method::Put,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Delete an unassigned custom application role.
@@ -204,8 +219,13 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(role_id)?
         );
-        self.call(Method::Delete, &path, NO_BODY)
-            .map(|_: IgnoredAny| ())
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+        .map(|_: IgnoredAny| ())
     }
 
     /// List environment-defined application permissions.
@@ -219,7 +239,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Define or update an environment permission.
@@ -236,7 +261,12 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(permission_slug)?
         );
-        self.call(Method::Put, &path, Some(request))
+        self.call_with_headers(
+            Method::Put,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Delete an unused environment permission.
@@ -252,8 +282,13 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(permission_slug)?
         );
-        self.call(Method::Delete, &path, NO_BODY)
-            .map(|_: IgnoredAny| ())
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+        .map(|_: IgnoredAny| ())
     }
 
     /// Assign multiple application roles to a membership.
@@ -270,7 +305,12 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(membership_id)?
         );
-        self.call(Method::Put, &path, Some(request))
+        self.call_with_headers(
+            Method::Put,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Read the environment's directory organisations.
@@ -284,7 +324,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Update an organisation's MFA enforcement policy.
@@ -301,6 +346,11 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(organisation_id)?
         );
-        self.call(Method::Patch, &path, Some(request))
+        self.call_with_headers(
+            Method::Patch,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 }

@@ -9,12 +9,10 @@ from ._wire import (
     segment,
     send,
 )
+from .shared_types import SystemHealthStatus, SystemTenantRankReason
 
 # The store's lifecycle state.
 DirectoryStoreEraseApprovalState = Literal["stopped"]
-
-# Operational stage summary status.
-SystemHealthStatus = Literal["healthy", "degraded", "failing", "unknown"]
 
 # Safe reason from the latest retry still pending in the notification outbox.
 JobOutboxRetryReason = Literal[
@@ -26,9 +24,6 @@ JobOutboxRetryReason = Literal[
     "recipient_rejected",
     "unclassified_retry",
 ]
-
-# System tenant hotspot rank reason.
-SystemTenantHotspotRankReason = Literal["largest-storage", "most-rejects"]
 
 
 class DirectoryStoreEraseApproval(TypedDict):
@@ -370,7 +365,7 @@ class SystemTenantHotspot(TypedDict):
     percentUsed: float
     warningState: str
     claimQueued: NotRequired[int]
-    rankReason: NotRequired[SystemTenantHotspotRankReason]
+    rankReason: NotRequired[SystemTenantRankReason]
     # Events rejected in the last 24 hours.
     rejectedEvents: NotRequired[int]
 

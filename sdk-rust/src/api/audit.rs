@@ -16,8 +16,10 @@ use crate::wire::null_as_empty;
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AuditChange {
     pub field: String,
+    /// New value: a string, number or boolean. Omitted when there is none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub after: Option<Value>,
+    /// Earlier value: a string, number or boolean. Omitted when there was none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub before: Option<Value>,
 }
@@ -73,6 +75,7 @@ pub struct AuditEvent {
     pub changes: Vec<AuditChange>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub correlation_id: Option<String>,
+    /// Further facts about the action; the keys depend on the action.
     #[serde(
         default,
         deserialize_with = "null_as_empty",

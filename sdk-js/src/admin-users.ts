@@ -106,9 +106,9 @@ export type AdminUserListQuery = {
   /** Filter by tenant role. */
   role?: string;
   /** Filter by global identity state. */
-  globalState?: string;
+  globalState?: AdminUserGlobalState;
   /** Filter by tenant membership state. */
-  membershipState?: string;
+  membershipState?: AdminUserMembershipState;
   /** Filter by onboarding notification state. */
   welcomeStatus?: string;
   /** Include ended memberships. */

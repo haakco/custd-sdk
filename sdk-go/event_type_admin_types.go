@@ -2,16 +2,13 @@
 
 package custd
 
-import (
-	"encoding/json"
-)
-
 type EventCategoryConfig struct {
-	Slug             string          `json:"slug"`
-	Name             string          `json:"name"`
-	RetentionDays    *int64          `json:"retentionDays"`
-	IsAudit          bool            `json:"isAudit"`
-	RollupDimensions json.RawMessage `json:"rollupDimensions,omitzero"`
+	Slug          string `json:"slug"`
+	Name          string `json:"name"`
+	RetentionDays *int64 `json:"retentionDays"`
+	IsAudit       bool   `json:"isAudit"`
+	// Rollup slot to its ordered scope:key lookups.
+	RollupDimensions map[string][]string `json:"rollupDimensions,omitzero"`
 }
 
 type EventCategoryConfigListResponse struct {
@@ -27,13 +24,14 @@ type EventCategoryConfigUpdateRequest struct {
 }
 
 type EventTypeConfig struct {
-	Slug                  string          `json:"slug"`
-	Name                  string          `json:"name"`
-	CategorySlug          string          `json:"categorySlug"`
-	RetentionDays         *int64          `json:"retentionDays"`
-	CategoryRetentionDays *int64          `json:"categoryRetentionDays"`
-	CategoryIsAudit       bool            `json:"categoryIsAudit"`
-	RollupDimensions      json.RawMessage `json:"rollupDimensions,omitzero"`
+	Slug                  string `json:"slug"`
+	Name                  string `json:"name"`
+	CategorySlug          string `json:"categorySlug"`
+	RetentionDays         *int64 `json:"retentionDays"`
+	CategoryRetentionDays *int64 `json:"categoryRetentionDays"`
+	CategoryIsAudit       bool   `json:"categoryIsAudit"`
+	// Rollup slot to its ordered scope:key lookups.
+	RollupDimensions map[string][]string `json:"rollupDimensions,omitzero"`
 }
 
 type EventTypeConfigListResponse struct {

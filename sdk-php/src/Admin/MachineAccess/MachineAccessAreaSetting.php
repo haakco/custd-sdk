@@ -13,6 +13,11 @@ use HaakCo\Custd\Fields;
  */
 final readonly class MachineAccessAreaSetting
 {
+    /**
+     * @param MachineAccessArea::* $area
+     * @param MachineAccessState::* $state Only a machine's own setting can be inherit, which leaves the area to
+     *     the company's setting.
+     */
     public function __construct(
         public string $area,
         public string $state,

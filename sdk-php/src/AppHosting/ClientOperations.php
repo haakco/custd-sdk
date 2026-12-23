@@ -340,12 +340,17 @@ trait ClientOperations
 
     /**
      * Give the app's server its credential.
+     *
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function giveServerCredential(Environment $environment): void
+    public function giveServerCredential(Environment $environment, ?string $owningUserUuid = null): void
     {
         $this->http->none(
             'POST',
             '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/server-credential',
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         );
     }
 

@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class AppCreation
 {
+    /**
+     * @param AppCreationTrafficReporting::* $trafficReporting
+     */
     public function __construct(
         public AppSummary $app,
         public bool $replayed,

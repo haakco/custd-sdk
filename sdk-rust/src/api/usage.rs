@@ -199,8 +199,9 @@ impl CustdClient {
     }
 
     /// List tenant storage usage.
-    pub fn list_storage_usage(&self) -> Result<StorageUsageSummary> {
-        self.call(Method::Get, "/api/v1/admin/storage-usage", NO_BODY)
+    pub fn list_storage_usage(&self, company_slug: Option<&str>) -> Result<StorageUsageSummary> {
+        let path = api_path("/api/v1/admin/storage-usage".to_owned(), &[], company_slug);
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Get current tenant storage usage.

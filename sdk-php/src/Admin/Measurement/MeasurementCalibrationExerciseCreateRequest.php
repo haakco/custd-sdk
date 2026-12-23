@@ -14,7 +14,7 @@ final readonly class MeasurementCalibrationExerciseCreateRequest
     /**
      * @param float $lowerBound Omitted means 0.
      * @param float $upperBound Omitted means 0.
-     * @param array<string, mixed>|null $metadata
+     * @param array<string, mixed>|null $metadata Your own facts about the exercise; any JSON.
      */
     public function __construct(
         public float $confidence,

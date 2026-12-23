@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::api_path::{NO_BODY, api_path, path_value};
-use crate::client::CustdClient;
+use crate::client::{CustdClient, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{AppReleaseSummary, AppReleaseSummaryState, Result};
@@ -350,7 +350,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// List the environment's releases.
@@ -369,7 +374,12 @@ impl CustdClient {
             &[("limit", limit.map(|v| v.to_string()))],
             None,
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Serve a verified release on the environment's host.
@@ -385,7 +395,12 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(release_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Verify a release's stored files.
@@ -401,7 +416,12 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(release_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Publish a client release version from its manifest.
@@ -416,7 +436,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// List the environment's client releases.
@@ -435,7 +460,12 @@ impl CustdClient {
             &[("limit", limit.map(|v| v.to_string()))],
             None,
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Verify a client release's stored files.
@@ -451,7 +481,12 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(release_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Withdraw a client release.
@@ -467,6 +502,11 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(release_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 }

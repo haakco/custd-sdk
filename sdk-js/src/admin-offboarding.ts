@@ -2,10 +2,6 @@ import { OffboardingCalls } from "./admin-offboarding-calls.js";
 import { readVerifiedDownload, type VerifiedDownload, type VerifiedDownloadStream } from "./download-stream.js";
 import { type ApiRequester, apiPath, type RequestOptions } from "./request.js";
 
-// OffboardingRequesterKind says whether a person or a machine credential
-// requested the offboarding.
-export type OffboardingRequesterKind = "human" | "machine";
-
 // OffboardingDownloadResponse contains authenticated bytes and verified
 // response integrity metadata.
 export type OffboardingDownloadResponse = VerifiedDownload;

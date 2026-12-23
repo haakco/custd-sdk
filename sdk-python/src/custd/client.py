@@ -730,6 +730,7 @@ EFFECTIVE_COMPANY_HEADER = "X-Custd-Effective-Company"
 # The admin-api routes that select their tenant with the companySlug query.
 ACTING_COMPANY_ROUTES = (
     "/api/v1/admin/",
+    "/api/v1/domains",
     "/api/v1/site-domains",
     "/api/v1/sites/",
     "/api/v1/error-issues",
@@ -1129,7 +1130,7 @@ class AdminClient(AdminCalls):
         """Send one authenticated call and return the raw answer."""
         sent = self._option_headers(options)
         company = self._client.acting_company_slug
-        if company and path.startswith(CLEANUP_JOBS_PATH) and (method, path) != ("POST", CLEANUP_JOBS_PATH):
+        if company and path.startswith(CLEANUP_JOBS_PATH):
             sent[EFFECTIVE_COMPANY_HEADER] = company
         url = self._client.base_url.removesuffix("/api/v1") + with_acting_company(company, path)
         return self._transport(method, url, body, {**sent, **(headers or {})}, self._client.timeout)

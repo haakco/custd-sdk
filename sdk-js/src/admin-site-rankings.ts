@@ -23,13 +23,6 @@ export const SITE_RANKINGS_MAX_DAYS = 90;
 /** The country and device value that tracks every country or every device. */
 export const SITE_TRACKED_KEYWORD_ALL = "all";
 
-/** One day's rank state; newer values may appear. */
-export const SiteRankState = {
-  Ranking: "ranking",
-  NotRanking: "not_ranking",
-  NoData: "no_data",
-} as const;
-
 /** The devices a keyword can be tracked on, beside SITE_TRACKED_KEYWORD_ALL. */
 export const SiteRankDevice = {
   Desktop: "desktop",

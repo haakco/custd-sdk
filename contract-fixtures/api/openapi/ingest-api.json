@@ -27,6 +27,17 @@
       "post": {
         "operationId": "createCleanupJob",
         "summary": "Start a generated-data cleanup job",
+        "parameters": [
+          {
+            "description": "The company an operator acts for, when not their own.",
+            "in": "header",
+            "name": "X-Custd-Effective-Company",
+            "schema": {
+              "description": "The company an operator acts for, when not their own.",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -61,6 +72,15 @@
         "operationId": "getCleanupJob",
         "summary": "Get a cleanup job",
         "parameters": [
+          {
+            "description": "The company an operator acts for, when not their own.",
+            "in": "header",
+            "name": "X-Custd-Effective-Company",
+            "schema": {
+              "description": "The company an operator acts for, when not their own.",
+              "type": "string"
+            }
+          },
           {
             "description": "Cleanup job UUID.",
             "in": "path",
@@ -431,11 +451,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "additionalProperties": {
-                    "format": "int64",
-                    "type": "integer"
-                  },
-                  "type": "object"
+                  "$ref": "#/components/schemas/MonitoringSummary"
                 }
               }
             },
@@ -527,8 +543,6 @@
           "content": {
             "text/plain": {
               "schema": {
-                "contentMediaType": "application/octet-stream",
-                "format": "binary",
                 "type": "string"
               }
             }
@@ -1029,6 +1043,7 @@
           },
           "context": {
             "additionalProperties": {},
+            "description": "Where the event happened, checked against the event type's schema.",
             "type": "object"
           },
           "eventTypeSlug": {
@@ -1047,6 +1062,7 @@
           },
           "payload": {
             "additionalProperties": {},
+            "description": "What happened, checked against the event type's schema.",
             "type": "object"
           },
           "schemaVersion": {
@@ -1189,6 +1205,12 @@
             "$ref": "#/components/schemas/SilentDropsInput"
           },
           "status": {
+            "enum": [
+              "healthy",
+              "degraded",
+              "failing",
+              "unknown"
+            ],
             "type": "string"
           }
         },
@@ -1326,6 +1348,12 @@
             "type": "integer"
           },
           "type": {
+            "enum": [
+              "none",
+              "docker-json",
+              "k8s-cri",
+              "php-multiline"
+            ],
             "type": "string"
           }
         },
@@ -1602,6 +1630,46 @@
         ],
         "type": "object"
       },
+      "MonitoringSummary": {
+        "additionalProperties": false,
+        "properties": {
+          "event_segments_verified_rows_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ingest_errors_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "ingest_requests_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "raw_events_landed_total": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "raw_landing_s3_upload_failures_total": {
+            "description": "Counted by the answering server for every company.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "raw_storage_s3_total": {
+            "description": "Counted by the answering server for every company.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "event_segments_verified_rows_total",
+          "ingest_errors_total",
+          "ingest_requests_total",
+          "raw_events_landed_total",
+          "raw_landing_s3_upload_failures_total",
+          "raw_storage_s3_total"
+        ],
+        "type": "object"
+      },
       "ParserPreviewDefinition": {
         "additionalProperties": false,
         "properties": {
@@ -1684,6 +1752,12 @@
             "$ref": "#/components/schemas/StageProgress"
           },
           "status": {
+            "enum": [
+              "healthy",
+              "degraded",
+              "failing",
+              "unknown"
+            ],
             "type": "string"
           }
         },
@@ -1728,6 +1802,7 @@
         "properties": {
           "context": {
             "additionalProperties": {},
+            "description": "Context the parser read from the line.",
             "type": "object"
           },
           "error": {
@@ -1737,6 +1812,12 @@
             "type": "string"
           },
           "framing": {
+            "enum": [
+              "complete",
+              "malformed",
+              "incomplete",
+              "oversize"
+            ],
             "type": "string"
           },
           "line": {
@@ -1748,6 +1829,7 @@
           },
           "payload": {
             "additionalProperties": {},
+            "description": "Payload the parser read from the line.",
             "type": "object"
           },
           "timestamp": {
@@ -1787,6 +1869,10 @@
           "instance": {
             "type": "string"
           },
+          "machineAccess": {
+            "$ref": "#/components/schemas/ProblemMachineAccess",
+            "description": "The setting that refused a machine caller, with the code machine_access_blocked."
+          },
           "nextAction": {
             "$ref": "#/components/schemas/ProblemNextActionHint"
           },
@@ -1817,6 +1903,45 @@
           "status",
           "retryability",
           "nextAction"
+        ],
+        "type": "object"
+      },
+      "ProblemMachineAccess": {
+        "additionalProperties": false,
+        "properties": {
+          "area": {
+            "enum": [
+              "sites",
+              "reporting",
+              "privacy_erasure",
+              "destructive_jobs",
+              "users_access",
+              "provisioning_credentials",
+              "ingest_schemas",
+              "usage_billing"
+            ],
+            "type": "string"
+          },
+          "blockedBy": {
+            "enum": [
+              "company",
+              "machine",
+              "support_automation"
+            ],
+            "type": "string"
+          },
+          "clientId": {
+            "type": "string"
+          },
+          "companySlug": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "area",
+          "blockedBy",
+          "companySlug",
+          "clientId"
         ],
         "type": "object"
       },
@@ -1864,6 +1989,7 @@
           },
           "context": {
             "additionalProperties": {},
+            "description": "Where the event happened, checked against the event type's schema.",
             "type": "object"
           },
           "eventTypeSlug": {
@@ -1882,6 +2008,7 @@
           },
           "payload": {
             "additionalProperties": {},
+            "description": "What happened, checked against the event type's schema.",
             "type": "object"
           },
           "schemaVersion": {
@@ -2186,6 +2313,14 @@
         "additionalProperties": false,
         "properties": {
           "classification": {
+            "enum": [
+              "recovering",
+              "growing",
+              "steady",
+              "idle",
+              "disabled",
+              "unknown"
+            ],
             "type": "string"
           },
           "depth": {
@@ -2290,6 +2425,10 @@
             "type": "number"
           },
           "rankReason": {
+            "enum": [
+              "largest-storage",
+              "most-rejects"
+            ],
             "type": "string"
           },
           "rejectedEvents": {

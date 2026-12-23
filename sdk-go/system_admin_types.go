@@ -68,16 +68,6 @@ type OperationalStageSummary struct {
 	Reason string             `json:"reason,omitempty"`
 }
 
-// SystemHealthStatus: Operational stage summary status.
-type SystemHealthStatus string
-
-const (
-	SystemHealthStatusHealthy  SystemHealthStatus = "healthy"
-	SystemHealthStatusDegraded SystemHealthStatus = "degraded"
-	SystemHealthStatusFailing  SystemHealthStatus = "failing"
-	SystemHealthStatusUnknown  SystemHealthStatus = "unknown"
-)
-
 type OperationalSummary struct {
 	Status    SystemHealthStatus        `json:"status"`
 	Received  OperationalStageSummary   `json:"received"`
@@ -353,23 +343,15 @@ type SystemStatusStorage struct {
 
 // SystemStatusTenant: System tenant hotspot.
 type SystemStatusTenant struct {
-	CompanySlug            string                       `json:"companySlug"`
-	CompanyName            string                       `json:"companyName"`
-	RetainedLogicalBytes   int64                        `json:"retainedLogicalBytes"`
-	AttributedStorageBytes int64                        `json:"attributedStorageBytes"`
-	EffectiveLimitBytes    int64                        `json:"effectiveLimitBytes"`
-	PercentUsed            float64                      `json:"percentUsed"`
-	WarningState           string                       `json:"warningState"`
-	ClaimQueued            *int64                       `json:"claimQueued,omitempty"`
-	RankReason             SystemStatusTenantRankReason `json:"rankReason,omitempty"`
+	CompanySlug            string                 `json:"companySlug"`
+	CompanyName            string                 `json:"companyName"`
+	RetainedLogicalBytes   int64                  `json:"retainedLogicalBytes"`
+	AttributedStorageBytes int64                  `json:"attributedStorageBytes"`
+	EffectiveLimitBytes    int64                  `json:"effectiveLimitBytes"`
+	PercentUsed            float64                `json:"percentUsed"`
+	WarningState           string                 `json:"warningState"`
+	ClaimQueued            *int64                 `json:"claimQueued,omitempty"`
+	RankReason             SystemTenantRankReason `json:"rankReason,omitempty"`
 	// Events rejected in the last 24 hours.
 	RejectedEvents *int64 `json:"rejectedEvents,omitempty"`
 }
-
-// SystemStatusTenantRankReason: System tenant hotspot rank reason.
-type SystemStatusTenantRankReason string
-
-const (
-	SystemStatusTenantRankReasonLargestStorage SystemStatusTenantRankReason = "largest-storage"
-	SystemStatusTenantRankReasonMostRejects    SystemStatusTenantRankReason = "most-rejects"
-)

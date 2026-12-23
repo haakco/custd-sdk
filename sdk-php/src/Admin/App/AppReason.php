@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class AppReason
 {
+    /**
+     * @param AppReasonCode::* $code
+     */
     public function __construct(
         public string $code,
         public string $message,

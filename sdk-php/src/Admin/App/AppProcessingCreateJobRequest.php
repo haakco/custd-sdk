@@ -11,6 +11,9 @@ namespace HaakCo\Custd\Admin\App;
  */
 final readonly class AppProcessingCreateJobRequest
 {
+    /**
+     * @param AppProcessingMode::*|null $mode
+     */
     public function __construct(
         public string $fileId,
         public string $organisationId,

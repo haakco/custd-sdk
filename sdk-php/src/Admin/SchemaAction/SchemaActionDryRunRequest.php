@@ -12,7 +12,7 @@ namespace HaakCo\Custd\Admin\SchemaAction;
 final readonly class SchemaActionDryRunRequest
 {
     /**
-     * @param list<mixed> $samples
+     * @param list<mixed> $samples Events to check against the schema, each any JSON value.
      */
     public function __construct(
         public string $dialect,

@@ -9,8 +9,7 @@ use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{
     InvoiceNotice, Result, StorefrontBillingContact, StorefrontInvoiceStatus, StorefrontQuoteLine,
-    StorefrontTotals, UsageCertificate, UsageIssuanceStatus, UsageMeter, UsageRate,
-    UsageScheduleState, UsageTariffRevision, UsageTax,
+    StorefrontTotals, UsageCertificate, UsageMeter, UsageRate, UsageTariffRevision, UsageTax,
 };
 
 /// Enroll usage.
@@ -64,6 +63,25 @@ pub struct IssueUsageResult {
     pub invoice: Option<UsageIssuedInvoice>,
 }
 
+/// Issue usage result status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum UsageIssuanceStatus {
+    #[serde(rename = "invoice_issued")]
+    InvoiceIssued,
+    #[serde(rename = "no_amount_due")]
+    NoAmountDue,
+}
+
+impl UsageIssuanceStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::InvoiceIssued => "invoice_issued",
+            Self::NoAmountDue => "no_amount_due",
+        }
+    }
+}
+
 /// Publish usage tariff.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -83,11 +101,8 @@ pub struct PublishUsageTariffRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageCertificateScope {
-    #[serde(rename = "SellerCompanyUUID")]
     pub seller_company_uuid: String,
-    #[serde(rename = "AppUUID")]
     pub app_uuid: String,
-    #[serde(rename = "BuyerCompanyUUID")]
     pub buyer_company_uuid: String,
 }
 
@@ -147,6 +162,34 @@ pub struct UsageSchedule {
     pub next_attempt_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+}
+
+/// Usage schedule state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum UsageScheduleState {
+    #[serde(rename = "scheduled")]
+    Scheduled,
+    #[serde(rename = "cancelled")]
+    Cancelled,
+    #[serde(rename = "invoice_issued")]
+    InvoiceIssued,
+    #[serde(rename = "no_amount_due")]
+    NoAmountDue,
+    #[serde(rename = "review_required")]
+    ReviewRequired,
+}
+
+impl UsageScheduleState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Scheduled => "scheduled",
+            Self::Cancelled => "cancelled",
+            Self::InvoiceIssued => "invoice_issued",
+            Self::NoAmountDue => "no_amount_due",
+            Self::ReviewRequired => "review_required",
+        }
+    }
 }
 
 /// Usage tariff page.

@@ -6,6 +6,7 @@ from typing import Annotated, Literal, NotRequired, TypedDict
 from ._checks import no_blank_text, positive_limit
 from ._wire import (
     SECRET,
+    AdminRequestOptions,
     Caller,
     decode,
     present,
@@ -65,11 +66,9 @@ AppHostingGitHubRepositorySelectionStatus = Literal["active", "suspended", "remo
 # App hosting org database state.
 AppHostingOrgDatabaseState = Literal["provisioning", "migrating", "ready", "failed", "retiring", "retired"]
 
-# App hosting package budget size.
-AppHostingPackageSpecSize = Literal["1x", "2x", "3x"]
-
-# The server package size (1x, 2x or 3x). Empty defaults to 1x.
-AppHostingServerPackageSize = Literal["1x", "2x", "3x"]
+# A server package size. The limits operation lists what each one includes. `1x`: the smallest package, and
+# the default; `2x`: the middle package; `3x`: the largest package.
+AppHostingPackageSize = Literal["1x", "2x", "3x"]
 
 # App hosting server runtime.
 AppHostingServerRuntime = Literal["dotnet", "go", "laravel", "node", "python", "ruby", "rust"]
@@ -332,6 +331,8 @@ class AppHostingServer(TypedDict):
     healthPath: str
     resources: AppHostingServerResources
     port: int
+    # Left out, the repository's default branch.
+    branch: NotRequired[str]
     # The command that builds the server in the source root, such as ["go", "build", "-o", "bin/server", "."];
     # a compiled runtime's build must write the executable runCommand names. 1 to 32 items.
     buildCommand: NotRequired[list[str]]
@@ -340,8 +341,8 @@ class AppHostingServer(TypedDict):
     # Extra two-copy NVMe storage added on top of the package's included storage, in whole GiB (rounded up to
     # 10 GiB steps, up to 1000 GiB). Add-only on a running environment. 0 to 1000.
     extraStorageGib: NotRequired[int]
-    # The server package size (1x, 2x or 3x). Empty defaults to 1x.
-    packageSize: NotRequired[AppHostingServerPackageSize]
+    # The server package size. Left out, it is 1x.
+    packageSize: NotRequired[AppHostingPackageSize]
     # Path prefixes on the app's own domain proxied to this server, such as ["/api/"] for SPA + API or ["/"]
     # for full SSR. Empty defaults to ["/api/"] with a static release, or ["/"] without one. Custd-owned paths
     # (/.well-known/custd.json, /downloads/, /cards/) always stay served by Custd. At most 16 items.
@@ -441,7 +442,9 @@ class AppHostingPoolBudget(TypedDict):
     """App hosting pool budget."""
 
     cpuRequestMillicores: int
+    cpuLimitMillicores: int
     memoryRequestMib: int
+    memoryLimitMib: int
     storageLimitMib: int
 
 
@@ -456,7 +459,7 @@ class AppHostingPool(TypedDict):
 class AppHostingPackageSpec(TypedDict):
     """App hosting package budget."""
 
-    size: AppHostingPackageSpecSize
+    size: AppHostingPackageSize
     cpuMillicores: int
     memoryMib: int
     storageGib: int
@@ -1179,12 +1182,13 @@ class AppHostingClient:
             body={"value": value},
         )
 
-    def give_server_credential(self, env: AppHostingEnvironment) -> None:
+    def give_server_credential(self, env: AppHostingEnvironment, options: AdminRequestOptions | None = None) -> None:
         """Give the app's server its credential."""
         send(
             self._api,
             "POST",
             f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/server-credential",
+            options=options,
         )
 
     def status(self, env: AppHostingEnvironment) -> AppHostingStatus:

@@ -28,6 +28,13 @@ export type CompanyRequestOptions = RequestOptions & {
   companySlug?: string;
 };
 
+/** The header that names the company an operator acts for, on the calls that take it there and not in the query. */
+export const EFFECTIVE_COMPANY_HEADER = "X-Custd-Effective-Company";
+
+export function companyHeader(options?: CompanyRequestOptions): Record<string, string> {
+  return options?.companySlug ? { [EFFECTIVE_COMPANY_HEADER]: options.companySlug } : {};
+}
+
 /** Sends one call and reads its JSON answer. The path starts below /api/v1. */
 export type ApiRequester = <T>(
   method: string,

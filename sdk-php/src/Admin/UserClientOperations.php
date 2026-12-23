@@ -10,8 +10,10 @@ use HaakCo\Custd\Admin\User\AdminUser;
 use HaakCo\Custd\Admin\User\AdminUserCreateRequest;
 use HaakCo\Custd\Admin\User\AdminUserDisableRequest;
 use HaakCo\Custd\Admin\User\AdminUserEnableRequest;
+use HaakCo\Custd\Admin\User\AdminUserGlobalState;
 use HaakCo\Custd\Admin\User\AdminUserListResponse;
 use HaakCo\Custd\Admin\User\AdminUserMembershipCreateRequest;
+use HaakCo\Custd\Admin\User\AdminUserMembershipState;
 use HaakCo\Custd\Admin\User\AdminUserRemovalRequest;
 use HaakCo\Custd\Admin\User\AdminUserRoleListResponse;
 use HaakCo\Custd\Admin\User\AdminUserUpdateRequest;
@@ -37,8 +39,8 @@ trait UserClientOperations
      * List admin users.
      *
      * @param string|null $role Filter by tenant role.
-     * @param string|null $globalState Filter by global identity state.
-     * @param string|null $membershipState Filter by tenant membership state.
+     * @param AdminUserGlobalState::*|null $globalState Filter by global identity state.
+     * @param AdminUserMembershipState::*|null $membershipState Filter by tenant membership state.
      * @param string|null $welcomeStatus Filter by onboarding notification state.
      * @param bool|null $includeEnded Include ended memberships.
      * @param bool|null $includeDeleted Include removed users. System administrators only.

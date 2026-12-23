@@ -20,7 +20,8 @@ type EnvironmentErrorMessageCaptureResponse struct {
 }
 
 type ErrorIssueBreadcrumb struct {
-	Category  string         `json:"category,omitempty"`
+	Category string `json:"category,omitempty"`
+	// Facts about the breadcrumb; the keys depend on its type.
 	Data      map[string]any `json:"data,omitzero"`
 	Level     string         `json:"level,omitempty"`
 	Message   string         `json:"message,omitempty"`
@@ -89,6 +90,41 @@ type ErrorIssueExportRequest struct {
 	AppEnvironmentID string                 `json:"appEnvironmentId,omitempty"`
 }
 
+type ErrorIssueExportRow struct {
+	UUID               string          `json:"uuid"`
+	SiteUUID           string          `json:"siteUuid"`
+	SiteName           string          `json:"siteName"`
+	Fingerprint        string          `json:"fingerprint"`
+	ExceptionType      string          `json:"exceptionType"`
+	Title              string          `json:"title"`
+	Culprit            string          `json:"culprit"`
+	Platform           string          `json:"platform"`
+	State              ErrorIssueState `json:"state"`
+	EventCount         int64           `json:"eventCount"`
+	AffectedUsers      int64           `json:"affectedUsers"`
+	FirstRelease       string          `json:"firstRelease"`
+	LastRelease        string          `json:"lastRelease"`
+	Environments       []string        `json:"environments"`
+	FirstSeenAt        time.Time       `json:"firstSeenAt"`
+	LastSeenAt         time.Time       `json:"lastSeenAt"`
+	AppEnvironmentID   string          `json:"appEnvironmentId,omitempty"`
+	AppName            string          `json:"appName,omitempty"`
+	EnvironmentName    string          `json:"environmentName,omitempty"`
+	LatestEventSummary string          `json:"latestEventSummary,omitempty"`
+	RegressedAt        *time.Time      `json:"regressedAt,omitempty"`
+	ResolvedAt         *time.Time      `json:"resolvedAt,omitempty"`
+	ResolvedRelease    string          `json:"resolvedRelease,omitempty"`
+}
+
+// ErrorIssueState: Error issue export row state.
+type ErrorIssueState string
+
+const (
+	ErrorIssueStateOpen     ErrorIssueState = "open"
+	ErrorIssueStateResolved ErrorIssueState = "resolved"
+	ErrorIssueStateIgnored  ErrorIssueState = "ignored"
+)
+
 type ErrorIssueExportStatus string
 
 const (
@@ -103,46 +139,40 @@ type ErrorIssueListResponse struct {
 	NextCursor string       `json:"nextCursor,omitempty"`
 }
 
-type ErrorIssueState string
-
-const (
-	ErrorIssueStateOpen     ErrorIssueState = "open"
-	ErrorIssueStateResolved ErrorIssueState = "resolved"
-	ErrorIssueStateIgnored  ErrorIssueState = "ignored"
-)
-
 type ErrorIssueStateRequest struct {
 	State ErrorIssueState `json:"state"`
 }
 
 type ErrorIssueEvent struct {
-	Fingerprint    string                    `json:"fingerprint"`
-	Breadcrumbs    []ErrorIssueBreadcrumb    `json:"breadcrumbs,omitzero"`
-	Commit         string                    `json:"commit,omitempty"`
-	Contexts       map[string]map[string]any `json:"contexts,omitzero"`
-	CorrelationID  string                    `json:"correlationId,omitempty"`
-	Environment    string                    `json:"environment,omitempty"`
-	Exceptions     []ErrorIssueException     `json:"exceptions,omitzero"`
-	Extra          map[string]any            `json:"extra,omitzero"`
-	Level          string                    `json:"level,omitempty"`
-	Logger         string                    `json:"logger,omitempty"`
-	Message        string                    `json:"message,omitempty"`
-	Platform       string                    `json:"platform,omitempty"`
-	Release        string                    `json:"release,omitempty"`
-	Request        *ErrorIssueRequest        `json:"request,omitempty"`
-	RuntimeName    string                    `json:"runtimeName,omitempty"`
-	RuntimeVersion string                    `json:"runtimeVersion,omitempty"`
-	SDKName        string                    `json:"sdkName,omitempty"`
-	SDKVersion     string                    `json:"sdkVersion,omitempty"`
-	ServerName     string                    `json:"serverName,omitempty"`
-	SiteUUID       string                    `json:"siteUuid,omitempty"`
-	SpanID         string                    `json:"spanId,omitempty"`
-	Tags           map[string]string         `json:"tags,omitzero"`
-	Threads        []ErrorIssueThread        `json:"threads,omitzero"`
-	TraceID        string                    `json:"traceId,omitempty"`
-	Transaction    string                    `json:"transaction,omitempty"`
-	Truncated      *bool                     `json:"truncated,omitempty"`
-	User           *ErrorIssueUser           `json:"user,omitempty"`
+	Fingerprint string                 `json:"fingerprint"`
+	Breadcrumbs []ErrorIssueBreadcrumb `json:"breadcrumbs,omitzero"`
+	Commit      string                 `json:"commit,omitempty"`
+	// Named groups of facts, such as os or runtime; any JSON.
+	Contexts      map[string]map[string]any `json:"contexts,omitzero"`
+	CorrelationID string                    `json:"correlationId,omitempty"`
+	Environment   string                    `json:"environment,omitempty"`
+	Exceptions    []ErrorIssueException     `json:"exceptions,omitzero"`
+	// Facts the app attached; any JSON.
+	Extra          map[string]any     `json:"extra,omitzero"`
+	Level          string             `json:"level,omitempty"`
+	Logger         string             `json:"logger,omitempty"`
+	Message        string             `json:"message,omitempty"`
+	Platform       string             `json:"platform,omitempty"`
+	Release        string             `json:"release,omitempty"`
+	Request        *ErrorIssueRequest `json:"request,omitempty"`
+	RuntimeName    string             `json:"runtimeName,omitempty"`
+	RuntimeVersion string             `json:"runtimeVersion,omitempty"`
+	SDKName        string             `json:"sdkName,omitempty"`
+	SDKVersion     string             `json:"sdkVersion,omitempty"`
+	ServerName     string             `json:"serverName,omitempty"`
+	SiteUUID       string             `json:"siteUuid,omitempty"`
+	SpanID         string             `json:"spanId,omitempty"`
+	Tags           map[string]string  `json:"tags,omitzero"`
+	Threads        []ErrorIssueThread `json:"threads,omitzero"`
+	TraceID        string             `json:"traceId,omitempty"`
+	Transaction    string             `json:"transaction,omitempty"`
+	Truncated      *bool              `json:"truncated,omitempty"`
+	User           *ErrorIssueUser    `json:"user,omitempty"`
 }
 
 type ErrorIssueException struct {

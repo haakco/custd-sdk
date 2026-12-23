@@ -1,5 +1,10 @@
 export type { AppRealtimeGrant } from "./admin-app-realtime.js";
-export { APP_LINK_ROLES, type AppLinkRole } from "./admin-auth-project-calls.js";
+export {
+  APP_ITEM_KINDS,
+  APP_LINK_ROLES,
+  type AppItemKind,
+  type AppLinkRole,
+} from "./admin-auth-project-calls.js";
 export type {
   AppEstimateCreateRequest,
   AppProjectEstimate,

@@ -9,7 +9,7 @@ use serde_json::Value;
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
-use crate::{ParserFramingOutcome, ParserFramingType, ParserType, Result};
+use crate::{ParserFramingType, ParserType, Result};
 
 /// Framing.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -71,6 +71,7 @@ pub struct ParserPreviewResponse {
 pub struct ParserPreviewRow {
     pub line: i64,
     pub ok: bool,
+    /// Context the parser read from the line.
     #[serde(
         default,
         deserialize_with = "null_as_empty",
@@ -83,6 +84,7 @@ pub struct ParserPreviewRow {
     pub event_type_slug: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub framing: Option<ParserFramingOutcome>,
+    /// Payload the parser read from the line.
     #[serde(
         default,
         deserialize_with = "null_as_empty",
@@ -91,6 +93,31 @@ pub struct ParserPreviewRow {
     pub payload: BTreeMap<String, Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timestamp: Option<String>,
+}
+
+/// Preview row framing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ParserFramingOutcome {
+    #[serde(rename = "complete")]
+    Complete,
+    #[serde(rename = "malformed")]
+    Malformed,
+    #[serde(rename = "incomplete")]
+    Incomplete,
+    #[serde(rename = "oversize")]
+    Oversize,
+}
+
+impl ParserFramingOutcome {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Complete => "complete",
+            Self::Malformed => "malformed",
+            Self::Incomplete => "incomplete",
+            Self::Oversize => "oversize",
+        }
+    }
 }
 
 impl CustdClient {

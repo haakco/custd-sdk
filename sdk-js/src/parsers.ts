@@ -7,8 +7,11 @@ import { type ApiRequester, apiPath, fillLists, type RequestOptions } from "./re
 export type ParserPreviewFraming = {
   maxLines?: number;
   maxRecordBytes?: number;
-  type?: string;
+  type?: ParserFramingType;
 };
+
+/** Framing type. */
+export type ParserFramingType = "none" | "docker-json" | "k8s-cri" | "php-multiline";
 
 /** Parser preview definition. */
 export type ParserPreviewDefinition = {
@@ -46,13 +49,18 @@ export type ParserPreviewResponse = {
 export type ParserPreviewRow = {
   line: number;
   ok: boolean;
+  /** Context the parser read from the line. */
   context?: Record<string, unknown>;
   error?: string;
   eventTypeSlug?: string;
-  framing?: string;
+  framing?: ParserFramingOutcome;
+  /** Payload the parser read from the line. */
   payload?: Record<string, unknown>;
   timestamp?: string;
 };
+
+/** Preview row framing. */
+export type ParserFramingOutcome = "complete" | "malformed" | "incomplete" | "oversize";
 
 /** Delete response. */
 export type ParserDeleteResponse = {
@@ -67,7 +75,7 @@ export type ParserGeneratedFieldConfig = {
 
 /** Parser framing. */
 export type ParserFraming = {
-  type: string;
+  type: ParserFramingType;
   maxRecordBytes: number;
   maxLines: number;
 };
@@ -82,9 +90,6 @@ export type ParserFramingRequest = {
   type?: ParserFramingType;
 };
 
-/** Omitted means none. */
-export type ParserFramingType = "none" | "docker-json" | "k8s-cri" | "php-multiline";
-
 /** Parser preset list response. */
 export type ParserPresetListResponse = {
   presets: ParserPreset[];
@@ -96,7 +101,7 @@ export type ParserPreset = {
   name: string;
   family: string;
   description: string;
-  parserType: string;
+  parserType: ParserType;
   pattern: string;
   timestampFormat: string;
   fieldMapping: Record<string, string>;
@@ -108,7 +113,7 @@ export type ParserPreset = {
 export type ParserSaveRequest = {
   code: string;
   name: string;
-  parserType: string;
+  parserType: ParserType;
   fieldMapping: Record<string, string>;
   /** Omitted means enabled. */
   enabled?: boolean | null;
@@ -124,7 +129,7 @@ export type ParserDefinition = {
   uuid: string;
   code: string;
   name: string;
-  parserType: string;
+  parserType: ParserType;
   pattern: string | null;
   timestampFormat: string;
   fieldMapping: Record<string, string>;

@@ -2,7 +2,6 @@ package custd
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 )
 
@@ -344,9 +343,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/measurement/predictions/sources",
 		path: "/api/v1/admin/measurement/predictions/sources",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.Predictions.CreateSignalSource(context.Background(), "a1", PredictionSignalSourceCreateRequest{
-				Configuration: json.RawMessage(`{}`),
-			})
+			_, err := e.client.Admin.Predictions.CreateSignalSource(context.Background(), "a1", PredictionSignalSourceCreateRequest{Configuration: &PredictionSourceConfig{}})
 			return err
 		},
 	},
@@ -434,7 +431,7 @@ var adminSurfaceRows = []surfaceRow{
 		path: "/api/v1/admin/measurement/predictions/definitions/a2/publish",
 		call: func(e *surfaceEnv) error {
 			_, err := e.client.Admin.Predictions.PublishVersion(context.Background(), "a1", "a2", PredictionVersionPublishRequest{
-				Definition: json.RawMessage(`{}`),
+				Definition: map[string]any{"kind": "duration"},
 			})
 			return err
 		},

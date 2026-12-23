@@ -2689,6 +2689,10 @@
             "type": "string"
           },
           "mode": {
+            "enum": [
+              "live",
+              "test"
+            ],
             "type": "string"
           },
           "refundsEnabled": {
@@ -2702,6 +2706,10 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "active",
+              "revoked"
+            ],
             "type": "string"
           },
           "updatedAt": {
@@ -2795,6 +2803,11 @@
           },
           "sourceGaps": {
             "items": {
+              "enum": [
+                "provider_fee_evidence_missing",
+                "provider_net_deposit_evidence_missing",
+                "provider_settlement_batch_reference_missing"
+              ],
               "type": "string"
             },
             "type": [
@@ -2819,6 +2832,10 @@
             "type": "string"
           },
           "feeKind": {
+            "enum": [
+              "product_fee",
+              "referral_fee"
+            ],
             "type": "string"
           },
           "lineNumber": {
@@ -2863,6 +2880,11 @@
             "$ref": "#/components/schemas/Money"
           },
           "postingBasis": {
+            "enum": [
+              "provider_received_at",
+              "recorded_received_date",
+              "verification_date"
+            ],
             "type": "string"
           },
           "provider": {
@@ -2969,6 +2991,18 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "invoice",
+              "credit_note",
+              "payment_allocation",
+              "refund",
+              "partner_movement",
+              "partner_payout",
+              "partner_setoff",
+              "partner_setoff_reversal",
+              "partner_product_projection_gap",
+              "partner_referral_projection_gap"
+            ],
             "type": "string"
           },
           "partnerMovement": {
@@ -3218,6 +3252,10 @@
             "type": "integer"
           },
           "status": {
+            "enum": [
+              "open",
+              "checked_out"
+            ],
             "type": "string"
           }
         },
@@ -3527,6 +3565,10 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "open",
+              "paid"
+            ],
             "type": "string"
           },
           "storefrontSlug": {
@@ -3558,9 +3600,22 @@
         "additionalProperties": false,
         "properties": {
           "reason": {
+            "enum": [
+              "invalid_document",
+              "payload_mismatch"
+            ],
             "type": "string"
           },
           "status": {
+            "enum": [
+              "pending",
+              "queued",
+              "sent",
+              "failed",
+              "unknown",
+              "seller_unavailable",
+              "review_required"
+            ],
             "type": "string"
           }
         },
@@ -3657,6 +3712,10 @@
             "$ref": "#/components/schemas/Invoice"
           },
           "status": {
+            "enum": [
+              "invoice_issued",
+              "no_amount_due"
+            ],
             "type": "string"
           },
           "usage": {
@@ -3980,6 +4039,10 @@
             "type": "string"
           },
           "mode": {
+            "enum": [
+              "payout",
+              "set_off"
+            ],
             "type": "string"
           },
           "preferenceUuid": {
@@ -4041,6 +4104,10 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "registered",
+              "not_registered"
+            ],
             "type": "string"
           }
         },
@@ -4264,7 +4331,11 @@
         "additionalProperties": false,
         "properties": {
           "billingInterval": {
-            "description": "Only month is supported; omitted means no interval.",
+            "description": "Omitted means no interval.",
+            "enum": [
+              "",
+              "month"
+            ],
             "type": "string"
           },
           "dataSpaceCapacity": {
@@ -4305,7 +4376,11 @@
         "additionalProperties": false,
         "properties": {
           "billingInterval": {
-            "description": "Only month is supported; omitted means no interval.",
+            "description": "Omitted means no interval.",
+            "enum": [
+              "",
+              "month"
+            ],
             "type": "string"
           },
           "complementaryForOfferUuid": {
@@ -4507,9 +4582,19 @@
         "additionalProperties": false,
         "properties": {
           "activationStatus": {
+            "enum": [
+              "pending",
+              "applied",
+              "review_required"
+            ],
             "type": "string"
           },
           "checkoutState": {
+            "enum": [
+              "creating",
+              "ready",
+              "review_required"
+            ],
             "type": "string"
           },
           "creditNote": {
@@ -4525,6 +4610,11 @@
             "type": "string"
           },
           "paymentStatus": {
+            "enum": [
+              "pending",
+              "settled",
+              "failed"
+            ],
             "type": "string"
           },
           "paymentUrl": {
@@ -4540,6 +4630,10 @@
             "$ref": "#/components/schemas/InvoiceSetOff"
           },
           "status": {
+            "enum": [
+              "open",
+              "paid"
+            ],
             "type": "string"
           },
           "totals": {
@@ -4775,6 +4869,10 @@
             "type": "string"
           },
           "mode": {
+            "enum": [
+              "payout",
+              "set_off"
+            ],
             "type": "string"
           },
           "preferenceUuid": {
@@ -4804,6 +4902,10 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "registered",
+              "not_registered"
+            ],
             "type": "string"
           }
         },
@@ -4851,6 +4953,15 @@
             "type": "string"
           },
           "eventType": {
+            "enum": [
+              "billing.invoice.issued",
+              "billing.invoice.set_off",
+              "billing.invoice.set_off_reversed",
+              "billing.payment.settled",
+              "billing.payment.refunded",
+              "billing.receipt.issued",
+              "billing.credit_note.issued"
+            ],
             "type": "string"
           },
           "eventUuid": {
@@ -4927,6 +5038,11 @@
             "type": "integer"
           },
           "status": {
+            "enum": [
+              "blocked",
+              "requeued",
+              "no_review_to_retry"
+            ],
             "type": "string"
           }
         },
@@ -5004,6 +5120,12 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "submitting",
+              "pending",
+              "succeeded",
+              "review_required"
+            ],
             "type": "string"
           }
         },
@@ -5065,20 +5187,20 @@
       "Scope": {
         "additionalProperties": false,
         "properties": {
-          "AppUUID": {
+          "appUuid": {
             "type": "string"
           },
-          "BuyerCompanyUUID": {
+          "buyerCompanyUuid": {
             "type": "string"
           },
-          "SellerCompanyUUID": {
+          "sellerCompanyUuid": {
             "type": "string"
           }
         },
         "required": [
-          "SellerCompanyUUID",
-          "AppUUID",
-          "BuyerCompanyUUID"
+          "sellerCompanyUuid",
+          "appUuid",
+          "buyerCompanyUuid"
         ],
         "type": "object"
       },
@@ -5110,6 +5232,11 @@
         "additionalProperties": false,
         "properties": {
           "checkoutState": {
+            "enum": [
+              "creating",
+              "ready",
+              "review_required"
+            ],
             "type": "string"
           },
           "creditNoteUuid": {
@@ -5126,12 +5253,27 @@
             "type": "string"
           },
           "paymentStatus": {
+            "enum": [
+              "pending",
+              "settled",
+              "failed"
+            ],
             "type": "string"
           },
           "refundStatus": {
+            "enum": [
+              "submitting",
+              "pending",
+              "succeeded",
+              "review_required"
+            ],
             "type": "string"
           },
           "status": {
+            "enum": [
+              "open",
+              "paid"
+            ],
             "type": "string"
           },
           "totals": {
@@ -5291,12 +5433,20 @@
             "$ref": "#/components/schemas/StatementEarning"
           },
           "feeKind": {
+            "enum": [
+              "product_fee",
+              "referral_fee"
+            ],
             "type": "string"
           },
           "invoiceUuid": {
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "accrual",
+              "reversal"
+            ],
             "type": "string"
           },
           "lineNumber": {
@@ -5498,6 +5648,12 @@
             "type": "string"
           },
           "status": {
+            "enum": [
+              "awaiting_cutoff",
+              "awaiting_closure",
+              "certified",
+              "invoice_issued"
+            ],
             "type": "string"
           },
           "tariffDescription": {
@@ -5583,9 +5739,21 @@
             "type": "string"
           },
           "reason": {
+            "enum": [
+              "coverage_pending",
+              "billing_unavailable",
+              "contact_unavailable"
+            ],
             "type": "string"
           },
           "state": {
+            "enum": [
+              "scheduled",
+              "cancelled",
+              "invoice_issued",
+              "no_amount_due",
+              "review_required"
+            ],
             "type": "string"
           }
         },
@@ -5661,6 +5829,11 @@
             "type": "string"
           },
           "state": {
+            "enum": [
+              "final",
+              "corrected",
+              "certified"
+            ],
             "type": "string"
           }
         },

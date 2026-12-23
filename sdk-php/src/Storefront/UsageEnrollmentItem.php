@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class UsageEnrollmentItem
 {
+    /**
+     * @param UsageEnrollmentStatus::* $status
+     */
     public function __construct(
         public string $tariffDescription,
         public string $enrollmentUuid,

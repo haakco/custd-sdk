@@ -1024,7 +1024,7 @@
         "responses": {
           "200": {
             "content": {
-              "application/octet-stream": {
+              "*/*": {
                 "schema": {
                   "contentMediaType": "application/octet-stream",
                   "format": "binary",
@@ -1870,6 +1870,7 @@
             "type": "integer"
           },
           "results": {
+            "description": "One object per event: column name to value. The selected columns decide the keys.",
             "items": {
               "additionalProperties": {},
               "type": "object"
@@ -1978,6 +1979,7 @@
             "type": "integer"
           },
           "rows": {
+            "description": "One object per event: column name to value. The selected columns decide the keys.",
             "items": {
               "additionalProperties": {},
               "type": "object"
@@ -3810,6 +3812,7 @@
           },
           "relativeRanges": {
             "items": {
+              "description": "The last that many days, such as 7d.",
               "enum": [
                 "1d",
                 "7d",
@@ -4443,7 +4446,6 @@
           "anchor": {
             "type": "string"
           },
-          "codeEvidence": {},
           "dependencies": {
             "items": {
               "$ref": "#/components/schemas/ServiceDependency"
@@ -6336,11 +6338,13 @@
             "type": "string"
           },
           "maxRetries": {
+            "format": "int64",
             "maximum": 16,
             "minimum": 1,
             "type": "integer"
           },
           "pollAfterSeconds": {
+            "format": "int64",
             "maximum": 3600,
             "minimum": 0,
             "type": "integer"
@@ -6803,19 +6807,7 @@
             "type": "string"
           },
           "canonicalUnit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           },
           "denominatorMetric": {
             "type": "string"
@@ -7759,19 +7751,7 @@
             "type": "string"
           },
           "unit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           },
           "value": {
             "format": "double",
@@ -8910,6 +8890,7 @@
           },
           "filter": {
             "additionalProperties": {},
+            "description": "The filter as it was saved; the caller's own JSON.",
             "type": "object"
           },
           "queryName": {
@@ -8946,6 +8927,7 @@
           },
           "filter": {
             "additionalProperties": {},
+            "description": "Stored and returned unchanged; the caller's own JSON.",
             "type": "object"
           },
           "queryName": {
@@ -9002,6 +8984,7 @@
             "type": "string"
           },
           "type": {
+            "description": "The JSON type the selector reads; empty when the selector is unset.",
             "enum": [
               "",
               "string",
@@ -9022,19 +9005,7 @@
         "properties": {
           "allowedSourceUnits": {
             "items": {
-              "enum": [
-                "W",
-                "kW",
-                "Wh",
-                "kWh",
-                "V",
-                "A",
-                "L",
-                "Cel",
-                "By",
-                "1"
-              ],
-              "type": "string"
+              "$ref": "#/components/schemas/Unit"
             },
             "type": [
               "array",
@@ -9054,19 +9025,7 @@
             ]
           },
           "canonicalUnit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           },
           "expectedCadenceSeconds": {
             "format": "int64",
@@ -9325,19 +9284,7 @@
             "type": "boolean"
           },
           "unit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           },
           "value": {
             "format": "double",
@@ -9397,19 +9344,7 @@
             "type": "number"
           },
           "canonicalUnit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           },
           "maxAgeSeconds": {
             "format": "int64",
@@ -9616,19 +9551,7 @@
             "type": "string"
           },
           "usageUnit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
@@ -9973,6 +9896,22 @@
           "redactionGuard"
         ],
         "type": "object"
+      },
+      "Unit": {
+        "description": "A measured value's unit, as a UCUM code. `W`: watts; `kW`: kilowatts; `Wh`: watt-hours; `kWh`: kilowatt-hours; `V`: volts; `A`: amperes; `L`: litres; `Cel`: degrees Celsius; `By`: bytes; `1`: a plain number with no unit.",
+        "enum": [
+          "W",
+          "kW",
+          "Wh",
+          "kWh",
+          "V",
+          "A",
+          "L",
+          "Cel",
+          "By",
+          "1"
+        ],
+        "type": "string"
       },
       "Warning": {
         "additionalProperties": false,

@@ -7,7 +7,7 @@ use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
 use crate::api_path::{NO_BODY, api_path, path_value};
-use crate::client::{CustdClient, IDEMPOTENCY_KEY};
+use crate::client::{CustdClient, IDEMPOTENCY_KEY, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{
@@ -512,6 +512,8 @@ pub struct AuthProjectDesiredState {
     pub brand_support_url: Option<String>,
     #[serde(default)]
     pub display_name: String,
+    /// Who owns displayName: application, or hosting. Empty leaves it unsaid, which records
+    /// application.
     #[serde(default)]
     pub display_name_source: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -877,7 +879,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             "/api/v1/admin/auth-projects",
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -889,7 +894,12 @@ impl CustdClient {
             &[("after", after.map(str::to_owned))],
             None,
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Bind an unbound historical project to the authenticated company.
@@ -898,7 +908,12 @@ impl CustdClient {
             "/api/v1/admin/auth-projects/{}/company-binding",
             path_value(project_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Delete a project and everything scoped to it.
@@ -911,7 +926,12 @@ impl CustdClient {
             "/api/v1/admin/auth-projects/{}/delete",
             path_value(project_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Add a further environment to an existing project.
@@ -924,7 +944,12 @@ impl CustdClient {
             "/api/v1/admin/auth-projects/{}/environments",
             path_value(project_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Read the environment's account-change webhook config.
@@ -938,7 +963,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Configure the environment's account-change webhook.
@@ -953,7 +983,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Put, &path, Some(request))
+        self.call_with_headers(
+            Method::Put,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// List the environment's app item links.
@@ -967,7 +1002,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Apply an auth configuration change.
@@ -986,7 +1026,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -1002,8 +1045,13 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Delete, &path, NO_BODY)
-            .map(|_: IgnoredAny| ())
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+        .map(|_: IgnoredAny| ())
     }
 
     /// Remove the realm's brand logo.
@@ -1017,8 +1065,13 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Delete, &path, NO_BODY)
-            .map(|_: IgnoredAny| ())
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+        .map(|_: IgnoredAny| ())
     }
 
     /// Read the environment's supported auth configuration.
@@ -1032,7 +1085,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Register the environment's application clients with the provider.
@@ -1051,7 +1109,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }
@@ -1068,7 +1129,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Withdraw one environment's authority while retaining its data.
@@ -1083,7 +1149,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Preview an auth configuration change.
@@ -1098,7 +1169,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Read the environment's configured auth state.
@@ -1112,6 +1188,11 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 }

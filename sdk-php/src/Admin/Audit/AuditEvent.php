@@ -19,6 +19,7 @@ final readonly class AuditEvent
      * @param AuditOutcome::* $outcome
      * @param list<string> $actorRoles
      * @param list<AuditChange> $changes
+     * @param mixed $details Further facts about the action; the keys depend on the action.
      */
     public function __construct(
         public string $action,

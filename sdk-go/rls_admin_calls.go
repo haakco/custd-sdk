@@ -13,10 +13,12 @@ type RLSAdminClient struct {
 }
 
 // CreatePlan sends POST /api/v1/admin/rls/reconciliation-plans: create an RLS reconciliation plan.
-func (c *RLSAdminClient) CreatePlan(ctx context.Context, req RLSPlanRequest) (*RLSPlan, error) {
+func (c *RLSAdminClient) CreatePlan(ctx context.Context, req RLSPlanRequest, idempotencyKey string) (*RLSPlan, error) {
 	return callFor[RLSPlan](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/admin/rls/reconciliation-plans",
-		body: req,
+		headers:  map[string]string{"Idempotency-Key": idempotencyKey},
+		needsKey: true,
+		body:     req,
 	})
 }
 

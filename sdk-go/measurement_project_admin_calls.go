@@ -47,7 +47,8 @@ func (c *MeasurementProjectAdminClient) Update(ctx context.Context, companySlug 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -70,6 +71,7 @@ func (c *MeasurementProjectAdminClient) Cancel(ctx context.Context, companySlug 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -87,7 +89,8 @@ func (c *MeasurementProjectAdminClient) Complete(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -111,6 +114,7 @@ func (c *MeasurementProjectAdminClient) ListDecisions(ctx context.Context, compa
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -123,6 +127,7 @@ func (c *MeasurementProjectAdminClient) GetDecision(ctx context.Context, company
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -141,7 +146,8 @@ func (c *MeasurementProjectAdminClient) UpdateDecision(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -154,6 +160,7 @@ func (c *MeasurementProjectAdminClient) DeleteDecision(ctx context.Context, comp
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -171,7 +178,8 @@ func (c *MeasurementProjectAdminClient) AddEstimate(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -184,6 +192,7 @@ func (c *MeasurementProjectAdminClient) ListEstimates(ctx context.Context, compa
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -206,7 +215,8 @@ func (c *MeasurementProjectAdminClient) AddRun(ctx context.Context, companySlug 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -218,7 +228,8 @@ func (c *MeasurementProjectAdminClient) AddSeries(ctx context.Context, companySl
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -230,7 +241,8 @@ func (c *MeasurementProjectAdminClient) AddTarget(ctx context.Context, companySl
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -243,5 +255,6 @@ func (c *MeasurementProjectAdminClient) ReopenTarget(ctx context.Context, compan
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }

@@ -22,7 +22,8 @@ func (c *SiteAdminClient) SetErrorMessageCapture(ctx context.Context, companySlu
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -40,7 +41,8 @@ func (c *SiteAdminClient) SetMobileErrorIntakeEnabled(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -53,7 +55,8 @@ func (c *SiteAdminClient) CreateMobileErrorKey(ctx context.Context, companySlug 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -66,6 +69,7 @@ func (c *SiteAdminClient) ListMobileErrorKeys(ctx context.Context, companySlug s
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -78,6 +82,7 @@ func (c *SiteAdminClient) RevokeMobileErrorKey(ctx context.Context, companySlug 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -96,7 +101,8 @@ func (c *SiteAdminClient) SetMobileErrorKeyEnabled(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -115,7 +121,8 @@ func (c *SiteAdminClient) RotateMobileErrorKey(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -176,6 +183,7 @@ func (c *SiteAdminClient) ListAppLinkSuggestions(ctx context.Context, companySlu
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -193,7 +201,8 @@ func (c *SiteAdminClient) SetAppEnvironment(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 

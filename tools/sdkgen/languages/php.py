@@ -17,31 +17,6 @@ FORMATTERS: dict[str, list[list[str]]] = {}
 STATE = "php-arguments.json"
 WIDTH = 120
 
-# The areas whose code is generated. Off are the auth projects, their domains, releases, roles, principals and
-# directories, company domains, domain moves, site AI, and the clean-up and diagnostics of ingest: the description lacks
-# headers and tenant overrides that their calls send.
-READY = (
-    "account_help", "app_profile", "tenants", "tenant_manifest", "client_setup", "users", "superusers",
-    "company_roles", "machine_access", "impersonation", "oauth_clients", "oauth_client_admissions", "producers",
-    "audit", "managed_audit", "apps", "environment_server_credentials", "environment_policy",
-    "auth_domain_monitoring", "domain_releases", "protected_domains", "protected_domain_sync", "app_hosting",
-    "app_hosting_databases", "data_spaces", "producer_reservations", "data_labels", "data_scopes", "event_types",
-    "schema_admin", "privacy", "privacy_erasures", "subject_exports", "offboarding", "retention", "tenant_storage",
-    "storage_alerts", "usage", "system", "rls", "ingest_claims", "sdk_usage", "site_access_logs", "error_capture",
-    "error_issues", "error_issue_exports", "error_releases", "notification_webhooks", "notification_destinations",
-    "alert_recipients", "email_relay", "campaign_email", "data_space_campaign_email", "campaign_email_contacts",
-    "campaign_email_journeys", "campaign_email_crm", "campaign_email_delivery", "sites", "site_app_links",
-    "site_config", "site_domains", "site_ai_owner", "site_insights", "site_alerts", "site_analytics", "site_checks",
-    "site_mail", "site_monitoring", "site_status_page", "site_reports", "site_search", "site_market_search",
-    "site_monitor_reports", "app_discovery", "public_status_pages", "shared_site_reports", "accounting_evidence",
-    "measurement_projects", "prediction_admin", "uncertainty_models", "reporting_packs", "time_plans",
-    "workflow_timings", "analytics", "measurement_overview", "measurement_predictions", "measurement_project_runs",
-    "uncertainty_model_runs", "reporting", "time_plan_exports", "telemetry", "merchant", "partners",
-    "storefront_admin", "storefront", "storefront_usage", "files", "file_buckets", "ingest", "collector",
-    "parser_preview", "account", "mobile_errors", "app_notifications", "app_processing", "project_secrets",
-    "schemas", "parsers",
-)
-
 SCALARS = {"string": "string", "datetime": "string", "bytes": "string", "integer": "int", "number": "float",
            "boolean": "bool"}
 READERS = {"string": "string", "datetime": "string", "bytes": "string", "enum": "string", "integer": "integer",
@@ -107,7 +82,7 @@ class Php:
     def native(self, t: Type) -> bool:
         """Whether an enum is a real PHP enum. The others are text with a class of constants, so a value that Custd adds
         later still reads."""
-        return t.kind == "enum" and (t.name not in self.models or self.entry(self.models[t.name]).get("kind") == "enum")
+        return t.kind == "enum" and self.entry(self.models[t.name]).get("kind") == "enum"
 
     def base(self, t: Type, scope: Scope) -> str:
         if t.kind == "any":
@@ -150,7 +125,7 @@ class Php:
         reader = {"string": "strings", "datetime": "strings", "enum": "strings", "integer": "integers", "number": "numbers",
                   "ref": "objects", "any": "values", "map": "rows"} if listed else \
             {"string": "stringMap", "datetime": "stringMap", "enum": "stringMap", "integer": "integerMap", "ref": "objectMap",
-             "any": "map", "map": "objectMap"}
+             "any": "map", "map": "objectMap", "list": "listMap"}
         if item.kind not in reader:
             raise Unsupported(f"PHP cannot read {f.wire}, a {f.type.kind} of {item.kind}")
         # An optional list or map that cannot be null is empty when the server leaves it out.
@@ -263,17 +238,22 @@ class Property:
     is_sent: bool
 
 
+FIELD_KEYS = ("fields", "absent", "required", "mixed", "optional", "omit_empty", "empty_is_null", "unsent")
+
+
 def properties(php: Php, model: Model, recorded: list[str], scope: Scope) -> list[Property]:
     entry = php.entry(model)
-    renamed, enums, absent = entry.get("fields") or {}, entry.get("enums") or {}, entry.get("absent") or {}
+    renamed, absent = entry.get("fields") or {}, entry.get("absent") or {}
     needed, loose = entry.get("required") or [], entry.get("mixed") or []
     found = []
     left_out = entry.get("optional") or []
+    known = {f.wire for f in model.fields}
+    listed = {k for key in FIELD_KEYS for k in entry.get(key) or []}
+    if listed - known:
+        raise Unsupported(f"{model.name}: the names file has fields that are gone: {', '.join(sorted(listed - known))}")
     fields = [replace(f, required=(f.required or f.wire in needed) and f.wire not in left_out) for f in model.fields]
     for f in ordered(fields, recorded):
-        if f.wire in enums:
-            f = replace(f, type=Type("enum", enums[f.wire]))
-        elif f.wire in loose:
+        if f.wire in loose:
             f = replace(f, type=Type("any"))
         name = renamed.get(f.wire) or variable(f.wire)
         many = f.type.kind in ("list", "map")
@@ -287,6 +267,8 @@ def properties(php: Php, model: Model, recorded: list[str], scope: Scope) -> lis
         doc = documented + ("|null" if nullable else "") if text or many or documented != base else ""
         default = "" if f.required else "null" if nullable or f.type.kind == "any" else "[]"
         read = php.read(f, scope, nullable or f.wire in absent and not many) if model.received else ""
+        if read and f.wire in (entry.get("empty_is_null") or []):
+            read = f"{scope.name('Fields')}::filledString($payload, '{f.wire}')"
         if f.wire in absent:
             default = php_value(absent[f.wire])
             read += "" if many or nullable or not read else f" ?? {default}"
@@ -320,7 +302,10 @@ class Call:
         return start + "".join(f"\n        {a}," for a in self.arguments) + f"\n    {end} {{"
 
 
-HEADER_NAMES = {"Idempotency-Key": "idempotencyKey", "X-Content-SHA256": "contentSha256"}
+HEADER_NAMES = {"Idempotency-Key": "idempotencyKey", "X-Content-SHA256": "contentSha256",
+                "X-Custd-Owning-User-UUID": "owningUserUuid"}
+# A generated call returns no ETag and cannot read a 304, so it does not offer the condition.
+UNSENT_HEADERS = {"If-None-Match"}
 
 
 def header_argument(wire: str) -> str:
@@ -380,7 +365,9 @@ class Caller:
         query = [("query", f) for f in op.query if f.wire not in self.fixed]
         options = self.client.entry.get("options") or {}
         held = options.get("headers") or {}
-        headers = [("header", f) for f in op.headers if f.wire not in held]
+        own = self.client.entry.get("headers") or {}
+        self.values |= {f"header {f.wire}": f"$this->{own[f.wire]}()" for f in op.headers if f.wire in own}
+        headers = [("header", f) for f in op.headers if f.wire not in {*held, *own, *UNSENT_HEADERS}]
         by_object: dict[str, list[tuple[str, Field, str]]] = {}
         direct = []
         for place, f in (*plain, *query, *headers):

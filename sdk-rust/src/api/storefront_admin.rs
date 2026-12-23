@@ -8,8 +8,8 @@ use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{
-    Result, StorefrontCheckoutState, StorefrontInvoiceStatus, StorefrontMoney, StorefrontOffer,
-    StorefrontPaymentStatus, StorefrontTotals, StorefrontUnitPrice,
+    Result, StorefrontInvoiceStatus, StorefrontMoney, StorefrontOffer, StorefrontTotals,
+    StorefrontUnitPrice,
 };
 
 /// Analytics destination.
@@ -77,7 +77,7 @@ pub struct PublishStorefrontCapacityOffer {
     pub tax_rate: String,
     pub tax_label: String,
     pub data_space_capacity: StorefrontCapacityGrant,
-    /// Only month is supported; omitted means no interval.
+    /// Omitted means no interval.
     #[serde(default)]
     pub billing_interval: String,
     /// Omitted means now.
@@ -141,6 +141,50 @@ pub struct SellerInvoiceItem {
     pub payment_status: Option<StorefrontPaymentStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refund_status: Option<String>,
+}
+
+/// Seller invoice item checkout state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum StorefrontCheckoutState {
+    #[serde(rename = "creating")]
+    Creating,
+    #[serde(rename = "ready")]
+    Ready,
+    #[serde(rename = "review_required")]
+    ReviewRequired,
+}
+
+impl StorefrontCheckoutState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Creating => "creating",
+            Self::Ready => "ready",
+            Self::ReviewRequired => "review_required",
+        }
+    }
+}
+
+/// Seller invoice item payment status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum StorefrontPaymentStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "settled")]
+    Settled,
+    #[serde(rename = "failed")]
+    Failed,
+}
+
+impl StorefrontPaymentStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Settled => "settled",
+            Self::Failed => "failed",
+        }
+    }
 }
 
 /// Seller invoice list.

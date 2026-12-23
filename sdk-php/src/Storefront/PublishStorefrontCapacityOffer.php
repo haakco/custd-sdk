@@ -12,7 +12,7 @@ namespace HaakCo\Custd\Storefront;
 final readonly class PublishStorefrontCapacityOffer
 {
     /**
-     * @param string $billingInterval Only month is supported; omitted means no interval.
+     * @param BillingInterval::* $billingInterval Omitted means no interval.
      * @param string|null $effectiveFrom Omitted means now.
      */
     public function __construct(

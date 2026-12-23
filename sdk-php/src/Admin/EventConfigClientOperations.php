@@ -37,12 +37,19 @@ trait EventConfigClientOperations
      * Update event type.
      *
      * @param string $slug Event type slug.
+     * @param string|null $companySlug Tenant override for system administrators.
      */
     public function updateType(
         string $slug,
         EventTypeConfigUpdateRequest $request = new EventTypeConfigUpdateRequest(),
+        ?string $companySlug = null,
     ): void {
-        $this->http->none('PATCH', '/api/v1/admin/event-types/' . Path::segment($slug), body: $request->serialise());
+        $this->http->none(
+            'PATCH',
+            '/api/v1/admin/event-types/' . Path::segment($slug),
+            ['companySlug' => $companySlug],
+            $request->serialise(),
+        );
     }
 
     /**

@@ -276,7 +276,7 @@ type IngestDatabaseState struct {
 }
 
 type IngestDiagnosticsSnapshot struct {
-	Status      string                       `json:"status"`
+	Status      SystemHealthStatus           `json:"status"`
 	GeneratedAt time.Time                    `json:"generatedAt"`
 	Ingest      IngestDiagnosticsIngestState `json:"ingest"`
 	Buffers     IngestBufferState            `json:"buffers"`
@@ -344,9 +344,20 @@ type IngestJetStreamStreamState struct {
 	Cluster  IngestJetStreamCluster `json:"cluster"`
 }
 
+type IngestMonitoringSummary struct {
+	EventSegmentsVerifiedRowsTotal int64 `json:"event_segments_verified_rows_total"`
+	IngestErrorsTotal              int64 `json:"ingest_errors_total"`
+	IngestRequestsTotal            int64 `json:"ingest_requests_total"`
+	RawEventsLandedTotal           int64 `json:"raw_events_landed_total"`
+	// Counted by the answering server for every company.
+	RawLandingS3UploadFailuresTotal int64 `json:"raw_landing_s3_upload_failures_total"`
+	// Counted by the answering server for every company.
+	RawStorageS3Total int64 `json:"raw_storage_s3_total"`
+}
+
 type IngestPipelineStage struct {
 	Name      string               `json:"name"`
-	Status    string               `json:"status"`
+	Status    SystemHealthStatus   `json:"status"`
 	Headline  string               `json:"headline"`
 	DetailKey string               `json:"detailKey"`
 	Progress  *IngestStageProgress `json:"progress,omitempty"`
@@ -416,13 +427,24 @@ type IngestSilentDropState struct {
 }
 
 type IngestStageProgress struct {
-	Classification         string   `json:"classification"`
-	Depth                  int64    `json:"depth"`
-	DrainRatePerSecond     *float64 `json:"drainRatePerSecond,omitempty"`
-	EtaSeconds             *int64   `json:"etaSeconds,omitempty"`
-	Note                   string   `json:"note,omitempty"`
-	RetentionExpirySeconds *int64   `json:"retentionExpirySeconds,omitempty"`
+	Classification         IngestStageProgressClassification `json:"classification"`
+	Depth                  int64                             `json:"depth"`
+	DrainRatePerSecond     *float64                          `json:"drainRatePerSecond,omitempty"`
+	EtaSeconds             *int64                            `json:"etaSeconds,omitempty"`
+	Note                   string                            `json:"note,omitempty"`
+	RetentionExpirySeconds *int64                            `json:"retentionExpirySeconds,omitempty"`
 }
+
+type IngestStageProgressClassification string
+
+const (
+	IngestStageProgressClassificationRecovering IngestStageProgressClassification = "recovering"
+	IngestStageProgressClassificationGrowing    IngestStageProgressClassification = "growing"
+	IngestStageProgressClassificationSteady     IngestStageProgressClassification = "steady"
+	IngestStageProgressClassificationIdle       IngestStageProgressClassification = "idle"
+	IngestStageProgressClassificationDisabled   IngestStageProgressClassification = "disabled"
+	IngestStageProgressClassificationUnknown    IngestStageProgressClassification = "unknown"
+)
 
 type IngestStatusCounts struct {
 	TwoXX  int64 `json:"2xx"`
@@ -437,13 +459,13 @@ type SystemMonitoringSummary struct {
 }
 
 type SystemMonitoringTenant struct {
-	CompanySlug            string  `json:"companySlug"`
-	CompanyName            string  `json:"companyName"`
-	RankReason             string  `json:"rankReason"`
-	AttributedStorageBytes int64   `json:"attributedStorageBytes"`
-	EffectiveLimitBytes    int64   `json:"effectiveLimitBytes"`
-	PercentUsed            float64 `json:"percentUsed"`
-	RejectedEvents         *int64  `json:"rejectedEvents,omitempty"`
+	CompanySlug            string                 `json:"companySlug"`
+	CompanyName            string                 `json:"companyName"`
+	RankReason             SystemTenantRankReason `json:"rankReason"`
+	AttributedStorageBytes int64                  `json:"attributedStorageBytes"`
+	EffectiveLimitBytes    int64                  `json:"effectiveLimitBytes"`
+	PercentUsed            float64                `json:"percentUsed"`
+	RejectedEvents         *int64                 `json:"rejectedEvents,omitempty"`
 }
 
 type IngestTableSize struct {

@@ -30,7 +30,7 @@ pub fn rows() -> Vec<Row> {
             |c| {
                 drop(
                     c.custd
-                        .revoke_privacy_consent("s-1", "p-1", Some("s-1"), Some("acme")),
+                        .revoke_privacy_consent("s-1", "p-1", "s-1", Some("acme")),
                 )
             },
             round_trip::<PrivacyConsentRecord>,

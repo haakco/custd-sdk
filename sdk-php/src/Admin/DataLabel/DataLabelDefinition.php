@@ -15,6 +15,8 @@ final readonly class DataLabelDefinition
 {
     /**
      * @param list<string> $allowedScopes
+     * @param DataLabelPropagationPolicy::* $propagationPolicy
+     * @param DataLabelSensitivity::* $sensitivity
      * @param list<string> $synonyms
      * @param list<DataLabelValue> $values
      */

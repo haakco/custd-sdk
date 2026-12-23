@@ -42,6 +42,7 @@ class SendAppNotificationRequest(TypedDict):
     recipientEmail: NotRequired[str]
     recipientPhone: NotRequired[str]
     scheduledAt: NotRequired[str]
+    # Values for the template's declared variables, by name.
     variables: NotRequired[dict[str, Any]]
     version: NotRequired[int]
 
@@ -130,6 +131,7 @@ class PreviewAppNotificationTemplateRequest(TypedDict):
     """App template preview request."""
 
     templateKey: NotRequired[str]
+    # Values for the template's declared variables, by name.
     variables: NotRequired[dict[str, Any]]
     version: NotRequired[int]
 

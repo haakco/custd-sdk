@@ -46,7 +46,7 @@ clients:
   auth_project_principals: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true, groups: {target: {type: ApplicationPrincipalTarget, fields: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}}
   auth_directories: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true}
   auth_domain_monitoring: {client: AuthDomainMonitoringFunctions, file: auth_domain_monitoring, functions: true}
-  company_domains: {client: CompanyDomainTypes, file: admin_company_domain_types}
+  company_domains: {client: CompanyDomainAdminClient, file: admin_company_domains}
   domain_releases: {client: DomainReleaseAdminClient, file: admin_domain_releases}
   protected_domains: {client: ProtectedDomainAdminClient, file: admin_protected_domains}
   protected_domain_sync: {client: ProtectedDomainSyncCalls, file: admin_protected_domain_sync_calls}
@@ -71,7 +71,7 @@ clients:
   ingest_claims: {client: IngestClaimAdminClient, file: admin_ingest_claims}
   sdk_usage: {client: SDKUsageAdminClient, file: admin_sdk_usage}
   data_cleanup: {client: IngestAdminClient, file: ingest_admin}
-  site_access_logs: {client: SiteDomainCalls, file: admin_site_domain_calls}
+  site_access_logs: {client: SiteDomainAdminClient, file: admin_site_domains}
   error_capture: {client: AdminCalls, file: admin_calls}
   error_issues: {client: ErrorIssueAdminClient, file: admin_error_issues}
   error_issue_exports: {client: AdminCalls, file: admin_calls}
@@ -89,20 +89,20 @@ clients:
   sites: {client: SiteAdminClient, file: admin_sites, body: site}
   site_app_links: {client: AdminCalls, file: admin_calls}
   site_config: {client: SiteAdminClient, file: admin_sites}
-  site_domains: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
-  site_ai: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_domains: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
+  site_ai: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
   site_ai_owner: {client: SiteAIOwnerCalls, file: site_ai_owner_calls, body: request}
-  site_insights: {client: SiteDomainCalls, file: admin_site_domain_calls}
-  site_alerts: {client: SiteDomainCalls, file: admin_site_domain_calls}
-  site_analytics: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
-  site_checks: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
-  site_dns: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
-  site_mail: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
-  site_monitoring: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
-  site_status_page: {client: SiteDomainCalls, file: admin_site_domain_calls, body: draft}
-  site_reports: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
-  site_search: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
-  site_market_search: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_insights: {client: SiteDomainAdminClient, file: admin_site_domains}
+  site_alerts: {client: SiteDomainAdminClient, file: admin_site_domains}
+  site_analytics: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
+  site_checks: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
+  site_dns: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
+  site_mail: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
+  site_monitoring: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
+  site_status_page: {client: SiteDomainAdminClient, file: admin_site_domains, body: draft}
+  site_reports: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
+  site_search: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
+  site_market_search: {client: SiteDomainAdminClient, file: admin_site_domains, body: request}
   site_monitor_reports: {client: SiteMonitorTypes, file: site_monitor_types}
   app_discovery: {client: AppDiscoveryFunctions, file: app_discovery, functions: true}
   public_status_pages: {client: PublicStatusPagesFunctions, file: public_status_pages, functions: true, body: request}
@@ -290,6 +290,15 @@ operations:
   listAuthDirectories: {method: list_directories}
   actOnAuthDirectory: {method: act_on_directory}
   getAuthDomainMonitoringInventory: {method: read_auth_domain_monitoring_inventory, args: [monitoring_key=X-Custd-Auth-Domain-Monitoring-Key]}
+  listCompanyDomains: {method: list}
+  createCompanyDomain: {method: add}
+  deleteCompanyDomain: {method: remove}
+  getCompanyDomain: {method: get}
+  withdrawCompanyDomainApproval: {method: withdraw_approval}
+  approveCompanyDomain: {method: approve}
+  checkCompanyDomain: {method: check}
+  previewCompanyDomainTakeover: {method: preview_takeover}
+  takeOverCompanyDomain: {method: take_over}
   listDomainHolders: {args: [name]}
   listProtectedDomainExceptions: {method: list_exceptions}
   createProtectedDomainException: {method: allow_exception}
@@ -326,7 +335,7 @@ operations:
   resumeAppHostingSchedule: {method: resume_schedule, args: [env, key]}
   runAppHostingScheduleNow: {method: run_schedule_now, args: [env, key]}
   setAppHostingSecret: {method: set_secret, args: [env, name, value]}
-  giveAppHostingServerCredential: {method: give_server_credential, args: [env]}
+  giveAppHostingServerCredential: {method: give_server_credential, args: [env, options]}
   getAppHostingStatus: {method: status, args: [env]}
   restoreAppHostingBucketObject: {method: restore_bucket_object, args: [env, request=body], prepare: no_blank_text}
   listAppHostingBucketVersions: {method: list_bucket_versions, group: {argument: query, type: AppHostingBucketVersionQuery}, args: [env, query], prepare: positive_limit}
@@ -412,7 +421,7 @@ operations:
   forceSubjectExport: {method: force, args: [request_id, company_slug]}
   requestOffboarding: {method: request}
   acknowledgeOffboarding: {method: acknowledge}
-  executeOffboarding: {method: execute}
+  executeOffboarding: {method: execute, args: [request_uuid, options]}
   exportOffboarding: {method: export}
   previewOffboarding: {method: preview}
   getOffboardingReceipt: {method: receipt}
@@ -606,6 +615,10 @@ operations:
   setSiteDNSExpectations: {method: set_dns_expectations}
   listSiteDNSHistory: {method: list_dns_history}
   listSiteDomainMoves: {method: list_domain_moves}
+  startSiteDomainMove: {method: start_domain_move}
+  getSiteDomainMove: {method: get_domain_move}
+  cancelSiteDomainMove: {method: cancel_domain_move}
+  extendSiteDomainMove: {method: extend_domain_move}
   getSiteRegistrationHistory: {method: get_registration_history}
   listSiteDMARCReports: {method: get_dmarc_reports}
   addSiteDMARCReport: {method: add_dmarc_report}
@@ -879,7 +892,6 @@ operations:
   scheduleUsageInvoice: {args: [storefront, enrollment_uuid=enrollment, request=body]}
   listUsageTariffs: {group: {argument: request, type: StorefrontUsagePageRequest}, args: [request]}
   getUsageTariff: {args: [storefront, revision_uuid=revision]}
-  downloadFileByGrant: {method: download_file, args: [grant_token, '*', organisation_id, environment_id]}
   listOrganisationFiles: {method: list_files, args: [org_id, '*', profile, limit, offset, options]}
   lookupOrganisationFileIdempotencyKeys: {method: lookup_idempotency_keys, args: [org_id, keys, options], prepare: idempotency_keys}
   deleteOrganisationFile: {method: delete_file}
@@ -1748,22 +1760,6 @@ types:
   admin-api:SemanticSeriesMeasurementKind: PackMeasurementKind
   analytics-api:PackMetricMeasurementKind: PackMeasurementKind
   analytics-api:SemanticSeriesMeasurementKind: PackMeasurementKind
-  admin-api:AccountingEvidenceCreateRequestUnit: CanonicalUnit
-  admin-api:AccountingEvidenceUnit: CanonicalUnit
-  admin-api:PackMetricCanonicalUnit: CanonicalUnit
-  admin-api:ReconciliationResultUnit: CanonicalUnit
-  admin-api:SemanticSeriesAllowedSourceUnits: CanonicalUnit
-  admin-api:SemanticSeriesCanonicalUnit: CanonicalUnit
-  admin-api:SourceContributionUnit: CanonicalUnit
-  admin-api:SourceReconciliationCanonicalUnit: CanonicalUnit
-  admin-api:SteppedRateScheduleUsageUnit: CanonicalUnit
-  analytics-api:PackMetricCanonicalUnit: CanonicalUnit
-  analytics-api:ReconciliationResultUnit: CanonicalUnit
-  analytics-api:SemanticSeriesAllowedSourceUnits: CanonicalUnit
-  analytics-api:SemanticSeriesCanonicalUnit: CanonicalUnit
-  analytics-api:SourceContributionUnit: CanonicalUnit
-  analytics-api:SourceReconciliationCanonicalUnit: CanonicalUnit
-  analytics-api:SteppedRateScheduleUsageUnit: CanonicalUnit
   admin-api:FilterDefinitionOperators: ReportingFilterOperator
   analytics-api:FilterDefinitionOperators: ReportingFilterOperator
   analytics-api:RequestedFilterOperator: ReportingFilterOperator
@@ -1914,7 +1910,6 @@ types:
   admin-api:SiteTitleOptionTemplate: {constants: SITE_TITLE_TEMPLATE, name: SiteTitleTemplate}
   admin-api:SiteLinkSourceWhere: {constants: SITE_LINK_SOURCE_IN, name: SiteLinkPlacement}
   admin-api:SiteWordingObservationState: WordingObservationState
-  admin-api:SiteTrafficReferrerClassClass: {constants: SITE_REFERRER_CLASS, name: SiteReferrerClass}
   admin-api:DataLabelDefinitionCreateRequestSensitivity: DataLabelSensitivity
   admin-api:DataLabelDefinitionUpdateRequestSensitivity: DataLabelSensitivity
   admin-api:DataLabelDefinitionCreateRequestPropagationPolicy: DataLabelPropagationPolicy
@@ -2053,6 +2048,74 @@ types:
   admin-api:RequestedFilter: ReportingDashboardGenerationFilter
   admin-api:RequestedFilterOperator: ReportingFilterOperator
   notification-api:AppSMSProviderView: {kind: dataclass}
+  admin-api:Unit: CanonicalUnit
+  analytics-api:Unit: CanonicalUnit
+  admin-api:MachineAccessAreaSettingArea: {constants: MACHINE_ACCESS_AREA, name: MachineAccessArea}
+  admin-api:MachineAccessEffectiveAreaArea: MachineAccessArea
+  ingest-api:ProblemMachineAccessArea: MachineAccessArea
+  admin-api:MachineAccessAreaSettingState: {constants: MACHINE_ACCESS, name: MachineAccessState}
+  admin-api:MachineAccessEffectiveAreaMachineState: MachineAccessState
+  admin-api:MachineAccessEffectiveAreaDecidedBy: {constants: MACHINE_ACCESS_DECIDED_BY, name: MachineAccessDecidedBy}
+  admin-api:MachineAccessEffectiveAreaCompanyState: MachineAccessCompanyState
+  ingest-api:ProblemMachineAccessBlockedBy: {constants: MACHINE_ACCESS_BLOCKED_BY, name: MachineAccessBlockedBy}
+  admin-api:AuthDomainImageOverrideSetRequestComponent: AuthDomainImageOverrideComponent
+  admin-api:AuthDomainImageOverrideStatusComponent: AuthDomainImageOverrideComponent
+  admin-api:AuthDomainImageOverrideStatusState: AuthDomainImageOverrideState
+  admin-api:AppCreationTrafficReporting: AppTrafficReporting
+  admin-api:HostingCapabilities: AuthProjectHostingCapability
+  admin-api:DataLabelDefinitionSensitivity: DataLabelSensitivity
+  admin-api:DataLabelDefinitionPropagationPolicy: DataLabelPropagationPolicy
+  admin-api:RevokePrivacyConsentPurpose: PrivacyConsentPurpose
+  admin-api:BindReportingPackSetupTemplateKind: ReportingPackSetupTemplateKind
+  admin-api:ReportingPackSetupTemplateBindResponseKind: ReportingPackSetupTemplateKind
+  ingest-api:DiagnosticsSnapshotStatus: SystemHealthStatus
+  ingest-api:PipelineStageStatus: SystemHealthStatus
+  admin-api:SystemTenantHotspotRankReason: SystemTenantRankReason
+  ingest-api:SystemMonitoringTenantRankReason: SystemTenantRankReason
+  admin-api:ListAdminUsersGlobalState: {constants: ADMIN_USER_GLOBAL_STATE, name: AdminUserGlobalState}
+  admin-api:ListAdminUsersMembershipState: {constants: ADMIN_USER_MEMBERSHIP_STATE, name: AdminUserMembershipState}
+  admin-api:LeadScoreRuleFieldType: CampaignContactFieldType
+  admin-api:LeadScoreRuleRequestFieldType: CampaignContactFieldType
+  admin-api:ErrorIssueExportRowState: ErrorIssueState
+  admin-api:ProducerProvisionRequestScopeTemplate: ProducerScopeTemplate
+  admin-api:DomainMoveDiffRecordRecordType: SiteDNSLookupRecordType
+  admin-api:OAuthClientDesiredPurposeProfile: OAuthClientPurposeProfile
+  billing:AccountingMovementFeeKind: AccountingFeeKind
+  billing:StatementItemFeeKind: AccountingFeeKind
+  billing:AccountingPaymentPostingBasis: AccountingPostingBasis
+  billing:AccountingExportSourceGaps: AccountingGap
+  billing:ReferralReviewItemEventType: ReferralReviewEventType
+  billing:ReferralReviewRetryStatus: ReferralRetryStatus
+  billing:PartnerSettlementPreferenceMode: PartnerSettlementMode
+  billing:RecordPartnerSettlementPreferenceMode: PartnerSettlementMode
+  billing:PartnerTaxDisclosureStatus: PartnerTaxStatus
+  billing:RecordPartnerTaxDisclosureStatus: PartnerTaxStatus
+  billing:PublishCapacityOfferBillingInterval: StorefrontBillingInterval
+  billing:PublishOfferBillingInterval: StorefrontBillingInterval
+  billing:InvoiceStatus: StorefrontInvoiceStatus
+  billing:PurchaseViewStatus: StorefrontInvoiceStatus
+  billing:SellerInvoiceItemStatus: StorefrontInvoiceStatus
+  billing:PurchaseViewCheckoutState: StorefrontCheckoutState
+  billing:SellerInvoiceItemCheckoutState: StorefrontCheckoutState
+  billing:PurchaseViewPaymentStatus: StorefrontPaymentStatus
+  billing:SellerInvoiceItemPaymentStatus: StorefrontPaymentStatus
+  billing:SellerInvoiceItemRefundStatus: StorefrontRefundStatus
+  billing:IssueUsageResultStatus: UsageIssuanceStatus
+  ingest-api:ParserPreviewDefinitionParserType: ParserType
+  schema-registry:ParserPresetResponseParserType: ParserType
+  schema-registry:ParserRequestParserType: ParserType
+  schema-registry:ParserResponseParserType: ParserType
+  ingest-api:FramingType: ParserFramingType
+  schema-registry:ParserFramingRequestType: ParserFramingType
+  ingest-api:PreviewRowFraming: ParserFramingOutcome
+  processing-api:CreateJobRequestMode: {constants: APP_PROCESSING_MODE, name: AppProcessingMode}
+  processing-api:JobRecordMode: {constants: APP_PROCESSING_MODE, name: AppProcessingMode}
+  ingest-api:MonitoringSummary: IngestMonitoringSummary
+  ingest-api:ProblemMachineAccess: MachineAccessBlock
+  processing-api:JobConfigSummary: AppProcessingJobConfigSummary
+  admin-api:ExecuteRequest: OffboardingExecuteRequest
+  admin-api:SourceConfig: PredictionSourceConfig
+  billing:Scope: StorefrontScope
   admin-api:ListAccountHelpTicketsStatus: AccountHelpTicketStatus
   admin-api:ListAuditEventsScope: AuditScope
   admin-api:ExportAuditEventsScope: AuditScope
@@ -2078,6 +2141,7 @@ types:
   admin-api:SiteFindingRule: {constants: SITE_RULE, values: {crawl.page-status: PAGE_STATUS, crawl.redirect-chain: REDIRECT_CHAIN, crawl.soft-404: SOFT_404, host.https-redirect: HTTPS_REDIRECT, host.canonical-host: CANONICAL_HOST, sitemap.url-not-ok: SITEMAP_URL_STATUS, sitemap.noindex-url: SITEMAP_NOINDEX, sitemap.lastmod-missing: SITEMAP_LASTMOD, description.missing: DESC_MISSING, description.length: DESC_LENGTH, description.duplicate: DESC_DUPLICATE, html.lang-missing: LANG_MISSING, og.missing: OPEN_GRAPH_MISSING, og.image-missing: OPEN_GRAPH_IMAGE_MISSING, og.image-unreachable: OPEN_GRAPH_IMAGE_UNREACHABLE, image.missing-dimensions: IMAGE_DIMENSIONS, http.no-compression: NO_COMPRESSION, cache.static-assets: STATIC_CACHE, ai.js-required: JS_REQUIRED, ai.answer-bot-blocked: ANSWER_BOT_BLOCKED, ai.training-bot-blocked: TRAINING_BLOCKED, ai.bot-refused: BOT_REFUSED, crawl.redirect-loop: REDIRECT_LOOP, crawl.orphan-page: ORPHAN_PAGE, crawl.deep-page: DEEP_PAGE, crawl.no-internal-links: NO_INTERNAL_LINKS, crawl.noindex-page: NOINDEX_PAGE, crawl.home-noindex: HOME_NOINDEX, robots.nofollow: NOFOLLOW_PAGE, canonical.points-elsewhere: CANONICAL_ELSEWHERE, heading.order-skip: HEADING_SKIP, content.thin: THIN_CONTENT, content.duplicate: DUPLICATE_CONTENT, content.near-duplicate: NEAR_DUPLICATE, hreflang.missing-self-reference: HREFLANG_MISSING_SELF, hreflang.missing-return-link: HREFLANG_MISSING_RETURN, http.slow-response: SLOW_RESPONSE, dns.unexpected-record: DNS_UNEXPECTED, lighthouse.desktop-score-drop: LIGHTHOUSE_DESKTOP_DROP, lighthouse.mobile-score-drop: LIGHTHOUSE_MOBILE_DROP, crawl.broken-fragment: BROKEN_FRAGMENT}}
   admin-api:SitePageRecheckState: {constants: SITE_PAGE_RECHECK}
   admin-api:SiteRankingsSource: {constants: SITE_RANKINGS_SOURCE}
+  admin-api:SiteReferrerClass: {constants: SITE_REFERRER_CLASS}
   admin-api:SiteRemedyKind: {constants: SITE_REMEDY_KIND}
   admin-api:SiteReportTemplate: {constants: SITE_REPORT_TEMPLATE}
   admin-api:SiteTopicTrendSource: {constants: SITE_TREND_SOURCE}
@@ -2114,16 +2178,6 @@ handwritten:
   downloadReportExport: 'a download: checks and returns bytes'
   exportProtectedDomains: 'a conditional read: returns the ETag, or that nothing changed'
   importMeasurementObservationsCSV: a CSV upload that checks one result came back per row
-  listCompanyDomains: waits for companySlug in the description
-  createCompanyDomain: waits for companySlug in the description
-  deleteCompanyDomain: waits for companySlug in the description
-  getCompanyDomain: waits for companySlug in the description
-  withdrawCompanyDomainApproval: waits for companySlug in the description
-  approveCompanyDomain: waits for companySlug in the description
-  checkCompanyDomain: waits for companySlug in the description
-  previewCompanyDomainTakeover: waits for companySlug in the description
-  takeOverCompanyDomain: waits for companySlug in the description
-  startSiteDomainMove: waits for companySlug in the description
-  getSiteDomainMove: waits for companySlug in the description
-  cancelSiteDomainMove: waits for companySlug in the description
-  extendSiteDomainMove: waits for companySlug in the description
+  downloadFileByGrant: 'a download: checks and returns bytes'
+  exportOrganisationFiles: 'a download: checks and returns bytes'
+  downloadErrorIssueExport: 'a download: checks and returns bytes'

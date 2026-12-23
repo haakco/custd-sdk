@@ -67,6 +67,9 @@ class WireTest(unittest.TestCase):
         job = {"jobUuid": "job-1", "items": [], "approval": {}}
         calls = (
             lambda c: c.admin.ingest.list_cleanup_jobs(),
+            lambda c: c.admin.ingest.create_cleanup_job(
+                {"approvedS3Prefixes": ["p/"], "jetStream": [], "approval": {"expiresAt": "2026-12-31T00:00:00Z"}}
+            ),
             lambda c: c.admin.ingest.get_cleanup_job("job-1"),
             lambda c: c.admin.ingest.get_cleanup_job_proof("job-1"),
             lambda c: c.admin.ingest.cancel_cleanup_job("job-1"),

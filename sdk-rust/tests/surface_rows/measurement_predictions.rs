@@ -115,7 +115,7 @@ pub fn rows() -> Vec<Row> {
                 drop(c.custd.publish_prediction_definition(
                     "d-1",
                     &body::<MeasurementPredictionVersionPublishRequest>(
-                        r#"{"created_by":"x","definition":"x"}"#,
+                        r#"{"created_by":"x","definition":{"horizon":1}}"#,
                     ),
                     Some("acme"),
                 ))
@@ -201,7 +201,7 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/admin/measurement/predictions/sources",
             "/api/v1/admin/measurement/predictions/sources?companySlug=acme",
             |c| {
-                drop(c.custd.create_prediction_source(&body::<MeasurementSignalSourceCreateRequest>(r#"{"configuration":"x","display_name":"x","source_key":"x","source_mode":"x"}"#), Some("acme")))
+                drop(c.custd.create_prediction_source(&body::<MeasurementSignalSourceCreateRequest>(r#"{"configuration":{"producer_code":"x"},"display_name":"x","source_key":"x","source_mode":"x"}"#), Some("acme")))
             },
             round_trip::<MeasurementSignalSource>,
         ),

@@ -63,7 +63,7 @@ var appHostingSurfaceRows = []surfaceRow{
 		return e.client.AppHosting.SetSecret(context.Background(), appHostingSurfaceEnv, "API_KEY", "value")
 	}},
 	{id: "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/server-credential", path: appHostingSurfacePath + "/server-credential", call: func(e *surfaceEnv) error {
-		return e.client.AppHosting.GiveServerCredential(context.Background(), appHostingSurfaceEnv)
+		return e.client.AppHosting.GiveServerCredential(context.Background(), appHostingSurfaceEnv, "")
 	}},
 	{id: "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environment-limit", path: "/api/v1/app-hosting/companies/acme/environment-limit", call: func(e *surfaceEnv) error {
 		_, err := e.client.AppHosting.EnvironmentLimit(context.Background(), "acme")

@@ -2795,7 +2795,8 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/reporting/draft-preview", lambda c: c.reporting.preview_draft(PACK_PREVIEW)
     ),
     "admin-api DELETE /api/v1/admin/privacy/consent/{subjectId}": RouteCase(
-        "/api/v1/admin/privacy/consent/a1", lambda c: c.admin.privacy.delete_consent("a1", "a1")
+        "/api/v1/admin/privacy/consent/a1",
+        lambda c: c.admin.privacy.delete_consent("a1", "marketing", source="preference-center"),
     ),
     "admin-api GET /api/v1/admin/privacy/consent": RouteCase(
         "/api/v1/admin/privacy/consent", lambda c: c.admin.privacy.list_consent("a1")
@@ -3467,7 +3468,7 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api POST /api/v1/admin/rls/reconciliation-plans": RouteCase(
         "/api/v1/admin/rls/reconciliation-plans",
-        lambda c: c.admin.rls.create_plan({"label": "nightly", "git_commit": "abc123"}),
+        lambda c: c.admin.rls.create_plan({"label": "nightly", "git_commit": "abc123"}, OPT),
     ),
     "admin-api POST /api/v1/admin/rls/reconciliation-plans/{planUuid}/execute": RouteCase(
         "/api/v1/admin/rls/reconciliation-plans/a1/execute", lambda c: c.admin.rls.execute_plan("a1", {}, OPT)
@@ -4502,9 +4503,6 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     ),
     "analytics-api GET /api/v1/telemetry/health": (
         lambda c: c.analytics.get_telemetry_runtime_health(service="api", route="/", window_hours=6)
-    ),
-    "admin-api DELETE /api/v1/admin/privacy/consent/{subjectId}": (
-        lambda c: c.admin.privacy.delete_consent("a1", "a1", source="banner")
     ),
     "admin-api GET /api/v1/admin/accounting/evidence": (
         lambda c: c.admin.accounting_evidence.list(as_of="2026-11-01T00:00:00Z", limit=10)

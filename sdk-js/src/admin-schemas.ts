@@ -8,6 +8,7 @@ export type AdminSchemaDryRunRequest = {
   eventTypeSlug: string;
   schemaJson: string;
   dialect: string;
+  /** Events to check against the schema, each any JSON value. */
   samples?: unknown[];
 };
 

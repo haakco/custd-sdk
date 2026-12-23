@@ -11,6 +11,9 @@ namespace HaakCo\Custd\Parsers;
  */
 final readonly class ParserPreviewFraming
 {
+    /**
+     * @param ParserFramingType::*|null $type
+     */
     public function __construct(
         public ?string $type = null,
         public ?int $maxRecordBytes = null,

@@ -43,10 +43,10 @@ func (c *CustdClient) RemoveCurrentAppProfilePhoto(ctx context.Context, token st
 
 // GetAuthDomainMonitoringInventory sends GET /api/v1/auth-domain-monitoring/inventory: list the sign-in
 // domains to probe.
-func (c *CustdClient) GetAuthDomainMonitoringInventory(ctx context.Context, xCustdAuthDomainMonitoringKey string) (*AuthDomainMonitoringInventory, error) {
+func (c *CustdClient) GetAuthDomainMonitoringInventory(ctx context.Context, authDomainMonitoringKey string) (*AuthDomainMonitoringInventory, error) {
 	return callFor[AuthDomainMonitoringInventory](ctx, c, apiCall{
 		surface: publicSurface, method: http.MethodGet, path: "/api/v1/auth-domain-monitoring/inventory",
-		headers: map[string]string{"X-Custd-Auth-Domain-Monitoring-Key": xCustdAuthDomainMonitoringKey},
+		headers: map[string]string{"X-Custd-Auth-Domain-Monitoring-Key": authDomainMonitoringKey},
 	})
 }
 

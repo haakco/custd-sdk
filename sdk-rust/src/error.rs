@@ -1,9 +1,7 @@
 use std::fmt;
 
-use serde::Deserialize;
-
 use crate::device::DeviceLoginError;
-use crate::machine_access::MachineAccessBlock;
+use crate::{MachineAccessBlock, Problem};
 
 /// Why a call failed.
 #[derive(Debug)]
@@ -30,31 +28,8 @@ pub struct ApiError {
     pub status: u16,
     pub problem: Option<Box<Problem>>,
     /// The identifier to quote in a support request: the answer's `X-Request-Id`, else the
-    /// problem's `requestId`, else its `traceId`.
+    /// problem's `traceId`.
     pub request_id: Option<String>,
-}
-
-/// RFC 9457 problem details as Custd sends them.
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Problem {
-    #[serde(rename = "type", default)]
-    pub problem_type: String,
-    #[serde(default)]
-    pub title: String,
-    #[serde(default)]
-    pub status: u16,
-    pub detail: Option<String>,
-    pub code: Option<String>,
-    pub instance: Option<String>,
-    /// The identifier the server logged the request under; quote it in a support request.
-    pub trace_id: Option<String>,
-    /// The flat error envelope's request identifier, on the routes that send one.
-    pub request_id: Option<String>,
-    /// `none` or `bounded`: whether repeating the same request can succeed.
-    pub retryability: Option<String>,
-    /// Set when a machine access setting refused the request (code `machine_access_blocked`).
-    pub machine_access: Option<MachineAccessBlock>,
 }
 
 impl ApiError {

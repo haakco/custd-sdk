@@ -7,6 +7,19 @@ import (
 	"time"
 )
 
+// ReportingPackSetupTemplateKind: Kind of a listed setup template.
+type ReportingPackSetupTemplateKind string
+
+const (
+	ReportingPackSetupTemplateKindManagedAuditSecurity ReportingPackSetupTemplateKind = "managed_audit_security"
+	ReportingPackSetupTemplateKindCommerceFunnel       ReportingPackSetupTemplateKind = "commerce_funnel"
+	ReportingPackSetupTemplateKindExportHealth         ReportingPackSetupTemplateKind = "export_health"
+	ReportingPackSetupTemplateKindPerformanceTiming    ReportingPackSetupTemplateKind = "performance_timing"
+	ReportingPackSetupTemplateKindSourceInvestigation  ReportingPackSetupTemplateKind = "source_investigation"
+	ReportingPackSetupTemplateKindLogObservability     ReportingPackSetupTemplateKind = "log_observability"
+	ReportingPackSetupTemplateKindAppTraffic           ReportingPackSetupTemplateKind = "app_traffic"
+)
+
 type ExecutiveComparisonResult struct {
 	Basis         ExecutiveComparisonBasis `json:"basis"`
 	Label         string                   `json:"label"`
@@ -187,7 +200,7 @@ type ReportingPackRollupProvenance struct {
 }
 
 type ReportingPackSetupTemplate struct {
-	Kind        string                           `json:"kind"`
+	Kind        ReportingPackSetupTemplateKind   `json:"kind"`
 	DisplayName string                           `json:"displayName"`
 	Definition  Pack                             `json:"definition"`
 	Bindings    []ReportingPackSetupBindingField `json:"bindings"`
@@ -199,8 +212,8 @@ type ReportingPackSetupTemplateBindRequest struct {
 }
 
 type ReportingPackSetupTemplateBindResponse struct {
-	Kind       string `json:"kind"`
-	Definition Pack   `json:"definition"`
+	Kind       ReportingPackSetupTemplateKind `json:"kind"`
+	Definition Pack                           `json:"definition"`
 }
 
 type ReportingPackSetupTemplateListResponse struct {

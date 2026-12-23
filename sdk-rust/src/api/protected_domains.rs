@@ -31,25 +31,6 @@ pub struct ProtectedDomainHeldNameList {
     pub held_names: Vec<ProtectedDomainHeldName>,
 }
 
-/// Only names from this source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ListProtectedDomainsSource {
-    #[serde(rename = "ranking")]
-    Ranking,
-    #[serde(rename = "operator")]
-    Operator,
-}
-
-impl ListProtectedDomainsSource {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Ranking => "ranking",
-            Self::Operator => "operator",
-        }
-    }
-}
-
 /// Protected domain create request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct ProtectedDomainAddRequest {

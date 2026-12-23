@@ -29,6 +29,7 @@ func (c *NotificationWebhookAdminClient) List(ctx context.Context, companySlug s
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -40,7 +41,8 @@ func (c *NotificationWebhookAdminClient) SetEnabled(ctx context.Context, company
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: NotificationWebhookEnabledRequest{Enabled: enabled},
+		actingCompany: true,
+		body:          NotificationWebhookEnabledRequest{Enabled: enabled},
 	})
 }
 
@@ -52,6 +54,7 @@ func (c *NotificationWebhookAdminClient) Delete(ctx context.Context, companySlug
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -64,6 +67,7 @@ func (c *NotificationWebhookAdminClient) RotateSecret(ctx context.Context, compa
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -75,6 +79,7 @@ func (c *NotificationWebhookAdminClient) GetDelivery(ctx context.Context, compan
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -86,6 +91,7 @@ func (c *NotificationWebhookAdminClient) Replay(ctx context.Context, companySlug
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: NotificationDeliveryReplayRequest{Reason: reason},
+		actingCompany: true,
+		body:          NotificationDeliveryReplayRequest{Reason: reason},
 	})
 }

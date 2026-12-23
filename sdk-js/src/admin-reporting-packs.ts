@@ -9,6 +9,16 @@ import type {
   ReportingFilter,
 } from "./shared-types.js";
 
+/** Kind of a listed setup template. */
+export type ReportingPackSetupTemplateKind =
+  | "managed_audit_security"
+  | "commerce_funnel"
+  | "export_health"
+  | "performance_timing"
+  | "source_investigation"
+  | "log_observability"
+  | "app_traffic";
+
 /** Executive comparison result. */
 export type ExecutiveComparisonResult = {
   basis: ExecutiveComparisonResultBasis;
@@ -209,7 +219,7 @@ export type ReportingPackRollupProvenance = {
 
 /** Reporting pack setup template. */
 export type ReportingPackSetupTemplate = {
-  kind: string;
+  kind: ReportingPackSetupTemplateKind;
   displayName: string;
   definition: PackDefinition;
   bindings: ReportingPackSetupBindingField[];
@@ -223,7 +233,7 @@ export type ReportingPackSetupTemplateBindRequest = {
 
 /** Reporting pack setup template bind response. */
 export type ReportingPackSetupTemplateBindResponse = {
-  kind: string;
+  kind: ReportingPackSetupTemplateKind;
   definition: PackDefinition;
 };
 
@@ -816,9 +826,12 @@ export class AdminReportingPacksNamespace {
     );
   }
 
-  /** Bind a reviewed setup template to client fields. */
+  /**
+   * Bind a reviewed setup template to client fields.
+   * @param kind Kind of a listed setup template.
+   */
   async bindSetupTemplate(
-    kind: string,
+    kind: ReportingPackSetupTemplateKind,
     body: ReportingPackSetupTemplateBindRequest,
     options?: RequestOptions,
   ): Promise<ReportingPackSetupTemplateBindResponse> {

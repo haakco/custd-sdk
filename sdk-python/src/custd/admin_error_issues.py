@@ -9,9 +9,7 @@ from ._wire import (
     segment,
     send,
 )
-
-# Error issue state.
-ErrorIssueState = Literal["open", "resolved", "ignored"]
+from .shared_types import ErrorIssueState
 
 # Exception capture mechanism.
 ErrorIssueExceptionCaptureMechanism = Literal["window_error", "unhandled_rejection", "browser_callback", "react_error"]
@@ -27,6 +25,7 @@ class ErrorIssueBreadcrumb(TypedDict):
     """Breadcrumb."""
 
     category: NotRequired[str]
+    # Facts about the breadcrumb; the keys depend on its type.
     data: NotRequired[dict[str, Any]]
     level: NotRequired[str]
     message: NotRequired[str]
@@ -124,10 +123,12 @@ class ErrorIssueEvent(TypedDict):
     fingerprint: str
     breadcrumbs: NotRequired[list[ErrorIssueBreadcrumb]]
     commit: NotRequired[str]
+    # Named groups of facts, such as os or runtime; any JSON.
     contexts: NotRequired[dict[str, dict[str, Any]]]
     correlationId: NotRequired[str]
     environment: NotRequired[str]
     exceptions: NotRequired[list[ErrorIssueException]]
+    # Facts the app attached; any JSON.
     extra: NotRequired[dict[str, Any]]
     level: NotRequired[str]
     logger: NotRequired[str]

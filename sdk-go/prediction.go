@@ -10,7 +10,7 @@ func (r PredictionVersionPublishRequest) Validate() error {
 
 // Validate refuses a signal source without a configuration, which the server would store as null.
 func (r PredictionSignalSourceCreateRequest) Validate() error {
-	if len(r.Configuration) == 0 {
+	if r.Configuration == nil {
 		return validationErrorf("custd: prediction signal source requires configuration")
 	}
 	return nil

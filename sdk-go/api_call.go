@@ -17,10 +17,6 @@ import (
 type apiSurface struct {
 	// name is how errors name the service.
 	name string
-	// actingCompany sends the client's acting company with every call.
-	actingCompany bool
-	// companyHeader sends the acting company as the header that ingest-api reads it from.
-	companyHeader bool
 	// needsAnswer refuses an empty answer where the call returns one.
 	needsAnswer bool
 	// retryable reports a call that got no answer as a retryable *RequestError.
@@ -32,9 +28,8 @@ type apiSurface struct {
 }
 
 var (
-	adminSurface            = apiSurface{name: "admin", actingCompany: true}
+	adminSurface            = apiSurface{name: "admin"}
 	plainSurface            = apiSurface{name: "non-admin"}
-	cleanupJobsSurface      = apiSurface{name: "cleanup jobs", companyHeader: true}
 	provisioningSurface     = apiSurface{name: "provisioning"}
 	measurementSurface      = apiSurface{name: "measurement"}
 	analyticsSurface        = apiSurface{name: "analytics", retryable: true}
@@ -51,8 +46,8 @@ var (
 
 const (
 	idempotencyKeyHeader = "Idempotency-Key"
-	// supportContextHeader asks the server to act for another company. Admin calls name the company in the query
-	// instead, so only a surface with companyHeader, or a caller that gives the header itself, sends it.
+	// supportContextHeader asks the server to act for another company. Most calls name the company in the query
+	// instead, so only a call with companyHeader, or a caller that gives the header itself, sends it.
 	supportContextHeader = "X-Custd-Effective-Company"
 	// hiddenSecret stands for a secret wherever a value that holds one is printed or logged.
 	hiddenSecret = "[REDACTED]"
@@ -68,8 +63,10 @@ type apiCall struct {
 	// query leaves out a parameter without a value, unless needs names it: then the call is refused.
 	query url.Values
 	needs []string
-	// actingCompany sends the client's acting company when the query names no company.
+	// actingCompany sends the client's acting company when the query names no company. companyHeader sends it as the
+	// header that some routes read it from.
 	actingCompany bool
+	companyHeader bool
 	// headers leaves out a blank value. needsKey refuses a call without an idempotency key.
 	headers  map[string]string
 	needsKey bool
@@ -226,7 +223,7 @@ func (call *apiCall) parameters(actingCompany string) (url.Values, error) {
 			query[name] = value
 		}
 	}
-	if actingCompany != "" && (call.actingCompany || call.surface.actingCompany) && !query.Has(companySlugQueryParameter) {
+	if actingCompany != "" && call.actingCompany && !query.Has(companySlugQueryParameter) {
 		query.Set(companySlugQueryParameter, actingCompany)
 	}
 	for _, name := range call.needs {
@@ -248,7 +245,7 @@ func (c *CustdClient) callHeaders(call *apiCall) (map[string]string, error) {
 		}
 		headers["Authorization"] = "Bearer " + call.token
 	}
-	if company := c.config.ActingCompanySlug; call.surface.companyHeader && company != "" {
+	if company := c.config.ActingCompanySlug; call.companyHeader && company != "" {
 		headers[supportContextHeader] = company
 	}
 	for name, value := range call.headers {

@@ -23,6 +23,10 @@ SHARED = "shared_types"
 SCALARS = {"string": "str", "datetime": "str", "bytes": "str", "integer": "int", "number": "float", "boolean": "bool",
            "any": "Any"}
 ROOT = Path(__file__).resolve().parents[3]
+OPTION_HEADERS = {"Idempotency-Key", "X-Custd-Owning-User-UUID"}  # `options` carries them.
+CLIENT_HEADERS = {"X-Custd-Effective-Company"}  # The client's acting company sets it.
+# A generated read asks for the whole answer, and the query already names the company.
+UNSENT_HEADERS = {"If-None-Match", "X-Custd-Company-Id"}
 
 
 def method_name(op: Operation) -> str:
@@ -328,6 +332,9 @@ class Writer:
         headers = {h.wire: taken[h.wire] for h in op.headers if h.wire in taken}
         if headers:
             found.append("headers={" + ", ".join(f"{quoted(w)}: {v}" for w, v in headers.items()) + "}")
+        carried = set(headers) | CLIENT_HEADERS | UNSENT_HEADERS | (OPTION_HEADERS if options else set())
+        if left := [h.wire for h in op.headers if h.wire not in carried]:
+            raise Unsupported(f"{op.id}: args in {self.names.file} leave out the header {', '.join(left)}")
         if options:
             required = any(h.wire == "Idempotency-Key" and h.required for h in op.headers)
             found.append("options=require_idempotency(options)" if required else "options=options")

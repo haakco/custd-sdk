@@ -14,7 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class Breadcrumb
 {
     /**
-     * @param array<string, mixed> $data
+     * @param array<string, mixed> $data Facts about the breadcrumb; the keys depend on its type.
      */
     public function __construct(
         public ?string $category = null,

@@ -7,6 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\SiteDomain\CreateSiteDomainRequest;
+use HaakCo\Custd\Admin\SiteDomain\ExtendSiteDomainMoveRequest;
 use HaakCo\Custd\Admin\SiteDomain\SavedSiteReport;
 use HaakCo\Custd\Admin\SiteDomain\SavedSiteReportList;
 use HaakCo\Custd\Admin\SiteDomain\SavedSiteReportRequest;
@@ -20,8 +21,14 @@ use HaakCo\Custd\Admin\SiteDomain\SiteBrowserCollectorRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteCheckMode;
 use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReportRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteDMARCReports;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSCheck;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationList;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSExpectationsRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteDNSHistory;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomain;
 use HaakCo\Custd\Admin\SiteDomain\SiteDomainList;
+use HaakCo\Custd\Admin\SiteDomain\SiteDomainMove;
+use HaakCo\Custd\Admin\SiteDomain\SiteDomainMoveList;
 use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteExternalFindingsSyncResponse;
 use HaakCo\Custd\Admin\SiteDomain\SiteFindingDismissal;
@@ -55,6 +62,7 @@ use HaakCo\Custd\Admin\SiteDomain\SiteProbeList;
 use HaakCo\Custd\Admin\SiteDomain\SiteProbeSpec;
 use HaakCo\Custd\Admin\SiteDomain\SiteProjectContext;
 use HaakCo\Custd\Admin\SiteDomain\SiteProjectContextRequest;
+use HaakCo\Custd\Admin\SiteDomain\SiteRegistrationHistory;
 use HaakCo\Custd\Admin\SiteDomain\SiteReport;
 use HaakCo\Custd\Admin\SiteDomain\SiteReportShareCreated;
 use HaakCo\Custd\Admin\SiteDomain\SiteReportShareList;
@@ -75,6 +83,7 @@ use HaakCo\Custd\Admin\SiteDomain\SiteSearchValue;
 use HaakCo\Custd\Admin\SiteDomain\SiteUptimeHistory;
 use HaakCo\Custd\Admin\SiteDomain\SiteWordingCompare;
 use HaakCo\Custd\Admin\SiteDomain\SiteWordingCompareRequest;
+use HaakCo\Custd\Admin\SiteDomain\StartSiteDomainMoveRequest;
 use HaakCo\Custd\Admin\SiteDomain\UpdateSiteDomainSettingsRequest;
 use HaakCo\Custd\Path;
 
@@ -304,15 +313,18 @@ trait SiteDomainClientOperations
      * Enable or disable collection for a verified browser origin.
      *
      * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
      */
     public function convergeBrowserCollector(
         string $domainUuid,
         SiteBrowserCollectorRequest $request,
+        ?string $companySlug = null,
     ): SiteBrowserCollector {
         return SiteBrowserCollector::fromPayload($this->http->object(
             'PUT',
             '/api/v1/site-domains/' . Path::segment($domainUuid) . '/browser-collector',
-            body: $request->serialise(),
+            ['companySlug' => $companySlug],
+            $request->serialise(),
         ));
     }
 
@@ -700,6 +712,180 @@ trait SiteDomainClientOperations
             '/api/v1/site-domains/' . Path::segment($domainUuid) . '/lighthouse/pages',
             ['companySlug' => $companySlug],
             array_filter(['urls' => $urls], static fn (mixed $value): bool => $value !== null),
+        ));
+    }
+
+    /**
+     * Queue a check of a verified domain's website and mail.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function requestDNSCheck(string $domainUuid, ?string $companySlug = null): SiteDNSCheck
+    {
+        return SiteDNSCheck::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/dns-check',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Get a domain's website and mail DNS records, as its nameservers and public resolvers answered.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function getDNSCheck(string $domainUuid, ?string $companySlug = null): SiteDNSCheck
+    {
+        return SiteDNSCheck::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/dns-check',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * List the DNS records a domain is expected to publish and whether it does.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function listDNSExpectations(string $domainUuid, ?string $companySlug = null): SiteDNSExpectationList
+    {
+        return SiteDNSExpectationList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/dns-expectations',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Replace the DNS records a domain is expected to publish and queue a check; an empty list removes them.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function setDNSExpectations(
+        string $domainUuid,
+        SiteDNSExpectationsRequest $request,
+        ?string $companySlug = null,
+    ): SiteDNSExpectationList {
+        return SiteDNSExpectationList::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/dns-expectations',
+            ['companySlug' => $companySlug],
+            $request->serialise(),
+        ));
+    }
+
+    /**
+     * List what a domain's DNS records have said and when each changed, newest first.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function listDNSHistory(string $domainUuid, ?string $companySlug = null): SiteDNSHistory
+    {
+        return SiteDNSHistory::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/dns-history',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Start tracking a domain move-in, move-out, or nameserver change.
+     *
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function startDomainMove(
+        string $domainUuid,
+        StartSiteDomainMoveRequest $request,
+        ?string $companySlug = null,
+    ): SiteDomainMove {
+        return SiteDomainMove::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/moves',
+            ['companySlug' => $companySlug],
+            $request->serialise(),
+        ));
+    }
+
+    /**
+     * List tracked domain moves (move-in, move-out, nameserver change), newest first.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function listDomainMoves(string $domainUuid, ?string $companySlug = null): SiteDomainMoveList
+    {
+        return SiteDomainMoveList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/moves',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Get one domain move with steps, warnings, and before/after snapshot diff.
+     *
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function getDomainMove(string $domainUuid, string $moveUuid, ?string $companySlug = null): SiteDomainMove
+    {
+        return SiteDomainMove::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/moves/' . Path::segment($moveUuid),
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Cancel an active domain move.
+     *
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function cancelDomainMove(string $domainUuid, string $moveUuid, ?string $companySlug = null): SiteDomainMove
+    {
+        return SiteDomainMove::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/moves/' . Path::segment($moveUuid) . '/cancel',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Extend an active domain move's expiry window.
+     *
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function extendDomainMove(
+        string $domainUuid,
+        string $moveUuid,
+        ExtendSiteDomainMoveRequest $request,
+        ?string $companySlug = null,
+    ): SiteDomainMove {
+        return SiteDomainMove::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/moves/' . Path::segment($moveUuid) . '/extend',
+            ['companySlug' => $companySlug],
+            $request->serialise(),
+        ));
+    }
+
+    /**
+     * List change-only RDAP registration readings for a domain, newest first.
+     *
+     * @param string $domainUuid Site domain UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function getRegistrationHistory(string $domainUuid, ?string $companySlug = null): SiteRegistrationHistory
+    {
+        return SiteRegistrationHistory::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . '/registration-history',
+            ['companySlug' => $companySlug],
         ));
     }
 

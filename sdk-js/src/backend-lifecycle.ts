@@ -1,4 +1,5 @@
-import { type ClientSetupOAuthPurposeProfile, clientSetupPurposeProfiles } from "./admin-client-setup-checks.js";
+import type { ClientSetupOAuthPurposeProfile } from "./admin-client-setup-calls.js";
+import { clientSetupPurposeProfiles } from "./admin-client-setup-checks.js";
 import { AdminOAuthClientNamespace } from "./admin-oauth-clients.js";
 import {
   OffboardingClient,

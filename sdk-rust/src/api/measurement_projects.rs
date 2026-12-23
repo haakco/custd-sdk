@@ -27,6 +27,7 @@ pub struct MeasurementCalibrationExerciseCreateRequest {
     /// Omitted means 0.
     #[serde(default)]
     pub lower_bound: f64,
+    /// Your own facts about the exercise; any JSON.
     #[serde(
         default,
         deserialize_with = "null_as_empty",

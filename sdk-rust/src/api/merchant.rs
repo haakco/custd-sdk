@@ -9,10 +9,7 @@ use crate::api_path::{NO_BODY, api_path};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
-use crate::{
-    AccountingFeeKind, AccountingGap, AccountingPostingBasis, AccountingRecordKind, Result,
-    StorefrontMoney, StorefrontQuoteLine, StorefrontTotals,
-};
+use crate::{Result, StorefrontMoney, StorefrontQuoteLine, StorefrontTotals};
 
 /// Account.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -63,6 +60,30 @@ pub struct AccountingExport {
     pub next_after: Option<String>,
 }
 
+/// Accounting export source gaps.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AccountingGap {
+    #[serde(rename = "provider_fee_evidence_missing")]
+    ProviderFeeEvidenceMissing,
+    #[serde(rename = "provider_net_deposit_evidence_missing")]
+    ProviderNetDepositEvidenceMissing,
+    #[serde(rename = "provider_settlement_batch_reference_missing")]
+    ProviderSettlementBatchReferenceMissing,
+}
+
+impl AccountingGap {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ProviderFeeEvidenceMissing => "provider_fee_evidence_missing",
+            Self::ProviderNetDepositEvidenceMissing => "provider_net_deposit_evidence_missing",
+            Self::ProviderSettlementBatchReferenceMissing => {
+                "provider_settlement_batch_reference_missing"
+            }
+        }
+    }
+}
+
 /// Accounting movement.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -79,6 +100,25 @@ pub struct AccountingMovement {
     pub original_movement_uuid: Option<String>,
 }
 
+/// Accounting movement fee kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AccountingFeeKind {
+    #[serde(rename = "product_fee")]
+    ProductFee,
+    #[serde(rename = "referral_fee")]
+    ReferralFee,
+}
+
+impl AccountingFeeKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ProductFee => "product_fee",
+            Self::ReferralFee => "referral_fee",
+        }
+    }
+}
+
 /// Accounting payment.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -92,6 +132,28 @@ pub struct AccountingPayment {
     pub provider_account_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub provider_received_at: Option<String>,
+}
+
+/// Accounting payment posting basis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AccountingPostingBasis {
+    #[serde(rename = "provider_received_at")]
+    ProviderReceivedAt,
+    #[serde(rename = "recorded_received_date")]
+    RecordedReceivedDate,
+    #[serde(rename = "verification_date")]
+    VerificationDate,
+}
+
+impl AccountingPostingBasis {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::ProviderReceivedAt => "provider_received_at",
+            Self::RecordedReceivedDate => "recorded_received_date",
+            Self::VerificationDate => "verification_date",
+        }
+    }
 }
 
 /// Accounting payout.
@@ -146,6 +208,49 @@ pub struct AccountingRecord {
     pub payment_allocation: Option<AccountingPayment>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub refund: Option<AccountingRefund>,
+}
+
+/// Accounting record kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AccountingRecordKind {
+    #[serde(rename = "invoice")]
+    Invoice,
+    #[serde(rename = "credit_note")]
+    CreditNote,
+    #[serde(rename = "payment_allocation")]
+    PaymentAllocation,
+    #[serde(rename = "refund")]
+    Refund,
+    #[serde(rename = "partner_movement")]
+    PartnerMovement,
+    #[serde(rename = "partner_payout")]
+    PartnerPayout,
+    #[serde(rename = "partner_setoff")]
+    PartnerSetoff,
+    #[serde(rename = "partner_setoff_reversal")]
+    PartnerSetoffReversal,
+    #[serde(rename = "partner_product_projection_gap")]
+    PartnerProductProjectionGap,
+    #[serde(rename = "partner_referral_projection_gap")]
+    PartnerReferralProjectionGap,
+}
+
+impl AccountingRecordKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Invoice => "invoice",
+            Self::CreditNote => "credit_note",
+            Self::PaymentAllocation => "payment_allocation",
+            Self::Refund => "refund",
+            Self::PartnerMovement => "partner_movement",
+            Self::PartnerPayout => "partner_payout",
+            Self::PartnerSetoff => "partner_setoff",
+            Self::PartnerSetoffReversal => "partner_setoff_reversal",
+            Self::PartnerProductProjectionGap => "partner_product_projection_gap",
+            Self::PartnerReferralProjectionGap => "partner_referral_projection_gap",
+        }
+    }
 }
 
 /// Accounting refund.

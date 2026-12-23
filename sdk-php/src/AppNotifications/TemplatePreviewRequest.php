@@ -12,7 +12,7 @@ namespace HaakCo\Custd\AppNotifications;
 final readonly class TemplatePreviewRequest
 {
     /**
-     * @param array<string, mixed>|null $variables
+     * @param array<string, mixed>|null $variables Values for the template's declared variables, by name.
      */
     public function __construct(
         public ?string $templateKey = null,

@@ -1,11 +1,3 @@
-export const APP_PROCESSING_MODES = {
-  deterministic: "deterministic",
-  auto: "auto",
-  vision: "vision",
-} as const;
-
-export type AppProcessingMode = (typeof APP_PROCESSING_MODES)[keyof typeof APP_PROCESSING_MODES];
-
 export const PROCESSING_MERGE_STRATEGIES = {
   keepUserEdits: "KEEP_USER_EDITS",
   preferNewResult: "PREFER_NEW_RESULT",

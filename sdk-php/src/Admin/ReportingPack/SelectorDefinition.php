@@ -14,7 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class SelectorDefinition
 {
     /**
-     * @param SelectorDefinitionType::* $type
+     * @param SelectorDefinitionType::* $type The JSON type the selector reads; empty when the selector is unset.
      */
     public function __construct(
         public string $selector,

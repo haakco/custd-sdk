@@ -4,8 +4,6 @@
 use crate::transport::percent_encode;
 use crate::{Error, Result};
 
-pub(crate) const SITE_DOMAINS: &str = "/api/v1/site-domains";
-
 pub(crate) const NO_BODY: Option<&()> = None;
 
 /// `path` with each set, non-empty query value in the given order, then `companySlug`.

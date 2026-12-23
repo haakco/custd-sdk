@@ -78,8 +78,18 @@ type MarkAccountHelpTicketReadRequest struct {
 type AccountHelpTicketDetail struct {
 	Ticket       SupportPublicTicketSummary `json:"ticket"`
 	Participants []SupportRequester         `json:"participants"`
-	Links        []SupportTicketLink        `json:"links"`
+	Links        []AccountHelpLink          `json:"links"`
 	Messages     []AccountHelpMessage       `json:"messages"`
+}
+
+// AccountHelpLink: Ticket link.
+type AccountHelpLink struct {
+	Kind      string     `json:"kind"`
+	ID        string     `json:"id"`
+	URL       string     `json:"url"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	Label     string     `json:"label,omitempty"`
+	LinkUUID  string     `json:"linkUuid,omitempty"`
 }
 
 // AccountHelpTicketLink: Ticket link input.

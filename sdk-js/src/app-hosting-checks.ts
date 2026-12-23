@@ -60,8 +60,6 @@ export const APP_HOSTING_PROBLEM_CODES = {
 
 export type AppHostingProblemCode = (typeof APP_HOSTING_PROBLEM_CODES)[keyof typeof APP_HOSTING_PROBLEM_CODES];
 
-export type AppHostingBucketVersioningState = "not_configured" | "pending" | "applied" | "degraded" | "refused";
-
 /** Refuses a removal that does not name what it removes. */
 export function assertRemovalConfirmation<T extends { confirm: string }>(query: T): T {
   const confirm = query.confirm.trim();

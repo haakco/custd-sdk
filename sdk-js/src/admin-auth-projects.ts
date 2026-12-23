@@ -31,12 +31,6 @@ export type ApplicationIdentityTraitValue =
   | ApplicationIdentityTraitValue[]
   | { [name: string]: ApplicationIdentityTraitValue };
 
-/** Whether an environment is served as a hosted application. */
-export type AuthProjectHostingMode = "disabled" | "enabled";
-
-/** One capability a hosted application turns on; the discovery document lists the enabled ones. */
-export type AuthProjectHostingCapability = "tracking" | "error_capture" | "app_data" | "sign_in";
-
 /**
  * One step of a realm provision, reported so a caller knows where it stopped.
  * The names match the service's ordering: the apply's implicit registration is

@@ -9,7 +9,8 @@ export type EventCategoryConfig = {
   name: string;
   retentionDays: number | null;
   isAudit: boolean;
-  rollupDimensions?: unknown;
+  /** Rollup slot to its ordered scope:key lookups. */
+  rollupDimensions?: Record<string, string[]>;
 };
 
 /** Event category config list response. */
@@ -34,7 +35,8 @@ export type EventTypeConfig = {
   retentionDays: number | null;
   categoryRetentionDays: number | null;
   categoryIsAudit: boolean;
-  rollupDimensions?: unknown;
+  /** Rollup slot to its ordered scope:key lookups. */
+  rollupDimensions?: Record<string, string[]>;
 };
 
 /** Event type config list response. */
@@ -50,8 +52,8 @@ export type EventTypeConfigUpdateRequest = {
 };
 
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
-const eventTypeConfigListResponseLists = ["eventTypes"];
-const eventCategoryConfigListResponseLists = ["eventCategories"];
+const eventTypeConfigListResponseLists = ["eventTypes", "eventTypes[].rollupDimensions.{}"];
+const eventCategoryConfigListResponseLists = ["eventCategories", "eventCategories[].rollupDimensions.{}"];
 
 /** Event types and categories. */
 export class EventTypeAdminClient {
@@ -74,8 +76,13 @@ export class EventTypeAdminClient {
    * Update event type.
    * @param slug Event type slug.
    */
-  async update(slug: string, body: EventTypeConfigUpdateRequest, options?: RequestOptions): Promise<void> {
-    return this.request<void>("PATCH", apiPath("/admin/event-types/{slug}", { slug }), body, options);
+  async update(
+    slug: string,
+    body: EventTypeConfigUpdateRequest,
+    companySlug?: string,
+    options?: RequestOptions,
+  ): Promise<void> {
+    return this.request<void>("PATCH", apiPath("/admin/event-types/{slug}", { slug }, { companySlug }), body, options);
   }
 
   /** List event categories. */

@@ -71,6 +71,7 @@ func (c *AuditAdminClient) ListEvents(ctx context.Context, query AuditListOption
 			"limit":              queryInteger(query.Limit),
 			"cursor":             queryText(query.Cursor),
 		},
+		actingCompany: true,
 	})
 	if err != nil {
 		return nil, err
@@ -91,6 +92,7 @@ func (c *AuditAdminClient) GetEvent(ctx context.Context, eventID string, queryVa
 			"scope":       queryText(query.Scope),
 			"companySlug": queryText(query.CompanySlug),
 		},
+		actingCompany: true,
 	})
 	if err != nil {
 		return nil, err

@@ -1,12 +1,4 @@
-import type { ClientSetupManifest } from "./admin-client-setup-calls.js";
-
-export type ClientSetupOAuthPurposeProfile =
-  | "ingest"
-  | "schema"
-  | "reporting"
-  | "lifecycle"
-  | "broker"
-  | "workflow_timing";
+import type { ClientSetupManifest, ClientSetupOAuthPurposeProfile } from "./admin-client-setup-calls.js";
 
 const setupManifestKeys = new Set([
   "schemas",

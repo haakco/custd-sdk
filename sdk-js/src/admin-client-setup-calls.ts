@@ -36,10 +36,19 @@ export type ClientSetupManifest = {
 /** O auth client desired. */
 export type ClientSetupOAuthClientDesiredState = {
   clientId: string;
-  purposeProfile: string;
+  purposeProfile: ClientSetupOAuthPurposeProfile;
   environment?: string;
   name?: string;
 };
+
+/** O auth client desired purpose profile. */
+export type ClientSetupOAuthPurposeProfile =
+  | "ingest"
+  | "schema"
+  | "reporting"
+  | "lifecycle"
+  | "broker"
+  | "workflow_timing";
 
 /** Operation pending status. */
 export type ClientSetupOperationPending = {
@@ -118,6 +127,7 @@ export type ClientSetupRetentionDesiredState = {
 export type ClientSetupSchemaDesiredState = {
   eventTypeSlug: string;
   version: string;
+  /** The JSON Schema document itself, not a string holding it. */
   schemaJson: unknown;
   enabled: boolean;
   dialect?: string;

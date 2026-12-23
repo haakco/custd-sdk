@@ -77,10 +77,10 @@ export type AdminPrivacyRulesResponse = {
 export type AdminPrivacyConsentRevokeRequest = {
   /** Tenant override for system administrators. */
   companySlug?: string;
-  /** Consent purpose: analytics, product_improvement, or marketing. */
-  purpose: string;
-  /** Source of the revocation (defaults to admin-api). */
-  source?: string;
+  /** Consent purpose. */
+  purpose: AdminPrivacyConsentPurpose;
+  /** Where the revocation came from, such as preference-center. */
+  source: string;
 };
 
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.

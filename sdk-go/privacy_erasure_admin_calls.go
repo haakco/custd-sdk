@@ -28,6 +28,7 @@ func (c *PrivacyErasureAdminClient) List(ctx context.Context, companySlug string
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -39,6 +40,7 @@ func (c *PrivacyErasureAdminClient) Get(ctx context.Context, requestUUID string,
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 

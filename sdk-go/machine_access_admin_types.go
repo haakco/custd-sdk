@@ -7,9 +7,20 @@ import (
 )
 
 type MachineAccessAreaSetting struct {
-	Area  string `json:"area"`
-	State string `json:"state"`
+	Area MachineAccessArea `json:"area"`
+	// Only a machine's own setting can be inherit, which leaves the area to the company's setting.
+	State MachineAccessState `json:"state"`
 }
+
+// MachineAccessState: Only a machine's own setting can be inherit, which leaves the area to the company's
+// setting.
+type MachineAccessState string
+
+const (
+	MachineAccessAllowed MachineAccessState = "allowed"
+	MachineAccessBlocked MachineAccessState = "blocked"
+	MachineAccessInherit MachineAccessState = "inherit"
+)
 
 type MachineAccessCompanyPolicy struct {
 	CompanySlug            string                     `json:"companySlug"`
@@ -32,12 +43,29 @@ type MachineAccessEffective struct {
 }
 
 type MachineAccessEffectiveArea struct {
-	Area         string `json:"area"`
-	Allowed      bool   `json:"allowed"`
-	DecidedBy    string `json:"decidedBy"`
-	CompanyState string `json:"companyState"`
-	MachineState string `json:"machineState"`
+	Area         MachineAccessArea         `json:"area"`
+	Allowed      bool                      `json:"allowed"`
+	DecidedBy    MachineAccessDecidedBy    `json:"decidedBy"`
+	CompanyState MachineAccessCompanyState `json:"companyState"`
+	MachineState MachineAccessState        `json:"machineState"`
 }
+
+// MachineAccessCompanyState: Machine access effective area company state.
+type MachineAccessCompanyState string
+
+const (
+	MachineAccessCompanyStateAllowed MachineAccessCompanyState = "allowed"
+	MachineAccessCompanyStateBlocked MachineAccessCompanyState = "blocked"
+)
+
+// MachineAccessDecidedBy: Machine access effective area decided by.
+type MachineAccessDecidedBy string
+
+const (
+	MachineAccessDecidedByCompany MachineAccessDecidedBy = "company"
+	MachineAccessDecidedByMachine MachineAccessDecidedBy = "machine"
+	MachineAccessDecidedByScope   MachineAccessDecidedBy = "scope"
+)
 
 type MachineAccessMachinePolicy struct {
 	CompanySlug string                     `json:"companySlug"`

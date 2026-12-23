@@ -7,7 +7,6 @@ use std::fmt;
 use serde::{Deserialize, Serialize};
 
 use crate::wire::null_as_empty;
-use crate::{InvoiceNoticeReason, InvoiceNoticeStatus};
 
 /// Accounting contract.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
@@ -134,6 +133,14 @@ impl AuthProjectProfileFieldEditableBy {
     }
 }
 
+/// Approval.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupApproval {
+    pub identity: String,
+    pub expires_at: String,
+}
+
 /// Asset hierarchy.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -238,6 +245,73 @@ pub struct CampaignTestSelection {
     pub revision: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub values: BTreeMap<String, String>,
+}
+
+/// Cleanup job.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupJob {
+    pub job_id: i64,
+    pub job_uuid: String,
+    pub status: String,
+    pub tenant_slug: String,
+    pub scope_hash: String,
+    pub hold_kind: String,
+    pub approval: CleanupApproval,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub items: Vec<CleanupJobItem>,
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_reason: Option<String>,
+}
+
+/// Cleanup job item.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupJobItem {
+    pub id: i64,
+    pub job_id: i64,
+    pub phase: String,
+    pub data_class: String,
+    pub storage_prefix: String,
+    pub selected_count: i64,
+    pub selected_bytes: i64,
+    pub deleted_count: i64,
+    pub verified_count: i64,
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub object_progress: Option<CleanupObjectProgress>,
+}
+
+/// Cleanup object progress.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CleanupObjectProgress {
+    pub source_kind: String,
+    pub cursor_direction: String,
+    pub cursor_id: i64,
+    pub batch_number: i64,
+    pub ledger_selected_count: i64,
+    pub provider_acknowledged_count: i64,
+    pub provider_request_count: i64,
+    pub provider_failure_count: i64,
+    pub selected_bytes: i64,
+    pub retry_count: i64,
+    pub pending_batch_key_count: i64,
+    pub last_progress_at: String,
+    pub version: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor_received_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_batch_identity: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_batch_attempt_count: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_batch_identity: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub pending_batch_terminal: Option<bool>,
 }
 
 /// Completed duration report adjustment input.
@@ -717,7 +791,7 @@ pub struct DashboardSharePolicy {
     pub relative_ranges: Vec<DashboardSharePolicyRelativeRanges>,
 }
 
-/// Dashboard share policy relative ranges.
+/// The last that many days, such as 7d.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum DashboardSharePolicyRelativeRanges {
     #[serde(rename = "1d")]
@@ -924,6 +998,28 @@ pub struct ReportingEmailDeliveryRecipients {
     pub complete: bool,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub recipients: Vec<ReportingEmailDeliveryRecipient>,
+}
+
+/// Error issue export row state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ErrorIssueState {
+    #[serde(rename = "open")]
+    Open,
+    #[serde(rename = "resolved")]
+    Resolved,
+    #[serde(rename = "ignored")]
+    Ignored,
+}
+
+impl ErrorIssueState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Resolved => "resolved",
+            Self::Ignored => "ignored",
+        }
+    }
 }
 
 /// Event rollup dimension.
@@ -1835,7 +1931,7 @@ pub struct ReportingPackMetric {
     pub label: String,
     pub kind: ReportingPackMetricKind,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub canonical_unit: Option<ReportingReconciliationResultUnit>,
+    pub canonical_unit: Option<CanonicalUnit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub denominator_metric: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -1950,49 +2046,6 @@ impl ReportingPackMetricCalculation {
             Self::TimeWeightedAverage => "timeWeightedAverage",
             Self::Rate => "rate",
             Self::Integral => "integral",
-        }
-    }
-}
-
-/// Pack metric canonical unit.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ReportingReconciliationResultUnit {
-    #[serde(rename = "W")]
-    W,
-    #[serde(rename = "kW")]
-    KW,
-    #[serde(rename = "Wh")]
-    Wh,
-    #[serde(rename = "kWh")]
-    KWh,
-    #[serde(rename = "V")]
-    V,
-    #[serde(rename = "A")]
-    A,
-    #[serde(rename = "L")]
-    L,
-    #[serde(rename = "Cel")]
-    Cel,
-    #[serde(rename = "By")]
-    By,
-    #[serde(rename = "1")]
-    N1,
-}
-
-impl ReportingReconciliationResultUnit {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::W => "W",
-            Self::KW => "kW",
-            Self::Wh => "Wh",
-            Self::KWh => "kWh",
-            Self::V => "V",
-            Self::A => "A",
-            Self::L => "L",
-            Self::Cel => "Cel",
-            Self::By => "By",
-            Self::N1 => "1",
         }
     }
 }
@@ -2608,7 +2661,7 @@ pub struct ReportingReconciliationResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub selected_source_series: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unit: Option<ReportingReconciliationResultUnit>,
+    pub unit: Option<CanonicalUnit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
 }
@@ -2652,6 +2705,17 @@ impl ReportingReconciliationResultStatus {
             Self::Unavailable => "unavailable",
         }
     }
+}
+
+/// Record.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct CompanyDomainRecord {
+    /// Always TXT.
+    pub r#type: String,
+    /// The record's full name, such as _custd-challenge.example.com.
+    pub name: String,
+    /// The record's value.
+    pub value: String,
 }
 
 /// Registration expiry.
@@ -3510,10 +3574,11 @@ pub struct SiteSearchTotals {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ReportingPackSelectorDefinition {
     pub selector: String,
+    /// The JSON type the selector reads; empty when the selector is unset.
     pub r#type: ReportingPackSelectorDefinitionType,
 }
 
-/// Selector definition type.
+/// The JSON type the selector reads; empty when the selector is unset.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ReportingPackSelectorDefinitionType {
     #[serde(rename = "")]
@@ -3544,9 +3609,9 @@ impl ReportingPackSelectorDefinitionType {
 pub struct ReportingPackSemanticSeries {
     pub key: String,
     pub measurement_kind: ReportingPackMetricMeasurementKind,
-    pub canonical_unit: ReportingReconciliationResultUnit,
+    pub canonical_unit: CanonicalUnit,
     #[serde(default, deserialize_with = "null_as_empty")]
-    pub allowed_source_units: Vec<ReportingReconciliationResultUnit>,
+    pub allowed_source_units: Vec<CanonicalUnit>,
     pub expected_cadence_seconds: i64,
     pub maximum_gap_seconds: i64,
     #[serde(default, deserialize_with = "null_as_empty")]
@@ -4098,6 +4163,31 @@ impl SiteIdentityMode {
         match self {
             Self::Cookieless => "cookieless",
             Self::Extended => "extended",
+        }
+    }
+}
+
+/// Site dns check state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteDnsCheckState {
+    #[serde(rename = "queued")]
+    Queued,
+    #[serde(rename = "running")]
+    Running,
+    #[serde(rename = "completed")]
+    Completed,
+    #[serde(rename = "failed")]
+    Failed,
+}
+
+impl SiteDnsCheckState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::Failed => "failed",
         }
     }
 }
@@ -4994,6 +5084,64 @@ pub struct SiteTopicTrends {
     pub empty_cause: Option<SiteTrendEmptyCause>,
 }
 
+/// Site traffic count.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SiteTrafficCount {
+    /// (other) collects the rest beyond each day's top rows.
+    pub key: String,
+    pub requests: i64,
+}
+
+/// Site traffic coverage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteTrafficCoverage {
+    pub hours_expected: i64,
+    /// Hours read whole.
+    pub hours_read: i64,
+    /// Hours read in part (a line cap or read budget); their numbers are a lower bound.
+    pub hours_partial: i64,
+    /// Hours whose read failed; they are retried.
+    pub hours_failed: i64,
+    /// Hours not read yet, or read before the domain was added.
+    pub hours_missing: i64,
+    /// Every expected hour was read whole.
+    pub complete: bool,
+}
+
+/// Site traffic crawler.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteTrafficCrawler {
+    /// Crawler slug, such as googlebot or gptbot; other-bot is any other self-declared bot.
+    pub crawler: String,
+    pub identity: SiteTrafficCrawlerIdentity,
+    /// The crawler fetches pages for an AI assistant or its training.
+    pub ai: bool,
+    pub requests: i64,
+    /// Requests answered 404.
+    pub not_found: i64,
+}
+
+/// Site traffic crawler identity.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteTrafficCrawlerIdentity {
+    #[serde(rename = "verified")]
+    Verified,
+    #[serde(rename = "claims_to_be")]
+    ClaimsToBe,
+}
+
+impl SiteTrafficCrawlerIdentity {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Verified => "verified",
+            Self::ClaimsToBe => "claims_to_be",
+        }
+    }
+}
+
 /// Site trend month.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct SiteTrendMonth {
@@ -5211,7 +5359,7 @@ pub struct ReportingSourceContribution {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub stale: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unit: Option<ReportingReconciliationResultUnit>,
+    pub unit: Option<CanonicalUnit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<f64>,
 }
@@ -5248,7 +5396,7 @@ pub struct ReportingPackSourceReconciliation {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub absolute_tolerance: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub canonical_unit: Option<ReportingReconciliationResultUnit>,
+    pub canonical_unit: Option<CanonicalUnit>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relative_tolerance: Option<f64>,
 }
@@ -5293,7 +5441,7 @@ pub struct ReportingPackSourceSeries {
 pub struct ReportingPackSteppedRateSchedule {
     pub key: String,
     pub usage_metric: String,
-    pub usage_unit: ReportingReconciliationResultUnit,
+    pub usage_unit: CanonicalUnit,
     pub timezone: String,
     pub billing_boundary: ReportingPackSteppedRateScheduleBillingBoundary,
     pub effective_from: String,
@@ -5450,6 +5598,51 @@ pub struct ReportingPackTrustDiagnostics {
     pub safe_fields: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub redaction_guard: Vec<String>,
+}
+
+/// A measured value's unit, as a UCUM code. `W`: watts; `kW`: kilowatts; `Wh`: watt-hours; `kWh`:
+/// kilowatt-hours; `V`: volts; `A`: amperes; `L`: litres; `Cel`: degrees Celsius; `By`: bytes; `1`:
+/// a plain number with no unit.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum CanonicalUnit {
+    #[serde(rename = "W")]
+    W,
+    #[serde(rename = "kW")]
+    KW,
+    #[serde(rename = "Wh")]
+    Wh,
+    #[serde(rename = "kWh")]
+    KWh,
+    #[serde(rename = "V")]
+    V,
+    #[serde(rename = "A")]
+    A,
+    #[serde(rename = "L")]
+    L,
+    #[serde(rename = "Cel")]
+    Cel,
+    #[serde(rename = "By")]
+    By,
+    #[serde(rename = "1")]
+    N1,
+}
+
+impl CanonicalUnit {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::W => "W",
+            Self::KW => "kW",
+            Self::Wh => "Wh",
+            Self::KWh => "kWh",
+            Self::V => "V",
+            Self::A => "A",
+            Self::L => "L",
+            Self::Cel => "Cel",
+            Self::By => "By",
+            Self::N1 => "1",
+        }
+    }
 }
 
 /// Warning.
@@ -5653,11 +5846,83 @@ pub struct StorefrontDataSpaceCapacity {
 }
 
 /// Invoice notice.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct InvoiceNotice {
     pub status: InvoiceNoticeStatus,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<InvoiceNoticeReason>,
+}
+
+/// Invoice notice reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum InvoiceNoticeReason {
+    #[serde(rename = "invalid_document")]
+    InvalidDocument,
+    #[serde(rename = "payload_mismatch")]
+    PayloadMismatch,
+}
+
+impl InvoiceNoticeReason {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::InvalidDocument => "invalid_document",
+            Self::PayloadMismatch => "payload_mismatch",
+        }
+    }
+}
+
+/// Invoice notice status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum InvoiceNoticeStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "queued")]
+    Queued,
+    #[serde(rename = "sent")]
+    Sent,
+    #[serde(rename = "failed")]
+    Failed,
+    #[serde(rename = "unknown")]
+    Unknown,
+    #[serde(rename = "seller_unavailable")]
+    SellerUnavailable,
+    #[serde(rename = "review_required")]
+    ReviewRequired,
+}
+
+impl InvoiceNoticeStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::Queued => "queued",
+            Self::Sent => "sent",
+            Self::Failed => "failed",
+            Self::Unknown => "unknown",
+            Self::SellerUnavailable => "seller_unavailable",
+            Self::ReviewRequired => "review_required",
+        }
+    }
+}
+
+/// Invoice status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum StorefrontInvoiceStatus {
+    #[serde(rename = "open")]
+    Open,
+    #[serde(rename = "paid")]
+    Paid,
+}
+
+impl StorefrontInvoiceStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Open => "open",
+            Self::Paid => "paid",
+        }
+    }
 }
 
 /// Meter.
@@ -5850,6 +6115,68 @@ pub struct UsageWindowEvidence {
     pub calculation_version: i64,
 }
 
+/// Event batch response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct SendEventsResponse {
+    pub success: bool,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub results: Vec<EventIngestResult>,
+}
+
+/// Event batch result.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EventIngestResult {
+    pub event_uuid: String,
+    pub success: bool,
+    pub status: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<Problem>,
+}
+
+/// Field error.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct FieldError {
+    pub field: String,
+    pub code: String,
+    pub message: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subject: Option<String>,
+}
+
+/// Framing type.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ParserFramingType {
+    #[serde(rename = "none")]
+    None,
+    #[serde(rename = "docker-json")]
+    DockerJson,
+    #[serde(rename = "k8s-cri")]
+    K8sCri,
+    #[serde(rename = "php-multiline")]
+    PhpMultiline,
+}
+
+impl ParserFramingType {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::None => "none",
+            Self::DockerJson => "docker-json",
+            Self::K8sCri => "k8s-cri",
+            Self::PhpMultiline => "php-multiline",
+        }
+    }
+}
+
+/// Ingest response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EventIngestReceipt {
+    pub success: bool,
+    pub event_uuid: String,
+}
+
 /// Parser preview definition parser type.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum ParserType {
@@ -5878,27 +6205,69 @@ impl ParserType {
     }
 }
 
-/// Omitted means none.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum ParserFramingType {
-    #[serde(rename = "none")]
-    None,
-    #[serde(rename = "docker-json")]
-    DockerJson,
-    #[serde(rename = "k8s-cri")]
-    K8sCri,
-    #[serde(rename = "php-multiline")]
-    PhpMultiline,
+/// Problem.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Problem {
+    #[serde(rename = "type", default)]
+    pub problem_type: String,
+    #[serde(default)]
+    pub title: String,
+    #[serde(default)]
+    pub status: i64,
+    #[serde(default)]
+    pub retryability: String,
+    #[serde(default)]
+    pub next_action: ProblemNextActionHint,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub field_errors: Vec<FieldError>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub fields: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub instance: Option<String>,
+    /// The setting that refused a machine caller, with the code machine_access_blocked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine_access: Option<MachineAccessBlock>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trace_id: Option<String>,
 }
 
-impl ParserFramingType {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::None => "none",
-            Self::DockerJson => "docker-json",
-            Self::K8sCri => "k8s-cri",
-            Self::PhpMultiline => "php-multiline",
-        }
-    }
+/// Problem machine access.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MachineAccessBlock {
+    #[serde(default)]
+    pub area: String,
+    #[serde(default)]
+    pub blocked_by: String,
+    #[serde(default)]
+    pub company_slug: String,
+    #[serde(default)]
+    pub client_id: String,
+}
+
+/// Problem next action hint.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProblemNextActionHint {
+    #[serde(default)]
+    pub action: String,
+    /// 1 to 16.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_retries: Option<i64>,
+    /// 0 to 3600.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub poll_after_seconds: Option<i64>,
 }

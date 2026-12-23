@@ -5,7 +5,7 @@
 use serde::de::IgnoredAny;
 
 use crate::api_path::{NO_BODY, path_value};
-use crate::client::CustdClient;
+use crate::client::{CustdClient, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::{
     CreateEnvironmentServerCredentialRequest, EnvironmentServerCredential,
@@ -24,7 +24,12 @@ impl CustdClient {
             "/api/v1/admin/environments/{}/server-credentials",
             path_value(environment_id)?
         );
-        self.call(Method::Post, &path, Some(request))
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// List an environment's server credentials.
@@ -36,7 +41,12 @@ impl CustdClient {
             "/api/v1/admin/environments/{}/server-credentials",
             path_value(environment_id)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Update an environment server credential's services.
@@ -51,7 +61,12 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(client_id)?
         );
-        self.call(Method::Patch, &path, Some(request))
+        self.call_with_headers(
+            Method::Patch,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
+        )
     }
 
     /// Delete an environment server credential.
@@ -65,8 +80,13 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(client_id)?
         );
-        self.call(Method::Delete, &path, NO_BODY)
-            .map(|_: IgnoredAny| ())
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+        .map(|_: IgnoredAny| ())
     }
 
     /// Replace an environment server credential secret.
@@ -80,6 +100,11 @@ impl CustdClient {
             path_value(environment_id)?,
             path_value(client_id)?
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 }

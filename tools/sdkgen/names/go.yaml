@@ -13,8 +13,8 @@
 #             argument carries; of two structs the first carries the path and the second the query.
 #             `bearer` is an application user's access token. company: overrides the client.
 #             fields: Go field names in such a struct. from_body: parameters read from the body's field of that name.
-#             omit: optional parameters no
-#             argument carries. metadata: overrides the client.
+#             omit: the optional parameters, answer headers and `body` that the method leaves out.
+#             metadata: overrides the client.
 #             validate: calls the body's Validate method before sending. check: a Go call that refuses the arguments.
 #             complete: refuses an answer that lacks a required field.
 #             verify: a Go function that refuses the answer. raw_body: takes the body as JSON text.
@@ -52,7 +52,7 @@ clients:
   auth_project_principals: {client: AuthProjectAdminClient, file: auth_project_admin, surface: admin, options: AuthProjectRequestOptions}
   auth_directories: {client: AuthProjectAdminClient, file: auth_project_admin, surface: admin, options: AuthProjectRequestOptions}
   auth_domain_monitoring: {client: CustdClient, file: custd, surface: public, via: c, holds: handwritten}
-  company_domains: {client: CompanyDomainAdminClient, file: company_domain_admin, surface: admin}
+  company_domains: {client: CompanyDomainAdminClient, file: company_domain_admin, surface: admin, company: config}
   domain_releases: {client: DomainReleaseAdminClient, file: domain_release_admin, surface: admin}
   protected_domains: {client: ProtectedDomainAdminClient, file: protected_domain_admin, surface: admin}
   protected_domain_sync: {client: ProtectedDomainSyncClient, file: protected_domain_sync, surface: plain}
@@ -359,7 +359,9 @@ operations:
   resumeAppHostingSchedule: {method: ResumeSchedule, args: [AppHostingEnvironment, key]}
   runAppHostingScheduleNow: {method: RunScheduleNow, args: [AppHostingEnvironment, key]}
   setAppHostingSecret: {method: SetSecret, args: [AppHostingEnvironment, name, body.value]}
-  giveAppHostingServerCredential: {method: GiveServerCredential, args: [AppHostingEnvironment]}
+  giveAppHostingServerCredential:
+    method: GiveServerCredential
+    args: [AppHostingEnvironment, X-Custd-Owning-User-UUID]
   getAppHostingStatus: {method: Status, args: [AppHostingEnvironment]}
   # app_hosting_databases
   restoreAppHostingBucketObject: {method: RestoreBucketObject, args: [AppHostingEnvironment, body], validate: true}
@@ -469,7 +471,7 @@ operations:
   # offboarding
   requestOffboarding: {args: [body, Idempotency-Key]}
   acknowledgeOffboarding: {method: Acknowledge}
-  executeOffboarding: {method: Execute}
+  executeOffboarding: {method: Execute, omit: [body]}
   exportOffboarding: {method: Export}
   previewOffboarding: {method: Preview}
   getOffboardingReceipt: {method: Receipt}
@@ -518,7 +520,7 @@ operations:
   runScheduledTaskNow: {method: RunScheduledTaskWithOptions}
   approveDirectoryStoreErase: {args: [ref, body.reason]}
   # rls
-  createRLSPlan: {method: CreatePlan}
+  createRLSPlan: {method: CreatePlan, args: [body, Idempotency-Key]}
   executeRLSPlan: {method: ExecutePlan, args: [planUuid, body, Idempotency-Key]}
   getRLSPlanProof: {method: GetPlanProof}
   getRLSStatus: {method: Status}
@@ -533,9 +535,6 @@ operations:
   # data_cleanup
   runRetentionCleanup: {method: Cleanup}
   checkRawEventIntegrity: {method: CheckIntegrity}
-  listCleanupJobs: {surface: cleanupJobs}
-  cancelCleanupJob: {surface: cleanupJobs}
-  getCleanupJobProof: {surface: cleanupJobs}
   reprocessRejectedEvents: {method: Reprocess}
   # site_access_logs
   replayAccessLogHour: {args: [body.hourStart]}
@@ -651,7 +650,7 @@ operations:
   listSiteAppLinkSuggestions: {method: ListAppLinkSuggestions}
   setSiteAppEnvironment: {method: SetAppEnvironment}
   # site_config
-  getSiteConfig: {method: GetPublicConfig, surface: plain}
+  getSiteConfig: {method: GetPublicConfig, surface: plain, omit: [If-None-Match, ETag]}
   # site_domains
   createSiteDomain: {method: Create}
   listSiteDomains: {method: List}
@@ -1038,8 +1037,6 @@ operations:
   listMonitoringAlerts: {method: MonitoringAlerts, wrap: {type: IngestMonitoringAlertList, field: Alerts}}
   getMonitoringSummary: {method: MonitoringSummary, omit: [counters]}
   getSystemMonitoringSummary: {method: SystemMonitoringSummary}
-  createCleanupJob: {surface: cleanupJobs}
-  getCleanupJob: {surface: cleanupJobs}
   # account
   getCurrentAccount: {method: GetAccount, metadata: true}
   # app_notifications
@@ -1090,22 +1087,7 @@ types:
   admin-api:AccessLogHourReplayRequest: adminAccessLogHourReplayRequest
   admin-api:AccountingEvidenceCreateRequestKind: AccountingEvidenceKind
   admin-api:AccountingEvidenceCreateRequestTargetKind: AccountingEvidenceKind
-  admin-api:AccountingEvidenceCreateRequestUnit:
-    name: Unit
-    values:
-      W: Watt
-      kW: Kilowatt
-      Wh: WattHour
-      kWh: KilowattHour
-      V: Volt
-      A: Ampere
-      L: Litre
-      Cel: Celsius
-      By: Byte
-      "1": None
-    valid: true
   admin-api:AccountingEvidenceTargetKind: AccountingEvidenceKind
-  admin-api:AccountingEvidenceUnit: Unit
   admin-api:ActOnAuthDirectoryAction: {name: AuthProjectDirectoryAction, prefix: AuthProjectDirectory}
   admin-api:ActivationRuleIdentity: {name: IdentityRole, valid: true}
   admin-api:ActivityRuleIdentity: IdentityRole
@@ -1121,6 +1103,7 @@ types:
   admin-api:AnnotationSchema: TimePlanAnnotationSchema
   admin-api:AnnotationSchemaAllowedTypes: TimePlanAnnotationType
   admin-api:AnnotationSchemaFields: {name: TimePlanAnnotationField, prefix: TimePlanAnnotation}
+  admin-api:AppCreationTrafficReporting: AppTrafficReporting
   admin-api:AppEnvironmentAlertDestination: EnvironmentAlertDestination
   admin-api:AppErrorMessageCaptureResponse: EnvironmentErrorMessageCaptureResponse
   admin-api:AppHostingBackupSource: AppHostingDatabaseBackupSource
@@ -1131,8 +1114,7 @@ types:
   admin-api:AppHostingExtraStoragePolicy: AppHostingExtraStorage
   admin-api:AppHostingOrgDatabaseRestore: AppHostingScopedDatabaseRestore
   admin-api:AppHostingPackageBudget: AppHostingPackage
-  admin-api:AppHostingPackageBudgetSize: {values: {"1x": Value1X, "2x": Value2X, "3x": Value3X}}
-  admin-api:AppHostingServerPackageSize: {values: {"1x": Value1X, "2x": Value2X, "3x": Value3X}}
+  admin-api:AppHostingPackageSize: {values: {"1x": Value1X, "2x": Value2X, "3x": Value3X}}
   admin-api:AppHostingStorage: AppHostingStorageVolume
   admin-api:AppItemEnvironmentLinkKind: AppItemKind
   admin-api:AppItemEnvironmentLinkRole: AppItemRole
@@ -1140,6 +1122,7 @@ types:
   admin-api:AppLinkSuggestion: SiteAppLinkSuggestion
   admin-api:AppLinkSuggestionsResponse: SiteAppLinkSuggestionsResponse
   admin-api:AppPrincipalAuthorityResponse: AppPrincipalAuthorityDecision
+  admin-api:AppReasonCode: {prefix: AppReason}
   admin-api:AppServerCredentialScopeAuditItem: AppServerCredentialScopeProblem
   admin-api:AppServerCredentialScopeAuditResponse: AppServerCredentialScopeAudit
   admin-api:AppSignInRequestMode: AppSignInMode
@@ -1164,6 +1147,8 @@ types:
   admin-api:AuthDirectoryStoreEraseApprovalRequest: directoryStoreEraseApprovalRequest
   admin-api:AuthDomainBindingLifecycle: {name: AuthProjectDomainLifecycle, prefix: AuthProjectDomain}
   admin-api:AuthDomainBindingStatus: {name: AuthProjectDomainStatus, prefix: AuthProjectDomain}
+  admin-api:AuthDomainImageOverrideSetRequestComponent: AuthDomainImageComponent
+  admin-api:AuthDomainImageOverrideStatusComponent: AuthDomainImageComponent
   admin-api:AuthDomainImagesConvergence: {name: AuthProjectDomainConvergence, prefix: AuthProjectDomain}
   admin-api:AuthDomainImagesSource: AuthProjectDomainImageSource
   admin-api:AuthEnvironmentReleasedResources: AuthProjectEnvironmentReleasedResources
@@ -1174,6 +1159,7 @@ types:
   admin-api:AuthProjectSummaryAudienceEntitlementMode: AuthProjectAudienceEntitlementMode
   admin-api:AuthProjectSummaryIdentityMode: AuthProjectIdentityMode
   admin-api:BindAuthDomainRequest: AuthProjectDomainBindRequest
+  admin-api:BindReportingPackSetupTemplateKind: ReportingPackSetupTemplateKind
   admin-api:BootstrapStatus: PreparedDataBootstrapStatus
   admin-api:BootstrapStatusRetryability: Retryability
   admin-api:BootstrapStatusState: ClientBootstrapState
@@ -1292,6 +1278,8 @@ types:
     values: {"1d": Range1Day, "7d": Range7Days, "14d": Range14Days, "30d": Range30Days, "90d": Range90Days}
   admin-api:DataLabelDefinitionCreateRequestPropagationPolicy: DataLabelPropagationPolicy
   admin-api:DataLabelDefinitionCreateRequestSensitivity: DataLabelSensitivity
+  admin-api:DataLabelDefinitionPropagationPolicy: DataLabelPropagationPolicy
+  admin-api:DataLabelDefinitionSensitivity: DataLabelSensitivity
   admin-api:DataLabelDefinitionUpdateRequestPropagationPolicy: DataLabelPropagationPolicy
   admin-api:DataLabelDefinitionUpdateRequestSensitivity: DataLabelSensitivity
   admin-api:DataScopeGrantRequest: DataScopeGrant
@@ -1322,6 +1310,7 @@ types:
   admin-api:DeployCredential: AppDeployCredential
   admin-api:DescriptiveLabel: DescriptiveDataLabel
   admin-api:DescriptiveLabelCatalogue: DataLabelCatalogue
+  admin-api:DescriptiveLabelSensitivity: DataLabelSensitivity
   admin-api:DesiredState: AuthProjectDesiredState
   admin-api:DesiredStateApplicationSessionPolicy:
     name: AuthProjectApplicationSessionPolicy
@@ -1344,6 +1333,7 @@ types:
   admin-api:DiscoverySignIn: AppDiscoverySignIn
   admin-api:DomainMove: AdminDomainMove
   admin-api:DomainMoveDiffRecord: AdminDomainMoveDiffRecord
+  admin-api:DomainMoveDiffRecordRecordType: AdminDNSLookupRecordType
   admin-api:DomainMoveDirection:
     prefix: AdminMoveDirection
     values: {move_in: In, move_out: Out, nameserver_change: Nameserver}
@@ -1382,6 +1372,7 @@ types:
   admin-api:EnvironmentRoleUpdateRequest: AuthProjectRoleUpdateRequest
   admin-api:ErrorAlertRoute: SiteErrorAlertRoute
   admin-api:ErrorIssueExportRequestFormat: ErrorIssueExportFormat
+  admin-api:ErrorIssueExportRowState: ErrorIssueState
   admin-api:ErrorIssueStateRequestState: ErrorIssueState
   admin-api:EvaluationResponse: WorkflowTimingEvaluation
   admin-api:EvaluationResponseState: WorkflowTimingState
@@ -1391,6 +1382,7 @@ types:
   admin-api:EventTypeConfigUpdateRequest: {always: [retentionDays]}
   admin-api:Exception: ErrorIssueException
   admin-api:ExcludedStepOutcome: WorkflowTimingExcludedStep
+  admin-api:ExecuteRequest: {by_hand: "never sent: Custd refuses every field in it"}
   admin-api:ExecutiveComparisonResultBasis: {name: ExecutiveComparisonBasis, prefix: ExecutiveComparison, valid: true}
   admin-api:ExecutiveConfidenceStatus: ReportingTrustStatus
   admin-api:ExecutiveReportDefinitionComparisonBasis: ExecutiveComparisonBasis
@@ -1492,8 +1484,10 @@ types:
   admin-api:HostedAppRemovalResult: HostedAppRemoval
   admin-api:HostedSignIn: AuthProjectHostedSignIn
   admin-api:Hosting: AuthProjectHosting
+  admin-api:HostingCapabilities: {name: AuthProjectHostingCapability, prefix: AuthProjectHosting}
   admin-api:HostingConnectionSetRequest: SendingConnectionRequest
   admin-api:HostingIngestTarget: AuthProjectHostingIngestTarget
+  admin-api:HostingMode: {prefix: AuthProjectHosting}
   admin-api:HostingStatus: AuthProjectHostingStatus
   admin-api:ImpersonationSessionEnd: ImpersonationSessionStateResponse
   admin-api:InboundEmailDomain: CampaignInboundEmailDomain
@@ -1517,8 +1511,10 @@ types:
   admin-api:InvitationRevocationRequest: AuthProjectInvitationRevocationRequest
   admin-api:InvitationView: AuthProjectInvitation
   admin-api:LeadScoreRule: {name: CampaignLeadScoreRule, pointer: [dateValue, textValue]}
+  admin-api:LeadScoreRuleFieldType: CampaignContactFieldType
   admin-api:LeadScoreRuleList: CampaignLeadScoreRuleList
   admin-api:LeadScoreRuleRequest: {name: CampaignLeadScoreRuleRequest, pointer: [dateValue, textValue]}
+  admin-api:LeadScoreRuleRequestFieldType: CampaignContactFieldType
   admin-api:LeadScoreRuleRequestTriggerKind: {name: CampaignLeadScoreTriggerKind, prefix: CampaignLeadScoreTrigger}
   admin-api:LeadScoreRuleTriggerKind: CampaignLeadScoreTriggerKind
   admin-api:LighthouseDiagnostics: AdminSiteLighthouseDiagnostics
@@ -1541,6 +1537,8 @@ types:
   admin-api:LighthouseRunOutcome: {name: AdminSiteLighthouseOutcome, prefix: AdminSiteLighthouse}
   admin-api:LighthouseRunProfile: AdminSiteLighthouseProfile
   admin-api:LighthouseScores: AdminSiteLighthouseScores
+  admin-api:ListAdminUsersGlobalState: AdminUserGlobalState
+  admin-api:ListAdminUsersMembershipState: AdminUserMembershipState
   admin-api:ListAuditEventsScope: AuditScope
   admin-api:ListDataScopeGrantsKind: {name: DataScopePrincipalKind, prefix: DataScopePrincipal}
   admin-api:ListErrorIssuesSort: ErrorIssueSort
@@ -1552,6 +1550,15 @@ types:
   admin-api:ListSiteSearchRowsProvider: AdminSiteSearchProvider
   admin-api:ListTicketsResponse: ListSupportTicketsResponse
   admin-api:ListUncertaintyModelsSource: UncertaintyModelSource
+  admin-api:MachineAccessAreaSettingArea:
+    name: MachineAccessArea
+    prefix: MachineAccess
+    values: {provisioning_credentials: Provisioning}
+  admin-api:MachineAccessAreaSettingState: {name: MachineAccessState, prefix: MachineAccess}
+  admin-api:MachineAccessEffectiveAreaArea: MachineAccessArea
+  admin-api:MachineAccessEffectiveAreaCompanyState: MachineAccessCompanyState
+  admin-api:MachineAccessEffectiveAreaDecidedBy: MachineAccessDecidedBy
+  admin-api:MachineAccessEffectiveAreaMachineState: MachineAccessState
   admin-api:MailCheck: AdminMailCheck
   admin-api:MailCheckKind:
     prefix: AdminMailCheck
@@ -1596,7 +1603,9 @@ types:
   admin-api:MeasurementSeriesCreateRequest: MeasurementSeriesCreate
   admin-api:MeasurementSeriesResponse: MeasurementSeries
   admin-api:MeasurementSignalSource: PredictionSignalSource
-  admin-api:MeasurementSignalSourceCreateRequest: PredictionSignalSourceCreateRequest
+  admin-api:MeasurementSignalSourceCreateRequest:
+    name: PredictionSignalSourceCreateRequest
+    pointer: [configuration]
   admin-api:MeasurementSignalSourceListResponse: PredictionSignalSourceListResponse
   admin-api:MeasurementTargetCreateRequest: MeasurementTargetCreate
   admin-api:MeasurementTargetResponse: MeasurementTarget
@@ -1676,7 +1685,6 @@ types:
   admin-api:OutcomeCounts: {name: WorkflowTimingOutcomeCounts, fields: {skippedAttempts: SkippedSteps}}
   admin-api:PackExportFormats: ExportFormat
   admin-api:PackMetricCalculation: {name: CalculationType, prefix: Calculation, valid: true}
-  admin-api:PackMetricCanonicalUnit: Unit
   admin-api:PackMetricFlowResult: {name: FlowResult, valid: true}
   admin-api:PackMetricKind: {name: MetricKind, valid: true}
   admin-api:PackMetricMeasurementKind: {name: MeasurementKind, valid: true}
@@ -1751,7 +1759,6 @@ types:
   admin-api:Recipient: CampaignEmailRecipient
   admin-api:ReconciliationResultAvailability: ReconciliationAvailability
   admin-api:ReconciliationResultStatus: ReconciliationStatus
-  admin-api:ReconciliationResultUnit: Unit
   admin-api:Record: CompanyDomainRecord
   admin-api:RegistrationExpiry: AdminSiteRegistration
   admin-api:RegistrationPeriod: AdminSiteRegistrationPeriod
@@ -1790,6 +1797,7 @@ types:
   admin-api:ReportingPackGenerationAcknowledgementStatus: ReportingPackGenerationAcknowledgement
   admin-api:ReportingPackGenerationStatus: ReportingPackGenerationStatusResponse
   admin-api:ReportingPackGenerationStatusGeneration: ReportingPackGenerationStatusDetail
+  admin-api:ReportingPackSetupTemplateBindResponseKind: ReportingPackSetupTemplateKind
   admin-api:ReportingPackValidateRequest: ReportingPackDraftCreate
   admin-api:ReportingPackValidationResponse: ReportingPackValidateResponse
   admin-api:ReportingTrust: RenderedReportingTrust
@@ -1813,6 +1821,7 @@ types:
   admin-api:RetentionPolicyUpsertRequestScope: RetentionScope
   admin-api:RetentionRunRecord: RetentionRun
   admin-api:RetrySiteSearchImportProvider: AdminSiteSearchProvider
+  admin-api:RevokePrivacyConsentPurpose: PrivacyConsentPurpose
   admin-api:RoundingPolicyMode: {name: RoundingMode, prefix: Rounding, valid: true}
   admin-api:RoutingRules: AppReleaseRouting
   admin-api:Row: UsageRow
@@ -1905,8 +1914,6 @@ types:
   admin-api:SearchUnavailable: AdminSiteSearchUnavailable
   admin-api:SearchUnavailableProvider: AdminSiteSearchProvider
   admin-api:SelectorDefinitionType: {name: SelectorType, values: {"": None}, valid: true}
-  admin-api:SemanticSeriesAllowedSourceUnits: Unit
-  admin-api:SemanticSeriesCanonicalUnit: Unit
   admin-api:SemanticSeriesMeasurementKind: MeasurementKind
   admin-api:ServerCredential: EnvironmentServerCredential
   admin-api:ServerCredentialCreateRequest: CreateEnvironmentServerCredentialRequest
@@ -2143,6 +2150,7 @@ types:
     always: [brandNames, competitorDomains, markets]
   admin-api:SiteRankings: AdminSiteRankings
   admin-api:SiteRankingsPool: {name: AdminSiteSearchPoolMembership, prefix: AdminSiteSearchPool}
+  admin-api:SiteReferrerClass: AdminSiteReferrerClass
   admin-api:SiteReferringDomain: AdminSiteReferringDomain
   admin-api:SiteReferringDomains: AdminSiteReferringDomains
   admin-api:SiteReferringDomainsRole: AdminSiteWebRole
@@ -2197,10 +2205,22 @@ types:
   admin-api:SiteTopicTrendStatus: AdminSiteTrendStatus
   admin-api:SiteTopicTrends: AdminSiteTopicTrends
   admin-api:SiteTopicTrendsEmptyCause: AdminSiteTrendEmptyCause
+  admin-api:SiteTraffic: AdminSiteTraffic
   admin-api:SiteTrafficCount: AdminSiteTrafficCount
   admin-api:SiteTrafficCoverage: AdminSiteTrafficCoverage
   admin-api:SiteTrafficCrawler: AdminSiteTrafficCrawler
   admin-api:SiteTrafficCrawlerIdentity: {name: AdminSiteCrawlerIdentity, prefix: AdminSiteCrawler}
+  admin-api:SiteTrafficDay: AdminSiteTrafficDay
+  admin-api:SiteTrafficDayCoverage: {name: AdminSiteTrafficCoverageState, prefix: AdminSiteTrafficCoverage}
+  admin-api:SiteTrafficReferrer: AdminSiteTrafficReferrer
+  admin-api:SiteTrafficReferrerClass: AdminSiteTrafficReferrerClass
+  admin-api:SiteTrafficSlowPath:
+    name: AdminSiteTrafficSlowPath
+    fields: {maxMs: MaxMs, p50Ms: P50Ms, p95Ms: P95Ms, p99Ms: P99Ms, peakP95Ms: PeakP95Ms}
+  admin-api:SiteTrafficSlowPathDay:
+    name: AdminSiteTrafficSlowPathDay
+    fields: {maxMs: MaxMs, p50Ms: P50Ms, p95Ms: P95Ms, p99Ms: P99Ms}
+  admin-api:SiteTrafficTotals: {name: AdminSiteTrafficTotals, fields: {p50Ms: P50Ms, p95Ms: P95Ms, p99Ms: P99Ms}}
   admin-api:SiteTrendMonth: AdminSiteTrendMonth
   admin-api:SiteUpdateRequest: AdminSiteUpdate
   admin-api:SiteUpdateRequestIdentityMode: BrowserIdentityMode
@@ -2242,12 +2262,11 @@ types:
   admin-api:SocialProviderStatusState: AuthProjectSocialProviderState
   admin-api:SocialSignIn: AuthProjectSocialSignIn
   admin-api:SocialSignInStatus: AuthProjectSocialSignInStatus
+  admin-api:SourceConfig: PredictionSourceConfig
   admin-api:SourceContributionAvailability: ReconciliationAvailability
-  admin-api:SourceContributionUnit: Unit
   admin-api:SourceMapListResponse: ErrorSourceMapListResponse
   admin-api:SourceMapReleaseDeleteResponse: ErrorSourceMapReleaseDeleteResponse
   admin-api:SourceMapSummary: {name: ErrorSourceMapSummary, fields: {contentSha256: ContentSha256}}
-  admin-api:SourceReconciliationCanonicalUnit: Unit
   admin-api:SourceReconciliationMode: {name: SourceSelectionMode, prefix: SourceSelection, valid: true}
   admin-api:StartDomainMoveRequest: AdminStartDomainMoveRequest
   admin-api:StartDomainMoveRequestDirection: AdminDomainMoveDirection
@@ -2258,7 +2277,6 @@ types:
   admin-api:StepFact: WorkflowTimingStepFact
   admin-api:StepFactState: WorkflowTimingStepState
   admin-api:SteppedRateScheduleBillingBoundary: {name: BillingBoundary, valid: true}
-  admin-api:SteppedRateScheduleUsageUnit: Unit
   admin-api:StorageAlertEventChannel: StorageAlertChannel
   admin-api:StorageUsageBreakdown:
     fields: {dbCoreLogicalBytes: DbCoreLogicalBytes, dbRawInlineLogicalBytes: DbRawInlineLogicalBytes}
@@ -2273,6 +2291,7 @@ types:
   admin-api:SystemStatusResponse: SystemStatus
   admin-api:SystemStorageStatus: SystemStatusStorage
   admin-api:SystemTenantHotspot: SystemStatusTenant
+  admin-api:SystemTenantHotspotRankReason: SystemTenantRankReason
   admin-api:TakeoverHoldingRefusal: TakeoverRefusal
   admin-api:TakeoverHoldingState: DomainHoldingState
   admin-api:TakeoverHoldingSurface: DomainHoldingSurface
@@ -2299,7 +2318,7 @@ types:
   admin-api:ThresholdCue: TimePlanThresholdCue
   admin-api:ThresholdCueSeverity: {prefix: TimePlanThreshold}
   admin-api:TicketDetailResponse: AccountHelpTicketDetail
-  admin-api:TicketLink: {name: SupportTicketLink, by_hand: "the support service also sends the staff fields"}
+  admin-api:TicketLink: AccountHelpLink
   admin-api:TicketLinkInput: AccountHelpTicketLink
   admin-api:TicketSummary: SupportPublicTicketSummary
   admin-api:TimePlanAnnotationRedactBody: TimePlanRedactionRequest
@@ -2320,6 +2339,19 @@ types:
   admin-api:TransitionRule: {fields: {maxDurationMs: MaxDurationMs}}
   admin-api:TransitionRuleIdentity: IdentityRole
   admin-api:TransitionView: TimePlanTransition
+  admin-api:Unit:
+    values:
+      W: Watt
+      kW: Kilowatt
+      Wh: WattHour
+      kWh: KilowattHour
+      V: Volt
+      A: Ampere
+      L: Litre
+      Cel: Celsius
+      By: Byte
+      "1": None
+    valid: true
   admin-api:UploadRequest: ErrorSourceMapUploadRequest
   admin-api:UploadedFile: AppReleaseUploadedFile
   admin-api:UserContext: ErrorIssueUser
@@ -2440,7 +2472,6 @@ types:
   analytics-api:OutputStatusRetryability: Retryability
   analytics-api:PackExportFormats: ExportFormat
   analytics-api:PackMetricCalculation: CalculationType
-  analytics-api:PackMetricCanonicalUnit: Unit
   analytics-api:PackMetricFlowResult: FlowResult
   analytics-api:PackMetricKind: MetricKind
   analytics-api:PackMetricMeasurementKind: MeasurementKind
@@ -2466,7 +2497,6 @@ types:
   analytics-api:ReceiptStatusRetryability: Retryability
   analytics-api:ReconciliationResultAvailability: ReconciliationAvailability
   analytics-api:ReconciliationResultStatus: ReconciliationStatus
-  analytics-api:ReconciliationResultUnit: Unit
   analytics-api:RenderedMetricValueDataSufficiency: DataSufficiency
   analytics-api:RenderedMetricValueUnit: RenderedUnit
   analytics-api:RenderedVisualResultKind: RenderedVisualKind
@@ -2490,16 +2520,12 @@ types:
   analytics-api:SavedQueryRequestSignalKind: {name: TelemetrySignalKind, prefix: TelemetrySignal}
   analytics-api:ScatterPoint: UncertaintyScatterPoint
   analytics-api:SelectorDefinitionType: SelectorType
-  analytics-api:SemanticSeriesAllowedSourceUnits: Unit
-  analytics-api:SemanticSeriesCanonicalUnit: Unit
   analytics-api:SemanticSeriesMeasurementKind: MeasurementKind
   analytics-api:Sensitivity: UncertaintySensitivity
   analytics-api:ServiceDependency: TelemetryServiceDependency
   analytics-api:SnapshotColumn: ReportingSnapshotColumn
   analytics-api:SnapshotDatasetSchema: ReportingSnapshotDatasetSchema
   analytics-api:SourceContributionAvailability: ReconciliationAvailability
-  analytics-api:SourceContributionUnit: Unit
-  analytics-api:SourceReconciliationCanonicalUnit: Unit
   analytics-api:SourceReconciliationMode: SourceSelectionMode
   analytics-api:SourceSummary:
     name: AnalyticsEventSourceSummary
@@ -2507,7 +2533,6 @@ types:
   analytics-api:SourceSummaryName: AnalyticsResultSource
   analytics-api:SpanRecord: TelemetrySpan
   analytics-api:SteppedRateScheduleBillingBoundary: BillingBoundary
-  analytics-api:SteppedRateScheduleUsageUnit: Unit
   analytics-api:TimingSummary:
     name: AnalyticsEventTiming
     fields:
@@ -2525,6 +2550,18 @@ types:
   billing:AcceptPartnerInvitation: AcceptBillingPartnerInvitationRequest
   billing:AcceptedPartnerInvitation: AcceptedBillingPartnerInvitation
   billing:Account: {name: MerchantAccount, fields: {accountUuid: UUID}}
+  billing:AccountingExportSourceGaps:
+    name: AccountingGap
+    prefix: Accounting
+    values:
+      provider_fee_evidence_missing: ProcessorFees
+      provider_net_deposit_evidence_missing: NetDeposits
+      provider_settlement_batch_reference_missing: SettlementBatches
+  billing:AccountingMovementFeeKind: {name: AccountingFeeKind, prefix: Accounting}
+  billing:AccountingPaymentPostingBasis:
+    name: AccountingPostingBasis
+    prefix: Accounting
+    values: {provider_received_at: ProviderReceiptTime, recorded_received_date: RecordedReceiptDate}
   billing:AccountingRecord:
     fields:
       partnerMovement: Partner
@@ -2533,6 +2570,16 @@ types:
       partnerSetOff: SetOff
       paymentAllocation: Payment
       recordUuid: UUID
+  billing:AccountingRecordKind:
+    prefix: AccountingKind
+    values:
+      payment_allocation: Payment
+      partner_movement: Partner
+      partner_payout: Payout
+      partner_setoff: SetOff
+      partner_setoff_reversal: SetOffReversal
+      partner_product_projection_gap: ProductGap
+      partner_referral_projection_gap: ReferralGap
   billing:AnalyticsDestination: StorefrontAnalyticsDestination
   billing:Balance: PartnerFeeBalanceCurrency
   billing:BillingContact: StorefrontBillingContact
@@ -2551,10 +2598,14 @@ types:
   billing:EnrollUsage: EnrollUsageRequest
   billing:Enrollment: {name: UsageEnrollment, fields: {enrollmentUuid: UUID}}
   billing:Invoice: {name: UsageIssuedInvoice, fields: {invoiceNumber: Number, invoiceUuid: UUID}}
+  billing:InvoiceNoticeReason: {prefix: InvoiceNotice}
+  billing:InvoiceNoticeStatus: {prefix: InvoiceNotice}
   billing:InvoiceSetOff: {name: StorefrontSetOff, fields: {setOffUuid: UUID}}
   billing:InvoiceSetOffEligibility: StorefrontSetOffEligibility
   billing:InvoiceSetOffReversal: StorefrontSetOffReversal
+  billing:InvoiceStatus: {name: StorefrontInvoiceStatus, prefix: StorefrontInvoice}
   billing:IssueCreditNoteRequest: StorefrontAdjustmentRequest
+  billing:IssueUsageResultStatus: {name: UsageIssuanceStatus, prefix: Usage}
   billing:MerchantTestRequest: VerifyMerchant
   billing:MerchantTestResult: VerifyMerchantResult
   billing:MerchantView: MerchantAccountResponse
@@ -2566,17 +2617,24 @@ types:
   billing:PartnerPage: BillingPartnerPage
   billing:PartnerSeller: BillingPartnerSeller
   billing:PartnerSellerPage: BillingPartnerSellerPage
+  billing:PartnerSettlementPreferenceMode: {name: PartnerSettlementMode, prefix: PartnerSettlement}
+  billing:PartnerTaxDisclosureStatus: {name: PartnerTaxStatus, prefix: PartnerTax}
   billing:Period: UsagePeriod
   billing:PriceRevision: {name: StorefrontPriceRevision, fields: {priceRevisionUuid: UUID}}
   billing:PricedLine: UsagePricedLine
   billing:ProductTermsPage: PartnerProductTermsPage
   billing:ProductTermsVersion: PartnerProductTermsVersion
   billing:PublishCapacityOffer: PublishStorefrontCapacityOffer
+  billing:PublishCapacityOfferBillingInterval: {name: StorefrontBillingInterval, values: {"": None}}
   billing:PublishOffer: {name: StorefrontPublishOffer, pointer: [complementaryForOfferUuid]}
+  billing:PublishOfferBillingInterval: StorefrontBillingInterval
   billing:PublishProductTerms: PublishPartnerProductTermsRequest
   billing:PublishUsageTariff: {name: PublishUsageTariffRequest, fields: {tariffRevisionUuid: UUID}}
   billing:PurchaseHandoffView: {name: StorefrontPurchaseHandoff, fields: {handoffUuid: UUID}}
   billing:PurchaseView: StorefrontPurchase
+  billing:PurchaseViewCheckoutState: {name: StorefrontCheckoutState, prefix: StorefrontCheckout}
+  billing:PurchaseViewPaymentStatus: {name: StorefrontPaymentStatus, prefix: StorefrontPayment}
+  billing:PurchaseViewStatus: StorefrontInvoiceStatus
   billing:Quote: {name: StorefrontQuote, fields: {quoteUuid: UUID}}
   billing:QuoteLine: StorefrontQuoteLine
   billing:Rate: UsageRate
@@ -2585,26 +2643,44 @@ types:
   billing:ReceiptTemplateSelection: StorefrontReceiptTemplateSelection
   billing:RecordPartnerPayout: RecordPartnerPayoutRequest
   billing:RecordPartnerSettlementPreference: RecordPartnerSettlementPreferenceRequest
+  billing:RecordPartnerSettlementPreferenceMode: PartnerSettlementMode
   billing:RecordPartnerTaxDisclosure: RecordPartnerTaxDisclosureRequest
+  billing:RecordPartnerTaxDisclosureStatus: PartnerTaxStatus
+  billing:ReferralReviewItemEventType:
+    name: ReferralReviewEventType
+    prefix: ReferralReviewPayment
+    values: {billing.payment.settled: Settled, billing.payment.refunded: Refunded}
+  billing:ReferralReviewRetryStatus:
+    name: ReferralRetryStatus
+    prefix: Referral
+    values: {blocked: RetryBlocked, no_review_to_retry: NoReview}
   billing:Refund: {name: StorefrontRefund, fields: {refundUuid: UUID}}
   billing:RegisteredPartner: BillingPartner
   billing:RequestRefund: StorefrontAdjustmentRequest
   billing:RevokeRequest: RevokeMerchant
-  billing:Scope: StorefrontScope
+  billing:Scope: UsageInvoiceScope
   billing:SelectAnalyticsDestination: SelectStorefrontAnalyticsDestination
   billing:SelectReceiptTemplateRequest: SelectStorefrontReceiptTemplate
+  billing:SellerInvoiceItemCheckoutState: StorefrontCheckoutState
+  billing:SellerInvoiceItemPaymentStatus: StorefrontPaymentStatus
+  billing:SellerInvoiceItemRefundStatus: StorefrontRefundStatus
+  billing:SellerInvoiceItemStatus: StorefrontInvoiceStatus
   billing:ServicePeriod: StorefrontServicePeriod
   billing:SetQuantityRequest: StorefrontLineQuantity
   billing:Source: UsageSource
   billing:Statement: StorefrontPartnerStatement
   billing:StatementEarning: StorefrontPartnerEarning
   billing:StatementItem: StorefrontPartnerMovement
+  billing:StatementItemFeeKind: AccountingFeeKind
   billing:TariffRevision: {name: UsageTariffRevision, fields: {tariffRevisionUuid: UUID}}
   billing:Tax: StorefrontTax
   billing:TaxRate: UsageTax
   billing:Totals: StorefrontTotals
   billing:UnitPrice: StorefrontUnitPrice
   billing:UsageEnrollmentItem: {fields: {enrollmentUuid: UUID}}
+  billing:UsageScheduleState:
+    prefix: Usage
+    values: {invoice_issued: ScheduleIssued, no_amount_due: ScheduleZero, review_required: ScheduleReview}
   billing:UsageScope: UsageInvoiceScope
   billing:WindowEvidence: UsageWindowEvidence
   files-api:BucketConnection: FileBucketConnection
@@ -2631,12 +2707,17 @@ types:
   ingest-api:DatabasePoolState: IngestDatabasePoolState
   ingest-api:DatabaseState: IngestDatabaseState
   ingest-api:DiagnosticsSnapshot: IngestDiagnosticsSnapshot
+  ingest-api:DiagnosticsSnapshotStatus: SystemHealthStatus
   ingest-api:EventBatch: {name: SendEventsRequest, by_hand: "holds EventEnvelope"}
   ingest-api:EventBatchResponse: {name: SendEventsResponse, by_hand: "adds the accepted event ids"}
   ingest-api:EventBatchResult: EventIngestResult
   ingest-api:FieldError: {name: IngestFieldError, by_hand: "part of Problem"}
   ingest-api:Frame: ErrorCaptureFrame
   ingest-api:Framing: ParserPreviewFraming
+  ingest-api:FramingType:
+    name: ParserFramingType
+    prefix: ParserFraming
+    values: {k8s-cri: K8sCRI, php-multiline: PHPMultiline}
   ingest-api:IngestResponse: EventIngestReceipt
   ingest-api:IngestSnapshot: {name: IngestDiagnosticsIngestState, fields: {p95LatencyMs: P95LatencyMs}}
   ingest-api:JetStreamConsumerState: IngestJetStreamConsumerState
@@ -2647,11 +2728,17 @@ types:
   ingest-api:MobileErrorReport: {name: ErrorCaptureEvent, by_hand: "adds the message that the relay scrubs"}
   ingest-api:MobileErrorReportMode: {name: ErrorCaptureMode, prefix: ErrorCapture}
   ingest-api:MobileErrorReportPlatform: {name: ErrorPlatform, values: {javascript: JavaScript, ios: IOS}}
+  ingest-api:MonitoringSummary: IngestMonitoringSummary
   ingest-api:ParserPreviewDefinitionParserType: {name: ParserType, values: {xml: XML}}
   ingest-api:PipelineStage: IngestPipelineStage
+  ingest-api:PipelineStageStatus: SystemHealthStatus
   ingest-api:PreviewResult: ParserPreviewResponse
   ingest-api:PreviewRow: ParserPreviewRow
+  ingest-api:PreviewRowFraming: ParserFramingOutcome
   ingest-api:Problem: {by_hand: "also reads the other services' problems"}
+  ingest-api:ProblemMachineAccess: MachineAccessBlock
+  ingest-api:ProblemMachineAccessArea: MachineAccessArea
+  ingest-api:ProblemMachineAccessBlockedBy: MachineAccessBlockedBy
   ingest-api:ProblemNextActionHint: {name: IngestNextActionHint, by_hand: "part of Problem"}
   ingest-api:ProblemRetryability: Retryability
   ingest-api:ProducerEvent:
@@ -2670,6 +2757,7 @@ types:
   ingest-api:SilentDropsInput: IngestSilentDropState
   ingest-api:StageProgress: IngestStageProgress
   ingest-api:StatusCounts: {name: IngestStatusCounts, fields: {"2xx": TwoXX, "4xx": FourXX, "5xx": FiveXX}}
+  ingest-api:SystemMonitoringTenantRankReason: SystemTenantRankReason
   ingest-api:TableSize: IngestTableSize
   ingest-api:TopStatement: {name: IngestTopStatement, fields: {meanExecMs: MeanExecMs, totalExecMs: TotalExecMs}}
   ingest-api:WaitEvent: IngestWaitEvent
@@ -2685,8 +2773,11 @@ types:
   processing-api:AppProcessingConfigResponse: AppProcessingConfig
   processing-api:AppProcessingUsageResponse: AppProcessingUsage
   processing-api:CreateJobRequest: AppProcessingCreateJobRequest
+  processing-api:CreateJobRequestMode: AppProcessingMode
   processing-api:DocumentCategory: AppProcessingDocumentCategory
+  processing-api:JobConfigSummary: AppProcessingConfigSummary
   processing-api:JobRecord: AppProcessingJob
+  processing-api:JobRecordMode: AppProcessingMode
   processing-api:ListJobsResponse: AppProcessingJobList
   processing-api:MergeCandidatesRequest:
     name: AppProcessingMergeCandidatesRequest
@@ -2707,13 +2798,13 @@ types:
   schema-registry:EventTypeResponse: EventType
   schema-registry:ExampleValidationResponse: EventSchemaExampleResult
   schema-registry:InferSchemaRequest: EventSchemaInferRequest
-  schema-registry:ParserFramingRequestType:
-    name: ParserFramingType
-    prefix: ParserFraming
-    values: {k8s-cri: K8sCRI, php-multiline: PHPMultiline}
+  schema-registry:ParserFramingRequestType: ParserFramingType
   schema-registry:ParserPresetResponse: ParserPreset
+  schema-registry:ParserPresetResponseParserType: ParserType
   schema-registry:ParserRequest: ParserSaveRequest
+  schema-registry:ParserRequestParserType: ParserType
   schema-registry:ParserResponse: ParserDefinition
+  schema-registry:ParserResponseParserType: ParserType
   schema-registry:RegisterSchemaRequest: EventSchemaRegisterRequest
   schema-registry:SchemaConflictResponse: EventSchemaConflict
   schema-registry:SchemaInferenceResponse: EventSchemaInferResult
@@ -2752,10 +2843,10 @@ handwritten:
   importMeasurementObservationsCSV: checks one result per submitted row
   appendWorkflowTimingObservations: splits a large batch into several requests and joins the results
   downloadReportExport: streamed download with checksum or size check
-  uploadOrganisationFile: byte upload
-  replaceOrganisationFileContent: byte upload
   downloadFileByGrant: streamed download
   exportOrganisationFiles: streamed download
+  uploadOrganisationFile: byte upload
+  replaceOrganisationFileContent: byte upload
   ingestEvent: "event pipeline: fills defaults, validates, compresses and checks each result"
   ingestEventBatch: "event pipeline: fills defaults, validates, compresses and checks each result"
   ingestRawLogs: raw text body; reports an unknown acceptance when the answer is lost

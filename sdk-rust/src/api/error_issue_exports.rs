@@ -3,11 +3,11 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
+use crate::{ErrorIssueExportDownload, ErrorIssueState, Result};
 
 /// Error issue export.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +61,43 @@ pub struct ErrorIssueExportRequest {
     pub format: ErrorIssueExportFormat,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub app_environment_id: Option<String>,
+}
+
+/// Error issue export row.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorIssueExportRow {
+    pub uuid: String,
+    pub site_uuid: String,
+    pub site_name: String,
+    pub fingerprint: String,
+    pub exception_type: String,
+    pub title: String,
+    pub culprit: String,
+    pub platform: String,
+    pub state: ErrorIssueState,
+    pub event_count: i64,
+    pub affected_users: i64,
+    pub first_release: String,
+    pub last_release: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub environments: Vec<String>,
+    pub first_seen_at: String,
+    pub last_seen_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_environment_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub latest_event_summary: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub regressed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resolved_release: Option<String>,
 }
 
 /// Error issue export status.
@@ -117,5 +154,23 @@ impl CustdClient {
             company_slug,
         );
         self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Download a completed error issue export.
+    pub fn download_error_issue_export(
+        &self,
+        export_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<ErrorIssueExportDownload> {
+        let path = api_path(
+            format!(
+                "/api/v1/error-issues/exports/{}/download",
+                path_value(export_uuid)?
+            ),
+            &[],
+            company_slug,
+        );
+        let response = self.send_bytes(Method::Get, &path, None)?;
+        ErrorIssueExportDownload::read(response)
     }
 }

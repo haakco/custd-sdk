@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use crate::api_path::{api_path, path_value};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY, decode};
 use crate::transport::{HttpResponse, Method};
+use crate::uploads::content_type_of;
 use crate::{AppFileIdempotencyMatch, AppFileRecord, Error, Result};
 
 /// Maximum number of idempotency keys sent in a single `lookup_idempotency_keys` request.
@@ -36,13 +37,6 @@ pub struct AppFileReplaceOptions<'a> {
     pub filename: Option<&'a str>,
     pub declared_content_type: Option<&'a str>,
     pub content_sha256: Option<&'a str>,
-}
-
-/// Optional tenant assertions passed when downloading via a signed grant token.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct AppFileDownloadQuery {
-    pub organisation_id: Option<String>,
-    pub environment_id: Option<String>,
 }
 
 /// Downloaded file or archive bytes together with response metadata headers.
@@ -102,16 +96,13 @@ pub struct BulkImportResult {
     pub failed: Vec<BulkImportFailure>,
 }
 
-fn download_from_response(response: HttpResponse) -> AppFileDownload {
-    let content_type = response
-        .header("content-type")
-        .unwrap_or(OCTET_STREAM)
-        .to_owned();
-    let content_disposition = response.header("content-disposition").map(str::to_owned);
-    AppFileDownload {
-        content_type,
-        content_disposition,
-        bytes: response.body,
+impl AppFileDownload {
+    pub(crate) fn read(response: HttpResponse) -> Result<Self> {
+        Ok(Self {
+            content_type: content_type_of(&response),
+            content_disposition: response.header("content-disposition").map(str::to_owned),
+            bytes: response.body,
+        })
     }
 }
 
@@ -186,37 +177,6 @@ impl CustdClient {
             Some((OCTET_STREAM, content.to_vec())),
         )?;
         decode(&response.body)
-    }
-
-    /// Downloads a private file using a signed grant token.
-    pub fn download_file(
-        &self,
-        grant_token: &str,
-        query: &AppFileDownloadQuery,
-    ) -> Result<AppFileDownload> {
-        let path = api_path(
-            format!("/api/v1/files/downloads/{}", path_value(grant_token)?),
-            &[
-                ("organisationId", query.organisation_id.clone()),
-                ("environmentId", query.environment_id.clone()),
-            ],
-            None,
-        );
-        Ok(download_from_response(self.send_bytes(
-            Method::Get,
-            &path,
-            None,
-        )?))
-    }
-
-    /// Exports all active organisation files as a deterministic tar.gz archive.
-    pub fn export_organisation_files(&self, org_id: &str) -> Result<AppFileDownload> {
-        let path = format!("/api/v1/files/organisations/{}/export", path_value(org_id)?);
-        Ok(download_from_response(self.send_bytes(
-            Method::Get,
-            &path,
-            None,
-        )?))
     }
 
     /// Resumable bulk file uploader. Chunks [`CustdClient::lookup_idempotency_keys`] at

@@ -1,15 +1,15 @@
 use custd_sdk::{
     AppEnvironmentAlertDestination, AppErrorMessageCaptureResponse, AppLinkSuggestionsResponse,
     ErrorIssue, ErrorIssueDetail, ErrorIssueExport, ErrorIssueExportListResponse,
-    ErrorIssueExportRequest, ErrorIssueListQuery, ErrorIssueListResponse, ErrorIssueStateRequest,
-    ErrorIssuesSort, ErrorIssuesState, ErrorMessageCaptureRequest, ErrorSourceMapListResponse,
-    ErrorSourceMapReleaseDeleteResponse, ErrorSourceMapSummary, ErrorSourceMapUploadRequest,
-    MobileErrorIntakeRequest, MobileErrorIntakeResponse, MobileErrorKey,
-    MobileErrorKeyCreateRequest, MobileErrorKeyCreateResponse, MobileErrorKeyEnabledRequest,
-    MobileErrorKeyListResponse, MobileErrorKeyRotateRequest, MobileErrorKeyRotateResponse,
-    ReleaseCommitRequest, ReleaseCommitSummary, ReleaseRetentionHorizon, ServerErrorSite,
-    ServerErrorSiteEnabledRequest, ServerErrorSiteKeyResponse, Site, SiteAlertDestinationRequest,
-    SiteAppEnvironmentLinkRequest,
+    ErrorIssueExportRequest, ErrorIssueExportRow, ErrorIssueListQuery, ErrorIssueListResponse,
+    ErrorIssueStateRequest, ErrorIssuesSort, ErrorIssuesState, ErrorMessageCaptureRequest,
+    ErrorSourceMapListResponse, ErrorSourceMapReleaseDeleteResponse, ErrorSourceMapSummary,
+    ErrorSourceMapUploadRequest, MobileErrorIntakeRequest, MobileErrorIntakeResponse,
+    MobileErrorKey, MobileErrorKeyCreateRequest, MobileErrorKeyCreateResponse,
+    MobileErrorKeyEnabledRequest, MobileErrorKeyListResponse, MobileErrorKeyRotateRequest,
+    MobileErrorKeyRotateResponse, ReleaseCommitRequest, ReleaseCommitSummary,
+    ReleaseRetentionHorizon, ServerErrorSite, ServerErrorSiteEnabledRequest,
+    ServerErrorSiteKeyResponse, Site, SiteAlertDestinationRequest, SiteAppEnvironmentLinkRequest,
 };
 
 use super::{body, round_trip};
@@ -230,7 +230,7 @@ pub fn rows() -> Vec<Row> {
             "admin-api GET /api/v1/error-issues/exports/{exportUuid}/download",
             "/api/v1/error-issues/exports/exp-1/download?companySlug=acme",
             |c| drop(c.custd.download_error_issue_export("exp-1", Some("acme"))),
-            round_trip::<String>,
+            round_trip::<Option<Vec<ErrorIssueExportRow>>>,
         ),
         row(
             "admin-api GET /api/v1/sites/{siteUuid}/mobile-error-keys",

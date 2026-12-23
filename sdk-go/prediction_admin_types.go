@@ -196,22 +196,37 @@ type PredictionThresholdEventListResponse struct {
 
 // PredictionVersion: Measurement prediction version.
 type PredictionVersion struct {
-	UUID           string          `json:"uuid"`
-	VersionUUID    string          `json:"version_uuid"`
-	VersionNumber  int64           `json:"version_number"`
-	VersionStatus  string          `json:"version_status"`
-	DefinitionHash string          `json:"definition_hash"`
-	Definition     json.RawMessage `json:"definition"`
-	FeatureCount   int64           `json:"feature_count"`
-	SourceCount    int64           `json:"source_count"`
-	CreatedBy      string          `json:"created_by"`
-	CreatedAt      time.Time       `json:"created_at"`
+	UUID           string `json:"uuid"`
+	VersionUUID    string `json:"version_uuid"`
+	VersionNumber  int64  `json:"version_number"`
+	VersionStatus  string `json:"version_status"`
+	DefinitionHash string `json:"definition_hash"`
+	// The prediction's rules. For an event probability: baseline, clamp_min, clamp_max, output_kind,
+	// horizon_seconds, evaluation_delay_seconds, features, cooldown, thresholds, override and outcome. For a
+	// duration: schema_version, method, method_version, prior_weight and minimum_history.
+	Definition   map[string]any `json:"definition"`
+	FeatureCount int64          `json:"feature_count"`
+	SourceCount  int64          `json:"source_count"`
+	CreatedBy    string         `json:"created_by"`
+	CreatedAt    time.Time      `json:"created_at"`
 }
 
 // PredictionVersionPublishRequest: Measurement prediction version publish request.
 type PredictionVersionPublishRequest struct {
-	Definition json.RawMessage `json:"definition"`
-	CreatedBy  string          `json:"created_by,omitempty"`
+	// The prediction's rules. For an event probability: baseline, clamp_min, clamp_max, output_kind,
+	// horizon_seconds, evaluation_delay_seconds, features, cooldown, thresholds, override and outcome. For a
+	// duration: schema_version, method, method_version, prior_weight and minimum_history.
+	Definition map[string]any `json:"definition"`
+	CreatedBy  string         `json:"created_by,omitempty"`
+}
+
+// MarshalJSON sends a list that is not set as an empty one.
+func (v PredictionVersionPublishRequest) MarshalJSON() ([]byte, error) {
+	type plain PredictionVersionPublishRequest
+	if v.Definition == nil {
+		v.Definition = map[string]any{}
+	}
+	return json.Marshal(plain(v))
 }
 
 // PredictionSignalSource: Measurement signal source.
@@ -232,16 +247,27 @@ type PredictionSignalSource struct {
 
 // PredictionSignalSourceCreateRequest: Measurement signal source create request.
 type PredictionSignalSourceCreateRequest struct {
-	SourceKey           string          `json:"source_key"`
-	SourceMode          string          `json:"source_mode"`
-	Configuration       json.RawMessage `json:"configuration"`
-	Description         string          `json:"description,omitempty"`
-	DisplayName         string          `json:"display_name,omitempty"`
-	PollIntervalSeconds *int64          `json:"poll_interval_seconds,omitempty"`
+	SourceKey  string `json:"source_key"`
+	SourceMode string `json:"source_mode"`
+	// What the collector reads. An unknown key is refused.
+	Configuration       *PredictionSourceConfig `json:"configuration"`
+	Description         string                  `json:"description,omitempty"`
+	DisplayName         string                  `json:"display_name,omitempty"`
+	PollIntervalSeconds *int64                  `json:"poll_interval_seconds,omitempty"`
 }
 
 // PredictionSignalSourceListResponse: Measurement signal source list response.
 type PredictionSignalSourceListResponse struct {
 	Sources       []PredictionSignalSource `json:"sources"`
 	NextPageToken string                   `json:"next_page_token,omitempty"`
+}
+
+type PredictionSourceConfig struct {
+	Conditional      *bool             `json:"conditional,omitempty"`
+	ETagEnabled      *bool             `json:"etag_enabled,omitempty"`
+	FeedChannelTitle string            `json:"feed_channel_title,omitempty"`
+	FieldMapping     map[string]string `json:"field_mapping,omitzero"`
+	ItemSelector     string            `json:"item_selector,omitempty"`
+	ProducerCode     string            `json:"producer_code,omitempty"`
+	URL              string            `json:"url,omitempty"`
 }

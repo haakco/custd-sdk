@@ -36,11 +36,23 @@ type TenantManifest struct {
 
 // TenantManifestOAuthClient: O auth client desired.
 type TenantManifestOAuthClient struct {
-	ClientID       string `json:"clientId"`
-	PurposeProfile string `json:"purposeProfile"`
-	Environment    string `json:"environment,omitempty"`
-	Name           string `json:"name,omitempty"`
+	ClientID       string                                  `json:"clientId"`
+	PurposeProfile TenantManifestOAuthClientPurposeProfile `json:"purposeProfile"`
+	Environment    string                                  `json:"environment,omitempty"`
+	Name           string                                  `json:"name,omitempty"`
 }
+
+// TenantManifestOAuthClientPurposeProfile: O auth client desired purpose profile.
+type TenantManifestOAuthClientPurposeProfile string
+
+const (
+	TenantManifestOAuthClientPurposeProfileIngest         TenantManifestOAuthClientPurposeProfile = "ingest"
+	TenantManifestOAuthClientPurposeProfileSchema         TenantManifestOAuthClientPurposeProfile = "schema"
+	TenantManifestOAuthClientPurposeProfileReporting      TenantManifestOAuthClientPurposeProfile = "reporting"
+	TenantManifestOAuthClientPurposeProfileLifecycle      TenantManifestOAuthClientPurposeProfile = "lifecycle"
+	TenantManifestOAuthClientPurposeProfileBroker         TenantManifestOAuthClientPurposeProfile = "broker"
+	TenantManifestOAuthClientPurposeProfileWorkflowTiming TenantManifestOAuthClientPurposeProfile = "workflow_timing"
+)
 
 // TenantManifestPendingStatus: Operation pending status.
 type TenantManifestPendingStatus struct {
@@ -130,9 +142,10 @@ func (v TenantManifestRetention) MarshalJSON() ([]byte, error) {
 
 // TenantManifestSchema: Schema desired.
 type TenantManifestSchema struct {
-	EventTypeSlug string          `json:"eventTypeSlug"`
-	Version       string          `json:"version"`
-	SchemaJSON    json.RawMessage `json:"schemaJson"`
-	Enabled       bool            `json:"enabled"`
-	Dialect       string          `json:"dialect,omitempty"`
+	EventTypeSlug string `json:"eventTypeSlug"`
+	Version       string `json:"version"`
+	// The JSON Schema document itself, not a string holding it.
+	SchemaJSON json.RawMessage `json:"schemaJson"`
+	Enabled    bool            `json:"enabled"`
+	Dialect    string          `json:"dialect,omitempty"`
 }

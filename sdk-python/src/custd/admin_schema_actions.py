@@ -18,6 +18,7 @@ class AdminSchemaDryRunRequest(TypedDict):
     eventTypeSlug: str
     schemaJson: str
     dialect: str
+    # Events to check against the schema, each any JSON value.
     samples: NotRequired[list[Any]]
 
 

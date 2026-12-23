@@ -116,6 +116,12 @@ class RefusalTest(unittest.TestCase):
         self.refused("leaves out the required id", document(operation(parameters=[ID]), path=PATH + "/{id}"),
                      op={"args": ["body"]})
 
+    def test_no_header_is_left_out_quietly(self) -> None:
+        owner = {"in": "header", "name": "X-Custd-Owning-User-UUID", "schema": STRING}
+        described = document(operation(parameters=[owner]))
+        self.refused("leave out the header X-Custd-Owning-User-UUID", described)
+        self.assertIn("options=options", module(described, client={"options": True}))
+
     def test_a_group_may_not_take_the_name_of_a_type(self) -> None:
         self.refused("has the name of a type", document(operation(parameters=[LIMIT])),
                      op={"args": ["query", "body"], "group": {"argument": "query", "type": "Thing"}})

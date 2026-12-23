@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin\ErrorIssue;
 
 /**
- * Error issue state.
+ * Error issue export row state.
  * A value Custd adds later still decodes as a plain string.
  */
 final class ErrorIssueState

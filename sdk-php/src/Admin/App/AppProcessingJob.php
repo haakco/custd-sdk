@@ -14,7 +14,10 @@ use HaakCo\Custd\Fields;
 final readonly class AppProcessingJob
 {
     /**
+     * @param AppProcessingMode::* $mode
      * @param list<string> $resultArtifactFileIds
+     * @param array<string, mixed> $extractedMetadata Facts read from the document, by its type.
+     * @param AppProcessingConfigSummary|null $configSummary The app's processing settings the job ran with.
      */
     public function __construct(
         public string $jobId,
@@ -43,14 +46,14 @@ final readonly class AppProcessingJob
         public ?string $tierUsed = null,
         public ?float $confidence = null,
         public ?string $extractedText = null,
-        public mixed $extractedMetadata = null,
+        public array $extractedMetadata = [],
         public ?string $errorCode = null,
         public ?string $errorMessage = null,
         public ?string $completedAt = null,
         public ?string $engineUsed = null,
         public ?string $modelUsed = null,
         public ?string $fallbackReason = null,
-        public mixed $configSummary = null,
+        public ?AppProcessingConfigSummary $configSummary = null,
         public ?string $classificationStatus = null,
         public ?string $classificationCategory = null,
         public ?float $classificationConfidence = null,
@@ -87,14 +90,14 @@ final readonly class AppProcessingJob
             Fields::optionalString($payload, 'tierUsed'),
             Fields::optionalNumber($payload, 'confidence'),
             Fields::optionalString($payload, 'extractedText'),
-            Fields::raw($payload, 'extractedMetadata'),
+            Fields::optionalMap($payload, 'extractedMetadata') ?? [],
             Fields::optionalString($payload, 'errorCode'),
             Fields::optionalString($payload, 'errorMessage'),
             Fields::optionalString($payload, 'completedAt'),
             Fields::optionalString($payload, 'engineUsed'),
             Fields::optionalString($payload, 'modelUsed'),
             Fields::optionalString($payload, 'fallbackReason'),
-            Fields::raw($payload, 'configSummary'),
+            isset($payload->configSummary) ? AppProcessingConfigSummary::fromPayload(Fields::object($payload, 'configSummary')) : null,
             Fields::optionalString($payload, 'classificationStatus'),
             Fields::optionalString($payload, 'classificationCategory'),
             Fields::optionalNumber($payload, 'classificationConfidence'),

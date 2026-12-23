@@ -120,10 +120,10 @@ func TestRLSPlanCreationSendsIdempotencyKey(t *testing.T) {
 	doer := newCaptureDoer(http.StatusCreated, `{"planUuid":"test-plan"}`)
 	client := newAdminTestClient(t, doer, "http://localhost:8080")
 	request := RLSPlanRequest{}
-	if _, err := client.Admin.RLS.CreatePlanWithIdempotencyKey(context.Background(), request, ""); err == nil {
+	if _, err := client.Admin.RLS.CreatePlan(context.Background(), request, ""); err == nil {
 		t.Fatal("plan creation accepted an empty idempotency key")
 	}
-	if _, err := client.Admin.RLS.CreatePlanWithIdempotencyKey(context.Background(), request, "repeat-key"); err != nil {
+	if _, err := client.Admin.RLS.CreatePlan(context.Background(), request, "repeat-key"); err != nil {
 		t.Fatal(err)
 	}
 	if len(doer.requests) != 1 || doer.requests[0].Header("Idempotency-Key") != "repeat-key" {

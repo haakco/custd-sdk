@@ -24,7 +24,8 @@ func (c *WorkflowTimingAdminClient) Correct(ctx context.Context, companySlug str
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: workflowTimingObservationRequest{Observation: observation},
+		actingCompany: true,
+		body:          workflowTimingObservationRequest{Observation: observation},
 	})
 }
 
@@ -37,6 +38,7 @@ func (c *WorkflowTimingAdminClient) ListDefinitions(ctx context.Context, company
 			"companySlug": queryText(companySlug),
 			"limit":       queryInteger(limit),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -49,6 +51,7 @@ func (c *WorkflowTimingAdminClient) GetDefinition(ctx context.Context, companySl
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -61,7 +64,8 @@ func (c *WorkflowTimingAdminClient) Reconcile(ctx context.Context, companySlug s
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -75,6 +79,7 @@ func (c *WorkflowTimingAdminClient) DurationHistory(ctx context.Context, company
 			"companySlug": queryText(companySlug),
 			"limit":       queryInteger(limit),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -88,6 +93,7 @@ func (c *WorkflowTimingAdminClient) Evaluation(ctx context.Context, companySlug 
 			"companySlug": queryText(companySlug),
 			"seriesKey":   queryText(seriesKey),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -99,7 +105,8 @@ func (c *WorkflowTimingAdminClient) Append(ctx context.Context, companySlug stri
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: workflowTimingObservationRequest{Observation: observation},
+		actingCompany: true,
+		body:          workflowTimingObservationRequest{Observation: observation},
 	})
 }
 
@@ -113,6 +120,7 @@ func (c *WorkflowTimingAdminClient) ListRuns(ctx context.Context, companySlug st
 			"workflowKey": queryText(workflowKey),
 			"limit":       queryInteger(limit),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -125,6 +133,7 @@ func (c *WorkflowTimingAdminClient) GetRun(ctx context.Context, companySlug stri
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -137,6 +146,7 @@ func (c *WorkflowTimingAdminClient) Prediction(ctx context.Context, companySlug 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -149,5 +159,6 @@ func (c *WorkflowTimingAdminClient) Rebuild(ctx context.Context, companySlug str
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }

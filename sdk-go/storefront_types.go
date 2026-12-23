@@ -34,16 +34,30 @@ type AcceptedBillingPartnerInvitation struct {
 }
 
 type MerchantAccount struct {
-	UUID              string    `json:"accountUuid"`
-	SellerCompanyUUID string    `json:"sellerCompanyUuid"`
-	MerchantID        string    `json:"merchantId"`
-	Mode              string    `json:"mode"`
-	Revision          int64     `json:"revision"`
-	Status            string    `json:"status"`
-	RefundsEnabled    bool      `json:"refundsEnabled"`
-	BusinessTimeZone  string    `json:"businessTimeZone"`
-	UpdatedAt         time.Time `json:"updatedAt"`
+	UUID              string                `json:"accountUuid"`
+	SellerCompanyUUID string                `json:"sellerCompanyUuid"`
+	MerchantID        string                `json:"merchantId"`
+	Mode              MerchantAccountMode   `json:"mode"`
+	Revision          int64                 `json:"revision"`
+	Status            MerchantAccountStatus `json:"status"`
+	RefundsEnabled    bool                  `json:"refundsEnabled"`
+	BusinessTimeZone  string                `json:"businessTimeZone"`
+	UpdatedAt         time.Time             `json:"updatedAt"`
 }
+
+type MerchantAccountMode string
+
+const (
+	MerchantAccountModeLive MerchantAccountMode = "live"
+	MerchantAccountModeTest MerchantAccountMode = "test"
+)
+
+type MerchantAccountStatus string
+
+const (
+	MerchantAccountStatusActive  MerchantAccountStatus = "active"
+	MerchantAccountStatusRevoked MerchantAccountStatus = "revoked"
+)
 
 type AccountingDocument struct {
 	Number   string                `json:"number"`
@@ -62,31 +76,57 @@ type AccountingExport struct {
 	Month             string             `json:"month"`
 	BusinessTimeZone  string             `json:"businessTimeZone"`
 	Records           []AccountingRecord `json:"records"`
-	SourceGaps        []string           `json:"sourceGaps"`
+	SourceGaps        []AccountingGap    `json:"sourceGaps"`
 	NextAfter         string             `json:"nextAfter,omitempty"`
 }
 
+// AccountingGap: Accounting export source gaps.
+type AccountingGap string
+
+const (
+	AccountingProcessorFees     AccountingGap = "provider_fee_evidence_missing"
+	AccountingNetDeposits       AccountingGap = "provider_net_deposit_evidence_missing"
+	AccountingSettlementBatches AccountingGap = "provider_settlement_batch_reference_missing"
+)
+
 type AccountingMovement struct {
-	FeeKind              string          `json:"feeKind"`
-	PartnerCompanyUUID   string          `json:"partnerCompanyUuid"`
-	PaymentUUID          string          `json:"paymentUuid"`
-	TermsUUID            string          `json:"termsUuid"`
-	LineNumber           int64           `json:"lineNumber"`
-	AvailableOn          string          `json:"availableOn"`
-	PartnerDelta         StorefrontMoney `json:"partnerDelta"`
-	SellerCutDelta       StorefrontMoney `json:"sellerCutDelta"`
-	OriginalMovementUUID string          `json:"originalMovementUuid,omitempty"`
+	FeeKind              AccountingFeeKind `json:"feeKind"`
+	PartnerCompanyUUID   string            `json:"partnerCompanyUuid"`
+	PaymentUUID          string            `json:"paymentUuid"`
+	TermsUUID            string            `json:"termsUuid"`
+	LineNumber           int64             `json:"lineNumber"`
+	AvailableOn          string            `json:"availableOn"`
+	PartnerDelta         StorefrontMoney   `json:"partnerDelta"`
+	SellerCutDelta       StorefrontMoney   `json:"sellerCutDelta"`
+	OriginalMovementUUID string            `json:"originalMovementUuid,omitempty"`
 }
 
+// AccountingFeeKind: Accounting movement fee kind.
+type AccountingFeeKind string
+
+const (
+	AccountingProductFee  AccountingFeeKind = "product_fee"
+	AccountingReferralFee AccountingFeeKind = "referral_fee"
+)
+
 type AccountingPayment struct {
-	Amount              StorefrontMoney `json:"amount"`
-	VerifiedAt          time.Time       `json:"verifiedAt"`
-	Provider            string          `json:"provider"`
-	ProviderReference   string          `json:"providerReference"`
-	PostingBasis        string          `json:"postingBasis"`
-	ProviderAccountUUID string          `json:"providerAccountUuid,omitempty"`
-	ProviderReceivedAt  *time.Time      `json:"providerReceivedAt,omitempty"`
+	Amount              StorefrontMoney        `json:"amount"`
+	VerifiedAt          time.Time              `json:"verifiedAt"`
+	Provider            string                 `json:"provider"`
+	ProviderReference   string                 `json:"providerReference"`
+	PostingBasis        AccountingPostingBasis `json:"postingBasis"`
+	ProviderAccountUUID string                 `json:"providerAccountUuid,omitempty"`
+	ProviderReceivedAt  *time.Time             `json:"providerReceivedAt,omitempty"`
 }
+
+// AccountingPostingBasis: Accounting payment posting basis.
+type AccountingPostingBasis string
+
+const (
+	AccountingProviderReceiptTime AccountingPostingBasis = "provider_received_at"
+	AccountingRecordedReceiptDate AccountingPostingBasis = "recorded_received_date"
+	AccountingVerificationDate    AccountingPostingBasis = "verification_date"
+)
 
 type AccountingPayout struct {
 	PartnerCompanyUUID string                        `json:"partnerCompanyUuid"`
@@ -104,7 +144,7 @@ type AccountingProjectionGap struct {
 }
 
 type AccountingRecord struct {
-	Kind             string                   `json:"kind"`
+	Kind             AccountingRecordKind     `json:"kind"`
 	UUID             string                   `json:"recordUuid"`
 	PostedOn         string                   `json:"postedOn"`
 	AppUUID          string                   `json:"appUuid,omitempty"`
@@ -119,6 +159,21 @@ type AccountingRecord struct {
 	Payment          *AccountingPayment       `json:"paymentAllocation,omitempty"`
 	Refund           *AccountingRefund        `json:"refund,omitempty"`
 }
+
+type AccountingRecordKind string
+
+const (
+	AccountingKindInvoice        AccountingRecordKind = "invoice"
+	AccountingKindCreditNote     AccountingRecordKind = "credit_note"
+	AccountingKindPayment        AccountingRecordKind = "payment_allocation"
+	AccountingKindRefund         AccountingRecordKind = "refund"
+	AccountingKindPartner        AccountingRecordKind = "partner_movement"
+	AccountingKindPayout         AccountingRecordKind = "partner_payout"
+	AccountingKindSetOff         AccountingRecordKind = "partner_setoff"
+	AccountingKindSetOffReversal AccountingRecordKind = "partner_setoff_reversal"
+	AccountingKindProductGap     AccountingRecordKind = "partner_product_projection_gap"
+	AccountingKindReferralGap    AccountingRecordKind = "partner_referral_projection_gap"
+)
 
 type AccountingRefund struct {
 	Amount              StorefrontMoney `json:"amount"`
@@ -178,7 +233,7 @@ type StorefrontCapacityGrant struct {
 type StorefrontCart struct {
 	UUID      string               `json:"cartUuid"`
 	Revision  int64                `json:"revision"`
-	Status    string               `json:"status"`
+	Status    StorefrontCartStatus `json:"status"`
 	Currency  string               `json:"currency"`
 	CreatedAt time.Time            `json:"createdAt"`
 	Lines     []StorefrontCartLine `json:"lines"`
@@ -189,6 +244,13 @@ type StorefrontCartLine struct {
 	PriceRevisionUUID string `json:"priceRevisionUuid"`
 	Quantity          string `json:"quantity"`
 }
+
+type StorefrontCartStatus string
+
+const (
+	StorefrontCartStatusOpen       StorefrontCartStatus = "open"
+	StorefrontCartStatusCheckedOut StorefrontCartStatus = "checked_out"
+)
 
 // StorefrontCatalogue: Catalogue view.
 type StorefrontCatalogue struct {
@@ -275,12 +337,12 @@ type UsageEnrollment struct {
 type UsageIssuedInvoice struct {
 	UUID             string                   `json:"invoiceUuid"`
 	Number           string                   `json:"invoiceNumber"`
-	Status           string                   `json:"status"`
+	Status           StorefrontInvoiceStatus  `json:"status"`
 	IssuedAt         time.Time                `json:"issuedAt"`
 	BusinessTimeZone string                   `json:"businessTimeZone"`
 	Lines            []StorefrontQuoteLine    `json:"lines"`
 	Totals           StorefrontTotals         `json:"totals"`
-	Scope            StorefrontScope          `json:"scope"`
+	Scope            UsageInvoiceScope        `json:"scope"`
 	BillTo           StorefrontBillingContact `json:"billTo"`
 	BuyerUserUUID    string                   `json:"buyerUserUuid"`
 	SellerName       string                   `json:"sellerName"`
@@ -290,9 +352,28 @@ type UsageIssuedInvoice struct {
 }
 
 type InvoiceNotice struct {
-	Status string `json:"status"`
-	Reason string `json:"reason,omitempty"`
+	Status InvoiceNoticeStatus `json:"status"`
+	Reason InvoiceNoticeReason `json:"reason,omitempty"`
 }
+
+type InvoiceNoticeReason string
+
+const (
+	InvoiceNoticeInvalidDocument InvoiceNoticeReason = "invalid_document"
+	InvoiceNoticePayloadMismatch InvoiceNoticeReason = "payload_mismatch"
+)
+
+type InvoiceNoticeStatus string
+
+const (
+	InvoiceNoticePending           InvoiceNoticeStatus = "pending"
+	InvoiceNoticeQueued            InvoiceNoticeStatus = "queued"
+	InvoiceNoticeSent              InvoiceNoticeStatus = "sent"
+	InvoiceNoticeFailed            InvoiceNoticeStatus = "failed"
+	InvoiceNoticeUnknown           InvoiceNoticeStatus = "unknown"
+	InvoiceNoticeSellerUnavailable InvoiceNoticeStatus = "seller_unavailable"
+	InvoiceNoticeReviewRequired    InvoiceNoticeStatus = "review_required"
+)
 
 // StorefrontSetOff: Invoice set off.
 type StorefrontSetOff struct {
@@ -317,16 +398,31 @@ type StorefrontSetOffReversal struct {
 	ReversedAt     time.Time `json:"reversedAt"`
 }
 
+type StorefrontInvoiceStatus string
+
+const (
+	StorefrontInvoiceOpen StorefrontInvoiceStatus = "open"
+	StorefrontInvoicePaid StorefrontInvoiceStatus = "paid"
+)
+
 // StorefrontAdjustmentRequest: Issue credit note request.
 type StorefrontAdjustmentRequest struct {
 	Reason string `json:"reason"`
 }
 
 type IssueUsageResult struct {
-	Status  string              `json:"status"`
+	Status  UsageIssuanceStatus `json:"status"`
 	Usage   UsageCertificate    `json:"usage"`
 	Invoice *UsageIssuedInvoice `json:"invoice,omitempty"`
 }
+
+// UsageIssuanceStatus: Issue usage result status.
+type UsageIssuanceStatus string
+
+const (
+	UsageInvoiceIssued UsageIssuanceStatus = "invoice_issued"
+	UsageNoAmountDue   UsageIssuanceStatus = "no_amount_due"
+)
 
 // VerifyMerchant: Merchant test request.
 type VerifyMerchant struct {
@@ -430,11 +526,19 @@ type BillingPartnerSellerPage struct {
 }
 
 type PartnerSettlementPreference struct {
-	PreferenceUUID string    `json:"preferenceUuid"`
-	Mode           string    `json:"mode"`
-	EffectiveFrom  time.Time `json:"effectiveFrom"`
-	RecordedAt     time.Time `json:"recordedAt"`
+	PreferenceUUID string                `json:"preferenceUuid"`
+	Mode           PartnerSettlementMode `json:"mode"`
+	EffectiveFrom  time.Time             `json:"effectiveFrom"`
+	RecordedAt     time.Time             `json:"recordedAt"`
 }
+
+// PartnerSettlementMode: Partner settlement preference mode.
+type PartnerSettlementMode string
+
+const (
+	PartnerSettlementPayout PartnerSettlementMode = "payout"
+	PartnerSettlementSetOff PartnerSettlementMode = "set_off"
+)
 
 type PartnerSettlementSelection struct {
 	SellerCompanyUUID  string                       `json:"sellerCompanyUuid"`
@@ -444,12 +548,12 @@ type PartnerSettlementSelection struct {
 }
 
 type PartnerTaxDisclosure struct {
-	DisclosureUUID     string    `json:"disclosureUuid"`
-	Status             string    `json:"status"`
-	Jurisdiction       string    `json:"jurisdiction"`
-	EffectiveFrom      time.Time `json:"effectiveFrom"`
-	RecordedAt         time.Time `json:"recordedAt"`
-	RegistrationNumber string    `json:"registrationNumber,omitempty"`
+	DisclosureUUID     string           `json:"disclosureUuid"`
+	Status             PartnerTaxStatus `json:"status"`
+	Jurisdiction       string           `json:"jurisdiction"`
+	EffectiveFrom      time.Time        `json:"effectiveFrom"`
+	RecordedAt         time.Time        `json:"recordedAt"`
+	RegistrationNumber string           `json:"registrationNumber,omitempty"`
 }
 
 type PartnerTaxDisclosureSelection struct {
@@ -458,6 +562,14 @@ type PartnerTaxDisclosureSelection struct {
 	Current            *PartnerTaxDisclosure `json:"current,omitempty"`
 	Next               *PartnerTaxDisclosure `json:"next,omitempty"`
 }
+
+// PartnerTaxStatus: Partner tax disclosure status.
+type PartnerTaxStatus string
+
+const (
+	PartnerTaxRegistered    PartnerTaxStatus = "registered"
+	PartnerTaxNotRegistered PartnerTaxStatus = "not_registered"
+)
 
 type UsagePeriod struct {
 	Start        time.Time `json:"start"`
@@ -515,20 +627,28 @@ type PublishStorefrontCapacityOffer struct {
 	TaxRate           string                  `json:"taxRate"`
 	TaxLabel          string                  `json:"taxLabel"`
 	DataSpaceCapacity StorefrontCapacityGrant `json:"dataSpaceCapacity"`
-	// Only month is supported; omitted means no interval.
-	BillingInterval string `json:"billingInterval,omitempty"`
+	// Omitted means no interval.
+	BillingInterval StorefrontBillingInterval `json:"billingInterval,omitempty"`
 	// Omitted means now.
 	EffectiveFrom *time.Time `json:"effectiveFrom,omitempty"`
 }
+
+// StorefrontBillingInterval: Omitted means no interval.
+type StorefrontBillingInterval string
+
+const (
+	StorefrontBillingIntervalNone  StorefrontBillingInterval = ""
+	StorefrontBillingIntervalMonth StorefrontBillingInterval = "month"
+)
 
 type StorefrontPublishOffer struct {
 	Name      string              `json:"name"`
 	UnitPrice StorefrontUnitPrice `json:"unitPrice"`
 	TaxRate   string              `json:"taxRate"`
 	TaxLabel  string              `json:"taxLabel"`
-	// Only month is supported; omitted means no interval.
-	BillingInterval           string  `json:"billingInterval,omitempty"`
-	ComplementaryForOfferUUID *string `json:"complementaryForOfferUuid,omitempty"`
+	// Omitted means no interval.
+	BillingInterval           StorefrontBillingInterval `json:"billingInterval,omitempty"`
+	ComplementaryForOfferUUID *string                   `json:"complementaryForOfferUuid,omitempty"`
 	// Omitted means now.
 	EffectiveFrom *time.Time `json:"effectiveFrom,omitempty"`
 	OfferUUID     string     `json:"offerUuid,omitempty"`
@@ -583,21 +703,48 @@ type StorefrontPurchaseHandoff struct {
 
 // StorefrontPurchase: Purchase view.
 type StorefrontPurchase struct {
-	InvoiceUUID      string                    `json:"invoiceUuid"`
-	InvoiceNumber    string                    `json:"invoiceNumber"`
-	Status           string                    `json:"status"`
-	Totals           StorefrontTotals          `json:"totals"`
-	ActivationStatus string                    `json:"activationStatus,omitempty"`
-	CheckoutState    string                    `json:"checkoutState,omitempty"`
-	CreditNote       *StorefrontCreditNoteView `json:"creditNote,omitempty"`
-	InvoiceNotice    *InvoiceNotice            `json:"invoiceNotice,omitempty"`
-	PaymentStatus    string                    `json:"paymentStatus,omitempty"`
-	PaymentURL       string                    `json:"paymentUrl,omitempty"`
-	Receipt          *StorefrontReceipt        `json:"receipt,omitempty"`
-	Refund           *StorefrontRefund         `json:"refund,omitempty"`
-	SetOff           *StorefrontSetOff         `json:"setOff,omitempty"`
-	Usage            *UsageCertificate         `json:"usage,omitempty"`
+	InvoiceUUID      string                             `json:"invoiceUuid"`
+	InvoiceNumber    string                             `json:"invoiceNumber"`
+	Status           StorefrontInvoiceStatus            `json:"status"`
+	Totals           StorefrontTotals                   `json:"totals"`
+	ActivationStatus StorefrontPurchaseActivationStatus `json:"activationStatus,omitempty"`
+	CheckoutState    StorefrontCheckoutState            `json:"checkoutState,omitempty"`
+	CreditNote       *StorefrontCreditNoteView          `json:"creditNote,omitempty"`
+	InvoiceNotice    *InvoiceNotice                     `json:"invoiceNotice,omitempty"`
+	PaymentStatus    StorefrontPaymentStatus            `json:"paymentStatus,omitempty"`
+	PaymentURL       string                             `json:"paymentUrl,omitempty"`
+	Receipt          *StorefrontReceipt                 `json:"receipt,omitempty"`
+	Refund           *StorefrontRefund                  `json:"refund,omitempty"`
+	SetOff           *StorefrontSetOff                  `json:"setOff,omitempty"`
+	Usage            *UsageCertificate                  `json:"usage,omitempty"`
 }
+
+// StorefrontPurchaseActivationStatus: Purchase view activation status.
+type StorefrontPurchaseActivationStatus string
+
+const (
+	StorefrontPurchaseActivationStatusPending        StorefrontPurchaseActivationStatus = "pending"
+	StorefrontPurchaseActivationStatusApplied        StorefrontPurchaseActivationStatus = "applied"
+	StorefrontPurchaseActivationStatusReviewRequired StorefrontPurchaseActivationStatus = "review_required"
+)
+
+// StorefrontCheckoutState: Purchase view checkout state.
+type StorefrontCheckoutState string
+
+const (
+	StorefrontCheckoutCreating       StorefrontCheckoutState = "creating"
+	StorefrontCheckoutReady          StorefrontCheckoutState = "ready"
+	StorefrontCheckoutReviewRequired StorefrontCheckoutState = "review_required"
+)
+
+// StorefrontPaymentStatus: Purchase view payment status.
+type StorefrontPaymentStatus string
+
+const (
+	StorefrontPaymentPending StorefrontPaymentStatus = "pending"
+	StorefrontPaymentSettled StorefrontPaymentStatus = "settled"
+	StorefrontPaymentFailed  StorefrontPaymentStatus = "failed"
+)
 
 type StorefrontQuote struct {
 	UUID         string                `json:"quoteUuid"`
@@ -658,17 +805,17 @@ type RecordPartnerPayoutRequest struct {
 }
 
 type RecordPartnerSettlementPreferenceRequest struct {
-	PreferenceUUID string     `json:"preferenceUuid"`
-	Mode           string     `json:"mode"`
-	EffectiveFrom  *time.Time `json:"effectiveFrom,omitempty"`
+	PreferenceUUID string                `json:"preferenceUuid"`
+	Mode           PartnerSettlementMode `json:"mode"`
+	EffectiveFrom  *time.Time            `json:"effectiveFrom,omitempty"`
 }
 
 type RecordPartnerTaxDisclosureRequest struct {
-	DisclosureUUID     string     `json:"disclosureUuid"`
-	Status             string     `json:"status"`
-	Jurisdiction       string     `json:"jurisdiction"`
-	EffectiveFrom      *time.Time `json:"effectiveFrom,omitempty"`
-	RegistrationNumber string     `json:"registrationNumber,omitempty"`
+	DisclosureUUID     string           `json:"disclosureUuid"`
+	Status             PartnerTaxStatus `json:"status"`
+	Jurisdiction       string           `json:"jurisdiction"`
+	EffectiveFrom      *time.Time       `json:"effectiveFrom,omitempty"`
+	RegistrationNumber string           `json:"registrationNumber,omitempty"`
 }
 
 type ReferralCodeTerms struct {
@@ -679,17 +826,30 @@ type ReferralCodeTerms struct {
 }
 
 type ReferralReviewItem struct {
-	AttributionUUID    string    `json:"attributionUuid"`
-	EventUUID          string    `json:"eventUuid"`
-	BuyerCompanyUUID   string    `json:"buyerCompanyUuid"`
-	PartnerCompanyUUID string    `json:"partnerCompanyUuid"`
-	InvoiceUUID        string    `json:"invoiceUuid"`
-	EventType          string    `json:"eventType"`
-	FailureCode        string    `json:"failureCode"`
-	ReviewedAt         time.Time `json:"reviewedAt"`
-	RetryEligible      bool      `json:"retryEligible"`
-	FirstReceivedOn    string    `json:"firstReceivedOn,omitempty"`
+	AttributionUUID    string                  `json:"attributionUuid"`
+	EventUUID          string                  `json:"eventUuid"`
+	BuyerCompanyUUID   string                  `json:"buyerCompanyUuid"`
+	PartnerCompanyUUID string                  `json:"partnerCompanyUuid"`
+	InvoiceUUID        string                  `json:"invoiceUuid"`
+	EventType          ReferralReviewEventType `json:"eventType"`
+	FailureCode        string                  `json:"failureCode"`
+	ReviewedAt         time.Time               `json:"reviewedAt"`
+	RetryEligible      bool                    `json:"retryEligible"`
+	FirstReceivedOn    string                  `json:"firstReceivedOn,omitempty"`
 }
+
+// ReferralReviewEventType: Referral review item event type.
+type ReferralReviewEventType string
+
+const (
+	ReferralReviewPaymentBillingInvoiceIssued         ReferralReviewEventType = "billing.invoice.issued"
+	ReferralReviewPaymentBillingInvoiceSetOff         ReferralReviewEventType = "billing.invoice.set_off"
+	ReferralReviewPaymentBillingInvoiceSetOffReversed ReferralReviewEventType = "billing.invoice.set_off_reversed"
+	ReferralReviewPaymentSettled                      ReferralReviewEventType = "billing.payment.settled"
+	ReferralReviewPaymentRefunded                     ReferralReviewEventType = "billing.payment.refunded"
+	ReferralReviewPaymentBillingReceiptIssued         ReferralReviewEventType = "billing.receipt.issued"
+	ReferralReviewPaymentBillingCreditNoteIssued      ReferralReviewEventType = "billing.credit_note.issued"
+)
 
 type ReferralReviewPage struct {
 	Reviews    []ReferralReviewItem `json:"reviews"`
@@ -697,12 +857,21 @@ type ReferralReviewPage struct {
 }
 
 type ReferralReviewRetry struct {
-	AttributionUUID string `json:"attributionUuid"`
-	Status          string `json:"status"`
-	RequeuedCount   int64  `json:"requeuedCount"`
-	HasMore         bool   `json:"hasMore"`
-	FailureCode     string `json:"failureCode,omitempty"`
+	AttributionUUID string              `json:"attributionUuid"`
+	Status          ReferralRetryStatus `json:"status"`
+	RequeuedCount   int64               `json:"requeuedCount"`
+	HasMore         bool                `json:"hasMore"`
+	FailureCode     string              `json:"failureCode,omitempty"`
 }
+
+// ReferralRetryStatus: Referral review retry status.
+type ReferralRetryStatus string
+
+const (
+	ReferralRetryBlocked ReferralRetryStatus = "blocked"
+	ReferralRequeued     ReferralRetryStatus = "requeued"
+	ReferralNoReview     ReferralRetryStatus = "no_review_to_retry"
+)
 
 type ReferralTermsVersion struct {
 	TermsUUID          string `json:"termsUuid"`
@@ -716,14 +885,23 @@ type ReferralTermsVersion struct {
 }
 
 type StorefrontRefund struct {
-	UUID        string          `json:"refundUuid"`
-	InvoiceUUID string          `json:"invoiceUuid"`
-	PaymentUUID string          `json:"paymentUuid"`
-	Status      string          `json:"status"`
-	Amount      StorefrontMoney `json:"amount"`
-	RequestedAt time.Time       `json:"requestedAt"`
-	ProcessedAt *time.Time      `json:"processedAt,omitempty"`
+	UUID        string                 `json:"refundUuid"`
+	InvoiceUUID string                 `json:"invoiceUuid"`
+	PaymentUUID string                 `json:"paymentUuid"`
+	Status      StorefrontRefundStatus `json:"status"`
+	Amount      StorefrontMoney        `json:"amount"`
+	RequestedAt time.Time              `json:"requestedAt"`
+	ProcessedAt *time.Time             `json:"processedAt,omitempty"`
 }
+
+type StorefrontRefundStatus string
+
+const (
+	StorefrontRefundStatusSubmitting     StorefrontRefundStatus = "submitting"
+	StorefrontRefundStatusPending        StorefrontRefundStatus = "pending"
+	StorefrontRefundStatusSucceeded      StorefrontRefundStatus = "succeeded"
+	StorefrontRefundStatusReviewRequired StorefrontRefundStatus = "review_required"
+)
 
 // BillingPartner: Registered partner.
 type BillingPartner struct {
@@ -737,10 +915,10 @@ type RevokeMerchant struct {
 	ExpectedRevision int64 `json:"expectedRevision"`
 }
 
-type StorefrontScope struct {
-	SellerCompanyUUID string `json:"SellerCompanyUUID"`
-	AppUUID           string `json:"AppUUID"`
-	BuyerCompanyUUID  string `json:"BuyerCompanyUUID"`
+type UsageInvoiceScope struct {
+	SellerCompanyUUID string `json:"sellerCompanyUuid"`
+	AppUUID           string `json:"appUuid"`
+	BuyerCompanyUUID  string `json:"buyerCompanyUuid"`
 }
 
 // SelectStorefrontAnalyticsDestination: Select analytics destination.
@@ -754,15 +932,15 @@ type SelectStorefrontReceiptTemplate struct {
 }
 
 type SellerInvoiceItem struct {
-	InvoiceUUID    string           `json:"invoiceUuid"`
-	InvoiceNumber  string           `json:"invoiceNumber"`
-	IssuedAt       time.Time        `json:"issuedAt"`
-	Totals         StorefrontTotals `json:"totals"`
-	Status         string           `json:"status"`
-	CheckoutState  string           `json:"checkoutState,omitempty"`
-	CreditNoteUUID string           `json:"creditNoteUuid,omitempty"`
-	PaymentStatus  string           `json:"paymentStatus,omitempty"`
-	RefundStatus   string           `json:"refundStatus,omitempty"`
+	InvoiceUUID    string                  `json:"invoiceUuid"`
+	InvoiceNumber  string                  `json:"invoiceNumber"`
+	IssuedAt       time.Time               `json:"issuedAt"`
+	Totals         StorefrontTotals        `json:"totals"`
+	Status         StorefrontInvoiceStatus `json:"status"`
+	CheckoutState  StorefrontCheckoutState `json:"checkoutState,omitempty"`
+	CreditNoteUUID string                  `json:"creditNoteUuid,omitempty"`
+	PaymentStatus  StorefrontPaymentStatus `json:"paymentStatus,omitempty"`
+	RefundStatus   StorefrontRefundStatus  `json:"refundStatus,omitempty"`
 }
 
 type SellerInvoiceList struct {
@@ -806,21 +984,29 @@ type StorefrontPartnerEarning struct {
 
 // StorefrontPartnerMovement: Statement item.
 type StorefrontPartnerMovement struct {
-	MovementUUID         string                    `json:"movementUuid"`
-	Kind                 string                    `json:"kind"`
-	FeeKind              string                    `json:"feeKind"`
-	PostedOn             string                    `json:"postedOn"`
-	AvailableOn          string                    `json:"availableOn"`
-	PartnerDelta         StorefrontMoney           `json:"partnerDelta"`
-	SellerCutDelta       StorefrontMoney           `json:"sellerCutDelta"`
-	TermsUUID            string                    `json:"termsUuid"`
-	BuyerCompanyUUID     string                    `json:"buyerCompanyUuid"`
-	InvoiceUUID          string                    `json:"invoiceUuid"`
-	PaymentUUID          string                    `json:"paymentUuid"`
-	LineNumber           int64                     `json:"lineNumber"`
-	Earning              *StorefrontPartnerEarning `json:"earning,omitempty"`
-	OriginalMovementUUID string                    `json:"originalMovementUuid,omitempty"`
+	MovementUUID         string                        `json:"movementUuid"`
+	Kind                 StorefrontPartnerMovementKind `json:"kind"`
+	FeeKind              AccountingFeeKind             `json:"feeKind"`
+	PostedOn             string                        `json:"postedOn"`
+	AvailableOn          string                        `json:"availableOn"`
+	PartnerDelta         StorefrontMoney               `json:"partnerDelta"`
+	SellerCutDelta       StorefrontMoney               `json:"sellerCutDelta"`
+	TermsUUID            string                        `json:"termsUuid"`
+	BuyerCompanyUUID     string                        `json:"buyerCompanyUuid"`
+	InvoiceUUID          string                        `json:"invoiceUuid"`
+	PaymentUUID          string                        `json:"paymentUuid"`
+	LineNumber           int64                         `json:"lineNumber"`
+	Earning              *StorefrontPartnerEarning     `json:"earning,omitempty"`
+	OriginalMovementUUID string                        `json:"originalMovementUuid,omitempty"`
 }
+
+// StorefrontPartnerMovementKind: Statement item kind.
+type StorefrontPartnerMovementKind string
+
+const (
+	StorefrontPartnerMovementKindAccrual  StorefrontPartnerMovementKind = "accrual"
+	StorefrontPartnerMovementKindReversal StorefrontPartnerMovementKind = "reversal"
+)
 
 type UsageTariffRevision struct {
 	UUID              string     `json:"tariffRevisionUuid"`
@@ -861,17 +1047,26 @@ type StorefrontUnitPrice struct {
 }
 
 type UsageEnrollmentItem struct {
-	UUID                 string     `json:"enrollmentUuid"`
-	TariffDescription    string     `json:"tariffDescription"`
-	TariffRevisionUUID   string     `json:"tariffRevisionUuid"`
-	PeriodStart          time.Time  `json:"periodStart"`
-	CloseNotBefore       time.Time  `json:"closeNotBefore"`
-	Status               string     `json:"status"`
-	ClosedAt             *time.Time `json:"closedAt,omitempty"`
-	DataSpaceCompanyUUID string     `json:"dataSpaceCompanyUuid,omitempty"`
-	DataSpaceName        string     `json:"dataSpaceName,omitempty"`
-	InvoiceUUID          string     `json:"invoiceUuid,omitempty"`
+	UUID                 string                    `json:"enrollmentUuid"`
+	TariffDescription    string                    `json:"tariffDescription"`
+	TariffRevisionUUID   string                    `json:"tariffRevisionUuid"`
+	PeriodStart          time.Time                 `json:"periodStart"`
+	CloseNotBefore       time.Time                 `json:"closeNotBefore"`
+	Status               UsageEnrollmentItemStatus `json:"status"`
+	ClosedAt             *time.Time                `json:"closedAt,omitempty"`
+	DataSpaceCompanyUUID string                    `json:"dataSpaceCompanyUuid,omitempty"`
+	DataSpaceName        string                    `json:"dataSpaceName,omitempty"`
+	InvoiceUUID          string                    `json:"invoiceUuid,omitempty"`
 }
+
+type UsageEnrollmentItemStatus string
+
+const (
+	UsageEnrollmentItemStatusAwaitingCutoff  UsageEnrollmentItemStatus = "awaiting_cutoff"
+	UsageEnrollmentItemStatusAwaitingClosure UsageEnrollmentItemStatus = "awaiting_closure"
+	UsageEnrollmentItemStatusCertified       UsageEnrollmentItemStatus = "certified"
+	UsageEnrollmentItemStatusInvoiceIssued   UsageEnrollmentItemStatus = "invoice_issued"
+)
 
 type UsageEnrollmentPage struct {
 	CanSchedule bool                  `json:"canSchedule"`
@@ -884,23 +1079,34 @@ type UsageInvoiceOptIn struct {
 }
 
 type UsageSchedule struct {
-	EnrollmentUUID string         `json:"enrollmentUuid"`
-	State          string         `json:"state"`
-	ConsentedAt    time.Time      `json:"consentedAt"`
-	Attempts       int64          `json:"attempts"`
-	CompletedAt    *time.Time     `json:"completedAt,omitempty"`
-	InvoiceNotice  *InvoiceNotice `json:"invoiceNotice,omitempty"`
-	InvoiceUUID    string         `json:"invoiceUuid,omitempty"`
-	NextAttemptAt  *time.Time     `json:"nextAttemptAt,omitempty"`
-	Reason         string         `json:"reason,omitempty"`
+	EnrollmentUUID string              `json:"enrollmentUuid"`
+	State          UsageScheduleState  `json:"state"`
+	ConsentedAt    time.Time           `json:"consentedAt"`
+	Attempts       int64               `json:"attempts"`
+	CompletedAt    *time.Time          `json:"completedAt,omitempty"`
+	InvoiceNotice  *InvoiceNotice      `json:"invoiceNotice,omitempty"`
+	InvoiceUUID    string              `json:"invoiceUuid,omitempty"`
+	NextAttemptAt  *time.Time          `json:"nextAttemptAt,omitempty"`
+	Reason         UsageScheduleReason `json:"reason,omitempty"`
 }
 
-// UsageInvoiceScope: Usage scope.
-type UsageInvoiceScope struct {
-	SellerCompanyUUID string `json:"sellerCompanyUuid"`
-	AppUUID           string `json:"appUuid"`
-	BuyerCompanyUUID  string `json:"buyerCompanyUuid"`
-}
+type UsageScheduleReason string
+
+const (
+	UsageScheduleReasonCoveragePending    UsageScheduleReason = "coverage_pending"
+	UsageScheduleReasonBillingUnavailable UsageScheduleReason = "billing_unavailable"
+	UsageScheduleReasonContactUnavailable UsageScheduleReason = "contact_unavailable"
+)
+
+type UsageScheduleState string
+
+const (
+	UsageScheduled      UsageScheduleState = "scheduled"
+	UsageCancelled      UsageScheduleState = "cancelled"
+	UsageScheduleIssued UsageScheduleState = "invoice_issued"
+	UsageScheduleZero   UsageScheduleState = "no_amount_due"
+	UsageScheduleReview UsageScheduleState = "review_required"
+)
 
 type UsageTariffPage struct {
 	Tariffs    []UsageTariffRevision `json:"tariffs"`
@@ -910,10 +1116,18 @@ type UsageTariffPage struct {
 type UsageWindowEvidence struct {
 	Period UsagePeriod `json:"period"`
 	// Whole number sent as a string.
-	Quantity string `json:"quantity"`
-	State    string `json:"state"`
+	Quantity string                   `json:"quantity"`
+	State    UsageWindowEvidenceState `json:"state"`
 	// Whole number sent as a string.
 	SourceWatermark      string `json:"sourceWatermark"`
 	CorrectionGeneration int64  `json:"correctionGeneration"`
 	CalculationVersion   int64  `json:"calculationVersion"`
 }
+
+type UsageWindowEvidenceState string
+
+const (
+	UsageWindowEvidenceStateFinal     UsageWindowEvidenceState = "final"
+	UsageWindowEvidenceStateCorrected UsageWindowEvidenceState = "corrected"
+	UsageWindowEvidenceStateCertified UsageWindowEvidenceState = "certified"
+)

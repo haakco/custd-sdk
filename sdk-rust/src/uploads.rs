@@ -7,7 +7,7 @@ use std::io;
 use std::io::{Read, Write};
 
 use crate::api_path::{api_path, path_value};
-use crate::client::{CustdClient, decode};
+use crate::client::{CustdClient, OWNING_USER, decode, given_headers};
 use crate::transport::{HttpResponse, HttpStream, Method};
 use crate::{
     AuditEventQuery, AuditEventsFormat, AuthProjectAppUploadedFile, AuthProjectBrandLogo,
@@ -115,6 +115,10 @@ impl CustdClient {
         self.set_brand_image(project_id, environment_id, "favicon", favicon)
     }
 
+    fn owning_user_header(&self) -> Vec<(&'static str, &str)> {
+        given_headers(&[(OWNING_USER, self.owning_user())])
+    }
+
     fn set_brand_image(
         &self,
         project_id: &str,
@@ -129,7 +133,12 @@ impl CustdClient {
         );
         let content_type = format!("multipart/form-data; boundary={IMAGE_BOUNDARY}");
         let form = image_form(field, image)?;
-        let response = self.send_bytes(Method::Post, &path, Some((&content_type, form)))?;
+        let response = self.send_bytes_with_headers(
+            Method::Post,
+            &path,
+            &self.owning_user_header(),
+            Some((&content_type, form)),
+        )?;
         decode(&response.body)
     }
 
@@ -150,7 +159,12 @@ impl CustdClient {
             path_value(file_path)?
         );
         let content = Some(("application/octet-stream", bytes.to_vec()));
-        decode(&self.send_bytes(Method::Post, &path, content)?.body)
+        let headers = self.owning_user_header();
+        decode(
+            &self
+                .send_bytes_with_headers(Method::Post, &path, &headers, content)?
+                .body,
+        )
     }
 
     /// Upload one file of a client release; bytes whose size or sha256 differ from the
@@ -173,7 +187,12 @@ impl CustdClient {
             path_value(target.name)?
         );
         let content = Some(("application/octet-stream", bytes.to_vec()));
-        decode(&self.send_bytes(Method::Post, &path, content)?.body)
+        let headers = self.owning_user_header();
+        decode(
+            &self
+                .send_bytes_with_headers(Method::Post, &path, &headers, content)?
+                .body,
+        )
     }
 
     /// Export the audit events the filters select, as CSV or JSON, streaming them into `sink`.
@@ -378,7 +397,7 @@ fn stream_content_type(stream: &HttpStream) -> String {
         .to_owned()
 }
 
-fn content_type_of(response: &HttpResponse) -> String {
+pub(crate) fn content_type_of(response: &HttpResponse) -> String {
     response
         .header("content-type")
         .unwrap_or("application/octet-stream")

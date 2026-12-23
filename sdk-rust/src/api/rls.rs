@@ -4,7 +4,6 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
 
 use crate::Result;
 use crate::api_path::{NO_BODY, path_value};
@@ -63,7 +62,9 @@ pub struct RLSPlan {
     pub catalog_digest: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub target_tables: Vec<String>,
-    pub expected_state: Value,
+    /// The catalogue's decision for every table when the plan was made.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub expected_state: Vec<RLSTableDecision>,
     pub reversible_sql_digest: String,
     pub created_at: String,
     pub expires_at: String,
@@ -127,6 +128,41 @@ pub struct RLSStatus {
     pub tables: Vec<RLSTableDiff>,
 }
 
+/// Rls table decision.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RLSTableDecision {
+    pub classification: RLSTableDecisionClassification,
+    pub table: String,
+    /// Why the table is not tenant-enforced.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// Rls table decision classification.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum RLSTableDecisionClassification {
+    #[serde(rename = "tenant_enforced")]
+    TenantEnforced,
+    #[serde(rename = "deferred_with_reason")]
+    DeferredWithReason,
+    #[serde(rename = "operator_only")]
+    OperatorOnly,
+    #[serde(rename = "global_reference")]
+    GlobalReference,
+}
+
+impl RLSTableDecisionClassification {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::TenantEnforced => "tenant_enforced",
+            Self::DeferredWithReason => "deferred_with_reason",
+            Self::OperatorOnly => "operator_only",
+            Self::GlobalReference => "global_reference",
+        }
+    }
+}
+
 /// Rls table diff.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct RLSTableDiff {
@@ -143,10 +179,15 @@ pub struct RLSTableDiff {
 
 impl CustdClient {
     /// Create an RLS reconciliation plan.
-    pub fn create_rls_plan(&self, request: &RLSPlanRequest) -> Result<RLSPlan> {
-        self.call(
+    pub fn create_rls_plan(
+        &self,
+        request: &RLSPlanRequest,
+        idempotency_key: &str,
+    ) -> Result<RLSPlan> {
+        self.call_with_headers(
             Method::Post,
             "/api/v1/admin/rls/reconciliation-plans",
+            &[(IDEMPOTENCY_KEY, idempotency_key)],
             Some(request),
         )
     }

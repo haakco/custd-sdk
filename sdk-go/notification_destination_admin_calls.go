@@ -21,6 +21,7 @@ func (c *NotificationDestinationAdminClient) Members(ctx context.Context, compan
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -32,6 +33,7 @@ func (c *NotificationDestinationAdminClient) Get(ctx context.Context, companySlu
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -48,6 +50,7 @@ func (c *NotificationDestinationAdminClient) Put(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }

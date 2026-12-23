@@ -14,7 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class PackageBudget
 {
     /**
-     * @param AppHostingPackageBudgetSize::* $size
+     * @param AppHostingPackageSize::* $size
      */
     public function __construct(
         public string $size,

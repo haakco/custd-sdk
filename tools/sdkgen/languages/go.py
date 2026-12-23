@@ -30,6 +30,8 @@ COMPANY = "companySlug"
 # A secret as it is printed, by the type of its field.
 HIDDEN = {"string": "hiddenSecret", "*string": "new(hiddenSecret)"}
 KEY = "Idempotency-Key"
+# The header form of the company; the client's acting company goes in it.
+COMPANY_HEADER = "X-Custd-Effective-Company"
 
 
 def go_name(name: str) -> str:
@@ -38,7 +40,7 @@ def go_name(name: str) -> str:
 
 def go_argument(name: str) -> str:
     """The name of a parameter in camel case, with every initialism but the first word's in capitals."""
-    first, *rest = words(name)
+    first, *rest = words(name.removeprefix("X-Custd-"))
     found = first + "".join(INITIALISMS.get(w, w.capitalize()) for w in rest)
     return found + "Value" if found in TAKEN else found
 
@@ -111,7 +113,8 @@ class Method:
     values: list[str]
     query: list[tuple[str, str]]
     needs: list[str]  # Query parameters the call refuses to leave out.
-    acting_company: bool  # Whether the client's acting company goes with the call.
+    acting_company: bool  # Whether the client's acting company goes with a call that names no company.
+    company_header: bool  # Whether it goes in a header.
     headers: str
     needs_key: bool
     token: str
@@ -184,14 +187,15 @@ class Calls:
         self.methods = [self.method(op) for op in client.operations]
 
     def method(self, op: Operation) -> Method:
-        self.refuse_unsupported(op)
         entry = self.names.operation(op)
+        self.refuse_unsupported(op, set(entry.get("omit") or []))
         company = entry.get("company") or self.client.entry.get("company")
         path = {f.wire: f for f in op.path_params}
         query = {f.wire: f for f in op.query if not (f.wire == COMPANY and company == "config")}
-        headers = {f.wire: f for f in op.headers}
+        headers = {f.wire: f for f in op.headers if f.wire != COMPANY_HEADER}
         omit = set(entry.get("omit") or [])
-        self.expect(op, "omit", omit, {f.wire for f in (*op.query, *op.headers) if not f.required})
+        self.expect(op, "omit", omit, {f.wire for f in (*op.query, *op.headers) if not f.required}
+                    | ({"body"} if op.body and not op.body.required else set()) | {f.wire for f in op.result_headers})
         carried = {wire: f"req.{self.body_field(op, wire)}" for wire in entry.get("from_body") or []}
         given = entry["args"] if "args" in entry else self.default_arguments(op, path, query, entry, omit | set(carried))
         structs = [a.removesuffix("...") for a in given if re.match(r"[A-Z]\w*(\.\.\.)?$", a)]
@@ -245,7 +249,7 @@ class Calls:
             body = f"{op.body.type.name}{{{', '.join(f'{k}: {v}' + '.UTC()' * (k in moments) for k, v in flat.items())}}}"
         elif op.body and op.body.kind == "empty":
             body = "struct{}{}"
-        elif op.body and not body:
+        elif op.body and not body and "body" not in omit:
             raise Unsupported(f"{self.names.file}: no argument of {op.id} carries its body")
         returns, call, after = self.answer(op, entry)
         complete = bool(entry.get("complete"))
@@ -257,7 +261,8 @@ class Calls:
             values=[self.path_value(f, carried[w]) for w, f in path.items()],
             query=[(w, f"{QUERY[f.type.kind]}({carried[w]})") for w, f in query.items() if w in carried],
             needs=[w for w, f in query.items() if f.required and w in carried],
-            acting_company=company == "config" and any(f.wire == COMPANY for f in op.query),
+            acting_company=any(f.wire == COMPANY for f in op.query),
+            company_header=any(f.wire == COMPANY_HEADER for f in op.headers),
             headers=self.headers(op, headers, carried, options, omit | set(given)),
             needs_key=KEY in headers and headers[KEY].required, token=token, complete=complete,
             body=f"optionalBody({body})" if body == "req" and not op.body.required else body)
@@ -299,7 +304,7 @@ class Calls:
         found = [zero.get(kind, "nil") for kind in returns.strip("()").split(", ")]
         return "".join(f"{value}, " for value in found if value)
 
-    def refuse_unsupported(self, op: Operation) -> None:
+    def refuse_unsupported(self, op: Operation, omit: set[str]) -> None:
         found = [f"the cookie {f.wire}" for f in op.cookies]
         if op.auth == "mobile-key":
             found.append("a mobile key")
@@ -307,7 +312,7 @@ class Calls:
             found.append(f"a {op.body.kind} body")
         if op.result.kind not in ("json", "none"):
             found.append(f"a {op.result.kind} answer")
-        if op.other_results or op.result_headers:
+        if op.other_results or {f.wire for f in op.result_headers} - omit:
             found.append("an answer with other content types or headers")
         if found:
             raise Unsupported(f"{op.id} ({op.method} {op.path}): the Go templates do not support {', '.join(found)}")

@@ -61,10 +61,10 @@ export type BulkImportFilesResult = {
 export class AppFilesClient extends AppFilesCalls {
   constructor(
     request: ApiRequester,
-    private readonly respond: ApiResponder,
+    respond: ApiResponder,
     private readonly respondPublic: ApiResponder,
   ) {
-    super(request);
+    super(request, respond);
   }
 
   /** Upload a private file for an organisation. Supports idempotencyKey and contentSha256 headers. */
@@ -108,13 +108,6 @@ export class AppFilesClient extends AppFilesCalls {
   ): Promise<Uint8Array> {
     const path = apiPath("/files/downloads/{grantToken}", { grantToken }, query);
     const response = await this.respondPublic("GET", path, undefined, options);
-    return new Uint8Array(await response.arrayBuffer());
-  }
-
-  /** Export organisation files as a deterministic tar.gz archive. */
-  async exportOrganisationFiles(orgId: string, options?: RequestOptions): Promise<Uint8Array> {
-    const path = apiPath("/files/organisations/{orgId}/export", { orgId });
-    const response = await this.respond("GET", path, undefined, options);
     return new Uint8Array(await response.arrayBuffer());
   }
 

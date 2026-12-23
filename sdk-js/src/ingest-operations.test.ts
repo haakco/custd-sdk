@@ -80,6 +80,20 @@ describe("acting company", () => {
     expect(sent.map((request) => request.effectiveCompany)).toEqual(["awthy", "awthy", "awthy", "awthy"]);
   });
 
+  it("names the acting company when creating a job, and lets one call name another", async () => {
+    const { client, sent } = actingClient("awthy");
+    const request = {
+      approvedS3Prefixes: ["raw/awthy/"],
+      jetStream: [],
+      approval: { expiresAt: "2026-11-27T00:00:00Z" },
+      tenantSlug: "awthy",
+    };
+    await client.ingestOperations.createCleanupJob(request);
+    await client.ingestOperations.createCleanupJob({ ...request, tenantSlug: "acme" }, { companySlug: "acme" });
+    await client.ingestOperations.getCleanupJob("job-1", { companySlug: "acme" });
+    expect(sent.map(({ effectiveCompany }) => effectiveCompany)).toEqual(["awthy", "acme", "acme"]);
+  });
+
   it("targets admin routes by query and never opens support context there", async () => {
     const { client, sent } = actingClient("awthy");
     await client.admin.impersonation.list();

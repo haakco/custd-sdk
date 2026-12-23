@@ -148,12 +148,13 @@ trait OperationsClientOperations
     /**
      * Create an RLS reconciliation plan.
      */
-    public function createRlsPlan(RLSPlanRequest $request): RLSPlan
+    public function createRlsPlan(RLSPlanRequest $request, string $idempotencyKey): RLSPlan
     {
         return RLSPlan::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/rls/reconciliation-plans',
             body: $request->serialise(),
+            headers: ['Idempotency-Key' => $idempotencyKey],
         ));
     }
 

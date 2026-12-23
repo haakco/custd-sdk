@@ -36,6 +36,7 @@ export type AnalyticsRequestSource = "auto" | "duckdb";
 
 /** Analytics events query response. */
 export type AnalyticsEventQueryResponse = {
+  /** One object per event: column name to value. The selected columns decide the keys. */
   results: Record<string, unknown>[];
   count: number;
   sources: AnalyticsEventSourceSummary[];
@@ -66,6 +67,7 @@ export type AnalyticsEventRangeQueryRequest = {
 
 /** Analytics range query response. */
 export type AnalyticsEventRangeQueryResponse = {
+  /** One object per event: column name to value. The selected columns decide the keys. */
   rows: Record<string, unknown>[];
   count: number;
   buckets: AnalyticsEventRangeBucket[];
@@ -219,7 +221,6 @@ export type TelemetryTraceDetailEnvelope = {
 /** Incident context. */
 export type TelemetryIncidentContext = {
   anchor: string;
-  codeEvidence?: unknown;
   dependencies?: TelemetryServiceDependency[];
   health?: TelemetryRuntimeHealth;
   logs?: TelemetryLogEntry[];
@@ -305,6 +306,7 @@ export type TelemetrySavedQuery = {
   queryUuid: string;
   queryName: string;
   signalKind: string;
+  /** The filter as it was saved; the caller's own JSON. */
   filter: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
@@ -317,6 +319,7 @@ export type TelemetrySavedQueryUpsertRequest = {
   signalKind: TelemetrySavedQueryUpsertRequestSignalKind;
   /** Ignored; the server sets it. */
   createdAt?: string;
+  /** Stored and returned unchanged; the caller's own JSON. */
   filter?: Record<string, unknown>;
   /** Query to update; omitted creates a new one. */
   queryUuid?: string;

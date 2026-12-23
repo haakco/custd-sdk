@@ -129,6 +129,7 @@ func (c *AuthProjectAdminClient) GetAppRealtimeStatus(
 ) (*AppRealtimeStatus, error) {
 	return callFor[AppRealtimeStatus](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/app-realtime/{slug}/status",
-		values: []string{slug}, headers: optional(options).headers(),
+		actingCompany: true,
+		values:        []string{slug}, headers: optional(options).headers(),
 	})
 }

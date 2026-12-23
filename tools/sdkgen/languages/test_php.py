@@ -14,22 +14,13 @@ KEY = {"in": "header", "name": "Idempotency-Key", "schema": STRING}
 
 
 def files(description: dict, op: dict | None = None, kind: dict | None = None, state: dict | None = None,
-          **config: object) -> tuple[str, str]:
-    """The trait and the class of one described call. op and kind are its entries in the names file."""
-    client = CLIENTS["things"] | {"file": "Admin/ThingOperations", "namespace": "Admin\\Thing"}
+          client: dict | None = None, **config: object) -> tuple[str, str]:
+    """The trait and the class of one described call. op, kind and client are its entries in the names file."""
+    client = CLIENTS["things"] | {"file": "Admin/ThingOperations", "namespace": "Admin\\Thing"} | (client or {})
     entries = {"clients": {"things": client}, "operations": {"saveThing": op or {}},
                "types": {"admin-api:Thing": kind or {}}}
-    made = render(contract(description, **config), "php", ReadyPhp, entries, {} if state is None else state)
+    made = render(contract(description, **config), "php", php, entries, {} if state is None else state)
     return made["sdk-php/src/Admin/ThingOperations.php"], made.get("sdk-php/src/Admin/Thing/Thing.php", "")
-
-
-class ReadyPhp:
-    """The module with the area of the tests on."""
-
-    READY = ("things",)
-    render = staticmethod(php.render)
-    type_name = staticmethod(php.type_name)
-    method_name = staticmethod(php.method_name)
 
 
 class TypeTest(unittest.TestCase):
@@ -55,6 +46,18 @@ class TypeTest(unittest.TestCase):
         text = files(spec({"on": {"type": "boolean"}}), kind={"required": ["on"], "check": "assertValid"})[1]
         self.assertIn("public bool $on,", text)
         self.assertIn("$this->assertValid();", text)
+
+    def test_empty_text_can_read_as_null(self) -> None:
+        text = files(spec({"note": STRING}), kind={"empty_is_null": ["note"]})[1]
+        self.assertIn("Fields::filledString($payload, 'note')", text)
+
+    def test_a_map_of_lists_is_read_as_one(self) -> None:
+        lists = {"type": "object", "additionalProperties": {"type": "array", "items": {}}}
+        self.assertIn("Fields::listMap($payload, 'by')", files(spec({"by": lists}, ("by",)))[1])
+
+    def test_a_field_that_is_gone_is_refused_in_the_names_file(self) -> None:
+        with self.assertRaisesRegex(Unsupported, "gone: old"):
+            files(spec({"name": STRING}), kind={"required": ["old"]})
 
     def test_a_secret_is_hidden(self) -> None:
         text = files(spec({"token": STRING}, ("token",)), secrets={"admin-api:Thing": ["token"]})[1]
@@ -85,6 +88,15 @@ class CallTest(unittest.TestCase):
         self.assertIn(f"'{PATH}/' . Path::segment($id)", text)
         self.assertIn("['limit' => $limit, 'companySlug' => $companySlug]", text)
         self.assertIn("headers: ['Idempotency-Key' => $idempotencyKey]", text)
+
+    def test_the_client_can_give_a_header(self) -> None:
+        text = files(document(operation(parameters=[KEY])), client={"headers": {"Idempotency-Key": "ownKey"}})[0]
+        self.assertIn("saveThing(Thing $request = new Thing()): Thing", text)
+        self.assertRegex(text, r"'Idempotency-Key' => \$this->ownKey\(\)")
+
+    def test_a_condition_that_answers_304_is_not_offered(self) -> None:
+        etag = {"in": "header", "name": "If-None-Match", "schema": STRING}
+        self.assertNotIn("ifNoneMatch", files(document(operation(parameters=[etag])))[0])
 
     def test_the_fields_of_a_body_can_be_arguments(self) -> None:
         text = files(spec({"name": STRING}, ("name",)), op={"flatten": True})[0]

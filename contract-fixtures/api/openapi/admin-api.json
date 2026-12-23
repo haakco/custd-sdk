@@ -391,6 +391,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -422,6 +431,15 @@
             "schema": {
               "maxLength": 118,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -467,6 +485,15 @@
             "required": true,
             "schema": {
               "description": "The app's address label, for example done-when.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -549,6 +576,15 @@
               "description": "The app's address label, for example done-when.",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -580,6 +616,15 @@
             "required": true,
             "schema": {
               "description": "The app's address label, for example done-when.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -627,6 +672,15 @@
               "description": "The deploy credential's client id.",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -653,6 +707,15 @@
             "required": true,
             "schema": {
               "description": "The app's address label, for example done-when.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -698,6 +761,15 @@
             "schema": {
               "maxLength": 118,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -753,6 +825,15 @@
             "schema": {
               "maxLength": 118,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -835,6 +916,15 @@
               "description": "The app's address label, for example done-when.",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -866,6 +956,15 @@
             "required": true,
             "schema": {
               "description": "The app's address label, for example done-when.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -913,6 +1012,15 @@
               "description": "The purchase handoff credential's client ID.",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -949,6 +1057,15 @@
             "schema": {
               "maxLength": 118,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -996,6 +1113,15 @@
               "minLength": 8,
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1031,6 +1157,15 @@
               "description": "The app's address label, for example done-when.",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1062,6 +1197,15 @@
             "required": true,
             "schema": {
               "description": "The app's address label, for example done-when.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -1119,6 +1263,15 @@
               "description": "The server credential's client id.",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1153,6 +1306,15 @@
             "required": true,
             "schema": {
               "description": "The server credential's client id.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -1210,6 +1372,15 @@
               "description": "The server credential's client id.",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1253,6 +1424,15 @@
             "schema": {
               "maxLength": 118,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -1709,8 +1889,6 @@
               },
               "text/csv": {
                 "schema": {
-                  "contentMediaType": "application/octet-stream",
-                  "format": "binary",
                   "type": "string"
                 }
               }
@@ -1840,6 +2018,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1871,6 +2058,15 @@
             "schema": {
               "maxLength": 128,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -1917,6 +2113,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1947,6 +2152,15 @@
             "in": "path",
             "name": "projectId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -1991,6 +2205,15 @@
             "in": "path",
             "name": "projectId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -2048,6 +2271,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2085,6 +2317,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -2142,6 +2383,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2193,6 +2443,15 @@
             "schema": {
               "maxLength": 128,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -2248,6 +2507,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2282,6 +2550,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2307,7 +2584,8 @@
                 "type": "object"
               }
             }
-          }
+          },
+          "required": true
         },
         "security": [
           {
@@ -2350,6 +2628,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2384,6 +2671,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2409,7 +2705,8 @@
                 "type": "object"
               }
             }
-          }
+          },
+          "required": true
         },
         "security": [
           {
@@ -2448,6 +2745,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -2508,6 +2814,15 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2545,6 +2860,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -2641,6 +2965,15 @@
               "description": "The file's installer name, for example DoneWhen.dmg.",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2705,6 +3038,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2753,6 +3095,15 @@
             "in": "path",
             "name": "releaseId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -2810,6 +3161,15 @@
               "minLength": 8,
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2863,6 +3223,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -2912,6 +3281,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -2981,6 +3359,15 @@
             "schema": {
               "maxLength": 128,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -3063,6 +3450,15 @@
               "minLength": 8,
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3133,6 +3529,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -3193,6 +3598,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -3251,6 +3665,15 @@
             "name": "providerSubject",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -3323,6 +3746,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -3389,6 +3821,15 @@
             "schema": {
               "maxLength": 128,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -3471,6 +3912,15 @@
               "minLength": 8,
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -3529,6 +3979,15 @@
             "name": "providerSubject",
             "required": true,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -3599,6 +4058,15 @@
             "schema": {
               "maxLength": 128,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -3681,6 +4149,15 @@
               "minLength": 8,
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -3761,6 +4238,15 @@
               "minLength": 8,
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -3804,6 +4290,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -3841,6 +4336,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -3898,6 +4402,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -3937,6 +4450,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -4078,6 +4600,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -4131,6 +4662,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -4174,6 +4714,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -4213,6 +4762,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -4266,6 +4824,15 @@
             "schema": {
               "maxLength": 128,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -4331,6 +4898,15 @@
               "minLength": 8,
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -4392,6 +4968,15 @@
             "schema": {
               "maxLength": 128,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -4456,6 +5041,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -4505,6 +5099,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -4562,6 +5165,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -4610,6 +5222,15 @@
             "in": "path",
             "name": "organisationId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -4667,6 +5288,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -4720,6 +5350,15 @@
               "minLength": 1,
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -4762,6 +5401,15 @@
             "schema": {
               "maxLength": 128,
               "minLength": 1,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -4813,6 +5461,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -4891,6 +5548,15 @@
               "maxLength": 8192,
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -4930,6 +5596,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -5006,6 +5681,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -5066,6 +5750,15 @@
             "schema": {
               "maxLength": 128,
               "minLength": 8,
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -5140,6 +5833,15 @@
               "minLength": 8,
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -5206,6 +5908,15 @@
               "minimum": 1,
               "type": "integer"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -5243,6 +5954,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -5320,6 +6040,15 @@
               "description": "The file's manifest path, for example assets/index-B1x2.js.",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -5384,6 +6113,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -5432,6 +6170,15 @@
             "in": "path",
             "name": "releaseId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -5488,6 +6235,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -5525,6 +6281,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -5591,6 +6356,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -5630,6 +6404,15 @@
             "in": "path",
             "name": "roleId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -5683,6 +6466,15 @@
             "in": "path",
             "name": "environmentId",
             "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
             "schema": {
               "format": "uuid",
               "type": "string"
@@ -8142,6 +8934,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -8173,6 +8974,15 @@
             "required": true,
             "schema": {
               "description": "The project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
               "format": "uuid",
               "type": "string"
             }
@@ -8232,6 +9042,15 @@
               "description": "The server credential's client id.",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -8267,6 +9086,15 @@
             "required": true,
             "schema": {
               "description": "The server credential's client id.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -8323,6 +9151,15 @@
             "required": true,
             "schema": {
               "description": "The server credential's client id.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
               "type": "string"
             }
           }
@@ -8648,6 +9485,16 @@
         "operationId": "updateEventType",
         "summary": "Update event type",
         "parameters": [
+          {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
           {
             "description": "Event type slug.",
             "in": "path",
@@ -9359,9 +10206,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.read"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9402,9 +10247,7 @@
         },
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9445,9 +10288,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.read"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9496,9 +10337,7 @@
         },
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9549,9 +10388,7 @@
         },
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9602,9 +10439,7 @@
         },
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9648,9 +10483,7 @@
         },
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.read"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9691,9 +10524,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.read"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9746,9 +10577,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.read"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9799,9 +10628,7 @@
         },
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9852,9 +10679,7 @@
         },
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9905,9 +10730,7 @@
         },
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -9958,9 +10781,7 @@
         },
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -10013,9 +10834,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.read"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -10068,9 +10887,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.read"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -10119,9 +10936,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.read"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -10174,9 +10989,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.read"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -10217,9 +11030,7 @@
         },
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -10260,9 +11071,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.read"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -10303,9 +11112,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -10346,9 +11153,7 @@
         ],
         "security": [
           {
-            "custdScope": [
-              "measurement.prediction.admin"
-            ]
+            "bearerAuth": []
           }
         ],
         "responses": {
@@ -12353,6 +13158,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExecuteRequest"
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -12882,23 +13696,29 @@
             }
           },
           {
-            "description": "Consent purpose: analytics, product_improvement, or marketing.",
+            "description": "Consent purpose.",
             "explode": false,
             "in": "query",
             "name": "purpose",
             "required": true,
             "schema": {
-              "description": "Consent purpose: analytics, product_improvement, or marketing.",
+              "description": "Consent purpose.",
+              "enum": [
+                "analytics",
+                "product_improvement",
+                "marketing"
+              ],
               "type": "string"
             }
           },
           {
-            "description": "Source of the revocation (defaults to admin-api).",
+            "description": "Where the revocation came from, such as preference-center.",
             "explode": false,
             "in": "query",
             "name": "source",
+            "required": true,
             "schema": {
-              "description": "Source of the revocation (defaults to admin-api).",
+              "description": "Where the revocation came from, such as preference-center.",
               "type": "string"
             }
           }
@@ -13966,10 +14786,21 @@
         "summary": "Bind a reviewed setup template to client fields",
         "parameters": [
           {
+            "description": "Kind of a listed setup template.",
             "in": "path",
             "name": "kind",
             "required": true,
             "schema": {
+              "description": "Kind of a listed setup template.",
+              "enum": [
+                "managed_audit_security",
+                "commerce_funnel",
+                "export_health",
+                "performance_timing",
+                "source_investigation",
+                "log_observability",
+                "app_traffic"
+              ],
               "type": "string"
             }
           }
@@ -14297,6 +15128,16 @@
       "post": {
         "operationId": "createRLSPlan",
         "summary": "Create an RLS reconciliation plan",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -15224,6 +16065,18 @@
       "get": {
         "operationId": "listStorageUsage",
         "summary": "List tenant storage usage",
+        "parameters": [
+          {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -18042,6 +18895,7 @@
             "name": "role",
             "schema": {
               "description": "Filter by tenant role.",
+              "pattern": "^[a-z0-9][a-z0-9_-]{1,62}$",
               "type": "string"
             }
           },
@@ -18052,6 +18906,10 @@
             "name": "globalState",
             "schema": {
               "description": "Filter by global identity state.",
+              "enum": [
+                "enabled",
+                "suspended"
+              ],
               "type": "string"
             }
           },
@@ -18062,6 +18920,10 @@
             "name": "membershipState",
             "schema": {
               "description": "Filter by tenant membership state.",
+              "enum": [
+                "active",
+                "ended"
+              ],
               "type": "string"
             }
           },
@@ -21481,6 +22343,15 @@
               "format": "uuid",
               "type": "string"
             }
+          },
+          {
+            "description": "The platform user a machine credential acts for, who must be a member of its company. A machine credential is refused without it, except an app release credential; a person never sends it.",
+            "in": "header",
+            "name": "X-Custd-Owning-User-UUID",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -21557,11 +22428,7 @@
             }
           }
         ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
+        "security": [],
         "responses": {
           "200": {
             "content": {
@@ -22207,8 +23074,6 @@
             "content": {
               "text/csv": {
                 "schema": {
-                  "contentMediaType": "application/octet-stream",
-                  "format": "binary",
                   "type": "string"
                 }
               }
@@ -22318,8 +23183,6 @@
           "content": {
             "text/csv": {
               "schema": {
-                "contentMediaType": "application/octet-stream",
-                "format": "binary",
                 "type": "string"
               }
             }
@@ -23754,6 +24617,17 @@
       "get": {
         "operationId": "listCleanupJobs",
         "summary": "List cleanup jobs",
+        "parameters": [
+          {
+            "description": "The company an operator acts for, when not their own.",
+            "in": "header",
+            "name": "X-Custd-Effective-Company",
+            "schema": {
+              "description": "The company an operator acts for, when not their own.",
+              "type": "string"
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -23778,6 +24652,15 @@
         "operationId": "cancelCleanupJob",
         "summary": "Cancel a cleanup job",
         "parameters": [
+          {
+            "description": "The company an operator acts for, when not their own.",
+            "in": "header",
+            "name": "X-Custd-Effective-Company",
+            "schema": {
+              "description": "The company an operator acts for, when not their own.",
+              "type": "string"
+            }
+          },
           {
             "description": "Cleanup job UUID.",
             "in": "path",
@@ -23814,6 +24697,15 @@
         "operationId": "getCleanupJobProof",
         "summary": "Get a cleanup job's deletion proof",
         "parameters": [
+          {
+            "description": "The company an operator acts for, when not their own.",
+            "in": "header",
+            "name": "X-Custd-Effective-Company",
+            "schema": {
+              "description": "The company an operator acts for, when not their own.",
+              "type": "string"
+            }
+          },
           {
             "description": "Cleanup job UUID.",
             "in": "path",
@@ -24545,6 +25437,18 @@
       "get": {
         "operationId": "listCompanyDomains",
         "summary": "List the company's domains",
+        "parameters": [
+          {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -24566,6 +25470,18 @@
       "post": {
         "operationId": "createCompanyDomain",
         "summary": "Ask to prove a domain",
+        "parameters": [
+          {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -24601,6 +25517,16 @@
         "summary": "Remove a domain",
         "parameters": [
           {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "domainUuid",
             "required": true,
@@ -24625,6 +25551,16 @@
         "operationId": "getCompanyDomain",
         "summary": "Get a domain and its record",
         "parameters": [
+          {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "domainUuid",
@@ -24660,6 +25596,16 @@
         "summary": "Withdraw a staff approval",
         "parameters": [
           {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "domainUuid",
             "required": true,
@@ -24691,6 +25637,16 @@
         "operationId": "approveCompanyDomain",
         "summary": "Prove a domain on staff confirmation",
         "parameters": [
+          {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "domainUuid",
@@ -24726,6 +25682,16 @@
         "summary": "Look the domain's record up now",
         "parameters": [
           {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "domainUuid",
             "required": true,
@@ -24760,6 +25726,16 @@
         "summary": "Preview taking over the names under a domain",
         "parameters": [
           {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "domainUuid",
             "required": true,
@@ -24791,6 +25767,16 @@
         "operationId": "takeOverCompanyDomain",
         "summary": "Take over the names under a domain",
         "parameters": [
+          {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "domainUuid",
@@ -25087,7 +26073,17 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "contentEncoding": "base64",
+                  "items": {
+                    "$ref": "#/components/schemas/ErrorIssueExportRow"
+                  },
+                  "type": [
+                    "array",
+                    "null"
+                  ]
+                }
+              },
+              "text/csv": {
+                "schema": {
                   "type": "string"
                 }
               }
@@ -26688,6 +27684,18 @@
       "get": {
         "operationId": "getSiteAISettings",
         "summary": "Read the tenant's Site Insights AI settings",
+        "parameters": [
+          {
+            "description": "Tenant override for platform administrators and data space brokers.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for platform administrators and data space brokers.",
+              "type": "string"
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -26709,6 +27717,18 @@
       "put": {
         "operationId": "setSiteAISettings",
         "summary": "Replace the tenant's Site Insights AI mode and cap",
+        "parameters": [
+          {
+            "description": "Tenant override for platform administrators and data space brokers.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for platform administrators and data space brokers.",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -26742,6 +27762,18 @@
       "put": {
         "operationId": "setSiteAIConsent",
         "summary": "Grant or revoke the tenant's Site Insights AI consent",
+        "parameters": [
+          {
+            "description": "Tenant override for platform administrators and data space brokers.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for platform administrators and data space brokers.",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -26775,6 +27807,18 @@
       "post": {
         "operationId": "addSiteAIKey",
         "summary": "Add a Site Insights AI provider key",
+        "parameters": [
+          {
+            "description": "Tenant override for platform administrators and data space brokers.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for platform administrators and data space brokers.",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -26810,6 +27854,16 @@
         "summary": "Remove a Site Insights AI provider key",
         "parameters": [
           {
+            "description": "Tenant override for platform administrators and data space brokers.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for platform administrators and data space brokers.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "keyUuid",
             "required": true,
@@ -26844,6 +27898,16 @@
         "summary": "Check a Site Insights AI provider key again",
         "parameters": [
           {
+            "description": "Tenant override for platform administrators and data space brokers.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for platform administrators and data space brokers.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "keyUuid",
             "required": true,
@@ -26876,6 +27940,18 @@
       "get": {
         "operationId": "getSiteAITenantUsage",
         "summary": "Read the tenant's current month of Site Insights AI usage",
+        "parameters": [
+          {
+            "description": "Tenant override for platform administrators and data space brokers.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for platform administrators and data space brokers.",
+              "type": "string"
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -28394,6 +29470,16 @@
         "operationId": "convergeSiteBrowserCollector",
         "summary": "Enable or disable collection for a verified browser origin",
         "parameters": [
+          {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
           {
             "description": "Site domain UUID.",
             "in": "path",
@@ -30652,6 +31738,16 @@
         "summary": "Start tracking a domain move-in, move-out, or nameserver change",
         "parameters": [
           {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "domainUuid",
             "required": true,
@@ -30696,6 +31792,16 @@
         "summary": "Get one domain move with steps, warnings, and before/after snapshot diff",
         "parameters": [
           {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "domainUuid",
             "required": true,
@@ -30739,6 +31845,16 @@
         "summary": "Cancel an active domain move",
         "parameters": [
           {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
+          {
             "in": "path",
             "name": "domainUuid",
             "required": true,
@@ -30781,6 +31897,16 @@
         "operationId": "extendSiteDomainMove",
         "summary": "Extend an active domain move's expiry window",
         "parameters": [
+          {
+            "description": "Tenant override for system administrators.",
+            "explode": false,
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "description": "Tenant override for system administrators.",
+              "type": "string"
+            }
+          },
           {
             "in": "path",
             "name": "domainUuid",
@@ -33838,13 +34964,18 @@
               "description": "Public site UUID.",
               "type": "string"
             }
-          }
-        ],
-        "security": [
+          },
           {
-            "bearerAuth": []
+            "description": "The ETag of the copy held; a current copy answers 304.",
+            "in": "header",
+            "name": "If-None-Match",
+            "schema": {
+              "description": "The ETag of the copy held; a current copy answers 304.",
+              "type": "string"
+            }
           }
         ],
+        "security": [],
         "responses": {
           "200": {
             "content": {
@@ -33854,7 +34985,15 @@
                 }
               }
             },
-            "description": "OK"
+            "description": "OK",
+            "headers": {
+              "ETag": {
+                "schema": {
+                  "description": "Names this version of the config.",
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -34505,19 +35644,7 @@
             "type": "string"
           },
           "unit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
@@ -34588,19 +35715,7 @@
             "type": "string"
           },
           "unit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
@@ -35376,6 +36491,10 @@
             "type": "boolean"
           },
           "trafficReporting": {
+            "enum": [
+              "ready",
+              "unavailable"
+            ],
             "type": "string"
           }
         },
@@ -37022,12 +38141,7 @@
             "type": "integer"
           },
           "size": {
-            "enum": [
-              "1x",
-              "2x",
-              "3x"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/AppHostingPackageSize"
           },
           "storageGib": {
             "format": "int64",
@@ -37042,6 +38156,15 @@
           "appFilesFloorGib"
         ],
         "type": "object"
+      },
+      "AppHostingPackageSize": {
+        "description": "A server package size. The limits operation lists what each one includes. `1x`: the smallest package, and the default; `2x`: the middle package; `3x`: the largest package.",
+        "enum": [
+          "1x",
+          "2x",
+          "3x"
+        ],
+        "type": "string"
       },
       "AppHostingPool": {
         "additionalProperties": false,
@@ -37070,7 +38193,15 @@
       "AppHostingPoolBudget": {
         "additionalProperties": false,
         "properties": {
+          "cpuLimitMillicores": {
+            "format": "int64",
+            "type": "integer"
+          },
           "cpuRequestMillicores": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "memoryLimitMib": {
             "format": "int64",
             "type": "integer"
           },
@@ -37085,7 +38216,9 @@
         },
         "required": [
           "cpuRequestMillicores",
+          "cpuLimitMillicores",
           "memoryRequestMib",
+          "memoryLimitMib",
           "storageLimitMib"
         ],
         "type": "object"
@@ -37410,6 +38543,10 @@
       "AppHostingServer": {
         "additionalProperties": false,
         "properties": {
+          "branch": {
+            "description": "Left out, the repository's default branch.",
+            "type": "string"
+          },
           "buildCommand": {
             "description": "The command that builds the server in the source root, such as [\"go\", \"build\", \"-o\", \"bin/server\", \".\"]; a compiled runtime's build must write the executable runCommand names.",
             "items": {
@@ -37444,13 +38581,8 @@
             "type": "string"
           },
           "packageSize": {
-            "description": "The server package size (1x, 2x or 3x). Empty defaults to 1x.",
-            "enum": [
-              "1x",
-              "2x",
-              "3x"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/AppHostingPackageSize",
+            "description": "The server package size. Left out, it is 1x."
           },
           "port": {
             "format": "int64",
@@ -37962,6 +39094,11 @@
         "additionalProperties": false,
         "properties": {
           "code": {
+            "enum": [
+              "site_registration_incomplete",
+              "sign_in_not_ready",
+              "directory_retirement_pending"
+            ],
             "type": "string"
           },
           "message": {
@@ -38209,7 +39346,9 @@
           "name": {
             "type": "string"
           },
-          "value": {}
+          "value": {
+            "description": "The provider's own JSON: a string, number, boolean, object or array."
+          }
         },
         "required": [
           "name",
@@ -39164,8 +40303,12 @@
       "AuditChange": {
         "additionalProperties": false,
         "properties": {
-          "after": {},
-          "before": {},
+          "after": {
+            "description": "New value: a string, number or boolean. Omitted when there is none."
+          },
+          "before": {
+            "description": "Earlier value: a string, number or boolean. Omitted when there was none."
+          },
           "field": {
             "type": "string"
           }
@@ -39260,6 +40403,7 @@
           },
           "details": {
             "additionalProperties": {},
+            "description": "Further facts about the action; the keys depend on the action.",
             "type": "object"
           },
           "domainHistory": {
@@ -39524,6 +40668,10 @@
         "additionalProperties": false,
         "properties": {
           "component": {
+            "enum": [
+              "gateway",
+              "hydra"
+            ],
             "type": "string"
           },
           "expiresAt": {
@@ -39555,6 +40703,10 @@
             "type": "string"
           },
           "component": {
+            "enum": [
+              "gateway",
+              "hydra"
+            ],
             "type": "string"
           },
           "endedAt": {
@@ -39582,6 +40734,11 @@
             "type": "string"
           },
           "state": {
+            "enum": [
+              "active",
+              "cleared",
+              "expired"
+            ],
             "type": "string"
           }
         },
@@ -40428,6 +41585,7 @@
           },
           "data": {
             "additionalProperties": {},
+            "description": "Facts about the breadcrumb; the keys depend on its type.",
             "type": "object"
           },
           "level": {
@@ -45107,6 +46265,7 @@
           },
           "relativeRanges": {
             "items": {
+              "description": "The last that many days, such as 7d.",
               "enum": [
                 "1d",
                 "7d",
@@ -45305,9 +46464,20 @@
             "type": "string"
           },
           "propagationPolicy": {
+            "enum": [
+              "none",
+              "event_type_to_event",
+              "pack_selected"
+            ],
             "type": "string"
           },
           "sensitivity": {
+            "enum": [
+              "public",
+              "internal",
+              "personal",
+              "restricted"
+            ],
             "type": "string"
           },
           "synonyms": {
@@ -46774,6 +47944,7 @@
             "type": "string"
           },
           "displayNameSource": {
+            "description": "Who owns displayName: application, or hosting. Empty leaves it unsaid, which records application.",
             "enum": [
               "",
               "application",
@@ -47399,6 +48570,18 @@
             "type": "string"
           },
           "recordType": {
+            "enum": [
+              "A",
+              "AAAA",
+              "MX",
+              "NS",
+              "SOA",
+              "TXT",
+              "CAA",
+              "DS",
+              "DNSKEY",
+              "RRSIG"
+            ],
             "type": "string"
           }
         },
@@ -48519,7 +49702,6 @@
       },
       "EmptyPredictionOutputBody": {
         "additionalProperties": false,
-        "properties": {},
         "type": "object"
       },
       "EnvironmentAccountWebhook": {
@@ -49190,6 +50372,116 @@
         ],
         "type": "object"
       },
+      "ErrorIssueExportRow": {
+        "additionalProperties": false,
+        "properties": {
+          "affectedUsers": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "appEnvironmentId": {
+            "type": "string"
+          },
+          "appName": {
+            "type": "string"
+          },
+          "culprit": {
+            "type": "string"
+          },
+          "environmentName": {
+            "type": "string"
+          },
+          "environments": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "eventCount": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "exceptionType": {
+            "type": "string"
+          },
+          "fingerprint": {
+            "type": "string"
+          },
+          "firstRelease": {
+            "type": "string"
+          },
+          "firstSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "lastRelease": {
+            "type": "string"
+          },
+          "lastSeenAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "latestEventSummary": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "regressedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolvedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "resolvedRelease": {
+            "type": "string"
+          },
+          "siteName": {
+            "type": "string"
+          },
+          "siteUuid": {
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "open",
+              "resolved",
+              "ignored"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "uuid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "uuid",
+          "siteUuid",
+          "siteName",
+          "fingerprint",
+          "exceptionType",
+          "title",
+          "culprit",
+          "platform",
+          "state",
+          "eventCount",
+          "affectedUsers",
+          "firstRelease",
+          "lastRelease",
+          "environments",
+          "firstSeenAt",
+          "lastSeenAt"
+        ],
+        "type": "object"
+      },
       "ErrorIssueListResponse": {
         "additionalProperties": false,
         "properties": {
@@ -49315,6 +50607,7 @@
               "additionalProperties": {},
               "type": "object"
             },
+            "description": "Named groups of facts, such as os or runtime; any JSON.",
             "type": "object"
           },
           "correlationId": {
@@ -49334,6 +50627,7 @@
           },
           "extra": {
             "additionalProperties": {},
+            "description": "Facts the app attached; any JSON.",
             "type": "object"
           },
           "fingerprint": {
@@ -49427,7 +50721,19 @@
               "null"
             ]
           },
-          "rollupDimensions": {},
+          "rollupDimensions": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "description": "Rollup slot to its ordered scope:key lookups.",
+            "type": "object"
+          },
           "slug": {
             "type": "string"
           }
@@ -49527,7 +50833,19 @@
               "null"
             ]
           },
-          "rollupDimensions": {},
+          "rollupDimensions": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": [
+                "array",
+                "null"
+              ]
+            },
+            "description": "Rollup slot to its ordered scope:key lookups.",
+            "type": "object"
+          },
           "slug": {
             "type": "string"
           }
@@ -49695,6 +51013,25 @@
           "attempt",
           "outcome"
         ],
+        "type": "object"
+      },
+      "ExecuteRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "waiver_reason": {
+            "description": "Refused when set.",
+            "type": "string"
+          },
+          "waiver_role": {
+            "description": "Refused when set: a caller cannot approve its own waiver.",
+            "type": "string"
+          },
+          "waiver_timestamp": {
+            "description": "Refused when set.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "ExecutiveComparisonResult": {
@@ -50747,6 +52084,12 @@
         "properties": {
           "capabilities": {
             "items": {
+              "enum": [
+                "tracking",
+                "error_capture",
+                "app_data",
+                "sign_in"
+              ],
               "type": "string"
             },
             "type": [
@@ -50758,6 +52101,10 @@
             "$ref": "#/components/schemas/HostingIngestTarget"
           },
           "mode": {
+            "enum": [
+              "disabled",
+              "enabled"
+            ],
             "type": "string"
           },
           "nativeSignIn": {
@@ -51522,6 +52869,12 @@
             "type": "string"
           },
           "fieldType": {
+            "enum": [
+              "text",
+              "integer",
+              "boolean",
+              "date"
+            ],
             "type": "string"
           },
           "integerValue": {
@@ -51605,6 +52958,12 @@
             "type": "string"
           },
           "fieldType": {
+            "enum": [
+              "text",
+              "integer",
+              "boolean",
+              "date"
+            ],
             "type": "string"
           },
           "integerValue": {
@@ -52082,9 +53441,25 @@
         "additionalProperties": false,
         "properties": {
           "area": {
+            "enum": [
+              "sites",
+              "reporting",
+              "privacy_erasure",
+              "destructive_jobs",
+              "users_access",
+              "provisioning_credentials",
+              "ingest_schemas",
+              "usage_billing"
+            ],
             "type": "string"
           },
           "state": {
+            "description": "Only a machine's own setting can be inherit, which leaves the area to the company's setting.",
+            "enum": [
+              "allowed",
+              "blocked",
+              "inherit"
+            ],
             "type": "string"
           }
         },
@@ -52191,15 +53566,39 @@
             "type": "boolean"
           },
           "area": {
+            "enum": [
+              "sites",
+              "reporting",
+              "privacy_erasure",
+              "destructive_jobs",
+              "users_access",
+              "provisioning_credentials",
+              "ingest_schemas",
+              "usage_billing"
+            ],
             "type": "string"
           },
           "companyState": {
+            "enum": [
+              "allowed",
+              "blocked"
+            ],
             "type": "string"
           },
           "decidedBy": {
+            "enum": [
+              "company",
+              "machine",
+              "scope"
+            ],
             "type": "string"
           },
           "machineState": {
+            "enum": [
+              "allowed",
+              "blocked",
+              "inherit"
+            ],
             "type": "string"
           }
         },
@@ -52464,6 +53863,7 @@
           },
           "metadata": {
             "additionalProperties": {},
+            "description": "Your own facts about the exercise; any JSON.",
             "type": "object"
           },
           "priorUuid": {
@@ -53467,7 +54867,11 @@
           "created_by": {
             "type": "string"
           },
-          "definition": {},
+          "definition": {
+            "additionalProperties": {},
+            "description": "The prediction's rules. For an event probability: baseline, clamp_min, clamp_max, output_kind, horizon_seconds, evaluation_delay_seconds, features, cooldown, thresholds, override and outcome. For a duration: schema_version, method, method_version, prior_weight and minimum_history.",
+            "type": "object"
+          },
           "definition_hash": {
             "type": "string"
           },
@@ -53513,7 +54917,11 @@
           "created_by": {
             "type": "string"
           },
-          "definition": {}
+          "definition": {
+            "additionalProperties": {},
+            "description": "The prediction's rules. For an event probability: baseline, clamp_min, clamp_max, output_kind, horizon_seconds, evaluation_delay_seconds, features, cooldown, thresholds, override and outcome. For a duration: schema_version, method, method_version, prior_weight and minimum_history.",
+            "type": "object"
+          }
         },
         "required": [
           "definition"
@@ -53811,7 +55219,10 @@
       "MeasurementSignalSourceCreateRequest": {
         "additionalProperties": false,
         "properties": {
-          "configuration": {},
+          "configuration": {
+            "$ref": "#/components/schemas/SourceConfig",
+            "description": "What the collector reads. An unknown key is refused."
+          },
           "description": {
             "type": "string"
           },
@@ -55384,6 +56795,14 @@
             "type": "string"
           },
           "purposeProfile": {
+            "enum": [
+              "ingest",
+              "schema",
+              "reporting",
+              "lifecycle",
+              "broker",
+              "workflow_timing"
+            ],
             "type": "string"
           }
         },
@@ -56551,19 +57970,7 @@
             "type": "string"
           },
           "canonicalUnit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           },
           "denominatorMetric": {
             "type": "string"
@@ -58118,6 +59525,24 @@
             "type": "string"
           },
           "scopeTemplate": {
+            "enum": [
+              "events",
+              "hosting-campaign-render",
+              "hosting-email-delivery",
+              "hosting-email-export",
+              "hosting-panel-read",
+              "managed-audit",
+              "managed-audit-event-read",
+              "managed-audit-reporting-read",
+              "managed-audit-reporting-subject-insight",
+              "schemas",
+              "site-ai-manage",
+              "site-ai-read",
+              "site-insights",
+              "site-insights-attesting",
+              "site-insights-read",
+              "site-search-pool"
+            ],
             "type": "string"
           },
           "scopes": {
@@ -59318,7 +60743,16 @@
             "format": "date-time",
             "type": "string"
           },
-          "expected_state": {},
+          "expected_state": {
+            "description": "The catalogue's decision for every table when the plan was made.",
+            "items": {
+              "$ref": "#/components/schemas/RLSTableDecision"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "expires_at": {
             "format": "date-time",
             "type": "string"
@@ -59510,6 +60944,32 @@
           "catalog_version",
           "catalog_digest",
           "tables"
+        ],
+        "type": "object"
+      },
+      "RLSTableDecision": {
+        "additionalProperties": false,
+        "properties": {
+          "classification": {
+            "enum": [
+              "tenant_enforced",
+              "deferred_with_reason",
+              "operator_only",
+              "global_reference"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why the table is not tenant-enforced.",
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "classification",
+          "table"
         ],
         "type": "object"
       },
@@ -59802,19 +61262,7 @@
             "type": "string"
           },
           "unit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           },
           "value": {
             "format": "double",
@@ -61195,6 +62643,15 @@
             "type": "string"
           },
           "kind": {
+            "enum": [
+              "managed_audit_security",
+              "commerce_funnel",
+              "export_health",
+              "performance_timing",
+              "source_investigation",
+              "log_observability",
+              "app_traffic"
+            ],
             "type": "string"
           }
         },
@@ -61223,6 +62680,15 @@
             "$ref": "#/components/schemas/Pack"
           },
           "kind": {
+            "enum": [
+              "managed_audit_security",
+              "commerce_funnel",
+              "export_health",
+              "performance_timing",
+              "source_investigation",
+              "log_observability",
+              "app_traffic"
+            ],
             "type": "string"
           }
         },
@@ -63597,6 +65063,7 @@
             "type": "string"
           },
           "samples": {
+            "description": "Events to check against the schema, each any JSON value.",
             "items": {},
             "type": [
               "array",
@@ -63898,7 +65365,9 @@
           "eventTypeSlug": {
             "type": "string"
           },
-          "schemaJson": {},
+          "schemaJson": {
+            "description": "The JSON Schema document itself, not a string holding it."
+          },
           "version": {
             "type": "string"
           }
@@ -64995,6 +66464,7 @@
             "type": "string"
           },
           "type": {
+            "description": "The JSON type the selector reads; empty when the selector is unset.",
             "enum": [
               "",
               "string",
@@ -65015,19 +66485,7 @@
         "properties": {
           "allowedSourceUnits": {
             "items": {
-              "enum": [
-                "W",
-                "kW",
-                "Wh",
-                "kWh",
-                "V",
-                "A",
-                "L",
-                "Cel",
-                "By",
-                "1"
-              ],
-              "type": "string"
+              "$ref": "#/components/schemas/Unit"
             },
             "type": [
               "array",
@@ -65047,19 +66505,7 @@
             ]
           },
           "canonicalUnit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           },
           "expectedCadenceSeconds": {
             "format": "int64",
@@ -71112,6 +72558,16 @@
         ],
         "type": "object"
       },
+      "SiteReferrerClass": {
+        "description": "The kind of site a visitor came from. `search`: a search engine; `ai`: an AI assistant; `social`: a social network; `other`: any other site.",
+        "enum": [
+          "search",
+          "ai",
+          "social",
+          "other"
+        ],
+        "type": "string"
+      },
       "SiteReferringDomain": {
         "additionalProperties": false,
         "properties": {
@@ -72689,13 +74145,7 @@
         "additionalProperties": false,
         "properties": {
           "class": {
-            "enum": [
-              "search",
-              "ai",
-              "social",
-              "other"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/SiteReferrerClass"
           },
           "domain": {
             "type": "string"
@@ -72716,13 +74166,7 @@
         "additionalProperties": false,
         "properties": {
           "class": {
-            "enum": [
-              "search",
-              "ai",
-              "social",
-              "other"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/SiteReferrerClass"
           },
           "requests": {
             "format": "int64",
@@ -73580,6 +75024,36 @@
         ],
         "type": "object"
       },
+      "SourceConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "conditional": {
+            "type": "boolean"
+          },
+          "etag_enabled": {
+            "type": "boolean"
+          },
+          "feed_channel_title": {
+            "type": "string"
+          },
+          "field_mapping": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "item_selector": {
+            "type": "string"
+          },
+          "producer_code": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "SourceContribution": {
         "additionalProperties": false,
         "properties": {
@@ -73611,19 +75085,7 @@
             "type": "boolean"
           },
           "unit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           },
           "value": {
             "format": "double",
@@ -73757,19 +75219,7 @@
             "type": "number"
           },
           "canonicalUnit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           },
           "maxAgeSeconds": {
             "format": "int64",
@@ -74109,19 +75559,7 @@
             "type": "string"
           },
           "usageUnit": {
-            "enum": [
-              "W",
-              "kW",
-              "Wh",
-              "kWh",
-              "V",
-              "A",
-              "L",
-              "Cel",
-              "By",
-              "1"
-            ],
-            "type": "string"
+            "$ref": "#/components/schemas/Unit"
           }
         },
         "required": [
@@ -75582,7 +77020,6 @@
       },
       "TenantStorageLocationCreateBody": {
         "additionalProperties": false,
-        "properties": {},
         "type": "object"
       },
       "TenantStorageLocationListResponse": {
@@ -75785,55 +77222,33 @@
         "type": "object"
       },
       "ThresholdCue": {
-        "oneOf": [
-          {
-            "additionalProperties": false,
-            "properties": {
-              "remainingMs": {
-                "format": "int64",
-                "maximum": 2419200000,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "severity": {
-                "enum": [
-                  "info",
-                  "warning",
-                  "critical"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "remainingMs",
-              "severity"
-            ],
-            "type": "object"
+        "additionalProperties": false,
+        "properties": {
+          "remainingFractionBps": {
+            "description": "Send one trigger.",
+            "format": "int64",
+            "maximum": 10000,
+            "minimum": 0,
+            "type": "integer"
           },
-          {
-            "additionalProperties": false,
-            "properties": {
-              "remainingFractionBps": {
-                "format": "int64",
-                "maximum": 10000,
-                "minimum": 0,
-                "type": "integer"
-              },
-              "severity": {
-                "enum": [
-                  "info",
-                  "warning",
-                  "critical"
-                ],
-                "type": "string"
-              }
-            },
-            "required": [
-              "remainingFractionBps",
-              "severity"
+          "remainingMs": {
+            "description": "Send one trigger.",
+            "format": "int64",
+            "maximum": 2419200000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "severity": {
+            "enum": [
+              "info",
+              "warning",
+              "critical"
             ],
-            "type": "object"
+            "type": "string"
           }
+        },
+        "required": [
+          "severity"
         ],
         "type": "object"
       },
@@ -76521,6 +77936,22 @@
           "redactionGuard"
         ],
         "type": "object"
+      },
+      "Unit": {
+        "description": "A measured value's unit, as a UCUM code. `W`: watts; `kW`: kilowatts; `Wh`: watt-hours; `kWh`: kilowatt-hours; `V`: volts; `A`: amperes; `L`: litres; `Cel`: degrees Celsius; `By`: bytes; `1`: a plain number with no unit.",
+        "enum": [
+          "W",
+          "kW",
+          "Wh",
+          "kWh",
+          "V",
+          "A",
+          "L",
+          "Cel",
+          "By",
+          "1"
+        ],
+        "type": "string"
       },
       "UploadRequest": {
         "additionalProperties": false,

@@ -4,7 +4,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::api_path::{NO_BODY, path_value};
-use crate::client::{CustdClient, IDEMPOTENCY_KEY};
+use crate::client::{CustdClient, IDEMPOTENCY_KEY, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{AuthProjectOperation, Result};
@@ -126,7 +126,12 @@ impl CustdClient {
             path_value(project_id)?,
             path_value(environment_id)?
         );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
     }
 
     /// Enable, pause, resume or release one directory credential store.
@@ -147,7 +152,10 @@ impl CustdClient {
         self.call_with_headers(
             Method::Post,
             &path,
-            &[(IDEMPOTENCY_KEY, idempotency_key)],
+            &given_headers(&[
+                (IDEMPOTENCY_KEY, Some(idempotency_key)),
+                (OWNING_USER, self.owning_user()),
+            ]),
             Some(request),
         )
     }

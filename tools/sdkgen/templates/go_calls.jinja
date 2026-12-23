@@ -54,6 +54,9 @@ func (c *{{ client.name }}) {{ m.op.name }}(
 {% if m.acting_company %}
 		actingCompany: true,
 {% endif %}
+{% if m.company_header %}
+		companyHeader: true,
+{% endif %}
 {% if m.headers %}
 		headers: {{ m.headers }},
 {% endif %}

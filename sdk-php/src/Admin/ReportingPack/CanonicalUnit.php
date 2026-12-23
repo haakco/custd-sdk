@@ -7,7 +7,9 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin\ReportingPack;
 
 /**
- * Accounting evidence create request unit.
+ * A measured value's unit, as a UCUM code. `W`: watts; `kW`: kilowatts; `Wh`: watt-hours; `kWh`: kilowatt-
+ * hours; `V`: volts; `A`: amperes; `L`: litres; `Cel`: degrees Celsius; `By`: bytes; `1`: a plain number with
+ * no unit.
  * A value Custd adds later still decodes as a plain string.
  */
 final class CanonicalUnit

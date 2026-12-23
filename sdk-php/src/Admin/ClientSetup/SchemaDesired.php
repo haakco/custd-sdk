@@ -11,6 +11,9 @@ namespace HaakCo\Custd\Admin\ClientSetup;
  */
 final readonly class SchemaDesired
 {
+    /**
+     * @param mixed $schemaJson The JSON Schema document itself, not a string holding it.
+     */
     public function __construct(
         public bool $enabled,
         public string $eventTypeSlug,

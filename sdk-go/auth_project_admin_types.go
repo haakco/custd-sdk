@@ -62,10 +62,18 @@ type AppCreateRequest struct {
 }
 
 type AppCreation struct {
-	App              AppSummary `json:"app"`
-	Replayed         bool       `json:"replayed"`
-	TrafficReporting string     `json:"trafficReporting"`
+	App              AppSummary          `json:"app"`
+	Replayed         bool                `json:"replayed"`
+	TrafficReporting AppTrafficReporting `json:"trafficReporting"`
 }
+
+// AppTrafficReporting: App creation traffic reporting.
+type AppTrafficReporting string
+
+const (
+	AppTrafficReportingReady       AppTrafficReporting = "ready"
+	AppTrafficReportingUnavailable AppTrafficReporting = "unavailable"
+)
 
 type AppDeployCredentialList struct {
 	Credentials []AppDeployCredentialSummary `json:"credentials"`
@@ -154,9 +162,17 @@ const (
 )
 
 type AppReason struct {
-	Code    string `json:"code"`
-	Message string `json:"message"`
+	Code    AppReasonCode `json:"code"`
+	Message string        `json:"message"`
 }
+
+type AppReasonCode string
+
+const (
+	AppReasonSiteRegistrationIncomplete AppReasonCode = "site_registration_incomplete"
+	AppReasonSignInNotReady             AppReasonCode = "sign_in_not_ready"
+	AppReasonDirectoryRetirementPending AppReasonCode = "directory_retirement_pending"
+)
 
 // AppServerCredentialScopeProblem: App server credential scope audit item.
 type AppServerCredentialScopeProblem struct {
@@ -251,7 +267,8 @@ type AppWriteResult struct {
 }
 
 type ApplicationIdentityTrait struct {
-	Name  string          `json:"name"`
+	Name string `json:"name"`
+	// The provider's own JSON: a string, number, boolean, object or array.
 	Value json.RawMessage `json:"value"`
 }
 
@@ -519,25 +536,41 @@ const (
 )
 
 type AuthDomainImageOverrideSetRequest struct {
-	Component         string    `json:"component"`
-	ImageDigest       string    `json:"imageDigest"`
-	IncidentReference string    `json:"incidentReference"`
-	ExpiresAt         time.Time `json:"expiresAt"`
+	Component         AuthDomainImageComponent `json:"component"`
+	ImageDigest       string                   `json:"imageDigest"`
+	IncidentReference string                   `json:"incidentReference"`
+	ExpiresAt         time.Time                `json:"expiresAt"`
 }
 
+// AuthDomainImageComponent: Auth domain image override set request component.
+type AuthDomainImageComponent string
+
+const (
+	AuthDomainImageComponentGateway AuthDomainImageComponent = "gateway"
+	AuthDomainImageComponentHydra   AuthDomainImageComponent = "hydra"
+)
+
 type AuthDomainImageOverrideStatus struct {
-	Component         string     `json:"component"`
-	ImageDigest       string     `json:"imageDigest"`
-	IncidentReference string     `json:"incidentReference"`
-	ActorKind         string     `json:"actorKind"`
-	ReceiptID         string     `json:"receiptId"`
-	State             string     `json:"state"`
-	SetAt             time.Time  `json:"setAt"`
-	ExpiresAt         time.Time  `json:"expiresAt"`
-	ActorSubject      string     `json:"actorSubject,omitempty"`
-	EndedAt           *time.Time `json:"endedAt,omitempty"`
-	EndedBy           string     `json:"endedBy,omitempty"`
+	Component         AuthDomainImageComponent           `json:"component"`
+	ImageDigest       string                             `json:"imageDigest"`
+	IncidentReference string                             `json:"incidentReference"`
+	ActorKind         string                             `json:"actorKind"`
+	ReceiptID         string                             `json:"receiptId"`
+	State             AuthDomainImageOverrideStatusState `json:"state"`
+	SetAt             time.Time                          `json:"setAt"`
+	ExpiresAt         time.Time                          `json:"expiresAt"`
+	ActorSubject      string                             `json:"actorSubject,omitempty"`
+	EndedAt           *time.Time                         `json:"endedAt,omitempty"`
+	EndedBy           string                             `json:"endedBy,omitempty"`
 }
+
+type AuthDomainImageOverrideStatusState string
+
+const (
+	AuthDomainImageOverrideStatusStateActive  AuthDomainImageOverrideStatusState = "active"
+	AuthDomainImageOverrideStatusStateCleared AuthDomainImageOverrideStatusState = "cleared"
+	AuthDomainImageOverrideStatusStateExpired AuthDomainImageOverrideStatusState = "expired"
+)
 
 type AuthDomainImageSet struct {
 	Gateway string `json:"gateway,omitempty"`
@@ -986,8 +1019,9 @@ type AuthProjectDesiredState struct {
 	BrandPrivacyURL *string `json:"brandPrivacyUrl,omitempty"`
 	// A support page at a verified HTTPS application origin. Omitted or null keeps it, and an empty string
 	// clears it.
-	BrandSupportURL   *string                      `json:"brandSupportUrl,omitempty"`
-	DisplayName       string                       `json:"displayName,omitempty"`
+	BrandSupportURL *string `json:"brandSupportUrl,omitempty"`
+	DisplayName     string  `json:"displayName,omitempty"`
+	// Who owns displayName: application, or hosting. Empty leaves it unsaid, which records application.
 	DisplayNameSource AuthProjectDisplayNameSource `json:"displayNameSource,omitempty"`
 	Hosting           *AuthProjectHosting          `json:"hosting,omitempty"`
 	// Whether the realm's sign-in is paused. Omitted or null keeps the stored setting; true or false sets it.
@@ -1048,7 +1082,8 @@ const (
 	AuthProjectBrandPaletteDark    AuthProjectBrandPalette = "dark"
 )
 
-// AuthProjectDisplayNameSource: Desired state display name source.
+// AuthProjectDisplayNameSource: Who owns displayName: application, or hosting. Empty leaves it unsaid, which
+// records application.
 type AuthProjectDisplayNameSource string
 
 const (
@@ -1252,8 +1287,8 @@ type AuthProjectHostedSignIn struct {
 }
 
 type AuthProjectHosting struct {
-	Mode         string                          `json:"mode"`
-	Capabilities []string                        `json:"capabilities"`
+	Mode         AuthProjectHostingMode          `json:"mode"`
+	Capabilities []AuthProjectHostingCapability  `json:"capabilities"`
 	IngestTarget *AuthProjectHostingIngestTarget `json:"ingestTarget,omitempty"`
 	NativeSignIn *AuthProjectNativeSignIn        `json:"nativeSignIn,omitempty"`
 }
@@ -1262,15 +1297,32 @@ type AuthProjectHosting struct {
 func (v AuthProjectHosting) MarshalJSON() ([]byte, error) {
 	type plain AuthProjectHosting
 	if v.Capabilities == nil {
-		v.Capabilities = []string{}
+		v.Capabilities = []AuthProjectHostingCapability{}
 	}
 	return json.Marshal(plain(v))
 }
+
+// AuthProjectHostingCapability: Hosting capabilities.
+type AuthProjectHostingCapability string
+
+const (
+	AuthProjectHostingTracking     AuthProjectHostingCapability = "tracking"
+	AuthProjectHostingErrorCapture AuthProjectHostingCapability = "error_capture"
+	AuthProjectHostingAppData      AuthProjectHostingCapability = "app_data"
+	AuthProjectHostingSignIn       AuthProjectHostingCapability = "sign_in"
+)
 
 type AuthProjectHostingIngestTarget struct {
 	ScopeUUID    string `json:"scopeUuid"`
 	ResourceUUID string `json:"resourceUuid"`
 }
+
+type AuthProjectHostingMode string
+
+const (
+	AuthProjectHostingDisabled AuthProjectHostingMode = "disabled"
+	AuthProjectHostingEnabled  AuthProjectHostingMode = "enabled"
+)
 
 type AuthProjectHostingStatus struct {
 	Host   string                   `json:"host"`
@@ -1839,13 +1891,22 @@ type AppProcessingUsage struct {
 }
 
 type AppProcessingCreateJobRequest struct {
-	FileID          string `json:"fileId"`
-	OrganisationID  string `json:"organisationId"`
-	Mode            string `json:"mode,omitempty"`
-	ModelKey        string `json:"modelKey,omitempty"`
-	PipelineVersion string `json:"pipelineVersion,omitempty"`
-	PromptVersion   string `json:"promptVersion,omitempty"`
+	FileID          string            `json:"fileId"`
+	OrganisationID  string            `json:"organisationId"`
+	Mode            AppProcessingMode `json:"mode,omitempty"`
+	ModelKey        string            `json:"modelKey,omitempty"`
+	PipelineVersion string            `json:"pipelineVersion,omitempty"`
+	PromptVersion   string            `json:"promptVersion,omitempty"`
 }
+
+// AppProcessingMode: Create job request mode.
+type AppProcessingMode string
+
+const (
+	AppProcessingModeDeterministic AppProcessingMode = "deterministic"
+	AppProcessingModeAuto          AppProcessingMode = "auto"
+	AppProcessingModeVision        AppProcessingMode = "vision"
+)
 
 type AppProcessingDocumentCategory struct {
 	Slug        string `json:"slug"`
@@ -1853,46 +1914,60 @@ type AppProcessingDocumentCategory struct {
 	Description string `json:"description,omitempty"`
 }
 
+// AppProcessingConfigSummary: Job config summary.
+type AppProcessingConfigSummary struct {
+	CategoriesCount *int64 `json:"categoriesCount,omitempty"`
+	// Digest of the document categories.
+	CategoriesDigest string `json:"categoriesDigest,omitempty"`
+	// Monthly spend cap in millionths of a US dollar.
+	MonthlyCapMicrosUSD *int64 `json:"monthlyCapMicrosUsd,omitempty"`
+	PreferredModel      string `json:"preferredModel,omitempty"`
+	PreferredProvider   string `json:"preferredProvider,omitempty"`
+	VisionOptedIn       *bool  `json:"visionOptedIn,omitempty"`
+}
+
 // AppProcessingJob: Job record.
 type AppProcessingJob struct {
-	JobID                    string          `json:"jobId"`
-	AppSlug                  string          `json:"appSlug"`
-	Status                   string          `json:"status"`
-	CompanyID                string          `json:"companyId"`
-	ProjectID                string          `json:"projectId"`
-	EnvironmentID            string          `json:"environmentId"`
-	OrganisationID           string          `json:"organisationId"`
-	FileID                   string          `json:"fileId"`
-	Mode                     string          `json:"mode"`
-	PipelineVersion          string          `json:"pipelineVersion"`
-	PromptVersion            string          `json:"promptVersion"`
-	AttemptCount             int64           `json:"attemptCount"`
-	InputTokens              int64           `json:"inputTokens"`
-	OutputTokens             int64           `json:"outputTokens"`
-	CostMicrosUSD            int64           `json:"costMicrosUsd"`
-	BillingStatus            string          `json:"billingStatus"`
-	ResultArtifactFileIDs    []string        `json:"resultArtifactFileIds"`
-	CreatedAt                time.Time       `json:"createdAt"`
-	UpdatedAt                time.Time       `json:"updatedAt"`
-	ClassificationCategory   string          `json:"classificationCategory,omitempty"`
-	ClassificationConfidence *float64        `json:"classificationConfidence,omitempty"`
-	ClassificationReason     string          `json:"classificationReason,omitempty"`
-	ClassificationStatus     string          `json:"classificationStatus,omitempty"`
-	CompletedAt              *time.Time      `json:"completedAt,omitempty"`
-	Confidence               *float64        `json:"confidence,omitempty"`
-	ConfigSummary            json.RawMessage `json:"configSummary,omitzero"`
-	DetectedContentType      string          `json:"detectedContentType,omitempty"`
-	EngineUsed               string          `json:"engineUsed,omitempty"`
-	ErrorCode                string          `json:"errorCode,omitempty"`
-	ErrorMessage             string          `json:"errorMessage,omitempty"`
-	ExtractedMetadata        json.RawMessage `json:"extractedMetadata,omitzero"`
-	ExtractedText            string          `json:"extractedText,omitempty"`
-	FallbackReason           string          `json:"fallbackReason,omitempty"`
-	ModelKey                 string          `json:"modelKey,omitempty"`
-	ModelUsed                string          `json:"modelUsed,omitempty"`
-	SHA256Hex                string          `json:"sha256Hex,omitempty"`
-	TierUsed                 string          `json:"tierUsed,omitempty"`
-	VersionID                string          `json:"versionId,omitempty"`
+	JobID                    string            `json:"jobId"`
+	AppSlug                  string            `json:"appSlug"`
+	Status                   string            `json:"status"`
+	CompanyID                string            `json:"companyId"`
+	ProjectID                string            `json:"projectId"`
+	EnvironmentID            string            `json:"environmentId"`
+	OrganisationID           string            `json:"organisationId"`
+	FileID                   string            `json:"fileId"`
+	Mode                     AppProcessingMode `json:"mode"`
+	PipelineVersion          string            `json:"pipelineVersion"`
+	PromptVersion            string            `json:"promptVersion"`
+	AttemptCount             int64             `json:"attemptCount"`
+	InputTokens              int64             `json:"inputTokens"`
+	OutputTokens             int64             `json:"outputTokens"`
+	CostMicrosUSD            int64             `json:"costMicrosUsd"`
+	BillingStatus            string            `json:"billingStatus"`
+	ResultArtifactFileIDs    []string          `json:"resultArtifactFileIds"`
+	CreatedAt                time.Time         `json:"createdAt"`
+	UpdatedAt                time.Time         `json:"updatedAt"`
+	ClassificationCategory   string            `json:"classificationCategory,omitempty"`
+	ClassificationConfidence *float64          `json:"classificationConfidence,omitempty"`
+	ClassificationReason     string            `json:"classificationReason,omitempty"`
+	ClassificationStatus     string            `json:"classificationStatus,omitempty"`
+	CompletedAt              *time.Time        `json:"completedAt,omitempty"`
+	Confidence               *float64          `json:"confidence,omitempty"`
+	// The app's processing settings the job ran with.
+	ConfigSummary       *AppProcessingConfigSummary `json:"configSummary,omitempty"`
+	DetectedContentType string                      `json:"detectedContentType,omitempty"`
+	EngineUsed          string                      `json:"engineUsed,omitempty"`
+	ErrorCode           string                      `json:"errorCode,omitempty"`
+	ErrorMessage        string                      `json:"errorMessage,omitempty"`
+	// Facts read from the document, by its type.
+	ExtractedMetadata map[string]any `json:"extractedMetadata,omitzero"`
+	ExtractedText     string         `json:"extractedText,omitempty"`
+	FallbackReason    string         `json:"fallbackReason,omitempty"`
+	ModelKey          string         `json:"modelKey,omitempty"`
+	ModelUsed         string         `json:"modelUsed,omitempty"`
+	SHA256Hex         string         `json:"sha256Hex,omitempty"`
+	TierUsed          string         `json:"tierUsed,omitempty"`
+	VersionID         string         `json:"versionId,omitempty"`
 }
 
 // AppProcessingJobList: List jobs response.

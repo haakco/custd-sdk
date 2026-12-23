@@ -49,14 +49,20 @@ trait AppClientOperations
      * Create an app from its name.
      *
      * @param string $idempotencyKey 8 to 118 characters.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function create(AppCreateRequest $request, string $idempotencyKey): AppCreation
-    {
+    public function create(
+        AppCreateRequest $request,
+        string $idempotencyKey,
+        ?string $owningUserUuid = null,
+    ): AppCreation {
         return AppCreation::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/apps',
             body: $request->serialise(),
-            headers: ['Idempotency-Key' => $idempotencyKey],
+            headers: ['Idempotency-Key' => $idempotencyKey, 'X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -64,20 +70,35 @@ trait AppClientOperations
      * List apps with one status each.
      *
      * @param string|null $after The nextAfter of the previous page.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function list(?string $after = null): AppListResponse
+    public function list(?string $after = null, ?string $owningUserUuid = null): AppListResponse
     {
-        return AppListResponse::fromPayload($this->http->object('GET', '/api/v1/admin/apps', ['after' => $after]));
+        return AppListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/apps',
+            ['after' => $after],
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
+        ));
     }
 
     /**
      * Read one app.
      *
      * @param string $slug The app's address label, for example done-when.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function get(string $slug): AppOverview
+    public function get(string $slug, ?string $owningUserUuid = null): AppOverview
     {
-        return AppOverview::fromPayload($this->http->object('GET', '/api/v1/admin/apps/' . Path::segment($slug)));
+        return AppOverview::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/apps/' . Path::segment($slug),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
+        ));
     }
 
     /**
@@ -98,12 +119,16 @@ trait AppClientOperations
      * Create a CI deploy credential for an app.
      *
      * @param string $slug The app's address label, for example done-when.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function createDeployCredential(string $slug): DeployCredential
+    public function createDeployCredential(string $slug, ?string $owningUserUuid = null): DeployCredential
     {
         return DeployCredential::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/deploy-credentials',
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -111,12 +136,16 @@ trait AppClientOperations
      * List an app's CI deploy credentials.
      *
      * @param string $slug The app's address label, for example done-when.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function listDeployCredentials(string $slug): AppDeployCredentialList
+    public function listDeployCredentials(string $slug, ?string $owningUserUuid = null): AppDeployCredentialList
     {
         return AppDeployCredentialList::fromPayload($this->http->object(
             'GET',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/deploy-credentials',
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -125,12 +154,16 @@ trait AppClientOperations
      *
      * @param string $slug The app's address label, for example done-when.
      * @param string $clientId The deploy credential's client id.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function deleteDeployCredential(string $slug, string $clientId): void
+    public function deleteDeployCredential(string $slug, string $clientId, ?string $owningUserUuid = null): void
     {
         $this->http->none(
             'DELETE',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/deploy-credentials/' . Path::segment($clientId),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         );
     }
 
@@ -138,12 +171,16 @@ trait AppClientOperations
      * Remove an app's hosting only.
      *
      * @param string $slug The app's address label, for example done-when.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function removeHostedAppOnly(string $slug): HostedAppRemoval
+    public function removeHostedAppOnly(string $slug, ?string $owningUserUuid = null): HostedAppRemoval
     {
         return HostedAppRemoval::fromPayload($this->http->object(
             'DELETE',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/hosting',
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -152,14 +189,21 @@ trait AppClientOperations
      *
      * @param string $slug The app's address label, for example done-when.
      * @param string $idempotencyKey 8 to 118 characters.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function setNativeSignIn(string $slug, AppNativeSignInRequest $request, string $idempotencyKey): AppSummary
-    {
+    public function setNativeSignIn(
+        string $slug,
+        AppNativeSignInRequest $request,
+        string $idempotencyKey,
+        ?string $owningUserUuid = null,
+    ): AppSummary {
         return AppSummary::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/native-sign-in',
             body: $request->serialise(),
-            headers: ['Idempotency-Key' => $idempotencyKey],
+            headers: ['Idempotency-Key' => $idempotencyKey, 'X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -168,13 +212,16 @@ trait AppClientOperations
      *
      * @param string $slug The app's address label, for example done-when.
      * @param string $idempotencyKey 8 to 118 characters.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function pause(string $slug, string $idempotencyKey): AppSummary
+    public function pause(string $slug, string $idempotencyKey, ?string $owningUserUuid = null): AppSummary
     {
         return AppSummary::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/pause',
-            headers: ['Idempotency-Key' => $idempotencyKey],
+            headers: ['Idempotency-Key' => $idempotencyKey, 'X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -198,12 +245,16 @@ trait AppClientOperations
      * Create a purchase handoff credential.
      *
      * @param string $slug The app's address label, for example done-when.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function createPurchaseHandoffCredential(string $slug): DeployCredential
+    public function createPurchaseHandoffCredential(string $slug, ?string $owningUserUuid = null): DeployCredential
     {
         return DeployCredential::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/purchase-handoff-credentials',
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -211,12 +262,18 @@ trait AppClientOperations
      * List an app's purchase handoff credentials.
      *
      * @param string $slug The app's address label, for example done-when.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function listPurchaseHandoffCredentials(string $slug): AppDeployCredentialList
-    {
+    public function listPurchaseHandoffCredentials(
+        string $slug,
+        ?string $owningUserUuid = null,
+    ): AppDeployCredentialList {
         return AppDeployCredentialList::fromPayload($this->http->object(
             'GET',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/purchase-handoff-credentials',
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -225,12 +282,19 @@ trait AppClientOperations
      *
      * @param string $slug The app's address label, for example done-when.
      * @param string $clientId The purchase handoff credential's client ID.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function deletePurchaseHandoffCredential(string $slug, string $clientId): void
-    {
+    public function deletePurchaseHandoffCredential(
+        string $slug,
+        string $clientId,
+        ?string $owningUserUuid = null,
+    ): void {
         $this->http->none(
             'DELETE',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/purchase-handoff-credentials/' . Path::segment($clientId),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         );
     }
 
@@ -239,13 +303,16 @@ trait AppClientOperations
      *
      * @param string $slug The app's address label, for example done-when.
      * @param string $idempotencyKey 8 to 118 characters.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function repair(string $slug, string $idempotencyKey): AppSummary
+    public function repair(string $slug, string $idempotencyKey, ?string $owningUserUuid = null): AppSummary
     {
         return AppSummary::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/repair',
-            headers: ['Idempotency-Key' => $idempotencyKey],
+            headers: ['Idempotency-Key' => $idempotencyKey, 'X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -254,13 +321,16 @@ trait AppClientOperations
      *
      * @param string $slug The app's address label, for example done-when.
      * @param string $idempotencyKey 8 to 118 characters.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function resume(string $slug, string $idempotencyKey): AppSummary
+    public function resume(string $slug, string $idempotencyKey, ?string $owningUserUuid = null): AppSummary
     {
         return AppSummary::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/resume',
-            headers: ['Idempotency-Key' => $idempotencyKey],
+            headers: ['Idempotency-Key' => $idempotencyKey, 'X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -268,15 +338,20 @@ trait AppClientOperations
      * Create a server credential for an app.
      *
      * @param string $slug The app's address label, for example done-when.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
     public function createServerCredential(
         string $slug,
         CreateEnvironmentServerCredentialRequest $request,
+        ?string $owningUserUuid = null,
     ): AppServerCredential {
         return AppServerCredential::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/server-credentials',
             body: $request->serialise(),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -284,12 +359,16 @@ trait AppClientOperations
      * List an app's server credentials.
      *
      * @param string $slug The app's address label, for example done-when.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function listServerCredentials(string $slug): AppServerCredentialList
+    public function listServerCredentials(string $slug, ?string $owningUserUuid = null): AppServerCredentialList
     {
         return AppServerCredentialList::fromPayload($this->http->object(
             'GET',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/server-credentials',
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -298,16 +377,21 @@ trait AppClientOperations
      *
      * @param string $slug The app's address label, for example done-when.
      * @param string $clientId The server credential's client id.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
     public function updateServerCredential(
         string $slug,
         string $clientId,
         UpdateEnvironmentServerCredentialRequest $request,
+        ?string $owningUserUuid = null,
     ): EnvironmentServerCredentialSummary {
         return EnvironmentServerCredentialSummary::fromPayload($this->http->object(
             'PATCH',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/server-credentials/' . Path::segment($clientId),
             body: $request->serialise(),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -316,12 +400,16 @@ trait AppClientOperations
      *
      * @param string $slug The app's address label, for example done-when.
      * @param string $clientId The server credential's client id.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function deleteServerCredential(string $slug, string $clientId): void
+    public function deleteServerCredential(string $slug, string $clientId, ?string $owningUserUuid = null): void
     {
         $this->http->none(
             'DELETE',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/server-credentials/' . Path::segment($clientId),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         );
     }
 
@@ -330,12 +418,19 @@ trait AppClientOperations
      *
      * @param string $slug The app's address label, for example done-when.
      * @param string $clientId The server credential's client id.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function replaceServerCredential(string $slug, string $clientId): AppServerCredential
-    {
+    public function replaceServerCredential(
+        string $slug,
+        string $clientId,
+        ?string $owningUserUuid = null,
+    ): AppServerCredential {
         return AppServerCredential::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/server-credentials/' . Path::segment($clientId) . '/replace',
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -344,14 +439,21 @@ trait AppClientOperations
      *
      * @param string $slug The app's address label, for example done-when.
      * @param string $idempotencyKey 8 to 118 characters.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function setSignIn(string $slug, AppSignInRequest $request, string $idempotencyKey): AppSummary
-    {
+    public function setSignIn(
+        string $slug,
+        AppSignInRequest $request,
+        string $idempotencyKey,
+        ?string $owningUserUuid = null,
+    ): AppSummary {
         return AppSummary::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/sign-in',
             body: $request->serialise(),
-            headers: ['Idempotency-Key' => $idempotencyKey],
+            headers: ['Idempotency-Key' => $idempotencyKey, 'X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -384,15 +486,20 @@ trait AppClientOperations
      * Create a server credential for an environment.
      *
      * @param string $environmentId The project environment UUID.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
     public function createEnvironmentServerCredential(
         string $environmentId,
         CreateEnvironmentServerCredentialRequest $request,
+        ?string $owningUserUuid = null,
     ): AppServerCredential {
         return AppServerCredential::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/environments/' . Path::segment($environmentId) . '/server-credentials',
             body: $request->serialise(),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -400,12 +507,18 @@ trait AppClientOperations
      * List an environment's server credentials.
      *
      * @param string $environmentId The project environment UUID.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function listEnvironmentServerCredentials(string $environmentId): AppServerCredentialList
-    {
+    public function listEnvironmentServerCredentials(
+        string $environmentId,
+        ?string $owningUserUuid = null,
+    ): AppServerCredentialList {
         return AppServerCredentialList::fromPayload($this->http->object(
             'GET',
             '/api/v1/admin/environments/' . Path::segment($environmentId) . '/server-credentials',
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -414,16 +527,21 @@ trait AppClientOperations
      *
      * @param string $environmentId The project environment UUID.
      * @param string $clientId The server credential's client id.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
     public function updateEnvironmentServerCredential(
         string $environmentId,
         string $clientId,
         UpdateEnvironmentServerCredentialRequest $request,
+        ?string $owningUserUuid = null,
     ): EnvironmentServerCredentialSummary {
         return EnvironmentServerCredentialSummary::fromPayload($this->http->object(
             'PATCH',
             '/api/v1/admin/environments/' . Path::segment($environmentId) . '/server-credentials/' . Path::segment($clientId),
             body: $request->serialise(),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
@@ -432,12 +550,19 @@ trait AppClientOperations
      *
      * @param string $environmentId The project environment UUID.
      * @param string $clientId The server credential's client id.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function deleteEnvironmentServerCredential(string $environmentId, string $clientId): void
-    {
+    public function deleteEnvironmentServerCredential(
+        string $environmentId,
+        string $clientId,
+        ?string $owningUserUuid = null,
+    ): void {
         $this->http->none(
             'DELETE',
             '/api/v1/admin/environments/' . Path::segment($environmentId) . '/server-credentials/' . Path::segment($clientId),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         );
     }
 
@@ -446,12 +571,19 @@ trait AppClientOperations
      *
      * @param string $environmentId The project environment UUID.
      * @param string $clientId The server credential's client id.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function replaceEnvironmentServerCredential(string $environmentId, string $clientId): AppServerCredential
-    {
+    public function replaceEnvironmentServerCredential(
+        string $environmentId,
+        string $clientId,
+        ?string $owningUserUuid = null,
+    ): AppServerCredential {
         return AppServerCredential::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/environments/' . Path::segment($environmentId) . '/server-credentials/' . Path::segment($clientId) . '/replace',
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 

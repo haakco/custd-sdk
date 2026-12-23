@@ -28,7 +28,8 @@ func (c *ErrorIssueAdminClient) DownloadExport(
 	}
 	file, err := c.admin.client.openDownload(ctx, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/error-issues/exports/{exportUuid}/download",
-		values: []string{strings.TrimSpace(exportUUID)}, query: url.Values{companySlugQueryParameter: queryText(companySlug)},
+		actingCompany: true,
+		values:        []string{strings.TrimSpace(exportUUID)}, query: url.Values{companySlugQueryParameter: queryText(companySlug)},
 	}, "error issue export download")
 	if err != nil {
 		return nil, err

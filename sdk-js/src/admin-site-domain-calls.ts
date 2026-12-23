@@ -284,10 +284,23 @@ export type SiteDomainMove = {
 /** Domain move diff record. */
 export type SiteDomainMoveDiffRecord = {
   host: string;
-  recordType: string;
+  recordType: SiteDomainMoveDiffRecordType;
   before: string[];
   after: string[];
 };
+
+/** Domain move diff record record type. */
+export type SiteDomainMoveDiffRecordType =
+  | "A"
+  | "AAAA"
+  | "MX"
+  | "NS"
+  | "SOA"
+  | "TXT"
+  | "CAA"
+  | "DS"
+  | "DNSKEY"
+  | "RRSIG";
 
 /** Domain move direction. */
 export type SiteDomainMoveDirection = "move_in" | "move_out" | "nameserver_change";
@@ -705,7 +718,7 @@ export type SiteProbeDetail = {
 export type SiteRankObservation = {
   /** The day, YYYY-MM-DD. */
   day: string;
-  state: SiteRankObservationState;
+  state: SiteRankState;
   clicks: number;
   impressions: number;
   position?: number;
@@ -713,7 +726,13 @@ export type SiteRankObservation = {
 };
 
 /** Rank observation state. */
-export type SiteRankObservationState = "ranking" | "not_ranking" | "no_data";
+export const SiteRankState = {
+  Ranking: "ranking",
+  NotRanking: "not_ranking",
+  NoData: "no_data",
+} as const;
+/** Rank observation state. */
+export type SiteRankState = (typeof SiteRankState)[keyof typeof SiteRankState];
 
 /** Registration expiry. */
 export type SiteRegistration = {
@@ -905,7 +924,7 @@ export type SiteSearchInspectionSummary = {
 export type SiteSearchMetricDay = {
   provider: SiteSearchProvider;
   day: string;
-  dimension: SiteSearchMetricDayDimension;
+  dimension: SiteSearchMetricDimension;
   key: string;
   clicks: number;
   impressions: number;
@@ -913,7 +932,15 @@ export type SiteSearchMetricDay = {
 };
 
 /** Search metric day dimension. */
-export type SiteSearchMetricDayDimension = "total" | "page" | "query" | "country" | "device";
+export const SiteSearchMetricDimension = {
+  Total: "total",
+  Page: "page",
+  Query: "query",
+  Country: "country",
+  Device: "device",
+} as const;
+/** Search metric day dimension. */
+export type SiteSearchMetricDimension = (typeof SiteSearchMetricDimension)[keyof typeof SiteSearchMetricDimension];
 
 /** Search metric export page. */
 export type SiteSearchMetricPage = {
@@ -1711,12 +1738,18 @@ export type SiteContentGapTopic = {
 
 /** Site generated fix. */
 export type SiteGeneratedFix = {
-  format: SiteGeneratedFixFormat;
+  format: SiteGeneratedFormat;
   code: string;
 };
 
 /** Site generated fix format. */
-export type SiteGeneratedFixFormat = "html" | "robots.txt" | "redirect";
+export const SiteGeneratedFormat = {
+  HTML: "html",
+  RobotsTxt: "robots.txt",
+  Redirect: "redirect",
+} as const;
+/** Site generated fix format. */
+export type SiteGeneratedFormat = (typeof SiteGeneratedFormat)[keyof typeof SiteGeneratedFormat];
 
 /** Site http expectations. */
 export type SiteHTTPExpectations = {
@@ -2512,6 +2545,22 @@ export const SiteRankingsSource = {
 /** Site rankings source. */
 export type SiteRankingsSource = (typeof SiteRankingsSource)[keyof typeof SiteRankingsSource];
 
+/**
+ * The kind of site a visitor came from. `search`: a search engine; `ai`: an AI assistant; `social`: a social
+ * network; `other`: any other site.
+ */
+export const SiteReferrerClass = {
+  Search: "search",
+  AI: "ai",
+  Social: "social",
+  Other: "other",
+} as const;
+/**
+ * The kind of site a visitor came from. `search`: a search engine; `ai`: an AI assistant; `social`: a social
+ * network; `other`: any other site.
+ */
+export type SiteReferrerClass = (typeof SiteReferrerClass)[keyof typeof SiteReferrerClass];
+
 /** Site referring domain. */
 export type SiteReferringDomain = {
   domain: string;
@@ -2859,6 +2908,34 @@ export type SiteTopicTrends = {
   emptyCause?: SiteTrendEmptyCause;
 };
 
+/** Site traffic. */
+export type SiteTraffic = {
+  domainUuid: string;
+  /** First UTC day, YYYY-MM-DD. */
+  from: string;
+  /** Last UTC day, YYYY-MM-DD. */
+  to: string;
+  generatedAt: string;
+  coverage: SiteTrafficCoverage;
+  /** Every day of the range, oldest first. */
+  days: SiteTrafficDay[];
+  /** Requests by 2xx, 3xx, 4xx, 5xx and other. */
+  statusClasses: SiteTrafficCount[];
+  /** The most requested paths that answered 404. */
+  notFoundPaths: SiteTrafficCount[];
+  /** The paths with the slowest p95, from each day's slowest. */
+  slowPaths: SiteTrafficSlowPath[];
+  countries: SiteTrafficCount[];
+  /** Referred requests by class; empty when none was recorded. */
+  referrerClasses: SiteTrafficReferrerClass[];
+  /** The external referrer domains with the most requests. */
+  referrers: SiteTrafficReferrer[];
+  /** Crawler requests, verified apart from claims to be. */
+  crawlers: SiteTrafficCrawler[];
+  /** Absent when no hour of the range was read. */
+  totals?: SiteTrafficTotals;
+};
+
 /** Site traffic count. */
 export type SiteTrafficCount = {
   /** (other) collects the rest beyond each day's top rows. */
@@ -2900,6 +2977,87 @@ export const SiteCrawlerIdentity = {
 } as const;
 /** Site traffic crawler identity. */
 export type SiteCrawlerIdentity = (typeof SiteCrawlerIdentity)[keyof typeof SiteCrawlerIdentity];
+
+/** Site traffic day. */
+export type SiteTrafficDay = {
+  /** UTC day, YYYY-MM-DD. */
+  date: string;
+  coverage: SiteTrafficDayCoverage;
+  hoursRead: number;
+  hoursPartial: number;
+  hoursFailed: number;
+  hoursMissing: number;
+  bytes?: number;
+  notFound?: number;
+  requests?: number;
+};
+
+/** Site traffic day coverage. */
+export const SiteTrafficDayCoverage = {
+  Complete: "complete",
+  Partial: "partial",
+  Missing: "missing",
+} as const;
+/** Site traffic day coverage. */
+export type SiteTrafficDayCoverage = (typeof SiteTrafficDayCoverage)[keyof typeof SiteTrafficDayCoverage];
+
+/** Site traffic referrer. */
+export type SiteTrafficReferrer = {
+  class: SiteReferrerClass;
+  domain: string;
+  requests: number;
+};
+
+/** Site traffic referrer class. */
+export type SiteTrafficReferrerClass = {
+  class: SiteReferrerClass;
+  requests: number;
+};
+
+/** Site traffic slow path. */
+export type SiteTrafficSlowPath = {
+  path: string;
+  requests: number;
+  errorCount: number;
+  p95Ms: number;
+  maxMs: number;
+  /** Daily slow-path response series, oldest first. */
+  days?: SiteTrafficSlowPathDay[];
+  /** HTTP method when captured. */
+  method?: string;
+  p50Ms?: number;
+  p99Ms?: number;
+  /** UTC hour (RFC3339) or day of peak p95. */
+  peakAt?: string;
+  /** p95 response time during the peak slow window. */
+  peakP95Ms?: number;
+};
+
+/** Site traffic slow path day. */
+export type SiteTrafficSlowPathDay = {
+  /** UTC day, YYYY-MM-DD. */
+  date: string;
+  requests: number;
+  errorCount: number;
+  p50Ms: number;
+  p95Ms: number;
+  p99Ms: number;
+  maxMs: number;
+};
+
+/** Site traffic totals. */
+export type SiteTrafficTotals = {
+  requests: number;
+  bytes: number;
+  /** Requests answered 404. */
+  notFound: number;
+  /** Median response time; absent without a request. */
+  p50Ms?: number;
+  /** 95th percentile response time; absent without a request. */
+  p95Ms?: number;
+  /** 99th percentile response time; absent without a request. */
+  p99Ms?: number;
+};
 
 /** Site trend month. */
 export type SiteTopicTrendMonth = {
@@ -3179,6 +3337,17 @@ const siteAlertDestinationLists = ["recipients"];
 const siteAlertDestinationListLists = ["destinations", "destinations[].recipients"];
 const siteAnalyticsReportLists = ["landingPages", "keyEvents", "channels", "unavailable"];
 const siteCampaignLinkListLists = ["links", "suggestedSources", "suggestedMediums"];
+const siteTrafficLists = [
+  "days",
+  "statusClasses",
+  "notFoundPaths",
+  "slowPaths",
+  "slowPaths[].days",
+  "countries",
+  "referrerClasses",
+  "referrers",
+  "crawlers",
+];
 const siteAuditDeltaLists = ["new", "reopened", "fixed"];
 const siteAuditPageListLists = ["pages"];
 const sitePageCheckResponseLists = ["page.hreflang", "page.headings", "findings", "checkedRules"];
@@ -3570,43 +3739,63 @@ export class SiteDomainCalls {
   }
 
   /** Read the tenant's Site Insights AI settings. */
-  async getAISettings(options?: RequestOptions): Promise<SiteAISettings> {
+  async getAISettings(options?: CompanyRequestOptions): Promise<SiteAISettings> {
     return fillLists(
-      await this.request<SiteAISettings>("GET", "/site-domains/ai-settings", undefined, options),
+      await this.request<SiteAISettings>(
+        "GET",
+        apiPath("/site-domains/ai-settings", {}, { companySlug: options?.companySlug }),
+        undefined,
+        options,
+      ),
       siteAiSettingsLists,
     );
   }
 
   /** Replace the tenant's Site Insights AI mode and cap. */
-  async setAISettings(body: SiteAISettingsRequest, options?: RequestOptions): Promise<SiteAISettings> {
+  async setAISettings(body: SiteAISettingsRequest, options?: CompanyRequestOptions): Promise<SiteAISettings> {
     return fillLists(
-      await this.request<SiteAISettings>("PUT", "/site-domains/ai-settings", body, options),
+      await this.request<SiteAISettings>(
+        "PUT",
+        apiPath("/site-domains/ai-settings", {}, { companySlug: options?.companySlug }),
+        body,
+        options,
+      ),
       siteAiSettingsLists,
     );
   }
 
   /** Grant or revoke the tenant's Site Insights AI consent. */
-  async setAIConsent(body: SiteAIConsentRequest, options?: RequestOptions): Promise<SiteAISettings> {
+  async setAIConsent(body: SiteAIConsentRequest, options?: CompanyRequestOptions): Promise<SiteAISettings> {
     return fillLists(
-      await this.request<SiteAISettings>("PUT", "/site-domains/ai-settings/consent", body, options),
+      await this.request<SiteAISettings>(
+        "PUT",
+        apiPath("/site-domains/ai-settings/consent", {}, { companySlug: options?.companySlug }),
+        body,
+        options,
+      ),
       siteAiSettingsLists,
     );
   }
 
   /** Add a Site Insights AI provider key. */
-  async addAIKey(body: SiteAIKeyRequest, options?: RequestOptions): Promise<SiteAISettings> {
+  async addAIKey(body: SiteAIKeyRequest, options?: CompanyRequestOptions): Promise<SiteAISettings> {
     return fillLists(
-      await this.request<SiteAISettings>("POST", "/site-domains/ai-settings/keys", body, options),
+      await this.request<SiteAISettings>(
+        "POST",
+        apiPath("/site-domains/ai-settings/keys", {}, { companySlug: options?.companySlug }),
+        body,
+        options,
+      ),
       siteAiSettingsLists,
     );
   }
 
   /** Remove a Site Insights AI provider key. */
-  async removeAIKey(keyUuid: string, options?: RequestOptions): Promise<SiteAISettings> {
+  async removeAIKey(keyUuid: string, options?: CompanyRequestOptions): Promise<SiteAISettings> {
     return fillLists(
       await this.request<SiteAISettings>(
         "DELETE",
-        apiPath("/site-domains/ai-settings/keys/{keyUuid}", { keyUuid }),
+        apiPath("/site-domains/ai-settings/keys/{keyUuid}", { keyUuid }, { companySlug: options?.companySlug }),
         undefined,
         options,
       ),
@@ -3615,11 +3804,11 @@ export class SiteDomainCalls {
   }
 
   /** Check a Site Insights AI provider key again. */
-  async checkAIKey(keyUuid: string, options?: RequestOptions): Promise<SiteAISettings> {
+  async checkAIKey(keyUuid: string, options?: CompanyRequestOptions): Promise<SiteAISettings> {
     return fillLists(
       await this.request<SiteAISettings>(
         "POST",
-        apiPath("/site-domains/ai-settings/keys/{keyUuid}/check", { keyUuid }),
+        apiPath("/site-domains/ai-settings/keys/{keyUuid}/check", { keyUuid }, { companySlug: options?.companySlug }),
         undefined,
         options,
       ),
@@ -3628,9 +3817,14 @@ export class SiteDomainCalls {
   }
 
   /** Read the tenant's current month of Site Insights AI usage. */
-  async getAIUsage(options?: RequestOptions): Promise<SiteAITenantUsage> {
+  async getAIUsage(options?: CompanyRequestOptions): Promise<SiteAITenantUsage> {
     return fillLists(
-      await this.request<SiteAITenantUsage>("GET", "/site-domains/ai-usage", undefined, options),
+      await this.request<SiteAITenantUsage>(
+        "GET",
+        apiPath("/site-domains/ai-usage", {}, { companySlug: options?.companySlug }),
+        undefined,
+        options,
+      ),
       siteAiTenantUsageLists,
     );
   }
@@ -3769,11 +3963,11 @@ export class SiteDomainCalls {
   async setBrowserCollector(
     domainUuid: string,
     body: SiteBrowserCollectorRequest,
-    options?: RequestOptions,
+    options?: CompanyRequestOptions,
   ): Promise<SiteBrowserCollector> {
     return this.request<SiteBrowserCollector>(
       "PUT",
-      apiPath("/site-domains/{domainUuid}/browser-collector", { domainUuid }),
+      apiPath("/site-domains/{domainUuid}/browser-collector", { domainUuid }, { companySlug: options?.companySlug }),
       body,
       options,
     );
@@ -3840,6 +4034,29 @@ export class SiteDomainCalls {
       ),
       undefined,
       options,
+    );
+  }
+
+  /**
+   * Get a domain's access-log traffic, errors, referrers and crawlers over a range of days.
+   * @param domainUuid Site domain UUID.
+   * @param from First UTC day, YYYY-MM-DD; default 27 days before to.
+   * @param to Last UTC day, YYYY-MM-DD, no later than today; default today. At most 400 days.
+   */
+  async getTraffic(
+    domainUuid: string,
+    from?: string,
+    to?: string,
+    options?: CompanyRequestOptions,
+  ): Promise<SiteTraffic> {
+    return fillLists(
+      await this.request<SiteTraffic>(
+        "GET",
+        apiPath("/site-domains/{domainUuid}/traffic", { domainUuid }, { from, to, companySlug: options?.companySlug }),
+        undefined,
+        options,
+      ),
+      siteTrafficLists,
     );
   }
 
@@ -4363,12 +4580,12 @@ export class SiteDomainCalls {
   async startDomainMove(
     domainUuid: string,
     body: StartSiteDomainMoveRequest,
-    options?: RequestOptions,
+    options?: CompanyRequestOptions,
   ): Promise<SiteDomainMove> {
     return fillLists(
       await this.request<SiteDomainMove>(
         "POST",
-        apiPath("/site-domains/{domainUuid}/moves", { domainUuid }),
+        apiPath("/site-domains/{domainUuid}/moves", { domainUuid }, { companySlug: options?.companySlug }),
         body,
         options,
       ),
@@ -4393,11 +4610,15 @@ export class SiteDomainCalls {
   }
 
   /** Get one domain move with steps, warnings, and before/after snapshot diff. */
-  async getDomainMove(domainUuid: string, moveUuid: string, options?: RequestOptions): Promise<SiteDomainMove> {
+  async getDomainMove(domainUuid: string, moveUuid: string, options?: CompanyRequestOptions): Promise<SiteDomainMove> {
     return fillLists(
       await this.request<SiteDomainMove>(
         "GET",
-        apiPath("/site-domains/{domainUuid}/moves/{moveUuid}", { domainUuid, moveUuid }),
+        apiPath(
+          "/site-domains/{domainUuid}/moves/{moveUuid}",
+          { domainUuid, moveUuid },
+          { companySlug: options?.companySlug },
+        ),
         undefined,
         options,
       ),
@@ -4406,11 +4627,19 @@ export class SiteDomainCalls {
   }
 
   /** Cancel an active domain move. */
-  async cancelDomainMove(domainUuid: string, moveUuid: string, options?: RequestOptions): Promise<SiteDomainMove> {
+  async cancelDomainMove(
+    domainUuid: string,
+    moveUuid: string,
+    options?: CompanyRequestOptions,
+  ): Promise<SiteDomainMove> {
     return fillLists(
       await this.request<SiteDomainMove>(
         "POST",
-        apiPath("/site-domains/{domainUuid}/moves/{moveUuid}/cancel", { domainUuid, moveUuid }),
+        apiPath(
+          "/site-domains/{domainUuid}/moves/{moveUuid}/cancel",
+          { domainUuid, moveUuid },
+          { companySlug: options?.companySlug },
+        ),
         undefined,
         options,
       ),
@@ -4423,12 +4652,16 @@ export class SiteDomainCalls {
     domainUuid: string,
     moveUuid: string,
     body: ExtendSiteDomainMoveRequest,
-    options?: RequestOptions,
+    options?: CompanyRequestOptions,
   ): Promise<SiteDomainMove> {
     return fillLists(
       await this.request<SiteDomainMove>(
         "POST",
-        apiPath("/site-domains/{domainUuid}/moves/{moveUuid}/extend", { domainUuid, moveUuid }),
+        apiPath(
+          "/site-domains/{domainUuid}/moves/{moveUuid}/extend",
+          { domainUuid, moveUuid },
+          { companySlug: options?.companySlug },
+        ),
         body,
         options,
       ),

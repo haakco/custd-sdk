@@ -39,7 +39,8 @@ func (c *UsageAdminClient) ListUsage(ctx context.Context, companySlug string, qu
 			"end":         queryText(query.End),
 			"limit":       queryInteger(query.Limit),
 		},
-		complete: true,
+		actingCompany: true,
+		complete:      true,
 	})
 }
 
@@ -65,6 +66,7 @@ func (c *UsageAdminClient) ListCurrentUsage(ctx context.Context, query UsageQuer
 func (c *UsageAdminClient) ListStorageUsage(ctx context.Context) (*StorageUsageSummary, error) {
 	return callFor[StorageUsageSummary](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodGet, path: "/api/v1/admin/storage-usage",
+		actingCompany: true,
 	})
 }
 

@@ -15,9 +15,9 @@ type AdminUserListOptions struct {
 	// Filter by tenant role.
 	Role string
 	// Filter by global identity state.
-	GlobalState string
+	GlobalState AdminUserGlobalState
 	// Filter by tenant membership state.
-	MembershipState string
+	MembershipState AdminUserMembershipState
 	// Filter by onboarding notification state.
 	WelcomeStatus string
 	// Include ended memberships.
@@ -52,6 +52,7 @@ func (c *AdminUsersAdminClient) List(ctx context.Context, query AdminUserListOpt
 			"includeEnded":    queryFlag(query.IncludeEnded),
 			"includeDeleted":  queryFlag(query.IncludeDeleted),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -137,8 +138,9 @@ func (c *AdminUsersAdminClient) Restore(ctx context.Context, userUUID string, co
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		needs: []string{"companySlug"},
-		body:  AdminUserRemovalRequest{Reason: reason},
+		needs:         []string{"companySlug"},
+		actingCompany: true,
+		body:          AdminUserRemovalRequest{Reason: reason},
 	})
 }
 
@@ -151,6 +153,7 @@ func (c *AdminUsersAdminClient) RetryWelcome(ctx context.Context, userUUID strin
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -162,8 +165,9 @@ func (c *AdminUsersAdminClient) SoftDelete(ctx context.Context, userUUID string,
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		needs: []string{"companySlug"},
-		body:  AdminUserRemovalRequest{Reason: reason},
+		needs:         []string{"companySlug"},
+		actingCompany: true,
+		body:          AdminUserRemovalRequest{Reason: reason},
 	})
 }
 

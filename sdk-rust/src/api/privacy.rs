@@ -153,14 +153,14 @@ impl CustdClient {
         &self,
         subject_id: &str,
         purpose: &str,
-        source: Option<&str>,
+        source: &str,
         company_slug: Option<&str>,
     ) -> Result<PrivacyConsentRecord> {
         let path = api_path(
             format!("/api/v1/admin/privacy/consent/{}", path_value(subject_id)?),
             &[
                 ("purpose", Some(purpose.to_owned())),
-                ("source", source.map(str::to_owned)),
+                ("source", Some(source.to_owned())),
             ],
             company_slug,
         );

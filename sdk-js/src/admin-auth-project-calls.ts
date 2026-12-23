@@ -48,8 +48,11 @@ export type AppCreateRequest = {
 export type AppCreation = {
   app: AppSummary;
   replayed: boolean;
-  trafficReporting: string;
+  trafficReporting: AppTrafficReporting;
 };
+
+/** App creation traffic reporting. */
+export type AppTrafficReporting = "ready" | "unavailable";
 
 /** App deploy credential list. */
 export type AppDeployCredentialList = {
@@ -66,7 +69,7 @@ export type AppDeployCredentialSummary = {
 export type AuthProjectAppLink = {
   linkUuid: string;
   itemUuid: string;
-  kind: AuthProjectAppLinkKind;
+  kind: AppItemKind;
   role: AppLinkRole;
   createdAt: string;
   /** When the item expires unless it changes; its links stop working then. */
@@ -74,7 +77,13 @@ export type AuthProjectAppLink = {
 };
 
 /** App item environment link kind. */
-export type AuthProjectAppLinkKind = "measurement_project" | "link_collection" | "uncertainty_model";
+export const APP_ITEM_KINDS = {
+  measurementProject: "measurement_project",
+  linkCollection: "link_collection",
+  uncertaintyModel: "uncertainty_model",
+} as const;
+/** App item environment link kind. */
+export type AppItemKind = (typeof APP_ITEM_KINDS)[keyof typeof APP_ITEM_KINDS];
 
 /** App item environment link list. */
 export type AuthProjectAppLinkList = {
@@ -142,9 +151,18 @@ export type AppPrincipalAuthorityReason =
 
 /** App reason. */
 export type AppReason = {
-  code: string;
+  code: AppReasonCode;
   message: string;
 };
+
+/** App reason code. */
+export const APP_REASON_CODES = {
+  siteRegistrationIncomplete: "site_registration_incomplete",
+  signInNotReady: "sign_in_not_ready",
+  directoryRetirementPending: "directory_retirement_pending",
+} as const;
+/** App reason code. */
+export type AppReasonCode = (typeof APP_REASON_CODES)[keyof typeof APP_REASON_CODES];
 
 /** App server credential scope audit item. */
 export type AppServerCredentialScopeProblem = {
@@ -237,6 +255,7 @@ export type AppWriteResult = {
 /** Application identity trait. */
 export type ApplicationIdentityTrait = {
   name: string;
+  /** The provider's own JSON: a string, number, boolean, object or array. */
   value: unknown;
 };
 
@@ -506,26 +525,38 @@ export type AuthProjectDomainStatus = (typeof AUTH_PROJECT_DOMAIN_STATUSES)[keyo
 
 /** Auth domain image override set request. */
 export type AuthProjectDomainImageOverrideRequest = {
-  component: string;
+  component: AuthProjectDomainImageComponent;
   imageDigest: string;
   incidentReference: string;
   expiresAt: string;
 };
 
+/** Auth domain image override set request component. */
+export const AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS = {
+  gateway: "gateway",
+  hydra: "hydra",
+} as const;
+/** Auth domain image override set request component. */
+export type AuthProjectDomainImageComponent =
+  (typeof AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS)[keyof typeof AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS];
+
 /** Auth domain image override status. */
 export type AuthProjectDomainImageOverride = {
-  component: string;
+  component: AuthProjectDomainImageComponent;
   imageDigest: string;
   incidentReference: string;
   actorKind: string;
   receiptId: string;
-  state: string;
+  state: AuthProjectDomainImageOverrideState;
   setAt: string;
   expiresAt: string;
   actorSubject?: string;
   endedAt?: string;
   endedBy?: string;
 };
+
+/** Auth domain image override status state. */
+export type AuthProjectDomainImageOverrideState = "active" | "cleared" | "expired";
 
 /** Auth domain image set. */
 export type AuthProjectDomainImageSet = {
@@ -957,6 +988,7 @@ export type AuthProjectDesiredState = {
    */
   brandSupportUrl?: string | null;
   displayName?: string;
+  /** Who owns displayName: application, or hosting. Empty leaves it unsaid, which records application. */
   displayNameSource?: AuthProjectDesiredStateDisplayNameSource;
   hosting?: AuthProjectHosting;
   /** Whether the realm's sign-in is paused. Omitted or null keeps the stored setting; true or false sets it. */
@@ -984,7 +1016,7 @@ export type AuthProjectBrandMode = "shared" | "white_label";
 /** Selects a fixed realm palette. Omitted or null keeps the stored palette. */
 export type AuthProjectBrandPalette = "default" | "light" | "dark";
 
-/** Desired state display name source. */
+/** Who owns displayName: application, or hosting. Empty leaves it unsaid, which records application. */
 export type AuthProjectDesiredStateDisplayNameSource = "" | "application" | "hosting";
 
 /** Desired state registration policy. */
@@ -1159,17 +1191,23 @@ export type AuthProjectHostedSignIn = {
 
 /** Hosting. */
 export type AuthProjectHosting = {
-  mode: string;
-  capabilities: string[];
+  mode: AuthProjectHostingMode;
+  capabilities: AuthProjectHostingCapability[];
   ingestTarget?: AuthProjectHostingIngestTarget;
   nativeSignIn?: AuthProjectNativeSignIn;
 };
+
+/** Hosting capabilities. */
+export type AuthProjectHostingCapability = "tracking" | "error_capture" | "app_data" | "sign_in";
 
 /** Hosting ingest target. */
 export type AuthProjectHostingIngestTarget = {
   scopeUuid: string;
   resourceUuid: string;
 };
+
+/** Hosting mode. */
+export type AuthProjectHostingMode = "disabled" | "enabled";
 
 /** Hosting status. */
 export type AuthProjectHostingStatus = {
@@ -1602,17 +1640,38 @@ export type AppProcessingUsage = {
 export type AppProcessingCreateJobRequest = {
   fileId: string;
   organisationId: string;
-  mode?: string;
+  mode?: AppProcessingMode;
   modelKey?: string;
   pipelineVersion?: string;
   promptVersion?: string;
 };
+
+/** Create job request mode. */
+export const APP_PROCESSING_MODES = {
+  deterministic: "deterministic",
+  auto: "auto",
+  vision: "vision",
+} as const;
+/** Create job request mode. */
+export type AppProcessingMode = (typeof APP_PROCESSING_MODES)[keyof typeof APP_PROCESSING_MODES];
 
 /** Document category. */
 export type AppProcessingDocumentCategory = {
   slug: string;
   label: string;
   description?: string;
+};
+
+/** Job config summary. */
+export type AppProcessingJobConfigSummary = {
+  categoriesCount?: number;
+  /** Digest of the document categories. */
+  categoriesDigest?: string;
+  /** Monthly spend cap in millionths of a US dollar. */
+  monthlyCapMicrosUsd?: number;
+  preferredModel?: string;
+  preferredProvider?: string;
+  visionOptedIn?: boolean;
 };
 
 /** Job record. */
@@ -1625,7 +1684,7 @@ export type AppProcessingJob = {
   environmentId: string;
   organisationId: string;
   fileId: string;
-  mode: string;
+  mode: AppProcessingMode;
   pipelineVersion: string;
   promptVersion: string;
   attemptCount: number;
@@ -1642,12 +1701,14 @@ export type AppProcessingJob = {
   classificationStatus?: string;
   completedAt?: string;
   confidence?: number;
-  configSummary?: unknown;
+  /** The app's processing settings the job ran with. */
+  configSummary?: AppProcessingJobConfigSummary;
   detectedContentType?: string;
   engineUsed?: string;
   errorCode?: string;
   errorMessage?: string;
-  extractedMetadata?: unknown;
+  /** Facts read from the document, by its type. */
+  extractedMetadata?: Record<string, unknown>;
   extractedText?: string;
   fallbackReason?: string;
   modelKey?: string;

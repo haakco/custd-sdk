@@ -14,7 +14,7 @@ final readonly class ParserFramingRequest
     use ParserFramingRequestHelpers;
 
     /**
-     * @param ParserFramingRequestType::*|null $type Omitted means none.
+     * @param ParserFramingType::*|null $type Omitted means none.
      * @param int|null $maxRecordBytes Omitted means the default bound.
      * @param int|null $maxLines Omitted means the default bound.
      */

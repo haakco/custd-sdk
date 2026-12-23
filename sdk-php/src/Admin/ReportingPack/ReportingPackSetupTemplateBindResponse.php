@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class ReportingPackSetupTemplateBindResponse
 {
+    /**
+     * @param ReportingPackSetupTemplateKind::* $kind
+     */
     public function __construct(
         public string $kind,
         public PackDefinition $definition,

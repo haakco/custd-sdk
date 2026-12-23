@@ -6,11 +6,11 @@ use std::fmt;
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path, path_value};
-use crate::client::CustdClient;
+use crate::client::{CustdClient, fetch_public};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
+use crate::{AppFileDownload, Result};
 
 /// Create grant request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -115,6 +115,15 @@ pub struct AppFileUsage {
     pub package_max_files: i64,
 }
 
+/// What to read: download a file with a signed grant token.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct AppFileDownloadQuery {
+    /// Optional organisation UUID assertion.
+    pub organisation_id: Option<String>,
+    /// Optional environment UUID assertion.
+    pub environment_id: Option<String>,
+}
+
 /// What to read: list private files for an organisation.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AppFileListQuery {
@@ -127,6 +136,13 @@ pub struct AppFileListQuery {
 }
 
 impl CustdClient {
+    /// Export organisation files as a deterministic tar.gz archive.
+    pub fn export_organisation_files(&self, org_id: &str) -> Result<AppFileDownload> {
+        let path = format!("/api/v1/files/organisations/{}/export", path_value(org_id)?);
+        let response = self.send_bytes(Method::Get, &path, None)?;
+        AppFileDownload::read(response)
+    }
+
     /// List private files for an organisation.
     pub fn list_files(&self, org_id: &str, query: &AppFileListQuery) -> Result<AppFileList> {
         let path = api_path(
@@ -211,4 +227,22 @@ impl CustdClient {
         let path = format!("/api/v1/files/organisations/{}/usage", path_value(org_id)?);
         self.call(Method::Get, &path, NO_BODY)
     }
+}
+
+/// Download a file with a signed grant token.
+pub fn download_file(
+    base_url: &str,
+    grant_token: &str,
+    query: &AppFileDownloadQuery,
+) -> Result<AppFileDownload> {
+    let path = api_path(
+        format!("/api/v1/files/downloads/{}", path_value(grant_token)?),
+        &[
+            ("organisationId", query.organisation_id.clone()),
+            ("environmentId", query.environment_id.clone()),
+        ],
+        None,
+    );
+    let response = fetch_public(base_url, &path)?;
+    AppFileDownload::read(response)
 }

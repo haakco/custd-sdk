@@ -3,7 +3,6 @@
 package custd
 
 import (
-	"encoding/json"
 	"time"
 )
 
@@ -41,6 +40,7 @@ const (
 
 // AnalyticsEventQueryResponse: Analytics events query response.
 type AnalyticsEventQueryResponse struct {
+	// One object per event: column name to value. The selected columns decide the keys.
 	Results []map[string]any              `json:"results"`
 	Count   int64                         `json:"count"`
 	Sources []AnalyticsEventSourceSummary `json:"sources"`
@@ -71,6 +71,7 @@ type AnalyticsEventRangeQueryRequest struct {
 
 // AnalyticsEventRangeQueryResponse: Analytics range query response.
 type AnalyticsEventRangeQueryResponse struct {
+	// One object per event: column name to value. The selected columns decide the keys.
 	Rows    []map[string]any              `json:"rows"`
 	Count   int64                         `json:"count"`
 	Buckets []AnalyticsEventRangeBucket   `json:"buckets"`
@@ -215,7 +216,6 @@ type TelemetryTraceDetailEnvelope struct {
 
 type TelemetryIncidentContext struct {
 	Anchor       string                       `json:"anchor"`
-	CodeEvidence json.RawMessage              `json:"codeEvidence,omitzero"`
 	Dependencies []TelemetryServiceDependency `json:"dependencies,omitzero"`
 	Health       *TelemetryRuntimeHealth      `json:"health,omitempty"`
 	Logs         []TelemetryLogEntry          `json:"logs,omitzero"`
@@ -299,12 +299,13 @@ type TelemetryRuntimeHealth struct {
 }
 
 type TelemetrySavedQuery struct {
-	QueryUUID  string         `json:"queryUuid"`
-	QueryName  string         `json:"queryName"`
-	SignalKind string         `json:"signalKind"`
-	Filter     map[string]any `json:"filter"`
-	CreatedAt  time.Time      `json:"createdAt"`
-	UpdatedAt  time.Time      `json:"updatedAt"`
+	QueryUUID  string `json:"queryUuid"`
+	QueryName  string `json:"queryName"`
+	SignalKind string `json:"signalKind"`
+	// The filter as it was saved; the caller's own JSON.
+	Filter    map[string]any `json:"filter"`
+	CreatedAt time.Time      `json:"createdAt"`
+	UpdatedAt time.Time      `json:"updatedAt"`
 }
 
 type TelemetrySavedQueryRequest struct {
@@ -312,8 +313,9 @@ type TelemetrySavedQueryRequest struct {
 	QueryName  string              `json:"queryName"`
 	SignalKind TelemetrySignalKind `json:"signalKind"`
 	// Ignored; the server sets it.
-	CreatedAt *time.Time     `json:"createdAt,omitempty"`
-	Filter    map[string]any `json:"filter,omitzero"`
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+	// Stored and returned unchanged; the caller's own JSON.
+	Filter map[string]any `json:"filter,omitzero"`
 	// Query to update; omitted creates a new one.
 	QueryUUID string `json:"queryUuid,omitempty"`
 	// Ignored; the server sets it.

@@ -14,6 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class Cart
 {
     /**
+     * @param CartStatus::* $status
      * @param list<CartLine> $lines
      */
     public function __construct(

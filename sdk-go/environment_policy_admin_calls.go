@@ -20,6 +20,7 @@ func (c *EnvironmentPolicyAdminClient) Get(ctx context.Context, companySlug stri
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -33,6 +34,7 @@ func (c *EnvironmentPolicyAdminClient) Update(ctx context.Context, companySlug s
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }

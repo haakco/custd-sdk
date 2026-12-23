@@ -27,11 +27,11 @@ final class CredentialHeaderTest extends TestCase
         self::assertSame([], $calls[0]['headers']);
     }
 
-    public function testOnlyCleanupJobReadsAndCancelNameTheActingCompany(): void
+    public function testOnlyCleanupJobCallsNameTheActingCompany(): void
     {
         $calls = [];
         $ingest = self::client($calls, ['acting_company_slug' => 'acme'])->ingestOperations();
-        $job = new CleanupJobCreateRequest(approval: new CleanupApproval('2026-12-31T00:00:00Z'), approvedS3Prefixes: [], mode: 'scoped', reason: 'test');
+        $job = new CleanupJobCreateRequest(approval: new CleanupApproval('2026-12-31T00:00:00Z'), jetStream: [new \HaakCo\Custd\Ingest\CleanupJetStream('EVENTS')], approvedS3Prefixes: [], mode: 'generated-data', reason: 'test');
 
         self::attempt(static fn () => $ingest->listCleanupJobs());
         self::attempt(static fn () => $ingest->getCleanupJob('job-1'));
@@ -42,7 +42,7 @@ final class CredentialHeaderTest extends TestCase
         self::attempt(static fn () => $ingest->monitoringSummary());
 
         $acting = ['X-Custd-Effective-Company' => 'acme'];
-        self::assertSame([$acting, $acting, $acting, $acting, [], [], []], array_column($calls, 'headers'));
+        self::assertSame([$acting, $acting, $acting, $acting, $acting, [], []], array_column($calls, 'headers'));
 
         $unset = [];
         $plain = self::client($unset, [])->ingestOperations();

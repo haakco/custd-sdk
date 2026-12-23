@@ -42,20 +42,20 @@ type DataLabelCatalogueResponse struct {
 }
 
 type DataLabelDefinition struct {
-	UUID              string           `json:"uuid"`
-	Authority         string           `json:"authority"`
-	Key               string           `json:"key"`
-	Enabled           bool             `json:"enabled"`
-	CreatedAt         time.Time        `json:"createdAt"`
-	UpdatedAt         time.Time        `json:"updatedAt"`
-	Values            []DataLabelValue `json:"values"`
-	DisplayName       string           `json:"displayName"`
-	Description       string           `json:"description"`
-	AllowedScopes     []string         `json:"allowedScopes"`
-	Sensitivity       string           `json:"sensitivity"`
-	IntendedUse       string           `json:"intendedUse"`
-	Synonyms          []string         `json:"synonyms"`
-	PropagationPolicy string           `json:"propagationPolicy"`
+	UUID              string                     `json:"uuid"`
+	Authority         string                     `json:"authority"`
+	Key               string                     `json:"key"`
+	Enabled           bool                       `json:"enabled"`
+	CreatedAt         time.Time                  `json:"createdAt"`
+	UpdatedAt         time.Time                  `json:"updatedAt"`
+	Values            []DataLabelValue           `json:"values"`
+	DisplayName       string                     `json:"displayName"`
+	Description       string                     `json:"description"`
+	AllowedScopes     []string                   `json:"allowedScopes"`
+	Sensitivity       DataLabelSensitivity       `json:"sensitivity"`
+	IntendedUse       string                     `json:"intendedUse"`
+	Synonyms          []string                   `json:"synonyms"`
+	PropagationPolicy DataLabelPropagationPolicy `json:"propagationPolicy"`
 }
 
 type DataLabelDefinitionCreateRequest struct {
@@ -171,30 +171,20 @@ type DataLabelValueUpdateRequest struct {
 
 // DescriptiveDataLabel: Descriptive label.
 type DescriptiveDataLabel struct {
-	DefinitionUUID string                          `json:"definitionUuid"`
-	Key            string                          `json:"key"`
-	DisplayName    string                          `json:"displayName"`
-	Enabled        bool                            `json:"enabled"`
-	Description    string                          `json:"description,omitempty"`
-	IntendedUse    string                          `json:"intendedUse,omitempty"`
-	Sensitivity    DescriptiveDataLabelSensitivity `json:"sensitivity,omitempty"`
-	Synonyms       []string                        `json:"synonyms,omitzero"`
+	DefinitionUUID string               `json:"definitionUuid"`
+	Key            string               `json:"key"`
+	DisplayName    string               `json:"displayName"`
+	Enabled        bool                 `json:"enabled"`
+	Description    string               `json:"description,omitempty"`
+	IntendedUse    string               `json:"intendedUse,omitempty"`
+	Sensitivity    DataLabelSensitivity `json:"sensitivity,omitempty"`
+	Synonyms       []string             `json:"synonyms,omitzero"`
 }
 
 // DataLabelCatalogue: Descriptive label catalogue.
 type DataLabelCatalogue struct {
 	Labels []DescriptiveDataLabel `json:"labels"`
 }
-
-// DescriptiveDataLabelSensitivity: Descriptive label sensitivity.
-type DescriptiveDataLabelSensitivity string
-
-const (
-	DescriptiveDataLabelSensitivityPublic     DescriptiveDataLabelSensitivity = "public"
-	DescriptiveDataLabelSensitivityInternal   DescriptiveDataLabelSensitivity = "internal"
-	DescriptiveDataLabelSensitivityPersonal   DescriptiveDataLabelSensitivity = "personal"
-	DescriptiveDataLabelSensitivityRestricted DescriptiveDataLabelSensitivity = "restricted"
-)
 
 type EventTypeDataLabelDefault struct {
 	EventTypeSlug  string `json:"eventTypeSlug"`

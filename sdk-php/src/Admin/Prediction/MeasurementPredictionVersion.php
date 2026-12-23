@@ -13,6 +13,12 @@ use HaakCo\Custd\Fields;
  */
 final readonly class MeasurementPredictionVersion
 {
+    /**
+     * @param array<string, mixed> $definition The prediction's rules. For an event probability: baseline,
+     *     clamp_min, clamp_max, output_kind, horizon_seconds, evaluation_delay_seconds, features, cooldown,
+     *     thresholds, override and outcome. For a duration: schema_version, method, method_version,
+     *     prior_weight and minimum_history.
+     */
     public function __construct(
         public string $createdAt,
         public string $createdBy,
@@ -23,7 +29,7 @@ final readonly class MeasurementPredictionVersion
         public int $versionNumber,
         public string $versionStatus,
         public string $versionUuid,
-        public mixed $definition,
+        public array $definition,
     ) {
     }
 
@@ -39,7 +45,7 @@ final readonly class MeasurementPredictionVersion
             Fields::integer($payload, 'version_number'),
             Fields::string($payload, 'version_status'),
             Fields::string($payload, 'version_uuid'),
-            Fields::raw($payload, 'definition'),
+            Fields::map($payload, 'definition'),
         );
     }
 }

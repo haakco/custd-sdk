@@ -82,6 +82,25 @@ class CallTest(unittest.TestCase):
         self.assertIn("actingCompany: true,", text)
         self.assertNotIn("companySlug", text)
 
+    def test_an_argument_that_names_no_company_falls_back_to_the_clients(self) -> None:
+        self.assertIn("actingCompany: true,", calls(document(operation(parameters=[COMPANY]))))
+
+    def test_the_company_header_comes_from_the_client(self) -> None:
+        header = {"in": "header", "name": "X-Custd-Effective-Company", "schema": STRING}
+        text = calls(document(operation(parameters=[header])))
+        self.assertIn("companyHeader: true,", text)
+        self.assertNotIn("X-Custd-Effective-Company", text)
+
+    def test_what_a_method_leaves_out_is_named(self) -> None:
+        body = {"required": False, "content": json_content(ref("Thing"))}
+        answer = {"200": {"description": "OK", "content": json_content(ref("Thing")), "headers": {"ETag": {"schema": STRING}}}}
+        described = document(operation(requestBody=body, responses=answer))
+        with self.assertRaises(Unsupported):
+            calls(described)
+        self.assertNotIn("body:", calls(described, op={"omit": ["body", "ETag"]}))
+        with self.assertRaisesRegex(Unsupported, "not one of its optional parameters"):
+            calls(document(operation()), op={"omit": ["body"]})
+
     def test_a_header_needs_an_argument(self) -> None:
         described = document(operation(parameters=[KEY]))
         with self.assertRaisesRegex(Unsupported, "carries the header Idempotency-Key"):

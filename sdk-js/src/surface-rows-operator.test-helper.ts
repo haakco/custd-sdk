@@ -307,45 +307,45 @@ export const operatorRows: RowArea = {
       call: (c) =>
         c.custd.admin.protectedDomainSync.remove("absa.co.za", { reason: "example", staffReference: "example" }),
     },
-    { id: "admin-api GET /api/v1/domains", call: (c) => c.custd.admin.domains.list() },
+    { id: "admin-api GET /api/v1/domains", call: (c) => c.custd.admin.domains.list({ companySlug: "acme" }) },
     {
       id: "admin-api POST /api/v1/domains",
-      call: (c) => c.custd.admin.domains.add({ name: "example.com" }),
+      call: (c) => c.custd.admin.domains.add({ name: "example.com" }, { companySlug: "acme" }),
     },
     {
       id: "admin-api GET /api/v1/domains/{domainUuid}",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.get("u-1"),
+      call: (c) => c.custd.admin.domains.get("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api DELETE /api/v1/domains/{domainUuid}",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.remove("u-1"),
+      call: (c) => c.custd.admin.domains.remove("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api POST /api/v1/domains/{domainUuid}/check",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.check("u-1"),
+      call: (c) => c.custd.admin.domains.check("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api POST /api/v1/domains/{domainUuid}/approval",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.approve("u-1"),
+      call: (c) => c.custd.admin.domains.approve("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api DELETE /api/v1/domains/{domainUuid}/approval",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.withdrawApproval("u-1"),
+      call: (c) => c.custd.admin.domains.withdrawApproval("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api GET /api/v1/domains/{domainUuid}/take-over",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.previewTakeover("u-1"),
+      call: (c) => c.custd.admin.domains.previewTakeover("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api POST /api/v1/domains/{domainUuid}/take-over",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.takeOver("u-1"),
+      call: (c) => c.custd.admin.domains.takeOver("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api GET /api/v1/admin/domain-holders",

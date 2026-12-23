@@ -15,6 +15,7 @@ use HaakCo\Custd\Admin\ReportingPack\ReportingPackPreviewRequest;
 use HaakCo\Custd\Admin\ReportingPack\ReportingPackPreviewResponse;
 use HaakCo\Custd\Admin\ReportingPack\ReportingPackSetupTemplateBindRequest;
 use HaakCo\Custd\Admin\ReportingPack\ReportingPackSetupTemplateBindResponse;
+use HaakCo\Custd\Admin\ReportingPack\ReportingPackSetupTemplateKind;
 use HaakCo\Custd\Admin\ReportingPack\ReportingPackSetupTemplateListResponse;
 use HaakCo\Custd\Admin\ReportingPack\ReportingPackValidateResponse;
 use HaakCo\Custd\Path;
@@ -108,6 +109,8 @@ trait ReportingPackClientOperations
 
     /**
      * Bind a reviewed setup template to client fields.
+     *
+     * @param ReportingPackSetupTemplateKind::* $kind Kind of a listed setup template.
      */
     public function bindSetupTemplate(
         string $kind,

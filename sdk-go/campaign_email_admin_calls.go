@@ -47,7 +47,8 @@ func (c *CampaignEmailAdminClient) CheckPermission(ctx context.Context, companyS
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -59,7 +60,8 @@ func (c *CampaignEmailAdminClient) ConfirmPermission(ctx context.Context, compan
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -71,7 +73,8 @@ func (c *CampaignEmailAdminClient) WithdrawPermission(ctx context.Context, compa
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -83,7 +86,8 @@ func (c *CampaignEmailAdminClient) CreateRevision(ctx context.Context, companySl
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -96,6 +100,7 @@ func (c *CampaignEmailAdminClient) GetRevision(ctx context.Context, companySlug 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -108,7 +113,8 @@ func (c *CampaignEmailAdminClient) PreviewRevision(ctx context.Context, companyS
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -129,7 +135,8 @@ func (c *CampaignEmailAdminClient) StartRun(ctx context.Context, companySlug str
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -141,6 +148,7 @@ func (c *CampaignEmailAdminClient) GetRun(ctx context.Context, companySlug strin
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -152,6 +160,7 @@ func (c *CampaignEmailAdminClient) CancelRun(ctx context.Context, companySlug st
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 

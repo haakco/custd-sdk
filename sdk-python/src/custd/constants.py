@@ -3,7 +3,7 @@
 from typing import get_args
 
 from ._checks import USAGE_MAX_LIMIT
-from .admin_site_domain_calls import (
+from .admin_site_domains import (
     SITE_RULE_DNS_UNEXPECTED,
     SITE_RULE_MAIL_ADDRESS,
     SITE_RULE_MAIL_BLOCKLIST_NORDSPAM,
@@ -65,20 +65,6 @@ __all__ = [
     "INVALID_SCHEDULE_RUN_CODE",
     "LOG_HISTORY_RANGE_TOO_LONG_CODE",
     "LOG_HISTORY_TOO_OLD_CODE",
-    "MACHINE_ACCESS_ALLOWED",
-    "MACHINE_ACCESS_AREA_DESTRUCTIVE_JOBS",
-    "MACHINE_ACCESS_AREA_INGEST_SCHEMAS",
-    "MACHINE_ACCESS_AREA_PRIVACY_ERASURE",
-    "MACHINE_ACCESS_AREA_PROVISIONING_CREDENTIALS",
-    "MACHINE_ACCESS_AREA_REPORTING",
-    "MACHINE_ACCESS_AREA_SITES",
-    "MACHINE_ACCESS_AREA_USAGE_BILLING",
-    "MACHINE_ACCESS_AREA_USERS_ACCESS",
-    "MACHINE_ACCESS_BLOCKED",
-    "MACHINE_ACCESS_DECIDED_BY_COMPANY",
-    "MACHINE_ACCESS_DECIDED_BY_MACHINE",
-    "MACHINE_ACCESS_DECIDED_BY_SUPPORT_AUTOMATION",
-    "MACHINE_ACCESS_INHERIT",
     "NOT_PER_ORGANISATION_DATABASE_CODE",
     "NOT_PROVISIONED_CODE",
     "NO_DATABASE_CODE",
@@ -190,6 +176,7 @@ __all__ = [
     "TELEMETRY_DEFAULT_TIME",
     "USAGE_DEFAULT_LIMIT",
     "USAGE_MAX_LIMIT",
+    "SITE_TRAFFIC_OTHER_KEY",
 ]
 
 
@@ -231,22 +218,6 @@ DOMAIN_RELEASE_REASON_REQUIRED_CODE = "domain_release_reason_required"
 DOMAIN_HOLDERS_UNAVAILABLE_CODE = "domain_holders_unavailable"
 # 503: a surface could not release its holding; retry to finish the release.
 DOMAIN_RELEASE_UNAVAILABLE_CODE = "domain_release_unavailable"
-
-# Machine access
-MACHINE_ACCESS_AREA_SITES = "sites"
-MACHINE_ACCESS_AREA_REPORTING = "reporting"
-MACHINE_ACCESS_AREA_PRIVACY_ERASURE = "privacy_erasure"
-MACHINE_ACCESS_AREA_DESTRUCTIVE_JOBS = "destructive_jobs"
-MACHINE_ACCESS_AREA_USERS_ACCESS = "users_access"
-MACHINE_ACCESS_AREA_PROVISIONING_CREDENTIALS = "provisioning_credentials"
-MACHINE_ACCESS_AREA_INGEST_SCHEMAS = "ingest_schemas"
-MACHINE_ACCESS_AREA_USAGE_BILLING = "usage_billing"
-MACHINE_ACCESS_ALLOWED = "allowed"
-MACHINE_ACCESS_BLOCKED = "blocked"
-MACHINE_ACCESS_INHERIT = "inherit"
-MACHINE_ACCESS_DECIDED_BY_COMPANY = "company"
-MACHINE_ACCESS_DECIDED_BY_MACHINE = "machine"
-MACHINE_ACCESS_DECIDED_BY_SUPPORT_AUTOMATION = "support_automation"
 
 # Protected domains
 # 404: staff do not protect the name, so a removal is already done.
@@ -529,3 +500,6 @@ SCOPE_TEMPLATE_HOSTING_CAMPAIGN_RENDER = "hosting-campaign-render"
 
 # USAGE_DEFAULT_LIMIT is the row cap the service applies when a request omits one.
 USAGE_DEFAULT_LIMIT = 500
+
+# The key (or path) that collects the site traffic rows beyond each day's top rows.
+SITE_TRAFFIC_OTHER_KEY = "(other)"

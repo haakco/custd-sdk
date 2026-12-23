@@ -6,6 +6,8 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Ingest;
 
+use HaakCo\Custd\Path;
+
 /**
  * Data clean-up jobs, integrity checks and reprocessing.
  *
@@ -13,6 +15,191 @@ namespace HaakCo\Custd\Ingest;
  */
 trait OperationsClientOperations
 {
+    /**
+     * Delete expired raw and rejected events.
+     */
+    public function cleanup(): IngestCleanupResult
+    {
+        return IngestCleanupResult::fromPayload($this->http->object('POST', '/api/v1/admin/cleanup'));
+    }
+
+    /**
+     * Create a cleanup plan.
+     */
+    public function createCleanupPlan(CleanupPlanCreateRequest $request): CleanupPlan
+    {
+        return CleanupPlan::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/cleanup/plans',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List cleanup plans.
+     */
+    public function listCleanupPlans(): CleanupPlanList
+    {
+        return CleanupPlanList::fromPayload($this->http->object('GET', '/api/v1/admin/cleanup/plans'));
+    }
+
+    /**
+     * Check raw events against accepted landings.
+     */
+    public function checkIntegrity(): IngestIntegrityResult
+    {
+        return IngestIntegrityResult::fromPayload($this->http->object('POST', '/api/v1/admin/integrity'));
+    }
+
+    /**
+     * List cleanup jobs.
+     */
+    public function listCleanupJobs(): CleanupJobList
+    {
+        return CleanupJobList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/cleanup/jobs',
+            headers: ['X-Custd-Effective-Company' => $this->actingCompany()],
+        ));
+    }
+
+    /**
+     * Cancel a cleanup job.
+     *
+     * @param string $uuid Cleanup job UUID.
+     */
+    public function cancelCleanupJob(string $uuid): CleanupJob
+    {
+        return CleanupJob::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/cleanup/jobs/' . Path::segment($uuid),
+            headers: ['X-Custd-Effective-Company' => $this->actingCompany()],
+        ));
+    }
+
+    /**
+     * Get a cleanup job's deletion proof.
+     *
+     * @param string $uuid Cleanup job UUID.
+     */
+    public function getCleanupJobProof(string $uuid): CleanupJobProof
+    {
+        return CleanupJobProof::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/cleanup/jobs/' . Path::segment($uuid) . '/proof',
+            headers: ['X-Custd-Effective-Company' => $this->actingCompany()],
+        ));
+    }
+
+    /**
+     * Reprocess rejected events.
+     */
+    public function reprocess(): IngestReprocessResult
+    {
+        return IngestReprocessResult::fromPayload($this->http->object('POST', '/api/v1/reprocess'));
+    }
+
+    /**
+     * Get buffer diagnostics.
+     */
+    public function bufferDiagnostics(): IngestDiagnosticsSnapshot
+    {
+        return IngestDiagnosticsSnapshot::fromPayload($this->http->object('GET', '/api/v1/diagnostics/buffers'));
+    }
+
+    /**
+     * Get database diagnostics.
+     */
+    public function databaseDiagnostics(): IngestDiagnosticsSnapshot
+    {
+        return IngestDiagnosticsSnapshot::fromPayload($this->http->object('GET', '/api/v1/diagnostics/database'));
+    }
+
+    /**
+     * Get ingest diagnostics.
+     */
+    public function ingestDiagnostics(): IngestDiagnosticsSnapshot
+    {
+        return IngestDiagnosticsSnapshot::fromPayload($this->http->object('GET', '/api/v1/diagnostics/ingest'));
+    }
+
+    /**
+     * Get reporting diagnostics.
+     */
+    public function reportingDiagnostics(): IngestDiagnosticsSnapshot
+    {
+        return IngestDiagnosticsSnapshot::fromPayload($this->http->object('GET', '/api/v1/diagnostics/reporting'));
+    }
+
+    /**
+     * Get event segment diagnostics.
+     */
+    public function segmentDiagnostics(): IngestDiagnosticsSnapshot
+    {
+        return IngestDiagnosticsSnapshot::fromPayload($this->http->object('GET', '/api/v1/diagnostics/segments'));
+    }
+
+    /**
+     * List the company's ingest alerts.
+     */
+    public function monitoringAlerts(): IngestMonitoringAlertList
+    {
+        return new IngestMonitoringAlertList(array_map(IngestMonitoringAlert::fromPayload(...), $this->http->list(
+            'GET',
+            '/api/v1/monitoring/alerts',
+        )));
+    }
+
+    /**
+     * Get the company's ingest counters.
+     *
+     * @param GetMonitoringSummaryCounters::*|null $counters measured counts the records now instead of using
+     *     recent totals.
+     */
+    public function monitoringSummary(?string $counters = null): IngestMonitoringSummary
+    {
+        return IngestMonitoringSummary::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/monitoring/summary',
+            ['counters' => $counters],
+        ));
+    }
+
+    /**
+     * Get platform-wide ingest totals and busiest companies.
+     */
+    public function systemMonitoringSummary(): SystemMonitoringSummary
+    {
+        return SystemMonitoringSummary::fromPayload($this->http->object('GET', '/api/v1/system/monitoring/summary'));
+    }
+
+    /**
+     * Start a generated-data cleanup job.
+     */
+    public function createCleanupJob(CleanupJobCreateRequest $request): CleanupJob
+    {
+        return CleanupJob::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/cleanup/jobs',
+            body: $request->serialise(),
+            headers: ['X-Custd-Effective-Company' => $this->actingCompany()],
+        ));
+    }
+
+    /**
+     * Get a cleanup job.
+     *
+     * @param string $uuid Cleanup job UUID.
+     */
+    public function getCleanupJob(string $uuid): CleanupJob
+    {
+        return CleanupJob::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/cleanup/jobs/' . Path::segment($uuid),
+            headers: ['X-Custd-Effective-Company' => $this->actingCompany()],
+        ));
+    }
+
     /**
      * Get the signed-in account.
      */

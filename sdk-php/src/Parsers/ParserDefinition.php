@@ -14,6 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class ParserDefinition
 {
     /**
+     * @param ParserType::* $parserType
      * @param array<string, string> $fieldMapping
      * @param array<string, GeneratedFieldConfig> $generatedFields
      */

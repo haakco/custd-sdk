@@ -3,7 +3,6 @@
 package custd
 
 import (
-	"encoding/json"
 	"time"
 )
 
@@ -30,18 +29,19 @@ const (
 )
 
 type RLSPlan struct {
-	PlanUUID            string          `json:"plan_uuid"`
-	Label               string          `json:"label"`
-	GitCommit           string          `json:"git_commit"`
-	CatalogVersion      string          `json:"catalog_version"`
-	CatalogDigest       string          `json:"catalog_digest"`
-	TargetTables        []string        `json:"target_tables"`
-	ExpectedState       json.RawMessage `json:"expected_state"`
-	ReversibleSQLDigest string          `json:"reversible_sql_digest"`
-	CreatedAt           time.Time       `json:"created_at"`
-	ExpiresAt           time.Time       `json:"expires_at"`
-	IdempotencyKey      string          `json:"idempotency_key"`
-	ActorID             string          `json:"actor_id"`
+	PlanUUID       string   `json:"plan_uuid"`
+	Label          string   `json:"label"`
+	GitCommit      string   `json:"git_commit"`
+	CatalogVersion string   `json:"catalog_version"`
+	CatalogDigest  string   `json:"catalog_digest"`
+	TargetTables   []string `json:"target_tables"`
+	// The catalogue's decision for every table when the plan was made.
+	ExpectedState       []RLSTableDecision `json:"expected_state"`
+	ReversibleSQLDigest string             `json:"reversible_sql_digest"`
+	CreatedAt           time.Time          `json:"created_at"`
+	ExpiresAt           time.Time          `json:"expires_at"`
+	IdempotencyKey      string             `json:"idempotency_key"`
+	ActorID             string             `json:"actor_id"`
 }
 
 type RLSPlanRequest struct {
@@ -79,6 +79,22 @@ type RLSStatus struct {
 	CatalogDigest  string         `json:"catalog_digest"`
 	Tables         []RLSTableDiff `json:"tables"`
 }
+
+type RLSTableDecision struct {
+	Classification RLSTableDecisionClassification `json:"classification"`
+	Table          string                         `json:"table"`
+	// Why the table is not tenant-enforced.
+	Reason string `json:"reason,omitempty"`
+}
+
+type RLSTableDecisionClassification string
+
+const (
+	RLSTableDecisionClassificationTenantEnforced     RLSTableDecisionClassification = "tenant_enforced"
+	RLSTableDecisionClassificationDeferredWithReason RLSTableDecisionClassification = "deferred_with_reason"
+	RLSTableDecisionClassificationOperatorOnly       RLSTableDecisionClassification = "operator_only"
+	RLSTableDecisionClassificationGlobalReference    RLSTableDecisionClassification = "global_reference"
+)
 
 type RLSTableDiff struct {
 	Table          string         `json:"table"`

@@ -1,6 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-
-import { APP_REASON_CODES } from "./admin-apps";
 import {
   APP_STATUSES,
   type AppCreation,
@@ -8,6 +6,7 @@ import {
   type EnvironmentServerCredential,
 } from "./admin-auth-project-calls";
 import { CustdClient } from "./index";
+import { APP_REASON_CODES } from "./index.js";
 
 const appsUrl = "http://localhost:8080/api/v1/admin/apps";
 const owningUserUuid = "01957abc-0000-7000-8000-0000000000aa";

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::checks::check_confirmation;
-use crate::client::CustdClient;
+use crate::client::{CustdClient, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{AppHostingEnvironment, Result};
@@ -429,7 +429,9 @@ pub struct AppHostingPool {
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingPoolBudget {
     pub cpu_request_millicores: i64,
+    pub cpu_limit_millicores: i64,
     pub memory_request_mib: i64,
+    pub memory_limit_mib: i64,
     pub storage_limit_mib: i64,
 }
 
@@ -602,6 +604,9 @@ pub struct AppHostingServer {
     pub health_path: String,
     pub resources: AppHostingServerResources,
     pub port: i64,
+    /// Left out, the repository's default branch.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
     /// The command that builds the server in the source root, such as ["go", "build", "-o",
     /// "bin/server", "."]; a compiled runtime's build must write the executable runCommand names.
     /// 1 to 32 items.
@@ -623,7 +628,7 @@ pub struct AppHostingServer {
     /// 0 to 1000.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extra_storage_gib: Option<i64>,
-    /// The server package size (1x, 2x or 3x). Empty defaults to 1x.
+    /// The server package size. Left out, it is 1x.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package_size: Option<String>,
     /// Path prefixes on the app's own domain proxied to this server, such as ["/api/"] for SPA +
@@ -1119,8 +1124,13 @@ impl CustdClient {
             path_value(&env.company_slug)?,
             path_value(&env.project_environment_uuid)?
         );
-        self.call(Method::Post, &path, NO_BODY)
-            .map(|_: IgnoredAny| ())
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+        .map(|_: IgnoredAny| ())
     }
 
     /// Read the app's status.

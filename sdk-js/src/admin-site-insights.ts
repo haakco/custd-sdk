@@ -20,14 +20,6 @@ export const SITE_SEARCH_INSPECTION_NOT_CONNECTED_CODE = "site_search_inspection
 /** A 429 on requestSearchInspection: the tenant's daily URL inspections are used up. */
 export const SITE_SEARCH_INSPECTION_LIMIT_CODE = "site_search_inspection_limit";
 
-/** The formats generated fix code comes in. */
-export const SiteGeneratedFormat = {
-  HTML: "html",
-  RobotsTxt: "robots.txt",
-  /** One Apache line and one nginx line. */
-  Redirect: "redirect",
-} as const;
-
 /** A 409 on enableIndexNow: verify the domain first. */
 export const SITE_INDEXNOW_DOMAIN_UNVERIFIED_CODE = "site_indexnow_domain_unverified";
 /** A 409 on verifyIndexNowKey or submitIndexNow: enable IndexNow for the domain first. */

@@ -13,6 +13,9 @@ from ._wire import (
 )
 from .shared_types import PackDefinition, PrivacyRule, RollupDimensionProfile
 
+# O auth client desired purpose profile.
+OAuthClientPurposeProfile = Literal["ingest", "schema", "reporting", "lifecycle", "broker", "workflow_timing"]
+
 # Operation status state.
 TenantManifestOperationState = Literal["pending", "success", "failure", "unknown"]
 
@@ -84,7 +87,7 @@ class TenantManifestOAuthClient(TypedDict):
     """O auth client desired."""
 
     clientId: str
-    purposeProfile: str
+    purposeProfile: OAuthClientPurposeProfile
     environment: NotRequired[str]
     name: NotRequired[str]
 
@@ -116,6 +119,7 @@ class TenantManifestSchema(TypedDict):
 
     eventTypeSlug: str
     version: str
+    # The JSON Schema document itself, not a string holding it.
     schemaJson: Any
     enabled: bool
     dialect: NotRequired[str]

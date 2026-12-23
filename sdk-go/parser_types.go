@@ -7,10 +7,19 @@ import (
 )
 
 type ParserPreviewFraming struct {
-	MaxLines       *int64 `json:"maxLines,omitempty"`
-	MaxRecordBytes *int64 `json:"maxRecordBytes,omitempty"`
-	Type           string `json:"type,omitempty"`
+	MaxLines       *int64            `json:"maxLines,omitempty"`
+	MaxRecordBytes *int64            `json:"maxRecordBytes,omitempty"`
+	Type           ParserFramingType `json:"type,omitempty"`
 }
+
+type ParserFramingType string
+
+const (
+	ParserFramingNone         ParserFramingType = "none"
+	ParserFramingDockerJSON   ParserFramingType = "docker-json"
+	ParserFramingK8sCRI       ParserFramingType = "k8s-cri"
+	ParserFramingPHPMultiline ParserFramingType = "php-multiline"
+)
 
 type ParserPreviewDefinition struct {
 	ParserType   ParserType        `json:"parserType"`
@@ -51,15 +60,27 @@ type ParserPreviewResponse struct {
 }
 
 type ParserPreviewRow struct {
-	Line          int64          `json:"line"`
-	OK            bool           `json:"ok"`
-	Context       map[string]any `json:"context,omitzero"`
-	Error         string         `json:"error,omitempty"`
-	EventTypeSlug string         `json:"eventTypeSlug,omitempty"`
-	Framing       string         `json:"framing,omitempty"`
-	Payload       map[string]any `json:"payload,omitzero"`
-	Timestamp     string         `json:"timestamp,omitempty"`
+	Line int64 `json:"line"`
+	OK   bool  `json:"ok"`
+	// Context the parser read from the line.
+	Context       map[string]any       `json:"context,omitzero"`
+	Error         string               `json:"error,omitempty"`
+	EventTypeSlug string               `json:"eventTypeSlug,omitempty"`
+	Framing       ParserFramingOutcome `json:"framing,omitempty"`
+	// Payload the parser read from the line.
+	Payload   map[string]any `json:"payload,omitzero"`
+	Timestamp string         `json:"timestamp,omitempty"`
 }
+
+// ParserFramingOutcome: Preview row framing.
+type ParserFramingOutcome string
+
+const (
+	ParserFramingOutcomeComplete   ParserFramingOutcome = "complete"
+	ParserFramingOutcomeMalformed  ParserFramingOutcome = "malformed"
+	ParserFramingOutcomeIncomplete ParserFramingOutcome = "incomplete"
+	ParserFramingOutcomeOversize   ParserFramingOutcome = "oversize"
+)
 
 type ParserDeleteResponse struct {
 	Deleted bool `json:"deleted"`
@@ -71,9 +92,9 @@ type GeneratedFieldConfig struct {
 }
 
 type ParserFraming struct {
-	Type           string `json:"type"`
-	MaxRecordBytes int64  `json:"maxRecordBytes"`
-	MaxLines       int64  `json:"maxLines"`
+	Type           ParserFramingType `json:"type"`
+	MaxRecordBytes int64             `json:"maxRecordBytes"`
+	MaxLines       int64             `json:"maxLines"`
 }
 
 type ParserFramingRequest struct {
@@ -85,16 +106,6 @@ type ParserFramingRequest struct {
 	Type ParserFramingType `json:"type,omitempty"`
 }
 
-// ParserFramingType: Omitted means none.
-type ParserFramingType string
-
-const (
-	ParserFramingNone         ParserFramingType = "none"
-	ParserFramingDockerJSON   ParserFramingType = "docker-json"
-	ParserFramingK8sCRI       ParserFramingType = "k8s-cri"
-	ParserFramingPHPMultiline ParserFramingType = "php-multiline"
-)
-
 type ParserPresetListResponse struct {
 	Presets []ParserPreset `json:"presets"`
 }
@@ -105,7 +116,7 @@ type ParserPreset struct {
 	Name            string            `json:"name"`
 	Family          string            `json:"family"`
 	Description     string            `json:"description"`
-	ParserType      string            `json:"parserType"`
+	ParserType      ParserType        `json:"parserType"`
 	Pattern         string            `json:"pattern"`
 	TimestampFormat string            `json:"timestampFormat"`
 	FieldMapping    map[string]string `json:"fieldMapping"`
@@ -117,7 +128,7 @@ type ParserPreset struct {
 type ParserSaveRequest struct {
 	Code         string            `json:"code"`
 	Name         string            `json:"name"`
-	ParserType   string            `json:"parserType"`
+	ParserType   ParserType        `json:"parserType"`
 	FieldMapping map[string]string `json:"fieldMapping"`
 	// Omitted means enabled.
 	Enabled *bool `json:"enabled,omitempty"`
@@ -142,7 +153,7 @@ type ParserDefinition struct {
 	UUID            string                          `json:"uuid"`
 	Code            string                          `json:"code"`
 	Name            string                          `json:"name"`
-	ParserType      string                          `json:"parserType"`
+	ParserType      ParserType                      `json:"parserType"`
 	Pattern         *string                         `json:"pattern"`
 	TimestampFormat string                          `json:"timestampFormat"`
 	FieldMapping    map[string]string               `json:"fieldMapping"`

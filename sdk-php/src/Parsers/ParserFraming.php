@@ -15,6 +15,9 @@ final readonly class ParserFraming
 {
     use ParserFramingHelpers;
 
+    /**
+     * @param ParserFramingType::* $type
+     */
     public function __construct(
         public string $type,
         public int $maxRecordBytes,

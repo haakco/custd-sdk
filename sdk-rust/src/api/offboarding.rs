@@ -15,6 +15,20 @@ pub struct OffboardingRequestCancellation {
     pub reason: String,
 }
 
+/// Execute request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct OffboardingExecuteRequest {
+    /// Refused when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiver_reason: Option<String>,
+    /// Refused when set: a caller cannot approve its own waiver.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiver_role: Option<String>,
+    /// Refused when set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub waiver_timestamp: Option<String>,
+}
+
 /// Offboarding cancel request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct OffboardingCancelRequest {
@@ -230,6 +244,19 @@ impl CustdClient {
             path_value(request_uuid)?
         );
         self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Execute destructive tenant offboarding.
+    pub fn execute_offboarding(
+        &self,
+        request_uuid: &str,
+        request: Option<&OffboardingExecuteRequest>,
+    ) -> Result<TenantOffboardingReceipt> {
+        let path = format!(
+            "/api/v1/admin/offboarding/requests/{}/execute",
+            path_value(request_uuid)?
+        );
+        self.call(Method::Post, &path, request)
     }
 
     /// Build the tenant offboarding export.

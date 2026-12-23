@@ -12,6 +12,7 @@ namespace HaakCo\Custd\Parsers;
 final readonly class SaveParserRequest
 {
     /**
+     * @param ParserType::* $parserType
      * @param string|null $pattern Required when parserType is regex.
      * @param array<string, string> $fieldMapping
      * @param ParserFramingRequest|null $framing Transport wrapper to remove first; omitted means none.

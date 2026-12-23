@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class UsageSchedule
 {
+    /**
+     * @param UsageScheduleReason::*|null $reason
+     */
     public function __construct(
         public string $enrollmentUuid,
         public UsageScheduleState $state,

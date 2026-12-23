@@ -13,6 +13,10 @@ use HaakCo\Custd\Fields;
  */
 final readonly class MerchantAccount
 {
+    /**
+     * @param MerchantAccountMode::* $mode
+     * @param MerchantAccountStatus::* $status
+     */
     public function __construct(
         public string $accountUuid,
         public string $sellerCompanyUuid,

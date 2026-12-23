@@ -552,8 +552,8 @@ where the route accepts one.
 - Ingest: `ingestOperations()` (monitoring, diagnostics, cleanup plans and jobs)
   and `collectEvent()` / `collectEvents()` for the public browser collector. A
   system administrator's cleanup jobs act for the `acting_company_slug` client
-  option, which is sent as `X-Custd-Effective-Company` on the cleanup-job list,
-  read, proof and cancel calls only.
+  option, which is sent as `X-Custd-Effective-Company` on the cleanup-job calls
+  only.
 
 `appProfile($accessToken)->createAccountEntry()` obtains a one-use ticket that
 opens hosted account settings, with a link back to `returnPath` on the app.
@@ -679,7 +679,8 @@ the application principals a directory holds, through
 - `listPrincipalSessions`, `revokePrincipalSession`, `revokePrincipalSessions`
 - `revokePrincipalMembership`
 
-Every call takes an `AuthProject\RequestOptions`. A machine credential must name
+Every call takes an `AuthProject\RequestOptions`, except the two that set and
+clear the image override of a sign-in domain. A machine credential must name
 the platform user it acts for in `owningUserUuid`, sent as
 `X-Custd-Owning-User-UUID`; Custd validates the named user as a live member of
 the machine's own company. A human administrator's own token subject is the actor

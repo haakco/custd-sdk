@@ -27,6 +27,7 @@ class MeasurementCalibrationExerciseCreate(TypedDict):
     contained: NotRequired[bool]
     # Omitted means 0.
     lowerBound: NotRequired[float]
+    # Your own facts about the exercise; any JSON.
     metadata: NotRequired[dict[str, Any]]
     priorUuid: NotRequired[str]
     resolvedAt: NotRequired[str]

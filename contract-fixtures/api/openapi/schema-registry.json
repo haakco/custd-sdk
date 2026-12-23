@@ -435,6 +435,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": {},
+                  "description": "A JSON Schema document; its keys are JSON Schema's own.",
                   "type": "object"
                 }
               }
@@ -758,6 +759,12 @@
             "type": "integer"
           },
           "type": {
+            "enum": [
+              "none",
+              "docker-json",
+              "k8s-cri",
+              "php-multiline"
+            ],
             "type": "string"
           }
         },
@@ -834,6 +841,13 @@
             "type": "string"
           },
           "parserType": {
+            "enum": [
+              "regex",
+              "json",
+              "xml",
+              "csv",
+              "syslog"
+            ],
             "type": "string"
           },
           "pattern": {
@@ -896,6 +910,13 @@
             "type": "string"
           },
           "parserType": {
+            "enum": [
+              "regex",
+              "json",
+              "xml",
+              "csv",
+              "syslog"
+            ],
             "type": "string"
           },
           "pattern": {
@@ -948,6 +969,13 @@
             "type": "string"
           },
           "parserType": {
+            "enum": [
+              "regex",
+              "json",
+              "xml",
+              "csv",
+              "syslog"
+            ],
             "type": "string"
           },
           "pattern": {

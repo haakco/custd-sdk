@@ -7,8 +7,8 @@ use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
 
 use crate::client::CustdClient;
-use crate::ingest::{DeviceContext, EventContext, EventEnvelope, EventIngestReceipt};
-use crate::{Error, Result};
+use crate::ingest::{DeviceContext, EventContext};
+use crate::{Error, EventEnvelope, EventIngestReceipt, Result};
 
 pub const HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG: &str = "http-endpoint-timing";
 pub const HTTP_ENDPOINT_TIMING_SCHEMA_VERSION: &str = "1.0.0";

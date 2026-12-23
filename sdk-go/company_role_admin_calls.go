@@ -21,7 +21,8 @@ func (c *CompanyRoleAdminClient) Create(ctx context.Context, companySlug string,
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -32,6 +33,7 @@ func (c *CompanyRoleAdminClient) List(ctx context.Context, companySlug string) (
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -43,6 +45,7 @@ func (c *CompanyRoleAdminClient) Get(ctx context.Context, companySlug string, ro
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -55,7 +58,8 @@ func (c *CompanyRoleAdminClient) Update(ctx context.Context, companySlug string,
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -68,5 +72,6 @@ func (c *CompanyRoleAdminClient) Delete(ctx context.Context, companySlug string,
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }

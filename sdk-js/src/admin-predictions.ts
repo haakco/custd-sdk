@@ -201,7 +201,12 @@ export type PredictionVersion = {
   version_number: number;
   version_status: string;
   definition_hash: string;
-  definition: unknown;
+  /**
+   * The prediction's rules. For an event probability: baseline, clamp_min, clamp_max, output_kind,
+   * horizon_seconds, evaluation_delay_seconds, features, cooldown, thresholds, override and outcome. For a
+   * duration: schema_version, method, method_version, prior_weight and minimum_history.
+   */
+  definition: Record<string, unknown>;
   feature_count: number;
   source_count: number;
   created_by: string;
@@ -210,7 +215,12 @@ export type PredictionVersion = {
 
 /** Measurement prediction version publish request. */
 export type PredictionVersionPublishRequest = {
-  definition: unknown;
+  /**
+   * The prediction's rules. For an event probability: baseline, clamp_min, clamp_max, output_kind,
+   * horizon_seconds, evaluation_delay_seconds, features, cooldown, thresholds, override and outcome. For a
+   * duration: schema_version, method, method_version, prior_weight and minimum_history.
+   */
+  definition: Record<string, unknown>;
   created_by?: string;
 };
 
@@ -234,7 +244,8 @@ export type PredictionSignalSource = {
 export type PredictionSignalSourceCreateRequest = {
   source_key: string;
   source_mode: string;
-  configuration: unknown;
+  /** What the collector reads. An unknown key is refused. */
+  configuration: PredictionSourceConfig;
   description?: string;
   display_name?: string;
   poll_interval_seconds?: number;
@@ -246,8 +257,20 @@ export type PredictionSignalSourceListResponse = {
   next_page_token?: string;
 };
 
+/** Source config. */
+export type PredictionSourceConfig = {
+  conditional?: boolean;
+  etag_enabled?: boolean;
+  feed_channel_title?: string;
+  field_mapping?: Record<string, string>;
+  item_selector?: string;
+  producer_code?: string;
+  url?: string;
+};
+
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
 const predictionDefinitionListResponseLists = ["items"];
+const predictionVersionLists = ["definition{}"];
 const predictionDurationEvaluationLists = ["artifact.evaluation.folds", "versionEvidence.history.items"];
 const predictionOutcomeListResponseLists = ["outcomes"];
 const predictionRunListResponseLists = ["runs"];
@@ -329,15 +352,18 @@ export class PredictionAdminClient {
     body: PredictionActivateRequest,
     options?: RequestOptions,
   ): Promise<PredictionVersion> {
-    return this.request<PredictionVersion>(
-      "POST",
-      apiPath(
-        "/admin/measurement/predictions/definitions/{definitionUuid}/activate",
-        { definitionUuid },
-        { companySlug },
+    return fillLists(
+      await this.request<PredictionVersion>(
+        "POST",
+        apiPath(
+          "/admin/measurement/predictions/definitions/{definitionUuid}/activate",
+          { definitionUuid },
+          { companySlug },
+        ),
+        body,
+        options,
       ),
-      body,
-      options,
+      predictionVersionLists,
     );
   }
 
@@ -447,15 +473,18 @@ export class PredictionAdminClient {
     body: PredictionVersionPublishRequest,
     options?: RequestOptions,
   ): Promise<PredictionVersion> {
-    return this.request<PredictionVersion>(
-      "POST",
-      apiPath(
-        "/admin/measurement/predictions/definitions/{definitionUuid}/publish",
-        { definitionUuid },
-        { companySlug },
+    return fillLists(
+      await this.request<PredictionVersion>(
+        "POST",
+        apiPath(
+          "/admin/measurement/predictions/definitions/{definitionUuid}/publish",
+          { definitionUuid },
+          { companySlug },
+        ),
+        body,
+        options,
       ),
-      body,
-      options,
+      predictionVersionLists,
     );
   }
 
@@ -554,15 +583,18 @@ export class PredictionAdminClient {
     versionUuid: string,
     options?: RequestOptions,
   ): Promise<PredictionVersion> {
-    return this.request<PredictionVersion>(
-      "GET",
-      apiPath(
-        "/admin/measurement/predictions/definitions/{definitionUuid}/versions/{versionUuid}",
-        { definitionUuid, versionUuid },
-        { companySlug },
+    return fillLists(
+      await this.request<PredictionVersion>(
+        "GET",
+        apiPath(
+          "/admin/measurement/predictions/definitions/{definitionUuid}/versions/{versionUuid}",
+          { definitionUuid, versionUuid },
+          { companySlug },
+        ),
+        undefined,
+        options,
       ),
-      undefined,
-      options,
+      predictionVersionLists,
     );
   }
 

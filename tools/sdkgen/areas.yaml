@@ -1,7 +1,7 @@
 # Every operation the SDKs must cover, grouped for all five languages. README.md explains the keys.
 
 # The switch for the finished state. When true, every names file must turn every area on and nothing may wait for Custd.
-complete: false
+complete: true
 
 # Required operations Custd does not describe. Each stays handwritten in every SDK.
 undescribed:
@@ -9,11 +9,7 @@ undescribed:
 
 # Operations Custd describes wrongly. They stay handwritten until its description is corrected; then the run fails
 # until the entry is removed.
-waiting:
-  downloadErrorIssueExport: Described as a base64 JSON string; it sends a CSV or JSON file.
-  downloadFileByGrant: Described as a base64 JSON string; it sends the file's own bytes and content type.
-  exportOrganisationFiles: Described as a base64 JSON string; it sends a tar.gz file.
-  getSiteTraffic: The enum of SiteTrafficReferrer.class has no name, and the derived one is another schema.
+waiting: {}
 
 # Fields that hold a secret or a link that works like one. Every generated type hides them from debug output and logs.
 secrets:

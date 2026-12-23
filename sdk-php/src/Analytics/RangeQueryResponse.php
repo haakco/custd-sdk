@@ -14,7 +14,8 @@ use HaakCo\Custd\Fields;
 final readonly class RangeQueryResponse
 {
     /**
-     * @param list<array<string, mixed>> $rows
+     * @param list<array<string, mixed>> $rows One object per event: column name to value. The selected columns
+     *     decide the keys.
      * @param list<RangeBucket> $buckets
      * @param list<SourceSummary> $sources
      */

@@ -11,11 +11,14 @@ namespace HaakCo\Custd\Admin\Prediction;
  */
 final readonly class MeasurementSignalSourceCreateRequest
 {
+    /**
+     * @param SourceConfig $configuration What the collector reads. An unknown key is refused.
+     */
     public function __construct(
-        public ?string $displayName,
+        public string $displayName,
         public string $sourceKey,
         public string $sourceMode,
-        public mixed $configuration,
+        public SourceConfig $configuration,
         public ?string $description = null,
         public ?int $pollIntervalSeconds = null,
     ) {
@@ -25,13 +28,11 @@ final readonly class MeasurementSignalSourceCreateRequest
     public function serialise(): array
     {
         $body = [
+            'display_name' => $this->displayName,
             'source_key' => $this->sourceKey,
             'source_mode' => $this->sourceMode,
-            'configuration' => $this->configuration,
+            'configuration' => (object) $this->configuration->serialise(),
         ];
-        if ($this->displayName !== null) {
-            $body['display_name'] = $this->displayName;
-        }
         if ($this->description !== null) {
             $body['description'] = $this->description;
         }

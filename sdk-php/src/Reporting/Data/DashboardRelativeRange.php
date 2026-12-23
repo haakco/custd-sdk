@@ -7,7 +7,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Reporting\Data;
 
 /**
- * Dashboard share policy relative ranges.
+ * The last that many days, such as 7d.
  * A value Custd adds later still decodes as a plain string.
  */
 final class DashboardRelativeRange

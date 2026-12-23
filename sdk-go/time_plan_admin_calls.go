@@ -20,7 +20,8 @@ func (c *TimePlanAdminClient) Create(ctx context.Context, companySlug string, re
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -32,6 +33,7 @@ func (c *TimePlanAdminClient) List(ctx context.Context, companySlug string, limi
 			"companySlug": queryText(companySlug),
 			"limit":       queryInteger(limit),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -43,6 +45,7 @@ func (c *TimePlanAdminClient) GetTimePlanDefinitionMathProof(ctx context.Context
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -54,7 +57,8 @@ func (c *TimePlanAdminClient) ReplayTimePlanOutbox(ctx context.Context, companyS
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -66,6 +70,7 @@ func (c *TimePlanAdminClient) GetTimePlanOperationalStatus(ctx context.Context, 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -78,6 +83,7 @@ func (c *TimePlanAdminClient) GetPublishedTimePlanVersion(ctx context.Context, c
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -91,7 +97,8 @@ func (c *TimePlanAdminClient) Preview(ctx context.Context, companySlug string, r
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -105,7 +112,8 @@ func (c *TimePlanAdminClient) CreateRun(ctx context.Context, companySlug string,
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -117,6 +125,7 @@ func (c *TimePlanAdminClient) GetRun(ctx context.Context, companySlug string, ru
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -132,7 +141,8 @@ func (c *TimePlanAdminClient) CreateAnnotation(ctx context.Context, companySlug 
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -146,6 +156,7 @@ func (c *TimePlanAdminClient) ListAnnotations(ctx context.Context, companySlug s
 			"companySlug": queryText(companySlug),
 			"limit":       queryInteger(limit),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -167,7 +178,8 @@ func (c *TimePlanAdminClient) CorrectAnnotation(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -189,7 +201,8 @@ func (c *TimePlanAdminClient) RedactAnnotation(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -205,7 +218,8 @@ func (c *TimePlanAdminClient) Execute(ctx context.Context, companySlug string, r
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -218,6 +232,7 @@ func (c *TimePlanAdminClient) ListTimePlanDurationObservations(ctx context.Conte
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -231,6 +246,7 @@ func (c *TimePlanAdminClient) History(ctx context.Context, companySlug string, r
 			"companySlug": queryText(companySlug),
 			"limit":       queryInteger(limit),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -244,6 +260,7 @@ func (c *TimePlanAdminClient) ListRunPredictions(ctx context.Context, companySlu
 			"companySlug": queryText(companySlug),
 			"limit":       queryInteger(limit),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -256,6 +273,7 @@ func (c *TimePlanAdminClient) DeleteTimePlanRunProjection(ctx context.Context, c
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -268,6 +286,7 @@ func (c *TimePlanAdminClient) RepairTimePlanRun(ctx context.Context, companySlug
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -280,6 +299,7 @@ func (c *TimePlanAdminClient) GetCompletedDurationReport(ctx context.Context, co
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -291,6 +311,7 @@ func (c *TimePlanAdminClient) Get(ctx context.Context, companySlug string, planU
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -307,7 +328,8 @@ func (c *TimePlanAdminClient) Revise(
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -319,7 +341,8 @@ func (c *TimePlanAdminClient) Publish(ctx context.Context, companySlug string, p
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -331,6 +354,7 @@ func (c *TimePlanAdminClient) Retire(ctx context.Context, companySlug string, pl
 		query: url.Values{
 			"companySlug": queryText(companySlug),
 		},
+		actingCompany: true,
 	})
 }
 
