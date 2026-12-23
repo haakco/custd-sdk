@@ -18,10 +18,11 @@ final readonly class ReferralTermsVersion
         public string $effectiveFrom,
         public string $agreementDate,
         public string $agreementReference,
-        public string $recordedByUserUuid,
+        public ?string $recordedByUserUuid,
         public string $share,
         public int $months,
         public int $holdDays,
+        public ?string $recordedByClientId = null,
     ) {
     }
 
@@ -32,10 +33,11 @@ final readonly class ReferralTermsVersion
             Fields::string($payload, 'effectiveFrom'),
             Fields::string($payload, 'agreementDate'),
             Fields::string($payload, 'agreementReference'),
-            Fields::string($payload, 'recordedByUserUuid'),
+            Fields::optionalString($payload, 'recordedByUserUuid'),
             Fields::string($payload, 'share'),
             Fields::integer($payload, 'months'),
             Fields::integer($payload, 'holdDays'),
+            Fields::optionalString($payload, 'recordedByClientId'),
         );
     }
 }

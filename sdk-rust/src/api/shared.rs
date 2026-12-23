@@ -5925,6 +5925,15 @@ impl StorefrontInvoiceStatus {
     }
 }
 
+/// Issue for company.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StorefrontInvoiceBuyer {
+    /// Address to bill. Custd platform staff must send it; members omit it.
+    #[serde(default)]
+    pub buyer_email: String,
+}
+
 /// Meter.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct UsageMeter {

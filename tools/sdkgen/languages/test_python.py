@@ -64,6 +64,11 @@ class CallTest(unittest.TestCase):
         self.assertIn(f'f"{PATH}/{{segment(id)}}"', text)
         self.assertIn('query={"limit": limit, "from": from_}', text)
 
+    def test_a_described_argument_keeps_the_line_limit(self) -> None:
+        described = {"in": "query", "name": "companySlug", "schema": STRING, "description": "word and " * 40}
+        text = module(document(operation(parameters=[described])))
+        self.assertLessEqual(max(len(line) for line in text.splitlines() if "word and" in line), 120)
+
     def test_a_required_idempotency_key_comes_with_the_options(self) -> None:
         text = module(document(operation(parameters=[KEY])))
         self.assertIn("options: AdminRequestOptions | None = None", text)

@@ -3,13 +3,13 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::api_path::{NO_BODY, path_value};
+use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{
-    InvoiceNotice, Result, StorefrontBillingContact, StorefrontMoney, StorefrontOffer,
-    StorefrontQuoteLine, StorefrontTotals, StorefrontUnitPrice, UsageCertificate,
+    InvoiceNotice, Result, StorefrontBillingContact, StorefrontInvoiceBuyer, StorefrontMoney,
+    StorefrontOffer, StorefrontQuoteLine, StorefrontTotals, StorefrontUnitPrice, UsageCertificate,
 };
 
 /// Cart.
@@ -215,16 +215,24 @@ pub struct StorefrontLineQuantity {
 impl CustdClient {
     /// Open a cart.
     pub fn create_storefront_cart(&self, storefront: &str) -> Result<StorefrontCart> {
-        let path = format!("/api/v1/storefronts/{}/carts", path_value(storefront)?);
+        let path = api_path(
+            format!("/api/v1/storefronts/{}/carts", path_value(storefront)?),
+            &[],
+            self.acting_company(),
+        );
         self.call(Method::Post, &path, NO_BODY)
     }
 
     /// Get a cart.
     pub fn get_storefront_cart(&self, storefront: &str, cart: &str) -> Result<StorefrontCart> {
-        let path = format!(
-            "/api/v1/storefronts/{}/carts/{}",
-            path_value(storefront)?,
-            path_value(cart)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/carts/{}",
+                path_value(storefront)?,
+                path_value(cart)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -237,21 +245,29 @@ impl CustdClient {
         offer: &str,
         request: &StorefrontLineQuantity,
     ) -> Result<StorefrontCart> {
-        let path = format!(
-            "/api/v1/storefronts/{}/carts/{}/lines/{}",
-            path_value(storefront)?,
-            path_value(cart)?,
-            path_value(offer)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/carts/{}/lines/{}",
+                path_value(storefront)?,
+                path_value(cart)?,
+                path_value(offer)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Put, &path, Some(request))
     }
 
     /// Quote a cart.
     pub fn create_storefront_quote(&self, storefront: &str, cart: &str) -> Result<StorefrontQuote> {
-        let path = format!(
-            "/api/v1/storefronts/{}/carts/{}/quotes",
-            path_value(storefront)?,
-            path_value(cart)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/carts/{}/quotes",
+                path_value(storefront)?,
+                path_value(cart)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, NO_BODY)
     }
@@ -263,10 +279,14 @@ impl CustdClient {
         invoice: &str,
         request: &StorefrontAdjustmentRequest,
     ) -> Result<StorefrontCreditNote> {
-        let path = format!(
-            "/api/v1/storefronts/{}/invoices/{}/credit-note",
-            path_value(storefront)?,
-            path_value(invoice)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/invoices/{}/credit-note",
+                path_value(storefront)?,
+                path_value(invoice)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, Some(request))
     }
@@ -278,20 +298,28 @@ impl CustdClient {
         invoice: &str,
         request: &StorefrontAdjustmentRequest,
     ) -> Result<StorefrontRefund> {
-        let path = format!(
-            "/api/v1/storefronts/{}/invoices/{}/refund",
-            path_value(storefront)?,
-            path_value(invoice)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/invoices/{}/refund",
+                path_value(storefront)?,
+                path_value(invoice)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, Some(request))
     }
 
     /// Refresh a refund from the payment provider.
     pub fn reconcile_refund(&self, storefront: &str, invoice: &str) -> Result<StorefrontRefund> {
-        let path = format!(
-            "/api/v1/storefronts/{}/invoices/{}/refund/reconcile",
-            path_value(storefront)?,
-            path_value(invoice)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/invoices/{}/refund/reconcile",
+                path_value(storefront)?,
+                path_value(invoice)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, NO_BODY)
     }
@@ -302,13 +330,21 @@ impl CustdClient {
         storefront: &str,
         request: &StorefrontPublishOffer,
     ) -> Result<StorefrontOffer> {
-        let path = format!("/api/v1/storefronts/{}/offers", path_value(storefront)?);
+        let path = api_path(
+            format!("/api/v1/storefronts/{}/offers", path_value(storefront)?),
+            &[],
+            self.acting_company(),
+        );
         self.call(Method::Post, &path, Some(request))
     }
 
     /// List the offers on a storefront.
     pub fn list_storefront_offers(&self, storefront: &str) -> Result<StorefrontCatalogue> {
-        let path = format!("/api/v1/storefronts/{}/offers", path_value(storefront)?);
+        let path = api_path(
+            format!("/api/v1/storefronts/{}/offers", path_value(storefront)?),
+            &[],
+            self.acting_company(),
+        );
         self.call(Method::Get, &path, NO_BODY)
     }
 
@@ -318,10 +354,14 @@ impl CustdClient {
         storefront: &str,
         handoff: &str,
     ) -> Result<StorefrontQuote> {
-        let path = format!(
-            "/api/v1/storefronts/{}/purchase-handoffs/{}/redeem",
-            path_value(storefront)?,
-            path_value(handoff)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/purchase-handoffs/{}/redeem",
+                path_value(storefront)?,
+                path_value(handoff)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, NO_BODY)
     }
@@ -332,10 +372,14 @@ impl CustdClient {
         storefront: &str,
         invoice: &str,
     ) -> Result<StorefrontPurchase> {
-        let path = format!(
-            "/api/v1/storefronts/{}/purchases/{}",
-            path_value(storefront)?,
-            path_value(invoice)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/purchases/{}",
+                path_value(storefront)?,
+                path_value(invoice)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -346,10 +390,14 @@ impl CustdClient {
         storefront: &str,
         invoice: &str,
     ) -> Result<StorefrontPurchase> {
-        let path = format!(
-            "/api/v1/storefronts/{}/purchases/{}/payment",
-            path_value(storefront)?,
-            path_value(invoice)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/purchases/{}/payment",
+                path_value(storefront)?,
+                path_value(invoice)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, NO_BODY)
     }
@@ -360,10 +408,14 @@ impl CustdClient {
         storefront: &str,
         invoice: &str,
     ) -> Result<StorefrontSetOff> {
-        let path = format!(
-            "/api/v1/storefronts/{}/purchases/{}/set-off",
-            path_value(storefront)?,
-            path_value(invoice)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/purchases/{}/set-off",
+                path_value(storefront)?,
+                path_value(invoice)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, NO_BODY)
     }
@@ -374,20 +426,28 @@ impl CustdClient {
         storefront: &str,
         invoice: &str,
     ) -> Result<StorefrontSetOffEligibility> {
-        let path = format!(
-            "/api/v1/storefronts/{}/purchases/{}/set-off",
-            path_value(storefront)?,
-            path_value(invoice)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/purchases/{}/set-off",
+                path_value(storefront)?,
+                path_value(invoice)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Get a quote.
     pub fn get_storefront_quote(&self, storefront: &str, quote: &str) -> Result<StorefrontQuote> {
-        let path = format!(
-            "/api/v1/storefronts/{}/quotes/{}",
-            path_value(storefront)?,
-            path_value(quote)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/quotes/{}",
+                path_value(storefront)?,
+                path_value(quote)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -397,13 +457,18 @@ impl CustdClient {
         &self,
         storefront: &str,
         quote: &str,
+        request: Option<&StorefrontInvoiceBuyer>,
     ) -> Result<StorefrontPurchase> {
-        let path = format!(
-            "/api/v1/storefronts/{}/quotes/{}/checkout",
-            path_value(storefront)?,
-            path_value(quote)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/quotes/{}/checkout",
+                path_value(storefront)?,
+                path_value(quote)?
+            ),
+            &[],
+            self.acting_company(),
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call(Method::Post, &path, request)
     }
 
     /// Issue an invoice for a quote without starting a payment.
@@ -411,12 +476,17 @@ impl CustdClient {
         &self,
         storefront: &str,
         quote: &str,
+        request: Option<&StorefrontInvoiceBuyer>,
     ) -> Result<StorefrontPurchase> {
-        let path = format!(
-            "/api/v1/storefronts/{}/quotes/{}/invoice",
-            path_value(storefront)?,
-            path_value(quote)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/quotes/{}/invoice",
+                path_value(storefront)?,
+                path_value(quote)?
+            ),
+            &[],
+            self.acting_company(),
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call(Method::Post, &path, request)
     }
 }

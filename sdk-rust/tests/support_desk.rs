@@ -987,8 +987,35 @@ fn a_support_path_value_that_would_address_another_route_is_refused_before_sendi
             .map(drop);
         let desk = staff.get_support_desk_status(value).map(drop);
         let desk_ticket = staff.get_support_staff_ticket("d-1", value).map(drop);
-        for refused in [environment, ticket, desk, desk_ticket] {
+        let staff_email = staff.set_support_ticket_email_staff(value, true).map(drop);
+        for refused in [environment, ticket, desk, desk_ticket, staff_email] {
             assert_eq!(refused.unwrap_err().code, "invalid_input", "{value:?}");
         }
     }
+}
+
+#[test]
+fn lists_who_gets_ticket_emails_and_changes_one_person() {
+    let body = fixture_root()["staff"]["ticketEmailStaffResponse"].to_string();
+    let server = FakeServer::start(vec![answer(200, &body), answer(200, &body)]);
+    let client = CustdClient::new(&server.base_url, "staff-token");
+
+    let list = client.list_support_ticket_email_staff().unwrap();
+    assert_eq!(list.items[0].email, "priya@example.com");
+    assert!(!list.items[0].enabled && list.everyone_turned_off);
+    client
+        .set_support_ticket_email_staff("user-1", false)
+        .unwrap();
+    assert!(client.set_support_ticket_email_staff(" ", false).is_err());
+
+    let listed = server.next();
+    assert_eq!(listed.method, "GET");
+    assert_eq!(listed.target, "/api/v1/support/ticket-emails/staff");
+    let changed = server.next();
+    assert_eq!(changed.method, "PUT");
+    assert_eq!(changed.target, "/api/v1/support/ticket-emails/staff/user-1");
+    assert_eq!(
+        serde_json::from_str::<Value>(&changed.body).unwrap(),
+        json!({ "enabled": false })
+    );
 }

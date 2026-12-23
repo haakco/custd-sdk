@@ -229,7 +229,7 @@ func TestAuditAdminClientLifecycle(t *testing.T) {
 		Action:             "tenant.create",
 		ResourceType:       "tenant",
 		ResourceID:         "acme",
-		Outcome:            string(AuditOutcomeSuccess),
+		Outcome:            AuditOutcomeSuccess,
 		CorrelationID:      "req-1",
 		EnvironmentID:      "01957abc-0000-7000-8000-0000000000e1",
 		ChangesOnly:        true,

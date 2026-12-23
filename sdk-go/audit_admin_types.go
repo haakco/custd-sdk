@@ -42,23 +42,33 @@ type AuditEvent struct {
 	Changes          []AuditChange `json:"changes,omitzero"`
 	CorrelationID    string        `json:"correlationId,omitempty"`
 	// Further facts about the action; the keys depend on the action.
-	Details       map[string]any          `json:"details,omitzero"`
-	DomainHistory *AuditDomainHistory     `json:"domainHistory,omitempty"`
-	Network       *AuditNetworkDisclosure `json:"network,omitempty"`
-	OperationID   string                  `json:"operationId,omitempty"`
-	ResourceID    string                  `json:"resourceId,omitempty"`
+	Details       map[string]any      `json:"details,omitzero"`
+	DomainHistory *AuditDomainHistory `json:"domainHistory,omitempty"`
+	// HTTP method.
+	Method      string                  `json:"method,omitempty"`
+	Network     *AuditNetworkDisclosure `json:"network,omitempty"`
+	OperationID string                  `json:"operationId,omitempty"`
+	// Route pattern.
+	Path string `json:"path,omitempty"`
+	// Permission the action needs.
+	Permission string `json:"permission,omitempty"`
+	ResourceID string `json:"resourceId,omitempty"`
+	// Custd service that handled the request.
+	Service string `json:"service,omitempty"`
 }
 
 // AuditOutcome: Audit event outcome.
 type AuditOutcome string
 
 const (
-	AuditOutcomeAttempted AuditOutcome = "attempted"
-	AuditOutcomeSuccess   AuditOutcome = "success"
-	AuditOutcomeFailure   AuditOutcome = "failure"
-	AuditOutcomeDenied    AuditOutcome = "denied"
-	AuditOutcomePending   AuditOutcome = "pending"
-	AuditOutcomeUnknown   AuditOutcome = "unknown"
+	AuditOutcomeAttempted   AuditOutcome = "attempted"
+	AuditOutcomeSuccess     AuditOutcome = "success"
+	AuditOutcomeFailure     AuditOutcome = "failure"
+	AuditOutcomeDenied      AuditOutcome = "denied"
+	AuditOutcomePending     AuditOutcome = "pending"
+	AuditOutcomeViewed      AuditOutcome = "viewed"
+	AuditOutcomeNotRecorded AuditOutcome = "not_recorded"
+	AuditOutcomeUnknown     AuditOutcome = "unknown"
 )
 
 type AuditListCursor struct {

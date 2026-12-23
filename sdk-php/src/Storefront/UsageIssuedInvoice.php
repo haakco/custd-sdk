@@ -25,12 +25,13 @@ final readonly class UsageIssuedInvoice
         public array $lines,
         public BillingContact $billTo,
         public string $businessTimeZone,
-        public string $buyerUserUuid,
         public Scope $scope,
         public string $sellerName,
+        public ?string $buyerUserUuid = null,
         public ?string $quoteUuid = null,
         public ?string $storefrontSlug = null,
         public ?UsageCertificate $usage = null,
+        public ?string $buyerClientId = null,
     ) {
     }
 
@@ -45,12 +46,13 @@ final readonly class UsageIssuedInvoice
             array_map(QuoteLine::fromPayload(...), Fields::objects($payload, 'lines')),
             BillingContact::fromPayload(Fields::object($payload, 'billTo')),
             Fields::string($payload, 'businessTimeZone'),
-            Fields::string($payload, 'buyerUserUuid'),
             Scope::fromPayload(Fields::object($payload, 'scope')),
             Fields::string($payload, 'sellerName'),
+            Fields::optionalString($payload, 'buyerUserUuid'),
             Fields::optionalString($payload, 'quoteUuid'),
             Fields::optionalString($payload, 'storefrontSlug'),
             isset($payload->usage) ? UsageCertificate::fromPayload(Fields::object($payload, 'usage')) : null,
+            Fields::optionalString($payload, 'buyerClientId'),
         );
     }
 }

@@ -138,6 +138,15 @@ class CallTest(unittest.TestCase):
         body = {"required": False, "content": json_content(ref("Thing"))}
         self.assertIn("body: optionalBody(req),", calls(document(operation(requestBody=body))))
 
+    def test_an_optional_body_can_have_its_own_method(self) -> None:
+        body = {"required": False, "content": json_content(ref("Thing"))}
+        text = calls(document(operation(requestBody=body)), op={"with_body": "SaveThingWithDetails"})
+        self.assertIn("SaveThing(ctx context.Context) (*Thing, error)", text)
+        self.assertIn("SaveThingWithDetails(ctx context.Context, req Thing) (*Thing, error)", text)
+        self.assertEqual(text.count("body: optionalBody(req)"), 1)
+        with self.assertRaises(Unsupported):
+            calls(document(operation()), op={"with_body": "SaveThingWithDetails"})
+
     def test_a_required_field_needs_an_argument_when_the_body_is_flat(self) -> None:
         described = document(operation(), Thing=thing({"name": STRING, "note": STRING}, ("name",)))
         self.assertIn("body: Thing{Name: name},", calls(described, op={"args": ["body.name"]}))

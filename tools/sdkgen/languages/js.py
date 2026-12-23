@@ -297,12 +297,19 @@ class Call:
         company, rest = COMPANY in wires or by_header, [self.query[w] for w in wires if w != COMPANY and w in self.query]
         base = "CompanyRequestOptions" if company else "RequestOptions"
         name = self.entry.get("options")
+        if name and self.op.body and not self.op.body.required and not self.body:
+            for f in self.file.models[self.op.body.type.name].fields:
+                self.add_body_field(f.wire, f"options?.{f.wire}")
+                rest.append(f)
+                self.args.pop()
         if rest and not name:
             raise self.file.fail(self.op, f"no argument holds {', '.join(f.wire for f in rest)}")
         if name:
             self.file.add_object(ObjectType(name, f"The options of `{self.op.name}`.", rest, base))
         self.file.helpers.add("type " + base)
         self.values |= {w: f"options?.{w}" for w in wires if w in self.query}
+        if company and COMPANY in wires and self.file.client.entry.get("acting_company"):
+            self.values[COMPANY] = f"options?.{COMPANY} || this.actingCompanySlug"
         self.args.append(Arg("options", name or base, not any(f.required for f in rest)))
 
     def query_literal(self) -> str:

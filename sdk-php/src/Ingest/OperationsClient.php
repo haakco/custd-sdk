@@ -11,7 +11,7 @@ use HaakCo\Custd\Admin\ApiHttp;
  * data-path diagnostics, the expired-row cleanup and integrity check, and scoped generated-data
  * cleanup plans and jobs. The credential names the tenant, except that ingest-api reads a system
  * administrator's cleanup-job tenant only from X-Custd-Effective-Company: the cleanup-job calls
- * send the client's acting company there, and no other call does.
+ * send the client's acting company there, and no other ingest call does.
  */
 final class OperationsClient
 {

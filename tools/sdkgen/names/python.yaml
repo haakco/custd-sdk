@@ -842,56 +842,56 @@ operations:
   createPartnerInvitation: {method: create_billing_partner_invitation}
   acceptPartnerInvitation: {method: accept_billing_partner_invitation}
   listReferralReviews: {group: {argument: request, type: PartnerReferralPageRequest}, args: [request]}
-  retryReferralReview: {args: [attribution_uuid=attribution]}
+  retryReferralReview: {args: [attribution_uuid=attribution, '*', company_slug]}
   listPartnerSellers: {method: list_billing_partner_sellers, group: {argument: request, type: BillingPartnerPageRequest}, args: [request]}
-  getSellerSettlementPreference: {args: [seller_uuid=seller]}
-  recordSellerSettlementPreference: {method: record_partner_settlement_preference, args: [seller_uuid=seller, request=body]}
-  getSellerTaxDisclosure: {args: [seller_uuid=seller]}
-  recordSellerTaxDisclosure: {method: record_partner_tax_disclosure, args: [seller_uuid=seller, request=body]}
+  getSellerSettlementPreference: {args: [seller_uuid=seller, '*', company_slug]}
+  recordSellerSettlementPreference: {method: record_partner_settlement_preference, args: [seller_uuid=seller, request=body, '*', company_slug]}
+  getSellerTaxDisclosure: {args: [seller_uuid=seller, '*', company_slug]}
+  recordSellerTaxDisclosure: {method: record_partner_tax_disclosure, args: [seller_uuid=seller, request=body, '*', company_slug]}
   getPartnerFeeBalance: {group: {argument: request, type: PartnerFeeBalanceRequest}, args: [partner_uuid=partner, request]}
   listPartnerPayouts: {group: {argument: request, type: PartnerPayoutPageRequest, fields: {partnerCompanyUuid: partner}}, args: [request]}
-  recordPartnerPayout: {args: [partner_uuid=partner, request=body], check: storefront_money}
+  recordPartnerPayout: {args: [partner_uuid=partner, request=body, '*', company_slug], check: storefront_money}
   listPartnerReferralTerms: {group: {argument: request, type: PartnerReferralPageRequest}, args: [partner_uuid=partner, request]}
-  publishPartnerReferralTerms: {args: [partner_uuid=partner, request=body]}
-  getPartnerSettlementPreference: {args: [partner_uuid=partner]}
-  getPartnerTaxDisclosure: {args: [partner_uuid=partner]}
+  publishPartnerReferralTerms: {args: [partner_uuid=partner, request=body, '*', company_slug]}
+  getPartnerSettlementPreference: {args: [partner_uuid=partner, '*', company_slug]}
+  getPartnerTaxDisclosure: {args: [partner_uuid=partner, '*', company_slug]}
   listOfferPartnerTerms: {method: list_partner_product_terms, group: {argument: request, type: PartnerProductTermsPageRequest, fields: {offerUuid: offer}}, args: [request]}
-  publishOfferPartnerTerms: {method: publish_partner_product_terms, args: [storefront, offer_uuid=offer, request=body]}
+  publishOfferPartnerTerms: {method: publish_partner_product_terms, args: [storefront, offer_uuid=offer, request=body, '*', company_slug]}
   getPartnerStatement: {group: {argument: request, type: StorefrontPartnerStatementRequest, fields: {partnerCompanyUuid: partner}}, args: [request]}
   bindStorefront: {method: register_storefront}
-  disableStorefrontAnalyticsDestination: {method: disable_analytics_destination, args: [slug=storefront]}
-  getStorefrontAnalyticsDestination: {method: get_analytics_destination, args: [slug=storefront]}
-  selectStorefrontAnalyticsDestination: {method: select_analytics_destination, args: [slug=storefront, request=body]}
+  disableStorefrontAnalyticsDestination: {method: disable_analytics_destination, args: [slug=storefront, '*', company_slug]}
+  getStorefrontAnalyticsDestination: {method: get_analytics_destination, args: [slug=storefront, '*', company_slug]}
+  selectStorefrontAnalyticsDestination: {method: select_analytics_destination, args: [slug=storefront, request=body, '*', company_slug]}
   listSellerInvoices: {group: {argument: request, type: SellerInvoiceListRequest}, args: [request]}
   getPurchaseHandoff: {args: [storefront, handoff_uuid=handoff], check: storefront_money}
   cancelPurchaseHandoff: {args: [storefront, handoff_uuid=handoff], check: storefront_money}
-  getStorefrontReceiptTemplate: {method: get_receipt_template, args: [slug=storefront]}
-  selectStorefrontReceiptTemplate: {method: select_receipt_template, args: [slug=storefront, request=body]}
+  getStorefrontReceiptTemplate: {method: get_receipt_template, args: [slug=storefront, '*', company_slug]}
+  selectStorefrontReceiptTemplate: {method: select_receipt_template, args: [slug=storefront, request=body, '*', company_slug]}
   createStorefrontCart: {method: create_cart}
-  getStorefrontCart: {method: get_cart, args: [storefront, cart_uuid=cart]}
-  setStorefrontCartLine: {method: update_line, args: [storefront, cart_uuid=cart, offer_uuid=offer, request=body]}
-  createStorefrontQuote: {method: create_quote, args: [storefront, cart_uuid=cart], check: storefront_money}
-  issueInvoiceCreditNote: {method: issue_credit_note, args: [storefront, invoice_uuid=invoice, request=body], check: storefront_money}
-  requestInvoiceRefund: {method: request_refund, args: [storefront, invoice_uuid=invoice, request=body], check: storefront_money}
-  reconcileInvoiceRefund: {method: reconcile_refund, args: [storefront, invoice_uuid=invoice], check: storefront_money}
+  getStorefrontCart: {method: get_cart, args: [storefront, cart_uuid=cart, '*', company_slug]}
+  setStorefrontCartLine: {method: update_line, args: [storefront, cart_uuid=cart, offer_uuid=offer, request=body, '*', company_slug]}
+  createStorefrontQuote: {method: create_quote, args: [storefront, cart_uuid=cart, '*', company_slug], check: storefront_money}
+  issueInvoiceCreditNote: {method: issue_credit_note, args: [storefront, invoice_uuid=invoice, request=body, '*', company_slug], check: storefront_money}
+  requestInvoiceRefund: {method: request_refund, args: [storefront, invoice_uuid=invoice, request=body, '*', company_slug], check: storefront_money}
+  reconcileInvoiceRefund: {method: reconcile_refund, args: [storefront, invoice_uuid=invoice, '*', company_slug], check: storefront_money}
   listStorefrontOffers: {method: list_offers}
   publishStorefrontOffer: {method: publish_offer}
-  redeemPurchaseHandoff: {args: [storefront, handoff_uuid=handoff], check: storefront_money}
-  getStorefrontPurchase: {method: get_purchase, args: [storefront, invoice_uuid=invoice], check: storefront_money}
-  startStorefrontPayment: {method: start_payment, args: [storefront, invoice_uuid=invoice], check: storefront_money}
-  getInvoiceSetOffEligibility: {method: get_storefront_set_off_eligibility, args: [storefront, invoice_uuid=invoice]}
-  applyInvoiceSetOff: {method: apply_storefront_set_off, args: [storefront, invoice_uuid=invoice], check: storefront_money}
-  getStorefrontQuote: {method: get_quote, args: [storefront, quote_uuid=quote], check: storefront_money}
-  checkoutStorefrontQuote: {method: checkout, args: [storefront, quote_uuid=quote], check: storefront_money}
-  invoiceStorefrontQuote: {method: issue_storefront_invoice, args: [storefront, quote_uuid=quote], check: storefront_money}
+  redeemPurchaseHandoff: {args: [storefront, handoff_uuid=handoff, '*', company_slug], check: storefront_money}
+  getStorefrontPurchase: {method: get_purchase, args: [storefront, invoice_uuid=invoice, '*', company_slug], check: storefront_money}
+  startStorefrontPayment: {method: start_payment, args: [storefront, invoice_uuid=invoice, '*', company_slug], check: storefront_money}
+  getInvoiceSetOffEligibility: {method: get_storefront_set_off_eligibility, args: [storefront, invoice_uuid=invoice, '*', company_slug]}
+  applyInvoiceSetOff: {method: apply_storefront_set_off, args: [storefront, invoice_uuid=invoice, '*', company_slug], check: storefront_money}
+  getStorefrontQuote: {method: get_quote, args: [storefront, quote_uuid=quote, '*', company_slug], check: storefront_money}
+  checkoutStorefrontQuote: {method: checkout, args: [storefront, quote_uuid=quote, buyer=body, '*', company_slug], check: storefront_money}
+  invoiceStorefrontQuote: {method: issue_storefront_invoice, args: [storefront, quote_uuid=quote, buyer=body, '*', company_slug], check: storefront_money}
   listUsageEnrollments: {group: {argument: request, type: StorefrontUsagePageRequest}, args: [request]}
   createUsageEnrollment: {method: enroll_usage}
-  issueUsageInvoice: {args: [storefront, enrollment_uuid=enrollment]}
-  cancelUsageSchedule: {args: [storefront, enrollment_uuid=enrollment]}
-  getUsageSchedule: {args: [storefront, enrollment_uuid=enrollment]}
-  scheduleUsageInvoice: {args: [storefront, enrollment_uuid=enrollment, request=body]}
+  issueUsageInvoice: {args: [storefront, enrollment_uuid=enrollment, buyer=body, '*', company_slug]}
+  cancelUsageSchedule: {args: [storefront, enrollment_uuid=enrollment, '*', company_slug]}
+  getUsageSchedule: {args: [storefront, enrollment_uuid=enrollment, '*', company_slug]}
+  scheduleUsageInvoice: {args: [storefront, enrollment_uuid=enrollment, request=body, '*', company_slug]}
   listUsageTariffs: {group: {argument: request, type: StorefrontUsagePageRequest}, args: [request]}
-  getUsageTariff: {args: [storefront, revision_uuid=revision]}
+  getUsageTariff: {args: [storefront, revision_uuid=revision, '*', company_slug]}
   listOrganisationFiles: {method: list_files, args: [org_id, '*', profile, limit, offset, options]}
   lookupOrganisationFileIdempotencyKeys: {method: lookup_idempotency_keys, args: [org_id, keys, options], prepare: idempotency_keys}
   deleteOrganisationFile: {method: delete_file}
@@ -2100,6 +2100,7 @@ types:
   billing:PurchaseViewPaymentStatus: StorefrontPaymentStatus
   billing:SellerInvoiceItemPaymentStatus: StorefrontPaymentStatus
   billing:SellerInvoiceItemRefundStatus: StorefrontRefundStatus
+  billing:UsageScheduleConsentBasis: UsageConsentBasis
   billing:IssueUsageResultStatus: UsageIssuanceStatus
   ingest-api:ParserPreviewDefinitionParserType: ParserType
   schema-registry:ParserPresetResponseParserType: ParserType
@@ -2116,9 +2117,12 @@ types:
   admin-api:ExecuteRequest: OffboardingExecuteRequest
   admin-api:SourceConfig: PredictionSourceConfig
   billing:Scope: StorefrontScope
+  billing:IssueForCompany: StorefrontInvoiceBuyer
   admin-api:ListAccountHelpTicketsStatus: AccountHelpTicketStatus
   admin-api:ListAuditEventsScope: AuditScope
+  admin-api:ListAuditEventsOutcome: AuditOutcome
   admin-api:ExportAuditEventsScope: AuditScope
+  admin-api:ExportAuditEventsOutcome: AuditOutcome
   admin-api:ExportAuditEventsFormat: AuditExportFormat
   admin-api:GetAuditEventScope: AuditScope
   admin-api:ActOnAuthDirectoryAction: AuthProjectDirectoryAction

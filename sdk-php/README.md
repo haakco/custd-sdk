@@ -552,8 +552,10 @@ where the route accepts one.
 - Ingest: `ingestOperations()` (monitoring, diagnostics, cleanup plans and jobs)
   and `collectEvent()` / `collectEvents()` for the public browser collector. A
   system administrator's cleanup jobs act for the `acting_company_slug` client
-  option, which is sent as `X-Custd-Effective-Company` on the cleanup-job calls
-  only.
+  option, which is sent as `X-Custd-Effective-Company` on the cleanup-job calls.
+  `storefronts()` sends the same option as the `companySlug` query on every
+  billing call that takes one: all but the capacity offer and the calls that
+  create, read and cancel a purchase handoff.
 
 `appProfile($accessToken)->createAccountEntry()` obtains a one-use ticket that
 opens hosted account settings, with a link back to `returnPath` on the app.

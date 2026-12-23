@@ -353,7 +353,12 @@ pub struct AccountingExportRequest {
 impl CustdClient {
     /// Get your merchant account.
     pub fn get_merchant(&self) -> Result<MerchantAccountResponse> {
-        self.call(Method::Get, "/api/v1/billing/merchant", NO_BODY)
+        let path = api_path(
+            "/api/v1/billing/merchant".to_owned(),
+            &[],
+            self.acting_company(),
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Configure your merchant account.
@@ -361,17 +366,32 @@ impl CustdClient {
         &self,
         request: &ConfigureMerchant,
     ) -> Result<MerchantAccountResponse> {
-        self.call(Method::Put, "/api/v1/billing/merchant", Some(request))
+        let path = api_path(
+            "/api/v1/billing/merchant".to_owned(),
+            &[],
+            self.acting_company(),
+        );
+        self.call(Method::Put, &path, Some(request))
     }
 
     /// Revoke your merchant account.
     pub fn revoke_merchant(&self, request: &RevokeMerchant) -> Result<MerchantAccountResponse> {
-        self.call(Method::Delete, "/api/v1/billing/merchant", Some(request))
+        let path = api_path(
+            "/api/v1/billing/merchant".to_owned(),
+            &[],
+            self.acting_company(),
+        );
+        self.call(Method::Delete, &path, Some(request))
     }
 
     /// Verify merchant credentials against a settled invoice.
     pub fn verify_merchant(&self, request: &VerifyMerchant) -> Result<VerifyMerchantResult> {
-        self.call(Method::Post, "/api/v1/billing/merchant/test", Some(request))
+        let path = api_path(
+            "/api/v1/billing/merchant/test".to_owned(),
+            &[],
+            self.acting_company(),
+        );
+        self.call(Method::Post, &path, Some(request))
     }
 
     /// Export a month of accounting records.
@@ -386,7 +406,7 @@ impl CustdClient {
                 ("businessTimeZone", Some(query.business_time_zone.clone())),
                 ("after", query.after.clone()),
             ],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }

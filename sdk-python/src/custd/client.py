@@ -454,7 +454,7 @@ class CustdClient:
         acting_company_slug: str | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
-        # The client company a system administrator's requests target. Admin routes read the
+        # The client company a system administrator's requests target. Admin and billing routes read the
         # tenant from the companySlug query, so a call that names none gets this one (see
         # with_acting_company). The ingest cleanup-job calls read it only from a header and
         # send it as X-Custd-Effective-Company, which needs a support grant for that company.
@@ -727,7 +727,7 @@ class CustdClient:
 CLEANUP_JOBS_PATH = "/api/v1/cleanup/jobs"
 EFFECTIVE_COMPANY_HEADER = "X-Custd-Effective-Company"
 
-# The admin-api routes that select their tenant with the companySlug query.
+# The admin-api and billing routes that select their tenant with the companySlug query.
 ACTING_COMPANY_ROUTES = (
     "/api/v1/admin/",
     "/api/v1/domains",
@@ -738,6 +738,8 @@ ACTING_COMPANY_ROUTES = (
     "/api/v1/releases/",
     "/api/v1/releases/commits",
     "/api/v1/notification-destinations",
+    "/api/v1/billing/",
+    "/api/v1/storefronts/",
 )
 
 

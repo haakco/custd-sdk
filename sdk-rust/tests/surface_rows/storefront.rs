@@ -56,7 +56,7 @@ pub fn rows() -> Vec<Row> {
         bodiless(
             "billing POST /api/v1/storefronts/{storefront}/quotes/{quote}/checkout",
             "/api/v1/storefronts/shop/quotes/quote-1/checkout",
-            |c| drop(c.custd.checkout_storefront_quote("shop", "quote-1")),
+            |c| drop(c.custd.checkout_storefront_quote("shop", "quote-1", None)),
         ),
         bodiless(
             "billing GET /api/v1/storefronts/{storefront}/purchases/{invoice}",
@@ -418,7 +418,7 @@ pub fn rows() -> Vec<Row> {
         bodiless(
             "billing POST /api/v1/storefronts/{storefront}/quotes/{quote}/invoice",
             "/api/v1/storefronts/shop/quotes/quote/invoice",
-            |c| drop(c.custd.issue_storefront_invoice("shop", "quote")),
+            |c| drop(c.custd.issue_storefront_invoice("shop", "quote", None)),
         ),
         bodiless(
             "billing POST /api/v1/storefronts/{storefront}/usage-enrollments",
@@ -430,7 +430,7 @@ pub fn rows() -> Vec<Row> {
         bodiless(
             "billing POST /api/v1/storefronts/{storefront}/usage-enrollments/{enrollment}/issue",
             "/api/v1/storefronts/shop/usage-enrollments/enrollment/issue",
-            |c| drop(c.custd.issue_usage_invoice("shop", "enrollment")),
+            |c| drop(c.custd.issue_usage_invoice("shop", "enrollment", None)),
         ),
         bodiless(
             "billing POST /api/v1/storefronts/{storefront}/usage-enrollments/{enrollment}/scheduled-issuance",

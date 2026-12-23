@@ -209,12 +209,22 @@ pub struct SellerInvoiceListRequest {
 impl CustdClient {
     /// Bind a storefront slug to an app.
     pub fn register_storefront(&self, request: &RegisterStorefront) -> Result<StorefrontBinding> {
-        self.call(Method::Post, "/api/v1/billing/storefronts", Some(request))
+        let path = api_path(
+            "/api/v1/billing/storefronts".to_owned(),
+            &[],
+            self.acting_company(),
+        );
+        self.call(Method::Post, &path, Some(request))
     }
 
     /// List your storefronts.
     pub fn list_owned_storefronts(&self) -> Result<OwnedStorefronts> {
-        self.call(Method::Get, "/api/v1/billing/storefronts", NO_BODY)
+        let path = api_path(
+            "/api/v1/billing/storefronts".to_owned(),
+            &[],
+            self.acting_company(),
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Get the site a storefront reports to.
@@ -222,9 +232,13 @@ impl CustdClient {
         &self,
         storefront: &str,
     ) -> Result<StorefrontAnalyticsDestination> {
-        let path = format!(
-            "/api/v1/billing/storefronts/{}/analytics-destination",
-            path_value(storefront)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/storefronts/{}/analytics-destination",
+                path_value(storefront)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -235,9 +249,13 @@ impl CustdClient {
         storefront: &str,
         request: &SelectStorefrontAnalyticsDestination,
     ) -> Result<StorefrontAnalyticsDestination> {
-        let path = format!(
-            "/api/v1/billing/storefronts/{}/analytics-destination",
-            path_value(storefront)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/storefronts/{}/analytics-destination",
+                path_value(storefront)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Put, &path, Some(request))
     }
@@ -247,9 +265,13 @@ impl CustdClient {
         &self,
         storefront: &str,
     ) -> Result<StorefrontAnalyticsDestination> {
-        let path = format!(
-            "/api/v1/billing/storefronts/{}/analytics-destination",
-            path_value(storefront)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/storefronts/{}/analytics-destination",
+                path_value(storefront)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Delete, &path, NO_BODY)
     }
@@ -278,7 +300,7 @@ impl CustdClient {
                 path_value(&query.storefront)?
             ),
             &[("before", query.before.clone())],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -329,9 +351,13 @@ impl CustdClient {
         &self,
         storefront: &str,
     ) -> Result<StorefrontReceiptTemplateSelection> {
-        let path = format!(
-            "/api/v1/billing/storefronts/{}/receipt-template",
-            path_value(storefront)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/storefronts/{}/receipt-template",
+                path_value(storefront)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -342,9 +368,13 @@ impl CustdClient {
         storefront: &str,
         request: &SelectStorefrontReceiptTemplate,
     ) -> Result<StorefrontReceiptTemplateSelection> {
-        let path = format!(
-            "/api/v1/billing/storefronts/{}/receipt-template",
-            path_value(storefront)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/storefronts/{}/receipt-template",
+                path_value(storefront)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Put, &path, Some(request))
     }

@@ -344,8 +344,9 @@ type UsageIssuedInvoice struct {
 	Totals           StorefrontTotals         `json:"totals"`
 	Scope            UsageInvoiceScope        `json:"scope"`
 	BillTo           StorefrontBillingContact `json:"billTo"`
-	BuyerUserUUID    string                   `json:"buyerUserUuid"`
 	SellerName       string                   `json:"sellerName"`
+	BuyerClientID    string                   `json:"buyerClientId,omitempty"`
+	BuyerUserUUID    string                   `json:"buyerUserUuid,omitempty"`
 	QuoteUUID        string                   `json:"quoteUuid,omitempty"`
 	StorefrontSlug   string                   `json:"storefrontSlug,omitempty"`
 	Usage            *UsageCertificate        `json:"usage,omitempty"`
@@ -408,6 +409,12 @@ const (
 // StorefrontAdjustmentRequest: Issue credit note request.
 type StorefrontAdjustmentRequest struct {
 	Reason string `json:"reason"`
+}
+
+// StorefrontInvoiceBuyer: Issue for company.
+type StorefrontInvoiceBuyer struct {
+	// Address to bill. Custd platform staff must send it; members omit it.
+	BuyerEmail string `json:"buyerEmail,omitempty"`
 }
 
 type IssueUsageResult struct {
@@ -609,7 +616,6 @@ type PartnerProductTermsVersion struct {
 	TermsUUID               string `json:"termsUuid"`
 	PartnerCompanyUUID      string `json:"partnerCompanyUuid"`
 	EffectiveFrom           string `json:"effectiveFrom"`
-	RecordedByUserUUID      string `json:"recordedByUserUuid"`
 	Currency                string `json:"currency"`
 	UnitCost                string `json:"unitCost"`
 	SellerCut               string `json:"sellerCut"`
@@ -617,6 +623,8 @@ type PartnerProductTermsVersion struct {
 	SignedAgreementAttested bool   `json:"signedAgreementAttested"`
 	AgreementDate           string `json:"agreementDate"`
 	AgreementReference      string `json:"agreementReference"`
+	RecordedByClientID      string `json:"recordedByClientId,omitempty"`
+	RecordedByUserUUID      string `json:"recordedByUserUuid,omitempty"`
 }
 
 // PublishStorefrontCapacityOffer: Publish capacity offer.
@@ -878,10 +886,11 @@ type ReferralTermsVersion struct {
 	EffectiveFrom      string `json:"effectiveFrom"`
 	AgreementDate      string `json:"agreementDate"`
 	AgreementReference string `json:"agreementReference"`
-	RecordedByUserUUID string `json:"recordedByUserUuid"`
 	Share              string `json:"share"`
 	Months             int64  `json:"months"`
 	HoldDays           int64  `json:"holdDays"`
+	RecordedByClientID string `json:"recordedByClientId,omitempty"`
+	RecordedByUserUUID string `json:"recordedByUserUuid,omitempty"`
 }
 
 type StorefrontRefund struct {
@@ -1075,27 +1084,45 @@ type UsageEnrollmentPage struct {
 }
 
 type UsageInvoiceOptIn struct {
+	// Must be true: the explicit consent to scheduled issuance.
 	InvoiceOnlyAttested bool `json:"invoiceOnlyAttested"`
+	// Address to bill. Custd platform staff must send it; members omit it.
+	BuyerEmail string `json:"buyerEmail,omitempty"`
 }
 
 type UsageSchedule struct {
-	EnrollmentUUID string              `json:"enrollmentUuid"`
-	State          UsageScheduleState  `json:"state"`
-	ConsentedAt    time.Time           `json:"consentedAt"`
-	Attempts       int64               `json:"attempts"`
-	CompletedAt    *time.Time          `json:"completedAt,omitempty"`
-	InvoiceNotice  *InvoiceNotice      `json:"invoiceNotice,omitempty"`
-	InvoiceUUID    string              `json:"invoiceUuid,omitempty"`
-	NextAttemptAt  *time.Time          `json:"nextAttemptAt,omitempty"`
-	Reason         UsageScheduleReason `json:"reason,omitempty"`
+	EnrollmentUUID string             `json:"enrollmentUuid"`
+	State          UsageScheduleState `json:"state"`
+	ConsentedAt    time.Time          `json:"consentedAt"`
+	Attempts       int64              `json:"attempts"`
+	ConsentBasis   UsageConsentBasis  `json:"consentBasis"`
+	CompletedAt    *time.Time         `json:"completedAt,omitempty"`
+	// The machine that agreed; absent when a person did.
+	ConsentedByClientID string `json:"consentedByClientId,omitempty"`
+	// The person who agreed; absent when a machine did.
+	ConsentedByUserUUID string              `json:"consentedByUserUuid,omitempty"`
+	InvoiceNotice       *InvoiceNotice      `json:"invoiceNotice,omitempty"`
+	InvoiceUUID         string              `json:"invoiceUuid,omitempty"`
+	NextAttemptAt       *time.Time          `json:"nextAttemptAt,omitempty"`
+	Reason              UsageScheduleReason `json:"reason,omitempty"`
 }
+
+// UsageConsentBasis: Usage schedule consent basis.
+type UsageConsentBasis string
+
+const (
+	UsageConsentCompanyMember    UsageConsentBasis = "company_member"
+	UsageConsentSuperadmin       UsageConsentBasis = "superadmin"
+	UsageConsentPlatformOperator UsageConsentBasis = "platform_operator"
+)
 
 type UsageScheduleReason string
 
 const (
-	UsageScheduleReasonCoveragePending    UsageScheduleReason = "coverage_pending"
-	UsageScheduleReasonBillingUnavailable UsageScheduleReason = "billing_unavailable"
-	UsageScheduleReasonContactUnavailable UsageScheduleReason = "contact_unavailable"
+	UsageScheduleReasonCoveragePending      UsageScheduleReason = "coverage_pending"
+	UsageScheduleReasonBillingUnavailable   UsageScheduleReason = "billing_unavailable"
+	UsageScheduleReasonContactUnavailable   UsageScheduleReason = "contact_unavailable"
+	UsageScheduleReasonSupportAutomationOff UsageScheduleReason = "support_automation_off"
 )
 
 type UsageScheduleState string

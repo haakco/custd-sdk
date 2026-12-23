@@ -20,7 +20,11 @@ trait ClientOperations
      */
     public function getMerchant(): MerchantAccountResponse
     {
-        return MerchantAccountResponse::fromPayload($this->http->object('GET', '/api/v1/billing/merchant'));
+        return MerchantAccountResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/billing/merchant',
+            ['companySlug' => $this->actingCompany()],
+        ));
     }
 
     /**
@@ -31,7 +35,8 @@ trait ClientOperations
         return MerchantAccountResponse::fromPayload($this->http->object(
             'PUT',
             '/api/v1/billing/merchant',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -43,7 +48,8 @@ trait ClientOperations
         return MerchantAccountResponse::fromPayload($this->http->object(
             'DELETE',
             '/api/v1/billing/merchant',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -55,7 +61,8 @@ trait ClientOperations
         return VerifyMerchantResult::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/merchant/test',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -67,7 +74,7 @@ trait ClientOperations
         return AccountingExport::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/accounting-export',
-            ['month' => $request->month, 'businessTimeZone' => $request->businessTimeZone, 'after' => $request->after],
+            ['month' => $request->month, 'businessTimeZone' => $request->businessTimeZone, 'after' => $request->after, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -79,7 +86,7 @@ trait ClientOperations
         return BillingPartnerPage::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/partners',
-            ['after' => $request?->after],
+            ['after' => $request?->after, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -91,6 +98,7 @@ trait ClientOperations
         return BillingPartnerInvitation::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/partners/invitations',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -103,7 +111,8 @@ trait ClientOperations
         return AcceptedBillingPartnerInvitation::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/partners/invitations/accept',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -115,7 +124,7 @@ trait ClientOperations
         return ReferralReviewPage::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/partners/referral-reviews',
-            ['before' => $request?->before],
+            ['before' => $request?->before, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -129,6 +138,7 @@ trait ClientOperations
         return ReferralReviewRetry::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/partners/referral-reviews/' . Path::segment($attributionUuid) . '/retry',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -140,7 +150,7 @@ trait ClientOperations
         return BillingPartnerSellerPage::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/partners/sellers',
-            ['after' => $request?->after],
+            ['after' => $request?->after, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -156,7 +166,8 @@ trait ClientOperations
         return PartnerSettlementPreference::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/partners/sellers/' . Path::segment($sellerUuid) . '/settlement-preference',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -170,6 +181,7 @@ trait ClientOperations
         return PartnerSettlementSelection::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/partners/sellers/' . Path::segment($sellerUuid) . '/settlement-preference',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -185,7 +197,8 @@ trait ClientOperations
         return PartnerTaxDisclosure::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/partners/sellers/' . Path::segment($sellerUuid) . '/tax-disclosure',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -199,6 +212,7 @@ trait ClientOperations
         return PartnerTaxDisclosureSelection::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/partners/sellers/' . Path::segment($sellerUuid) . '/tax-disclosure',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -212,7 +226,7 @@ trait ClientOperations
         return PartnerFeeBalance::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/partners/' . Path::segment($partnerUuid) . '/fee-balance',
-            ['asOf' => $request->asOf],
+            ['asOf' => $request->asOf, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -226,7 +240,8 @@ trait ClientOperations
         return PartnerPayout::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/partners/' . Path::segment($partnerUuid) . '/payouts',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -238,7 +253,7 @@ trait ClientOperations
         return PartnerPayoutPage::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/partners/' . Path::segment($request->partnerCompanyUuid) . '/payouts',
-            ['before' => $request->before],
+            ['before' => $request->before, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -252,7 +267,8 @@ trait ClientOperations
         return ReferralCodeTerms::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/partners/' . Path::segment($partnerUuid) . '/referral-terms',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -268,7 +284,7 @@ trait ClientOperations
         return ReferralCodeTerms::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/partners/' . Path::segment($partnerUuid) . '/referral-terms',
-            ['before' => $request?->before],
+            ['before' => $request?->before, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -282,6 +298,7 @@ trait ClientOperations
         return PartnerSettlementSelection::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/partners/' . Path::segment($partnerUuid) . '/settlement-preference',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -295,6 +312,7 @@ trait ClientOperations
         return PartnerTaxDisclosureSelection::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/partners/' . Path::segment($partnerUuid) . '/tax-disclosure',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -306,7 +324,7 @@ trait ClientOperations
         return PartnerStatement::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/storefronts/' . Path::segment($request->storefront) . '/partners/' . Path::segment($request->partnerCompanyUuid) . '/statement',
-            ['month' => $request->month, 'cursor' => $request->cursor],
+            ['month' => $request->month, 'cursor' => $request->cursor, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -324,7 +342,8 @@ trait ClientOperations
         return PartnerProductTermsVersion::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/storefronts/' . Path::segment($storefront) . '/offers/' . Path::segment($offerUuid) . '/partner-terms',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -336,7 +355,7 @@ trait ClientOperations
         return PartnerProductTermsPage::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/storefronts/' . Path::segment($request->storefront) . '/offers/' . Path::segment($request->offerUuid) . '/partner-terms',
-            ['before' => $request->before],
+            ['before' => $request->before, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -348,7 +367,8 @@ trait ClientOperations
         return Binding::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/storefronts',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -357,7 +377,11 @@ trait ClientOperations
      */
     public function listOwnedStorefronts(): OwnedStorefronts
     {
-        return OwnedStorefronts::fromPayload($this->http->object('GET', '/api/v1/billing/storefronts'));
+        return OwnedStorefronts::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/billing/storefronts',
+            ['companySlug' => $this->actingCompany()],
+        ));
     }
 
     /**
@@ -370,6 +394,7 @@ trait ClientOperations
         return AnalyticsDestination::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/storefronts/' . Path::segment($slug) . '/analytics-destination',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -385,7 +410,8 @@ trait ClientOperations
         return AnalyticsDestination::fromPayload($this->http->object(
             'PUT',
             '/api/v1/billing/storefronts/' . Path::segment($slug) . '/analytics-destination',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -399,6 +425,7 @@ trait ClientOperations
         return AnalyticsDestination::fromPayload($this->http->object(
             'DELETE',
             '/api/v1/billing/storefronts/' . Path::segment($slug) . '/analytics-destination',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -424,7 +451,7 @@ trait ClientOperations
         return SellerInvoiceList::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/storefronts/' . Path::segment($request->storefront) . '/invoices',
-            ['before' => $request->before],
+            ['before' => $request->before, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -480,6 +507,7 @@ trait ClientOperations
         return ReceiptTemplateSelection::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/storefronts/' . Path::segment($slug) . '/receipt-template',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -495,7 +523,8 @@ trait ClientOperations
         return ReceiptTemplateSelection::fromPayload($this->http->object(
             'PUT',
             '/api/v1/billing/storefronts/' . Path::segment($slug) . '/receipt-template',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -509,6 +538,7 @@ trait ClientOperations
         return Cart::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/carts',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -523,6 +553,7 @@ trait ClientOperations
         return Cart::fromPayload($this->http->object(
             'GET',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/carts/' . Path::segment($cartUuid),
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -538,7 +569,8 @@ trait ClientOperations
         return Cart::fromPayload($this->http->object(
             'PUT',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/carts/' . Path::segment($cartUuid) . '/lines/' . Path::segment($offerUuid),
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -553,6 +585,7 @@ trait ClientOperations
         return Quote::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/carts/' . Path::segment($cartUuid) . '/quotes',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -567,7 +600,8 @@ trait ClientOperations
         return CreditNote::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/invoices/' . Path::segment($invoiceUuid) . '/credit-note',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -582,7 +616,8 @@ trait ClientOperations
         return Refund::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/invoices/' . Path::segment($invoiceUuid) . '/refund',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -597,6 +632,7 @@ trait ClientOperations
         return Refund::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/invoices/' . Path::segment($invoiceUuid) . '/refund/reconcile',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -610,7 +646,8 @@ trait ClientOperations
         return Offer::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/offers',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -624,6 +661,7 @@ trait ClientOperations
         return Catalogue::fromPayload($this->http->object(
             'GET',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/offers',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -638,6 +676,7 @@ trait ClientOperations
         return Quote::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/purchase-handoffs/' . Path::segment($handoffUuid) . '/redeem',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -652,6 +691,7 @@ trait ClientOperations
         return Purchase::fromPayload($this->http->object(
             'GET',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/purchases/' . Path::segment($invoiceUuid),
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -666,6 +706,7 @@ trait ClientOperations
         return Purchase::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/purchases/' . Path::segment($invoiceUuid) . '/payment',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -680,6 +721,7 @@ trait ClientOperations
         return SetOff::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/purchases/' . Path::segment($invoiceUuid) . '/set-off',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -694,6 +736,7 @@ trait ClientOperations
         return SetOffEligibility::fromPayload($this->http->object(
             'GET',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/purchases/' . Path::segment($invoiceUuid) . '/set-off',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -708,6 +751,7 @@ trait ClientOperations
         return Quote::fromPayload($this->http->object(
             'GET',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/quotes/' . Path::segment($quoteUuid),
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -717,11 +761,13 @@ trait ClientOperations
      * @param string $storefront Storefront slug.
      * @param string $quoteUuid Quote UUID.
      */
-    public function checkout(string $storefront, string $quoteUuid): Purchase
+    public function checkout(string $storefront, string $quoteUuid, ?InvoiceBuyer $buyer = null): Purchase
     {
         return Purchase::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/quotes/' . Path::segment($quoteUuid) . '/checkout',
+            ['companySlug' => $this->actingCompany()],
+            $buyer?->serialise(),
         ));
     }
 
@@ -731,11 +777,13 @@ trait ClientOperations
      * @param string $storefront Storefront slug.
      * @param string $quoteUuid Quote UUID.
      */
-    public function issueStorefrontInvoice(string $storefront, string $quoteUuid): Purchase
+    public function issueStorefrontInvoice(string $storefront, string $quoteUuid, ?InvoiceBuyer $buyer = null): Purchase
     {
         return Purchase::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/quotes/' . Path::segment($quoteUuid) . '/invoice',
+            ['companySlug' => $this->actingCompany()],
+            $buyer?->serialise(),
         ));
     }
 
@@ -749,7 +797,8 @@ trait ClientOperations
         return UsageEnrollment::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/usage-enrollments',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -761,7 +810,7 @@ trait ClientOperations
         return UsageEnrollmentPage::fromPayload($this->http->object(
             'GET',
             '/api/v1/storefronts/' . Path::segment($request->storefront) . '/usage-enrollments',
-            ['before' => $request->before],
+            ['before' => $request->before, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -771,11 +820,16 @@ trait ClientOperations
      * @param string $storefront Storefront slug.
      * @param string $enrollmentUuid Usage enrollment UUID.
      */
-    public function issueUsageInvoice(string $storefront, string $enrollmentUuid): IssueUsageResult
-    {
+    public function issueUsageInvoice(
+        string $storefront,
+        string $enrollmentUuid,
+        ?InvoiceBuyer $buyer = null,
+    ): IssueUsageResult {
         return IssueUsageResult::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/usage-enrollments/' . Path::segment($enrollmentUuid) . '/issue',
+            ['companySlug' => $this->actingCompany()],
+            $buyer?->serialise(),
         ));
     }
 
@@ -793,7 +847,8 @@ trait ClientOperations
         return UsageSchedule::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/usage-enrollments/' . Path::segment($enrollmentUuid) . '/scheduled-issuance',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -808,6 +863,7 @@ trait ClientOperations
         return UsageSchedule::fromPayload($this->http->object(
             'GET',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/usage-enrollments/' . Path::segment($enrollmentUuid) . '/scheduled-issuance',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -822,6 +878,7 @@ trait ClientOperations
         return UsageSchedule::fromPayload($this->http->object(
             'DELETE',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/usage-enrollments/' . Path::segment($enrollmentUuid) . '/scheduled-issuance',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -835,7 +892,8 @@ trait ClientOperations
         return UsageTariffRevision::fromPayload($this->http->object(
             'POST',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/usage-tariffs',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -847,7 +905,7 @@ trait ClientOperations
         return UsageTariffPage::fromPayload($this->http->object(
             'GET',
             '/api/v1/storefronts/' . Path::segment($request->storefront) . '/usage-tariffs',
-            ['before' => $request->before],
+            ['before' => $request->before, 'companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -862,6 +920,7 @@ trait ClientOperations
         return UsageTariffRevision::fromPayload($this->http->object(
             'GET',
             '/api/v1/storefronts/' . Path::segment($storefront) . '/usage-tariffs/' . Path::segment($revisionUuid),
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 }

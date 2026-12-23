@@ -36,6 +36,14 @@
               "description": "nextAfter from the previous page.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -61,6 +69,16 @@
       "delete": {
         "operationId": "revokeMerchantAccount",
         "summary": "Revoke your merchant account",
+        "parameters": [
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -92,6 +110,16 @@
       "get": {
         "operationId": "getMerchantAccount",
         "summary": "Get your merchant account",
+        "parameters": [
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -113,6 +141,16 @@
       "put": {
         "operationId": "configureMerchantAccount",
         "summary": "Configure your merchant account",
+        "parameters": [
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -146,6 +184,16 @@
       "post": {
         "operationId": "testMerchantAccount",
         "summary": "Verify merchant credentials against a settled invoice",
+        "parameters": [
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -189,6 +237,14 @@
               "description": "nextAfter from the previous page.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -214,6 +270,16 @@
       "post": {
         "operationId": "createPartnerInvitation",
         "summary": "Invite a billing partner",
+        "parameters": [
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -237,6 +303,16 @@
       "post": {
         "operationId": "acceptPartnerInvitation",
         "summary": "Accept a partner invitation",
+        "parameters": [
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -280,6 +356,14 @@
               "description": "nextBefore from the previous page.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -313,6 +397,14 @@
             "required": true,
             "schema": {
               "description": "Referral attribution UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -350,6 +442,14 @@
               "description": "nextAfter from the previous page.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -385,6 +485,14 @@
               "description": "Seller company UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -416,6 +524,14 @@
             "required": true,
             "schema": {
               "description": "Seller company UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -463,6 +579,14 @@
               "description": "Seller company UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -494,6 +618,14 @@
             "required": true,
             "schema": {
               "description": "Seller company UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -552,6 +684,14 @@
               "description": "Balance date, YYYY-MM-DD.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -597,6 +737,14 @@
               "description": "nextBefore from the previous page.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -628,6 +776,14 @@
             "required": true,
             "schema": {
               "description": "Partner company UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -685,6 +841,14 @@
               "description": "nextBefore from the previous page.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -716,6 +880,14 @@
             "required": true,
             "schema": {
               "description": "Partner company UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -763,6 +935,14 @@
               "description": "Partner company UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -798,6 +978,14 @@
               "description": "Partner company UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -823,6 +1011,16 @@
       "get": {
         "operationId": "listOwnedStorefronts",
         "summary": "List your storefronts",
+        "parameters": [
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "security": [
           {
             "bearerAuth": []
@@ -844,6 +1042,16 @@
       "post": {
         "operationId": "bindStorefront",
         "summary": "Bind a storefront slug to an app",
+        "parameters": [
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -887,6 +1095,14 @@
               "description": "Storefront slug.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -920,6 +1136,14 @@
               "description": "Storefront slug.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -951,6 +1175,14 @@
             "required": true,
             "schema": {
               "description": "Storefront slug.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -1053,6 +1285,14 @@
               "description": "nextBefore from the previous page.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1108,6 +1348,14 @@
               "description": "nextBefore from the previous page.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1149,6 +1397,14 @@
             "required": true,
             "schema": {
               "description": "Offer UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -1225,6 +1481,14 @@
             "name": "cursor",
             "schema": {
               "description": "nextCursor from the previous page.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -1397,6 +1661,14 @@
               "description": "Storefront slug.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1428,6 +1700,14 @@
             "required": true,
             "schema": {
               "description": "Storefront slug.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -1475,6 +1755,14 @@
               "description": "Storefront slug.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1518,6 +1806,14 @@
             "required": true,
             "schema": {
               "description": "Cart UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -1575,6 +1871,14 @@
               "description": "Offer UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1630,6 +1934,14 @@
               "description": "Cart UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1673,6 +1985,14 @@
             "required": true,
             "schema": {
               "description": "Invoice UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -1730,6 +2050,14 @@
               "description": "Invoice UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -1785,6 +2113,14 @@
               "description": "Invoice UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1820,6 +2156,14 @@
               "description": "Storefront slug.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1851,6 +2195,14 @@
             "required": true,
             "schema": {
               "description": "Storefront slug.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -1908,6 +2260,14 @@
               "description": "Purchase handoff UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -1951,6 +2311,14 @@
             "required": true,
             "schema": {
               "description": "Invoice UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -1998,6 +2366,14 @@
               "description": "Invoice UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2043,6 +2419,14 @@
               "description": "Invoice UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2084,6 +2468,14 @@
             "required": true,
             "schema": {
               "description": "Invoice UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -2131,6 +2523,14 @@
               "description": "Quote UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2176,8 +2576,25 @@
               "description": "Quote UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueForCompany"
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -2221,8 +2638,25 @@
               "description": "Quote UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueForCompany"
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -2266,6 +2700,14 @@
               "description": "nextBefore from the previous page.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2297,6 +2739,14 @@
             "required": true,
             "schema": {
               "description": "Storefront slug.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -2354,8 +2804,25 @@
               "description": "Usage enrollment UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueForCompany"
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -2397,6 +2864,14 @@
             "required": true,
             "schema": {
               "description": "Usage enrollment UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -2442,6 +2917,14 @@
               "description": "Usage enrollment UUID.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2483,6 +2966,14 @@
             "required": true,
             "schema": {
               "description": "Usage enrollment UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -2540,6 +3031,14 @@
               "description": "nextBefore from the previous page.",
               "type": "string"
             }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "security": [
@@ -2571,6 +3070,14 @@
             "required": true,
             "schema": {
               "description": "Storefront slug.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -2626,6 +3133,14 @@
             "required": true,
             "schema": {
               "description": "Tariff revision UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for their own company. A slug that differs from the support view answers 400 `support_view_company_mismatch`.",
+            "in": "query",
+            "name": "companySlug",
+            "schema": {
               "type": "string"
             }
           }
@@ -3533,6 +4048,9 @@
           "businessTimeZone": {
             "type": "string"
           },
+          "buyerClientId": {
+            "type": "string"
+          },
           "buyerUserUuid": {
             "type": "string"
           },
@@ -3591,7 +4109,6 @@
           "totals",
           "scope",
           "billTo",
-          "buyerUserUuid",
           "sellerName"
         ],
         "type": "object"
@@ -3703,6 +4220,16 @@
         "required": [
           "reason"
         ],
+        "type": "object"
+      },
+      "IssueForCompany": {
+        "additionalProperties": false,
+        "properties": {
+          "buyerEmail": {
+            "description": "Address to bill. Custd platform staff must send it; members omit it.",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "IssueUsageResult": {
@@ -4296,6 +4823,9 @@
           "partnerCompanyUuid": {
             "type": "string"
           },
+          "recordedByClientId": {
+            "type": "string"
+          },
           "recordedByUserUuid": {
             "type": "string"
           },
@@ -4316,7 +4846,6 @@
           "termsUuid",
           "partnerCompanyUuid",
           "effectiveFrom",
-          "recordedByUserUuid",
           "currency",
           "unitCost",
           "sellerCut",
@@ -5074,6 +5603,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "recordedByClientId": {
+            "type": "string"
+          },
           "recordedByUserUuid": {
             "type": "string"
           },
@@ -5089,7 +5621,6 @@
           "effectiveFrom",
           "agreementDate",
           "agreementReference",
-          "recordedByUserUuid",
           "share",
           "months",
           "holdDays"
@@ -5701,7 +6232,12 @@
       "UsageInvoiceOptIn": {
         "additionalProperties": false,
         "properties": {
+          "buyerEmail": {
+            "description": "Address to bill. Custd platform staff must send it; members omit it.",
+            "type": "string"
+          },
           "invoiceOnlyAttested": {
+            "description": "Must be true: the explicit consent to scheduled issuance.",
             "type": "boolean"
           }
         },
@@ -5721,8 +6257,24 @@
             "format": "date-time",
             "type": "string"
           },
+          "consentBasis": {
+            "enum": [
+              "company_member",
+              "superadmin",
+              "platform_operator"
+            ],
+            "type": "string"
+          },
           "consentedAt": {
             "format": "date-time",
+            "type": "string"
+          },
+          "consentedByClientId": {
+            "description": "The machine that agreed; absent when a person did.",
+            "type": "string"
+          },
+          "consentedByUserUuid": {
+            "description": "The person who agreed; absent when a machine did.",
             "type": "string"
           },
           "enrollmentUuid": {
@@ -5742,7 +6294,8 @@
             "enum": [
               "coverage_pending",
               "billing_unavailable",
-              "contact_unavailable"
+              "contact_unavailable",
+              "support_automation_off"
             ],
             "type": "string"
           },
@@ -5761,7 +6314,8 @@
           "enrollmentUuid",
           "state",
           "consentedAt",
-          "attempts"
+          "attempts",
+          "consentBasis"
         ],
         "type": "object"
       },

@@ -7,7 +7,8 @@
 #
 # clients:    transport: who signs the call, when it is not the client's own token. groups: one object that carries several
 #             path parameters; `default: true` folds it in every call. keys: `created` makes a missing idempotency key
-#             instead of refusing the call. picks: a named group of fields that callers can import. A client whose name
+#             instead of refusing the call. acting_company: calls that describe `companySlug` fall back to the acting
+#             company the class is made with. picks: a named group of fields that callers can import. A client whose name
 #             ends in Calls is extended by a handwritten class.
 # operations: args: the whole argument list when it differs. `a=b` is argument a for wire name b, `body.x` is that one
 #             field of the body, `a=extra` is an argument only the check uses.
@@ -15,7 +16,7 @@
 #             flatten: every field of a small body is an argument.
 #             query: the type of the `query` object. A path parameter missing from `args` is a field of it.
 #             company: `query` puts companySlug in the query object. rename: wire name to the field of the query object.
-#             options: the type of `options` when it holds a query. send: a query value that is always sent.
+#             options: the type of `options` when it holds a query, or an optional body that `args` leaves out. send: a query value that is always sent.
 #             prepare, check: the handwritten function in <file>-checks.ts that gets what is sent, or the answer, and
 #             returns it. As a list, what follows the function is what it gets (prepare), or also gets (check).
 #             wrap: the type and field that hold a bare answer. result: an answer that is not plain JSON, such as `bytes`.
@@ -124,7 +125,7 @@ clients:
   reporting: {client: ReportingNamespace, file: reporting, title: "Reporting queries, drafts, exports and packs."}
   time_plan_exports: {client: ReportingNamespace, file: reporting}
   telemetry: {client: AnalyticsEventClient, file: analytics-events}
-  merchant: {client: StorefrontClient, file: storefront, title: "Storefronts, quotes, purchases, invoices, partners and usage billing."}
+  merchant: {client: StorefrontClient, file: storefront, acting_company: true, title: "Storefronts, quotes, purchases, invoices, partners and usage billing."}
   partners: {client: StorefrontClient, file: storefront}
   storefront_admin: {client: StorefrontClient, file: storefront}
   storefront: {client: StorefrontClient, file: storefront}
@@ -869,13 +870,13 @@ operations:
   redeemPurchaseHandoff: {check: validateQuote}
   startStorefrontPayment: {method: startPayment, check: validatePurchase}
   applyInvoiceSetOff: {method: applyStorefrontSetOff, check: validateAmount}
-  checkoutStorefrontQuote: {method: checkout, check: validatePurchase}
-  invoiceStorefrontQuote: {method: issueStorefrontInvoice, check: validatePurchase}
+  checkoutStorefrontQuote: {method: checkout, args: [storefront, quote, options], options: StorefrontInvoiceOptions, check: validatePurchase}
+  invoiceStorefrontQuote: {method: issueStorefrontInvoice, args: [storefront, quote, options], options: StorefrontInvoiceOptions, check: validatePurchase}
   setStorefrontCartLine: {method: updateLine}
   listUsageEnrollments: {args: [query, options], query: StorefrontUsagePageRequest}
   listUsageTariffs: {args: [query, options], query: StorefrontUsagePageRequest}
   createUsageEnrollment: {method: enrollUsage}
-  issueUsageInvoice: {check: validateUsageInvoice}
+  issueUsageInvoice: {args: [storefront, enrollment, options], options: StorefrontInvoiceOptions, check: validateUsageInvoice}
   deleteOrganisationFile: {method: deleteFile}
   listOrganisationFiles: {method: listFiles, query: AppFileListQuery}
   getOrganisationFile: {method: getFile}
@@ -931,6 +932,7 @@ operations:
   searchTelemetryTraces: {empty_body: true}
 
 types:
+  billing:UsageScheduleConsentBasis: UsageConsentBasis
   admin-api:AppReasonCode: {name: AppReasonCode, const: APP_REASON_CODES}
   admin-api:AppItemEnvironmentLinkKind: {name: AppItemKind, const: APP_ITEM_KINDS}
   admin-api:SearchMetricDayDimension: {name: SiteSearchMetricDimension, const: SiteSearchMetricDimension}

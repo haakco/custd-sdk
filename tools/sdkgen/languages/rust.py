@@ -246,7 +246,8 @@ class Writer:
                 (op.body and op.body.kind not in ("json", "empty")) or op.result.kind == "redirect":
             raise Unsupported(f"{op.id} ({op.method} {op.path}): the Rust templates cannot write this call; list it "
                               "under `handwritten`")
-        return Signature(self, op, entry, group if group and "{projectEnvironmentUuid}" in op.path else "").call()
+        return Signature(self, op, entry, group if group and "{projectEnvironmentUuid}" in op.path else "",
+                         bool(self.names.clients_by_area[area.name].get("acting_company"))).call()
 
     def query_struct(self, op: Operation) -> Struct:
         """The struct that carries the query parameters, and the path parameters its call takes from it."""
@@ -300,8 +301,9 @@ def with_text(op: Operation, entry: dict) -> Operation:
 class Signature:
     """Builds one Call."""
 
-    def __init__(self, writer: Writer, op: Operation, entry: dict, group: str) -> None:
+    def __init__(self, writer: Writer, op: Operation, entry: dict, group: str, acting_company: bool) -> None:
         self.writer, self.op, self.entry, self.group = writer, op, entry, group
+        self.acting_company = acting_company  # Whether the client gives `companySlug`.
         self.uses: set[str] = set()
         self.values: dict[str, str] = {}  # Parameter to the expression that holds its value.
         self.send = entry.get("send") or {}
@@ -309,6 +311,8 @@ class Signature:
     def call(self) -> Call:
         op = self.op
         arguments = self.arguments()
+        if self.acting_company:
+            self.values["companySlug"] = "self.acting_company()"
         path, owned = self.path()
         headers, body = self.headers(), self.body()
         answer, reads = self.answer()
@@ -369,7 +373,7 @@ class Signature:
                 inside.append(p)
         found += self.body_arguments()
         found += [self.parameter(h) for h in self.op.headers if h.wire not in CLIENT_HEADERS]
-        company = [q for q in self.op.query if q.wire == "companySlug"]
+        company = [q for q in self.op.query if q.wire == "companySlug" and not self.acting_company]
         query = [q for q in self.op.query if q.wire != "companySlug" and q.wire not in self.send]
         if self.entry.get("query"):
             found.append(Argument("query", f"&{self.entry['query']}"))

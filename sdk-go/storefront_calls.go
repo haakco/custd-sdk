@@ -91,6 +91,7 @@ type StorefrontClient struct {
 func (c *StorefrontClient) GetMerchant(ctx context.Context) (*MerchantAccountResponse, error) {
 	return callFor[MerchantAccountResponse](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/billing/merchant",
+		actingCompany: true,
 	})
 }
 
@@ -98,7 +99,8 @@ func (c *StorefrontClient) GetMerchant(ctx context.Context) (*MerchantAccountRes
 func (c *StorefrontClient) ConfigureMerchant(ctx context.Context, req ConfigureMerchant) (*MerchantAccountResponse, error) {
 	return callFor[MerchantAccountResponse](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPut, path: "/api/v1/billing/merchant",
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -106,7 +108,8 @@ func (c *StorefrontClient) ConfigureMerchant(ctx context.Context, req ConfigureM
 func (c *StorefrontClient) RevokeMerchant(ctx context.Context, req RevokeMerchant) (*MerchantAccountResponse, error) {
 	return callFor[MerchantAccountResponse](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodDelete, path: "/api/v1/billing/merchant",
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -115,7 +118,8 @@ func (c *StorefrontClient) RevokeMerchant(ctx context.Context, req RevokeMerchan
 func (c *StorefrontClient) VerifyMerchant(ctx context.Context, req VerifyMerchant) (*VerifyMerchantResult, error) {
 	return callFor[VerifyMerchantResult](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/billing/merchant/test",
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -128,7 +132,8 @@ func (c *StorefrontClient) ReadAccountingExport(ctx context.Context, query Accou
 			"businessTimeZone": queryText(query.BusinessTimeZone),
 			"after":            queryText(query.After),
 		},
-		needs: []string{"month", "businessTimeZone"},
+		needs:         []string{"month", "businessTimeZone"},
+		actingCompany: true,
 	})
 }
 
@@ -139,6 +144,7 @@ func (c *StorefrontClient) ListBillingPartners(ctx context.Context, query Billin
 		query: url.Values{
 			"after": queryText(query.After),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -146,6 +152,7 @@ func (c *StorefrontClient) ListBillingPartners(ctx context.Context, query Billin
 func (c *StorefrontClient) CreateBillingPartnerInvitation(ctx context.Context) (*BillingPartnerInvitation, error) {
 	return callFor[BillingPartnerInvitation](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/billing/partners/invitations",
+		actingCompany: true,
 	})
 }
 
@@ -154,7 +161,8 @@ func (c *StorefrontClient) CreateBillingPartnerInvitation(ctx context.Context) (
 func (c *StorefrontClient) AcceptBillingPartnerInvitation(ctx context.Context, req AcceptBillingPartnerInvitationRequest) (*AcceptedBillingPartnerInvitation, error) {
 	return callFor[AcceptedBillingPartnerInvitation](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/billing/partners/invitations/accept",
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -165,6 +173,7 @@ func (c *StorefrontClient) ListReferralReviews(ctx context.Context, query Partne
 		query: url.Values{
 			"before": queryText(query.Before),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -173,7 +182,8 @@ func (c *StorefrontClient) ListReferralReviews(ctx context.Context, query Partne
 func (c *StorefrontClient) RetryReferralReview(ctx context.Context, attribution string) (*ReferralReviewRetry, error) {
 	return callFor[ReferralReviewRetry](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/billing/partners/referral-reviews/{attribution}/retry",
-		values: []string{attribution},
+		values:        []string{attribution},
+		actingCompany: true,
 	})
 }
 
@@ -184,6 +194,7 @@ func (c *StorefrontClient) ListBillingPartnerSellers(ctx context.Context, query 
 		query: url.Values{
 			"after": queryText(query.After),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -192,8 +203,9 @@ func (c *StorefrontClient) ListBillingPartnerSellers(ctx context.Context, query 
 func (c *StorefrontClient) RecordPartnerSettlementPreference(ctx context.Context, seller string, req RecordPartnerSettlementPreferenceRequest) (*PartnerSettlementPreference, error) {
 	return callFor[PartnerSettlementPreference](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/billing/partners/sellers/{seller}/settlement-preference",
-		values: []string{seller},
-		body:   req,
+		values:        []string{seller},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -202,7 +214,8 @@ func (c *StorefrontClient) RecordPartnerSettlementPreference(ctx context.Context
 func (c *StorefrontClient) GetSellerSettlementPreference(ctx context.Context, seller string) (*PartnerSettlementSelection, error) {
 	return callFor[PartnerSettlementSelection](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/billing/partners/sellers/{seller}/settlement-preference",
-		values: []string{seller},
+		values:        []string{seller},
+		actingCompany: true,
 	})
 }
 
@@ -211,8 +224,9 @@ func (c *StorefrontClient) GetSellerSettlementPreference(ctx context.Context, se
 func (c *StorefrontClient) RecordPartnerTaxDisclosure(ctx context.Context, seller string, req RecordPartnerTaxDisclosureRequest) (*PartnerTaxDisclosure, error) {
 	return callFor[PartnerTaxDisclosure](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/billing/partners/sellers/{seller}/tax-disclosure",
-		values: []string{seller},
-		body:   req,
+		values:        []string{seller},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -221,7 +235,8 @@ func (c *StorefrontClient) RecordPartnerTaxDisclosure(ctx context.Context, selle
 func (c *StorefrontClient) GetSellerTaxDisclosure(ctx context.Context, seller string) (*PartnerTaxDisclosureSelection, error) {
 	return callFor[PartnerTaxDisclosureSelection](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/billing/partners/sellers/{seller}/tax-disclosure",
-		values: []string{seller},
+		values:        []string{seller},
+		actingCompany: true,
 	})
 }
 
@@ -234,7 +249,8 @@ func (c *StorefrontClient) GetPartnerFeeBalance(ctx context.Context, partner str
 		query: url.Values{
 			"asOf": queryText(query.AsOf),
 		},
-		needs: []string{"asOf"},
+		needs:         []string{"asOf"},
+		actingCompany: true,
 	})
 }
 
@@ -242,8 +258,9 @@ func (c *StorefrontClient) GetPartnerFeeBalance(ctx context.Context, partner str
 func (c *StorefrontClient) RecordPartnerPayout(ctx context.Context, partner string, req RecordPartnerPayoutRequest) (*PartnerPayout, error) {
 	return callFor[PartnerPayout](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/billing/partners/{partner}/payouts",
-		values: []string{partner},
-		body:   req,
+		values:        []string{partner},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -255,6 +272,7 @@ func (c *StorefrontClient) ListPartnerPayouts(ctx context.Context, query Partner
 		query: url.Values{
 			"before": queryText(query.Before),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -263,8 +281,9 @@ func (c *StorefrontClient) ListPartnerPayouts(ctx context.Context, query Partner
 func (c *StorefrontClient) PublishPartnerReferralTerms(ctx context.Context, partner string, req PublishReferralTerms) (*ReferralCodeTerms, error) {
 	return callFor[ReferralCodeTerms](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/billing/partners/{partner}/referral-terms",
-		values: []string{partner},
-		body:   req,
+		values:        []string{partner},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -277,6 +296,7 @@ func (c *StorefrontClient) ListPartnerReferralTerms(ctx context.Context, partner
 		query: url.Values{
 			"before": queryText(query.Before),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -285,7 +305,8 @@ func (c *StorefrontClient) ListPartnerReferralTerms(ctx context.Context, partner
 func (c *StorefrontClient) GetPartnerSettlementPreference(ctx context.Context, partner string) (*PartnerSettlementSelection, error) {
 	return callFor[PartnerSettlementSelection](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/billing/partners/{partner}/settlement-preference",
-		values: []string{partner},
+		values:        []string{partner},
+		actingCompany: true,
 	})
 }
 
@@ -294,7 +315,8 @@ func (c *StorefrontClient) GetPartnerSettlementPreference(ctx context.Context, p
 func (c *StorefrontClient) GetPartnerTaxDisclosure(ctx context.Context, partner string) (*PartnerTaxDisclosureSelection, error) {
 	return callFor[PartnerTaxDisclosureSelection](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/billing/partners/{partner}/tax-disclosure",
-		values: []string{partner},
+		values:        []string{partner},
+		actingCompany: true,
 	})
 }
 
@@ -308,7 +330,8 @@ func (c *StorefrontClient) GetPartnerStatement(ctx context.Context, query Storef
 			"month":  queryText(query.Month),
 			"cursor": queryText(query.Cursor),
 		},
-		needs: []string{"month"},
+		needs:         []string{"month"},
+		actingCompany: true,
 	})
 }
 
@@ -322,8 +345,9 @@ func (c *StorefrontClient) PublishPartnerProductTerms(
 ) (*PartnerProductTermsVersion, error) {
 	return callFor[PartnerProductTermsVersion](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/billing/storefronts/{storefront}/offers/{offer}/partner-terms",
-		values: []string{storefront, offer},
-		body:   req,
+		values:        []string{storefront, offer},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -336,6 +360,7 @@ func (c *StorefrontClient) ListPartnerProductTerms(ctx context.Context, query Pa
 		query: url.Values{
 			"before": queryText(query.Before),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -343,7 +368,8 @@ func (c *StorefrontClient) ListPartnerProductTerms(ctx context.Context, query Pa
 func (c *StorefrontClient) RegisterStorefront(ctx context.Context, req RegisterStorefront) (*StorefrontBinding, error) {
 	return callFor[StorefrontBinding](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/billing/storefronts",
-		body: req,
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -351,6 +377,7 @@ func (c *StorefrontClient) RegisterStorefront(ctx context.Context, req RegisterS
 func (c *StorefrontClient) ListOwnedStorefronts(ctx context.Context) (*OwnedStorefronts, error) {
 	return callFor[OwnedStorefronts](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/billing/storefronts",
+		actingCompany: true,
 	})
 }
 
@@ -359,7 +386,8 @@ func (c *StorefrontClient) ListOwnedStorefronts(ctx context.Context) (*OwnedStor
 func (c *StorefrontClient) GetAnalyticsDestination(ctx context.Context, storefront string) (*StorefrontAnalyticsDestination, error) {
 	return callFor[StorefrontAnalyticsDestination](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/billing/storefronts/{storefront}/analytics-destination",
-		values: []string{storefront},
+		values:        []string{storefront},
+		actingCompany: true,
 	})
 }
 
@@ -368,8 +396,9 @@ func (c *StorefrontClient) GetAnalyticsDestination(ctx context.Context, storefro
 func (c *StorefrontClient) SelectAnalyticsDestination(ctx context.Context, storefront string, req SelectStorefrontAnalyticsDestination) (*StorefrontAnalyticsDestination, error) {
 	return callFor[StorefrontAnalyticsDestination](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPut, path: "/api/v1/billing/storefronts/{storefront}/analytics-destination",
-		values: []string{storefront},
-		body:   req,
+		values:        []string{storefront},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -378,7 +407,8 @@ func (c *StorefrontClient) SelectAnalyticsDestination(ctx context.Context, store
 func (c *StorefrontClient) DisableAnalyticsDestination(ctx context.Context, storefront string) (*StorefrontAnalyticsDestination, error) {
 	return callFor[StorefrontAnalyticsDestination](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodDelete, path: "/api/v1/billing/storefronts/{storefront}/analytics-destination",
-		values: []string{storefront},
+		values:        []string{storefront},
+		actingCompany: true,
 	})
 }
 
@@ -401,6 +431,7 @@ func (c *StorefrontClient) ListSellerInvoices(ctx context.Context, query SellerI
 		query: url.Values{
 			"before": queryText(query.Before),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -437,7 +468,8 @@ func (c *StorefrontClient) CancelPurchaseHandoff(ctx context.Context, storefront
 func (c *StorefrontClient) GetReceiptTemplate(ctx context.Context, storefront string) (*StorefrontReceiptTemplateSelection, error) {
 	return callFor[StorefrontReceiptTemplateSelection](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/billing/storefronts/{storefront}/receipt-template",
-		values: []string{storefront},
+		values:        []string{storefront},
+		actingCompany: true,
 	})
 }
 
@@ -446,8 +478,9 @@ func (c *StorefrontClient) GetReceiptTemplate(ctx context.Context, storefront st
 func (c *StorefrontClient) SelectReceiptTemplate(ctx context.Context, storefront string, req SelectStorefrontReceiptTemplate) (*StorefrontReceiptTemplateSelection, error) {
 	return callFor[StorefrontReceiptTemplateSelection](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPut, path: "/api/v1/billing/storefronts/{storefront}/receipt-template",
-		values: []string{storefront},
-		body:   req,
+		values:        []string{storefront},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -455,7 +488,8 @@ func (c *StorefrontClient) SelectReceiptTemplate(ctx context.Context, storefront
 func (c *StorefrontClient) CreateCart(ctx context.Context, storefront string) (*StorefrontCart, error) {
 	return callFor[StorefrontCart](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/carts",
-		values: []string{storefront},
+		values:        []string{storefront},
+		actingCompany: true,
 	})
 }
 
@@ -463,7 +497,8 @@ func (c *StorefrontClient) CreateCart(ctx context.Context, storefront string) (*
 func (c *StorefrontClient) GetCart(ctx context.Context, storefront string, cart string) (*StorefrontCart, error) {
 	return callFor[StorefrontCart](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/storefronts/{storefront}/carts/{cart}",
-		values: []string{storefront, cart},
+		values:        []string{storefront, cart},
+		actingCompany: true,
 	})
 }
 
@@ -478,8 +513,9 @@ func (c *StorefrontClient) UpdateLine(
 ) (*StorefrontCart, error) {
 	return callFor[StorefrontCart](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPut, path: "/api/v1/storefronts/{storefront}/carts/{cart}/lines/{offer}",
-		values: []string{storefront, cart, offer},
-		body:   req,
+		values:        []string{storefront, cart, offer},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -487,7 +523,8 @@ func (c *StorefrontClient) UpdateLine(
 func (c *StorefrontClient) CreateQuote(ctx context.Context, storefront string, cart string) (*StorefrontQuote, error) {
 	return callFor[StorefrontQuote](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/carts/{cart}/quotes",
-		values: []string{storefront, cart},
+		values:        []string{storefront, cart},
+		actingCompany: true,
 	})
 }
 
@@ -496,8 +533,9 @@ func (c *StorefrontClient) CreateQuote(ctx context.Context, storefront string, c
 func (c *StorefrontClient) IssueCreditNote(ctx context.Context, storefront string, invoice string, req StorefrontAdjustmentRequest) (*StorefrontCreditNote, error) {
 	return callFor[StorefrontCreditNote](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/invoices/{invoice}/credit-note",
-		values: []string{storefront, invoice},
-		body:   req,
+		values:        []string{storefront, invoice},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -506,8 +544,9 @@ func (c *StorefrontClient) IssueCreditNote(ctx context.Context, storefront strin
 func (c *StorefrontClient) RequestRefund(ctx context.Context, storefront string, invoice string, req StorefrontAdjustmentRequest) (*StorefrontRefund, error) {
 	return callFor[StorefrontRefund](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/invoices/{invoice}/refund",
-		values: []string{storefront, invoice},
-		body:   req,
+		values:        []string{storefront, invoice},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -516,7 +555,8 @@ func (c *StorefrontClient) RequestRefund(ctx context.Context, storefront string,
 func (c *StorefrontClient) ReconcileRefund(ctx context.Context, storefront string, invoice string) (*StorefrontRefund, error) {
 	return callFor[StorefrontRefund](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/invoices/{invoice}/refund/reconcile",
-		values: []string{storefront, invoice},
+		values:        []string{storefront, invoice},
+		actingCompany: true,
 	})
 }
 
@@ -524,8 +564,9 @@ func (c *StorefrontClient) ReconcileRefund(ctx context.Context, storefront strin
 func (c *StorefrontClient) PublishOffer(ctx context.Context, storefront string, req StorefrontPublishOffer) (*StorefrontOffer, error) {
 	return callFor[StorefrontOffer](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/offers",
-		values: []string{storefront},
-		body:   req,
+		values:        []string{storefront},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -533,7 +574,8 @@ func (c *StorefrontClient) PublishOffer(ctx context.Context, storefront string, 
 func (c *StorefrontClient) ListOffers(ctx context.Context, storefront string) (*StorefrontCatalogue, error) {
 	return callFor[StorefrontCatalogue](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/storefronts/{storefront}/offers",
-		values: []string{storefront},
+		values:        []string{storefront},
+		actingCompany: true,
 	})
 }
 
@@ -542,7 +584,8 @@ func (c *StorefrontClient) ListOffers(ctx context.Context, storefront string) (*
 func (c *StorefrontClient) RedeemPurchaseHandoff(ctx context.Context, storefront string, handoff string) (*StorefrontQuote, error) {
 	return callFor[StorefrontQuote](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/purchase-handoffs/{handoff}/redeem",
-		values: []string{storefront, handoff},
+		values:        []string{storefront, handoff},
+		actingCompany: true,
 	})
 }
 
@@ -550,7 +593,8 @@ func (c *StorefrontClient) RedeemPurchaseHandoff(ctx context.Context, storefront
 func (c *StorefrontClient) GetPurchase(ctx context.Context, storefront string, invoice string) (*StorefrontPurchase, error) {
 	return callFor[StorefrontPurchase](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/storefronts/{storefront}/purchases/{invoice}",
-		values: []string{storefront, invoice},
+		values:        []string{storefront, invoice},
+		actingCompany: true,
 	})
 }
 
@@ -559,7 +603,8 @@ func (c *StorefrontClient) GetPurchase(ctx context.Context, storefront string, i
 func (c *StorefrontClient) StartPayment(ctx context.Context, storefront string, invoice string) (*StorefrontPurchase, error) {
 	return callFor[StorefrontPurchase](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/purchases/{invoice}/payment",
-		values: []string{storefront, invoice},
+		values:        []string{storefront, invoice},
+		actingCompany: true,
 	})
 }
 
@@ -568,7 +613,8 @@ func (c *StorefrontClient) StartPayment(ctx context.Context, storefront string, 
 func (c *StorefrontClient) ApplyStorefrontSetOff(ctx context.Context, storefront string, invoice string) (*StorefrontSetOff, error) {
 	return callFor[StorefrontSetOff](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/purchases/{invoice}/set-off",
-		values: []string{storefront, invoice},
+		values:        []string{storefront, invoice},
+		actingCompany: true,
 	})
 }
 
@@ -577,7 +623,8 @@ func (c *StorefrontClient) ApplyStorefrontSetOff(ctx context.Context, storefront
 func (c *StorefrontClient) GetStorefrontSetOffEligibility(ctx context.Context, storefront string, invoice string) (*StorefrontSetOffEligibility, error) {
 	return callFor[StorefrontSetOffEligibility](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/storefronts/{storefront}/purchases/{invoice}/set-off",
-		values: []string{storefront, invoice},
+		values:        []string{storefront, invoice},
+		actingCompany: true,
 	})
 }
 
@@ -585,7 +632,8 @@ func (c *StorefrontClient) GetStorefrontSetOffEligibility(ctx context.Context, s
 func (c *StorefrontClient) GetQuote(ctx context.Context, storefront string, quote string) (*StorefrontQuote, error) {
 	return callFor[StorefrontQuote](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/storefronts/{storefront}/quotes/{quote}",
-		values: []string{storefront, quote},
+		values:        []string{storefront, quote},
+		actingCompany: true,
 	})
 }
 
@@ -594,7 +642,19 @@ func (c *StorefrontClient) GetQuote(ctx context.Context, storefront string, quot
 func (c *StorefrontClient) Checkout(ctx context.Context, storefront string, quote string) (*StorefrontPurchase, error) {
 	return callFor[StorefrontPurchase](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/quotes/{quote}/checkout",
-		values: []string{storefront, quote},
+		values:        []string{storefront, quote},
+		actingCompany: true,
+	})
+}
+
+// CheckoutWithBuyer sends POST /api/v1/storefronts/{storefront}/quotes/{quote}/checkout: issue an invoice for
+// a quote and start its payment.
+func (c *StorefrontClient) CheckoutWithBuyer(ctx context.Context, storefront string, quote string, req StorefrontInvoiceBuyer) (*StorefrontPurchase, error) {
+	return callFor[StorefrontPurchase](ctx, c.client, apiCall{
+		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/quotes/{quote}/checkout",
+		values:        []string{storefront, quote},
+		actingCompany: true,
+		body:          optionalBody(req),
 	})
 }
 
@@ -603,7 +663,19 @@ func (c *StorefrontClient) Checkout(ctx context.Context, storefront string, quot
 func (c *StorefrontClient) IssueStorefrontInvoice(ctx context.Context, storefront string, quote string) (*StorefrontPurchase, error) {
 	return callFor[StorefrontPurchase](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/quotes/{quote}/invoice",
-		values: []string{storefront, quote},
+		values:        []string{storefront, quote},
+		actingCompany: true,
+	})
+}
+
+// IssueStorefrontInvoiceWithBuyer sends POST /api/v1/storefronts/{storefront}/quotes/{quote}/invoice: issue
+// an invoice for a quote without starting a payment.
+func (c *StorefrontClient) IssueStorefrontInvoiceWithBuyer(ctx context.Context, storefront string, quote string, req StorefrontInvoiceBuyer) (*StorefrontPurchase, error) {
+	return callFor[StorefrontPurchase](ctx, c.client, apiCall{
+		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/quotes/{quote}/invoice",
+		values:        []string{storefront, quote},
+		actingCompany: true,
+		body:          optionalBody(req),
 	})
 }
 
@@ -611,8 +683,9 @@ func (c *StorefrontClient) IssueStorefrontInvoice(ctx context.Context, storefron
 func (c *StorefrontClient) EnrollUsage(ctx context.Context, storefront string, req EnrollUsageRequest) (*UsageEnrollment, error) {
 	return callFor[UsageEnrollment](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/usage-enrollments",
-		values: []string{storefront},
-		body:   req,
+		values:        []string{storefront},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -624,6 +697,7 @@ func (c *StorefrontClient) ListUsageEnrollments(ctx context.Context, query Store
 		query: url.Values{
 			"before": queryText(query.Before),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -632,7 +706,19 @@ func (c *StorefrontClient) ListUsageEnrollments(ctx context.Context, query Store
 func (c *StorefrontClient) IssueUsageInvoice(ctx context.Context, storefront string, enrollment string) (*IssueUsageResult, error) {
 	return callFor[IssueUsageResult](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/usage-enrollments/{enrollment}/issue",
-		values: []string{storefront, enrollment},
+		values:        []string{storefront, enrollment},
+		actingCompany: true,
+	})
+}
+
+// IssueUsageInvoiceWithBuyer sends POST /api/v1/storefronts/{storefront}/usage-
+// enrollments/{enrollment}/issue: issue the invoice of a usage enrollment.
+func (c *StorefrontClient) IssueUsageInvoiceWithBuyer(ctx context.Context, storefront string, enrollment string, req StorefrontInvoiceBuyer) (*IssueUsageResult, error) {
+	return callFor[IssueUsageResult](ctx, c.client, apiCall{
+		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/usage-enrollments/{enrollment}/issue",
+		values:        []string{storefront, enrollment},
+		actingCompany: true,
+		body:          optionalBody(req),
 	})
 }
 
@@ -641,8 +727,9 @@ func (c *StorefrontClient) IssueUsageInvoice(ctx context.Context, storefront str
 func (c *StorefrontClient) ScheduleUsageInvoice(ctx context.Context, storefront string, enrollment string, req UsageInvoiceOptIn) (*UsageSchedule, error) {
 	return callFor[UsageSchedule](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/usage-enrollments/{enrollment}/scheduled-issuance",
-		values: []string{storefront, enrollment},
-		body:   req,
+		values:        []string{storefront, enrollment},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -651,7 +738,8 @@ func (c *StorefrontClient) ScheduleUsageInvoice(ctx context.Context, storefront 
 func (c *StorefrontClient) GetUsageSchedule(ctx context.Context, storefront string, enrollment string) (*UsageSchedule, error) {
 	return callFor[UsageSchedule](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/storefronts/{storefront}/usage-enrollments/{enrollment}/scheduled-issuance",
-		values: []string{storefront, enrollment},
+		values:        []string{storefront, enrollment},
+		actingCompany: true,
 	})
 }
 
@@ -660,7 +748,8 @@ func (c *StorefrontClient) GetUsageSchedule(ctx context.Context, storefront stri
 func (c *StorefrontClient) CancelUsageSchedule(ctx context.Context, storefront string, enrollment string) (*UsageSchedule, error) {
 	return callFor[UsageSchedule](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodDelete, path: "/api/v1/storefronts/{storefront}/usage-enrollments/{enrollment}/scheduled-issuance",
-		values: []string{storefront, enrollment},
+		values:        []string{storefront, enrollment},
+		actingCompany: true,
 	})
 }
 
@@ -669,8 +758,9 @@ func (c *StorefrontClient) CancelUsageSchedule(ctx context.Context, storefront s
 func (c *StorefrontClient) PublishUsageTariff(ctx context.Context, storefront string, req PublishUsageTariffRequest) (*UsageTariffRevision, error) {
 	return callFor[UsageTariffRevision](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodPost, path: "/api/v1/storefronts/{storefront}/usage-tariffs",
-		values: []string{storefront},
-		body:   req,
+		values:        []string{storefront},
+		actingCompany: true,
+		body:          req,
 	})
 }
 
@@ -682,6 +772,7 @@ func (c *StorefrontClient) ListUsageTariffs(ctx context.Context, query Storefron
 		query: url.Values{
 			"before": queryText(query.Before),
 		},
+		actingCompany: true,
 	})
 }
 
@@ -690,6 +781,7 @@ func (c *StorefrontClient) ListUsageTariffs(ctx context.Context, query Storefron
 func (c *StorefrontClient) GetUsageTariff(ctx context.Context, storefront string, revision string) (*UsageTariffRevision, error) {
 	return callFor[UsageTariffRevision](ctx, c.client, apiCall{
 		surface: billingSurface, method: http.MethodGet, path: "/api/v1/storefronts/{storefront}/usage-tariffs/{revision}",
-		values: []string{storefront, revision},
+		values:        []string{storefront, revision},
+		actingCompany: true,
 	})
 }

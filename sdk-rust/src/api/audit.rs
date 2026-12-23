@@ -84,12 +84,24 @@ pub struct AuditEvent {
     pub details: BTreeMap<String, Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub domain_history: Option<AuditDomainHistory>,
+    /// HTTP method.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub network: Option<AuditNetworkDisclosure>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub operation_id: Option<String>,
+    /// Route pattern.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    /// Permission the action needs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permission: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource_id: Option<String>,
+    /// Custd service that handled the request.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service: Option<String>,
 }
 
 /// Audit event outcome.
@@ -105,6 +117,10 @@ pub enum AuditEventOutcome {
     Denied,
     #[serde(rename = "pending")]
     Pending,
+    #[serde(rename = "viewed")]
+    Viewed,
+    #[serde(rename = "not_recorded")]
+    NotRecorded,
     #[serde(rename = "unknown")]
     Unknown,
 }
@@ -118,6 +134,8 @@ impl AuditEventOutcome {
             Self::Failure => "failure",
             Self::Denied => "denied",
             Self::Pending => "pending",
+            Self::Viewed => "viewed",
+            Self::NotRecorded => "not_recorded",
             Self::Unknown => "unknown",
         }
     }
@@ -265,7 +283,6 @@ pub struct AuditEventQuery {
     pub resource_type: Option<String>,
     /// Optional resource_id filter.
     pub resource_id: Option<String>,
-    /// Optional outcome metadata filter.
     pub outcome: Option<String>,
     /// Optional request or operation correlation filter.
     pub correlation_id: Option<String>,

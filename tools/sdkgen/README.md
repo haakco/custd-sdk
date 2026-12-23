@@ -50,20 +50,11 @@ only when no existing path covers it. `areas.yaml` also holds:
 - `secrets`: fields that hold a secret, by schema.
 - `complete`: the switch described next.
 
-## While the move is under way
+## Every area is generated
 
-An SDK generates an area when both are true:
-
-1. `clients` in its names file lists the area.
-2. Its language module has no `READY`, or `READY` lists the area.
-
-`READY` lets a names file be written in full before the templates can render it. Add an area to `READY` when its
-templates work, and delete `READY` when they render every area. Areas that are off stay handwritten, and the check
-passes without them.
-
-**The finished state is one switch: `complete: true` in `areas.yaml`.** From then on every run and CI fail when an
-SDK has a `READY` list, leaves an area without a client, or `waiting` still has an entry. An area whose operations
-are all `handwritten` needs a client only when they have types, which go in that client's file.
+`complete: true` in `areas.yaml` holds this: a run and CI fail when an SDK leaves an area without a client, or while
+`waiting` still has an entry. An area whose operations are all `handwritten` needs a client only when they have
+types, which go in that client's file.
 
 ## Names file
 
@@ -105,7 +96,6 @@ handwritten:        # Calls that stay by hand, each with its reason. Their types
 | `SOURCES` | The globs that can hold generated files, to remove those no longer written |
 | `FORMATTERS` | Commands by file suffix, run in the SDK's directory with the text on standard input |
 | `STATE` (optional) | A JSON file beside `generate.py`. `state` is its content; what `render` leaves in it is written back. Its keys are the module's own. |
-| `READY` (optional) | See above |
 
 Every generated file starts with a comment that holds the marker text in `generate.py`. A module must stop with
 `Unsupported`, naming the operation, on anything its templates do not support. `require_plain` in

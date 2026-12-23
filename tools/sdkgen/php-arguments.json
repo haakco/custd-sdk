@@ -326,7 +326,11 @@
     "domainHistory",
     "network",
     "operationId",
-    "resourceId"
+    "resourceId",
+    "service",
+    "method",
+    "path",
+    "permission"
   ],
   "Admin\\Audit\\AuditListCursor": [
     "cursor"
@@ -10507,6 +10511,9 @@
     "closeNotBefore",
     "dataSpaceCompanyUuid"
   ],
+  "Storefront\\InvoiceBuyer": [
+    "buyerEmail"
+  ],
   "Storefront\\InvoiceNotice": [
     "status",
     "reason"
@@ -10613,7 +10620,8 @@
     "termsUuid",
     "recordedByUserUuid",
     "currency",
-    "holdDays"
+    "holdDays",
+    "recordedByClientId"
   ],
   "Storefront\\PartnerSettlementPreference": [
     "preferenceUuid",
@@ -10828,7 +10836,8 @@
     "recordedByUserUuid",
     "share",
     "months",
-    "holdDays"
+    "holdDays",
+    "recordedByClientId"
   ],
   "Storefront\\Refund": [
     "refundUuid",
@@ -10935,7 +10944,8 @@
     "nextBefore"
   ],
   "Storefront\\UsageInvoiceOptIn": [
-    "invoiceOnlyAttested"
+    "invoiceOnlyAttested",
+    "buyerEmail"
   ],
   "Storefront\\UsageInvoiceScope": [
     "sellerCompanyUuid",
@@ -10951,12 +10961,13 @@
     "lines",
     "billTo",
     "businessTimeZone",
-    "buyerUserUuid",
     "scope",
     "sellerName",
+    "buyerUserUuid",
     "quoteUuid",
     "storefrontSlug",
-    "usage"
+    "usage",
+    "buyerClientId"
   ],
   "Storefront\\UsageMeter": [
     "slug",
@@ -10989,11 +11000,14 @@
     "state",
     "consentedAt",
     "attempts",
+    "consentBasis",
     "invoiceNotice",
     "nextAttemptAt",
     "completedAt",
     "invoiceUuid",
-    "reason"
+    "reason",
+    "consentedByUserUuid",
+    "consentedByClientId"
   ],
   "Storefront\\UsageSource": [
     "accountCompanyUuid",

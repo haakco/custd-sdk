@@ -80,14 +80,15 @@ const {{ name }} = [{{ paths | map('tojson') | join(', ') }}];
 /** {{ client.title | about(' * ') }} */
 export class {{ client.name }} {
 {% set access = 'protected' if client.name.endswith('Calls') else 'private' %}
-{% if 'type ApiResponder' in file.helpers %}
   constructor(
     {{ access }} readonly request: ApiRequester,
+{% if 'type ApiResponder' in file.helpers %}
     {{ access }} readonly respond: ApiResponder,
-  ) {}
-{% else %}
-  constructor({{ access }} readonly request: ApiRequester) {}
 {% endif %}
+{% if client.entry.get("acting_company") %}
+    {{ access }} readonly actingCompanySlug = "",
+{% endif %}
+  ) {}
 {% for m in file.methods %}
 
 {% set notes = m.args | selectattr('doc') | list %}

@@ -89,10 +89,11 @@ class CallTest(unittest.TestCase):
         self.assertIn("['limit' => $limit, 'companySlug' => $companySlug]", text)
         self.assertIn("headers: ['Idempotency-Key' => $idempotencyKey]", text)
 
-    def test_the_client_can_give_a_header(self) -> None:
-        text = files(document(operation(parameters=[KEY])), client={"headers": {"Idempotency-Key": "ownKey"}})[0]
+    def test_the_client_can_give_a_header_or_query_parameter(self) -> None:
+        text = files(document(operation(parameters=[KEY, SLUG])), client={"given": {"Idempotency-Key": "ownKey", "companySlug": "company"}})[0]
         self.assertIn("saveThing(Thing $request = new Thing()): Thing", text)
-        self.assertRegex(text, r"'Idempotency-Key' => \$this->ownKey\(\)")
+        self.assertIn("'Idempotency-Key' => $this->ownKey()", text)
+        self.assertIn("'companySlug' => $this->company()", text)
 
     def test_a_condition_that_answers_304_is_not_offered(self) -> None:
         etag = {"in": "header", "name": "If-None-Match", "schema": STRING}

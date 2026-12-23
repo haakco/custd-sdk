@@ -3247,7 +3247,7 @@ describe("route conformance", () => {
     expect(wrongFields, wrongFields.join("; ")).toEqual([]);
   });
 
-  // Admin routes take companySlug from the client's actingCompanySlug, so a row need not pass it.
+  // Admin and billing routes take companySlug from the client's actingCompanySlug, so a row need not pass it.
   it.each(rows.filter((row) => actingCompanyRow(row)).map((row) => [row.id, row] as const))(
     "%s sends the acting company",
     async (_, row) => {
@@ -3276,7 +3276,17 @@ function actingCompanyCarries(operation: Operation, name: string): boolean {
   return name === "companySlug" && operation.path.startsWith("/api/v1/admin/");
 }
 
+// The operations snapshot records no query parameters for billing, so its API description says which routes take one.
+type Described = { parameters?: { name: string }[] };
+const billing: { paths: Record<string, Record<string, Described>> } = JSON.parse(
+  readFileSync(new URL("../../contract-fixtures/api/openapi/billing.json", import.meta.url), "utf8"),
+);
+
 function actingCompanyRow(row: Row): boolean {
+  const [service, method = "", path = ""] = row.id.split(" ");
+  if (service === "billing") {
+    return billing.paths[path]?.[method.toLowerCase()]?.parameters?.some(({ name }) => name === "companySlug") ?? false;
+  }
   const operation = operations.get(row.id);
   return operation?.query?.some((parameter) => actingCompanyCarries(operation, parameter.name)) ?? false;
 }

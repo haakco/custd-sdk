@@ -14,6 +14,7 @@
 #             `bearer` is an application user's access token. company: overrides the client.
 #             fields: Go field names in such a struct. from_body: parameters read from the body's field of that name.
 #             omit: the optional parameters, answer headers and `body` that the method leaves out.
+#             with_body: the name of a second method that also takes the optional body.
 #             metadata: overrides the client.
 #             validate: calls the body's Validate method before sending. check: a Go call that refuses the arguments.
 #             complete: refuses an answer that lacks a required field.
@@ -128,11 +129,11 @@ clients:
   reporting: {client: ReportingClient, file: reporting, surface: reporting, via: c.client, holds: "client *CustdClient"}
   time_plan_exports: {client: TimePlanAdminClient, file: time_plan_admin, surface: admin, company: argument}
   telemetry: {client: AnalyticsEventClient, file: analytics_event, surface: analytics, via: c.client, holds: "client *CustdClient"}
-  merchant: {client: StorefrontClient, file: storefront, surface: billing, via: c.client, holds: "client *CustdClient"}
-  partners: {client: StorefrontClient, file: storefront, surface: billing, via: c.client, holds: "client *CustdClient"}
-  storefront_admin: {client: StorefrontClient, file: storefront, surface: billing, via: c.client, holds: "client *CustdClient"}
-  storefront: {client: StorefrontClient, file: storefront, surface: billing, via: c.client, holds: "client *CustdClient"}
-  storefront_usage: {client: StorefrontClient, file: storefront, surface: billing, via: c.client, holds: "client *CustdClient"}
+  merchant: {client: StorefrontClient, file: storefront, surface: billing, company: config, via: c.client, holds: "client *CustdClient"}
+  partners: {client: StorefrontClient, file: storefront, surface: billing, company: config, via: c.client, holds: "client *CustdClient"}
+  storefront_admin: {client: StorefrontClient, file: storefront, surface: billing, company: config, via: c.client, holds: "client *CustdClient"}
+  storefront: {client: StorefrontClient, file: storefront, surface: billing, company: config, via: c.client, holds: "client *CustdClient"}
+  storefront_usage: {client: StorefrontClient, file: storefront, surface: billing, company: config, via: c.client, holds: "client *CustdClient"}
   files: {client: FilesClient, file: files, surface: files, via: c.client, holds: "client *CustdClient"}
   file_buckets: {client: FilesClient, file: files, surface: files, via: c.client, holds: "client *CustdClient"}
   ingest: {client: CustdClient, file: custd, surface: public, via: c, holds: handwritten}
@@ -1001,11 +1002,12 @@ operations:
   applyInvoiceSetOff: {method: ApplyStorefrontSetOff}
   getInvoiceSetOffEligibility: {method: GetStorefrontSetOffEligibility}
   getStorefrontQuote: {method: GetQuote}
-  checkoutStorefrontQuote: {method: Checkout}
-  invoiceStorefrontQuote: {method: IssueStorefrontInvoice}
+  checkoutStorefrontQuote: {method: Checkout, with_body: CheckoutWithBuyer}
+  invoiceStorefrontQuote: {method: IssueStorefrontInvoice, with_body: IssueStorefrontInvoiceWithBuyer}
   # storefront_usage
   createUsageEnrollment: {method: EnrollUsage}
   listUsageEnrollments: {args: [StorefrontUsagePageRequest]}
+  issueUsageInvoice: {with_body: IssueUsageInvoiceWithBuyer}
   listUsageTariffs: {args: [StorefrontUsagePageRequest]}
   # files
   listOrganisationFiles: {method: ListFiles, args: [orgId, ListFilesOptions]}
@@ -1393,6 +1395,7 @@ types:
     fields: {evidenceWindowStart: EvidenceWindowFrom, predictionVersionUuid: PredictionVersion}
   admin-api:ExpectationState: WorkflowTimingState
   admin-api:Export: {name: ProtectedDomainExport, by_hand: "adds the ETag and whether the list changed"}
+  admin-api:ExportAuditEventsOutcome: AuditOutcome
   admin-api:ExportedName: ProtectedDomainExportName
   admin-api:ExportedNameSource: ProtectedDomainSource
   admin-api:ExtendDomainMoveRequest: AdminExtendDomainMoveRequest
@@ -1539,6 +1542,7 @@ types:
   admin-api:LighthouseScores: AdminSiteLighthouseScores
   admin-api:ListAdminUsersGlobalState: AdminUserGlobalState
   admin-api:ListAdminUsersMembershipState: AdminUserMembershipState
+  admin-api:ListAuditEventsOutcome: AuditOutcome
   admin-api:ListAuditEventsScope: AuditScope
   admin-api:ListDataScopeGrantsKind: {name: DataScopePrincipalKind, prefix: DataScopePrincipal}
   admin-api:ListErrorIssuesSort: ErrorIssueSort
@@ -2605,6 +2609,7 @@ types:
   billing:InvoiceSetOffReversal: StorefrontSetOffReversal
   billing:InvoiceStatus: {name: StorefrontInvoiceStatus, prefix: StorefrontInvoice}
   billing:IssueCreditNoteRequest: StorefrontAdjustmentRequest
+  billing:IssueForCompany: StorefrontInvoiceBuyer
   billing:IssueUsageResultStatus: {name: UsageIssuanceStatus, prefix: Usage}
   billing:MerchantTestRequest: VerifyMerchant
   billing:MerchantTestResult: VerifyMerchantResult
@@ -2678,6 +2683,7 @@ types:
   billing:Totals: StorefrontTotals
   billing:UnitPrice: StorefrontUnitPrice
   billing:UsageEnrollmentItem: {fields: {enrollmentUuid: UUID}}
+  billing:UsageScheduleConsentBasis: {name: UsageConsentBasis, prefix: UsageConsent}
   billing:UsageScheduleState:
     prefix: Usage
     values: {invoice_issued: ScheduleIssued, no_amount_due: ScheduleZero, review_required: ScheduleReview}

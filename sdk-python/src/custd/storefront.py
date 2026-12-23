@@ -101,8 +101,13 @@ StorefrontPartnerMovementKind = Literal["accrual", "reversal"]
 # Usage enrollment item status.
 UsageEnrollmentItemStatus = Literal["awaiting_cutoff", "awaiting_closure", "certified", "invoice_issued"]
 
+# Usage schedule consent basis.
+UsageConsentBasis = Literal["company_member", "superadmin", "platform_operator"]
+
 # Usage schedule reason.
-UsageScheduleReason = Literal["coverage_pending", "billing_unavailable", "contact_unavailable"]
+UsageScheduleReason = Literal[
+    "coverage_pending", "billing_unavailable", "contact_unavailable", "support_automation_off"
+]
 
 # Usage schedule state.
 UsageScheduleState = Literal["scheduled", "cancelled", "invoice_issued", "no_amount_due", "review_required"]
@@ -590,8 +595,9 @@ class UsageIssuedInvoice(TypedDict):
     totals: StorefrontTotals
     scope: StorefrontScope
     billTo: StorefrontBillingContact
-    buyerUserUuid: str
     sellerName: str
+    buyerClientId: NotRequired[str]
+    buyerUserUuid: NotRequired[str]
     quoteUuid: NotRequired[str]
     storefrontSlug: NotRequired[str]
     usage: NotRequired[UsageCertificate]
@@ -634,6 +640,13 @@ class StorefrontAdjustmentRequest(TypedDict):
     """Issue credit note request."""
 
     reason: str
+
+
+class StorefrontInvoiceBuyer(TypedDict):
+    """Issue for company."""
+
+    # Address to bill. Custd platform staff must send it; members omit it.
+    buyerEmail: NotRequired[str]
 
 
 class IssueUsageResult(TypedDict):
@@ -781,7 +794,6 @@ class PartnerProductTermsVersion(TypedDict):
     termsUuid: str
     partnerCompanyUuid: str
     effectiveFrom: str
-    recordedByUserUuid: str
     currency: str
     unitCost: str
     sellerCut: str
@@ -789,6 +801,8 @@ class PartnerProductTermsVersion(TypedDict):
     signedAgreementAttested: bool
     agreementDate: str
     agreementReference: str
+    recordedByClientId: NotRequired[str]
+    recordedByUserUuid: NotRequired[str]
 
 
 class PartnerProductTermsPage(TypedDict):
@@ -984,10 +998,11 @@ class ReferralTermsVersion(TypedDict):
     effectiveFrom: str
     agreementDate: str
     agreementReference: str
-    recordedByUserUuid: str
     share: str
     months: int
     holdDays: int
+    recordedByClientId: NotRequired[str]
+    recordedByUserUuid: NotRequired[str]
 
 
 class ReferralCodeTerms(TypedDict):
@@ -1142,7 +1157,10 @@ class UsageEnrollmentPage(TypedDict):
 class UsageInvoiceOptIn(TypedDict):
     """Usage invoice opt in."""
 
+    # Must be true: the explicit consent to scheduled issuance.
     invoiceOnlyAttested: bool
+    # Address to bill. Custd platform staff must send it; members omit it.
+    buyerEmail: NotRequired[str]
 
 
 class UsageSchedule(TypedDict):
@@ -1152,7 +1170,12 @@ class UsageSchedule(TypedDict):
     state: UsageScheduleState
     consentedAt: str
     attempts: int
+    consentBasis: UsageConsentBasis
     completedAt: NotRequired[str]
+    # The machine that agreed; absent when a person did.
+    consentedByClientId: NotRequired[str]
+    # The person who agreed; absent when a machine did.
+    consentedByUserUuid: NotRequired[str]
     invoiceNotice: NotRequired[InvoiceNotice]
     invoiceUuid: NotRequired[str]
     nextAttemptAt: NotRequired[str]
@@ -1175,6 +1198,10 @@ class AccountingExportRequest(TypedDict):
     businessTimeZone: str
     # nextAfter from the previous page.
     after: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
 
 
 class BillingPartnerPageRequest(TypedDict):
@@ -1182,6 +1209,10 @@ class BillingPartnerPageRequest(TypedDict):
 
     # nextAfter from the previous page.
     after: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
 
 
 class PartnerReferralPageRequest(TypedDict):
@@ -1189,6 +1220,10 @@ class PartnerReferralPageRequest(TypedDict):
 
     # nextBefore from the previous page.
     before: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
 
 
 class PartnerFeeBalanceRequest(TypedDict):
@@ -1196,6 +1231,10 @@ class PartnerFeeBalanceRequest(TypedDict):
 
     # Balance date, YYYY-MM-DD.
     asOf: str
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
 
 
 class PartnerPayoutPageRequest(TypedDict):
@@ -1205,6 +1244,10 @@ class PartnerPayoutPageRequest(TypedDict):
     partnerCompanyUuid: str
     # nextBefore from the previous page.
     before: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
 
 
 class StorefrontPartnerStatementRequest(TypedDict):
@@ -1218,6 +1261,10 @@ class StorefrontPartnerStatementRequest(TypedDict):
     month: str
     # nextCursor from the previous page.
     cursor: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
 
 
 class PartnerProductTermsPageRequest(TypedDict):
@@ -1229,6 +1276,10 @@ class PartnerProductTermsPageRequest(TypedDict):
     offerUuid: str
     # nextBefore from the previous page.
     before: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
 
 
 class SellerInvoiceListRequest(TypedDict):
@@ -1238,6 +1289,10 @@ class SellerInvoiceListRequest(TypedDict):
     storefront: str
     # nextBefore from the previous page.
     before: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
 
 
 class StorefrontUsagePageRequest(TypedDict):
@@ -1247,6 +1302,10 @@ class StorefrontUsagePageRequest(TypedDict):
     storefront: str
     # nextBefore from the previous page.
     before: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
 
 
 class StorefrontClient:
@@ -1255,21 +1314,55 @@ class StorefrontClient:
     def __init__(self, api: Caller) -> None:
         self._api = api
 
-    def get_merchant(self) -> MerchantAccountResponse:
-        """Get your merchant account."""
-        return decode(MerchantAccountResponse, send(self._api, "GET", "/api/v1/billing/merchant"))
+    def get_merchant(self, *, company_slug: str | None = None) -> MerchantAccountResponse:
+        """Get your merchant account.
 
-    def configure_merchant(self, request: ConfigureMerchant) -> MerchantAccountResponse:
-        """Configure your merchant account."""
-        return decode(MerchantAccountResponse, send(self._api, "PUT", "/api/v1/billing/merchant", body=request))
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            MerchantAccountResponse,
+            send(self._api, "GET", "/api/v1/billing/merchant", query={"companySlug": company_slug}),
+        )
 
-    def revoke_merchant(self, request: RevokeMerchant) -> MerchantAccountResponse:
-        """Revoke your merchant account."""
-        return decode(MerchantAccountResponse, send(self._api, "DELETE", "/api/v1/billing/merchant", body=request))
+    def configure_merchant(
+        self, request: ConfigureMerchant, *, company_slug: str | None = None
+    ) -> MerchantAccountResponse:
+        """Configure your merchant account.
 
-    def verify_merchant(self, request: VerifyMerchant) -> VerifyMerchantResult:
-        """Verify merchant credentials against a settled invoice."""
-        return decode(VerifyMerchantResult, send(self._api, "POST", "/api/v1/billing/merchant/test", body=request))
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            MerchantAccountResponse,
+            send(self._api, "PUT", "/api/v1/billing/merchant", query={"companySlug": company_slug}, body=request),
+        )
+
+    def revoke_merchant(self, request: RevokeMerchant, *, company_slug: str | None = None) -> MerchantAccountResponse:
+        """Revoke your merchant account.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            MerchantAccountResponse,
+            send(self._api, "DELETE", "/api/v1/billing/merchant", query={"companySlug": company_slug}, body=request),
+        )
+
+    def verify_merchant(self, request: VerifyMerchant, *, company_slug: str | None = None) -> VerifyMerchantResult:
+        """Verify merchant credentials against a settled invoice.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            VerifyMerchantResult,
+            send(self._api, "POST", "/api/v1/billing/merchant/test", query={"companySlug": company_slug}, body=request),
+        )
 
     def read_accounting_export(self, request: AccountingExportRequest) -> AccountingExport:
         """Export a month of accounting records."""
@@ -1283,6 +1376,7 @@ class StorefrontClient:
                     "month": request["month"],
                     "businessTimeZone": request["businessTimeZone"],
                     "after": request.get("after"),
+                    "companySlug": request.get("companySlug"),
                 },
             ),
         )
@@ -1292,20 +1386,44 @@ class StorefrontClient:
         request = request or {}
         return decode(
             BillingPartnerPage,
-            send(self._api, "GET", "/api/v1/billing/partners", query={"after": request.get("after")}),
+            send(
+                self._api,
+                "GET",
+                "/api/v1/billing/partners",
+                query={"after": request.get("after"), "companySlug": request.get("companySlug")},
+            ),
         )
 
-    def create_billing_partner_invitation(self) -> BillingPartnerInvitation:
-        """Invite a billing partner."""
-        return decode(BillingPartnerInvitation, send(self._api, "POST", "/api/v1/billing/partners/invitations"))
+    def create_billing_partner_invitation(self, *, company_slug: str | None = None) -> BillingPartnerInvitation:
+        """Invite a billing partner.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            BillingPartnerInvitation,
+            send(self._api, "POST", "/api/v1/billing/partners/invitations", query={"companySlug": company_slug}),
+        )
 
     def accept_billing_partner_invitation(
-        self, request: AcceptBillingPartnerInvitationRequest
+        self, request: AcceptBillingPartnerInvitationRequest, *, company_slug: str | None = None
     ) -> AcceptedBillingPartnerInvitation:
-        """Accept a partner invitation."""
+        """Accept a partner invitation.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
         return decode(
             AcceptedBillingPartnerInvitation,
-            send(self._api, "POST", "/api/v1/billing/partners/invitations/accept", body=request),
+            send(
+                self._api,
+                "POST",
+                "/api/v1/billing/partners/invitations/accept",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
     def list_referral_reviews(self, request: PartnerReferralPageRequest | None = None) -> ReferralReviewPage:
@@ -1314,18 +1432,29 @@ class StorefrontClient:
         return decode(
             ReferralReviewPage,
             send(
-                self._api, "GET", "/api/v1/billing/partners/referral-reviews", query={"before": request.get("before")}
+                self._api,
+                "GET",
+                "/api/v1/billing/partners/referral-reviews",
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
             ),
         )
 
-    def retry_referral_review(self, attribution_uuid: str) -> ReferralReviewRetry:
+    def retry_referral_review(self, attribution_uuid: str, *, company_slug: str | None = None) -> ReferralReviewRetry:
         """Retry a referral that needs review.
 
         ``attribution_uuid``: Referral attribution UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             ReferralReviewRetry,
-            send(self._api, "POST", f"/api/v1/billing/partners/referral-reviews/{segment(attribution_uuid)}/retry"),
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/billing/partners/referral-reviews/{segment(attribution_uuid)}/retry",
+                query={"companySlug": company_slug},
+            ),
         )
 
     def list_billing_partner_sellers(
@@ -1335,15 +1464,23 @@ class StorefrontClient:
         request = request or {}
         return decode(
             BillingPartnerSellerPage,
-            send(self._api, "GET", "/api/v1/billing/partners/sellers", query={"after": request.get("after")}),
+            send(
+                self._api,
+                "GET",
+                "/api/v1/billing/partners/sellers",
+                query={"after": request.get("after"), "companySlug": request.get("companySlug")},
+            ),
         )
 
     def record_partner_settlement_preference(
-        self, seller_uuid: str, request: RecordPartnerSettlementPreferenceRequest
+        self, seller_uuid: str, request: RecordPartnerSettlementPreferenceRequest, *, company_slug: str | None = None
     ) -> PartnerSettlementPreference:
         """Choose how a seller settles your fees.
 
         ``seller_uuid``: Seller company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             PartnerSettlementPreference,
@@ -1351,26 +1488,40 @@ class StorefrontClient:
                 self._api,
                 "POST",
                 f"/api/v1/billing/partners/sellers/{segment(seller_uuid)}/settlement-preference",
+                query={"companySlug": company_slug},
                 body=request,
             ),
         )
 
-    def get_seller_settlement_preference(self, seller_uuid: str) -> PartnerSettlementSelection:
+    def get_seller_settlement_preference(
+        self, seller_uuid: str, *, company_slug: str | None = None
+    ) -> PartnerSettlementSelection:
         """Get how a seller settles your fees.
 
         ``seller_uuid``: Seller company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             PartnerSettlementSelection,
-            send(self._api, "GET", f"/api/v1/billing/partners/sellers/{segment(seller_uuid)}/settlement-preference"),
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/sellers/{segment(seller_uuid)}/settlement-preference",
+                query={"companySlug": company_slug},
+            ),
         )
 
     def record_partner_tax_disclosure(
-        self, seller_uuid: str, request: RecordPartnerTaxDisclosureRequest
+        self, seller_uuid: str, request: RecordPartnerTaxDisclosureRequest, *, company_slug: str | None = None
     ) -> PartnerTaxDisclosure:
         """Disclose your tax status to a seller.
 
         ``seller_uuid``: Seller company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             PartnerTaxDisclosure,
@@ -1378,18 +1529,29 @@ class StorefrontClient:
                 self._api,
                 "POST",
                 f"/api/v1/billing/partners/sellers/{segment(seller_uuid)}/tax-disclosure",
+                query={"companySlug": company_slug},
                 body=request,
             ),
         )
 
-    def get_seller_tax_disclosure(self, seller_uuid: str) -> PartnerTaxDisclosureSelection:
+    def get_seller_tax_disclosure(
+        self, seller_uuid: str, *, company_slug: str | None = None
+    ) -> PartnerTaxDisclosureSelection:
         """Get the tax status you disclosed to a seller.
 
         ``seller_uuid``: Seller company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             PartnerTaxDisclosureSelection,
-            send(self._api, "GET", f"/api/v1/billing/partners/sellers/{segment(seller_uuid)}/tax-disclosure"),
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/sellers/{segment(seller_uuid)}/tax-disclosure",
+                query={"companySlug": company_slug},
+            ),
         )
 
     def get_partner_fee_balance(self, partner_uuid: str, request: PartnerFeeBalanceRequest) -> PartnerFeeBalance:
@@ -1403,19 +1565,30 @@ class StorefrontClient:
                 self._api,
                 "GET",
                 f"/api/v1/billing/partners/{segment(partner_uuid)}/fee-balance",
-                query={"asOf": request["asOf"]},
+                query={"asOf": request["asOf"], "companySlug": request.get("companySlug")},
             ),
         )
 
-    def record_partner_payout(self, partner_uuid: str, request: RecordPartnerPayoutRequest) -> PartnerPayout:
+    def record_partner_payout(
+        self, partner_uuid: str, request: RecordPartnerPayoutRequest, *, company_slug: str | None = None
+    ) -> PartnerPayout:
         """Record a payout to a partner.
 
         ``partner_uuid``: Partner company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
                 PartnerPayout,
-                send(self._api, "POST", f"/api/v1/billing/partners/{segment(partner_uuid)}/payouts", body=request),
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/billing/partners/{segment(partner_uuid)}/payouts",
+                    query={"companySlug": company_slug},
+                    body=request,
+                ),
             )
         )
 
@@ -1427,18 +1600,29 @@ class StorefrontClient:
                 self._api,
                 "GET",
                 f"/api/v1/billing/partners/{segment(request['partnerCompanyUuid'])}/payouts",
-                query={"before": request.get("before")},
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
             ),
         )
 
-    def publish_partner_referral_terms(self, partner_uuid: str, request: PublishReferralTerms) -> ReferralCodeTerms:
+    def publish_partner_referral_terms(
+        self, partner_uuid: str, request: PublishReferralTerms, *, company_slug: str | None = None
+    ) -> ReferralCodeTerms:
         """Publish referral terms for a partner.
 
         ``partner_uuid``: Partner company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             ReferralCodeTerms,
-            send(self._api, "POST", f"/api/v1/billing/partners/{segment(partner_uuid)}/referral-terms", body=request),
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/billing/partners/{segment(partner_uuid)}/referral-terms",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
     def list_partner_referral_terms(
@@ -1455,28 +1639,48 @@ class StorefrontClient:
                 self._api,
                 "GET",
                 f"/api/v1/billing/partners/{segment(partner_uuid)}/referral-terms",
-                query={"before": request.get("before")},
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
             ),
         )
 
-    def get_partner_settlement_preference(self, partner_uuid: str) -> PartnerSettlementSelection:
+    def get_partner_settlement_preference(
+        self, partner_uuid: str, *, company_slug: str | None = None
+    ) -> PartnerSettlementSelection:
         """Get how a partner wants fees settled.
 
         ``partner_uuid``: Partner company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             PartnerSettlementSelection,
-            send(self._api, "GET", f"/api/v1/billing/partners/{segment(partner_uuid)}/settlement-preference"),
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/{segment(partner_uuid)}/settlement-preference",
+                query={"companySlug": company_slug},
+            ),
         )
 
-    def get_partner_tax_disclosure(self, partner_uuid: str) -> PartnerTaxDisclosureSelection:
+    def get_partner_tax_disclosure(
+        self, partner_uuid: str, *, company_slug: str | None = None
+    ) -> PartnerTaxDisclosureSelection:
         """Get the tax status a partner disclosed.
 
         ``partner_uuid``: Partner company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             PartnerTaxDisclosureSelection,
-            send(self._api, "GET", f"/api/v1/billing/partners/{segment(partner_uuid)}/tax-disclosure"),
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/{segment(partner_uuid)}/tax-disclosure",
+                query={"companySlug": company_slug},
+            ),
         )
 
     def get_partner_statement(self, request: StorefrontPartnerStatementRequest) -> StorefrontPartnerStatement:
@@ -1487,17 +1691,29 @@ class StorefrontClient:
                 self._api,
                 "GET",
                 f"/api/v1/billing/storefronts/{segment(request['storefront'])}/partners/{segment(request['partnerCompanyUuid'])}/statement",
-                query={"month": request["month"], "cursor": request.get("cursor")},
+                query={
+                    "month": request["month"],
+                    "cursor": request.get("cursor"),
+                    "companySlug": request.get("companySlug"),
+                },
             ),
         )
 
     def publish_partner_product_terms(
-        self, storefront: str, offer_uuid: str, request: PublishPartnerProductTermsRequest
+        self,
+        storefront: str,
+        offer_uuid: str,
+        request: PublishPartnerProductTermsRequest,
+        *,
+        company_slug: str | None = None,
     ) -> PartnerProductTermsVersion:
         """Publish partner terms for an offer.
 
         ``storefront``: Storefront slug.
         ``offer_uuid``: Offer UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             PartnerProductTermsVersion,
@@ -1505,6 +1721,7 @@ class StorefrontClient:
                 self._api,
                 "POST",
                 f"/api/v1/billing/storefronts/{segment(storefront)}/offers/{segment(offer_uuid)}/partner-terms",
+                query={"companySlug": company_slug},
                 body=request,
             ),
         )
@@ -1517,48 +1734,92 @@ class StorefrontClient:
                 self._api,
                 "GET",
                 f"/api/v1/billing/storefronts/{segment(request['storefront'])}/offers/{segment(request['offerUuid'])}/partner-terms",
-                query={"before": request.get("before")},
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
             ),
         )
 
-    def register_storefront(self, request: RegisterStorefront) -> StorefrontBinding:
-        """Bind a storefront slug to an app."""
-        return decode(StorefrontBinding, send(self._api, "POST", "/api/v1/billing/storefronts", body=request))
+    def register_storefront(self, request: RegisterStorefront, *, company_slug: str | None = None) -> StorefrontBinding:
+        """Bind a storefront slug to an app.
 
-    def list_owned_storefronts(self) -> OwnedStorefronts:
-        """List your storefronts."""
-        return decode(OwnedStorefronts, send(self._api, "GET", "/api/v1/billing/storefronts"))
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontBinding,
+            send(self._api, "POST", "/api/v1/billing/storefronts", query={"companySlug": company_slug}, body=request),
+        )
 
-    def get_analytics_destination(self, slug: str) -> StorefrontAnalyticsDestination:
+    def list_owned_storefronts(self, *, company_slug: str | None = None) -> OwnedStorefronts:
+        """List your storefronts.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            OwnedStorefronts, send(self._api, "GET", "/api/v1/billing/storefronts", query={"companySlug": company_slug})
+        )
+
+    def get_analytics_destination(
+        self, slug: str, *, company_slug: str | None = None
+    ) -> StorefrontAnalyticsDestination:
         """Get the site a storefront reports to.
 
         ``slug``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             StorefrontAnalyticsDestination,
-            send(self._api, "GET", f"/api/v1/billing/storefronts/{segment(slug)}/analytics-destination"),
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/storefronts/{segment(slug)}/analytics-destination",
+                query={"companySlug": company_slug},
+            ),
         )
 
     def select_analytics_destination(
-        self, slug: str, request: SelectStorefrontAnalyticsDestination
+        self, slug: str, request: SelectStorefrontAnalyticsDestination, *, company_slug: str | None = None
     ) -> StorefrontAnalyticsDestination:
         """Select the site a storefront reports to.
 
         ``slug``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             StorefrontAnalyticsDestination,
-            send(self._api, "PUT", f"/api/v1/billing/storefronts/{segment(slug)}/analytics-destination", body=request),
+            send(
+                self._api,
+                "PUT",
+                f"/api/v1/billing/storefronts/{segment(slug)}/analytics-destination",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
-    def disable_analytics_destination(self, slug: str) -> StorefrontAnalyticsDestination:
+    def disable_analytics_destination(
+        self, slug: str, *, company_slug: str | None = None
+    ) -> StorefrontAnalyticsDestination:
         """Stop a storefront reporting to a site.
 
         ``slug``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             StorefrontAnalyticsDestination,
-            send(self._api, "DELETE", f"/api/v1/billing/storefronts/{segment(slug)}/analytics-destination"),
+            send(
+                self._api,
+                "DELETE",
+                f"/api/v1/billing/storefronts/{segment(slug)}/analytics-destination",
+                query={"companySlug": company_slug},
+            ),
         )
 
     def publish_capacity_offer(self, storefront: str, request: PublishStorefrontCapacityOffer) -> StorefrontOffer:
@@ -1579,7 +1840,7 @@ class StorefrontClient:
                 self._api,
                 "GET",
                 f"/api/v1/billing/storefronts/{segment(request['storefront'])}/invoices",
-                query={"before": request.get("before")},
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
             ),
         )
 
@@ -1636,54 +1897,99 @@ class StorefrontClient:
             )
         )
 
-    def get_receipt_template(self, slug: str) -> StorefrontReceiptTemplateSelection:
+    def get_receipt_template(self, slug: str, *, company_slug: str | None = None) -> StorefrontReceiptTemplateSelection:
         """Get the receipt template of a storefront.
 
         ``slug``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             StorefrontReceiptTemplateSelection,
-            send(self._api, "GET", f"/api/v1/billing/storefronts/{segment(slug)}/receipt-template"),
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/storefronts/{segment(slug)}/receipt-template",
+                query={"companySlug": company_slug},
+            ),
         )
 
     def select_receipt_template(
-        self, slug: str, request: SelectStorefrontReceiptTemplate
+        self, slug: str, request: SelectStorefrontReceiptTemplate, *, company_slug: str | None = None
     ) -> StorefrontReceiptTemplateSelection:
         """Select the receipt template of a storefront.
 
         ``slug``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             StorefrontReceiptTemplateSelection,
-            send(self._api, "PUT", f"/api/v1/billing/storefronts/{segment(slug)}/receipt-template", body=request),
+            send(
+                self._api,
+                "PUT",
+                f"/api/v1/billing/storefronts/{segment(slug)}/receipt-template",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
-    def create_cart(self, storefront: str) -> StorefrontCart:
+    def create_cart(self, storefront: str, *, company_slug: str | None = None) -> StorefrontCart:
         """Open a cart.
 
         ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
-        return decode(StorefrontCart, send(self._api, "POST", f"/api/v1/storefronts/{segment(storefront)}/carts"))
+        return decode(
+            StorefrontCart,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/storefronts/{segment(storefront)}/carts",
+                query={"companySlug": company_slug},
+            ),
+        )
 
-    def get_cart(self, storefront: str, cart_uuid: str) -> StorefrontCart:
+    def get_cart(self, storefront: str, cart_uuid: str, *, company_slug: str | None = None) -> StorefrontCart:
         """Get a cart.
 
         ``storefront``: Storefront slug.
         ``cart_uuid``: Cart UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             StorefrontCart,
-            send(self._api, "GET", f"/api/v1/storefronts/{segment(storefront)}/carts/{segment(cart_uuid)}"),
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(storefront)}/carts/{segment(cart_uuid)}",
+                query={"companySlug": company_slug},
+            ),
         )
 
     def update_line(
-        self, storefront: str, cart_uuid: str, offer_uuid: str, request: StorefrontLineQuantity
+        self,
+        storefront: str,
+        cart_uuid: str,
+        offer_uuid: str,
+        request: StorefrontLineQuantity,
+        *,
+        company_slug: str | None = None,
     ) -> StorefrontCart:
         """Set the quantity of an offer in a cart.
 
         ``storefront``: Storefront slug.
         ``cart_uuid``: Cart UUID.
         ``offer_uuid``: Offer UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             StorefrontCart,
@@ -1691,30 +1997,47 @@ class StorefrontClient:
                 self._api,
                 "PUT",
                 f"/api/v1/storefronts/{segment(storefront)}/carts/{segment(cart_uuid)}/lines/{segment(offer_uuid)}",
+                query={"companySlug": company_slug},
                 body=request,
             ),
         )
 
-    def create_quote(self, storefront: str, cart_uuid: str) -> StorefrontQuote:
+    def create_quote(self, storefront: str, cart_uuid: str, *, company_slug: str | None = None) -> StorefrontQuote:
         """Quote a cart.
 
         ``storefront``: Storefront slug.
         ``cart_uuid``: Cart UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
                 StorefrontQuote,
-                send(self._api, "POST", f"/api/v1/storefronts/{segment(storefront)}/carts/{segment(cart_uuid)}/quotes"),
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/carts/{segment(cart_uuid)}/quotes",
+                    query={"companySlug": company_slug},
+                ),
             )
         )
 
     def issue_credit_note(
-        self, storefront: str, invoice_uuid: str, request: StorefrontAdjustmentRequest
+        self,
+        storefront: str,
+        invoice_uuid: str,
+        request: StorefrontAdjustmentRequest,
+        *,
+        company_slug: str | None = None,
     ) -> StorefrontCreditNote:
         """Issue a credit note for an invoice.
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
@@ -1723,18 +2046,27 @@ class StorefrontClient:
                     self._api,
                     "POST",
                     f"/api/v1/storefronts/{segment(storefront)}/invoices/{segment(invoice_uuid)}/credit-note",
+                    query={"companySlug": company_slug},
                     body=request,
                 ),
             )
         )
 
     def request_refund(
-        self, storefront: str, invoice_uuid: str, request: StorefrontAdjustmentRequest
+        self,
+        storefront: str,
+        invoice_uuid: str,
+        request: StorefrontAdjustmentRequest,
+        *,
+        company_slug: str | None = None,
     ) -> StorefrontRefund:
         """Refund a settled invoice.
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
@@ -1743,16 +2075,22 @@ class StorefrontClient:
                     self._api,
                     "POST",
                     f"/api/v1/storefronts/{segment(storefront)}/invoices/{segment(invoice_uuid)}/refund",
+                    query={"companySlug": company_slug},
                     body=request,
                 ),
             )
         )
 
-    def reconcile_refund(self, storefront: str, invoice_uuid: str) -> StorefrontRefund:
+    def reconcile_refund(
+        self, storefront: str, invoice_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontRefund:
         """Refresh a refund from the payment provider.
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
@@ -1761,31 +2099,60 @@ class StorefrontClient:
                     self._api,
                     "POST",
                     f"/api/v1/storefronts/{segment(storefront)}/invoices/{segment(invoice_uuid)}/refund/reconcile",
+                    query={"companySlug": company_slug},
                 ),
             )
         )
 
-    def publish_offer(self, storefront: str, request: StorefrontPublishOffer) -> StorefrontOffer:
+    def publish_offer(
+        self, storefront: str, request: StorefrontPublishOffer, *, company_slug: str | None = None
+    ) -> StorefrontOffer:
         """Publish an offer or a new price for it.
 
         ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
-            StorefrontOffer, send(self._api, "POST", f"/api/v1/storefronts/{segment(storefront)}/offers", body=request)
+            StorefrontOffer,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/storefronts/{segment(storefront)}/offers",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
-    def list_offers(self, storefront: str) -> StorefrontCatalogue:
+    def list_offers(self, storefront: str, *, company_slug: str | None = None) -> StorefrontCatalogue:
         """List the offers on a storefront.
 
         ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
-        return decode(StorefrontCatalogue, send(self._api, "GET", f"/api/v1/storefronts/{segment(storefront)}/offers"))
+        return decode(
+            StorefrontCatalogue,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(storefront)}/offers",
+                query={"companySlug": company_slug},
+            ),
+        )
 
-    def redeem_purchase_handoff(self, storefront: str, handoff_uuid: str) -> StorefrontQuote:
+    def redeem_purchase_handoff(
+        self, storefront: str, handoff_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontQuote:
         """Redeem a purchase handoff for a quote.
 
         ``storefront``: Storefront slug.
         ``handoff_uuid``: Purchase handoff UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
@@ -1794,28 +2161,44 @@ class StorefrontClient:
                     self._api,
                     "POST",
                     f"/api/v1/storefronts/{segment(storefront)}/purchase-handoffs/{segment(handoff_uuid)}/redeem",
+                    query={"companySlug": company_slug},
                 ),
             )
         )
 
-    def get_purchase(self, storefront: str, invoice_uuid: str) -> StorefrontPurchase:
+    def get_purchase(
+        self, storefront: str, invoice_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontPurchase:
         """Get a purchase.
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
                 StorefrontPurchase,
-                send(self._api, "GET", f"/api/v1/storefronts/{segment(storefront)}/purchases/{segment(invoice_uuid)}"),
+                send(
+                    self._api,
+                    "GET",
+                    f"/api/v1/storefronts/{segment(storefront)}/purchases/{segment(invoice_uuid)}",
+                    query={"companySlug": company_slug},
+                ),
             )
         )
 
-    def start_payment(self, storefront: str, invoice_uuid: str) -> StorefrontPurchase:
+    def start_payment(
+        self, storefront: str, invoice_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontPurchase:
         """Start the payment of an invoice.
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
@@ -1824,15 +2207,21 @@ class StorefrontClient:
                     self._api,
                     "POST",
                     f"/api/v1/storefronts/{segment(storefront)}/purchases/{segment(invoice_uuid)}/payment",
+                    query={"companySlug": company_slug},
                 ),
             )
         )
 
-    def apply_storefront_set_off(self, storefront: str, invoice_uuid: str) -> StorefrontSetOff:
+    def apply_storefront_set_off(
+        self, storefront: str, invoice_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontSetOff:
         """Settle an invoice with partner fees.
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
@@ -1841,41 +2230,68 @@ class StorefrontClient:
                     self._api,
                     "POST",
                     f"/api/v1/storefronts/{segment(storefront)}/purchases/{segment(invoice_uuid)}/set-off",
+                    query={"companySlug": company_slug},
                 ),
             )
         )
 
-    def get_storefront_set_off_eligibility(self, storefront: str, invoice_uuid: str) -> StorefrontSetOffEligibility:
+    def get_storefront_set_off_eligibility(
+        self, storefront: str, invoice_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontSetOffEligibility:
         """Report whether partner fees can settle an invoice.
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             StorefrontSetOffEligibility,
             send(
-                self._api, "GET", f"/api/v1/storefronts/{segment(storefront)}/purchases/{segment(invoice_uuid)}/set-off"
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(storefront)}/purchases/{segment(invoice_uuid)}/set-off",
+                query={"companySlug": company_slug},
             ),
         )
 
-    def get_quote(self, storefront: str, quote_uuid: str) -> StorefrontQuote:
+    def get_quote(self, storefront: str, quote_uuid: str, *, company_slug: str | None = None) -> StorefrontQuote:
         """Get a quote.
 
         ``storefront``: Storefront slug.
         ``quote_uuid``: Quote UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
                 StorefrontQuote,
-                send(self._api, "GET", f"/api/v1/storefronts/{segment(storefront)}/quotes/{segment(quote_uuid)}"),
+                send(
+                    self._api,
+                    "GET",
+                    f"/api/v1/storefronts/{segment(storefront)}/quotes/{segment(quote_uuid)}",
+                    query={"companySlug": company_slug},
+                ),
             )
         )
 
-    def checkout(self, storefront: str, quote_uuid: str) -> StorefrontPurchase:
+    def checkout(
+        self,
+        storefront: str,
+        quote_uuid: str,
+        buyer: StorefrontInvoiceBuyer | None = None,
+        *,
+        company_slug: str | None = None,
+    ) -> StorefrontPurchase:
         """Issue an invoice for a quote and start its payment.
 
         ``storefront``: Storefront slug.
         ``quote_uuid``: Quote UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
@@ -1884,33 +2300,60 @@ class StorefrontClient:
                     self._api,
                     "POST",
                     f"/api/v1/storefronts/{segment(storefront)}/quotes/{segment(quote_uuid)}/checkout",
+                    query={"companySlug": company_slug},
+                    body=buyer,
                 ),
             )
         )
 
-    def issue_storefront_invoice(self, storefront: str, quote_uuid: str) -> StorefrontPurchase:
+    def issue_storefront_invoice(
+        self,
+        storefront: str,
+        quote_uuid: str,
+        buyer: StorefrontInvoiceBuyer | None = None,
+        *,
+        company_slug: str | None = None,
+    ) -> StorefrontPurchase:
         """Issue an invoice for a quote without starting a payment.
 
         ``storefront``: Storefront slug.
         ``quote_uuid``: Quote UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
                 StorefrontPurchase,
                 send(
-                    self._api, "POST", f"/api/v1/storefronts/{segment(storefront)}/quotes/{segment(quote_uuid)}/invoice"
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/quotes/{segment(quote_uuid)}/invoice",
+                    query={"companySlug": company_slug},
+                    body=buyer,
                 ),
             )
         )
 
-    def enroll_usage(self, storefront: str, request: EnrollUsageRequest) -> UsageEnrollment:
+    def enroll_usage(
+        self, storefront: str, request: EnrollUsageRequest, *, company_slug: str | None = None
+    ) -> UsageEnrollment:
         """Enroll a month of usage.
 
         ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             UsageEnrollment,
-            send(self._api, "POST", f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments", body=request),
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
     def list_usage_enrollments(self, request: StorefrontUsagePageRequest) -> UsageEnrollmentPage:
@@ -1921,15 +2364,25 @@ class StorefrontClient:
                 self._api,
                 "GET",
                 f"/api/v1/storefronts/{segment(request['storefront'])}/usage-enrollments",
-                query={"before": request.get("before")},
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
             ),
         )
 
-    def issue_usage_invoice(self, storefront: str, enrollment_uuid: str) -> IssueUsageResult:
+    def issue_usage_invoice(
+        self,
+        storefront: str,
+        enrollment_uuid: str,
+        buyer: StorefrontInvoiceBuyer | None = None,
+        *,
+        company_slug: str | None = None,
+    ) -> IssueUsageResult:
         """Issue the invoice of a usage enrollment.
 
         ``storefront``: Storefront slug.
         ``enrollment_uuid``: Usage enrollment UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             IssueUsageResult,
@@ -1937,16 +2390,21 @@ class StorefrontClient:
                 self._api,
                 "POST",
                 f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments/{segment(enrollment_uuid)}/issue",
+                query={"companySlug": company_slug},
+                body=buyer,
             ),
         )
 
     def schedule_usage_invoice(
-        self, storefront: str, enrollment_uuid: str, request: UsageInvoiceOptIn
+        self, storefront: str, enrollment_uuid: str, request: UsageInvoiceOptIn, *, company_slug: str | None = None
     ) -> UsageSchedule:
         """Schedule the invoice of a usage enrollment.
 
         ``storefront``: Storefront slug.
         ``enrollment_uuid``: Usage enrollment UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             UsageSchedule,
@@ -1954,15 +2412,21 @@ class StorefrontClient:
                 self._api,
                 "POST",
                 f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments/{segment(enrollment_uuid)}/scheduled-issuance",
+                query={"companySlug": company_slug},
                 body=request,
             ),
         )
 
-    def get_usage_schedule(self, storefront: str, enrollment_uuid: str) -> UsageSchedule:
+    def get_usage_schedule(
+        self, storefront: str, enrollment_uuid: str, *, company_slug: str | None = None
+    ) -> UsageSchedule:
         """Get the scheduled issuance of a usage enrollment.
 
         ``storefront``: Storefront slug.
         ``enrollment_uuid``: Usage enrollment UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             UsageSchedule,
@@ -1970,14 +2434,20 @@ class StorefrontClient:
                 self._api,
                 "GET",
                 f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments/{segment(enrollment_uuid)}/scheduled-issuance",
+                query={"companySlug": company_slug},
             ),
         )
 
-    def cancel_usage_schedule(self, storefront: str, enrollment_uuid: str) -> UsageSchedule:
+    def cancel_usage_schedule(
+        self, storefront: str, enrollment_uuid: str, *, company_slug: str | None = None
+    ) -> UsageSchedule:
         """Cancel the scheduled issuance of a usage enrollment.
 
         ``storefront``: Storefront slug.
         ``enrollment_uuid``: Usage enrollment UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             UsageSchedule,
@@ -1985,17 +2455,29 @@ class StorefrontClient:
                 self._api,
                 "DELETE",
                 f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments/{segment(enrollment_uuid)}/scheduled-issuance",
+                query={"companySlug": company_slug},
             ),
         )
 
-    def publish_usage_tariff(self, storefront: str, request: PublishUsageTariffRequest) -> UsageTariffRevision:
+    def publish_usage_tariff(
+        self, storefront: str, request: PublishUsageTariffRequest, *, company_slug: str | None = None
+    ) -> UsageTariffRevision:
         """Publish a usage tariff revision.
 
         ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             UsageTariffRevision,
-            send(self._api, "POST", f"/api/v1/storefronts/{segment(storefront)}/usage-tariffs", body=request),
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/storefronts/{segment(storefront)}/usage-tariffs",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
     def list_usage_tariffs(self, request: StorefrontUsagePageRequest) -> UsageTariffPage:
@@ -2006,17 +2488,27 @@ class StorefrontClient:
                 self._api,
                 "GET",
                 f"/api/v1/storefronts/{segment(request['storefront'])}/usage-tariffs",
-                query={"before": request.get("before")},
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
             ),
         )
 
-    def get_usage_tariff(self, storefront: str, revision_uuid: str) -> UsageTariffRevision:
+    def get_usage_tariff(
+        self, storefront: str, revision_uuid: str, *, company_slug: str | None = None
+    ) -> UsageTariffRevision:
         """Get a usage tariff revision.
 
         ``storefront``: Storefront slug.
         ``revision_uuid``: Tariff revision UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
         """
         return decode(
             UsageTariffRevision,
-            send(self._api, "GET", f"/api/v1/storefronts/{segment(storefront)}/usage-tariffs/{segment(revision_uuid)}"),
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(storefront)}/usage-tariffs/{segment(revision_uuid)}",
+                query={"companySlug": company_slug},
+            ),
         )

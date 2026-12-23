@@ -477,6 +477,22 @@ class SupportDeskTests(unittest.TestCase):
             ("GET", f"{base}/exports/{ids['exportUuid']}?download=true"),
         )
 
+    def test_ticket_email_staff(self) -> None:
+        recorded: list[tuple[str, str, Any]] = []
+
+        def transport(method: str, url: str, body: Any, headers: dict[str, str], timeout: float) -> dict[str, Any]:
+            del headers, timeout
+            recorded.append((method, url, body))
+            return {"status": 200, "body": json.dumps(FIXTURE["staff"]["ticketEmailStaffResponse"])}
+
+        client = CustdClient(base_url="https://custd.example", token="staff-token", admin_transport=transport)
+        self.assertFalse(client.support.list_ticket_email_staff()["items"][0]["enabled"])
+        self.assertTrue(client.support.set_ticket_email_staff("user-1", False)["everyoneTurnedOff"])
+        with self.assertRaises(ValueError):
+            client.support.set_ticket_email_staff(" ", False)
+        base = "https://custd.example/api/v1/support/ticket-emails/staff"
+        self.assertEqual(recorded, [("GET", base, None), ("PUT", f"{base}/user-1", {"enabled": False})])
+
     def test_replace_server_credentials_and_sf14_fields(self) -> None:
         ids = FIXTURE["ids"]
         staff = FIXTURE["staff"]

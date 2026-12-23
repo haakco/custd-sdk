@@ -9,6 +9,7 @@
 # src/api.
 #
 # clients:    group: the struct that carries the first two path parameters of a call below an environment.
+#             acting_company: the client gives `companySlug` on every call that describes it, so it is not an argument.
 # operations: args: the whole argument list when it differs. `request` is the body, `a=body.b` one field of it, `a!` a
 #             required argument the API leaves optional, `a=extra` a count only the check uses. A described query
 #             or header parameter that is left out is not offered.
@@ -130,11 +131,11 @@ clients:
   reporting: {client: CustdClient, file: reporting}
   time_plan_exports: {client: CustdClient, file: time_plan_exports}
   telemetry: {client: CustdClient, file: telemetry}
-  merchant: {client: CustdClient, file: merchant}
-  partners: {client: CustdClient, file: partners}
-  storefront_admin: {client: CustdClient, file: storefront_admin}
-  storefront: {client: CustdClient, file: storefront}
-  storefront_usage: {client: CustdClient, file: storefront_usage}
+  merchant: {client: CustdClient, file: merchant, acting_company: true}
+  partners: {client: CustdClient, file: partners, acting_company: true}
+  storefront_admin: {client: CustdClient, file: storefront_admin, acting_company: true}
+  storefront: {client: CustdClient, file: storefront, acting_company: true}
+  storefront_usage: {client: CustdClient, file: storefront_usage, acting_company: true}
   files: {client: CustdClient, file: files}
   file_buckets: {client: CustdClient, file: file_buckets}
   ingest: {client: CustdClient, file: ingest}
@@ -155,7 +156,7 @@ operations:
   listAdminUsers: {query: AdminUserQuery, text: [globalState, membershipState]}
   disableAdminUser: {args: [user_uuid, global_user, request!, company_slug]}
   enableAdminUser: {args: [user_uuid, global_user, request!, company_slug]}
-  listAuditEvents: {query: AuditEventQuery}
+  listAuditEvents: {query: AuditEventQuery, text: [outcome]}
   createAppPurchaseHandoffCredential: {method: create_purchase_handoff_credential}
   listAppPurchaseHandoffCredentials: {method: list_purchase_handoff_credentials}
   deleteAppPurchaseHandoffCredential: {method: delete_purchase_handoff_credential}
@@ -626,6 +627,7 @@ types:
   admin-api:ExpectationState: WorkflowTimingEvaluationResponseState
   admin-api:Export: ProtectedDomainExport
   admin-api:ExportAuditEventsFormat: AuditEventsFormat
+  admin-api:ExportAuditEventsOutcome: AuditEventOutcome
   admin-api:ExportAuditEventsScope: AuditEventsScope
   admin-api:ExportedName: {name: ProtectedDomainExportName, as: {source: String}}
   admin-api:ExtendDomainMoveRequest: ExtendSiteDomainMoveRequest
@@ -690,6 +692,7 @@ types:
   admin-api:LighthouseRunProfile: SiteLighthousePageComparisonProfile
   admin-api:LighthouseScores: SiteLighthouseScores
   admin-api:ListAccountHelpTicketsStatus: AccountHelpTicketStatus
+  admin-api:ListAuditEventsOutcome: AuditEventOutcome
   admin-api:ListAuditEventsScope: AuditEventsScope
   admin-api:ListDataScopeGrantsKind: DataScopeGrantsKind
   admin-api:ListErrorIssuesSort: ErrorIssuesSort
@@ -1296,6 +1299,7 @@ types:
   billing:InvoiceSetOffReversal: StorefrontSetOffReversal
   billing:InvoiceStatus: StorefrontInvoiceStatus
   billing:IssueCreditNoteRequest: StorefrontAdjustmentRequest
+  billing:IssueForCompany: {name: StorefrontInvoiceBuyer, plain: [buyerEmail]}
   billing:IssueUsageResultStatus: UsageIssuanceStatus
   billing:MerchantTestRequest: VerifyMerchant
   billing:MerchantTestResult: VerifyMerchantResult
@@ -1314,7 +1318,7 @@ types:
   billing:PriceRevision: StorefrontPriceRevision
   billing:PricedLine: UsagePricedLine
   billing:ProductTermsPage: PartnerProductTermsPage
-  billing:ProductTermsVersion: PartnerProductTermsVersion
+  billing:ProductTermsVersion: {name: PartnerProductTermsVersion, plain: [recordedByUserUuid]}
   billing:PublishCapacityOffer:
     name: PublishStorefrontCapacityOffer
     plain: [billingInterval]
@@ -1340,6 +1344,7 @@ types:
   billing:RecordPartnerTaxDisclosureStatus: PartnerTaxStatus
   billing:ReferralReviewItemEventType: ReferralReviewEventType
   billing:ReferralReviewRetryStatus: ReferralRetryStatus
+  billing:ReferralTermsVersion: {plain: [recordedByUserUuid]}
   billing:Refund: {name: StorefrontRefund, as: {status: String}}
   billing:RegisteredPartner: BillingPartner
   billing:RequestRefund: StorefrontAdjustmentRequest
@@ -1364,6 +1369,7 @@ types:
   billing:UnitPrice: StorefrontUnitPrice
   billing:UsageEnrollmentItem: {as: {status: String}}
   billing:UsageSchedule: {as: {reason: String}}
+  billing:UsageScheduleConsentBasis: UsageConsentBasis
   billing:UsageScope: UsageInvoiceScope
   billing:WindowEvidence: {name: UsageWindowEvidence, as: {state: String}}
   files-api:BucketResponse: EnvironmentBucket

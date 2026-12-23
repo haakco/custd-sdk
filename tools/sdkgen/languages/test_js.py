@@ -56,6 +56,20 @@ class ClientTest(unittest.TestCase):
         self.assertIn("async saveThing(body: Thing, options?: CompanyRequestOptions)", text)
         self.assertIn("companyHeader(options)", text)
 
+    def test_the_acting_company_fills_only_a_described_query(self) -> None:
+        company = {"name": "companySlug", "in": "query", "schema": STRING}
+        for parameters, found in (([company], True), ([], False)):
+            files = render(contract(document(operation(parameters=parameters))), "js", js,
+                           {"clients": {"things": {**CLIENTS["things"], "acting_company": True}}}, {})
+            self.assertEqual("options?.companySlug || this.actingCompanySlug" in files["sdk-js/src/things.ts"], found)
+
+    def test_an_optional_body_can_travel_in_the_options(self) -> None:
+        body = {"required": False, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Thing"}}}}
+        text = self.client(document(operation(requestBody=body)),
+                           operations={"saveThing": {"args": ["options"], "options": "ThingOptions"}})
+        self.assertIn("async saveThing(options?: ThingOptions)", text)
+        self.assertIn("options?.name === undefined ? undefined : { name: options?.name }", text)
+
     def test_an_empty_body_may_be_left_out(self) -> None:
         text = self.client(spec({"name": STRING}), operations={"saveThing": {"empty_body": True}})
         self.assertIn("body: Thing = {}", text)

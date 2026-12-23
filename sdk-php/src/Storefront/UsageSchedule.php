@@ -15,17 +15,22 @@ final readonly class UsageSchedule
 {
     /**
      * @param UsageScheduleReason::*|null $reason
+     * @param string|null $consentedByUserUuid The person who agreed; absent when a machine did.
+     * @param string|null $consentedByClientId The machine that agreed; absent when a person did.
      */
     public function __construct(
         public string $enrollmentUuid,
         public UsageScheduleState $state,
         public string $consentedAt,
         public int $attempts,
+        public UsageConsentBasis $consentBasis,
         public ?InvoiceNotice $invoiceNotice = null,
         public ?string $nextAttemptAt = null,
         public ?string $completedAt = null,
         public ?string $invoiceUuid = null,
         public ?string $reason = null,
+        public ?string $consentedByUserUuid = null,
+        public ?string $consentedByClientId = null,
     ) {
     }
 
@@ -36,11 +41,14 @@ final readonly class UsageSchedule
             UsageScheduleState::from(Fields::string($payload, 'state')),
             Fields::string($payload, 'consentedAt'),
             Fields::integer($payload, 'attempts'),
+            UsageConsentBasis::from(Fields::string($payload, 'consentBasis')),
             isset($payload->invoiceNotice) ? InvoiceNotice::fromPayload(Fields::object($payload, 'invoiceNotice')) : null,
             Fields::optionalString($payload, 'nextAttemptAt'),
             Fields::optionalString($payload, 'completedAt'),
             Fields::optionalString($payload, 'invoiceUuid'),
             Fields::optionalString($payload, 'reason'),
+            Fields::optionalString($payload, 'consentedByUserUuid'),
+            Fields::optionalString($payload, 'consentedByClientId'),
         );
     }
 }

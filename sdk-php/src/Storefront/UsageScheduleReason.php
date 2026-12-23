@@ -15,4 +15,5 @@ final class UsageScheduleReason
     public const COVERAGE_PENDING = 'coverage_pending';
     public const BILLING_UNAVAILABLE = 'billing_unavailable';
     public const CONTACT_UNAVAILABLE = 'contact_unavailable';
+    public const SUPPORT_AUTOMATION_OFF = 'support_automation_off';
 }

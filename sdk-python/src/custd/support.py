@@ -86,6 +86,8 @@ __all__ = [
     "SupportStaffTicket",
     "SupportStaffTicketDetail",
     "SupportStaffTicketEvent",
+    "SupportTicketEmailStaff",
+    "SupportTicketEmailStaffMember",
     "SupportTicketLink",
     "TestSupportMailboxSourceRequest",
     "TestSupportMailboxSourceResponse",
@@ -311,6 +313,18 @@ class SupportDeskStatus(TypedDict):
     failedDeliveryCount: int
     oldestWaitingEmailAt: NotRequired[str]
     lastInboundReplyAt: NotRequired[str]
+
+
+class SupportTicketEmailStaffMember(TypedDict):
+    userUuid: str
+    name: str
+    email: str
+    enabled: bool
+
+
+class SupportTicketEmailStaff(TypedDict):
+    items: list[SupportTicketEmailStaffMember]
+    everyoneTurnedOff: bool
 
 
 class ListSupportMailboxesResponse(TypedDict):
@@ -925,6 +939,28 @@ class SupportClient:
         return _wire_decode(
             SupportDeskStatus,
             _support_json(self._admin, "GET", f"{_desk_path(desk_uuid)}/status", options=options),
+        )
+
+    def list_ticket_email_staff(self, *, options: AdminRequestOptions | None = None) -> SupportTicketEmailStaff:
+        """List who can get emails about new and unassigned tickets, and whether each person does."""
+        return _wire_decode(
+            SupportTicketEmailStaff,
+            _support_json(self._admin, "GET", "/api/v1/support/ticket-emails/staff", options=options),
+        )
+
+    def set_ticket_email_staff(
+        self, user_uuid: str, enabled: bool, *, options: AdminRequestOptions | None = None
+    ) -> SupportTicketEmailStaff:
+        """Turn emails about new and unassigned tickets on or off for one person."""
+        return _wire_decode(
+            SupportTicketEmailStaff,
+            _support_json(
+                self._admin,
+                "PUT",
+                f"/api/v1/support/ticket-emails/staff/{segment(_require_id(user_uuid, 'user_uuid'))}",
+                body={"enabled": enabled},
+                options=options,
+            ),
         )
 
     def list_desk_environments(

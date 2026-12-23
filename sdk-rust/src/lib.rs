@@ -237,8 +237,8 @@ pub use support_desk::{
     SupportPublicMessage, SupportPublicTicketDetail, SupportRequester, SupportRequesterSummary,
     SupportResult, SupportSourceTestResponse, SupportStaffDraft, SupportStaffMessage,
     SupportStaffQueueItem, SupportStaffTicket, SupportStaffTicketDetail, SupportStaffTicketEvent,
-    SupportTicketLink, UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest,
-    support_actor_from_sign_in_token,
+    SupportTicketEmailStaff, SupportTicketEmailStaffMember, SupportTicketLink,
+    UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
 };
 pub use uploads::{
     AuditEventExport, ClientReleaseFileTarget, ImageFile, OffboardingDownload,

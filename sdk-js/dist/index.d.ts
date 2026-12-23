@@ -115,7 +115,7 @@ export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYT
 export { type CreateProjectSecretBindingRequest, type DeleteProjectSecretResponse, type ListProjectSecretsResponse, type ProjectSecretBinding, type ProjectSecretMetadata, type ProjectSecretQueryOptions, ProjectSecretsClient, type PutProjectSecretRequest, type RevokeProjectSecretBindingResponse, } from "./project-secrets.js";
 export { classifyReportingData, getReportingViewState, type ReportingDataState, type ReportingQueryState, type ReportingViewState, reportingQueryKey, } from "./reporting-state.js";
 export { checkRuntimeReadiness, type RuntimeReadinessCredentialResult, type RuntimeReadinessOAuthConfig, type RuntimeReadinessOptions, type RuntimeReadinessResult, } from "./runtime-readiness.js";
-export { type AddSupportMailboxSourceRequest, type AddSupportMessageRequest, type AddSupportStaffNoteRequest, type AssignSupportTicketRequest, type ConnectSupportEnvironmentRequest, type CreateSupportDeskRequest, type CreateSupportDeskResponse, type CreateSupportDownloadLinkInput, type CreateSupportMailboxRequest, type CreateSupportTicketLinkRequest, isSupportUnavailableError, type LinkSupportTicketAccountRequest, type ListSupportDesksResponse, type ListSupportEnvironmentsResponse, type ListSupportMailboxesResponse, type ListSupportMessagesResponse, type ListSupportQueueQuery, type ListSupportQueueResponse, type ListSupportRequestersResponse, type ListSupportTicketsQuery, type ListSupportTicketsResponse, type MarkSupportTicketReadRequest, type MoveSupportTicketMailboxRequest, type OpenSupportStaffTicketRequest, type OpenSupportTicketRequest, type OpenSupportTicketResponse, type ReplySupportStaffTicketRequest, type ResolveSupportTicketRequest, type SaveSupportDraftRequest, SUPPORT_ERROR_CODES, type SupportAccount, type SupportActiveWriter, type SupportActor, type SupportActorUser, type SupportAttachment, SupportClient, type SupportDelivery, type SupportDesk, type SupportDeskEnvironment, type SupportDeskSettings, type SupportDeskStatus, type SupportDownloadLink, SupportEnvironmentClient, type SupportEnvironmentNoticeStaff, type SupportErasureSummary, SupportError, type SupportExport, type SupportExportCounts, type SupportExportManifest, type SupportMailbox, type SupportMailboxSource, type SupportOpenHeldMailResponse, type SupportPublicMessage, type SupportPublicTicketDetail, type SupportPublicTicketSummary, type SupportRequester, type SupportRequesterSummary, type SupportResponseSender, type SupportSourceTestResponse, type SupportStaffDraft, type SupportStaffMessage, type SupportStaffQueueItem, type SupportStaffTicket, type SupportStaffTicketDetail, type SupportStaffTicketEvent, type SupportTicketLink, supportActorFromSignInToken, type TestSupportMailboxSourceRequest, type UpdateSupportDeskSettingsInput, type UpdateSupportMailboxRequest, } from "./support.js";
+export { type AddSupportMailboxSourceRequest, type AddSupportMessageRequest, type AddSupportStaffNoteRequest, type AssignSupportTicketRequest, type ConnectSupportEnvironmentRequest, type CreateSupportDeskRequest, type CreateSupportDeskResponse, type CreateSupportDownloadLinkInput, type CreateSupportMailboxRequest, type CreateSupportTicketLinkRequest, isSupportUnavailableError, type LinkSupportTicketAccountRequest, type ListSupportDesksResponse, type ListSupportEnvironmentsResponse, type ListSupportMailboxesResponse, type ListSupportMessagesResponse, type ListSupportQueueQuery, type ListSupportQueueResponse, type ListSupportRequestersResponse, type ListSupportTicketsQuery, type ListSupportTicketsResponse, type MarkSupportTicketReadRequest, type MoveSupportTicketMailboxRequest, type OpenSupportStaffTicketRequest, type OpenSupportTicketRequest, type OpenSupportTicketResponse, type ReplySupportStaffTicketRequest, type ResolveSupportTicketRequest, type SaveSupportDraftRequest, SUPPORT_ERROR_CODES, type SupportAccount, type SupportActiveWriter, type SupportActor, type SupportActorUser, type SupportAttachment, SupportClient, type SupportDelivery, type SupportDesk, type SupportDeskEnvironment, type SupportDeskSettings, type SupportDeskStatus, type SupportDownloadLink, SupportEnvironmentClient, type SupportEnvironmentNoticeStaff, type SupportErasureSummary, SupportError, type SupportExport, type SupportExportCounts, type SupportExportManifest, type SupportMailbox, type SupportMailboxSource, type SupportOpenHeldMailResponse, type SupportPublicMessage, type SupportPublicTicketDetail, type SupportPublicTicketSummary, type SupportRequester, type SupportRequesterSummary, type SupportResponseSender, type SupportSourceTestResponse, type SupportStaffDraft, type SupportStaffMessage, type SupportStaffQueueItem, type SupportStaffTicket, type SupportStaffTicketDetail, type SupportStaffTicketEvent, type SupportTicketEmailStaff, type SupportTicketEmailStaffMember, type SupportTicketLink, supportActorFromSignInToken, type TestSupportMailboxSourceRequest, type UpdateSupportDeskSettingsInput, type UpdateSupportMailboxRequest, } from "./support.js";
 export type EventContext = {
     page?: {
         url?: string;
@@ -419,7 +419,7 @@ export type ClientConfig = {
     fetch?: typeof fetch;
     defaultHeaders?: Record<string, string>;
     /**
-     * The client company a system administrator's requests target. Admin routes
+     * The client company a system administrator's requests target. Admin and billing routes
      * receive it as the `companySlug` query parameter unless the call names its own;
      * it never opens support context there. The ingest cleanup-job reads and cancel
      * name their tenant only through `X-Custd-Effective-Company`, so those calls send
@@ -994,6 +994,13 @@ export type AdminAuditEvent = {
     network?: AdminAuditNetworkDisclosure;
     domainHistory?: AdminAuditDomainHistory;
     createdAt: string;
+    /** The service that handled a request platform staff made for the company. */
+    service?: string;
+    method?: string;
+    /** The route pattern, without identifiers. */
+    path?: string;
+    /** The permission the action needs. */
+    permission?: string;
 };
 /** The domain state change an audit event recorded, from the resource's own history stream. */
 export type AdminAuditDomainHistory = {
@@ -1012,7 +1019,11 @@ export type AdminAuditDomainHistory = {
 export type AdminAuditListCursor = {
     cursor?: string;
 };
-export type AdminAuditOutcome = "attempted" | "success" | "failure" | "denied" | "pending" | "unknown";
+/**
+ * `viewed` is a read by platform staff, which has no separate outcome; `not_recorded` is an attempted
+ * change whose outcome was never recorded.
+ */
+export type AdminAuditOutcome = "attempted" | "success" | "failure" | "denied" | "pending" | "viewed" | "not_recorded" | "unknown";
 export type AdminAuditDisclosureState = "available" | "redacted" | "not_recorded";
 export type AdminAuditChange = {
     field: string;

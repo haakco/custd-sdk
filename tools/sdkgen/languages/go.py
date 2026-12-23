@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from description import Field, Model, Operation, Type, Unsupported, reached, words
 from languages.common import environment, snake
@@ -184,10 +184,17 @@ class Calls:
         self.client, self.models, self.names = client, models, names
         self.inputs: dict[str, Input] = {}
         self.wraps: list[tuple[str, str, str, str]] = []  # Type, field, the field's type, method.
-        self.methods = [self.method(op) for op in client.operations]
+        self.methods = [method for op in client.operations for method in self.forms(op)]
 
-    def method(self, op: Operation) -> Method:
+    def forms(self, op: Operation) -> list[Method]:
+        """The method of an operation, or two when the names file names one that also takes the optional body."""
         entry = self.names.operation(op)
+        if "with_body" not in entry:
+            return [self.method(op, entry)]
+        plain = entry | {"omit": [*(entry.get("omit") or []), "body"]}
+        return [self.method(op, plain), self.method(replace(op, name=entry["with_body"]), entry)]
+
+    def method(self, op: Operation, entry: dict) -> Method:
         self.refuse_unsupported(op, set(entry.get("omit") or []))
         company = entry.get("company") or self.client.entry.get("company")
         path = {f.wire: f for f in op.path_params}

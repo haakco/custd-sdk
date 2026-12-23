@@ -301,6 +301,18 @@ export type SupportDeskStatus = {
   lastInboundReplyAt?: string;
 };
 
+export type SupportTicketEmailStaffMember = {
+  userUuid: string;
+  name: string;
+  email: string;
+  enabled: boolean;
+};
+
+export type SupportTicketEmailStaff = {
+  items: SupportTicketEmailStaffMember[];
+  everyoneTurnedOff: boolean;
+};
+
 export type ListSupportMailboxesResponse = {
   items: SupportMailbox[];
 };
@@ -830,6 +842,22 @@ export class SupportClient {
 
   getDeskStatus(deskUuid: string, options?: RequestOptions): Promise<SupportDeskStatus> {
     return supportJson<SupportDeskStatus>(this.send, "GET", `${deskPath(deskUuid)}/status`, undefined, options);
+  }
+
+  /** Lists who can get emails about new and unassigned tickets, and whether each person does. */
+  listTicketEmailStaff(options?: RequestOptions): Promise<SupportTicketEmailStaff> {
+    return supportJson<SupportTicketEmailStaff>(this.send, "GET", "/support/ticket-emails/staff", undefined, options);
+  }
+
+  /** Turns emails about new and unassigned tickets on or off for one person. */
+  setTicketEmailStaff(userUuid: string, enabled: boolean, options?: RequestOptions): Promise<SupportTicketEmailStaff> {
+    return supportJson<SupportTicketEmailStaff>(
+      this.send,
+      "PUT",
+      `/support/ticket-emails/staff/${encodeURIComponent(requireId(userUuid, "userUuid"))}`,
+      { enabled },
+      options,
+    );
   }
 
   listMailboxes(deskUuid: string, options?: RequestOptions): Promise<ListSupportMailboxesResponse> {

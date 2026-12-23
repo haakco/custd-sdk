@@ -406,7 +406,9 @@ export type PublishPartnerProductTermsRequest = {
 };
 export type PartnerProductTermsVersion = PublishPartnerProductTermsRequest & {
     termsUuid: string;
-    recordedByUserUuid: string;
+    /** Exactly one of `recordedByUserUuid` and `recordedByClientId` names who recorded the terms. */
+    recordedByUserUuid?: string;
+    recordedByClientId?: string;
     currency: string;
     holdDays: number;
 };
@@ -446,6 +448,14 @@ export type SelectStorefrontAnalyticsDestination = {
     siteUuid: string;
 };
 /** Browse a seller's offers and check out using the current buyer identity. */
+/** Options for a call that issues an invoice. */
+export type StorefrontInvoiceOptions = RequestOptions & {
+    /**
+     * The company address the invoice is billed to. Platform staff acting for a company must name it;
+     * a company's own invoices are billed to the signed-in person.
+     */
+    buyerEmail?: string;
+};
 export declare class StorefrontClient {
     private readonly request;
     constructor(request: StorefrontRequester);
@@ -479,7 +489,7 @@ export declare class StorefrontClient {
     listUsageEnrollments(input: StorefrontUsagePageRequest, options?: RequestOptions): Promise<UsageEnrollmentPage>;
     publishUsageTariff(storefront: string, input: PublishUsageTariffRequest, options?: RequestOptions): Promise<UsageTariffRevision>;
     enrollUsage(storefront: string, input: EnrollUsageRequest, options?: RequestOptions): Promise<UsageEnrollment>;
-    issueUsageInvoice(storefront: string, enrollmentUuid: string, options?: RequestOptions): Promise<IssueUsageResult>;
+    issueUsageInvoice(storefront: string, enrollmentUuid: string, options?: StorefrontInvoiceOptions): Promise<IssueUsageResult>;
     getUsageSchedule(storefront: string, enrollmentUuid: string, options?: RequestOptions): Promise<UsageSchedule>;
     scheduleUsageInvoice(storefront: string, enrollmentUuid: string, input: UsageInvoiceOptIn, options?: RequestOptions): Promise<UsageSchedule>;
     cancelUsageSchedule(storefront: string, enrollmentUuid: string, options?: RequestOptions): Promise<UsageSchedule>;
@@ -507,8 +517,8 @@ export declare class StorefrontClient {
     createQuote(storefront: string, cartUuid: string, options?: RequestOptions): Promise<StorefrontQuote>;
     getQuote(storefront: string, quoteUuid: string, options?: RequestOptions): Promise<StorefrontQuote>;
     /** Start or resume the purchase for an accepted quote. */
-    checkout(storefront: string, quoteUuid: string, options?: RequestOptions): Promise<StorefrontPurchase>;
-    issueStorefrontInvoice(storefront: string, quoteUuid: string, options?: RequestOptions): Promise<StorefrontPurchase>;
+    checkout(storefront: string, quoteUuid: string, options?: StorefrontInvoiceOptions): Promise<StorefrontPurchase>;
+    issueStorefrontInvoice(storefront: string, quoteUuid: string, options?: StorefrontInvoiceOptions): Promise<StorefrontPurchase>;
     getStorefrontSetOffEligibility(storefront: string, invoiceUuid: string, options?: RequestOptions): Promise<StorefrontSetOffEligibility>;
     applyStorefrontSetOff(storefront: string, invoiceUuid: string, options?: RequestOptions): Promise<StorefrontSetOff>;
     getPurchase(storefront: string, invoiceUuid: string, options?: RequestOptions): Promise<StorefrontPurchase>;

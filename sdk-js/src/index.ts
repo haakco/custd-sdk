@@ -440,6 +440,8 @@ export {
   type SupportStaffTicket,
   type SupportStaffTicketDetail,
   type SupportStaffTicketEvent,
+  type SupportTicketEmailStaff,
+  type SupportTicketEmailStaffMember,
   type SupportTicketLink,
   supportActorFromSignInToken,
   type TestSupportMailboxSourceRequest,
@@ -601,7 +603,7 @@ export type ClientConfig = {
   fetch?: typeof fetch;
   defaultHeaders?: Record<string, string>;
   /**
-   * The client company a system administrator's requests target. Admin routes
+   * The client company a system administrator's requests target. Admin and billing routes
    * receive it as the `companySlug` query parameter unless the call names its own;
    * it never opens support context there. The ingest cleanup-job calls take it in the
    * `X-Custd-Effective-Company` header, and the server then requires an active support
@@ -874,7 +876,7 @@ export class CustdClient {
     });
     this.provisioning = new ProvisioningNamespace(request);
     this.reporting = new ReportingNamespace(request, respond);
-    this.storefronts = new StorefrontClient(request);
+    this.storefronts = new StorefrontClient(request, this.actingCompanySlug);
     this.schemas = new SchemaNamespace(request);
     this.analytics = new AnalyticsEventClient(request);
     this.appHosting = new AppHostingClient(request);

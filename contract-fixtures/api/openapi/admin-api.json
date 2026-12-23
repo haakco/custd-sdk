@@ -1624,12 +1624,20 @@
             }
           },
           {
-            "description": "Optional outcome metadata filter.",
             "explode": false,
             "in": "query",
             "name": "outcome",
             "schema": {
-              "description": "Optional outcome metadata filter.",
+              "enum": [
+                "attempted",
+                "success",
+                "failure",
+                "denied",
+                "pending",
+                "viewed",
+                "not_recorded",
+                "unknown"
+              ],
               "type": "string"
             }
           },
@@ -1818,12 +1826,20 @@
             }
           },
           {
-            "description": "Optional outcome metadata filter.",
             "explode": false,
             "in": "query",
             "name": "outcome",
             "schema": {
-              "description": "Optional outcome metadata filter.",
+              "enum": [
+                "attempted",
+                "success",
+                "failure",
+                "denied",
+                "pending",
+                "viewed",
+                "not_recorded",
+                "unknown"
+              ],
               "type": "string"
             }
           },
@@ -40413,6 +40429,10 @@
             "format": "uuid",
             "type": "string"
           },
+          "method": {
+            "description": "HTTP method.",
+            "type": "string"
+          },
           "network": {
             "$ref": "#/components/schemas/AuditNetworkDisclosure"
           },
@@ -40426,14 +40446,28 @@
               "failure",
               "denied",
               "pending",
+              "viewed",
+              "not_recorded",
               "unknown"
             ],
+            "type": "string"
+          },
+          "path": {
+            "description": "Route pattern.",
+            "type": "string"
+          },
+          "permission": {
+            "description": "Permission the action needs.",
             "type": "string"
           },
           "resourceId": {
             "type": "string"
           },
           "resourceType": {
+            "type": "string"
+          },
+          "service": {
+            "description": "Custd service that handled the request.",
             "type": "string"
           },
           "tenantSlug": {

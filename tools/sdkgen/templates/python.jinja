@@ -108,7 +108,7 @@ class {{ name }}(TypedDict):
 {{ indent }}"""{{ call.doc | comment(indent) }}.
 
 {% for a in call.documented %}
-{{ indent }}``{{ a.name }}``: {{ a.doc | comment(indent ~ '    ') }}
+{{ indent }}``{{ a.name }}``: {{ a.doc | comment(indent ~ '    ', [110, 118 - a.name | length] | min) }}
 {% endfor %}
 {{ indent }}"""
 {% else %}

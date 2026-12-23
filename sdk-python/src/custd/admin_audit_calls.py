@@ -12,7 +12,7 @@ from ._wire import (
 )
 
 # Audit event outcome.
-AuditOutcome = Literal["attempted", "success", "failure", "denied", "pending", "unknown"]
+AuditOutcome = Literal["attempted", "success", "failure", "denied", "pending", "viewed", "not_recorded", "unknown"]
 
 # Audit network disclosure ip address state.
 AuditDisclosureState = Literal["available", "redacted", "not_recorded"]
@@ -76,9 +76,17 @@ class AuditEvent(TypedDict):
     # Further facts about the action; the keys depend on the action.
     details: NotRequired[dict[str, Any]]
     domainHistory: NotRequired[AuditDomainHistory]
+    # HTTP method.
+    method: NotRequired[str]
     network: NotRequired[AuditNetworkDisclosure]
     operationId: NotRequired[str]
+    # Route pattern.
+    path: NotRequired[str]
+    # Permission the action needs.
+    permission: NotRequired[str]
     resourceId: NotRequired[str]
+    # Custd service that handled the request.
+    service: NotRequired[str]
 
 
 class AuditListCursor(TypedDict):
@@ -144,8 +152,7 @@ class AuditListOptions(TypedDict):
     resourceType: NotRequired[str]
     # Optional resource_id filter.
     resourceId: NotRequired[str]
-    # Optional outcome metadata filter.
-    outcome: NotRequired[str]
+    outcome: NotRequired[AuditOutcome]
     # Optional request or operation correlation filter.
     correlationId: NotRequired[str]
     # Only events of this auth environment.

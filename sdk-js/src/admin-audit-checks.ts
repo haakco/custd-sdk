@@ -27,6 +27,10 @@ const eventFields: Record<keyof AdminAuditEvent, true> = {
   network: true,
   domainHistory: true,
   createdAt: true,
+  service: true,
+  method: true,
+  path: true,
+  permission: true,
 };
 const packEventFields: Record<keyof AdminReportingPackAuditEvent, true> = {
   action: true,

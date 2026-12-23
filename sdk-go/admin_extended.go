@@ -195,7 +195,7 @@ func auditFilterParams(opts AuditListOptions) url.Values {
 		params.Set("resourceId", opts.ResourceID)
 	}
 	if opts.Outcome != "" {
-		params.Set("outcome", opts.Outcome)
+		params.Set("outcome", string(opts.Outcome))
 	}
 	if opts.CorrelationID != "" {
 		params.Set("correlationId", opts.CorrelationID)

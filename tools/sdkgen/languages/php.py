@@ -362,11 +362,12 @@ class Caller:
             raise self.stop("PHP keeps a call with a cookie or a file handwritten")
         in_body = self.entry.get("path_from_body") or []
         plain = [("path", f) for f in op.path_params if f.wire not in in_body]
-        query = [("query", f) for f in op.query if f.wire not in self.fixed]
         options = self.client.entry.get("options") or {}
         held = options.get("headers") or {}
-        own = self.client.entry.get("headers") or {}
-        self.values |= {f"header {f.wire}": f"$this->{own[f.wire]}()" for f in op.headers if f.wire in own}
+        own = self.client.entry.get("given") or {}
+        for place, fields in (("query", op.query), ("header", op.headers)):
+            self.values |= {f"{place} {f.wire}": f"$this->{own[f.wire]}()" for f in fields if f.wire in own}
+        query = [("query", f) for f in op.query if f.wire not in {*self.fixed, *own}]
         headers = [("header", f) for f in op.headers if f.wire not in {*held, *own, *UNSENT_HEADERS}]
         by_object: dict[str, list[tuple[str, Field, str]]] = {}
         direct = []

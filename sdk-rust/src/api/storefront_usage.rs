@@ -8,8 +8,9 @@ use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{
-    InvoiceNotice, Result, StorefrontBillingContact, StorefrontInvoiceStatus, StorefrontQuoteLine,
-    StorefrontTotals, UsageCertificate, UsageMeter, UsageRate, UsageTariffRevision, UsageTax,
+    InvoiceNotice, Result, StorefrontBillingContact, StorefrontInvoiceBuyer,
+    StorefrontInvoiceStatus, StorefrontQuoteLine, StorefrontTotals, UsageCertificate, UsageMeter,
+    UsageRate, UsageTariffRevision, UsageTax,
 };
 
 /// Enroll usage.
@@ -44,8 +45,11 @@ pub struct UsageIssuedInvoice {
     pub totals: StorefrontTotals,
     pub scope: UsageCertificateScope,
     pub bill_to: StorefrontBillingContact,
-    pub buyer_user_uuid: String,
     pub seller_name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub buyer_client_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub buyer_user_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub quote_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -138,10 +142,14 @@ pub struct UsageEnrollmentPage {
 }
 
 /// Usage invoice opt in.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UsageInvoiceOptIn {
+    /// Must be true: the explicit consent to scheduled issuance.
     pub invoice_only_attested: bool,
+    /// Address to bill. Custd platform staff must send it; members omit it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub buyer_email: Option<String>,
 }
 
 /// Usage schedule.
@@ -152,8 +160,15 @@ pub struct UsageSchedule {
     pub state: UsageScheduleState,
     pub consented_at: String,
     pub attempts: i64,
+    pub consent_basis: UsageConsentBasis,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub completed_at: Option<String>,
+    /// The machine that agreed; absent when a person did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consented_by_client_id: Option<String>,
+    /// The person who agreed; absent when a machine did.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub consented_by_user_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub invoice_notice: Option<InvoiceNotice>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -162,6 +177,28 @@ pub struct UsageSchedule {
     pub next_attempt_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+}
+
+/// Usage schedule consent basis.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum UsageConsentBasis {
+    #[serde(rename = "company_member")]
+    CompanyMember,
+    #[serde(rename = "superadmin")]
+    Superadmin,
+    #[serde(rename = "platform_operator")]
+    PlatformOperator,
+}
+
+impl UsageConsentBasis {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::CompanyMember => "company_member",
+            Self::Superadmin => "superadmin",
+            Self::PlatformOperator => "platform_operator",
+        }
+    }
 }
 
 /// Usage schedule state.
@@ -218,9 +255,13 @@ impl CustdClient {
         storefront: &str,
         request: &EnrollUsageRequest,
     ) -> Result<UsageEnrollment> {
-        let path = format!(
-            "/api/v1/storefronts/{}/usage-enrollments",
-            path_value(storefront)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/usage-enrollments",
+                path_value(storefront)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, Some(request))
     }
@@ -236,7 +277,7 @@ impl CustdClient {
                 path_value(&query.storefront)?
             ),
             &[("before", query.before.clone())],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -246,13 +287,18 @@ impl CustdClient {
         &self,
         storefront: &str,
         enrollment: &str,
+        request: Option<&StorefrontInvoiceBuyer>,
     ) -> Result<IssueUsageResult> {
-        let path = format!(
-            "/api/v1/storefronts/{}/usage-enrollments/{}/issue",
-            path_value(storefront)?,
-            path_value(enrollment)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/usage-enrollments/{}/issue",
+                path_value(storefront)?,
+                path_value(enrollment)?
+            ),
+            &[],
+            self.acting_company(),
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call(Method::Post, &path, request)
     }
 
     /// Schedule the invoice of a usage enrollment.
@@ -262,20 +308,28 @@ impl CustdClient {
         enrollment: &str,
         request: &UsageInvoiceOptIn,
     ) -> Result<UsageSchedule> {
-        let path = format!(
-            "/api/v1/storefronts/{}/usage-enrollments/{}/scheduled-issuance",
-            path_value(storefront)?,
-            path_value(enrollment)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/usage-enrollments/{}/scheduled-issuance",
+                path_value(storefront)?,
+                path_value(enrollment)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, Some(request))
     }
 
     /// Get the scheduled issuance of a usage enrollment.
     pub fn get_usage_schedule(&self, storefront: &str, enrollment: &str) -> Result<UsageSchedule> {
-        let path = format!(
-            "/api/v1/storefronts/{}/usage-enrollments/{}/scheduled-issuance",
-            path_value(storefront)?,
-            path_value(enrollment)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/usage-enrollments/{}/scheduled-issuance",
+                path_value(storefront)?,
+                path_value(enrollment)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -286,10 +340,14 @@ impl CustdClient {
         storefront: &str,
         enrollment: &str,
     ) -> Result<UsageSchedule> {
-        let path = format!(
-            "/api/v1/storefronts/{}/usage-enrollments/{}/scheduled-issuance",
-            path_value(storefront)?,
-            path_value(enrollment)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/usage-enrollments/{}/scheduled-issuance",
+                path_value(storefront)?,
+                path_value(enrollment)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Delete, &path, NO_BODY)
     }
@@ -300,9 +358,13 @@ impl CustdClient {
         storefront: &str,
         request: &PublishUsageTariffRequest,
     ) -> Result<UsageTariffRevision> {
-        let path = format!(
-            "/api/v1/storefronts/{}/usage-tariffs",
-            path_value(storefront)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/usage-tariffs",
+                path_value(storefront)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, Some(request))
     }
@@ -318,7 +380,7 @@ impl CustdClient {
                 path_value(&query.storefront)?
             ),
             &[("before", query.before.clone())],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -329,10 +391,14 @@ impl CustdClient {
         storefront: &str,
         revision: &str,
     ) -> Result<UsageTariffRevision> {
-        let path = format!(
-            "/api/v1/storefronts/{}/usage-tariffs/{}",
-            path_value(storefront)?,
-            path_value(revision)?
+        let path = api_path(
+            format!(
+                "/api/v1/storefronts/{}/usage-tariffs/{}",
+                path_value(storefront)?,
+                path_value(revision)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }

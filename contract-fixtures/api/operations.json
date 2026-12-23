@@ -2,10 +2,10 @@
   "source": {
     "apiReviewedAt": "2026-12-17",
     "sha256": {
-      "admin-api.openapi.yaml": "338e6c59bf33b1418c036ff23e04c98c45bbb96e7465733c30506fccf42077eb",
+      "admin-api.openapi.yaml": "177e4eb615a34f9baa49c660f942e8e8d9d238d31778e824c5c5762f102481e3",
       "analytics-api.openapi.yaml": "54ace340733b40d946dd7b94bdd7c26d139ee13364dc7f97b07d53f04c442703",
-      "api-operations.json": "cb93f977d5f119c6e9efab67fb0b8036b8bee8e84aee44c2af12e0c7ae308007",
-      "billing.openapi.yaml": "98d840dba1124a6e9edaf9a3f5be045fe16208d49d2158511ab80949529f5105",
+      "api-operations.json": "18a6868559b8efd3b0061113bfa5d807e8d55f56a40cb935311de25348e03855",
+      "billing.openapi.yaml": "01891ffcc68b38c12fb4247c6408e4ad5225e6eebc92fb9ff2fce0928526866d",
       "files-api.openapi.yaml": "3ad0e02d8b3a041eaa1782d5e395fe420502e9938e93b9449e5e3987b5188463",
       "ingest-api.openapi.yaml": "8bd48181159b7f26d422da48573292b874de4dd92adef67ba8cf50dee8fc83aa",
       "notification-api.openapi.yaml": "2dc388607e268c8fd0d5e335ae4d301371ab5e5f19e143dd162848ef77352817",
@@ -11077,6 +11077,14 @@
       "reason": "infrastructure, debug or private internal transport"
     },
     {
+      "id": "admin-api POST /internal/service-access/audit-events",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/service-access/audit-events",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
       "id": "admin-api POST /internal/service-access/authorize",
       "service": "admin-api",
       "method": "POST",
@@ -11089,6 +11097,14 @@
       "service": "admin-api",
       "method": "POST",
       "path": "/internal/service-access/company-members",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "admin-api POST /internal/service-access/machine-access-policy",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/service-access/machine-access-policy",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
     },

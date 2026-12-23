@@ -17,5 +17,7 @@ final class AuditOutcome
     public const FAILURE = 'failure';
     public const DENIED = 'denied';
     public const PENDING = 'pending';
+    public const VIEWED = 'viewed';
+    public const NOT_RECORDED = 'not_recorded';
     public const UNKNOWN = 'unknown';
 }

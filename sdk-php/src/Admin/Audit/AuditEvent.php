@@ -20,6 +20,10 @@ final readonly class AuditEvent
      * @param list<string> $actorRoles
      * @param list<AuditChange> $changes
      * @param mixed $details Further facts about the action; the keys depend on the action.
+     * @param string|null $service Custd service that handled the request.
+     * @param string|null $method HTTP method.
+     * @param string|null $path Route pattern.
+     * @param string|null $permission Permission the action needs.
      */
     public function __construct(
         public string $action,
@@ -39,6 +43,10 @@ final readonly class AuditEvent
         public ?AuditNetworkDisclosure $network = null,
         public ?string $operationId = null,
         public ?string $resourceId = null,
+        public ?string $service = null,
+        public ?string $method = null,
+        public ?string $path = null,
+        public ?string $permission = null,
     ) {
         $this->assertValid();
     }
@@ -63,6 +71,10 @@ final readonly class AuditEvent
             isset($payload->network) ? AuditNetworkDisclosure::fromPayload(Fields::object($payload, 'network')) : null,
             Fields::optionalString($payload, 'operationId'),
             Fields::optionalString($payload, 'resourceId'),
+            Fields::optionalString($payload, 'service'),
+            Fields::optionalString($payload, 'method'),
+            Fields::optionalString($payload, 'path'),
+            Fields::optionalString($payload, 'permission'),
         );
     }
 }

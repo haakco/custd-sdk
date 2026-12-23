@@ -11,16 +11,26 @@ namespace HaakCo\Custd\Storefront;
  */
 final readonly class UsageInvoiceOptIn
 {
+    /**
+     * @param bool $invoiceOnlyAttested Must be true: the explicit consent to scheduled issuance.
+     * @param string|null $buyerEmail Address to bill. Custd platform staff must send it; members omit it.
+     */
     public function __construct(
         public bool $invoiceOnlyAttested,
+        public ?string $buyerEmail = null,
     ) {
     }
 
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        return [
+        $body = [
             'invoiceOnlyAttested' => $this->invoiceOnlyAttested,
         ];
+        if ($this->buyerEmail !== null) {
+            $body['buyerEmail'] = $this->buyerEmail;
+        }
+
+        return $body;
     }
 }

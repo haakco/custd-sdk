@@ -8,9 +8,10 @@ COMPANY_ID = {"in": "query", "name": "companyId", "schema": STRING}
 COMPANY_HEADER = {"in": "header", "name": "X-Custd-Company-Id", "schema": STRING}
 
 
-def module(description: dict, op: dict | None = None, kind: dict | None = None, **config: object) -> str:
-    """The module of one described call. op and kind are its entries in the names file."""
-    entries = {"clients": {"things": CLIENTS["things"]}, "operations": {"saveThing": op or {}},
+def module(description: dict, op: dict | None = None, kind: dict | None = None, client: dict | None = None,
+           **config: object) -> str:
+    """The module of one described call. op, kind and client are its entries in the names file."""
+    entries = {"clients": {"things": CLIENTS["things"] | (client or {})}, "operations": {"saveThing": op or {}},
                "types": {"admin-api:Thing": kind or {}}}
     api = contract(description, **config)
     names = Names("rust", entries, api)
@@ -66,6 +67,14 @@ class CallTest(unittest.TestCase):
         text = module(document(operation(parameters=[owner])))
         self.assertIn("(OWNING_USER, self.owning_user())", text)
         self.assertNotIn("owning_user_uuid", text)
+
+    def test_the_client_can_give_the_company_a_call_describes(self) -> None:
+        company = COMPANY_ID | {"name": "companySlug"}
+        text = module(document(operation(parameters=[company])), client={"acting_company": True})
+        self.assertIn("&[], self.acting_company())", text)
+        self.assertNotIn("company_slug", text)
+        self.assertNotIn("acting_company", module(document(operation()), client={"acting_company": True}))
+        self.assertIn("company_slug: Option<&str>", module(document(operation(parameters=[company]))))
 
     def test_an_enum_parameter_can_stay_text(self) -> None:
         kind = {"in": "query", "name": "kind", "schema": {"type": "string", "enum": ["a", "b"]}}

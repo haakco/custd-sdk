@@ -6,8 +6,8 @@
 #
 # clients:    client: the public class. file: the generated trait it uses. namespace: where the types of the area are,
 #             below HaakCo\Custd. objects: arguments that carry several parameters in every method of the client.
-#             options: the class whose properties hold the values of its `headers`. headers: the handwritten method of
-#             the client that gives a header, so it is no argument. public: the client has no token, so it
+#             options: the class whose properties hold the values of its `headers`. given: the handwritten method of the
+#             client that gives a header or a query parameter, so it is no argument. public: the client has no token, so it
 #             may hold calls that need no sign-in.
 # operations: client: the class that holds the method, when it is not the client of the area. The first operation of a
 #             client that no area names gives its `file`.
@@ -77,7 +77,7 @@ clients:
   rls: {client: Admin\OperationsClient, file: Admin/OperationsClientOperations, namespace: Admin\Operations}
   ingest_claims: {client: Admin\OperationsClient, file: Admin/OperationsClientOperations, namespace: Admin\Operations}
   sdk_usage: {client: Admin\OperationsClient, file: Admin/OperationsClientOperations, namespace: Admin\Operations}
-  data_cleanup: {client: Ingest\OperationsClient, file: Ingest/OperationsClientOperations, namespace: Ingest, headers: {X-Custd-Effective-Company: actingCompany}}
+  data_cleanup: {client: Ingest\OperationsClient, file: Ingest/OperationsClientOperations, namespace: Ingest, given: {X-Custd-Effective-Company: actingCompany}}
   site_access_logs: {client: Admin\SiteAccessLogClient, file: Admin/SiteAccessLogClientOperations, namespace: Admin\SiteDomain}
   error_capture: {client: Admin\SiteClient, file: Admin/SiteClientOperations, namespace: Admin\Site}
   error_issues: {client: Admin\ErrorIssueClient, file: Admin/ErrorIssueClientOperations, namespace: Admin\ErrorIssue}
@@ -129,17 +129,17 @@ clients:
   reporting: {client: Reporting\Client, file: Reporting/ClientOperations, namespace: Admin\ReportingPack}
   time_plan_exports: {client: Reporting\DashboardDataClient, file: Reporting/DashboardDataClientOperations, namespace: Reporting\Data}
   telemetry: {client: Analytics\ReadClient, file: Analytics/ReadClientOperations, namespace: Analytics\Telemetry}
-  merchant: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront}
-  partners: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront}
-  storefront_admin: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront}
-  storefront: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront}
-  storefront_usage: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront}
+  merchant: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront, given: {companySlug: actingCompany}}
+  partners: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront, given: {companySlug: actingCompany}}
+  storefront_admin: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront, given: {companySlug: actingCompany}}
+  storefront: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront, given: {companySlug: actingCompany}}
+  storefront_usage: {client: Storefront\Client, file: Storefront/ClientOperations, namespace: Storefront, given: {companySlug: actingCompany}}
   files: {client: Files\Client, file: Files/ClientOperations, namespace: Files}
   file_buckets: {client: Files\Client, file: Files/ClientOperations, namespace: Files}
   ingest: {client: CustdClient, file: CustdClientOperations, namespace: Ingest}
   collector: {client: CustdClient, file: CustdClientOperations, namespace: Ingest}
   parser_preview: {client: Parsers\Client, file: Parsers/ClientOperations, namespace: Parsers}
-  ingest_operations: {client: Ingest\OperationsClient, file: Ingest/OperationsClientOperations, namespace: Ingest, headers: {X-Custd-Effective-Company: actingCompany}}
+  ingest_operations: {client: Ingest\OperationsClient, file: Ingest/OperationsClientOperations, namespace: Ingest, given: {X-Custd-Effective-Company: actingCompany}}
   account: {client: Ingest\OperationsClient, file: Ingest/OperationsClientOperations, namespace: Ingest}
   mobile_errors: {client: App\PublicReadClient, file: App/PublicReadClientOperations, namespace: ErrorTracking, public: true}
   app_notifications: {client: AppNotifications\Client, file: AppNotifications/ClientOperations, namespace: AppNotifications}
@@ -880,11 +880,11 @@ operations:
   applyInvoiceSetOff: {method: applyStorefrontSetOff, args: [storefront, invoiceUuid=invoice]}
   getInvoiceSetOffEligibility: {method: getStorefrontSetOffEligibility, args: [storefront, invoiceUuid=invoice]}
   getStorefrontQuote: {method: getQuote, args: [storefront, quoteUuid=quote]}
-  checkoutStorefrontQuote: {method: checkout, args: [storefront, quoteUuid=quote]}
-  invoiceStorefrontQuote: {method: issueStorefrontInvoice, args: [storefront, quoteUuid=quote]}
+  checkoutStorefrontQuote: {method: checkout, args: [storefront, quoteUuid=quote, buyer=body]}
+  invoiceStorefrontQuote: {method: issueStorefrontInvoice, args: [storefront, quoteUuid=quote, buyer=body]}
   createUsageEnrollment: {method: enrollUsage}
   listUsageEnrollments: {objects: {request: {class: Storefront\UsagePageRequest, names: {storefront: storefront, before: before}}}}
-  issueUsageInvoice: {args: [storefront, enrollmentUuid=enrollment]}
+  issueUsageInvoice: {args: [storefront, enrollmentUuid=enrollment, buyer=body]}
   scheduleUsageInvoice: {args: [storefront, enrollmentUuid=enrollment, request]}
   getUsageSchedule: {args: [storefront, enrollmentUuid=enrollment]}
   cancelUsageSchedule: {args: [storefront, enrollmentUuid=enrollment]}
@@ -1275,6 +1275,7 @@ types:
   admin-api:ExpectationState: Admin\WorkflowTiming\WorkflowTimingState
   admin-api:Export: {name: Admin\ProtectedDomain\ProtectedDomainExport, by_hand: Holds the ETag of the answer beside its body.}
   admin-api:ExportAuditEventsFormat: Admin\Audit\AuditExportFormat
+  admin-api:ExportAuditEventsOutcome: Admin\Audit\AuditOutcome
   admin-api:ExportAuditEventsScope: Admin\Audit\AuditScope
   admin-api:ExportedName: Admin\ProtectedDomain\ProtectedDomainExportName
   admin-api:ExportedNameSource: Admin\ProtectedDomain\ProtectedDomainSource
@@ -1330,6 +1331,7 @@ types:
   admin-api:LighthouseScores: Admin\SiteDomain\SiteLighthouseScores
   admin-api:ListAdminUsersGlobalState: Admin\User\AdminUserGlobalState
   admin-api:ListAdminUsersMembershipState: Admin\User\AdminUserMembershipState
+  admin-api:ListAuditEventsOutcome: Admin\Audit\AuditOutcome
   admin-api:ListAuditEventsScope: Admin\Audit\AuditScope
   admin-api:ListDataScopeGrantsKind: Admin\DataScope\DataScopePrincipalKind
   admin-api:ListErrorIssuesSort: Admin\ErrorIssue\ErrorIssueSort
@@ -1948,6 +1950,7 @@ types:
   billing:InvoiceSetOffReversal: Storefront\SetOffReversal
   billing:InvoiceStatus: {kind: enum}
   billing:IssueCreditNoteRequest: Storefront\AdjustmentRequest
+  billing:IssueForCompany: {name: Storefront\InvoiceBuyer, required: [buyerEmail]}
   billing:IssueUsageResultStatus: {name: Storefront\UsageIssuanceStatus, kind: enum}
   billing:MerchantTestRequest: Storefront\VerifyMerchant
   billing:MerchantTestResult: Storefront\VerifyMerchantResult
@@ -2002,6 +2005,7 @@ types:
   billing:TariffRevision: Storefront\UsageTariffRevision
   billing:TaxRate: Storefront\UsageTax
   billing:UsageEnrollmentItemStatus: Storefront\UsageEnrollmentStatus
+  billing:UsageScheduleConsentBasis: {name: Storefront\UsageConsentBasis, kind: enum}
   billing:UsageScheduleState: {kind: enum}
   billing:UsageScope: Storefront\UsageInvoiceScope
   billing:WindowEvidence: Storefront\UsageWindowEvidence

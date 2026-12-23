@@ -224,7 +224,6 @@ pub struct PartnerProductTermsVersion {
     pub terms_uuid: String,
     pub partner_company_uuid: String,
     pub effective_from: String,
-    pub recorded_by_user_uuid: String,
     pub currency: String,
     pub unit_cost: String,
     pub seller_cut: String,
@@ -232,6 +231,10 @@ pub struct PartnerProductTermsVersion {
     pub signed_agreement_attested: bool,
     pub agreement_date: String,
     pub agreement_reference: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recorded_by_client_id: Option<String>,
+    #[serde(default)]
+    pub recorded_by_user_uuid: String,
 }
 
 /// Publish product terms.
@@ -412,10 +415,13 @@ pub struct ReferralTermsVersion {
     pub effective_from: String,
     pub agreement_date: String,
     pub agreement_reference: String,
-    pub recorded_by_user_uuid: String,
     pub share: String,
     pub months: i64,
     pub hold_days: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recorded_by_client_id: Option<String>,
+    #[serde(default)]
+    pub recorded_by_user_uuid: String,
 }
 
 /// Registered partner.
@@ -539,18 +545,19 @@ impl CustdClient {
         let path = api_path(
             "/api/v1/billing/partners".to_owned(),
             &[("after", query.after.clone())],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Invite a billing partner.
     pub fn create_billing_partner_invitation(&self) -> Result<BillingPartnerInvitation> {
-        self.call(
-            Method::Post,
-            "/api/v1/billing/partners/invitations",
-            NO_BODY,
-        )
+        let path = api_path(
+            "/api/v1/billing/partners/invitations".to_owned(),
+            &[],
+            self.acting_company(),
+        );
+        self.call(Method::Post, &path, NO_BODY)
     }
 
     /// Accept a partner invitation.
@@ -558,11 +565,12 @@ impl CustdClient {
         &self,
         request: &AcceptBillingPartnerInvitationRequest,
     ) -> Result<AcceptedBillingPartnerInvitation> {
-        self.call(
-            Method::Post,
-            "/api/v1/billing/partners/invitations/accept",
-            Some(request),
-        )
+        let path = api_path(
+            "/api/v1/billing/partners/invitations/accept".to_owned(),
+            &[],
+            self.acting_company(),
+        );
+        self.call(Method::Post, &path, Some(request))
     }
 
     /// List referrals that need review.
@@ -573,16 +581,20 @@ impl CustdClient {
         let path = api_path(
             "/api/v1/billing/partners/referral-reviews".to_owned(),
             &[("before", query.before.clone())],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Retry a referral that needs review.
     pub fn retry_referral_review(&self, attribution: &str) -> Result<ReferralReviewRetry> {
-        let path = format!(
-            "/api/v1/billing/partners/referral-reviews/{}/retry",
-            path_value(attribution)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/partners/referral-reviews/{}/retry",
+                path_value(attribution)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, NO_BODY)
     }
@@ -595,7 +607,7 @@ impl CustdClient {
         let path = api_path(
             "/api/v1/billing/partners/sellers".to_owned(),
             &[("after", query.after.clone())],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -606,9 +618,13 @@ impl CustdClient {
         seller: &str,
         request: &RecordPartnerSettlementPreferenceRequest,
     ) -> Result<PartnerSettlementPreference> {
-        let path = format!(
-            "/api/v1/billing/partners/sellers/{}/settlement-preference",
-            path_value(seller)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/partners/sellers/{}/settlement-preference",
+                path_value(seller)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, Some(request))
     }
@@ -618,9 +634,13 @@ impl CustdClient {
         &self,
         seller: &str,
     ) -> Result<PartnerSettlementSelection> {
-        let path = format!(
-            "/api/v1/billing/partners/sellers/{}/settlement-preference",
-            path_value(seller)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/partners/sellers/{}/settlement-preference",
+                path_value(seller)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -631,18 +651,26 @@ impl CustdClient {
         seller: &str,
         request: &RecordPartnerTaxDisclosureRequest,
     ) -> Result<PartnerTaxDisclosure> {
-        let path = format!(
-            "/api/v1/billing/partners/sellers/{}/tax-disclosure",
-            path_value(seller)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/partners/sellers/{}/tax-disclosure",
+                path_value(seller)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, Some(request))
     }
 
     /// Get the tax status you disclosed to a seller.
     pub fn get_seller_tax_disclosure(&self, seller: &str) -> Result<PartnerTaxDisclosureSelection> {
-        let path = format!(
-            "/api/v1/billing/partners/sellers/{}/tax-disclosure",
-            path_value(seller)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/partners/sellers/{}/tax-disclosure",
+                path_value(seller)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -659,7 +687,7 @@ impl CustdClient {
                 path_value(partner)?
             ),
             &[("asOf", Some(query.as_of.clone()))],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -670,7 +698,11 @@ impl CustdClient {
         partner: &str,
         request: &RecordPartnerPayoutRequest,
     ) -> Result<PartnerPayout> {
-        let path = format!("/api/v1/billing/partners/{}/payouts", path_value(partner)?);
+        let path = api_path(
+            format!("/api/v1/billing/partners/{}/payouts", path_value(partner)?),
+            &[],
+            self.acting_company(),
+        );
         self.call(Method::Post, &path, Some(request))
     }
 
@@ -685,7 +717,7 @@ impl CustdClient {
                 path_value(&query.partner_company_uuid)?
             ),
             &[("before", query.before.clone())],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -696,9 +728,13 @@ impl CustdClient {
         partner: &str,
         request: &PublishReferralTerms,
     ) -> Result<ReferralCodeTerms> {
-        let path = format!(
-            "/api/v1/billing/partners/{}/referral-terms",
-            path_value(partner)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/partners/{}/referral-terms",
+                path_value(partner)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, Some(request))
     }
@@ -715,7 +751,7 @@ impl CustdClient {
                 path_value(partner)?
             ),
             &[("before", query.before.clone())],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -725,9 +761,13 @@ impl CustdClient {
         &self,
         partner: &str,
     ) -> Result<PartnerSettlementSelection> {
-        let path = format!(
-            "/api/v1/billing/partners/{}/settlement-preference",
-            path_value(partner)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/partners/{}/settlement-preference",
+                path_value(partner)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -737,9 +777,13 @@ impl CustdClient {
         &self,
         partner: &str,
     ) -> Result<PartnerTaxDisclosureSelection> {
-        let path = format!(
-            "/api/v1/billing/partners/{}/tax-disclosure",
-            path_value(partner)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/partners/{}/tax-disclosure",
+                path_value(partner)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -759,7 +803,7 @@ impl CustdClient {
                 ("month", Some(query.month.clone())),
                 ("cursor", query.cursor.clone()),
             ],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -771,10 +815,14 @@ impl CustdClient {
         offer: &str,
         request: &PublishPartnerProductTermsRequest,
     ) -> Result<PartnerProductTermsVersion> {
-        let path = format!(
-            "/api/v1/billing/storefronts/{}/offers/{}/partner-terms",
-            path_value(storefront)?,
-            path_value(offer)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/storefronts/{}/offers/{}/partner-terms",
+                path_value(storefront)?,
+                path_value(offer)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, Some(request))
     }
@@ -791,7 +839,7 @@ impl CustdClient {
                 path_value(&query.offer_uuid)?
             ),
             &[("before", query.before.clone())],
-            None,
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }

@@ -30,8 +30,7 @@ type AuditListOptions struct {
 	ResourceType string
 	// Optional resource_id filter.
 	ResourceID string
-	// Optional outcome metadata filter.
-	Outcome string
+	Outcome    AuditOutcome
 	// Optional request or operation correlation filter.
 	CorrelationID string
 	// Only events of this auth environment.

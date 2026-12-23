@@ -43,13 +43,29 @@ export type AdminAuditEvent = {
   /** Further facts about the action; the keys depend on the action. */
   details?: Record<string, unknown>;
   domainHistory?: AdminAuditDomainHistory;
+  /** HTTP method. */
+  method?: string;
   network?: AdminAuditNetworkDisclosure;
   operationId?: string;
+  /** Route pattern. */
+  path?: string;
+  /** Permission the action needs. */
+  permission?: string;
   resourceId?: string;
+  /** Custd service that handled the request. */
+  service?: string;
 };
 
 /** Audit event outcome. */
-export type AdminAuditOutcome = "attempted" | "success" | "failure" | "denied" | "pending" | "unknown";
+export type AdminAuditOutcome =
+  | "attempted"
+  | "success"
+  | "failure"
+  | "denied"
+  | "pending"
+  | "viewed"
+  | "not_recorded"
+  | "unknown";
 
 /** Audit list cursor. */
 export type AdminAuditListCursor = {
@@ -85,8 +101,30 @@ export type AdminAuditRetentionDisclosure = {
 /** Export format. */
 export type AdminAuditExportFormat = "csv" | "json";
 
+/** Export audit events outcome. */
+export type ExportAuditEventsOutcome =
+  | "attempted"
+  | "success"
+  | "failure"
+  | "denied"
+  | "pending"
+  | "viewed"
+  | "not_recorded"
+  | "unknown";
+
 /** Tenant scope by default; global scope is system-admin only. */
 export type AdminAuditScope = "tenant" | "global";
+
+/** List audit events outcome. */
+export type ListAuditEventsOutcome =
+  | "attempted"
+  | "success"
+  | "failure"
+  | "denied"
+  | "pending"
+  | "viewed"
+  | "not_recorded"
+  | "unknown";
 
 /** Reporting pack audit event. */
 export type AdminReportingPackAuditEvent = {
@@ -123,8 +161,7 @@ export type AdminAuditListOptions = CompanyRequestOptions & {
   resourceType?: string;
   /** Optional resource_id filter. */
   resourceId?: string;
-  /** Optional outcome metadata filter. */
-  outcome?: string;
+  outcome?: ListAuditEventsOutcome;
   /** Optional request or operation correlation filter. */
   correlationId?: string;
   /** Only events of this auth environment. */
