@@ -12,7 +12,7 @@
       "processing-api.openapi.yaml": "d31a3749a60198f53be222f7c594bcb55534a2d480da7148e40b15a13c90be16",
       "project-secrets.openapi.yaml": "576e383a3f9523f5138d5641f0238711752270eec127a163a97101f8fb029df7",
       "schema-registry.openapi.yaml": "588fb96356ab64b7e633334170309abdfed5349b3ef4146f63aa5988f7bf6f7d",
-      "support-api.openapi.yaml": "b917d88efd04cda1a50cefa0cea72e344e159d99c51fc7ca8eeb7b6f445689f3"
+      "support-api.openapi.yaml": "cb90aced81dfaa43705a9b8e87327f233244d1eb5c097fbe6d7359356f584bd8"
     }
   },
   "operations": [
