@@ -206,6 +206,14 @@ final class AdminClientTest extends TestCase
         ], $definition->toPayload());
     }
 
+    public function testTimePlanDefinitionReadsMissingModeAndAutoAdvanceAsTheirDefaults(): void
+    {
+        $definition = Definition::fromPayload(["horizonMs" => 60000, "blocks" => []]);
+
+        $this->assertSame("proportional_current", $definition->redistributionMode);
+        $this->assertFalse($definition->autoAdvance);
+    }
+
     public function testTimePlanDefinitionRejectsDuplicateThresholdTriggers(): void
     {
         $this->expectException(\InvalidArgumentException::class);

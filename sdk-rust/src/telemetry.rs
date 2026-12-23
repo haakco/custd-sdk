@@ -200,13 +200,13 @@ pub struct UpsertTelemetrySavedQueryRequest {
 
 /// Narrows a trace search. Times are RFC 3339.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
-#[serde(rename_all = "PascalCase")]
+#[serde(rename_all = "camelCase")]
 pub struct TelemetryTraceFilter {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub service_name: Option<String>,
-    #[serde(rename = "HTTPRoute", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub http_route: Option<String>,
-    #[serde(rename = "MinDurationMS", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub min_duration_ms: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub errors_only: Option<bool>,
@@ -222,13 +222,13 @@ pub struct TelemetryTraceFilter {
 
 /// Narrows a log search. Times are RFC 3339.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
-#[serde(rename_all = "PascalCase")]
+#[serde(rename_all = "camelCase")]
 pub struct TelemetryLogFilter {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub service_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub severity: Option<String>,
-    #[serde(rename = "TraceID", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub route: Option<String>,
@@ -246,11 +246,11 @@ pub struct TelemetryLogFilter {
 
 /// Selects the logs within `window` either side of `anchor` (RFC 3339; now when unset).
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
-#[serde(rename_all = "PascalCase")]
+#[serde(rename_all = "camelCase")]
 pub struct TelemetryLogContextRequest {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub service_name: Option<String>,
-    #[serde(rename = "TraceID", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub anchor: Option<String>,
@@ -265,13 +265,13 @@ pub struct TelemetryLogContextRequest {
 
 /// Names an incident by any one of its trace, issue, route, service or Site. Times are RFC 3339.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize)]
-#[serde(rename_all = "PascalCase")]
+#[serde(rename_all = "camelCase")]
 pub struct TelemetryIncidentRequest {
-    #[serde(rename = "TraceID", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<String>,
-    #[serde(rename = "IssueUUID", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub issue_uuid: Option<String>,
-    #[serde(rename = "SiteUUID", skip_serializing_if = "Option::is_none")]
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub site_uuid: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub service: Option<String>,
@@ -288,7 +288,7 @@ pub struct TelemetryIncidentRequest {
 pub struct TelemetryRuntimeHealthQuery {
     pub service: Option<String>,
     pub route: Option<String>,
-    /// 1 to 720; 24 when unset.
+    /// 1 to 720; anything else, or unset, means 24.
     pub window_hours: Option<i64>,
 }
 

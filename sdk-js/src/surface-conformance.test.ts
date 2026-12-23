@@ -36,11 +36,12 @@ type Operation = {
   sdk: "required" | "excluded";
   example?: string;
   query?: { name: string; required: boolean }[];
+  body?: { name: string; required: boolean }[];
 };
 
 type Example = { minimal: unknown; maximal: unknown };
 
-type RecordedRequest = { method: string; url: string };
+type RecordedRequest = { method: string; url: string; body?: RequestInit["body"] };
 
 const apiRoot = new URL("../../contract-fixtures/api/", import.meta.url);
 const readJson = <T>(path: string): T => JSON.parse(readFileSync(new URL(path, apiRoot), "utf8")) as T;
@@ -57,7 +58,7 @@ function json(body: unknown): Response {
 
 function newClients(respond: () => Response, requests: RecordedRequest[], actingCompanySlug?: string): Clients {
   const fetchImpl = (async (url: unknown, init?: RequestInit) => {
-    requests.push({ method: init?.method ?? "GET", url: String(url) });
+    requests.push({ method: init?.method ?? "GET", url: String(url), body: init?.body });
     return respond();
   }) as typeof fetch;
   return {
@@ -80,6 +81,20 @@ function newClients(respond: () => Response, requests: RecordedRequest[], acting
     }),
     fetch: fetchImpl,
   };
+}
+
+/** Every body field the call wrongly leaves out or sends without the operation listing it. */
+function wrongBodyFields(operation: Operation, body: RecordedRequest["body"]): string[] {
+  if (!operation.body?.length) return [];
+  const sent = Object.keys(JSON.parse(String(body ?? "{}")) as Record<string, unknown>);
+  const known = operation.body.map((field) => field.name);
+  const missing = operation.body.filter((field) => field.required && !sent.includes(field.name));
+  return [
+    ...missing.map((field) => `${operation.id} ${field.name} is required but not sent`),
+    ...sent
+      .filter((name) => !known.includes(name))
+      .map((name) => `${operation.id} ${name} is not in the API description`),
+  ];
 }
 
 function expectedPath(operation: Operation, params: Record<string, string> = {}): string {
@@ -106,6 +121,8 @@ const grant = {
 };
 const timePlan = {
   horizonMs: 60_000,
+  redistributionMode: "proportional_current",
+  autoAdvance: false,
   blocks: [{ uuid: "block-1", semanticKey: "focus", title: "Focus", basis: "absolute" as const }],
 };
 const event = {
@@ -716,7 +733,12 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/dns-expectations",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.setDNSExpectations("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.setDNSExpectations(
+        "domainUuid-1",
+        { expectations: [{ host: "example", match: "exact", recordType: "A", values: ["example"] }] },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/dns-history",
@@ -736,7 +758,17 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/moves",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.startDomainMove("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.startDomainMove(
+        "domainUuid-1",
+        {
+          direction: "move_in",
+          durationHours: 1,
+          expectedRecords: [{ host: "example", match: "exact", recordType: "A", values: ["example"] }],
+          requiredMatches: 1,
+        },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/moves/{moveUuid}",
@@ -747,7 +779,12 @@ const baselineRows: Row[] = [
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/moves/{moveUuid}/extend",
     params: { domainUuid: "domainUuid-1", moveUuid: "moveUuid-1" },
     call: (c) =>
-      c.custd.admin.siteDomains.extendDomainMove("domainUuid-1", "moveUuid-1", dto(), { companySlug: "acme" }),
+      c.custd.admin.siteDomains.extendDomainMove(
+        "domainUuid-1",
+        "moveUuid-1",
+        { addHours: 1 },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/moves/{moveUuid}/cancel",
@@ -762,7 +799,19 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/dmarc-reports",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.addDMARCReport("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.addDMARCReport(
+        "domainUuid-1",
+        {
+          periodEnd: "2026-11-20T06:00:00Z",
+          periodStart: "2026-11-20T06:00:00Z",
+          policyDomain: "example",
+          reportKey: "example",
+          reporter: "example",
+          sources: [{ address: "example", disposition: "none", dkimAligned: true, messages: 1, spfAligned: true }],
+        },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/mail-check",
@@ -782,7 +831,18 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/mail-complaints",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.addMailComplaint("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.addMailComplaint(
+        "domainUuid-1",
+        {
+          incidents: 1,
+          provider: "yahoo",
+          reportKey: "example",
+          reportedAt: "2026-11-20T06:00:00Z",
+          reportedDomains: ["example"],
+        },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api GET /api/v1/site-domains/{domainUuid}/mail-postmaster",
@@ -792,12 +852,22 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/mail-postmaster",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.addMailPostmasterReading("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.addMailPostmasterReading(
+        "domainUuid-1",
+        { metricDate: "2026-11-20", polledAt: "2026-11-20T06:00:00Z", spamRate: 1.5, status: "ok" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/mail-senders",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.setMailSenders("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.setMailSenders(
+        "domainUuid-1",
+        { senders: [{ address: "example", name: "example" }] },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections/sitemap",
@@ -1057,29 +1127,55 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PATCH /api/v1/admin/data-label-values/{valueUuid}",
     params: { valueUuid: "uuid-1" },
-    call: (c) => c.custd.admin.dataLabels.updateValue("uuid-1", dto()),
+    call: (c) => c.custd.admin.dataLabels.updateValue("uuid-1", { description: "example", displayName: "example" }),
   },
   {
     id: "admin-api PATCH /api/v1/admin/data-labels/{definitionUuid}",
     params: { definitionUuid: "uuid-1" },
-    call: (c) => c.custd.admin.dataLabels.update("uuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.dataLabels.update("uuid-1", {
+        allowedScopes: ["example"],
+        description: "example",
+        displayName: "example",
+        intendedUse: "example",
+        propagationPolicy: "none",
+        sensitivity: "public",
+        synonyms: ["example"],
+      }),
   },
   {
     id: "admin-api PATCH /api/v1/admin/measurement/predictions/definitions/{definitionUuid}",
     params: { definitionUuid: "definitionUuid-1" },
-    call: (c) => c.custd.admin.predictions.updateDefinition("companySlug-1", "definitionUuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.predictions.updateDefinition("companySlug-1", "definitionUuid-1", {
+        definition_key: "example",
+        description: "example",
+        display_name: "example",
+        revision: 1,
+      }),
   },
   {
     id: "admin-api PATCH /api/v1/admin/oauth-clients/{clientId}/scopes",
     params: { clientId: "clientId-1" },
-    call: (c) => c.custd.admin.oauthClients.updateScopes("clientId-1", dto()),
+    call: (c) =>
+      c.custd.admin.oauthClients.updateScopes("clientId-1", {
+        scopes: ["example"],
+      }),
   },
   {
     id: "admin-api PUT /api/v1/admin/oauth-clients/{clientId}/roles",
     params: { clientId: "clientId-1" },
-    call: (c) => c.custd.admin.oauthClients.setRoles("clientId-1", dto()),
+    call: (c) =>
+      c.custd.admin.oauthClients.setRoles("clientId-1", {
+        capabilities: ["example"],
+        permissions: ["example"],
+        roles: ["tenant_admin"],
+      }),
   },
-  { id: "admin-api PATCH /api/v1/app/profile", call: (c) => c.profile.update(dto()) },
+  {
+    id: "admin-api PATCH /api/v1/app/profile",
+    call: (c) => c.profile.update({ address: {}, values: [{ fieldKey: "example", value: "example" }] }),
+  },
   {
     id: "admin-api PATCH /api/v1/producer-provisioning/{clientId}/environment",
     params: { clientId: "clientId-1" },
@@ -1107,17 +1203,24 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/delete",
     params: { projectId: "projectId-1" },
-    call: (c) => c.custd.admin.authProjects.deleteProject("projectId-1", dto()),
+    call: (c) => c.custd.admin.authProjects.deleteProject("projectId-1", { confirmSlug: "example" }),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments",
     params: { projectId: "projectId-1" },
-    call: (c) => c.custd.admin.authProjects.createEnvironment("projectId-1", dto()),
+    call: (c) =>
+      c.custd.admin.authProjects.createEnvironment("projectId-1", {
+        audienceEntitlementMode: "organisation_membership",
+        identityMode: "isolated",
+        name: "example",
+        slug: "example",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/delete",
     params: { projectId: "projectId-1", environmentId: "environmentId-1" },
-    call: (c) => c.custd.admin.authProjects.deleteEnvironment("projectId-1", "environmentId-1", dto()),
+    call: (c) =>
+      c.custd.admin.authProjects.deleteEnvironment("projectId-1", "environmentId-1", { confirmSlug: "example" }),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/memberships/revoke",
@@ -1133,23 +1236,47 @@ const baselineRows: Row[] = [
         "environmentId-1",
         "directoryId-1",
         "providerSubject-1",
-        dto(),
+        { organisationId: "0198a3b2-0000-7000-8000-000000000001" },
       ),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/offboard",
     params: { projectId: "projectId-1", environmentId: "environmentId-1" },
-    call: (c) => c.custd.admin.authProjects.offboardEnvironment("projectId-1", "environmentId-1", dto()),
+    call: (c) =>
+      c.custd.admin.authProjects.offboardEnvironment("projectId-1", "environmentId-1", { confirmSlug: "example" }),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/preview",
     params: { projectId: "projectId-1", environmentId: "environmentId-1" },
-    call: (c) => c.custd.admin.authProjects.previewEnvironmentDesiredState("projectId-1", "environmentId-1", dto()),
+    call: (c) =>
+      c.custd.admin.authProjects.previewEnvironmentDesiredState("projectId-1", "environmentId-1", {
+        desiredState: {
+          audiences: [
+            {
+              allowedOrigins: ["example"],
+              audience: "example",
+              postLogoutRedirectUris: ["example"],
+              publicClient: true,
+              redirectUris: ["example"],
+            },
+          ],
+          displayName: "example",
+          displayNameSource: "",
+          identityMode: "isolated",
+          registrationPolicy: "invite_only",
+        },
+        expectedRevision: 1,
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/releases",
     params: { projectId: "projectId-1", environmentId: "environmentId-1" },
-    call: (c) => c.custd.admin.authProjects.createAppRelease("projectId-1", "environmentId-1", dto()),
+    call: (c) =>
+      c.custd.admin.authProjects.createAppRelease("projectId-1", "environmentId-1", {
+        files: [{ contentType: "example", path: "example", sha256: "example", size: 1 }],
+        label: "example",
+        routing: {},
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/releases/{releaseId}/files",
@@ -1178,7 +1305,20 @@ const baselineRows: Row[] = [
     params: { valueUuid: "uuid-1" },
     call: (c) => c.custd.admin.dataLabels.disableValue("uuid-1"),
   },
-  { id: "admin-api POST /api/v1/admin/data-labels", call: (c) => c.custd.admin.dataLabels.create(dto()) },
+  {
+    id: "admin-api POST /api/v1/admin/data-labels",
+    call: (c) =>
+      c.custd.admin.dataLabels.create({
+        allowedScopes: ["example"],
+        description: "example",
+        displayName: "example",
+        intendedUse: "example",
+        key: "example",
+        propagationPolicy: "none",
+        sensitivity: "public",
+        synonyms: ["example"],
+      }),
+  },
   {
     id: "admin-api POST /api/v1/admin/data-labels/{definitionUuid}/disable",
     params: { definitionUuid: "uuid-1" },
@@ -1187,7 +1327,12 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/admin/data-labels/{definitionUuid}/values",
     params: { definitionUuid: "uuid-1" },
-    call: (c) => c.custd.admin.dataLabels.createValue("uuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.dataLabels.createValue("uuid-1", {
+        description: "example",
+        displayName: "example",
+        value: "example",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/data-scopes/{scopeUuid}/disable",
@@ -1201,12 +1346,22 @@ const baselineRows: Row[] = [
   },
   {
     id: "admin-api POST /api/v1/admin/measurement/predictions/definitions",
-    call: (c) => c.custd.admin.predictions.createDefinition("companySlug-1", dto()),
+    call: (c) =>
+      c.custd.admin.predictions.createDefinition("companySlug-1", {
+        definition_key: "example",
+        description: "example",
+        display_name: "example",
+        project_kind: "deadline_forecast",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/activate",
     params: { definitionUuid: "definitionUuid-1" },
-    call: (c) => c.custd.admin.predictions.activateVersion("companySlug-1", "definitionUuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.predictions.activateVersion("companySlug-1", "definitionUuid-1", {
+        reason: "example",
+        version_uuid: "example",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/archive",
@@ -1221,7 +1376,11 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/publish",
     params: { definitionUuid: "definitionUuid-1" },
-    call: (c) => c.custd.admin.predictions.publishVersion("companySlug-1", "definitionUuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.predictions.publishVersion("companySlug-1", "definitionUuid-1", {
+        created_by: "example",
+        definition: {},
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/resume",
@@ -1235,7 +1394,15 @@ const baselineRows: Row[] = [
   },
   {
     id: "admin-api POST /api/v1/admin/measurement/predictions/sources",
-    call: (c) => c.custd.admin.predictions.createSignalSource("companySlug-1", dto()),
+    call: (c) =>
+      c.custd.admin.predictions.createSignalSource("companySlug-1", {
+        configuration: {},
+        description: "example",
+        display_name: "example",
+        poll_interval_seconds: 1,
+        source_key: "example",
+        source_mode: "example",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/measurement/predictions/sources/{sourceUuid}/activate",
@@ -1249,25 +1416,65 @@ const baselineRows: Row[] = [
   },
   {
     id: "admin-api POST /api/v1/admin/measurement/projects",
-    call: (c) => c.custd.admin.measurement.projects.create(dto()),
+    call: (c) =>
+      c.custd.admin.measurement.projects.create({
+        companySlug: "example",
+        description: "example",
+        kind: "deadline_forecast",
+        name: "example",
+        projectCode: "example",
+        series: [
+          {
+            completionDirection: "example",
+            name: "example",
+            seriesCode: "example",
+            source: "example",
+            unitSlug: "example",
+          },
+        ],
+        target: { name: "example", state: "example", targetCode: "example", targetValue: 1.5 },
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/observations:bulk",
     params: { projectUuid: "projectUuid-1" },
-    call: (c) => c.custd.admin.measurement.projects.submitObservation("projectUuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.measurement.projects.submitObservation("projectUuid-1", {
+        observedAt: "2026-11-20T06:00:00Z",
+        seriesUuid: "example",
+        value: 1.5,
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/observations:csv",
     params: { projectUuid: "projectUuid-1" },
     call: (c) => c.custd.admin.measurement.projects.importCSVString("projectUuid-1", "csv-1", 1),
   },
-  { id: "admin-api POST /api/v1/admin/oauth-clients", call: (c) => c.custd.admin.oauthClients.create(dto()) },
+  {
+    id: "admin-api POST /api/v1/admin/oauth-clients",
+    call: (c) =>
+      c.custd.admin.oauthClients.create({
+        clientId: "example",
+        companySlug: "example",
+        displayName: "example",
+        environment: "example",
+        permissions: ["example"],
+        profile: "example",
+        purposeProfile: "example",
+        roles: ["tenant_admin"],
+        scopes: ["example"],
+        siteUuid: "example",
+      }),
+  },
   {
     id: "admin-api POST /api/v1/admin/oauth-clients/{clientId}/rotate-secret",
     params: { clientId: "clientId-1" },
     call: (c) => c.custd.admin.oauthClients.rotateSecret("clientId-1"),
   },
-  { id: "admin-api POST /api/v1/admin/offboarding", call: (c) => c.custd.admin.offboarding.requestOffboarding(dto()) },
+  {
+    id: "admin-api POST /api/v1/admin/offboarding",
+    call: (c) => c.custd.admin.offboarding.requestOffboarding({ confirmation: "example" }),
+  },
   {
     id: "admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/acknowledge",
     params: { requestUuid: "requestUuid-1" },
@@ -1293,23 +1500,43 @@ const baselineRows: Row[] = [
     params: { requestUuid: "requestUuid-1" },
     call: (c) => c.custd.admin.offboarding.retry("requestUuid-1"),
   },
-  { id: "admin-api POST /api/v1/admin/offboarding/schedules", call: (c) => c.custd.admin.offboarding.schedule(dto()) },
+  {
+    id: "admin-api POST /api/v1/admin/offboarding/schedules",
+    call: (c) =>
+      c.custd.admin.offboarding.schedule({
+        effectiveAt: "2026-11-20T06:00:00Z",
+        gracePeriodDays: 1,
+        reason: "example",
+        status: "example",
+        tenantSlug: "example",
+      }),
+  },
   {
     id: "admin-api POST /api/v1/admin/offboarding/schedules/{tenantSlug}/cancel",
     params: { tenantSlug: "tenantSlug-1" },
-    call: (c) => c.custd.admin.offboarding.cancelSchedule("tenantSlug-1", dto()),
+    call: (c) => c.custd.admin.offboarding.cancelSchedule("tenantSlug-1", { reason: "example" }),
   },
   {
     id: "admin-api POST /api/v1/admin/offboarding/{requestUuid}/cancel",
     params: { requestUuid: "requestUuid-1" },
-    call: (c) => c.custd.admin.offboarding.cancelRequest("requestUuid-1", dto()),
+    call: (c) => c.custd.admin.offboarding.cancelRequest("requestUuid-1", { reason: "example" }),
   },
   {
     id: "admin-api POST /api/v1/admin/offboarding/{requestUuid}/confirm",
     params: { requestUuid: "requestUuid-1" },
     call: (c) => c.custd.admin.offboarding.confirmRequest("requestUuid-1"),
   },
-  { id: "admin-api POST /api/v1/admin/privacy/erasures", call: (c) => c.custd.admin.privacyErasures.create(dto()) },
+  {
+    id: "admin-api POST /api/v1/admin/privacy/erasures",
+    call: (c) =>
+      c.custd.admin.privacyErasures.create({
+        companySlug: "example",
+        forceNow: true,
+        reason: "example",
+        redactionId: "example",
+        selector: { type: "example" },
+      }),
+  },
   {
     id: "admin-api POST /api/v1/admin/privacy/erasures/{requestUuid}/force",
     params: { requestUuid: "requestUuid-1" },
@@ -1318,11 +1545,41 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/admin/privacy/identifiers/{companySlug}/map",
     params: { companySlug: "companySlug-1" },
-    call: (c) => c.custd.admin.privacy.mapIdentifier("companySlug-1", dto()),
+    call: (c) => c.custd.admin.privacy.mapIdentifier("companySlug-1", { externalId: "example" }),
   },
   {
     id: "admin-api POST /api/v1/admin/reporting-packs/drafts",
-    call: (c) => c.custd.admin.reportingPacks.createDraft(dto()),
+    call: (c) =>
+      c.custd.admin.reportingPacks.createDraft({
+        definition: {
+          dimensions: [{ key: "example", label: "example", selector: "example" }],
+          displayName: "example",
+          enabled: true,
+          eventTypes: ["example"],
+          key: "example",
+          metrics: [{ calculation: "usage_charge", key: "example", kind: "count", label: "example" }],
+          owner: "example",
+          proof: {
+            forbiddenFields: ["example"],
+            key: "example",
+            outputLayout: "example",
+            safeMetadataFields: ["example"],
+            templates: ["example"],
+          },
+          templates: [
+            {
+              aggregation: "count",
+              allowedMetrics: ["example"],
+              eventTypes: ["example"],
+              maxRows: 1,
+              name: "example",
+              sourceModes: ["auto"],
+            },
+          ],
+          trust: { redactionGuard: ["example"], safeFields: ["example"] },
+          version: 1,
+        },
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/reporting-packs/drafts/{draftId}/publish",
@@ -1341,16 +1598,81 @@ const baselineRows: Row[] = [
   },
   {
     id: "admin-api POST /api/v1/admin/reporting-packs/preview",
-    call: (c) => c.custd.admin.reportingPacks.preview(dto()),
+    call: (c) =>
+      c.custd.admin.reportingPacks.preview({
+        definition: {
+          dimensions: [{ key: "example", label: "example", selector: "example" }],
+          displayName: "example",
+          enabled: true,
+          eventTypes: ["example"],
+          key: "example",
+          metrics: [{ calculation: "usage_charge", key: "example", kind: "count", label: "example" }],
+          owner: "example",
+          proof: {
+            forbiddenFields: ["example"],
+            key: "example",
+            outputLayout: "example",
+            safeMetadataFields: ["example"],
+            templates: ["example"],
+          },
+          templates: [
+            {
+              aggregation: "count",
+              allowedMetrics: ["example"],
+              eventTypes: ["example"],
+              maxRows: 1,
+              name: "example",
+              sourceModes: ["auto"],
+            },
+          ],
+          trust: { redactionGuard: ["example"], safeFields: ["example"] },
+          version: 1,
+        },
+        query: { metrics: ["example"], template: "example" },
+        tenantSlug: "example",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/reporting-packs/setup-templates/{kind}/bind",
     params: { kind: "kind-1" },
-    call: (c) => c.custd.admin.reportingPacks.bindSetupTemplate("kind-1", dto()),
+    call: (c) =>
+      c.custd.admin.reportingPacks.bindSetupTemplate("kind-1", {
+        bindings: { eventType: "example", resourceField: "example", severityField: "example" },
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/reporting-packs/validate",
-    call: (c) => c.custd.admin.reportingPacks.validate(dto()),
+    call: (c) =>
+      c.custd.admin.reportingPacks.validate({
+        definition: {
+          dimensions: [{ key: "example", label: "example", selector: "example" }],
+          displayName: "example",
+          enabled: true,
+          eventTypes: ["example"],
+          key: "example",
+          metrics: [{ calculation: "usage_charge", key: "example", kind: "count", label: "example" }],
+          owner: "example",
+          proof: {
+            forbiddenFields: ["example"],
+            key: "example",
+            outputLayout: "example",
+            safeMetadataFields: ["example"],
+            templates: ["example"],
+          },
+          templates: [
+            {
+              aggregation: "count",
+              allowedMetrics: ["example"],
+              eventTypes: ["example"],
+              maxRows: 1,
+              name: "example",
+              sourceModes: ["auto"],
+            },
+          ],
+          trust: { redactionGuard: ["example"], safeFields: ["example"] },
+          version: 1,
+        },
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/retention/policies/{tenantSlug}/apply",
@@ -1362,18 +1684,54 @@ const baselineRows: Row[] = [
     params: { tenantSlug: "tenantSlug-1" },
     call: (c) => c.custd.admin.retention.preview("tenantSlug-1"),
   },
-  { id: "admin-api POST /api/v1/admin/schema/validate", call: (c) => c.custd.admin.schemas.validate(dto()) },
+  {
+    id: "admin-api POST /api/v1/admin/schema/validate",
+    call: (c) =>
+      c.custd.admin.schemas.validate({
+        dialect: "jsonschema",
+        eventTypeSlug: "example",
+        schemaJson: "example",
+        tenantSlug: "example",
+      }),
+  },
   {
     id: "admin-api POST /api/v1/admin/schema/{tenantSlug}/{eventType}/dry-run",
     params: { tenantSlug: "tenantSlug-1", eventType: "eventTypeSlug-1" },
-    call: (c) => c.custd.admin.schemas.dryRun("tenantSlug-1", "eventTypeSlug-1", dto()),
+    call: (c) =>
+      c.custd.admin.schemas.dryRun("tenantSlug-1", "eventTypeSlug-1", {
+        dialect: "jsonschema",
+        eventTypeSlug: "example",
+        samples: [{}],
+        schemaJson: "example",
+        tenantSlug: "example",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/schema/{tenantSlug}/{eventType}/enable",
     params: { tenantSlug: "tenantSlug-1", eventType: "eventTypeSlug-1" },
-    call: (c) => c.custd.admin.schemas.enableVersion("tenantSlug-1", "eventTypeSlug-1", dto()),
+    call: (c) =>
+      c.custd.admin.schemas.enableVersion("tenantSlug-1", "eventTypeSlug-1", {
+        enabledAt: "2026-11-20T06:00:00Z",
+        eventTypeSlug: "example",
+        tenantSlug: "example",
+        version: "example",
+      }),
   },
-  { id: "admin-api POST /api/v1/admin/sites", call: (c) => c.custd.admin.sites.create(dto()) },
+  {
+    id: "admin-api POST /api/v1/admin/sites",
+    call: (c) =>
+      c.custd.admin.sites.create({
+        allowedEnvironments: ["example"],
+        allowedOrigins: ["example"],
+        companySlug: "example",
+        environment: "example",
+        identityMode: "cookieless",
+        ingestTarget: { resourceUuid: "example", scopeUuid: "example" },
+        name: "example",
+        rateLimitPerMinute: 1,
+        retentionDays: 1,
+      }),
+  },
   {
     id: "admin-api POST /api/v1/admin/sites/{siteUuid}/rotate-write-key",
     params: { siteUuid: "siteUuid-1" },
@@ -1382,9 +1740,14 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/admin/storage/alerts/{tenantSlug}",
     params: { tenantSlug: "tenantSlug-1" },
-    call: (c) => c.custd.admin.storageAlerts.createRule("tenantSlug-1", dto()),
+    call: (c) =>
+      c.custd.admin.storageAlerts.createRule("tenantSlug-1", { enabled: true, metric: "example", thresholdPercent: 1 }),
   },
-  { id: "admin-api POST /api/v1/admin/subject-exports", call: (c) => c.custd.admin.subjectExports.create(dto()) },
+  {
+    id: "admin-api POST /api/v1/admin/subject-exports",
+    call: (c) =>
+      c.custd.admin.subjectExports.create({ idempotencyKey: "example", opaqueSubjectId: "example", scope: "access" }),
+  },
   {
     id: "admin-api POST /api/v1/admin/subject-exports/{requestId}/cancel",
     params: { requestId: "requestId-1" },
@@ -1395,60 +1758,133 @@ const baselineRows: Row[] = [
     params: { requestId: "requestId-1" },
     call: (c) => c.custd.admin.subjectExports.force("requestId-1", { companySlug: "acme" }),
   },
-  { id: "admin-api POST /api/v1/admin/tenants", call: (c) => c.custd.admin.tenants.create(dto()) },
+  {
+    id: "admin-api POST /api/v1/admin/tenants",
+    call: (c) =>
+      c.custd.admin.tenants.create({
+        companyName: "example",
+        ownerEmail: "example",
+        purpose: "customer",
+        slug: "example",
+      }),
+  },
   {
     id: "admin-api POST /api/v1/admin/time-plans/runs",
-    call: (c) => c.custd.admin.timePlans.createRun("companySlug-1", dto()),
+    call: (c) =>
+      c.custd.admin.timePlans.createRun("companySlug-1", {
+        planUuid: "example",
+        scheduledEndsAt: "2026-11-20T06:00:00Z",
+        scheduledStartsAt: "2026-11-20T06:00:00Z",
+        versionUuid: "example",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/time-plans/runs/{runUuid}/annotations",
     params: { runUuid: "runUuid-1" },
-    call: (c) => c.custd.admin.timePlans.createAnnotation("companySlug-1", "runUuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.timePlans.createAnnotation("companySlug-1", "runUuid-1", {
+        actionStatus: "example",
+        assigneeRef: "example",
+        decisionStatus: "example",
+        dueDate: "2026-11-20T06:00:00Z",
+        markerLabel: "example",
+        runBlockUuid: "example",
+        text: "example",
+        type: "note",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/time-plans/runs/{runUuid}/annotations/{annotationUuid}/corrections",
     params: { runUuid: "runUuid-1", annotationUuid: "annotationUuid-1" },
-    call: (c) => c.custd.admin.timePlans.correctAnnotation("companySlug-1", "runUuid-1", "annotationUuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.timePlans.correctAnnotation("companySlug-1", "runUuid-1", "annotationUuid-1", {
+        actionStatus: "example",
+        assigneeRef: "example",
+        decisionStatus: "example",
+        dueDate: "2026-11-20T06:00:00Z",
+        markerLabel: "example",
+        runBlockUuid: "example",
+        text: "example",
+        type: "note",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/time-plans/runs/{runUuid}/annotations/{annotationUuid}/redact",
     params: { runUuid: "runUuid-1", annotationUuid: "annotationUuid-1" },
-    call: (c) => c.custd.admin.timePlans.redactAnnotation("companySlug-1", "runUuid-1", "annotationUuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.timePlans.redactAnnotation("companySlug-1", "runUuid-1", "annotationUuid-1", { reason: "example" }),
   },
   {
     id: "admin-api POST /api/v1/admin/time-plans/runs/{runUuid}/commands",
     params: { runUuid: "runUuid-1" },
-    call: (c) => c.custd.admin.timePlans.execute("companySlug-1", "runUuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.timePlans.execute("companySlug-1", "runUuid-1", {
+        blockId: "example",
+        boundaryEndsAt: "2026-11-20T06:00:00Z",
+        clientOccurredAt: "2026-11-20T06:00:00Z",
+        commandId: "example",
+        corrected: { effectiveAt: "2026-11-20T06:00:00Z", type: "schedule_run" },
+        expectedVersion: 1,
+        idempotencyKey: "example",
+        reason: "example",
+        scheduledEndsAt: "2026-11-20T06:00:00Z",
+        scheduledStartsAt: "2026-11-20T06:00:00Z",
+        startPolicy: "full_duration",
+        supersedesTransitionUuid: "0198a3b2-0000-7000-8000-000000000001",
+        type: "schedule_run",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/time-plans/{planUuid}/publish",
     params: { planUuid: "planUuid-1" },
-    call: (c) => c.custd.admin.timePlans.publish("companySlug-1", "planUuid-1", dto()),
+    call: (c) => c.custd.admin.timePlans.publish("companySlug-1", "planUuid-1", { expectedRevision: 1 }),
   },
   {
     id: "admin-api POST /api/v1/admin/time-plans/{planUuid}/retire",
     params: { planUuid: "planUuid-1" },
     call: (c) => c.custd.admin.timePlans.retire("companySlug-1", "planUuid-1"),
   },
-  { id: "admin-api POST /api/v1/app/profile", call: (c) => c.profile.initialize(dto()) },
+  {
+    id: "admin-api POST /api/v1/app/profile",
+    call: (c) => c.profile.initialize({ address: {}, values: [{ fieldKey: "example", value: "example" }] }),
+  },
   {
     id: "admin-api POST /api/v1/data-spaces",
     query: { parentCompanySlug: "acme" },
-    call: (c) => c.custd.provisioning.dataSpaces.create(dto(), "acme"),
+    call: (c) => c.custd.provisioning.dataSpaces.create({ companyName: "example", slug: "example" }, "acme"),
   },
   {
     id: "admin-api POST /api/v1/data-spaces/{slug}/producer-reservations",
     params: { slug: "dataSpaceSlug-1" },
     query: { parentCompanySlug: "acme" },
-    call: (c) => c.custd.provisioning.reservations.reserve("dataSpaceSlug-1", dto(), "acme"),
+    call: (c) =>
+      c.custd.provisioning.reservations.reserve("dataSpaceSlug-1", { producerSlug: "example", ttlSeconds: 1 }, "acme"),
   },
   {
     id: "admin-api POST /api/v1/data-spaces/{slug}/producer-reservations/{producerSlug}/claim",
     params: { slug: "dataSpaceSlug-1", producerSlug: "producerSlug-1" },
     query: { parentCompanySlug: "acme" },
-    call: (c) => c.custd.provisioning.reservations.claim("dataSpaceSlug-1", "producerSlug-1", dto(), "acme"),
+    call: (c) =>
+      c.custd.provisioning.reservations.claim(
+        "dataSpaceSlug-1",
+        "producerSlug-1",
+        { claimedByClientId: "example" },
+        "acme",
+      ),
   },
-  { id: "admin-api POST /api/v1/producer-provisioning", call: (c) => c.custd.provisioning.producers.provision(dto()) },
+  {
+    id: "admin-api POST /api/v1/producer-provisioning",
+    call: (c) =>
+      c.custd.provisioning.producers.provision({
+        allowedEnvironments: ["example"],
+        companySlug: "example",
+        displayName: "example",
+        environment: "example",
+        producerSlug: "example",
+        scopeTemplate: "events",
+        scopes: ["example"],
+      }),
+  },
   {
     id: "admin-api POST /api/v1/producer-provisioning/{clientId}/rotate-secret",
     params: { clientId: "clientId-1" },
@@ -1456,7 +1892,11 @@ const baselineRows: Row[] = [
   },
   {
     id: "admin-api POST /api/v1/site-domains",
-    call: (c) => c.custd.admin.siteDomains.create(dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.create(
+        { addressKind: "canonical", host: "example", siteUuid: "example", watch: "website" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/attestation",
@@ -1472,7 +1912,19 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/campaign-links",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.createCampaignLink("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.createCampaignLink(
+        "domainUuid-1",
+        {
+          campaign: "example",
+          content: "example",
+          medium: "example",
+          source: "example",
+          term: "example",
+          url: "example",
+        },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/campaign-links/{linkUuid}/archive",
@@ -1482,7 +1934,8 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/indexnow/submissions",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.submitIndexNow("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.submitIndexNow("domainUuid-1", { urls: ["example"] }, { companySlug: "acme" }),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/indexnow/verify",
@@ -1492,7 +1945,12 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/page-check",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.checkPage("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.checkPage(
+        "domainUuid-1",
+        { html: "example", phrase: "example", previousUrl: "example", scope: "page", url: "example" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/page-rechecks",
@@ -1502,7 +1960,12 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/rankings/keywords",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.trackKeyword("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.trackKeyword(
+        "domainUuid-1",
+        { country: "example", device: "example", keyword: "example", notifyPosition: 1 },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/report-shares",
@@ -1512,12 +1975,22 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/robots-test",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.testRobots("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.testRobots(
+        "domainUuid-1",
+        { robotsTxt: "example", url: "example", userAgent: "example" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/saved-reports",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.saveReport("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.saveReport(
+        "domainUuid-1",
+        { days: 1, name: "example", template: "executive" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/search/inspections",
@@ -1532,12 +2005,22 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/status-page/preview",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.previewStatusPage("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.previewStatusPage(
+        "domainUuid-1",
+        { components: [{ domainUuid: "0198a3b2-0000-7000-8000-000000000001", label: "example" }], title: "example" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/status-page/updates",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.postStatusPageUpdate("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.postStatusPageUpdate(
+        "domainUuid-1",
+        { message: "example", requestUuid: "0198a3b2-0000-7000-8000-000000000001" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/verify",
@@ -1547,38 +2030,116 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/settings",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.updateSettings("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.updateSettings(
+        "domainUuid-1",
+        { addressKind: "canonical", watch: "website" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/wording-compare",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.compareWording("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.compareWording(
+        "domainUuid-1",
+        { first: "example", second: "example" },
+        { companySlug: "acme" },
+      ),
   },
   { id: "admin-api POST /api/v1/tenant-storage-locations", call: (c) => c.custd.admin.tenantStorage.create() },
   {
     id: "admin-api PUT /api/v1/admin/event-schemas/{schemaUuid}/field-data-labels",
     params: { schemaUuid: "schemaUuid-1" },
-    call: (c) => c.custd.admin.dataLabels.setSchemaFieldAssignment("schemaUuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.dataLabels.setSchemaFieldAssignment("schemaUuid-1", {
+        definitionUuid: "0198a3b2-0000-7000-8000-000000000001",
+        fieldPath: "example",
+        valueUuid: "0198a3b2-0000-7000-8000-000000000001",
+      }),
   },
   {
     id: "admin-api PUT /api/v1/admin/event-types/{slug}/data-label-defaults/{definitionUuid}",
     params: { slug: "slug-1", definitionUuid: "definitionUuid-1" },
-    call: (c) => c.custd.admin.dataLabels.setEventTypeDefault("slug-1", "definitionUuid-1", dto()),
+    call: (c) =>
+      c.custd.admin.dataLabels.setEventTypeDefault("slug-1", "definitionUuid-1", {
+        valueUuid: "0198a3b2-0000-7000-8000-000000000001",
+      }),
   },
-  { id: "admin-api PUT /api/v1/admin/privacy/rules", call: (c) => c.custd.admin.privacy.setRules(dto()) },
+  {
+    id: "admin-api PUT /api/v1/admin/privacy/rules",
+    call: (c) =>
+      c.custd.admin.privacy.setRules({
+        applyMode: "example",
+        companySlug: "example",
+        enabled: true,
+        rules: [{ action: "example", enabled: true, fieldPath: "example" }],
+      }),
+  },
   {
     id: "admin-api PUT /api/v1/admin/reporting-packs/drafts/{draftId}",
     params: { draftId: "draftId-1" },
-    call: (c) => c.custd.admin.reportingPacks.updateDraft("draftId-1", dto()),
+    call: (c) =>
+      c.custd.admin.reportingPacks.updateDraft("draftId-1", {
+        definition: {
+          dimensions: [{ key: "example", label: "example", selector: "example" }],
+          displayName: "example",
+          enabled: true,
+          eventTypes: ["example"],
+          key: "example",
+          metrics: [{ calculation: "usage_charge", key: "example", kind: "count", label: "example" }],
+          owner: "example",
+          proof: {
+            forbiddenFields: ["example"],
+            key: "example",
+            outputLayout: "example",
+            safeMetadataFields: ["example"],
+            templates: ["example"],
+          },
+          templates: [
+            {
+              aggregation: "count",
+              allowedMetrics: ["example"],
+              eventTypes: ["example"],
+              maxRows: 1,
+              name: "example",
+              sourceModes: ["auto"],
+            },
+          ],
+          trust: { redactionGuard: ["example"], safeFields: ["example"] },
+          version: 1,
+        },
+        expectedRevision: 1,
+      }),
   },
   {
     id: "admin-api PUT /api/v1/admin/retention/policies/{tenantSlug}",
     params: { tenantSlug: "tenantSlug-1" },
-    call: (c) => c.custd.admin.retention.upsert("tenantSlug-1", dto()),
+    call: (c) =>
+      c.custd.admin.retention.upsert("tenantSlug-1", {
+        effectiveAt: "2026-11-20T06:00:00Z",
+        expiresAt: "2026-11-20T06:00:00Z",
+        legalHold: true,
+        legalHoldReference: "example",
+        legalHoldUntil: "2026-11-20T06:00:00Z",
+        maxAgeSeconds: 1,
+        precedence: 1,
+        retentionClass: "raw",
+        scope: "tenant",
+      }),
   },
   {
     id: "admin-api POST /api/v1/site-domains/ai-settings/keys",
-    call: (c) => c.custd.admin.siteDomains.addAIKey(dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.addAIKey(
+        {
+          activeFrom: "2026-11-20T06:00:00Z",
+          activeUntil: "2026-11-20T06:00:00Z",
+          apiKey: "example",
+          provider: "deepseek",
+        },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}",
@@ -1592,11 +2153,16 @@ const baselineRows: Row[] = [
   },
   {
     id: "admin-api PUT /api/v1/site-domains/ai-settings",
-    call: (c) => c.custd.admin.siteDomains.setAISettings(dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.setAISettings(
+        { aiMode: "off", aiProvider: "deepseek", monthlyCapUsdMicros: 1 },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/ai-settings/consent",
-    call: (c) => c.custd.admin.siteDomains.setAIConsent(dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.setAIConsent({ action: "grant", termsVersion: "example" }, { companySlug: "acme" }),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/alert-destination",
@@ -1617,12 +2183,13 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/analytics/ga4",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.connectAnalytics("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.connectAnalytics("domainUuid-1", { propertyId: "example" }, { companySlug: "acme" }),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/checks",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.setCheckMode("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) => c.custd.admin.siteDomains.setCheckMode("domainUuid-1", "paused", { companySlug: "acme" }, {}),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/indexnow",
@@ -1638,29 +2205,50 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/probes",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.setProbes("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) => c.custd.admin.siteDomains.setProbes("domainUuid-1", [{ kind: "ping" }], { companySlug: "acme" }),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/rankings/keywords/{keywordUuid}",
     params: { domainUuid: "domainUuid-1", keywordUuid: "keywordUuid-1" },
     call: (c) =>
-      c.custd.admin.siteDomains.updateTrackedKeyword("domainUuid-1", "keywordUuid-1", dto(), { companySlug: "acme" }),
+      c.custd.admin.siteDomains.updateTrackedKeyword(
+        "domainUuid-1",
+        "keywordUuid-1",
+        { notifyPosition: 1, paused: true },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/saved-reports/{reportUuid}",
     params: { domainUuid: "domainUuid-1", reportUuid: "reportUuid-1" },
     call: (c) =>
-      c.custd.admin.siteDomains.replaceSavedReport("domainUuid-1", "reportUuid-1", dto(), { companySlug: "acme" }),
+      c.custd.admin.siteDomains.replaceSavedReport(
+        "domainUuid-1",
+        "reportUuid-1",
+        { days: 1, name: "example", template: "executive" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/search/{provider}",
     params: { domainUuid: "domainUuid-1", provider: "google" },
-    call: (c) => c.custd.admin.siteDomains.connectSearch("domainUuid-1", "google", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.connectSearch(
+        "domainUuid-1",
+        "google",
+        { apiKey: "example", property: "example" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/status-page",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.publishStatusPage("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.publishStatusPage(
+        "domainUuid-1",
+        { components: [{ domainUuid: "0198a3b2-0000-7000-8000-000000000001", label: "example" }], title: "example" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "analytics-api GET /api/v1/reporting/dashboards/{key}",
@@ -1668,8 +2256,39 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.reporting.dashboard("key-1"),
   },
   { id: "analytics-api GET /api/v1/reporting/outputs", call: (c) => c.custd.reporting.outputs() },
-  { id: "analytics-api POST /api/v1/analytics/query", call: (c) => c.custd.analytics.query(dto()) },
-  { id: "analytics-api POST /api/v1/reporting/query", call: (c) => c.custd.reporting.query(dto()) },
+  {
+    id: "analytics-api POST /api/v1/analytics/query",
+    call: (c) =>
+      c.custd.analytics.query({
+        date: "example",
+        eventType: "example",
+        labelFilters: [{ key: "example", value: "example" }],
+        limit: 1,
+        resource: "example",
+        service: "example",
+        severity: "example",
+        source: "auto",
+        subClient: "example",
+      }),
+  },
+  {
+    id: "analytics-api POST /api/v1/reporting/query",
+    call: (c) =>
+      c.custd.reporting.query({
+        comparison: "previous_period",
+        countOnly: true,
+        dashboardKey: "example",
+        dimensions: ["example"],
+        filters: [{ dimension: "example", operator: "eq" }],
+        from: "example",
+        maxRows: 1,
+        metrics: ["example"],
+        rangeDays: 1,
+        template: "example",
+        to: "example",
+        widgetKey: "example",
+      }),
+  },
   {
     id: "schema-registry DELETE /api/v1/parsers/{uuid}",
     params: { uuid: "uuid-1" },
@@ -1739,7 +2358,13 @@ const baselineRows: Row[] = [
   },
   {
     id: "admin-api POST /api/v1/admin/time-plans",
-    call: (c) => c.custd.admin.timePlans.create("acme", { planKey: "plan-1", name: "Plan", definition: timePlan }),
+    call: (c) =>
+      c.custd.admin.timePlans.create("acme", {
+        planKey: "plan-1",
+        name: "Plan",
+        description: "Daily plan",
+        definition: timePlan,
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/time-plans/preview",
@@ -1752,13 +2377,24 @@ const baselineRows: Row[] = [
       c.custd.admin.timePlans.revise("acme", "plan-1", {
         planKey: "plan-1",
         name: "Plan",
+        description: "Daily plan",
         definition: timePlan,
         expectedRevision: 1,
       }),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects",
-    call: (c) => c.custd.admin.authProjects.createProject(dto(), idempotent),
+    call: (c) =>
+      c.custd.admin.authProjects.createProject(
+        {
+          audienceEntitlementMode: "organisation_membership",
+          environmentSlug: "example",
+          identityMode: "isolated",
+          name: "example",
+          slug: "example",
+        },
+        idempotent,
+      ),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/sessions/revoke",
@@ -1774,7 +2410,7 @@ const baselineRows: Row[] = [
         "environment-1",
         "directory-1",
         "subject-1",
-        dto(),
+        { sessionId: "example" },
         idempotent,
       ),
   },
@@ -1792,7 +2428,7 @@ const baselineRows: Row[] = [
         "environment-1",
         "directory-1",
         "subject-1",
-        dto(),
+        { confirm: true },
         idempotent,
       ),
   },
@@ -1824,50 +2460,129 @@ const baselineRows: Row[] = [
       directoryId: "directory-1",
       providerSubject: "subject-1",
     },
-    call: (c) => c.custd.admin.authProjects.erasePrincipal(principal, dto(), idempotent),
+    call: (c) => c.custd.admin.authProjects.erasePrincipal(principal, { confirm: true }, idempotent),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/apply",
     params: { projectId: "project-1", environmentId: "environment-1" },
     call: (c) =>
-      c.custd.admin.authProjects.applyEnvironmentDesiredState("project-1", "environment-1", dto(), idempotent),
+      c.custd.admin.authProjects.applyEnvironmentDesiredState(
+        "project-1",
+        "environment-1",
+        {
+          desiredState: {
+            audiences: [
+              {
+                allowedOrigins: ["example"],
+                audience: "example",
+                postLogoutRedirectUris: ["example"],
+                publicClient: true,
+                redirectUris: ["example"],
+              },
+            ],
+            displayName: "example",
+            displayNameSource: "",
+            identityMode: "isolated",
+            registrationPolicy: "invite_only",
+          },
+          expectedRevision: 1,
+        },
+        idempotent,
+      ),
   },
-  { id: "admin-api POST /api/v1/admin/apps", call: (c) => c.custd.admin.authProjects.createApp(dto(), idempotent) },
+  {
+    id: "admin-api POST /api/v1/admin/apps",
+    call: (c) => c.custd.admin.authProjects.createApp({ name: "example", signIn: true }, idempotent),
+  },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{action}",
     params: { projectId: "project-1", environmentId: "environment-1", action: "enable" },
-    call: (c) => c.custd.admin.authProjects.actOnDirectory("project-1", "environment-1", "enable", dto(), idempotent),
+    call: (c) =>
+      c.custd.admin.authProjects.actOnDirectory(
+        "project-1",
+        "environment-1",
+        "enable",
+        { expectedRevision: 1, poolId: "example" },
+        idempotent,
+      ),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/clients/reconcile",
     params: { projectId: "project-1", environmentId: "environment-1" },
     call: (c) =>
-      c.custd.admin.authProjects.reconcileEnvironmentClients("project-1", "environment-1", dto(), idempotent),
+      c.custd.admin.authProjects.reconcileEnvironmentClients(
+        "project-1",
+        "environment-1",
+        { expectedRevision: 1 },
+        idempotent,
+      ),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/invitations",
     params: { projectId: "project-1", environmentId: "environment-1" },
-    call: (c) => c.custd.admin.authProjects.issueInvitation("project-1", "environment-1", dto(), idempotent),
+    call: (c) =>
+      c.custd.admin.authProjects.issueInvitation(
+        "project-1",
+        "environment-1",
+        {
+          email: "example",
+          expiresInSeconds: 1,
+          membershipRole: "example",
+          organisationId: "example",
+          poolId: "example",
+        },
+        idempotent,
+      ),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/invitations/revoke",
     params: { projectId: "project-1", environmentId: "environment-1" },
-    call: (c) => c.custd.admin.authProjects.revokeInvitation("project-1", "environment-1", dto(), idempotent),
+    call: (c) =>
+      c.custd.admin.authProjects.revokeInvitation(
+        "project-1",
+        "environment-1",
+        { invitationId: "example" },
+        idempotent,
+      ),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/invitations/redeliver",
     params: { projectId: "project-1", environmentId: "environment-1" },
-    call: (c) => c.custd.admin.authProjects.redeliverInvitation("project-1", "environment-1", dto(), idempotent),
+    call: (c) =>
+      c.custd.admin.authProjects.redeliverInvitation(
+        "project-1",
+        "environment-1",
+        { invitationId: "example" },
+        idempotent,
+      ),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/{providerSubject}/audiences/grant",
     params: { projectId: "project-1", environmentId: "environment-1", providerSubject: "subject-1" },
-    call: (c) => c.custd.admin.authProjects.grantPrincipalAudience(principal, dto(), idempotent),
+    call: (c) =>
+      c.custd.admin.authProjects.grantPrincipalAudience(
+        principal,
+        {
+          audience: "example",
+          directoryId: "0198a3b2-0000-7000-8000-000000000001",
+          organisationId: "0198a3b2-0000-7000-8000-000000000001",
+        },
+        idempotent,
+      ),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/{providerSubject}/audiences/revoke",
     params: { projectId: "project-1", environmentId: "environment-1", providerSubject: "subject-1" },
-    call: (c) => c.custd.admin.authProjects.revokePrincipalAudience(principal, dto(), idempotent),
+    call: (c) =>
+      c.custd.admin.authProjects.revokePrincipalAudience(
+        principal,
+        {
+          audience: "example",
+          directoryId: "0198a3b2-0000-7000-8000-000000000001",
+          organisationId: "0198a3b2-0000-7000-8000-000000000001",
+        },
+        idempotent,
+      ),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/profile",
@@ -1877,7 +2592,12 @@ const baselineRows: Row[] = [
       directoryId: "directory-1",
       providerSubject: "subject-1",
     },
-    call: (c) => c.custd.admin.authProjects.setPrincipalProfile(principal, dto(), idempotent),
+    call: (c) =>
+      c.custd.admin.authProjects.setPrincipalProfile(
+        principal,
+        { address: {}, values: [{ fieldKey: "example", value: "example" }] },
+        idempotent,
+      ),
   },
   {
     id: "analytics-api POST /api/v1/reporting/exports",
@@ -1913,7 +2633,21 @@ const baselineRows: Row[] = [
   {
     id: "analytics-api POST /api/v1/reporting/outputs/{outputUuid}/query",
     params: { outputUuid: uuid },
-    call: (c) => c.custd.reporting.queryOutput(uuid, dto()),
+    call: (c) =>
+      c.custd.reporting.queryOutput(uuid, {
+        comparison: "previous_period",
+        countOnly: true,
+        dashboardKey: "example",
+        dimensions: ["example"],
+        filters: [{ dimension: "example", operator: "eq" }],
+        from: "example",
+        maxRows: 1,
+        metrics: ["example"],
+        rangeDays: 1,
+        template: "example",
+        to: "example",
+        widgetKey: "example",
+      }),
   },
   {
     id: "analytics-api POST /api/v1/reporting/insights/subject",
@@ -1921,7 +2655,14 @@ const baselineRows: Row[] = [
   },
   {
     id: "analytics-api POST /api/v1/analytics/query-range",
-    call: (c) => c.custd.analytics.queryRange({ from: "2026-09-14", to: "2026-09-15" }),
+    call: (c) =>
+      c.custd.analytics.queryRange({
+        from: "2026-09-14",
+        to: "2026-09-15",
+        eventType: "page-view",
+        groupBy: "day",
+        limit: 10,
+      }),
   },
   {
     id: "ingest-api POST /api/v1/parser-preview",
@@ -1960,12 +2701,23 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PUT /api/v1/admin/tenants/{slug}/data-space-entitlement",
     params: { slug: "slug-1" },
-    call: (c) => c.custd.admin.tenants.updateDataSpaceEntitlement("slug-1", dto()),
+    call: (c) =>
+      c.custd.admin.tenants.updateDataSpaceEntitlement("slug-1", {
+        enabled: true,
+        maxActiveDataSpaces: 1,
+        maxActiveProducersPerDataSpace: 1,
+      }),
   },
   {
     id: "admin-api PUT /api/v1/admin/tenants/{slug}/storage-limit",
     params: { slug: "slug-1" },
-    call: (c) => c.custd.admin.tenants.updateStorageLimit("slug-1", dto()),
+    call: (c) =>
+      c.custd.admin.tenants.updateStorageLimit("slug-1", {
+        hardLimitEnabled: true,
+        includedStorageBytes: 1,
+        purchasedStorageBytes: 1,
+        warnPercent: 1,
+      }),
   },
   { id: "admin-api GET /api/v1/data-spaces/usage", call: (c) => c.custd.provisioning.dataSpaces.usage("acme") },
   {
@@ -2017,12 +2769,14 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain",
     params: environmentParams,
-    call: (c) => c.custd.admin.authProjects.bindEnvironmentAuthDomain("project-1", "environment-1", dto()),
+    call: (c) =>
+      c.custd.admin.authProjects.bindEnvironmentAuthDomain("project-1", "environment-1", { host: "example" }),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/mint",
     params: environmentParams,
-    call: (c) => c.custd.admin.authProjects.mintEnvironmentAuthDomain("project-1", "environment-1", dto()),
+    call: (c) =>
+      c.custd.admin.authProjects.mintEnvironmentAuthDomain("project-1", "environment-1", { label: "example" }),
   },
   {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/admit",
@@ -2047,7 +2801,13 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/image-override",
     params: environmentParams,
-    call: (c) => c.custd.admin.authProjects.setEnvironmentAuthDomainImageOverride("project-1", "environment-1", dto()),
+    call: (c) =>
+      c.custd.admin.authProjects.setEnvironmentAuthDomainImageOverride("project-1", "environment-1", {
+        component: "gateway",
+        expiresAt: "2026-11-20T06:00:00Z",
+        imageDigest: "example",
+        incidentReference: "example",
+      }),
   },
   {
     id: "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/image-override",
@@ -2131,7 +2891,12 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/finding-dismissals",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.dismissFinding("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.dismissFinding(
+        "domainUuid-1",
+        { findingUuid: "0198a3b2-0000-7000-8000-000000000001", reason: "example", scope: "rule" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/external-findings",
@@ -2146,7 +2911,12 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/heartbeats",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.createHeartbeat("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.createHeartbeat(
+        "domainUuid-1",
+        { name: "example", schedule: { cron: "example", graceMinutes: 1, timezone: "example" } },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/heartbeats/{monitorUuid}/credential",
@@ -2162,7 +2932,16 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/maintenance",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.scheduleMaintenance("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.scheduleMaintenance(
+        "domainUuid-1",
+        {
+          endsAt: "2026-11-20T06:00:00Z",
+          startsAt: "2026-11-20T06:00:00Z",
+          windowUuid: "0198a3b2-0000-7000-8000-000000000001",
+        },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api POST /api/v1/site-domains/{domainUuid}/private-uptime",
@@ -2188,7 +2967,12 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/browser-collector",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.setBrowserCollector("domainUuid-1", dto(), { companySlug: "acme" }),
+    call: (c) =>
+      c.custd.admin.siteDomains.setBrowserCollector(
+        "domainUuid-1",
+        { environment: "example", mode: "enabled" },
+        { companySlug: "acme" },
+      ),
   },
   {
     id: "admin-api GET /api/v1/admin/users",
@@ -2241,7 +3025,10 @@ const baselineRows: Row[] = [
     params: { runUuid: "runUuid-1" },
     call: (c) => c.custd.admin.workflowTimings.getPrediction("acme", "runUuid-1"),
   },
-  { id: "admin-api POST /api/v1/admin/users", call: (c) => c.custd.admin.users.create(dto()) },
+  {
+    id: "admin-api POST /api/v1/admin/users",
+    call: (c) => c.custd.admin.users.create({ companySlug: "example", email: "example", roles: ["tenant_admin"] }),
+  },
   {
     id: "admin-api POST /api/v1/admin/users/{userUuid}/disable",
     params: { userUuid: "userUuid-1" },
@@ -2260,7 +3047,7 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/admin/users/{userUuid}/memberships",
     params: { userUuid: "userUuid-1" },
-    call: (c) => c.custd.admin.users.addMembership("userUuid-1", dto()),
+    call: (c) => c.custd.admin.users.addMembership("userUuid-1", { companySlug: "example", roles: ["tenant_admin"] }),
   },
   {
     id: "admin-api POST /api/v1/admin/users/{userUuid}/reset-password",
@@ -2284,11 +3071,23 @@ const baselineRows: Row[] = [
   },
   {
     id: "admin-api POST /api/v1/admin/workflow-timings/corrections",
-    call: (c) => c.custd.admin.workflowTimings.correctObservation("acme", dto()),
+    call: (c) =>
+      c.custd.admin.workflowTimings.correctObservation("acme", {
+        externalRunId: "example",
+        fact: { kind: "run_started", occurredAt: "2026-11-20T06:00:00Z" },
+        idempotencyKey: "example",
+        workflowKey: "example",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/workflow-timings/observations",
-    call: (c) => c.custd.admin.workflowTimings.appendObservation("acme", dto()),
+    call: (c) =>
+      c.custd.admin.workflowTimings.appendObservation("acme", {
+        externalRunId: "example",
+        fact: { kind: "run_started", occurredAt: "2026-11-20T06:00:00Z" },
+        idempotencyKey: "example",
+        workflowKey: "example",
+      }),
   },
   {
     id: "admin-api POST /api/v1/admin/workflow-timings/observations:batch",
@@ -2307,7 +3106,17 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PUT /api/v1/admin/workflow-timings/definitions/{workflowKey}",
     params: { workflowKey: "workflowKey-1" },
-    call: (c) => c.custd.admin.workflowTimings.reconcileDefinition("acme", dto({ workflowKey: "workflowKey-1" })),
+    call: (c) =>
+      c.custd.admin.workflowTimings.reconcileDefinition("acme", {
+        allowOverlap: true,
+        description: "example",
+        dimensions: ["example"],
+        name: "example",
+        predictionVersionUuid: "example",
+        retired: true,
+        steps: [{ name: "example", nominalMs: 1, stepKey: "example" }],
+        workflowKey: "workflowKey-1",
+      }),
   },
 ];
 
@@ -2434,6 +3243,8 @@ describe("route conformance", () => {
       unsent.map((parameter) => parameter.name),
       "declared query parameters the row does not send",
     ).toEqual([]);
+    const wrongFields = wrongBodyFields(operation, request?.body);
+    expect(wrongFields, wrongFields.join("; ")).toEqual([]);
   });
 
   // Admin and billing routes take companySlug from the client's actingCompanySlug, so a row need not pass it.
@@ -2466,7 +3277,7 @@ function actingCompanyCarries(operation: Operation, name: string): boolean {
 }
 
 function actingCompanyRow(row: Row): boolean {
-  // Custd publishes no OpenAPI for billing, so its snapshot rows declare no query parameters.
+  // The snapshot records no query parameters for billing, and every billing route takes the acting company.
   if (row.id.startsWith("billing ")) return true;
   const operation = operations.get(row.id);
   return operation?.query?.some((parameter) => actingCompanyCarries(operation, parameter.name)) ?? false;

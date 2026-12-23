@@ -13,17 +13,13 @@ namespace HaakCo\Custd\Analytics;
  * both are absent from its public JSON contract; a named DTO keeps them off the
  * wire by construction. The range source is restricted to omitted/empty,
  * `auto`, or `duckdb`; a present empty string is accepted as the default and
- * normalized to an omitted field. The single-day query's retired `postgres`,
- * `rollup`, and `materialized` sources are not part of the range contract.
+ * normalized to an omitted field.
  */
 final readonly class RangeQueryRequest
 {
-    /** The sources the range query accepts. */
-    private const RANGE_SOURCES = ["auto", "duckdb"];
-
     /**
      * @param list<array{key: string, value: string}> $labelFilters
-     * @param AnalyticsQuerySource::*|''|null $source
+     * @param AnalyticsQuerySource::AUTO|AnalyticsQuerySource::DUCKDB|''|null $source
      */
     public function __construct(
         public string $from,
@@ -54,9 +50,9 @@ final readonly class RangeQueryRequest
                 "custd: analytics range query groupBy must be \"" . Client::RANGE_GROUP_BY . "\""
             );
         }
-        if ($this->source !== null && $this->source !== "" && !in_array($this->source, self::RANGE_SOURCES, true)) {
+        if ($this->source !== null && $this->source !== "" && !in_array($this->source, AnalyticsEventsQueryRequest::SOURCES, true)) {
             throw new \InvalidArgumentException(
-                "custd: analytics range query source must be one of " . implode(", ", self::RANGE_SOURCES)
+                "custd: analytics range query source must be one of " . implode(", ", AnalyticsEventsQueryRequest::SOURCES)
             );
         }
         if (count($this->labelFilters) > Client::MAX_LABEL_FILTERS) {

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
+use HaakCo\Custd\Provisioning\ProvisionedProducer;
+use HaakCo\Custd\Provisioning\ProvisionProducerRequest;
+
 /**
  * ManagedAuditClient provisions the tenant's managed audit producer.
  */
@@ -18,10 +21,10 @@ final class ManagedAuditClient
     }
 
     /**
-     * Provision the tenant's managed audit producer.
+     * Provision the tenant's managed audit producer. Its clientSecret is returned once: store it first.
      */
-    public function provisionProducer(): void
+    public function provisionProducer(ProvisionProducerRequest $request): ProvisionedProducer
     {
-        $this->http->none('POST', '/api/v1/managed-audit/provision', [], null);
+        return ProvisionedProducer::fromPayload($this->http->object('POST', '/api/v1/managed-audit/provision', [], $request->serialise()));
     }
 }

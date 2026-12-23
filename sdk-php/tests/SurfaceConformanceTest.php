@@ -78,10 +78,6 @@ final class SurfaceConformanceTest extends TestCase
      * A refusal that stops matching fails its case, so a fixed example removes its entry.
      */
     private const FIXTURE_LIMITS = [
-        // displayNameSource is a free string in the OpenAPI, so the example carries the "example" placeholder where
-        // the server only ever sends application or hosting.
-        'admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/status maximal' => 'custd: desired-state displayNameSource must be application or hosting',
-        'admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/status minimal' => 'custd: desired-state displayNameSource must be application or hosting',
         // A principal carries userUuid for a human and clientId for a machine; the schema cannot state that pairing.
         'admin-api GET /api/v1/admin/data-scope-grants maximal' => 'custd: a human principal requires userUuid and no clientId',
         'admin-api POST /api/v1/admin/data-scope-grants maximal' => 'custd: a human principal requires userUuid and no clientId',
@@ -121,7 +117,7 @@ final class SurfaceConformanceTest extends TestCase
         $calls = [];
         $client = self::client($calls, '{}');
         $deliver = static function (DeliveryRequest $delivery) use (&$calls): int {
-            $calls[] = ['method' => $delivery->method, 'url' => $delivery->url];
+            $calls[] = ['method' => $delivery->method, 'url' => $delivery->url, 'body' => $delivery->body];
 
             return 202;
         };
@@ -140,6 +136,35 @@ final class SurfaceConformanceTest extends TestCase
                 self::assertArrayHasKey($parameter['name'], $sent, "{$id} must send its required {$parameter['name']} query parameter");
             }
         }
+        self::assertSame([], self::bodyMismatches($id, $operation['body'] ?? [], $calls[0]['body']));
+    }
+
+    /**
+     * bodyMismatches lists every body field the operation requires that the call does not send, and every field
+     * sent that the operation does not know.
+     *
+     * @param  list<array{name: string, required: bool}>  $fields
+     * @return list<string>
+     */
+    private static function bodyMismatches(string $id, array $fields, mixed $body): array
+    {
+        if ($fields === []) {
+            return [];
+        }
+        $json = is_string($body) ? $body : json_encode($body ?? new \stdClass(), JSON_THROW_ON_ERROR);
+        $sent = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        self::assertIsArray($sent, "{$id} must send a JSON object");
+        $mismatches = [];
+        foreach ($fields as $field) {
+            if ($field['required'] && !array_key_exists($field['name'], $sent)) {
+                $mismatches[] = "{$id} {$field['name']}: required body field is not sent";
+            }
+        }
+        foreach (array_diff(array_keys($sent), array_column($fields, 'name')) as $name) {
+            $mismatches[] = "{$id} {$name}: body field is not in the API description";
+        }
+
+        return $mismatches;
     }
 
     /** @param \Closure(CustdClient): mixed $call */
@@ -185,21 +210,21 @@ final class SurfaceConformanceTest extends TestCase
     }
 
     /**
-     * @param  list<array{method: string, url: string}>  $calls
+     * @param  list<array{method: string, url: string, body: mixed}>  $calls
      *
-     * @param-out list<array{method: string, url: string}> $calls
+     * @param-out list<array{method: string, url: string, body: mixed}> $calls
      */
     private static function client(?array &$calls, string $body): CustdClient
     {
         $calls ??= [];
-        $transport = static function (string $method, string $url) use (&$calls, $body): array {
-            $calls[] = ['method' => $method, 'url' => $url];
+        $transport = static function (string $method, string $url, mixed $sent = null) use (&$calls, $body): array {
+            $calls[] = ['method' => $method, 'url' => $url, 'body' => $sent];
 
             return ['status' => 200, 'body' => $body, 'headers' => []];
         };
 
         $ingest = static function (string $url, mixed $payload, string $token, array $headers, string $method) use (&$calls, $body): array {
-            $calls[] = ['method' => $method, 'url' => $url];
+            $calls[] = ['method' => $method, 'url' => $url, 'body' => $payload];
 
             return ['status' => 200, 'body' => $body];
         };
@@ -230,7 +255,7 @@ final class SurfaceConformanceTest extends TestCase
         return $path;
     }
 
-    /** @return array<string, array{id: string, method: string, path: string, sdk: string, example?: string, query?: list<array{name: string, required: bool}>}> */
+    /** @return array<string, array{id: string, method: string, path: string, sdk: string, example?: string, query?: list<array{name: string, required: bool}>, body?: list<array{name: string, required: bool}>}> */
     public static function operations(): array
     {
         $operations = [];
@@ -423,7 +448,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api POST /api/v1/admin/measurement/predictions/definitions', 'POST', [], fn (CustdClient $c) => $c->adminMeasurementPredictions()->createDefinition(self::A, new MeasurementPredictionDefinitionCreateRequest(definitionKey: 'x', displayName: 'x'))],
             ['admin-api PATCH /api/v1/admin/measurement/predictions/definitions/{definitionUuid}', 'PATCH', ['definitionUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->updateDefinition(self::A, self::B, new MeasurementPredictionDefinitionUpdateRequest(definitionKey: 'x', revision: 1))],
             ['admin-api GET /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/versions/{versionUuid}', 'GET', ['definitionUuid' => self::B, 'versionUuid' => self::C], fn (CustdClient $c) => $c->adminMeasurementPredictions()->getVersion(self::A, self::B, self::C)],
-            ['admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/publish', 'POST', ['definitionUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->publishVersion(self::A, self::B, new MeasurementPredictionVersionPublishRequest(createdBy: 'x'))],
+            ['admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/publish', 'POST', ['definitionUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->publishVersion(self::A, self::B, new MeasurementPredictionVersionPublishRequest(createdBy: 'x', definition: ['schema_version' => 1]))],
             ['admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/activate', 'POST', ['definitionUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->activateVersion(self::A, self::B, new MeasurementPredictionActivateRequest(versionUuid: 'x'))],
             ['admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/pause', 'POST', ['definitionUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->pauseDefinition(self::A, self::B)],
             ['admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/resume', 'POST', ['definitionUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->resumeDefinition(self::A, self::B)],
@@ -435,7 +460,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api GET /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/threshold-events', 'GET', ['definitionUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->listThresholdEvents(self::A, self::B)],
             ['admin-api GET /api/v1/admin/measurement/predictions/sources', 'GET', [], fn (CustdClient $c) => $c->adminMeasurementPredictions()->listSignalSources(self::A)],
             ['admin-api GET /api/v1/admin/measurement/predictions/sources/{sourceUuid}', 'GET', ['sourceUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->getSignalSource(self::A, self::B)],
-            ['admin-api POST /api/v1/admin/measurement/predictions/sources', 'POST', [], fn (CustdClient $c) => $c->adminMeasurementPredictions()->createSignalSource(self::A, new MeasurementSignalSourceCreateRequest(displayName: 'x', sourceKey: 'x', sourceMode: 'x'))],
+            ['admin-api POST /api/v1/admin/measurement/predictions/sources', 'POST', [], fn (CustdClient $c) => $c->adminMeasurementPredictions()->createSignalSource(self::A, new MeasurementSignalSourceCreateRequest(displayName: 'x', sourceKey: 'x', sourceMode: 'event_push', configuration: ['producer_code' => 'x']))],
             ['admin-api POST /api/v1/admin/measurement/predictions/sources/{sourceUuid}/activate', 'POST', ['sourceUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->activateSignalSource(self::A, self::B)],
             ['admin-api POST /api/v1/admin/measurement/predictions/sources/{sourceUuid}/archive', 'POST', ['sourceUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->archiveSignalSource(self::A, self::B)],
             ['admin-api GET /api/v1/admin/offboarding/requests/{requestUuid}/download', 'GET', ['requestUuid' => self::A], fn (CustdClient $c) => $c->adminOffboarding()->download(self::A, fopen('php://memory', 'w+b'))],
@@ -594,7 +619,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api POST /api/v1/site-domains/{domainUuid}/saved-reports', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->saveReport(self::A, new SD\SavedSiteReportRequest('Weekly'))],
             ['admin-api PUT /api/v1/site-domains/{domainUuid}/saved-reports/{reportUuid}', 'PUT', ['domainUuid' => self::A, 'reportUuid' => self::B], fn (CustdClient $c) => $c->adminSiteDomains()->replaceSavedReport(self::A, self::B, new SD\SavedSiteReportRequest('Weekly'))],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/report-shares', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->createReportShare(self::A, new SD\SiteReportShareRequest())],
-            ['admin-api PUT /api/v1/admin/workflow-timings/definitions/{workflowKey}', 'PUT', ['workflowKey' => 'wf'], fn (CustdClient $c) => $c->adminWorkflowTimings()->reconcile(self::A, new WT\WorkflowDeclaration('wf', 'Workflow'))],
+            ['admin-api PUT /api/v1/admin/workflow-timings/definitions/{workflowKey}', 'PUT', ['workflowKey' => 'wf'], fn (CustdClient $c) => $c->adminWorkflowTimings()->reconcile(self::A, new WT\WorkflowDeclaration('wf', 'Workflow', steps: [new WT\StepDeclaration('step', 'Step', 1000)]))],
             ['admin-api POST /api/v1/admin/workflow-timings/observations', 'POST', [], fn (CustdClient $c) => $c->adminWorkflowTimings()->append(self::A, $obs)],
             ['admin-api POST /api/v1/admin/workflow-timings/corrections', 'POST', [], fn (CustdClient $c) => $c->adminWorkflowTimings()->correct(self::A, $obs)],
             ['admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/duration-evaluations', 'POST', ['definitionUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->evaluateDurationHistory(self::A, self::B, new DurationEvaluationRequest(self::C, 'run'))],

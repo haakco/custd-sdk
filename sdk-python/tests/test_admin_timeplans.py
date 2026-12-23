@@ -105,6 +105,12 @@ class TimePlanAdminClientTest(unittest.TestCase):
                 thresholdCues=[TimePlanThresholdCue(remainingMs=value, severity="warning") for value in range(17)],
             )
 
+    def test_definition_answer_without_mode_or_auto_advance_uses_the_server_defaults(self):
+        definition = TimePlanDefinition.from_payload({"horizonMs": 60000, "blocks": []})
+
+        self.assertEqual("proportional_current", definition.redistributionMode)
+        self.assertIs(False, definition.autoAdvance)
+
     def test_lifecycle_history_and_annotation_routes_are_tenant_scoped(self):
         transport = Transport(
             [

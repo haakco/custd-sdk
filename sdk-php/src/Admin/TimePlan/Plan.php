@@ -25,7 +25,7 @@ final readonly class Plan
             Payload::string($payload, "uuid"),
             Payload::string($payload, "planKey"),
             Payload::string($payload, "name"),
-            Payload::string($payload, "description"),
+            Payload::optionalString($payload, "description") ?? "",
             Payload::string($payload, "status"),
             Payload::integer($payload, "draftRevision"),
             Definition::fromPayload(Payload::object($payload, "definition")),

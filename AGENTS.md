@@ -16,6 +16,7 @@ Improve the shared SDKs instead of creating one-off clients in product repositor
 | `sdk-php/` | Composer package `haakco/custd-sdk`. |
 | `sdk-rust/` | Rust crate `custd-sdk`, consumed as a git dependency at the release tag (not on crates.io). |
 | `contract-fixtures/` | Shared JSON fixtures used by all SDK tests. |
+| `tools/sdkgen/` | Generates SDK clients from Custd's API description ([README](tools/sdkgen/README.md)). Never edit a generated file. |
 | `.github/workflows/` | CI for all SDK packages. Jobs run on the `haakco-build` self-hosted runner group. |
 
 ## Development Rules

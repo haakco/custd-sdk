@@ -1,4 +1,4 @@
-import { dto, type RowArea } from "./surface-conformance.test-helper";
+import type { RowArea } from "./surface-conformance.test-helper";
 
 const project = { projectUuid: "projectUuid-1" };
 const decision = { ...project, decisionUuid: "decisionUuid-1" };
@@ -68,7 +68,22 @@ export const measurementRows: RowArea = {
       id: "admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/calibration-exercises",
       params: project,
       query: acme,
-      call: (c) => c.custd.admin.measurement.projects.createCalibrationExercise("projectUuid-1", dto(), "acme"),
+      call: (c) =>
+        c.custd.admin.measurement.projects.createCalibrationExercise(
+          "projectUuid-1",
+          {
+            actualValue: 1.5,
+            confidence: 1.5,
+            contained: true,
+            lowerBound: 1.5,
+            metadata: {},
+            priorUuid: "example",
+            question: "example",
+            resolvedAt: "example",
+            upperBound: 1.5,
+          },
+          "acme",
+        ),
     },
     {
       id: "admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/cancel",
@@ -87,13 +102,36 @@ export const measurementRows: RowArea = {
       id: "admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/decisions",
       params: project,
       query: acme,
-      call: (c) => c.custd.admin.measurement.projects.createDecisionModel("projectUuid-1", dto(), "acme"),
+      call: (c) =>
+        c.custd.admin.measurement.projects.createDecisionModel(
+          "projectUuid-1",
+          {
+            choices: [{ choiceCode: "example", expression: { kind: "example" }, name: "example" }],
+            decisionCode: "example",
+            description: "example",
+            name: "example",
+            objective: "example",
+            status: "example",
+            variables: [{ distributionSlug: "example", name: "example", variableCode: "example" }],
+          },
+          "acme",
+        ),
     },
     {
       id: "admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/estimates",
       params: project,
       query: acme,
-      call: (c) => c.custd.admin.measurement.projects.addEstimate("projectUuid-1", dto(), "acme"),
+      call: (c) =>
+        c.custd.admin.measurement.projects.addEstimate(
+          "projectUuid-1",
+          {
+            estimatedAt: "2026-11-20T06:00:00Z",
+            highDate: "2026-11-20T06:00:00Z",
+            lowDate: "2026-11-20T06:00:00Z",
+            note: "example",
+          },
+          "acme",
+        ),
     },
     {
       id: "admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/runs",
@@ -105,13 +143,36 @@ export const measurementRows: RowArea = {
       id: "admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/series",
       params: project,
       query: acme,
-      call: (c) => c.custd.admin.measurement.projects.addSeries("projectUuid-1", dto(), "acme"),
+      call: (c) =>
+        c.custd.admin.measurement.projects.addSeries(
+          "projectUuid-1",
+          {
+            completionDirection: "example",
+            name: "example",
+            seriesCode: "example",
+            source: "example",
+            unitLabel: "example",
+            unitSlug: "example",
+          },
+          "acme",
+        ),
     },
     {
       id: "admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/targets",
       params: project,
       query: acme,
-      call: (c) => c.custd.admin.measurement.projects.addTarget("projectUuid-1", dto(), "acme"),
+      call: (c) =>
+        c.custd.admin.measurement.projects.addTarget(
+          "projectUuid-1",
+          {
+            name: "example",
+            state: "example",
+            targetCode: "example",
+            targetDate: "2026-11-20T06:00:00Z",
+            targetValue: 1.5,
+          },
+          "acme",
+        ),
     },
     {
       id: "admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/targets/{targetUuid}/reopen",

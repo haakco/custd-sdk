@@ -43,6 +43,8 @@ Payload = Mapping[str, object]
 _MISSING = object()
 
 _MAX_THRESHOLD_CUES = 16
+# What an answer that leaves the mode out means.
+_DEFAULT_REDISTRIBUTION_MODE = "proportional_current"
 
 
 def _encode(value: object) -> object:
@@ -298,8 +300,8 @@ class TimePlanDefinition:
             horizonMs=_integer(payload, "horizonMs"),
             defaultStartsAt=_optional_string(payload, "defaultStartsAt"),
             defaultEndsAt=_optional_string(payload, "defaultEndsAt"),
-            redistributionMode=_string(payload, "redistributionMode"),
-            autoAdvance=_boolean(payload, "autoAdvance"),
+            redistributionMode=_optional_string(payload, "redistributionMode") or _DEFAULT_REDISTRIBUTION_MODE,
+            autoAdvance=_boolean(payload, "autoAdvance") if "autoAdvance" in payload else False,
             annotationSchema=parsed_annotation_schema,
             thresholdCues=parsed_threshold_cues,
             blocks=[TimePlanDefinitionBlock.from_payload(item) for item in _objects_or_empty(payload, "blocks")],

@@ -21,19 +21,19 @@ final readonly class LogContextRequest
     {
         $body = [];
         if ($this->serviceName !== null) {
-            $body['ServiceName'] = $this->serviceName;
+            $body['serviceName'] = $this->serviceName;
         }
         if ($this->traceId !== null) {
-            $body['TraceID'] = $this->traceId;
+            $body['traceId'] = $this->traceId;
         }
         if ($this->anchor !== null) {
-            $body['Anchor'] = $this->anchor;
+            $body['anchor'] = $this->anchor;
         }
         if ($this->windowNanoseconds !== null) {
-            $body['Window'] = $this->windowNanoseconds;
+            $body['window'] = $this->windowNanoseconds;
         }
         if ($this->limit !== null) {
-            $body['Limit'] = $this->limit;
+            $body['limit'] = $this->limit;
         }
 
         return $body;

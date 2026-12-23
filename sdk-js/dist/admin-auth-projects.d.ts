@@ -561,7 +561,7 @@ export type PrincipalImportResponse = {
     results: PrincipalImportRowResult[];
 };
 export type OrganisationPolicyUpdateRequest = {
-    mfaRequired: boolean | null;
+    mfaRequired: boolean;
 };
 export type EnvironmentAccountWebhookUpsertRequest = {
     endpointUrl: string;
@@ -1206,7 +1206,7 @@ export declare class AuthProjectAdminClient {
  */
 export declare function parsePrincipalImportCsv(csv: string): PrincipalImportRow[];
 export type CreateEnvironmentServerCredentialRequest = {
-    services?: string[];
+    services: string[];
     allowSupportErase?: boolean;
 };
 export type UpdateEnvironmentServerCredentialRequest = {

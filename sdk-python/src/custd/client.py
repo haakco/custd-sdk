@@ -1346,10 +1346,10 @@ class AdminClient:
         from .admin_data_scopes import DataScopeAdminClient
         from .admin_domain_releases import DomainReleaseAdminClient
         from .admin_machine_access import MachineAccessAdminClient
+        from .admin_notification_webhooks import NotificationWebhookAdminClient
         from .admin_notifications import (
             EmailRelayAdminClient,
             NotificationDestinationAdminClient,
-            NotificationWebhookAdminClient,
         )
         from .admin_oauth_admissions import OAuthClientAdmissionAdminClient
         from .admin_offboarding import OffboardingClient
@@ -2607,7 +2607,7 @@ class OAuthClientAdminClient:
     def update_scopes(
         self, client_id: str, request: "OAuthClientUpdateScopesRequest", options: AdminRequestOptions | None = None
     ) -> "OAuthClient":
-        """Replace the client's scope profile; a tenant administrator reaches only its own clients."""
+        """Replace the client's scopes; a tenant administrator reaches only its own clients."""
         from .admin_oauth_admissions import oauth_client_with_scopes
 
         path = f"/oauth-clients/{quote_path(client_id)}/scopes"

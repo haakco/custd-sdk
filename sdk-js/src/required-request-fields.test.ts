@@ -1,0 +1,36 @@
+import { describe, expectTypeOf, it } from "vitest";
+import type {
+  AdminSiteCreate,
+  AdminSiteUpdate,
+  AnalyticsEventQueryRequest,
+  EnvironmentPolicyUpdateRequest,
+  OrganisationPolicyUpdateRequest,
+  PredictionDefinitionCreateRequest,
+  PredictionDefinitionUpdateRequest,
+  PredictionSignalSourceCreateRequest,
+  PredictionVersionPublishRequest,
+  ProducerReservationCreateRequest,
+} from "./index";
+
+// The type check proves these: the server refuses each request without the field.
+describe("fields the server refuses to go without", () => {
+  it("are required by the request types", () => {
+    expectTypeOf<ProducerReservationCreateRequest["ttlSeconds"]>().toEqualTypeOf<number>();
+    expectTypeOf<PredictionDefinitionUpdateRequest["definition_key"]>().toEqualTypeOf<string>();
+    expectTypeOf<PredictionVersionPublishRequest["definition"]>().toEqualTypeOf<Record<string, unknown>>();
+    expectTypeOf<PredictionSignalSourceCreateRequest["configuration"]>().toEqualTypeOf<Record<string, unknown>>();
+    expectTypeOf<AdminSiteCreate["environment"]>().toEqualTypeOf<string>();
+    expectTypeOf<AdminSiteUpdate["allowedEnvironments"]>().toEqualTypeOf<string[]>();
+    expectTypeOf<EnvironmentPolicyUpdateRequest["autoCreateEnvironments"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<OrganisationPolicyUpdateRequest["mfaRequired"]>().toEqualTypeOf<boolean>();
+    expectTypeOf<PredictionDefinitionCreateRequest["definition_key"]>().toEqualTypeOf<string>();
+    expectTypeOf<PredictionDefinitionCreateRequest["display_name"]>().toEqualTypeOf<string>();
+    expectTypeOf<PredictionDefinitionUpdateRequest["revision"]>().toEqualTypeOf<number>();
+    expectTypeOf<PredictionSignalSourceCreateRequest["source_key"]>().toEqualTypeOf<string>();
+    expectTypeOf<PredictionSignalSourceCreateRequest["source_mode"]>().toEqualTypeOf<string>();
+  });
+
+  it("offers only the event query sources the server accepts", () => {
+    expectTypeOf<AnalyticsEventQueryRequest["source"]>().toEqualTypeOf<"" | "auto" | "duckdb" | undefined>();
+  });
+});

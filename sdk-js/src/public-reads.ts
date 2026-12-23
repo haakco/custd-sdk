@@ -46,7 +46,7 @@ export type AppDiscoveryDocument = {
  * The realm hostnames the external checker probes. A host that leaves `hosts` without appearing in
  * `retiredHosts` was lost, not retired.
  */
-export type AuthDomainMonitoringInventory = { hosts: string[]; retiredHosts: string[] };
+export type AuthDomainMonitoringInventory = { hosts: string[]; pausedHosts: string[]; retiredHosts: string[] };
 
 /** Issues a GET with no client credential, adding only the headers given. */
 export type PublicReader = <T>(path: string, headers: Record<string, string>, options?: RequestOptions) => Promise<T>;
@@ -88,12 +88,16 @@ export class PublicReadClient {
     if (monitoringKey.trim() === "") {
       return Promise.reject(new Error("custd: auth domain monitoring requires a monitoring key"));
     }
-    const inventory = await this.read<{ hosts: string[] | null; retiredHosts: string[] | null }>(
+    const inventory = await this.read<{ [List in keyof AuthDomainMonitoringInventory]: string[] | null }>(
       "/auth-domain-monitoring/inventory",
       { [AUTH_DOMAIN_MONITORING_KEY_HEADER]: monitoringKey },
       options,
     );
-    return { hosts: inventory.hosts ?? [], retiredHosts: inventory.retiredHosts ?? [] };
+    return {
+      hosts: inventory.hosts ?? [],
+      pausedHosts: inventory.pausedHosts ?? [],
+      retiredHosts: inventory.retiredHosts ?? [],
+    };
   }
 
   /** Reads a published status page by its public key. An unpublished key answers 404. */

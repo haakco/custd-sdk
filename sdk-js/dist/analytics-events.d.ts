@@ -4,12 +4,11 @@ import type { RequestOptions } from "./index.js";
 /** Sources the server may answer a query from. */
 export type AnalyticsQuerySource = "auto" | "postgres" | "duckdb" | "rollup" | "materialized";
 /**
- * Sources the range query accepts. The range API accepts only omitted, empty,
- * `auto`, or `duckdb`; the single-day query's retired `postgres`, `rollup`, and
- * `materialized` sources are not part of the range contract. An empty string is
- * accepted as the default and normalized to an omitted `source`.
+ * Sources a single-day or range query may ask for. A response can name other sources, but the
+ * server refuses them in a request. An empty string is accepted as the default and normalized
+ * to an omitted `source`.
  */
-export type AnalyticsRangeQuerySource = "" | "auto" | "duckdb";
+export type AnalyticsRequestSource = "" | "auto" | "duckdb";
 /**
  * One exact tenant-vocabulary key/value filter.
  *
@@ -27,7 +26,8 @@ export type AnalyticsEventQueryRequest = {
     eventType?: string;
     /** Maximum rows to return. The server clamps this and reports the applied count. */
     limit?: number;
-    source?: AnalyticsQuerySource;
+    /** Omitted, `auto`, or `duckdb` only. */
+    source?: AnalyticsRequestSource;
     labelFilters?: AnalyticsLabelFilter[];
     /**
      * Optional promoted log-dimension filters. Each is an exact equality match
@@ -98,7 +98,7 @@ export type AnalyticsEventRangeQueryRequest = {
     /** Maximum rows across the whole range. The server clamps this and reports the applied count. */
     limit?: number;
     /** Query source. Omitted, `auto`, or `duckdb` only. */
-    source?: AnalyticsRangeQuerySource;
+    source?: AnalyticsRequestSource;
     /** Bucket granularity. Omit, or set to {@link ANALYTICS_RANGE_GROUP_BY}. */
     groupBy?: typeof ANALYTICS_RANGE_GROUP_BY;
     labelFilters?: AnalyticsLabelFilter[];

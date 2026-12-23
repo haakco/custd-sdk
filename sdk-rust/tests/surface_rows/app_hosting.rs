@@ -6,12 +6,14 @@ use custd_sdk::{
     AppHostingDatabaseRestoreRequest, AppHostingDeclaration, AppHostingDeclarationResponse,
     AppHostingDomain, AppHostingDomainList, AppHostingDomainRequest, AppHostingEnvironment,
     AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList,
-    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
-    AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
+    AppHostingFleetMigration, AppHostingGitHubCallback, AppHostingGitHubCallbackRequest,
+    AppHostingGitHubConnect, AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
     AppHostingGitHubRepositorySelection, AppHostingLogHistory, AppHostingLogHistoryQuery,
-    AppHostingLogs, AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest,
+    AppHostingLogs, AppHostingOrgDatabase, AppHostingOrgDatabaseList,
+    AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest,
     AppHostingResourceStatus, AppHostingScheduleJobs, AppHostingScheduleRunAccepted,
-    AppHostingScheduleRunLog, AppHostingSelectedRepository, AppHostingStatus,
+    AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore, AppHostingSelectedRepository,
+    AppHostingStatus,
 };
 
 use super::round_trip;
@@ -366,22 +368,25 @@ fn domain_rows() -> Vec<Row> {
             |c| drop(c.custd.refresh_app_hosting_database_backup_sources(&env())),
             round_trip::<AppHostingBackupSourceList>,
         ),
-        bodiless(
+        row(
             "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases",
             "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases",
             |c| drop(c.custd.list_app_hosting_org_databases(&env())),
+            round_trip::<AppHostingOrgDatabaseList>,
         ),
-        bodiless(
+        row(
             "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases",
             "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases",
             |c| drop(c.custd.ensure_app_hosting_org_database(&env(), "o-1")),
+            round_trip::<AppHostingOrgDatabase>,
         ),
-        bodiless(
+        row(
             "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}",
             "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/o-1",
             |c| drop(c.custd.app_hosting_org_database(&env(), "o-1")),
+            round_trip::<AppHostingOrgDatabase>,
         ),
-        bodiless(
+        row(
             "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrate",
             "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/migrate",
             |c| {
@@ -390,8 +395,9 @@ fn domain_rows() -> Vec<Row> {
                         .start_app_hosting_org_database_fleet_migration(&env(), None),
                 )
             },
+            round_trip::<AppHostingFleetMigration>,
         ),
-        bodiless(
+        row(
             "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}",
             "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/migrations/m-1",
             |c| {
@@ -400,8 +406,9 @@ fn domain_rows() -> Vec<Row> {
                         .app_hosting_org_database_fleet_migration(&env(), "m-1"),
                 )
             },
+            round_trip::<AppHostingFleetMigration>,
         ),
-        bodiless(
+        row(
             "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}/retry",
             "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/migrations/m-1/retry",
             |c| {
@@ -410,8 +417,9 @@ fn domain_rows() -> Vec<Row> {
                         .retry_app_hosting_org_database_fleet_migration(&env(), "m-1"),
                 )
             },
+            round_trip::<AppHostingFleetMigration>,
         ),
-        bodiless(
+        row(
             "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}/restore",
             "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/o-1/restore",
             |c| {
@@ -424,8 +432,9 @@ fn domain_rows() -> Vec<Row> {
                     },
                 ))
             },
+            round_trip::<AppHostingScopedDatabaseRestore>,
         ),
-        bodiless(
+        row(
             "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}/retire",
             "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/o-1/retire",
             |c| {
@@ -438,6 +447,7 @@ fn domain_rows() -> Vec<Row> {
                     },
                 ))
             },
+            round_trip::<AppHostingOrgDatabase>,
         ),
     ]
 }

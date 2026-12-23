@@ -577,6 +577,7 @@ class MobileErrorCaptureResult(TypedDict):
 
 class AuthDomainMonitoringInventory(TypedDict):
     hosts: list[str]
+    pausedHosts: list[str]
     retiredHosts: list[str]
 
 

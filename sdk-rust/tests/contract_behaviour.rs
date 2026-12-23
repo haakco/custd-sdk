@@ -6,12 +6,16 @@ mod support;
 use std::time::Duration;
 
 use custd_sdk::{
-    AppDeployCredential, AppHostingDatabaseExportRequest, AppHostingEnvironment,
-    CampaignRunScheduleRequest, CleanupPlanCreateRequest, ClientReleaseFileTarget,
-    CreateEnvironmentServerCredentialRequest, CustdClient, EnvironmentServerCredential,
-    MobileErrorFrame, MobileErrorMode, MobileErrorPlatform, MobileErrorReport,
-    NotificationWebhookCreateRequest, OAuthClientCreateRequest, OpenAccountHelpTicketRequest,
-    TelemetryLogContextRequest, TelemetryLogFilter, TelemetryTraceFilter, capture_mobile_error,
+    AnalyticsQuerySource, AnalyticsResultSource, AppDeployCredential,
+    AppHostingDatabaseExportRequest, AppHostingEnvironment, CampaignRunScheduleRequest,
+    CleanupPlanCreateRequest, ClientReleaseFileTarget, CreateEnvironmentServerCredentialRequest,
+    CustdClient, EnvironmentPolicyUpdateRequest, EnvironmentServerCredential,
+    MeasurementPredictionPauseRequest, MeasurementPredictionRunNowRequest, MobileErrorFrame,
+    MobileErrorMode, MobileErrorPlatform, MobileErrorReport, NotificationWebhookCreateRequest,
+    OAuthClientCreateRequest, OpenAccountHelpTicketRequest, ProducerEnvironmentUpdateRequest,
+    SchemaActionEnableRequest, SiteIdentityMode, SiteUpdateRequest, TelemetryIncidentRequest,
+    TelemetryLogContextRequest, TelemetryLogFilter, TelemetryTraceFilter,
+    UpdateAuthProjectOrganisationRequest, capture_mobile_error,
 };
 use serde_json::{Value, json};
 use support::{FakeServer, Received, answer};
@@ -102,6 +106,7 @@ fn telemetry_filters_send_only_set_fields_under_the_server_names() {
         answer(200, PAGE),
         answer(200, PAGE),
         answer(200, PAGE),
+        answer(200, r#"{"anchor":"t-1"}"#),
     ]);
     let client = CustdClient::new(&server.base_url, "tok");
 
@@ -116,7 +121,7 @@ fn telemetry_filters_send_only_set_fields_under_the_server_names() {
     assert!(page.data.is_empty());
     assert_eq!(
         sent(&server.next()),
-        json!({"HTTPRoute": "/pay", "MinDurationMS": 250, "ErrorsOnly": true})
+        json!({"httpRoute": "/pay", "minDurationMs": 250, "errorsOnly": true})
     );
 
     client
@@ -128,7 +133,7 @@ fn telemetry_filters_send_only_set_fields_under_the_server_names() {
         .unwrap();
     assert_eq!(
         sent(&server.next()),
-        json!({"TraceID": "t-1", "ServiceName": "api"})
+        json!({"traceId": "t-1", "serviceName": "api"})
     );
 
     client
@@ -140,8 +145,44 @@ fn telemetry_filters_send_only_set_fields_under_the_server_names() {
         .unwrap();
     assert_eq!(
         sent(&server.next()),
-        json!({"Anchor": "2026-12-20T00:00:00Z", "Window": 90_000_000_000_i64})
+        json!({"anchor": "2026-12-20T00:00:00Z", "window": 90_000_000_000_i64})
     );
+
+    client
+        .get_telemetry_incident_context(&TelemetryIncidentRequest {
+            trace_id: Some("t-1".to_owned()),
+            issue_uuid: Some("i-1".to_owned()),
+            site_uuid: Some("s-1".to_owned()),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(
+        sent(&server.next()),
+        json!({"traceId": "t-1", "issueUuid": "i-1", "siteUuid": "s-1"})
+    );
+}
+
+#[test]
+fn prediction_actions_accept_an_empty_object_answer() {
+    let server = FakeServer::start(vec![
+        answer(200, "{}"),
+        answer(200, "{}"),
+        answer(200, "{}"),
+        answer(200, "{}"),
+    ]);
+    let client = CustdClient::new(&server.base_url, "tok");
+    let pause = MeasurementPredictionPauseRequest::default();
+
+    client
+        .pause_prediction_definition("d-1", &pause, None)
+        .unwrap();
+    client
+        .resume_prediction_definition("d-1", &pause, None)
+        .unwrap();
+    client
+        .run_prediction_now("d-1", &MeasurementPredictionRunNowRequest::default(), None)
+        .unwrap();
+    client.activate_prediction_source("s-1", None).unwrap();
 }
 
 #[test]
@@ -274,4 +315,105 @@ fn optional_request_fields_use_the_contract_names_and_stay_out_when_unset() {
     ] {
         assert!(plan.get(name).is_none(), "{name}");
     }
+}
+
+#[test]
+fn retention_policy_read_and_delete_send_no_body() {
+    let server = FakeServer::start(vec![answer(200, r#"{"policies":[]}"#), answer(204, "")]);
+    let client = CustdClient::new(&server.base_url, "tok");
+
+    assert!(
+        client
+            .get_retention_policy("acme")
+            .unwrap()
+            .policies
+            .is_empty()
+    );
+    client.delete_retention_policy("acme").unwrap();
+
+    for method in ["GET", "DELETE"] {
+        let request = server.next();
+        assert_eq!(request.method, method);
+        assert_eq!(request.target, "/api/v1/admin/retention/policies/acme");
+        assert_eq!(request.body, "");
+    }
+}
+
+#[test]
+fn schema_enable_leaves_out_an_unset_time() {
+    let server = FakeServer::start(vec![answer(204, "")]);
+    CustdClient::new(&server.base_url, "tok")
+        .enable_schema_version(
+            "acme",
+            "page_view",
+            &SchemaActionEnableRequest {
+                tenant_slug: "acme".to_owned(),
+                event_type_slug: "page_view".to_owned(),
+                version: "2".to_owned(),
+                enabled_at: None,
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        sent(&server.next()),
+        json!({"tenantSlug": "acme", "eventTypeSlug": "page_view", "version": "2"})
+    );
+}
+
+#[test]
+fn environment_policy_update_always_states_the_setting() {
+    let request = EnvironmentPolicyUpdateRequest {
+        auto_create_environments: false,
+    };
+    assert_eq!(
+        serde_json::to_value(request).unwrap(),
+        json!({"autoCreateEnvironments": false})
+    );
+    assert!(serde_json::from_str::<EnvironmentPolicyUpdateRequest>("{}").is_err());
+}
+
+#[test]
+fn analytics_query_offers_only_the_sources_the_server_accepts() {
+    for accepted in ["auto", "duckdb"] {
+        assert!(serde_json::from_value::<AnalyticsQuerySource>(json!(accepted)).is_ok());
+    }
+    for retired in ["postgres", "rollup", "materialized"] {
+        assert!(serde_json::from_value::<AnalyticsQuerySource>(json!(retired)).is_err());
+        assert!(serde_json::from_value::<AnalyticsResultSource>(json!(retired)).is_ok());
+    }
+}
+
+#[test]
+fn an_empty_environment_restriction_is_sent_as_clear() {
+    let site = serde_json::to_value(SiteUpdateRequest {
+        allowed_environments: vec![],
+        allowed_origins: vec![],
+        environment: "production".to_owned(),
+        identity_mode: SiteIdentityMode::Cookieless,
+        ingest_target: None,
+    })
+    .unwrap();
+    assert_eq!(site["allowedEnvironments"], json!([]));
+
+    let producer = |allowed_environments| {
+        serde_json::to_value(ProducerEnvironmentUpdateRequest {
+            allowed_environments,
+            environment: "production".to_owned(),
+        })
+        .unwrap()
+    };
+    assert_eq!(producer(Some(vec![]))["allowedEnvironments"], json!([]));
+    assert!(producer(None).get("allowedEnvironments").is_none());
+}
+
+#[test]
+fn organisation_update_always_states_the_mfa_policy() {
+    assert_eq!(
+        serde_json::to_value(UpdateAuthProjectOrganisationRequest {
+            mfa_required: false
+        })
+        .unwrap(),
+        json!({"mfaRequired": false})
+    );
+    assert!(serde_json::from_str::<UpdateAuthProjectOrganisationRequest>("{}").is_err());
 }

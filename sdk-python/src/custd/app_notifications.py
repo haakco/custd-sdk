@@ -11,7 +11,7 @@ from typing import Any, NotRequired, TypedDict
 from ._wire import answer as _wire_answer
 from ._wire import decode as _wire_decode
 from ._wire import query_string as _wire_query_string
-from .admin_notifications import NotificationDeliveryAttempt
+from .admin_notification_webhooks import NotificationDeliveryAttempt
 from .client import AdminClient, AdminRequestOptions, quote_path
 
 REDACTED_VALUE = "[REDACTED]"

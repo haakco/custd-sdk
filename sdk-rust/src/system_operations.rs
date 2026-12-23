@@ -623,11 +623,10 @@ pub struct EnvironmentPolicyReason {
     pub summary: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnvironmentPolicyUpdateRequest {
-    #[serde(default)]
-    pub auto_create_environments: Option<bool>,
+    pub auto_create_environments: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

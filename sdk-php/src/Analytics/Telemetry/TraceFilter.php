@@ -24,28 +24,28 @@ final readonly class TraceFilter
     {
         $body = [];
         if ($this->serviceName !== null) {
-            $body['ServiceName'] = $this->serviceName;
+            $body['serviceName'] = $this->serviceName;
         }
         if ($this->httpRoute !== null) {
-            $body['HTTPRoute'] = $this->httpRoute;
+            $body['httpRoute'] = $this->httpRoute;
         }
         if ($this->minDurationMs !== null) {
-            $body['MinDurationMS'] = $this->minDurationMs;
+            $body['minDurationMs'] = $this->minDurationMs;
         }
         if ($this->errorsOnly !== null) {
-            $body['ErrorsOnly'] = $this->errorsOnly;
+            $body['errorsOnly'] = $this->errorsOnly;
         }
         if ($this->from !== null) {
-            $body['From'] = $this->from;
+            $body['from'] = $this->from;
         }
         if ($this->to !== null) {
-            $body['To'] = $this->to;
+            $body['to'] = $this->to;
         }
         if ($this->limit !== null) {
-            $body['Limit'] = $this->limit;
+            $body['limit'] = $this->limit;
         }
         if ($this->cursor !== null) {
-            $body['Cursor'] = $this->cursor;
+            $body['cursor'] = $this->cursor;
         }
 
         return $body;

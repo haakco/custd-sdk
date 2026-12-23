@@ -37,7 +37,14 @@ from .admin_reporting_packs import (
     TrustDiagnostics,
     WidgetKind,
 )
-from .client import AdminClient, AdminRequestOptions, problem_request_error, quote_path
+from .client import (
+    AdminClient,
+    AdminRequestOptions,
+    ProducerProvisionRequest,
+    ProducerProvisionResponse,
+    problem_request_error,
+    quote_path,
+)
 from .reporting_types import CanonicalUnit, ReportingExportFormat
 
 AccountingEvidenceKind = Literal["purchase", "balance", "correction"]
@@ -684,7 +691,7 @@ class PublicSiteConfig(TypedDict):
 
 
 class EnvironmentPolicyUpdateRequest(TypedDict):
-    autoCreateEnvironments: bool | None
+    autoCreateEnvironments: bool
 
 
 class EventRollupDimension(TypedDict):
@@ -715,7 +722,8 @@ class AdminSiteIngestTarget(TypedDict):
 
 
 class AdminSiteUpdate(TypedDict):
-    allowedEnvironments: NotRequired[list[str]]
+    # Always required; an empty list allows every environment.
+    allowedEnvironments: list[str]
     allowedOrigins: list[str]
     environment: str
     identityMode: BrowserIdentityMode
@@ -1542,9 +1550,12 @@ class ManagedAuditAdminClient:
     def __init__(self, admin: AdminClient) -> None:
         self._admin = admin
 
-    def provision_producer(self) -> None:
-        """Provision managed audit producer."""
-        request(self._admin, "POST", "/api/v1/managed-audit/provision")
+    def provision_producer(self, body: ProducerProvisionRequest) -> ProducerProvisionResponse:
+        """Provision managed audit producer. The answer carries its secret, shown only this once."""
+        return decode(
+            ProducerProvisionResponse,
+            request(self._admin, "POST", "/api/v1/managed-audit/provision", body=dict(body)),
+        )
 
 
 def _set_site_app_environment(

@@ -6,6 +6,8 @@ namespace HaakCo\Custd\Admin\TimePlan;
 
 final readonly class Definition implements Dto
 {
+    private const DEFAULT_REDISTRIBUTION_MODE = "proportional_current";
+
     /**
      * @param list<ThresholdCue>|null $thresholdCues
      * @param list<DefinitionBlock>|null $blocks
@@ -41,8 +43,8 @@ final readonly class Definition implements Dto
             Payload::integer($payload, "horizonMs"),
             Payload::optionalString($payload, "defaultStartsAt"),
             Payload::optionalString($payload, "defaultEndsAt"),
-            Payload::string($payload, "redistributionMode"),
-            Payload::boolean($payload, "autoAdvance"),
+            Payload::optionalString($payload, "redistributionMode") ?? self::DEFAULT_REDISTRIBUTION_MODE,
+            Payload::optionalBoolean($payload, "autoAdvance") ?? false,
             $annotationSchema === null ? null : AnnotationSchema::fromPayload($annotationSchema),
             $thresholdCues === null
                 ? null

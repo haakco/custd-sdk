@@ -10,8 +10,19 @@ use custd_sdk::{
     TimePlanTransitionHistoryResponse,
 };
 
-use super::{body, round_trip};
+use serde_json::{Value, json};
+
+use super::{body, round_trip, round_trip_filling};
 use crate::{Row, bodiless, row};
+
+/// An answer that leaves out the redistribution mode or auto-advance reads as their defaults.
+fn plan(value: &Value) -> Result<(), serde_json::Error> {
+    round_trip_filling::<TimePlan>(
+        value,
+        "/definition",
+        json!({"autoAdvance": false, "redistributionMode": "proportional_current"}),
+    )
+}
 
 pub fn rows() -> Vec<Row> {
     vec![
@@ -27,13 +38,13 @@ pub fn rows() -> Vec<Row> {
             |c| {
                 drop(c.custd.create_time_plan(&body::<TimePlanDraftInput>(r#"{"definition":{"autoAdvance":true,"blocks":[],"horizonMs":1,"redistributionMode":"x"},"description":"x","name":"x","planKey":"x"}"#), Some("acme")))
             },
-            round_trip::<TimePlan>,
+            plan,
         ),
         row(
             "admin-api GET /api/v1/admin/time-plans/{planUuid}",
             "/api/v1/admin/time-plans/p-1?companySlug=acme",
             |c| drop(c.custd.get_time_plan("p-1", Some("acme"))),
-            round_trip::<TimePlan>,
+            plan,
         ),
         row(
             "admin-api PATCH /api/v1/admin/time-plans/{planUuid}",
@@ -41,7 +52,7 @@ pub fn rows() -> Vec<Row> {
             |c| {
                 drop(c.custd.revise_time_plan("p-1", &body::<TimePlanReviseBody>(r#"{"definition":{"autoAdvance":true,"blocks":[],"horizonMs":1,"redistributionMode":"x"},"description":"x","expectedRevision":1,"name":"x","planKey":"x"}"#), Some("acme")))
             },
-            round_trip::<TimePlan>,
+            plan,
         ),
         row(
             "admin-api POST /api/v1/admin/time-plans/{planUuid}/publish",
@@ -59,7 +70,7 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/admin/time-plans/{planUuid}/retire",
             "/api/v1/admin/time-plans/p-1/retire?companySlug=acme",
             |c| drop(c.custd.retire_time_plan("p-1", Some("acme"))),
-            round_trip::<TimePlan>,
+            plan,
         ),
         row(
             "admin-api POST /api/v1/admin/time-plans/preview",

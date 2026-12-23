@@ -355,8 +355,12 @@ pub struct AppHostingScopedDatabaseRestore {
     pub uuid: String,
     pub database_uuid: String,
     pub status: String,
+    pub phase: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub recovery_target_time: Option<String>,
+    pub failure_reason: Option<String>,
+    pub requested_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
 }
 
 /// Request to retire one organisation database with retention days. `confirm` must be true.

@@ -14,9 +14,6 @@ import type {
   AnalyticsEventCountQuery,
 } from "./analytics-reads.js";
 import {
-  incidentWire,
-  logContextWire,
-  logFilterWire,
   type TelemetryDependenciesQuery,
   type TelemetryEnvelope,
   type TelemetryIncidentContext,
@@ -33,7 +30,6 @@ import {
   type TelemetryTraceSearchRequest,
   type TelemetryTraceSummary,
   telemetryPath,
-  traceFilterWire,
 } from "./analytics-telemetry.js";
 import type { RequestOptions } from "./index.js";
 import {
@@ -51,14 +47,13 @@ import {
 export type AnalyticsQuerySource = "auto" | "postgres" | "duckdb" | "rollup" | "materialized";
 
 /**
- * Sources the range query accepts. The range API accepts only omitted, empty,
- * `auto`, or `duckdb`; the single-day query's retired `postgres`, `rollup`, and
- * `materialized` sources are not part of the range contract. An empty string is
- * accepted as the default and normalized to an omitted `source`.
+ * Sources a single-day or range query may ask for. A response can name other sources, but the
+ * server refuses them in a request. An empty string is accepted as the default and normalized
+ * to an omitted `source`.
  */
-export type AnalyticsRangeQuerySource = "" | "auto" | "duckdb";
+export type AnalyticsRequestSource = "" | "auto" | "duckdb";
 
-const ANALYTICS_RANGE_QUERY_SOURCES: readonly AnalyticsRangeQuerySource[] = ["", "auto", "duckdb"];
+const ANALYTICS_REQUEST_SOURCES: readonly AnalyticsRequestSource[] = ["", "auto", "duckdb"];
 
 /**
  * One exact tenant-vocabulary key/value filter.
@@ -78,7 +73,8 @@ export type AnalyticsEventQueryRequest = {
   eventType?: string;
   /** Maximum rows to return. The server clamps this and reports the applied count. */
   limit?: number;
-  source?: AnalyticsQuerySource;
+  /** Omitted, `auto`, or `duckdb` only. */
+  source?: AnalyticsRequestSource;
   labelFilters?: AnalyticsLabelFilter[];
   /**
    * Optional promoted log-dimension filters. Each is an exact equality match
@@ -156,7 +152,7 @@ export type AnalyticsEventRangeQueryRequest = {
   /** Maximum rows across the whole range. The server clamps this and reports the applied count. */
   limit?: number;
   /** Query source. Omitted, `auto`, or `duckdb` only. */
-  source?: AnalyticsRangeQuerySource;
+  source?: AnalyticsRequestSource;
   /** Bucket granularity. Omit, or set to {@link ANALYTICS_RANGE_GROUP_BY}. */
   groupBy?: typeof ANALYTICS_RANGE_GROUP_BY;
   labelFilters?: AnalyticsLabelFilter[];
@@ -199,6 +195,14 @@ export type AnalyticsEventRangeQueryResponse = {
 /** The server accepts at most this many label filters on one query. */
 export const ANALYTICS_MAX_LABEL_FILTERS = 4;
 
+function assertRequestSource(source: AnalyticsRequestSource | undefined): void {
+  if (source !== undefined && !ANALYTICS_REQUEST_SOURCES.includes(source)) {
+    throw new RangeError(
+      `custd: analytics query source must be one of ${ANALYTICS_REQUEST_SOURCES.filter((value) => value !== "").join(", ")}`,
+    );
+  }
+}
+
 type AnalyticsRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
 
 export class AnalyticsEventClient {
@@ -212,15 +216,14 @@ export class AnalyticsEventClient {
    * deliberately absent from its public JSON contract, so this client must not transmit
    * them even when a caller passes extra properties.
    */
-  query(request: AnalyticsEventQueryRequest, options?: RequestOptions): Promise<AnalyticsEventQueryResponse> {
+  async query(request: AnalyticsEventQueryRequest, options?: RequestOptions): Promise<AnalyticsEventQueryResponse> {
     const labelFilters = request.labelFilters ?? [];
     if (labelFilters.length > ANALYTICS_MAX_LABEL_FILTERS) {
-      return Promise.reject(
-        new RangeError(
-          `custd: analytics query accepts at most ${ANALYTICS_MAX_LABEL_FILTERS} label filters, received ${labelFilters.length}`,
-        ),
+      throw new RangeError(
+        `custd: analytics query accepts at most ${ANALYTICS_MAX_LABEL_FILTERS} label filters, received ${labelFilters.length}`,
       );
     }
+    assertRequestSource(request.source);
 
     const body: Record<string, unknown> = { date: request.date };
     if (request.eventType !== undefined) {
@@ -229,7 +232,7 @@ export class AnalyticsEventClient {
     if (request.limit !== undefined) {
       body.limit = request.limit;
     }
-    if (request.source !== undefined) {
+    if (request.source) {
       body.source = request.source;
     }
     if (labelFilters.length > 0) {
@@ -260,11 +263,7 @@ export class AnalyticsEventClient {
     if (request.groupBy !== undefined && request.groupBy !== ANALYTICS_RANGE_GROUP_BY) {
       throw new RangeError(`custd: analytics range query groupBy must be "${ANALYTICS_RANGE_GROUP_BY}"`);
     }
-    if (request.source !== undefined && !ANALYTICS_RANGE_QUERY_SOURCES.includes(request.source)) {
-      throw new RangeError(
-        `custd: analytics range query source must be one of ${ANALYTICS_RANGE_QUERY_SOURCES.filter((value) => value !== "").join(", ")}`,
-      );
-    }
+    assertRequestSource(request.source);
     assertRangeWithinLimit(request.from, request.to);
 
     const body: Record<string, unknown> = { from: request.from, to: request.to };
@@ -319,7 +318,7 @@ export class AnalyticsEventClient {
     request: TelemetryTraceSearchRequest = {},
     options?: RequestOptions,
   ): Promise<TelemetryEnvelope<TelemetryTraceSummary[]>> {
-    return this.request("POST", "/telemetry/traces/search", traceFilterWire(request), options);
+    return this.request("POST", "/telemetry/traces/search", request, options);
   }
 
   /** Reads one trace's spans by its 32-hex W3C trace ID. */
@@ -334,7 +333,7 @@ export class AnalyticsEventClient {
     request: TelemetryLogSearchRequest = {},
     options?: RequestOptions,
   ): Promise<TelemetryEnvelope<TelemetryLogEntry[]>> {
-    return this.request("POST", "/telemetry/logs/search", logFilterWire(request), options);
+    return this.request("POST", "/telemetry/logs/search", request, options);
   }
 
   /** Reads the logs on both sides of one moment. */
@@ -342,7 +341,7 @@ export class AnalyticsEventClient {
     request: TelemetryLogContextRequest,
     options?: RequestOptions,
   ): Promise<TelemetryEnvelope<TelemetryLogEntry[]>> {
-    return this.request("POST", "/telemetry/logs/context", logContextWire(request), options);
+    return this.request("POST", "/telemetry/logs/context", request, options);
   }
 
   /** Reads which services call which, with call counts and latency. */
@@ -366,7 +365,7 @@ export class AnalyticsEventClient {
     request: TelemetryIncidentContextRequest,
     options?: RequestOptions,
   ): Promise<TelemetryIncidentContext> {
-    return this.request("POST", "/telemetry/incidents", incidentWire(request), options);
+    return this.request("POST", "/telemetry/incidents", request, options);
   }
 
   listTelemetrySavedQueries(options?: RequestOptions): Promise<TelemetryEnvelope<TelemetrySavedQuery[]>> {

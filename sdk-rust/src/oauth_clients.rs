@@ -143,8 +143,6 @@ pub struct OAuthClientSecretResponse {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct OAuthClientUpdateScopesRequest {
-    pub company_slug: String,
-    pub profile: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub scopes: Vec<String>,
 }

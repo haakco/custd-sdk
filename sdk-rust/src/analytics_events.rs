@@ -33,7 +33,7 @@ pub struct AnalyticsEventsQueryRequest {
     pub severity: Option<String>,
     /// Auto when unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<AnalyticsEventsQueryRequestSource>,
+    pub source: Option<AnalyticsQuerySource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_client: Option<String>,
 }
@@ -65,7 +65,7 @@ pub struct AnalyticsSourceSummary {
     pub freshness_lag_ms: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
-    pub name: AnalyticsEventsQueryRequestSource,
+    pub name: AnalyticsResultSource,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parquet_uri_count: Option<i64>,
     pub query_duration_ms: i64,
@@ -106,7 +106,7 @@ pub struct AnalyticsRangeQueryRequest {
     pub severity: Option<String>,
     /// Auto when unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source: Option<AnalyticsEventsQueryRequestSource>,
+    pub source: Option<AnalyticsQuerySource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_client: Option<String>,
     pub to: String,
@@ -136,11 +136,31 @@ pub struct AnalyticsRangeBucket {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parquet_uri_count: Option<i64>,
     pub query_duration_ms: i64,
-    pub source: AnalyticsEventsQueryRequestSource,
+    pub source: AnalyticsResultSource,
 }
 
+/// The read path a query may ask for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AnalyticsEventsQueryRequestSource {
+pub enum AnalyticsQuerySource {
+    #[serde(rename = "auto")]
+    Auto,
+    #[serde(rename = "duckdb")]
+    Duckdb,
+}
+
+impl AnalyticsQuerySource {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Auto => "auto",
+            Self::Duckdb => "duckdb",
+        }
+    }
+}
+
+/// The source that answered a query.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AnalyticsResultSource {
     #[serde(rename = "auto")]
     Auto,
     #[serde(rename = "postgres")]
@@ -153,7 +173,7 @@ pub enum AnalyticsEventsQueryRequestSource {
     Materialized,
 }
 
-impl AnalyticsEventsQueryRequestSource {
+impl AnalyticsResultSource {
     /// The wire value.
     pub fn as_str(self) -> &'static str {
         match self {

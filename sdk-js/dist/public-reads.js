@@ -27,7 +27,11 @@ export class PublicReadClient {
             return Promise.reject(new Error("custd: auth domain monitoring requires a monitoring key"));
         }
         const inventory = await this.read("/auth-domain-monitoring/inventory", { [AUTH_DOMAIN_MONITORING_KEY_HEADER]: monitoringKey }, options);
-        return { hosts: inventory.hosts ?? [], retiredHosts: inventory.retiredHosts ?? [] };
+        return {
+            hosts: inventory.hosts ?? [],
+            pausedHosts: inventory.pausedHosts ?? [],
+            retiredHosts: inventory.retiredHosts ?? [],
+        };
     }
     /** Reads a published status page by its public key. An unpublished key answers 404. */
     async statusPage(key, options) {
