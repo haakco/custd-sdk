@@ -382,7 +382,7 @@ trait AuthProjectClientOperations
     }
 
     /**
-     * Admit the environment's reserved realm into installed capacity.
+     * Admit the environment's reserved realm into a slot.
      */
     public function admitEnvironmentAuthDomain(
         string $projectId,

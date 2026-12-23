@@ -428,6 +428,7 @@ export type AuthProjectDomainBinding = {
     certificateExpiresAt?: string;
     dnsTarget?: string;
     observedAt?: string;
+    setup?: AuthProjectDomainSetup;
     slotRef?: string;
 };
 /** Auth domain binding lifecycle. */
@@ -512,6 +513,59 @@ export declare const AUTH_PROJECT_DOMAIN_IMAGE_SOURCES: {
 };
 /** Auth domain images source. */
 export type AuthProjectDomainImageSource = (typeof AUTH_PROJECT_DOMAIN_IMAGE_SOURCES)[keyof typeof AUTH_PROJECT_DOMAIN_IMAGE_SOURCES];
+/** Auth domain setup. */
+export type AuthProjectDomainSetup = {
+    state: AuthProjectDomainSetupState;
+    slow: boolean;
+    startedAt: string;
+    steps: AuthProjectDomainSetupStep[];
+    finishedAt?: string;
+};
+/** Auth domain setup state. */
+export declare const AUTH_PROJECT_DOMAIN_SETUP_STATES: {
+    readonly inProgress: "in_progress";
+    readonly ready: "ready";
+    readonly failed: "failed";
+};
+/** Auth domain setup state. */
+export type AuthProjectDomainSetupState = (typeof AUTH_PROJECT_DOMAIN_SETUP_STATES)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STATES];
+/** Auth domain setup step. */
+export type AuthProjectDomainSetupStep = {
+    name: AuthProjectDomainSetupStepName;
+    state: AuthProjectDomainSetupStepState;
+    finishedAt?: string;
+    reason?: AuthProjectDomainSetupStepReason;
+    startedAt?: string;
+};
+/** Auth domain setup step name. */
+export declare const AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES: {
+    readonly directory: "directory";
+    readonly service: "service";
+    readonly address: "address";
+    readonly loginPage: "login_page";
+};
+/** Auth domain setup step name. */
+export type AuthProjectDomainSetupStepName = (typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES];
+/** Auth domain setup step reason. */
+export declare const AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS: {
+    readonly capacityUnavailable: "capacity_unavailable";
+    readonly directoryUnavailable: "directory_unavailable";
+    readonly serviceUnavailable: "service_unavailable";
+    readonly dnsRecordMissing: "dns_record_missing";
+    readonly certificatePending: "certificate_pending";
+    readonly loginPageUnreachable: "login_page_unreachable";
+};
+/** Auth domain setup step reason. */
+export type AuthProjectDomainSetupStepReason = (typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS];
+/** Auth domain setup step state. */
+export declare const AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES: {
+    readonly waiting: "waiting";
+    readonly inProgress: "in_progress";
+    readonly done: "done";
+    readonly failed: "failed";
+};
+/** Auth domain setup step state. */
+export type AuthProjectDomainSetupStepState = (typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES];
 /** Auth empty project. */
 export type AuthEmptyProject = {
     companyUuid: string | null;
@@ -1743,7 +1797,7 @@ export declare class AuthProjectCalls {
     getEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Reserve a hostname a proven company domain covers for the environment. */
     bindEnvironmentAuthDomain(projectId: string, environmentId: string, body: AuthProjectDomainBindRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
-    /** Admit the environment's reserved realm into installed capacity. */
+    /** Admit the environment's reserved realm into a slot. */
     admitEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Disable the authentication domain. */
     disableEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;

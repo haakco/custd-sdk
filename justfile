@@ -20,6 +20,18 @@ sync-api-contract source="https://custd.com/docs/openapi":
   uv run --with pyyaml python scripts/sync-api-contract.py --source {{source}}
   just generate-clients
 
+# The same from a Custd checkout's commit, before Custd deploys it, and rebuild the JS. It reads the commit, never
+# the working tree. Rerun it whenever that branch's API changes.
+sync-api-contract-commit checkout ref="HEAD":
+  #!/usr/bin/env bash
+  set -euo pipefail
+  source=packages/frontend/docs-site/static/openapi
+  dir="$(mktemp -d)"
+  trap 'rm -rf "$dir"' EXIT
+  git -C "{{checkout}}" archive "{{ref}}" "$source" | tar -x -C "$dir"
+  just sync-api-contract "$dir/$source"
+  pnpm -C sdk-js run build
+
 # Write the generated SDK clients (tools/sdkgen/README.md). Pass --check to fail when they differ instead, or
 # --sdk <go|js|python|php|rust> for one SDK.
 generate-clients *args:

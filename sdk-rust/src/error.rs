@@ -47,6 +47,17 @@ impl ApiError {
     pub fn machine_access(&self) -> Option<&MachineAccessBlock> {
         self.problem.as_ref()?.machine_access.as_ref()
     }
+
+    /// How many are in use, when a counted limit refused the call, as
+    /// [`crate::AUTH_DOMAIN_LIMIT_REACHED_CODE`] does.
+    pub fn used(&self) -> Option<i64> {
+        self.problem.as_ref()?.used
+    }
+
+    /// How many are allowed, when a counted limit refused the call.
+    pub fn limit(&self) -> Option<i64> {
+        self.problem.as_ref()?.limit
+    }
 }
 
 impl fmt::Display for Error {

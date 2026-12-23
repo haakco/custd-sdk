@@ -509,6 +509,7 @@ type AuthDomainBinding struct {
 	CertificateExpiresAt *time.Time                 `json:"certificateExpiresAt,omitempty"`
 	DNSTarget            string                     `json:"dnsTarget,omitempty"`
 	ObservedAt           *time.Time                 `json:"observedAt,omitempty"`
+	Setup                *AuthDomainSetup           `json:"setup,omitempty"`
 	SlotRef              string                     `json:"slotRef,omitempty"`
 }
 
@@ -603,6 +604,59 @@ const (
 	AuthProjectDomainImageSourceReleaseDefault AuthProjectDomainImageSource = "release-default"
 	AuthProjectDomainImageSourceOverride       AuthProjectDomainImageSource = "override"
 	AuthProjectDomainImageSourceUndeclared     AuthProjectDomainImageSource = "undeclared"
+)
+
+type AuthDomainSetup struct {
+	State      AuthDomainSetupState  `json:"state"`
+	Slow       bool                  `json:"slow"`
+	StartedAt  time.Time             `json:"startedAt"`
+	Steps      []AuthDomainSetupStep `json:"steps"`
+	FinishedAt *time.Time            `json:"finishedAt,omitempty"`
+}
+
+type AuthDomainSetupState string
+
+const (
+	AuthDomainSetupStateInProgress AuthDomainSetupState = "in_progress"
+	AuthDomainSetupStateReady      AuthDomainSetupState = "ready"
+	AuthDomainSetupStateFailed     AuthDomainSetupState = "failed"
+)
+
+type AuthDomainSetupStep struct {
+	Name       AuthDomainSetupStepName   `json:"name"`
+	State      AuthDomainSetupStepState  `json:"state"`
+	FinishedAt *time.Time                `json:"finishedAt,omitempty"`
+	Reason     AuthDomainSetupStepReason `json:"reason,omitempty"`
+	StartedAt  *time.Time                `json:"startedAt,omitempty"`
+}
+
+type AuthDomainSetupStepName string
+
+const (
+	AuthDomainSetupStepNameDirectory AuthDomainSetupStepName = "directory"
+	AuthDomainSetupStepNameService   AuthDomainSetupStepName = "service"
+	AuthDomainSetupStepNameAddress   AuthDomainSetupStepName = "address"
+	AuthDomainSetupStepNameLoginPage AuthDomainSetupStepName = "login_page"
+)
+
+type AuthDomainSetupStepReason string
+
+const (
+	AuthDomainSetupStepReasonCapacityUnavailable  AuthDomainSetupStepReason = "capacity_unavailable"
+	AuthDomainSetupStepReasonDirectoryUnavailable AuthDomainSetupStepReason = "directory_unavailable"
+	AuthDomainSetupStepReasonServiceUnavailable   AuthDomainSetupStepReason = "service_unavailable"
+	AuthDomainSetupStepReasonDNSRecordMissing     AuthDomainSetupStepReason = "dns_record_missing"
+	AuthDomainSetupStepReasonCertificatePending   AuthDomainSetupStepReason = "certificate_pending"
+	AuthDomainSetupStepReasonLoginPageUnreachable AuthDomainSetupStepReason = "login_page_unreachable"
+)
+
+type AuthDomainSetupStepState string
+
+const (
+	AuthDomainSetupStepStateWaiting    AuthDomainSetupStepState = "waiting"
+	AuthDomainSetupStepStateInProgress AuthDomainSetupStepState = "in_progress"
+	AuthDomainSetupStepStateDone       AuthDomainSetupStepState = "done"
+	AuthDomainSetupStepStateFailed     AuthDomainSetupStepState = "failed"
 )
 
 type AuthEmptyProject struct {

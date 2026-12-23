@@ -128,9 +128,13 @@ class EventIngestProblem(TypedDict):
     fieldErrors: NotRequired[list[FieldError]]
     fields: NotRequired[dict[str, str]]
     instance: NotRequired[str]
+    # How many are allowed, on a problem that refuses a request for reaching a limit.
+    limit: NotRequired[int]
     # The setting that refused a machine caller, with the code machine_access_blocked.
     machineAccess: NotRequired[MachineAccessBlock]
     traceId: NotRequired[str]
+    # How many are in use, on a problem that refuses a request for reaching a limit.
+    used: NotRequired[int]
 
 
 class EventIngestResult(TypedDict):

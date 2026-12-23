@@ -8,6 +8,8 @@ namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\Tenant\DataSpaceEntitlementState;
 use HaakCo\Custd\Admin\Tenant\DataSpaceEntitlementUpdateRequest;
+use HaakCo\Custd\Admin\Tenant\LoginAddressLimit;
+use HaakCo\Custd\Admin\Tenant\LoginAddressLimitUpdateRequest;
 use HaakCo\Custd\Admin\Tenant\StorageLimit;
 use HaakCo\Custd\Admin\Tenant\StorageLimitUpdateRequest;
 use HaakCo\Custd\Admin\Tenant\Tenant;
@@ -100,6 +102,33 @@ trait TenantClientOperations
             '/api/v1/admin/tenants/' . Path::segment($slug) . '/finalize',
             ['companyId' => $companyId],
         );
+    }
+
+    /**
+     * Get a client's login address limit.
+     *
+     * @param string $slug Client slug.
+     */
+    public function getLoginAddressLimit(string $slug): LoginAddressLimit
+    {
+        return LoginAddressLimit::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/tenants/' . Path::segment($slug) . '/login-address-limit',
+        ));
+    }
+
+    /**
+     * Set a client's login address limit.
+     *
+     * @param string $slug Client slug.
+     */
+    public function updateLoginAddressLimit(string $slug, LoginAddressLimitUpdateRequest $request): LoginAddressLimit
+    {
+        return LoginAddressLimit::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/admin/tenants/' . Path::segment($slug) . '/login-address-limit',
+            body: $request->serialise(),
+        ));
     }
 
     /**

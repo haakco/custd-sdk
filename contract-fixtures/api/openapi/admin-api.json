@@ -4399,7 +4399,7 @@
     "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/admit": {
       "post": {
         "operationId": "admitAuthProjectDomain",
-        "summary": "Admit the environment's reserved realm into installed capacity",
+        "summary": "Admit the environment's reserved realm into a slot",
         "parameters": [
           {
             "in": "path",
@@ -17025,6 +17025,84 @@
         "responses": {
           "204": {
             "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/tenants/{slug}/login-address-limit": {
+      "get": {
+        "operationId": "getLoginAddressLimit",
+        "summary": "Get a client's login address limit",
+        "parameters": [
+          {
+            "description": "Client slug.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "Client slug.",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginAddressLimit"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "operationId": "updateLoginAddressLimit",
+        "summary": "Set a client's login address limit",
+        "parameters": [
+          {
+            "description": "Client slug.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "Client slug.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginAddressLimitUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginAddressLimit"
+                }
+              }
+            },
+            "description": "OK"
           }
         }
       }
@@ -40671,6 +40749,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "setup": {
+            "$ref": "#/components/schemas/AuthDomainSetup"
+          },
           "slotRef": {
             "type": "string"
           },
@@ -40874,6 +40955,93 @@
           "hosts",
           "retiredHosts",
           "pausedHosts"
+        ],
+        "type": "object"
+      },
+      "AuthDomainSetup": {
+        "additionalProperties": false,
+        "properties": {
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "slow": {
+            "type": "boolean"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "in_progress",
+              "ready",
+              "failed"
+            ],
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/AuthDomainSetupStep"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "slow",
+          "startedAt",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "AuthDomainSetupStep": {
+        "additionalProperties": false,
+        "properties": {
+          "finishedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "name": {
+            "enum": [
+              "directory",
+              "service",
+              "address",
+              "login_page"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "enum": [
+              "capacity_unavailable",
+              "directory_unavailable",
+              "service_unavailable",
+              "dns_record_missing",
+              "certificate_pending",
+              "login_page_unreachable"
+            ],
+            "type": "string"
+          },
+          "startedAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "waiting",
+              "in_progress",
+              "done",
+              "failed"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state"
         ],
         "type": "object"
       },
@@ -53468,6 +53636,99 @@
           "eventType",
           "severityField",
           "resourceField"
+        ],
+        "type": "object"
+      },
+      "LoginAddress": {
+        "additionalProperties": false,
+        "properties": {
+          "environmentId": {
+            "type": "string"
+          },
+          "environmentName": {
+            "type": "string"
+          },
+          "host": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "projectName": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "pending",
+              "active",
+              "proof-withdrawn",
+              "dns-removed",
+              "disabled",
+              "releasing"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "projectId",
+          "projectName",
+          "environmentId",
+          "environmentName",
+          "host",
+          "status"
+        ],
+        "type": "object"
+      },
+      "LoginAddressLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "addresses": {
+            "items": {
+              "$ref": "#/components/schemas/LoginAddress"
+            },
+            "type": "array"
+          },
+          "companySlug": {
+            "type": "string"
+          },
+          "isDefault": {
+            "description": "Whether the limit is the default because none was set for the client.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "How many login addresses the client may hold.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "used": {
+            "description": "How many it holds. It can be above limit after a limit is lowered.",
+            "format": "int64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "companySlug",
+          "limit",
+          "used",
+          "isDefault",
+          "addresses"
+        ],
+        "type": "object"
+      },
+      "LoginAddressLimitUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "format": "int64",
+            "maximum": 2147483647,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit"
         ],
         "type": "object"
       },

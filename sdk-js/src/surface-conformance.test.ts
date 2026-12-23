@@ -2709,6 +2709,16 @@ const baselineRows: Row[] = [
       }),
   },
   {
+    id: "admin-api GET /api/v1/admin/tenants/{slug}/login-address-limit",
+    params: { slug: "slug-1" },
+    call: (c) => c.custd.admin.tenants.getLoginAddressLimit("slug-1"),
+  },
+  {
+    id: "admin-api PUT /api/v1/admin/tenants/{slug}/login-address-limit",
+    params: { slug: "slug-1" },
+    call: (c) => c.custd.admin.tenants.updateLoginAddressLimit("slug-1", { limit: 12 }),
+  },
+  {
     id: "admin-api PUT /api/v1/admin/tenants/{slug}/storage-limit",
     params: { slug: "slug-1" },
     call: (c) =>

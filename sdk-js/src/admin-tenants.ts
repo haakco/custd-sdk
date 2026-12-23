@@ -13,6 +13,46 @@ export type DataSpaceEntitlementUpdateRequest = {
   maxActiveProducersPerDataSpace?: number;
 };
 
+/** Login address. */
+export type LoginAddress = {
+  projectId: string;
+  projectName: string;
+  environmentId: string;
+  environmentName: string;
+  host: string;
+  status: LoginAddressStatus;
+};
+
+/** Login address limit. */
+export type LoginAddressLimit = {
+  companySlug: string;
+  /** How many login addresses the client may hold. At least 0. */
+  limit: number;
+  /** How many it holds. It can be above limit after a limit is lowered. At least 0. */
+  used: number;
+  /** Whether the limit is the default because none was set for the client. */
+  isDefault: boolean;
+  addresses: LoginAddress[];
+};
+
+/** Login address limit update request. */
+export type LoginAddressLimitUpdateRequest = {
+  /** 0 to 2147483647. */
+  limit: number;
+};
+
+/** Login address status. */
+export const LOGIN_ADDRESS_STATUSES = {
+  pending: "pending",
+  active: "active",
+  proofWithdrawn: "proof-withdrawn",
+  dnsRemoved: "dns-removed",
+  disabled: "disabled",
+  releasing: "releasing",
+} as const;
+/** Login address status. */
+export type LoginAddressStatus = (typeof LOGIN_ADDRESS_STATUSES)[keyof typeof LOGIN_ADDRESS_STATUSES];
+
 /** Storage limit update request. */
 export type StorageLimitUpdateRequest = {
   warnPercent: number;
@@ -56,6 +96,7 @@ export type AdminTenantListResponse = {
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
 const adminTenantLists = ["owners"];
 const adminTenantListResponseLists = ["tenants", "tenants[].owners"];
+const loginAddressLimitLists = ["addresses"];
 
 /** Companies: create, read, finalise and limit them. */
 export class AdminTenantNamespace {
@@ -134,6 +175,42 @@ export class AdminTenantNamespace {
       apiPath("/admin/tenants/{slug}/finalize", { slug }, { companyId }),
       undefined,
       options,
+    );
+  }
+
+  /**
+   * Get a client's login address limit.
+   * @param slug Client slug.
+   */
+  async getLoginAddressLimit(slug: string, options?: RequestOptions): Promise<LoginAddressLimit> {
+    return fillLists(
+      await this.request<LoginAddressLimit>(
+        "GET",
+        apiPath("/admin/tenants/{slug}/login-address-limit", { slug }),
+        undefined,
+        options,
+      ),
+      loginAddressLimitLists,
+    );
+  }
+
+  /**
+   * Set a client's login address limit.
+   * @param slug Client slug.
+   */
+  async updateLoginAddressLimit(
+    slug: string,
+    body: LoginAddressLimitUpdateRequest,
+    options?: RequestOptions,
+  ): Promise<LoginAddressLimit> {
+    return fillLists(
+      await this.request<LoginAddressLimit>(
+        "PUT",
+        apiPath("/admin/tenants/{slug}/login-address-limit", { slug }),
+        body,
+        options,
+      ),
+      loginAddressLimitLists,
     );
   }
 

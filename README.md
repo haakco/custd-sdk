@@ -554,15 +554,35 @@ PHP consumers can call
 to read the branded issuer, DNS proof and observed lifecycle state. Treat only an
 `active` binding for the requested environment as eligible for issuer adoption.
 
-A realm that is reserved but holds no installed capacity yet is admitted with
-`admitEnvironmentAuthDomain` (Go: `AdmitEnvironmentAuthDomain`). Admission repeats
-safely and returns the stored claim, so an operator who is unsure whether an admit
-landed simply repeats it. The binding reports `slotRef`, `lifecycle`,
-`intentRevision` and `images` (expected, running and convergence), so a consumer can
-tell a drifted realm from one that runs no container at all. Refusals carry stable
-problem codes: catalogued as `AuthProjectDomain…Code` in Go and as
-`AuthProjectClient::AUTH_DOMAIN_…_CODE` in PHP, so a caller branches on the code
-rather than the detail text.
+A bind or mint is accepted when no realm slot is free: the binding is `pending`, has no `slotRef` and
+waits for one. Custd admits it by itself. `admitEnvironmentAuthDomain` (Go:
+`AdmitEnvironmentAuthDomain`) asks again, repeats safely and returns the stored claim. The binding
+reports `slotRef`, `lifecycle`, `intentRevision` and `images` (expected, running and convergence), so a
+consumer can tell a drifted realm from one that runs no container at all.
+
+While an address is set up for the first time, the binding has `setup`: its state (`in_progress`, `ready`
+or `failed`), whether it is `slow`, and four steps in order: `directory`, `service`, `address` and
+`login_page`. Each step has its own state, and a `reason` when it is slow or failed. Only
+`dns_record_missing` is the client's to fix, with a CNAME to `dnsTarget`. `setup` is absent for an address
+set up before steps were recorded, and for one that is paused or being released. A step, state or reason
+Custd adds later still decodes: as `Unknown` in Rust, and as the plain value elsewhere.
+
+Refusals carry stable problem codes, so a caller branches on the code rather than the detail text:
+`AuthProjectDomain…Code` in Go, `AUTH_PROJECT_DOMAIN_PROBLEM_CODES` in JavaScript, `AUTH_DOMAIN_…_CODE` in
+Python and Rust, and `AuthProjectClient::AUTH_DOMAIN_…_CODE` in PHP. `auth_domain_limit_reached` means the
+company holds as many login addresses as it may. Do not retry it. Its counts are integers:
+
+| SDK | In use | Allowed |
+| --- | --- | --- |
+| Go | `requestErr.Problem.Used` | `requestErr.Problem.Limit` |
+| JavaScript, React | `error.problem?.used` | `error.problem?.limit` |
+| Python | `error.used` | `error.limit` |
+| PHP | `$error->problem->used` | `$error->problem->limit` |
+| Rust | `api.used()` | `api.limit()` |
+
+`getLoginAddressLimit(slug)` reads a company's limit, how many addresses it holds and which environments
+hold them. `updateLoginAddressLimit(slug, {limit})` changes it and needs platform authority. Both are on
+the tenants client in every SDK.
 
 The desired-state operations address one environment
 (`/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}`):

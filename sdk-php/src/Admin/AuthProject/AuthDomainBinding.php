@@ -30,6 +30,7 @@ final readonly class AuthDomainBinding
         public string $lifecycle,
         public int $intentRevision,
         public AuthDomainImages $images,
+        public ?AuthDomainSetup $setup = null,
     ) {
     }
 
@@ -48,6 +49,7 @@ final readonly class AuthDomainBinding
             Fields::string($payload, 'lifecycle'),
             Fields::integer($payload, 'intentRevision'),
             AuthDomainImages::fromPayload(Fields::object($payload, 'images')),
+            isset($payload->setup) ? AuthDomainSetup::fromPayload(Fields::object($payload, 'setup')) : null,
         );
     }
 }

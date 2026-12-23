@@ -1,13 +1,13 @@
 package custd
 
-// The problem codes the admission and lifecycle routes answer with. Each is stable, so a caller
+// The problem codes the sign-in domain routes answer with. Each is stable, so a caller
 // branches on the parsed problem instead of the detail text: errors.As(err, &requestErr) then
 // requestErr.Problem.Code. A code this SDK does not name is still readable the same way.
 const (
-	// AuthProjectDomainCapacityExhaustedCode is the 409 an admit carries when every installed
-	// realm slot is claimed by a live realm or quarantined by a retirement. Admitting again is a
-	// no-op rather than a second attempt, so the operator frees capacity or raises it instead.
-	AuthProjectDomainCapacityExhaustedCode = "auth_domain_capacity_exhausted"
+	// AuthProjectDomainLimitReachedCode is the 409 a bind or mint carries when the company holds as many
+	// login addresses as it may. Problem.Used and Problem.Limit hold the counts. Retrying does not help
+	// until an address is released or the limit is raised.
+	AuthProjectDomainLimitReachedCode = "auth_domain_limit_reached"
 	// AuthProjectDomainPausedCode is the 409 an admit or bind carries for a realm the operator
 	// paused. Admission never clears the hold.
 	AuthProjectDomainPausedCode = "auth_domain_paused"
@@ -33,4 +33,15 @@ const (
 	// AuthProjectDomainUnavailableCode is the 503 a deployment answers when it cannot provision
 	// authentication domains at all.
 	AuthProjectDomainUnavailableCode = "auth_domain_unavailable"
+	// AuthProjectDomainImageOverrideActiveCode is the 409 a new incident image override carries while
+	// the realm already holds one.
+	AuthProjectDomainImageOverrideActiveCode = "auth_domain_image_override_active"
+	// AuthProjectDomainImageOverrideSpentCode is the 409 an override carries until the realm serves a
+	// forward release after its last one.
+	AuthProjectDomainImageOverrideSpentCode = "auth_domain_image_override_spent"
+	// AuthProjectDomainImageOverrideNotFoundCode is the 404 a clear carries when the realm holds none.
+	AuthProjectDomainImageOverrideNotFoundCode = "auth_domain_image_override_not_found"
+	// AuthProjectDomainImageOverrideInvalidCode is the 422 for an override that does not name one
+	// component, one exact image and an expiry within 24 hours.
+	AuthProjectDomainImageOverrideInvalidCode = "auth_domain_image_override_invalid"
 )

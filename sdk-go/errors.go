@@ -38,6 +38,10 @@ type Problem struct {
 	// MachineAccess names the setting that refused the request when Code is
 	// ProblemCodeMachineAccessBlocked; nil otherwise.
 	MachineAccess *MachineAccessBlock `json:"machineAccess,omitempty"`
+	// Used and Limit are how many are in use and allowed when a counted limit refused the request, as
+	// AuthProjectDomainLimitReachedCode does; nil otherwise. Zero is a real count.
+	Used  *int64 `json:"used,omitempty"`
+	Limit *int64 `json:"limit,omitempty"`
 }
 
 // Error renders the problem as a human-readable message. It leads with the

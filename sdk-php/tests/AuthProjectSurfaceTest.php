@@ -286,7 +286,6 @@ final class AuthProjectSurfaceTest extends TestCase
     public static function admissionRefusalCodes(): array
     {
         return [
-            "capacity exhausted" => [AuthProjectClient::AUTH_DOMAIN_CAPACITY_EXHAUSTED_CODE, 409],
             "paused" => [AuthProjectClient::AUTH_DOMAIN_PAUSED_CODE, 409],
             "retiring" => [AuthProjectClient::AUTH_DOMAIN_RETIRING_CODE, 409],
             "retired" => [AuthProjectClient::AUTH_DOMAIN_RETIRED_CODE, 409],

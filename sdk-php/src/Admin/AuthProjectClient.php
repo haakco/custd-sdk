@@ -35,16 +35,16 @@ final class AuthProjectClient
     use AuthProjectClientOperations;
 
     /**
-     * The problem codes the authentication-domain admission and lifecycle routes
+     * The problem codes the sign-in domain routes
      * answer with. Each is stable, so a caller catches {@see AdminProblemException}
      * and branches on `$error->problem->code` instead of the detail text.
      */
 
     /**
-     * Every installed realm slot is claimed by a live realm or quarantined by a retirement, so
-     * repeating the admit changes nothing: free capacity or raise it instead.
+     * The company holds as many login addresses as it may; `$error->problem->used` and `->limit` hold the
+     * counts. Retrying does not help until an address is released or the limit is raised.
      */
-    public const AUTH_DOMAIN_CAPACITY_EXHAUSTED_CODE = "auth_domain_capacity_exhausted";
+    public const AUTH_DOMAIN_LIMIT_REACHED_CODE = "auth_domain_limit_reached";
 
     /** An operator hold. Admission never clears it. */
     public const AUTH_DOMAIN_PAUSED_CODE = "auth_domain_paused";
@@ -72,6 +72,18 @@ final class AuthProjectClient
 
     /** This deployment cannot provision authentication domains at all. */
     public const AUTH_DOMAIN_UNAVAILABLE_CODE = "auth_domain_unavailable";
+
+    /** The realm already holds an incident image override; clear it first. */
+    public const AUTH_DOMAIN_IMAGE_OVERRIDE_ACTIVE_CODE = "auth_domain_image_override_active";
+
+    /** The realm must serve a forward release before another image override. */
+    public const AUTH_DOMAIN_IMAGE_OVERRIDE_SPENT_CODE = "auth_domain_image_override_spent";
+
+    /** The realm holds no image override to clear. */
+    public const AUTH_DOMAIN_IMAGE_OVERRIDE_NOT_FOUND_CODE = "auth_domain_image_override_not_found";
+
+    /** An override that does not name one component, one exact image and an expiry within 24 hours. */
+    public const AUTH_DOMAIN_IMAGE_OVERRIDE_INVALID_CODE = "auth_domain_image_override_invalid";
 
     /** @var list<string> */
     private const IDENTITY_MODES = [AuthProjectIdentityMode::ISOLATED, AuthProjectIdentityMode::SHARED];

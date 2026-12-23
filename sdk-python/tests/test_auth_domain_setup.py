@@ -1,0 +1,77 @@
+"""First-time setup of a sign-in domain, and the refusal at the company's login address limit."""
+
+import json
+import pathlib
+import sys
+import unittest
+from typing import Any
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
+
+from custd import AUTH_DOMAIN_LIMIT_REACHED_CODE, AuthDomainBinding, CustdClient, RequestError
+
+FIXTURES = pathlib.Path(__file__).resolve().parents[2] / "contract-fixtures"
+
+
+def client_answering(status: int, body: str) -> CustdClient:
+    def transport(method: str, url: str, payload: Any, headers: dict[str, str], timeout: float) -> dict[str, Any]:
+        return {"status": status, "body": body}
+
+    return CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+
+
+def read(name: str) -> AuthDomainBinding:
+    bindings = json.loads((FIXTURES / "auth-domain-setup.json").read_text(encoding="utf-8"))
+    client = client_answering(200, json.dumps(bindings[name]))
+    return client.admin.auth_projects.get_environment_domain("project-1", "environment-1")
+
+
+class AuthDomainSetupTest(unittest.TestCase):
+    def test_accepted_address_without_a_slot_is_pending_with_the_step_that_waits(self) -> None:
+        binding = read("waitingForSlot")
+
+        self.assertNotIn("slotRef", binding)
+        self.assertEqual("pending", binding["status"])
+        setup = binding["setup"]
+        self.assertEqual("in_progress", setup["state"])
+        self.assertTrue(setup["slow"])
+        self.assertEqual(["directory", "service", "address", "login_page"], [step["name"] for step in setup["steps"]])
+        self.assertEqual("capacity_unavailable", setup["steps"][0]["reason"])
+        self.assertEqual({"name": "service", "state": "waiting"}, setup["steps"][1])
+
+    def test_setup_ends_as_ready_or_as_failed_with_a_reason(self) -> None:
+        ready = read("ready")["setup"]
+        self.assertEqual(("ready", "2026-12-24T09:00:24Z"), (ready["state"], ready["finishedAt"]))
+        failed = read("failed")["setup"]
+        self.assertEqual("failed", failed["state"])
+        self.assertEqual(("failed", "dns_record_missing"), (failed["steps"][2]["state"], failed["steps"][2]["reason"]))
+
+    def test_address_without_setup_and_values_a_newer_custd_adds(self) -> None:
+        self.assertNotIn("setup", read("withoutSetup"))
+        self.assertEqual("added-later", read("addedLater")["setup"]["steps"][0]["state"])
+
+
+class LoginAddressLimitRefusalTest(unittest.TestCase):
+    def test_refusal_carries_used_and_limit(self) -> None:
+        body = (FIXTURES / "auth-domain-limit-reached-problem.json").read_text(encoding="utf-8")
+        with self.assertRaises(RequestError) as raised:
+            client_answering(409, body).admin.auth_projects.mint_environment_domain(
+                "project-1", "environment-1", {"label": "acme"}
+            )
+        error = raised.exception
+        self.assertEqual((AUTH_DOMAIN_LIMIT_REACHED_CODE, "none"), (error.code, error.retryability))
+        self.assertEqual((12, 10), (error.used, error.limit))
+
+    def test_other_refusals_carry_no_counts_and_zero_is_a_count(self) -> None:
+        other = (FIXTURES / "machine-access-blocked-problem.json").read_text(encoding="utf-8")
+        with self.assertRaises(RequestError) as raised:
+            client_answering(403, other).admin.tenants.list()
+        self.assertEqual((None, None), (raised.exception.used, raised.exception.limit))
+        zero = json.dumps({"title": "Conflict", "status": 409, "used": 0, "limit": 0})
+        with self.assertRaises(RequestError) as raised:
+            client_answering(409, zero).admin.tenants.list()
+        self.assertEqual((0, 0), (raised.exception.used, raised.exception.limit))
+
+
+if __name__ == "__main__":
+    unittest.main()

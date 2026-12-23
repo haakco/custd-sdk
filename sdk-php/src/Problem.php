@@ -56,6 +56,7 @@ final class Problem
 
     /**
      * $traceId is the identifier the server logged the request under; quote it in a support request. $retryability is "none" or "bounded" when sent.
+     * $used and $limit are how many are in use and allowed when a counted limit refused the request, null otherwise. Zero is a real count.
      *
      * @param array<string, string> $fields
      */
@@ -70,6 +71,8 @@ final class Problem
         public readonly array $fields = [],
         public readonly string $retryability = "",
         public readonly ?MachineAccessBlock $machineAccess = null,
+        public readonly ?int $used = null,
+        public readonly ?int $limit = null,
     ) {
     }
 
@@ -126,6 +129,8 @@ final class Problem
             machineAccess: is_array($decoded["machineAccess"] ?? null)
                 ? MachineAccessBlock::fromArray($decoded["machineAccess"])
                 : null,
+            used: is_int($decoded["used"] ?? null) ? $decoded["used"] : null,
+            limit: is_int($decoded["limit"] ?? null) ? $decoded["limit"] : null,
         );
 
         if (

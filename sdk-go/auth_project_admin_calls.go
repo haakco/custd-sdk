@@ -677,7 +677,7 @@ func (c *AuthProjectAdminClient) BindEnvironmentAuthDomain(
 
 // AdmitEnvironmentAuthDomain sends POST /api/v1/admin/auth-
 // projects/{projectId}/environments/{environmentId}/domain/admit: admit the environment's reserved realm into
-// installed capacity.
+// a slot.
 func (c *AuthProjectAdminClient) AdmitEnvironmentAuthDomain(
 	ctx context.Context,
 	projectID string,

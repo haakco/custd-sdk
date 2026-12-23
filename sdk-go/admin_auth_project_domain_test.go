@@ -107,7 +107,6 @@ func TestEnvironmentAuthDomainAdmitRefusalsCarryProblemCodes(t *testing.T) {
 		code   string
 		want   string
 	}{
-		{"capacity exhausted", http.StatusConflict, "auth_domain_capacity_exhausted", AuthProjectDomainCapacityExhaustedCode},
 		{"paused", http.StatusConflict, "auth_domain_paused", AuthProjectDomainPausedCode},
 		{"retiring", http.StatusConflict, "auth_domain_retiring", AuthProjectDomainRetiringCode},
 		{"retired", http.StatusConflict, "auth_domain_retired", AuthProjectDomainRetiredCode},

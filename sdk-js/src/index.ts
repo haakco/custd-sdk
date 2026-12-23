@@ -2093,6 +2093,7 @@ function randomUUID(): string {
 }
 
 export type { AdminAuditExportResponse } from "./admin-audit.js";
+export * from "./admin-auth-project-domains-constants.js";
 export * from "./admin-campaign-email.js";
 export { validateClientSetupManifest } from "./admin-client-setup-checks.js";
 export * from "./admin-company-domains-constants.js";

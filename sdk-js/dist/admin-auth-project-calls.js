@@ -83,6 +83,35 @@ export const AUTH_PROJECT_DOMAIN_IMAGE_SOURCES = {
     override: "override",
     undeclared: "undeclared",
 };
+/** Auth domain setup state. */
+export const AUTH_PROJECT_DOMAIN_SETUP_STATES = {
+    inProgress: "in_progress",
+    ready: "ready",
+    failed: "failed",
+};
+/** Auth domain setup step name. */
+export const AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES = {
+    directory: "directory",
+    service: "service",
+    address: "address",
+    loginPage: "login_page",
+};
+/** Auth domain setup step reason. */
+export const AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS = {
+    capacityUnavailable: "capacity_unavailable",
+    directoryUnavailable: "directory_unavailable",
+    serviceUnavailable: "service_unavailable",
+    dnsRecordMissing: "dns_record_missing",
+    certificatePending: "certificate_pending",
+    loginPageUnreachable: "login_page_unreachable",
+};
+/** Auth domain setup step state. */
+export const AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES = {
+    waiting: "waiting",
+    inProgress: "in_progress",
+    done: "done",
+    failed: "failed",
+};
 /** Create job request mode. */
 export const APP_PROCESSING_MODES = {
     deterministic: "deterministic",
@@ -119,6 +148,7 @@ const authProjectStatusLists = [
     "clientSync.registrations",
     "recommendations",
 ];
+const authProjectDomainBindingLists = ["setup.steps"];
 const appReleaseLists = [
     "manifest.files",
     "manifest.routing.cache",
@@ -448,60 +478,60 @@ export class AuthProjectCalls {
     }
     /** Read the environment's authentication domain. */
     async getEnvironmentAuthDomain(projectId, environmentId, options) {
-        return this.request("GET", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain", { projectId, environmentId }), undefined, options);
+        return fillLists(await this.request("GET", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain", { projectId, environmentId }), undefined, options), authProjectDomainBindingLists);
     }
     /** Reserve a hostname a proven company domain covers for the environment. */
     async bindEnvironmentAuthDomain(projectId, environmentId, body, options) {
-        return this.request("PUT", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain", { projectId, environmentId }), body, options);
+        return fillLists(await this.request("PUT", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain", { projectId, environmentId }), body, options), authProjectDomainBindingLists);
     }
-    /** Admit the environment's reserved realm into installed capacity. */
+    /** Admit the environment's reserved realm into a slot. */
     async admitEnvironmentAuthDomain(projectId, environmentId, options) {
-        return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/admit", {
+        return fillLists(await this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/admit", {
             projectId,
             environmentId,
-        }), undefined, options);
+        }), undefined, options), authProjectDomainBindingLists);
     }
     /** Disable the authentication domain. */
     async disableEnvironmentAuthDomain(projectId, environmentId, options) {
-        return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/disable", {
+        return fillLists(await this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/disable", {
             projectId,
             environmentId,
-        }), undefined, options);
+        }), undefined, options), authProjectDomainBindingLists);
     }
     /** Pin one realm component to an exact incident image identity. */
     async setEnvironmentAuthDomainImageOverride(projectId, environmentId, body, options) {
-        return this.request("PUT", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/image-override", {
+        return fillLists(await this.request("PUT", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/image-override", {
             projectId,
             environmentId,
-        }), body, options);
+        }), body, options), authProjectDomainBindingLists);
     }
     /** End the realm's incident image override. */
     async clearEnvironmentAuthDomainImageOverride(projectId, environmentId, options) {
-        return this.request("DELETE", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/image-override", {
+        return fillLists(await this.request("DELETE", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/image-override", {
             projectId,
             environmentId,
-        }), undefined, options);
+        }), undefined, options), authProjectDomainBindingLists);
     }
     /** Reserve a platform-managed sign-in hostname for the environment. */
     async mintEnvironmentAuthDomain(projectId, environmentId, body, options) {
-        return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/mint", {
+        return fillLists(await this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/mint", {
             projectId,
             environmentId,
-        }), body, options);
+        }), body, options), authProjectDomainBindingLists);
     }
     /** Release the authentication domain. */
     async releaseEnvironmentAuthDomain(projectId, environmentId, options) {
-        return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/release", {
+        return fillLists(await this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/release", {
             projectId,
             environmentId,
-        }), undefined, options);
+        }), undefined, options), authProjectDomainBindingLists);
     }
     /** Retry authentication domain provisioning. */
     async retryEnvironmentAuthDomain(projectId, environmentId, options) {
-        return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/retry", {
+        return fillLists(await this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/retry", {
             projectId,
             environmentId,
-        }), undefined, options);
+        }), undefined, options), authProjectDomainBindingLists);
     }
     /** Create a release from its file manifest. */
     async createAppRelease(projectId, environmentId, body, options) {

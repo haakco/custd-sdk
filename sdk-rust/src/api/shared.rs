@@ -6246,11 +6246,17 @@ pub struct Problem {
     pub fields: BTreeMap<String, String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub instance: Option<String>,
+    /// How many are allowed, on a problem that refuses a request for reaching a limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<i64>,
     /// The setting that refused a machine caller, with the code machine_access_blocked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub machine_access: Option<MachineAccessBlock>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<String>,
+    /// How many are in use, on a problem that refuses a request for reaching a limit.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub used: Option<i64>,
 }
 
 /// Problem machine access.

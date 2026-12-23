@@ -79,6 +79,25 @@ AuthDomainImageConvergence = Literal["converged", "drifted", "not-running", "unv
 # Auth domain images source.
 AuthDomainImageSource = Literal["release-default", "override", "undeclared"]
 
+# Auth domain setup state.
+AuthDomainSetupState = Literal["in_progress", "ready", "failed"]
+
+# Auth domain setup step name.
+AuthDomainSetupStepName = Literal["directory", "service", "address", "login_page"]
+
+# Auth domain setup step reason.
+AuthDomainSetupStepReason = Literal[
+    "capacity_unavailable",
+    "directory_unavailable",
+    "service_unavailable",
+    "dns_record_missing",
+    "certificate_pending",
+    "login_page_unreachable",
+]
+
+# Auth domain setup step state.
+AuthDomainSetupStepState = Literal["waiting", "in_progress", "done", "failed"]
+
 # Auth project create request audience entitlement mode.
 AuthProjectAudienceEntitlementMode = Literal["organisation_membership", "explicit_grants"]
 
@@ -622,6 +641,26 @@ class AuthDomainImages(TypedDict):
     override: NotRequired[AuthDomainImageOverrideStatus]
 
 
+class AuthDomainSetupStep(TypedDict):
+    """Auth domain setup step."""
+
+    name: AuthDomainSetupStepName
+    state: AuthDomainSetupStepState
+    finishedAt: NotRequired[str]
+    reason: NotRequired[AuthDomainSetupStepReason]
+    startedAt: NotRequired[str]
+
+
+class AuthDomainSetup(TypedDict):
+    """Auth domain setup."""
+
+    state: AuthDomainSetupState
+    slow: bool
+    startedAt: str
+    steps: list[AuthDomainSetupStep]
+    finishedAt: NotRequired[str]
+
+
 class AuthDomainBinding(TypedDict):
     """Auth domain binding."""
 
@@ -636,6 +675,7 @@ class AuthDomainBinding(TypedDict):
     certificateExpiresAt: NotRequired[str]
     dnsTarget: NotRequired[str]
     observedAt: NotRequired[str]
+    setup: NotRequired[AuthDomainSetup]
     slotRef: NotRequired[str]
 
 
@@ -2526,7 +2566,7 @@ class AuthProjectCalls:
     def admit_environment_domain(
         self, project_id: str, environment_id: str, options: AdminRequestOptions | None = None
     ) -> AuthDomainBinding:
-        """Admit the environment's reserved realm into installed capacity."""
+        """Admit the environment's reserved realm into a slot."""
         return decode(
             AuthDomainBinding,
             send(
