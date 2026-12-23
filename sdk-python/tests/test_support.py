@@ -161,7 +161,10 @@ class SupportDeskTests(unittest.TestCase):
             ],
             ids["deskUuid"],
         )
-        self.assertEqual(client.support.get_desk_status(ids["deskUuid"])["failedDeliveryCount"], 1)
+        status = client.support.get_desk_status(ids["deskUuid"])
+        self.assertEqual(status["failedDeliveryCount"], 1)
+        self.assertEqual(status["usageToday"]["emailsSent"], 25)
+        self.assertEqual(status["fairUseCaps"]["maxEmailsPerDay"], 5000)
         self.assertEqual(len(client.support.list_mailboxes(ids["deskUuid"])["items"]), 1)
         self.assertEqual(
             client.support.create_mailbox(ids["deskUuid"], staff["createMailboxRequest"])["mailboxUuid"],

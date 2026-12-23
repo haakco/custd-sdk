@@ -183,7 +183,9 @@ final class SupportClientTest extends TestCase
 
         self::assertCount(1, $support->listDesks()->items);
         self::assertSame($ids['deskUuid'], $support->createDesk(new CreateDeskRequest('Support', true, 1095, 14, 7, 24, 'General', 'Acme Support'))->desk->deskUuid);
-        self::assertCount(1, $support->listQueue(new ListQueueQuery(view: 'waiting', query: 'backups'))->items);
+        $inbox = $support->listQueue(new ListQueueQuery(view: 'waiting', query: 'backups'));
+        self::assertCount(1, $inbox->items);
+        self::assertSame('rate_limited', $inbox->heldReasons[0]->reason);
         self::assertCount(1, $support->getDeskSettings($ids['deskUuid'])->environmentNoticeStaff);
         self::assertSame(
             $ids['deskUuid'],
@@ -196,7 +198,10 @@ final class SupportClientTest extends TestCase
                 ),
             )->desk->deskUuid,
         );
-        self::assertSame(1, $support->getDeskStatus($ids['deskUuid'])->failedDeliveryCount);
+        $status = $support->getDeskStatus($ids['deskUuid']);
+        self::assertSame(1, $status->failedDeliveryCount);
+        self::assertSame(25, $status->usageToday->emailsSent);
+        self::assertSame(5000, $status->fairUseCaps->maxEmailsPerDay);
         self::assertCount(1, $support->listMailboxes($ids['deskUuid'])->items);
         self::assertSame($ids['mailboxUuid'], $support->createMailbox($ids['deskUuid'], new CreateMailboxRequest('Billing', 'Acme Billing', 'billing.example.com', 'all_repliers'))->mailboxUuid);
         self::assertSame($ids['mailboxUuid'], $support->updateMailbox($ids['deskUuid'], $ids['mailboxUuid'], new UpdateMailboxRequest(name: 'General Support', senderName: 'Acme Support Team'))->mailboxUuid);

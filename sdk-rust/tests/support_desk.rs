@@ -238,13 +238,10 @@ fn support_staff_operations_and_env_server_credentials() {
             .desk_uuid,
         desk_uuid
     );
-    assert_eq!(
-        client
-            .get_support_desk_status(desk_uuid)
-            .unwrap()
-            .failed_delivery_count,
-        1
-    );
+    let status = client.get_support_desk_status(desk_uuid).unwrap();
+    assert_eq!(status.failed_delivery_count, 1);
+    assert_eq!(status.usage_today.emails_sent, 25);
+    assert_eq!(status.fair_use_caps.max_emails_per_day, 5000);
     assert_eq!(
         client
             .list_support_mailboxes(desk_uuid)

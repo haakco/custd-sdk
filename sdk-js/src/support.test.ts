@@ -266,7 +266,10 @@ describe("SupportClient and SupportEnvironmentClient", () => {
       (await client.support.updateDeskSettings(fixture.ids.deskUuid, fixture.staff.updateDeskSettingsRequest)).desk
         .deskUuid,
     ).toBe(fixture.ids.deskUuid);
-    expect((await client.support.getDeskStatus(fixture.ids.deskUuid)).failedDeliveryCount).toBe(1);
+    const status = await client.support.getDeskStatus(fixture.ids.deskUuid);
+    expect(status.failedDeliveryCount).toBe(1);
+    expect(status.usageToday.emailsSent).toBe(25);
+    expect(status.fairUseCaps.maxEmailsPerDay).toBe(5000);
     expect((await client.support.listMailboxes(fixture.ids.deskUuid)).items).toHaveLength(1);
     expect((await client.support.createMailbox(fixture.ids.deskUuid, fixture.staff.createMailboxRequest)).name).toBe(
       "General",

@@ -259,6 +259,14 @@ pub struct SupportErasureSummary {
 
 // --- Staff / Desk Support DTOs ---
 
+/// Held emails that share one reason, such as `rate_limited` or `daily_cap`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportHeldReason {
+    pub reason: String,
+    pub count: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SupportDesk {
@@ -272,6 +280,8 @@ pub struct SupportDesk {
     pub reminder_hours: Option<i64>,
     #[serde(default)]
     pub held_count: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub held_reasons: Vec<SupportHeldReason>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -388,6 +398,27 @@ pub struct UpdateSupportDeskSettingsInput {
     pub environment_notice_staff: Vec<SupportEnvironmentNoticeStaff>,
 }
 
+/// Today's use (UTC day) of the desk's busiest environment for each counter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportDeskUsage {
+    pub day: String,
+    pub tickets_opened: i64,
+    pub messages_count: i64,
+    pub emails_sent: i64,
+    pub attachment_bytes: i64,
+}
+
+/// Daily limits of one environment on a desk.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportFairUseCaps {
+    pub max_tickets_per_day: i64,
+    pub max_messages_per_day: i64,
+    pub max_emails_per_day: i64,
+    pub max_attachment_bytes_per_day: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SupportDeskStatus {
@@ -396,6 +427,9 @@ pub struct SupportDeskStatus {
     pub failed_delivery_count: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_inbound_reply_at: Option<String>,
+    pub usage_today: SupportDeskUsage,
+    pub fair_use_caps: SupportFairUseCaps,
+    pub beta_free_tier: bool,
 }
 
 /// One person who can get ticket emails and whether they do.
@@ -643,6 +677,8 @@ pub struct ListSupportQueueResponse {
     pub held_source_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_desk_uuid: Option<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub held_reasons: Vec<SupportHeldReason>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

@@ -123,6 +123,11 @@ export type SupportErasureSummary = {
     deletedInboundMessages: number;
     invalidatedExports: number;
 };
+/** Held emails that share one reason, such as `rate_limited` or `daily_cap`. */
+export type SupportHeldReason = {
+    reason: string;
+    count: number;
+};
 export type SupportDesk = {
     deskUuid: string;
     name: string;
@@ -132,6 +137,7 @@ export type SupportDesk = {
     autoCloseDays: number;
     reminderHours: number | null;
     heldCount?: number;
+    heldReasons?: SupportHeldReason[] | null;
     createdAt: string;
     updatedAt: string;
 };
@@ -244,10 +250,28 @@ export type UpdateSupportDeskSettingsInput = {
     reminderHours?: number;
     environmentNoticeStaff?: SupportEnvironmentNoticeStaff[];
 };
+/** Today's use (UTC day) of the desk's busiest environment for each counter. */
+export type SupportDeskUsage = {
+    day: string;
+    ticketsOpened: number;
+    messagesCount: number;
+    emailsSent: number;
+    attachmentBytes: number;
+};
+/** Daily limits of one environment on a desk. */
+export type SupportFairUseCaps = {
+    maxTicketsPerDay: number;
+    maxMessagesPerDay: number;
+    maxEmailsPerDay: number;
+    maxAttachmentBytesPerDay: number;
+};
 export type SupportDeskStatus = {
     oldestWaitingEmailAt?: string;
     failedDeliveryCount: number;
     lastInboundReplyAt?: string;
+    usageToday: SupportDeskUsage;
+    fairUseCaps: SupportFairUseCaps;
+    betaFreeTier: boolean;
 };
 export type SupportTicketEmailStaffMember = {
     userUuid: string;
@@ -331,6 +355,7 @@ export type ListSupportQueueResponse = {
     heldCount?: number;
     heldSourceUuid?: string;
     heldDeskUuid?: string;
+    heldReasons?: SupportHeldReason[] | null;
 };
 export type OpenSupportStaffTicketRequest = {
     isInternal?: boolean;

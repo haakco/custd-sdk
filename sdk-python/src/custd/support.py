@@ -67,6 +67,9 @@ __all__ = [
     "SupportDeskEnvironment",
     "SupportDeskSettings",
     "SupportDeskStatus",
+    "SupportDeskUsage",
+    "SupportFairUseCaps",
+    "SupportHeldReason",
     "SupportDownloadLink",
     "SupportEnvironmentClient",
     "SupportEnvironmentNoticeStaff",
@@ -227,6 +230,13 @@ class SupportErasureSummary(TypedDict):
     environmentUuid: NotRequired[str]
 
 
+class SupportHeldReason(TypedDict):
+    """Held emails that share one reason, such as ``rate_limited`` or ``daily_cap``."""
+
+    reason: str
+    count: int
+
+
 class SupportDesk(TypedDict):
     deskUuid: str
     name: str
@@ -238,6 +248,7 @@ class SupportDesk(TypedDict):
     createdAt: str
     updatedAt: str
     heldCount: NotRequired[int]
+    heldReasons: NotRequired[list[SupportHeldReason] | None]
 
 
 class ListSupportDesksResponse(TypedDict):
@@ -309,8 +320,30 @@ class UpdateSupportDeskSettingsInput(TypedDict, total=False):
     environmentNoticeStaff: list[SupportEnvironmentNoticeStaff]
 
 
+class SupportDeskUsage(TypedDict):
+    """Today's use (UTC day) of the desk's busiest environment for each counter."""
+
+    day: str
+    ticketsOpened: int
+    messagesCount: int
+    emailsSent: int
+    attachmentBytes: int
+
+
+class SupportFairUseCaps(TypedDict):
+    """Daily limits of one environment on a desk."""
+
+    maxTicketsPerDay: int
+    maxMessagesPerDay: int
+    maxEmailsPerDay: int
+    maxAttachmentBytesPerDay: int
+
+
 class SupportDeskStatus(TypedDict):
     failedDeliveryCount: int
+    usageToday: SupportDeskUsage
+    fairUseCaps: SupportFairUseCaps
+    betaFreeTier: bool
     oldestWaitingEmailAt: NotRequired[str]
     lastInboundReplyAt: NotRequired[str]
 
@@ -452,6 +485,7 @@ class ListSupportQueueResponse(TypedDict):
     heldCount: NotRequired[int]
     heldSourceUuid: NotRequired[str]
     heldDeskUuid: NotRequired[str]
+    heldReasons: NotRequired[list[SupportHeldReason] | None]
 
 
 class OpenSupportStaffTicketRequest(TypedDict):
