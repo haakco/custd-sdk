@@ -127,6 +127,8 @@ DEFAULT_RETRY_STATUSES = (408, 429, 500, 502, 503, 504)
 DEFAULT_COMPRESSION_THRESHOLD_BYTES = 1024
 EVENT_LABEL_KEY_PATTERN = re.compile(r"^[a-z][a-z0-9]*(?:[._-][a-z0-9]+)*$")
 RAW_PARSER_UUID_PATTERN = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+# EventEnvelope is one event. companySlug is optional: Custd uses the credential's own company, and
+# refuses a different one. The client's acting_company_slug does not apply to events.
 EventEnvelope = dict[str, Any]
 # TransportBody is what a transport may be asked to send: a JSON event, or the
 # verbatim bytes of one raw, line-delimited upload.
@@ -817,7 +819,6 @@ def validate_event(event: EventEnvelope) -> None:
         "timestamp",
         "sessionId",
         "anonymousId",
-        "companySlug",
         "context",
         "payload",
     ):
@@ -905,7 +906,6 @@ def create_dogfood_event(input: dict[str, Any]) -> EventEnvelope:
         for name in (
             "eventTypeSlug",
             "schemaVersion",
-            "companySlug",
             "sourceSystem",
             "sourceCompany",
             "environment",
@@ -923,16 +923,16 @@ def create_dogfood_event(input: dict[str, Any]) -> EventEnvelope:
     if input.get("correlationId"):
         payload["correlationId"] = input["correlationId"]
 
-    return prepare_event(
-        {
-            "eventTypeSlug": input["eventTypeSlug"],
-            "schemaVersion": input["schemaVersion"],
-            "timestamp": iso_now(),
-            "companySlug": input["companySlug"],
-            "context": {"device": {"type": "server"}},
-            "payload": payload,
-        }
-    )
+    event: EventEnvelope = {
+        "eventTypeSlug": input["eventTypeSlug"],
+        "schemaVersion": input["schemaVersion"],
+        "timestamp": iso_now(),
+        "context": {"device": {"type": "server"}},
+        "payload": payload,
+    }
+    if input.get("companySlug"):
+        event["companySlug"] = input["companySlug"]
+    return prepare_event(event)
 
 
 DOGFOOD_PROTECTED_PAYLOAD_FIELDS = {

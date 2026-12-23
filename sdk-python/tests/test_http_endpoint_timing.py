@@ -33,6 +33,7 @@ class HttpEndpointTimingTest(unittest.TestCase):
             self.assertEqual(HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, event["schemaVersion"])
             self.assertEqual({"device": {"type": "server"}}, event["context"])
             self.assertEqual(case["expectedPayload"], event["payload"])
+            self.assertEqual("companySlug" in case["input"], "companySlug" in event)
 
         for row in FIXTURE["routeNormalization"]:
             self.assertEqual(row["expected"], sanitize_endpoint_timing_route(row["raw"]))

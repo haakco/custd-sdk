@@ -139,8 +139,10 @@ keys such as `token`, `password`, `signedUrl`, `environment`, or
 `sourceSystem`. Leave it off only when backward compatibility with existing
 payloads is more important than surfacing dropped data.
 
-The SDK requires `companySlug` and rejects plaintext non-local Custd/token URLs.
-Localhost HTTP is allowed for development.
+`companySlug` is optional on an event: Custd uses the credential's own company, and refuses a different
+one. `actingCompanySlug` does not apply to events. `context.device.type` is required.
+
+The SDK rejects plaintext non-local Custd/token URLs. Localhost HTTP is allowed for development.
 
 ## Browser Tracker
 

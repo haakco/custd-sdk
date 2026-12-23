@@ -80,10 +80,6 @@ function assertNonNegativeInteger(value, fieldName) {
     return value;
 }
 export function createHttpEndpointTimingEvent(input) {
-    const companySlug = input.companySlug.trim();
-    if (!companySlug) {
-        throw new Error("custd: http endpoint timing companySlug is required");
-    }
     const service = input.service.trim();
     if (!service) {
         throw new Error("custd: http endpoint timing service is required");
@@ -118,12 +114,13 @@ export function createHttpEndpointTimingEvent(input) {
         }
         payload.occurredAt = occurredAt;
     }
+    const companySlug = input.companySlug?.trim();
     const environment = input.environment?.trim();
     return {
         eventTypeSlug: HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG,
         schemaVersion: HTTP_ENDPOINT_TIMING_SCHEMA_VERSION,
         timestamp: occurredAt || new Date().toISOString(),
-        companySlug,
+        ...(companySlug ? { companySlug } : {}),
         ...(environment ? { environment } : {}),
         context: { device: { type: "server" } },
         payload,

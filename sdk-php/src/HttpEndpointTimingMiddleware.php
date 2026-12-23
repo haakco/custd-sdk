@@ -20,13 +20,14 @@ final class HttpEndpointTimingMiddleware
     private mixed $onError;
 
     /**
+     * @param null|string $companySlug Null uses the credential's own company; Custd refuses a different one.
      * @param null|callable(mixed): ?string $routeResolver
      * @param null|callable(mixed): ?array{dbQueries?:int, dbDurationMs?:int, slowestQueryMs?:int} $dbMetricsResolver
      * @param null|callable(\Throwable): void $onError
      */
     public function __construct(
         private readonly CustdClient $client,
-        private readonly string $companySlug,
+        private readonly ?string $companySlug,
         private readonly string $service,
         private readonly ?string $environment = null,
         ?callable $routeResolver = null,

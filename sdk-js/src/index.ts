@@ -457,8 +457,9 @@ export type EventContext = {
     title?: string;
     referrer?: string;
   };
-  device?: {
-    type?: string;
+  /** Custd refuses an event without a known device type, such as `server`, `desktop` or `mobile`. */
+  device: {
+    type: string;
     os?: string;
     browser?: string;
   };
@@ -477,6 +478,10 @@ export type EventEnvelope = {
   sessionId?: string;
   anonymousId?: string;
   userUuid?: string | null;
+  /**
+   * Leave it out: Custd uses the credential's own company. A different company is refused.
+   * The client's `actingCompanySlug` does not apply to events.
+   */
   companySlug?: string;
   /**
    * The environment this event came from. One credential serves every
@@ -513,7 +518,8 @@ export { AsyncEventQueue, type AsyncQueueStorage } from "./mobile-queue.js";
 export type DogfoodEventInput = {
   eventTypeSlug: string;
   schemaVersion: string;
-  companySlug: string;
+  /** Leave it out: Custd uses the credential's own company. A different company is refused. */
+  companySlug?: string;
   sourceSystem: string;
   sourceCompany: string;
   environment: string;
@@ -1631,7 +1637,6 @@ export function validateEvent(event: EventEnvelope): void {
   if (!event.timestamp) missing.push("timestamp");
   if (!event.sessionId) missing.push("sessionId");
   if (!event.anonymousId) missing.push("anonymousId");
-  if (!event.companySlug) missing.push("companySlug");
   if (!event.context) missing.push("context");
   if (!event.payload) missing.push("payload");
 
@@ -1731,7 +1736,6 @@ export function createDogfoodEvent(input: DogfoodEventInput): EventEnvelope {
   const missing: string[] = [];
   if (!input.eventTypeSlug) missing.push("eventTypeSlug");
   if (!input.schemaVersion) missing.push("schemaVersion");
-  if (!input.companySlug) missing.push("companySlug");
   if (!input.sourceSystem) missing.push("sourceSystem");
   if (!input.sourceCompany) missing.push("sourceCompany");
   if (!input.environment) missing.push("environment");

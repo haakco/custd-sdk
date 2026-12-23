@@ -83,11 +83,6 @@ final class HttpEndpointTiming
      */
     public static function createEvent(array $input): array
     {
-        $companySlug = trim((string) ($input['companySlug'] ?? ''));
-        if ($companySlug === '') {
-            throw new \InvalidArgumentException('custd: http endpoint timing companySlug is required');
-        }
-
         $service = trim((string) ($input['service'] ?? ''));
         if ($service === '') {
             throw new \InvalidArgumentException('custd: http endpoint timing service is required');
@@ -142,11 +137,14 @@ final class HttpEndpointTiming
             'timestamp' => $occurredAt !== '' ? $occurredAt : gmdate('Y-m-d\TH:i:s\Z'),
             'sessionId' => self::uuidV4(),
             'anonymousId' => self::uuidV4(),
-            'companySlug' => $companySlug,
             'context' => ['device' => ['type' => 'server']],
             'payload' => $payload,
         ];
 
+        $companySlug = trim((string) ($input['companySlug'] ?? ''));
+        if ($companySlug !== '') {
+            $event['companySlug'] = $companySlug;
+        }
         $environment = trim((string) ($input['environment'] ?? ''));
         if ($environment !== '') {
             $event['environment'] = $environment;

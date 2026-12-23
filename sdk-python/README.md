@@ -150,8 +150,10 @@ event = create_dogfood_event({
 })
 ```
 
-The SDK requires `companySlug` and rejects plaintext non-local Custd/token URLs.
-Localhost HTTP is allowed for development.
+`companySlug` is optional on an event: Custd uses the credential's own company, and refuses a different
+one. `acting_company_slug` does not apply to events. `context.device.type` is required.
+
+The SDK rejects plaintext non-local Custd/token URLs. Localhost HTTP is allowed for development.
 
 ## Browser Site Admin Helpers
 

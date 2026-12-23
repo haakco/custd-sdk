@@ -38,8 +38,8 @@ pub struct DeviceContext {
 pub struct EventContext {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<PageContext>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub device: Option<DeviceContext>,
+    /// Custd refuses an event without a known device type, such as `server`, `desktop` or `mobile`.
+    pub device: DeviceContext,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub locale: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
