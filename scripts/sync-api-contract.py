@@ -2,7 +2,7 @@
 """Refresh the SDK API contract snapshot from the route list and OpenAPI Custd publishes.
 
 Writes contract-fixtures/api/operations.json (every public operation, its declared query
-parameters, and whether the SDKs must cover it) and contract-fixtures/api/examples/<operationId>.json (a minimal and a maximal success
+parameters and JSON body fields, and whether the SDKs must cover it) and contract-fixtures/api/examples/<operationId>.json (a minimal and a maximal success
 response generated from the OpenAPI schema, for the SDK decode tests).
 
 The source is Custd's published docs directory: https://custd.com/docs/openapi, or a Custd
@@ -185,6 +185,20 @@ def query_parameters(operation: dict) -> list[dict]:
     ]
 
 
+def body_fields(operation: dict, schemas: dict) -> list[dict]:
+    """The top-level fields of a JSON object body, so each SDK can prove what it sends. A body that is
+    not an object with named fields, such as an upload or a free-form map, declares none."""
+    body = operation.get("requestBody", {})
+    schema = body.get("content", {}).get("application/json", {}).get("schema", {})
+    while "$ref" in schema:
+        schema = schemas[schema["$ref"].rsplit("/", 1)[-1]]
+    if schema.get("additionalProperties"):
+        return []
+    required = set(schema.get("required") or []) if body.get("required") else set()
+    return [{"name": name, "required": name in required}
+            for name in schema.get("properties") or {} if name != "$schema"]
+
+
 def success_schema(operation: dict) -> dict | None:
     for status, response in sorted(operation.get("responses", {}).items()):
         if status.startswith("2"):
@@ -243,6 +257,9 @@ def main() -> None:
             query = query_parameters(spec)
             if query:
                 entry["query"] = query
+            fields = body_fields(spec, schemas[op["service"]])
+            if fields:
+                entry["body"] = fields
             schema = success_schema(spec)
             if schema and not reason:
                 builder = Examples(schemas[op["service"]])

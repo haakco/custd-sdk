@@ -33,6 +33,11 @@ This replaces the "not planned" entry for generation in the
   - Analytics query `source` offers `postgres`, `rollup` and `materialized`, which are valid only in answers.
   - The example for `dnssecAlgorithms` is not base64.
 
+- **The cause behind the wrong required flags:** Custd marks a request field required whenever its Go type
+  lacks `omitempty`, not when the server refuses a request without it. A first run of the M1 check on Go
+  found 29 fields across 14 operations where the SDK and the description disagree, for example `roles` on
+  user create, `groupBy` on range queries and `description` on time plans.
+
 ## Milestones
 
 ### M1. Check what every SDK sends (SDK repo)
@@ -45,7 +50,9 @@ This replaces the "not planned" entry for generation in the
 
 ### M2. Correct the API description (Custd)
 
-- Fix each error above at the Go type or route that owns it, and give every required operation an
+- Make a request field required in the description only when the server refuses a request without it, and
+  settle this once in the shared schema builder rather than field by field where possible.
+- Fix each other error above at the Go type or route that owns it, and give every required operation an
   `operationId` and a schema.
 - `just api-docs-check` fails when a public client operation has no operation ID or no schema.
 - **Proof:** the exceptions file from M1 is empty and deleted.
