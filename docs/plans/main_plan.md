@@ -4,6 +4,10 @@ Central tracker for active implementation plans. Link every active plan here wit
 
 ## Active
 
+- [Generated SDK Clients](./2026-12-23_1300_generated-clients_plan.md). Generate types, routes and plain
+  calls for every language from Custd's API description. M1 (check requests), M2 (correct the
+  description) and M3 (webhooks trial) are approved; M4 follows the trial.
+
 - [SDK API Parity Automation](./2026-11-26_0006_sdk-api-parity-automation_plan.md). Every public Custd
   operation gets the same typed call in all five SDKs, or a recorded exclusion. Machine checks on both
   sides catch the next gap: a surface manifest, generated route and response-shape tests, automatic

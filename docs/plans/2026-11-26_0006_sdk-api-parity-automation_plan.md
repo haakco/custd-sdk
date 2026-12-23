@@ -126,8 +126,7 @@ heuristic script. People cannot keep five SDKs and about 540 admin operations al
 - **Hosted proof still open:** after the Custd deploy, dispatch the workflow and confirm it opens the
   pull request.
 - **Known limit:** GitHub does not start `ci.yml` for a pull request pushed with `GITHUB_TOKEN`.
-  `ci.yml`'s surface check also omits `--complete`, so merging a snapshot pull request with gaps turns
-  nothing red. The workflow's `--complete` result in the pull request body is the surface proof. Close
+  Since `v3.180.0`, `ci.yml`'s surface check uses `--complete`, so gaps fail once `ci.yml` runs. The workflow's `--complete` result in the pull request body is the surface proof. Close
   and reopen the pull request to run the full CI before merging.
 - **Still open:** `api-parity.json` gains an `sdk` disposition read from the released
   `sdk-surface.json`, so `custdctl validate api-parity` reports SDK coverage beside CLI and MCP.
@@ -220,5 +219,6 @@ that repository's own rules, and each item below records its commit.
 
 ## Deferred, not dropped
 
-- Generating SDK types from OpenAPI is not planned. The hand-written typed clients stay; M3 checks them.
-  Revisit only if M3 keeps finding drift in the same places.
+- Generating the clients from OpenAPI moved to the
+  [Generated SDK Clients plan](./2026-12-23_1300_generated-clients_plan.md) on 2026-12-23, after drift
+  kept returning in requests, which M3 does not check.
