@@ -7,7 +7,7 @@ import test from "node:test";
 
 const repositoryRoot = path.resolve(import.meta.dirname, "..");
 
-function runStatus(authenticated = true) {
+function runStatus(authenticated = true, token = "") {
   const directory = mkdtempSync(path.join(tmpdir(), "custd-sdk-infisical-"));
   const dockerLog = path.join(directory, "docker.log");
   const docker = path.join(directory, "docker");
@@ -16,6 +16,7 @@ function runStatus(authenticated = true) {
     docker,
     `#!/bin/sh
 printf '%s\\n' "$*" >>"$DOCKER_LOG"
+case "$*" in *" login status "*) printf '%s' "$INFISICAL_TOKEN" >"$DOCKER_LOG.token" ;; esac
 case "$*" in
   *"image inspect "*) exit 0 ;;
   *" login status "*) [ "$AUTHENTICATED" = true ] || exit 23 ;;
@@ -40,11 +41,15 @@ esac
       env: {
         ...process.env,
         BASH_ENV: "",
-        INFISICAL_TOKEN: "",
+        INFISICAL_TOKEN: token,
         AUTHENTICATED: String(authenticated),
       },
     });
-    return { result, calls: readFileSync(dockerLog, "utf8").trim().split("\n") };
+    return {
+      result,
+      calls: readFileSync(dockerLog, "utf8").trim().split("\n"),
+      dockerToken: readFileSync(`${dockerLog}.token`, "utf8"),
+    };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -67,6 +72,14 @@ test("status uses custd-sdk's isolated, value-free Docker profile", () => {
 
   assert.match(calls[1], / vault set file --silent$/u);
   assert.match(calls[2], / login status --silent$/u);
+});
+
+test("a machine token reaches Docker through the environment, never its arguments", () => {
+  const { result, calls, dockerToken } = runStatus(true, "machine-token-value");
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(dockerToken, "machine-token-value");
+  assert.match(calls[2], / --env INFISICAL_TOKEN /u);
+  assert.doesNotMatch(calls.join("\n"), /machine-token-value/u);
 });
 
 test("status reports only the recovery action when unauthenticated", () => {
