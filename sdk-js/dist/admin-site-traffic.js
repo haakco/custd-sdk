@@ -5,28 +5,3 @@
 export const ACCESS_LOG_HOUR_INVALID_CODE = "access_log_hour_invalid";
 /** The key that collects the rows beyond each day's top rows. */
 export const TRAFFIC_OTHER_KEY = "(other)";
-/** How much of one day was read. */
-export const SiteTrafficDayCoverage = {
-    Complete: "complete",
-    Partial: "partial",
-    Missing: "missing",
-};
-/** Whether DNS confirmed a crawler or its User-Agent only claims to be it. */
-export const SiteCrawlerIdentity = {
-    Verified: "verified",
-    ClaimsToBe: "claims_to_be",
-};
-/** The kind of site that referred a request. */
-export const SiteReferrerClass = {
-    Search: "search",
-    AI: "ai",
-    Social: "social",
-    Other: "other",
-};
-/** How a replayed hour stood before the replay; missing when it was never read. */
-export const AccessLogHourStatus = {
-    Done: "done",
-    Partial: "partial",
-    Failed: "failed",
-    Missing: "missing",
-};

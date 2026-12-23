@@ -1,101 +1,140 @@
-import type { RequestOptions } from "./index.js";
-/** What a prediction definition forecasts. */
-export type PredictionProjectKind = "deadline_forecast" | "runway_forecast" | "decision_analysis" | "calibration" | "duration" | "event_probability";
+import { type ApiRequester, type RequestOptions } from "./request.js";
+import type { WorkflowTimingEvaluationArtifact } from "./shared-types.js";
+/** Duration evaluation outcome counts. */
+export type PredictionDurationEvaluationOutcomeCounts = {
+    eligible: number;
+    skipped: number;
+    cancelled: number;
+    notRun: number;
+    censored: number;
+};
+/** Duration evaluation request. */
+export type PredictionDurationEvaluationRequest = {
+    planUuid: string;
+    semanticKey: string;
+    asOf?: string;
+    limit?: number;
+    predictionVersionUuid?: string;
+    windowStart?: string;
+};
+/** Duration evaluation response. */
+export type PredictionDurationEvaluation = {
+    definitionUuid: string;
+    planUuid: string;
+    semanticKey: string;
+    artifact: WorkflowTimingEvaluationArtifact;
+    outcomes: PredictionDurationEvaluationOutcomeCounts;
+    versionEvidence: PredictionDurationEvaluationVersionEvidence;
+};
+/** Duration evaluation version. */
+export type PredictionDurationEvaluationVersion = {
+    uuid: string;
+    versionNumber: number;
+    status: string;
+    createdAt: string;
+};
+/** Duration evaluation version evidence. */
+export type PredictionDurationEvaluationVersionEvidence = {
+    selected: PredictionDurationEvaluationVersion;
+    history: PredictionDurationEvaluationVersionHistory;
+    activeVersionUuid?: string;
+};
+/** Duration evaluation version history. */
+export type PredictionDurationEvaluationVersionHistory = {
+    items: PredictionDurationEvaluationVersionHistoryEntry[];
+};
+/** Duration evaluation version history entry. */
+export type PredictionDurationEvaluationVersionHistoryEntry = {
+    versionUuid: string;
+    transitionKind: string;
+    fromStatus: string;
+    toStatus: string;
+    actor: string;
+    reason: string;
+    transitionedAt: string;
+};
+/** Measurement prediction activate request. */
+export type PredictionActivateRequest = {
+    version_uuid: string;
+    reason?: string;
+};
+/** Measurement prediction definition. */
 export type PredictionDefinition = {
     uuid: string;
+    project_kind: PredictionProjectKind;
     definition_key: string;
     display_name: string;
-    description?: string;
-    project_kind: PredictionProjectKind;
+    /** Send this value to update the definition; an older one is refused. */
+    revision: number;
     status: string;
     schedule_kind: string;
-    default_horizon_seconds?: number;
     is_paused: boolean;
-    /** Send it back as `updateDefinition`'s `revision`. */
-    revision: number;
-    active_version_uuid?: string;
-    candidate_version_uuid?: string;
-    candidate_version_count?: number;
     created_at: string;
     updated_at: string;
+    active_version_uuid?: string;
+    candidate_version_count?: number;
+    candidate_version_uuid?: string;
+    default_horizon_seconds?: number;
+    description?: string;
 };
+/** Measurement prediction definition create request. */
 export type PredictionDefinitionCreateRequest = {
     definition_key: string;
     display_name: string;
     description?: string;
     project_kind?: PredictionProjectKind;
 };
-export type PredictionDefinitionUpdateRequest = {
-    definition_key: string;
-    display_name?: string;
-    description?: string;
-    revision: number;
-};
+/** Measurement prediction definition create request project kind. */
+export type PredictionProjectKind = "deadline_forecast" | "runway_forecast" | "decision_analysis" | "calibration" | "duration" | "event_probability";
+/** Measurement prediction definition list response. */
 export type PredictionDefinitionListResponse = {
     items: PredictionDefinition[];
     next_page_token?: string;
 };
-export type PredictionVersion = {
-    uuid: string;
-    version_uuid: string;
-    version_number: number;
-    version_status: string;
-    definition_hash: string;
-    definition: Record<string, unknown>;
-    feature_count: number;
-    source_count: number;
-    created_by: string;
-    created_at: string;
-};
-export type PredictionVersionPublishRequest = {
-    definition: Record<string, unknown>;
-    created_by: string;
-};
-export type PredictionActivateRequest = {
-    version_uuid: string;
-    reason?: string;
-};
-export type PredictionPauseRequest = {
-    reason?: string;
-};
-export type PredictionRunNowRequest = {
-    worker_id?: string;
-};
-export type PredictionSignalSource = {
-    uuid: string;
-    source_key: string;
-    source_mode: string;
-    display_name: string;
+/** Measurement prediction definition update request. */
+export type PredictionDefinitionUpdateRequest = {
+    definition_key: string;
+    revision: number;
     description?: string;
-    poll_interval_seconds?: number;
-    source_status: string;
-    is_paused: boolean;
-    created_at: string;
-    updated_at: string;
-    last_succeeded_at?: string;
-    consecutive_failed_count: number;
+    display_name?: string;
 };
-export type PredictionSignalSourceCreateRequest = {
-    source_key: string;
-    source_mode: string;
-    display_name: string;
-    description?: string;
-    configuration: Record<string, unknown>;
-    poll_interval_seconds?: number;
+/** Measurement prediction evaluation summary. */
+export type PredictionEvaluationSummary = {
+    window_start_at: string;
+    window_end_at: string;
+    resolved_run_count: number;
+    positive_count: number;
+    negative_count: number;
+    sparse_bucket_count: number;
+    brier_score?: number;
+    log_loss?: number;
 };
-export type PredictionSignalSourceListResponse = {
-    sources: PredictionSignalSource[];
-    next_page_token?: string;
-};
-export type PredictionRunListResponse = {
-    runs: PredictionRunSummary[];
-};
+/** Measurement prediction outcome list response. */
 export type PredictionOutcomeListResponse = {
     outcomes: PredictionOutcomeSummary[];
 };
-export type PredictionThresholdEventListResponse = {
-    events: PredictionThresholdEvent[];
+/** Measurement prediction outcome summary. */
+export type PredictionOutcomeSummary = {
+    run_uuid: string;
+    resolution: string;
+    outcome_kind: string;
+    observed_value: number;
+    is_late_evidence: boolean;
+    resolved_at?: string;
 };
+/** Measurement prediction pause request. */
+export type PredictionPauseRequest = {
+    reason?: string;
+};
+/** Measurement prediction run list response. */
+export type PredictionRunListResponse = {
+    runs: PredictionRunSummary[];
+};
+/** Measurement prediction run now request. */
+export type PredictionRunNowRequest = {
+    worker_id?: string;
+};
+/** Measurement prediction run summary. */
 export type PredictionRunSummary = {
     run_uuid: string;
     as_of_at: string;
@@ -109,24 +148,7 @@ export type PredictionRunSummary = {
     generated_at: string;
     duration_milliseconds?: number;
 };
-export type PredictionOutcomeSummary = {
-    run_uuid: string;
-    resolution: string;
-    outcome_kind: string;
-    resolved_at?: string;
-    observed_value: number;
-    is_late_evidence: boolean;
-};
-export type PredictionEvaluationSummary = {
-    window_start_at: string;
-    window_end_at: string;
-    resolved_run_count: number;
-    positive_count: number;
-    negative_count: number;
-    brier_score?: number;
-    log_loss?: number;
-    sparse_bucket_count: number;
-};
+/** Measurement prediction threshold event. */
 export type PredictionThresholdEvent = {
     version_uuid: string;
     hysteresis_state: string;
@@ -137,132 +159,137 @@ export type PredictionThresholdEvent = {
     dedup_key: string;
     emitted_at: string;
 };
-/** Scores a definition's duration forecasts against one plan block's completed history. */
-export type PredictionDurationEvaluationRequest = {
-    planUuid: string;
-    semanticKey: string;
-    predictionVersionUuid?: string;
-    asOf?: string;
-    windowStart?: string;
-    limit?: number;
+/** Measurement prediction threshold event list response. */
+export type PredictionThresholdEventListResponse = {
+    events: PredictionThresholdEvent[];
 };
-export type DurationForecastMethod = "nominal" | "duration_shrinkage";
-export type DurationForecastInterval = {
-    p10_ms?: number;
-    p90_ms?: number;
+/** Measurement prediction version. */
+export type PredictionVersion = {
+    uuid: string;
+    version_uuid: string;
+    version_number: number;
+    version_status: string;
+    definition_hash: string;
+    /**
+     * The prediction's rules. For an event probability: baseline, clamp_min, clamp_max, output_kind,
+     * horizon_seconds, evaluation_delay_seconds, features, cooldown, thresholds, override and outcome. For a
+     * duration: schema_version, method, method_version, prior_weight and minimum_history.
+     */
+    definition: Record<string, unknown>;
+    feature_count: number;
+    source_count: number;
+    created_by: string;
+    created_at: string;
 };
-/** One held-out run of the rolling-origin evaluation. Fields are as the measurement owner stores them. */
-export type DurationForecastEvaluationFold = {
-    fold_number: number;
-    held_out_run_id: string;
-    observed_at: string;
-    actual_ms: number;
-    training_sample_count: number;
-    nominal_point_ms: number;
-    nominal_absolute_error_ms: number;
-    shrinkage_point_ms: number;
-    shrinkage_absolute_error_ms: number;
-    shrinkage_interval: DurationForecastInterval;
+/** Measurement prediction version publish request. */
+export type PredictionVersionPublishRequest = {
+    /**
+     * The prediction's rules. For an event probability: baseline, clamp_min, clamp_max, output_kind,
+     * horizon_seconds, evaluation_delay_seconds, features, cooldown, thresholds, override and outcome. For a
+     * duration: schema_version, method, method_version, prior_weight and minimum_history.
+     */
+    definition: Record<string, unknown>;
+    created_by?: string;
 };
-export type DurationForecastEvaluationMetric = {
-    method: DurationForecastMethod;
-    evaluated_fold_count: number;
-    mean_absolute_error_ms: number;
-    interval: {
-        available_fold_count: number;
-        covered_fold_count: number;
-        coverage: number;
-        mean_width_ms: number;
-    };
+/** Measurement signal source. */
+export type PredictionSignalSource = {
+    uuid: string;
+    source_key: string;
+    source_mode: string;
+    display_name: string;
+    source_status: string;
+    is_paused: boolean;
+    created_at: string;
+    updated_at: string;
+    consecutive_failed_count: number;
+    description?: string;
+    last_succeeded_at?: string;
+    poll_interval_seconds?: number;
 };
-export type DurationForecastEvaluation = {
-    tenant_id: string;
-    project_id: string;
-    series_id: string;
-    as_of: string;
-    input_hash: string;
-    primary_metric: string;
-    minimum_training_history: number;
-    fold_count: number;
-    definition: {
-        method: DurationForecastMethod;
-        method_version: string;
-        minimum_history: number;
-        prior_weight: number;
-        schema_version: string;
-    };
-    folds: DurationForecastEvaluationFold[];
-    metrics: {
-        nominal: DurationForecastEvaluationMetric;
-        shrinkage: DurationForecastEvaluationMetric;
-    };
+/** Measurement signal source create request. */
+export type PredictionSignalSourceCreateRequest = {
+    source_key: string;
+    source_mode: string;
+    /** What the collector reads. An unknown key is refused. */
+    configuration: PredictionSourceConfig;
+    description?: string;
+    display_name?: string;
+    poll_interval_seconds?: number;
 };
-/** The stored evaluation artifact and the checksum of its content. */
-export type DurationForecastEvaluationArtifact = {
-    schema_version: string;
-    source: string;
-    prediction_version_uuid: string;
-    content_sha256: string;
-    evaluation: DurationForecastEvaluation;
+/** Measurement signal source list response. */
+export type PredictionSignalSourceListResponse = {
+    sources: PredictionSignalSource[];
+    next_page_token?: string;
 };
-export type PredictionDurationEvaluationVersionHistoryEntry = {
-    versionUuid: string;
-    transitionKind: string;
-    fromStatus: string;
-    toStatus: string;
-    actor: string;
-    reason: string;
-    transitionedAt: string;
+/** Source config. */
+export type PredictionSourceConfig = {
+    conditional?: boolean;
+    etag_enabled?: boolean;
+    feed_channel_title?: string;
+    field_mapping?: Record<string, string>;
+    item_selector?: string;
+    producer_code?: string;
+    url?: string;
 };
-export type PredictionDurationEvaluation = {
-    definitionUuid: string;
-    planUuid: string;
-    semanticKey: string;
-    outcomes: {
-        eligible: number;
-        censored: number;
-        cancelled: number;
-        skipped: number;
-        notRun: number;
-    };
-    versionEvidence: {
-        activeVersionUuid?: string;
-        selected: {
-            uuid: string;
-            versionNumber: number;
-            status: string;
-            createdAt: string;
-        };
-        history: {
-            items: PredictionDurationEvaluationVersionHistoryEntry[];
-        };
-    };
-    artifact: DurationForecastEvaluationArtifact;
-};
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Prediction definitions and signal sources. */
 export declare class PredictionAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
-    listDefinitions(companySlug: string, pageSize?: number, pageToken?: string, options?: RequestOptions): Promise<PredictionDefinitionListResponse>;
-    getDefinition(companySlug: string, definitionUuid: string, options?: RequestOptions): Promise<PredictionDefinition>;
+    constructor(request: ApiRequester);
+    /** Create a tenant-scoped prediction definition (draft). */
     createDefinition(companySlug: string, body: PredictionDefinitionCreateRequest, options?: RequestOptions): Promise<PredictionDefinition>;
+    /**
+     * List tenant-scoped prediction definitions.
+     * @param pageSize 1 to 200. Default 50.
+     */
+    listDefinitions(companySlug?: string, pageSize?: number, pageToken?: string, options?: RequestOptions): Promise<PredictionDefinitionListResponse>;
+    /** Get a tenant-scoped prediction definition. */
+    getDefinition(companySlug: string, definitionUuid: string, options?: RequestOptions): Promise<PredictionDefinition>;
+    /** Update a tenant-scoped prediction definition draft. */
     updateDefinition(companySlug: string, definitionUuid: string, body: PredictionDefinitionUpdateRequest, options?: RequestOptions): Promise<PredictionDefinition>;
-    getVersion(companySlug: string, definitionUuid: string, versionUuid: string, options?: RequestOptions): Promise<PredictionVersion>;
-    publishVersion(companySlug: string, definitionUuid: string, body: PredictionVersionPublishRequest, options?: RequestOptions): Promise<PredictionVersion>;
+    /** Activate an immutable version (writes partial-unique-index active row). */
     activateVersion(companySlug: string, definitionUuid: string, body: PredictionActivateRequest, options?: RequestOptions): Promise<PredictionVersion>;
-    pauseDefinition(companySlug: string, definitionUuid: string, body?: PredictionPauseRequest, options?: RequestOptions): Promise<void>;
-    resumeDefinition(companySlug: string, definitionUuid: string, options?: RequestOptions, body?: PredictionPauseRequest): Promise<void>;
-    archiveDefinition(companySlug: string, definitionUuid: string, options?: RequestOptions, body?: PredictionPauseRequest): Promise<void>;
-    runNow(companySlug: string, definitionUuid: string, body?: PredictionRunNowRequest, options?: RequestOptions): Promise<void>;
-    listRuns(companySlug: string, definitionUuid: string, pageSize?: number, options?: RequestOptions): Promise<PredictionRunListResponse>;
-    listOutcomes(companySlug: string, definitionUuid: string, pageSize?: number, options?: RequestOptions): Promise<PredictionOutcomeListResponse>;
-    getEvaluation(companySlug: string, definitionUuid: string, options?: RequestOptions): Promise<PredictionEvaluationSummary>;
+    /** Archive a tenant-scoped prediction definition while retaining its history. */
+    archiveDefinition(companySlug: string, definitionUuid: string, body?: PredictionPauseRequest, options?: RequestOptions): Promise<void>;
+    /** Evaluate tenant-scoped duration history with chronological rolling-origin folds. */
     evaluateDurationHistory(companySlug: string, definitionUuid: string, body: PredictionDurationEvaluationRequest, options?: RequestOptions): Promise<PredictionDurationEvaluation>;
+    /** Get the latest bounded evaluation summary. */
+    getEvaluation(companySlug: string, definitionUuid: string, options?: RequestOptions): Promise<PredictionEvaluationSummary>;
+    /**
+     * List bounded prediction outcome history.
+     * @param pageSize 1 to 200. Default 50.
+     */
+    listOutcomes(companySlug: string, definitionUuid: string, pageSize?: number, options?: RequestOptions): Promise<PredictionOutcomeListResponse>;
+    /** Pause tenant-scoped prediction runs. */
+    pauseDefinition(companySlug: string, definitionUuid: string, body?: PredictionPauseRequest, options?: RequestOptions): Promise<void>;
+    /** Compile and publish a candidate version (immutable). */
+    publishVersion(companySlug: string, definitionUuid: string, body: PredictionVersionPublishRequest, options?: RequestOptions): Promise<PredictionVersion>;
+    /** Resume tenant-scoped prediction runs. */
+    resumeDefinition(companySlug: string, definitionUuid: string, body?: PredictionPauseRequest, options?: RequestOptions): Promise<void>;
+    /** Enqueue a forced evaluation through the scheduler. */
+    runNow(companySlug: string, definitionUuid: string, body?: PredictionRunNowRequest, options?: RequestOptions): Promise<void>;
+    /**
+     * List bounded prediction run history.
+     * @param pageSize 1 to 200. Default 50.
+     */
+    listRuns(companySlug: string, definitionUuid: string, pageSize?: number, options?: RequestOptions): Promise<PredictionRunListResponse>;
+    /**
+     * List durable prediction threshold events.
+     * @param pageSize 1 to 200. Default 50.
+     */
     listThresholdEvents(companySlug: string, definitionUuid: string, pageSize?: number, options?: RequestOptions): Promise<PredictionThresholdEventListResponse>;
-    listSignalSources(companySlug: string, pageSize?: number, pageToken?: string, options?: RequestOptions): Promise<PredictionSignalSourceListResponse>;
-    getSignalSource(companySlug: string, sourceUuid: string, options?: RequestOptions): Promise<PredictionSignalSource>;
+    /** Get an immutable prediction definition version. */
+    getVersion(companySlug: string, definitionUuid: string, versionUuid: string, options?: RequestOptions): Promise<PredictionVersion>;
+    /** Create a tenant-scoped signal source. */
     createSignalSource(companySlug: string, body: PredictionSignalSourceCreateRequest, options?: RequestOptions): Promise<PredictionSignalSource>;
+    /**
+     * List tenant-scoped signal sources.
+     * @param pageSize 1 to 200. Default 50.
+     */
+    listSignalSources(companySlug?: string, pageSize?: number, pageToken?: string, options?: RequestOptions): Promise<PredictionSignalSourceListResponse>;
+    /** Get a tenant-scoped signal source. */
+    getSignalSource(companySlug: string, sourceUuid: string, options?: RequestOptions): Promise<PredictionSignalSource>;
+    /** Activate a tenant-scoped signal source. */
     activateSignalSource(companySlug: string, sourceUuid: string, options?: RequestOptions): Promise<void>;
+    /** Archive a tenant-scoped signal source while retaining its history. */
     archiveSignalSource(companySlug: string, sourceUuid: string, options?: RequestOptions): Promise<void>;
 }
-export {};

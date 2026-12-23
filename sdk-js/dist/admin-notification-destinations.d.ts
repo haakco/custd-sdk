@@ -1,45 +1,44 @@
-/**
- * Where each tenant notification event is delivered: by email to chosen company members, or to the tenant's
- * webhook or Slack subscriptions.
- */
-import type { RequestOptions } from "./index.js";
-type NonAdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
-/** The notification events a tenant routes itself. */
-export type NotificationDestinationEvent = "error_issue_alert" | "site_finding_opened" | "site_incident" | "site_ai_allowance" | "storage_alert_triggered";
-/** Every notification event slug Custd reports on a destination. */
-export type NotificationEventSlug = NotificationDestinationEvent | "email_relay_test_send" | "identity_verify_email" | "identity_reset_password" | "user_welcome" | "application_invitation" | "site_status_page_confirm" | "site_status_page_update";
-export type NotificationChannel = "email" | "webhook" | "slack";
-/** A company member an email alert can be sent to. */
-export type AlertMember = {
-    userUuid: string;
-    name: string;
-    email: string;
-};
-/** Every current company member an email alert can be sent to. */
+import { type ApiRequester, type RequestOptions } from "./request.js";
+import type { AlertMember } from "./shared-types.js";
+/** Alert member list. */
 export type AlertMemberList = {
     members: AlertMember[];
 };
+/** Event slug. */
+export type NotificationDestinationEvent = "error_issue_alert" | "site_finding_opened" | "site_incident" | "site_ai_allowance" | "storage_alert_triggered" | "app_schedule_incident";
+/** Tenant destination. */
 export type NotificationDestination = {
     eventSlug: NotificationEventSlug;
     channel: NotificationChannel;
-    enabled: boolean;
-    /** False until the tenant saves a destination for this event. */
-    configured: boolean;
-    /** On the email channel, the chosen members who are still members of the company. */
     recipients: AlertMember[];
+    enabled: boolean;
+    configured: boolean;
 };
+/** Tenant destination channel. */
+export type NotificationChannel = "email" | "webhook" | "slack";
+/** Tenant destination event slug. */
+export type NotificationEventSlug = "email_relay_test_send" | "identity_verify_email" | "identity_reset_password" | "user_welcome" | "application_invitation" | "error_issue_alert" | "site_finding_opened" | "site_incident" | "site_ai_allowance" | "site_weekly_digest" | "site_status_page_confirm" | "site_status_page_update" | "storage_alert_triggered" | "app_schedule_incident";
+/** Tenant destination request. */
 export type NotificationDestinationRequest = {
     channel: NotificationChannel;
-    enabled: boolean;
-    /** The email channel's members, by user UUID. A non-member is refused with alert_member_unknown. */
+    /** Omitted means false. */
+    enabled?: boolean;
     memberUuids?: string[];
 };
+/** Who hears about each kind of event. */
 export declare class NotificationDestinationAdminClient {
     private readonly request;
-    constructor(request: NonAdminRequester);
-    /** Lists the company members an email alert can be sent to, for tenant and Site alert destinations. */
-    members(companySlug?: string): Promise<AlertMemberList>;
-    get(eventSlug: NotificationDestinationEvent, companySlug?: string): Promise<NotificationDestination>;
-    put(eventSlug: NotificationDestinationEvent, body: NotificationDestinationRequest, companySlug?: string): Promise<NotificationDestination>;
+    constructor(request: ApiRequester);
+    /** List the company members an email alert can be sent to, for tenant and Site alert destinations. */
+    members(companySlug?: string, options?: RequestOptions): Promise<AlertMemberList>;
+    /**
+     * Get where one event is sent for the tenant.
+     * @param eventSlug Event slug.
+     */
+    get(eventSlug: NotificationDestinationEvent, companySlug?: string, options?: RequestOptions): Promise<NotificationDestination>;
+    /**
+     * Set where one event is sent for the tenant.
+     * @param eventSlug Event slug.
+     */
+    put(eventSlug: NotificationDestinationEvent, body: NotificationDestinationRequest, companySlug?: string, options?: RequestOptions): Promise<NotificationDestination>;
 }
-export {};

@@ -1,11 +1,5 @@
-/**
- * Notification webhooks and their deliveries. A signing secret is returned only on create and rotate: store
- * it and never log it.
- */
-import { type AdminRequester } from "./admin-request.js";
-/**
- * Notification delivery attempt.
- */
+import { type ApiRequester, type RequestOptions } from "./request.js";
+/** Notification delivery attempt. */
 export type NotificationDeliveryAttempt = {
     attemptNumber: number;
     outcome: string;
@@ -14,16 +8,12 @@ export type NotificationDeliveryAttempt = {
     errorClass?: string;
     providerStatus?: number;
 };
-/**
- * Notification delivery replay request.
- */
+/** Notification delivery replay request. */
 export type NotificationDeliveryReplayRequest = {
-    /** Why the delivery is replayed; recorded in the audit log. */
+    /** Why the delivery is replayed; recorded in the audit log. 1 to 255 characters. */
     reason: string;
 };
-/**
- * Notification delivery status.
- */
+/** Notification delivery status. */
 export type NotificationDeliveryStatus = {
     messageUuid: string;
     deliveryUuid: string;
@@ -49,23 +39,19 @@ export type NotificationDeliveryStatus = {
     sentAt?: string;
     terminalAt?: string;
 };
-/**
- * Notification hosting acceptance.
- */
+/** Notification hosting acceptance. */
 export type NotificationHostingAcceptance = {
     messageId: string;
     acceptedAt: string;
     recipientIds: string[];
 };
-/**
- * Adds a webhook subscription to a company.
- */
+/** Adds a webhook subscription to a company. */
 export type NotificationWebhookCreateRequest = {
     /** Company that owns the subscription. */
     companySlug: string;
     /** Name shown to administrators, at most 120 bytes. */
     name: string;
-    /** HTTPS address to send to; for slack, the Slack incoming-webhook URL. */
+    /** HTTPS address to send to; for slack, the Slack incoming-webhook URL. Secret: never log it. */
     endpoint: string;
     /** Whether to send events from the start. */
     enabled: boolean;
@@ -78,29 +64,16 @@ export type NotificationWebhookCreateRequest = {
     /** Defaults to webhook. */
     kind?: NotificationWebhookKind;
 };
-/**
- * Turns a webhook subscription on or off.
- */
-export type NotificationWebhookEnabledRequest = {
-    /** True sends events; false stops them and keeps the subscription. */
-    enabled: boolean;
-};
-/**
- * How a subscription is delivered: webhook posts signed JSON, slack posts to a Slack incoming webhook.
- */
+/** How a subscription is delivered: webhook posts signed JSON, slack posts to a Slack incoming webhook. */
 export type NotificationWebhookKind = "webhook" | "slack";
-/**
- * The webhook subscriptions of a company.
- */
+/** The webhook subscriptions of a company. */
 export type NotificationWebhookListResponse = {
     /** The company's webhook subscriptions. */
     subscriptions: NotificationWebhookSubscription[];
 };
-/**
- * A webhook subscription with its new signing secret, which is not shown again.
- */
+/** A webhook subscription with its new signing secret, which is not shown again. */
 export type NotificationWebhookSecret = {
-    /** Shown once; empty for a Slack subscription, whose URL is its secret. */
+    /** Shown once; empty for a Slack subscription, whose URL is its secret. Secret: never log it. */
     signingSecret: string;
     /** Subscription UUID. */
     uuid: string;
@@ -123,9 +96,7 @@ export type NotificationWebhookSecret = {
     /** Event types to send; required with appSlug or environmentId, refused without. */
     eventTypes?: string[];
 };
-/**
- * One webhook subscription of a company.
- */
+/** One webhook subscription of a company. */
 export type NotificationWebhookSubscription = {
     /** Subscription UUID. */
     uuid: string;
@@ -150,25 +121,39 @@ export type NotificationWebhookSubscription = {
 };
 /** Narrows a subscription to one app or environment and a set of event types. */
 export type NotificationWebhookScope = Pick<NotificationWebhookSubscription, "appSlug" | "environmentId" | "eventTypes">;
-/**
- * Notification webhooks and their deliveries. A signing secret is returned only on create and rotate: store
- * it and never log it.
- */
+/** Notification webhooks and their deliveries. A signing secret is returned only on create and rotate: store
+ * it and never log it. */
 export declare class NotificationWebhookAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
+    constructor(request: ApiRequester);
     /** Create notification webhook. */
-    create(body: NotificationWebhookCreateRequest): Promise<NotificationWebhookSecret>;
+    create(body: NotificationWebhookCreateRequest, options?: RequestOptions): Promise<NotificationWebhookSecret>;
     /** List notification webhooks. */
-    list(companySlug?: string): Promise<NotificationWebhookListResponse>;
-    /** Update notification webhook. */
-    setEnabled(uuid: string, enabled: boolean, companySlug?: string): Promise<NotificationWebhookSubscription>;
-    /** Delete notification webhook. */
-    delete(uuid: string, companySlug?: string): Promise<void>;
-    /** Rotate notification webhook secret. */
-    rotateSecret(uuid: string, companySlug?: string): Promise<NotificationWebhookSecret>;
-    /** Get notification delivery. */
-    getDelivery(uuid: string, companySlug?: string): Promise<NotificationDeliveryStatus>;
-    /** Replay notification delivery. */
-    replay(uuid: string, body: NotificationDeliveryReplayRequest, companySlug?: string): Promise<void>;
+    list(companySlug?: string, options?: RequestOptions): Promise<NotificationWebhookListResponse>;
+    /**
+     * Update notification webhook.
+     * @param uuid Notification webhook UUID.
+     * @param enabled True sends events; false stops them and keeps the subscription.
+     */
+    setEnabled(uuid: string, enabled: boolean, companySlug?: string, options?: RequestOptions): Promise<NotificationWebhookSubscription>;
+    /**
+     * Delete notification webhook.
+     * @param uuid Notification webhook UUID.
+     */
+    delete(uuid: string, companySlug?: string, options?: RequestOptions): Promise<void>;
+    /**
+     * Rotate notification webhook secret.
+     * @param uuid Notification webhook UUID.
+     */
+    rotateSecret(uuid: string, companySlug?: string, options?: RequestOptions): Promise<NotificationWebhookSecret>;
+    /**
+     * Get notification delivery.
+     * @param uuid Notification delivery UUID.
+     */
+    getDelivery(uuid: string, companySlug?: string, options?: RequestOptions): Promise<NotificationDeliveryStatus>;
+    /**
+     * Replay notification delivery.
+     * @param uuid Notification delivery UUID.
+     */
+    replay(uuid: string, body: NotificationDeliveryReplayRequest, companySlug?: string, options?: RequestOptions): Promise<void>;
 }

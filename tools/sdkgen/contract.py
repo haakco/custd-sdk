@@ -12,7 +12,7 @@ from names import Area, Contract
 
 HERE = Path(__file__).resolve().parent
 FIXTURES = HERE.parent.parent / "contract-fixtures" / "api"
-KEYS = {"complete", "undescribed", "waiting", "secrets", "areas"}
+KEYS = {"undescribed", "secrets", "areas"}
 
 
 def load() -> Contract:
@@ -42,8 +42,7 @@ def join(descriptions: dict[str, dict], config: dict) -> Contract:
     contract = Contract(
         areas={name: Area(name, area["service"], area["title"]) for name, area in config["areas"].items()},
         models={key: model for r in readers for key, model in r.models.items() if key not in r.failed},
-        refused={}, refused_in={}, waiting=config.get("waiting") or {},
-        schemas={r.key(name) for r in readers for name in r.schemas}, complete=config.get("complete", False))
+        refused={}, refused_in={}, schemas={r.key(name) for r in readers for name in r.schemas})
     prefixes = {name: area["paths"] for name, area in config["areas"].items()}
     unplaced = []
     for reader in readers:
@@ -94,10 +93,6 @@ def check_areas(contract: Contract, prefixes: dict[str, list[str]]) -> None:
     twice = sorted({op_id for op_id in ids if ids.count(op_id) > 1})
     if twice:
         raise Unsupported(f"two operations share an operationId: {', '.join(twice)}")
-    corrected = set(contract.waiting) - set(contract.refused)
-    if corrected:
-        raise Unsupported(f"areas.yaml waits for {', '.join(sorted(corrected))}, which can now be read; remove the "
-                          "entries, so every SDK generates them")
 
 
 def mark_secrets(contract: Contract, secrets: dict[str, list[str]]) -> None:

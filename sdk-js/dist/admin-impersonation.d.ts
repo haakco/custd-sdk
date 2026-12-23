@@ -1,48 +1,51 @@
-/**
- * Operator impersonation sessions. A session lets a system administrator act as a named user for a
- * bounded window. Consent is server-owned: the returned `consentState` is the answer, so a caller
- * must not assume a session is usable because the start call returned.
- */
-import type { RequestOptions } from "./index.js";
-/** Asks for a session. The operator is taken from the credential, never from the request. */
-export type ImpersonationSessionCreateRequest = {
-    companySlug: string;
-    targetUserUuid: string;
-    reason: string;
-    /** RFC3339 end of the window. */
-    expiresAt: string;
-};
-/** One operator acting as one user. `stoppedAt` is null while the session is live. */
+import { type ApiRequester, type RequestOptions } from "./request.js";
+/** Impersonation session. */
 export type ImpersonationSession = {
     sessionUuid: string;
     companySlug: string;
     targetUserUuid: string;
-    targetUserEmail?: string;
     reason: string;
     consentState: string;
     startedAt: string;
     expiresAt: string;
     stoppedAt: string | null;
     stopReason?: string;
+    targetUserEmail?: string;
 };
+/** Impersonation session create request. */
+export type ImpersonationSessionCreateRequest = {
+    companySlug: string;
+    targetUserUuid: string;
+    reason: string;
+    expiresAt: string;
+};
+/** Impersonation session end. */
+export type ImpersonationSessionEnded = {
+    sessionUuid: string;
+    state: ImpersonationSessionEndedState;
+};
+/** Impersonation session end state. */
+export type ImpersonationSessionEndedState = "stopped" | "terminated";
+/** Impersonation session list response. */
 export type ImpersonationSessionListResponse = {
     sessions: ImpersonationSession[];
 };
-/** The state a stop or terminate left the session in. */
-export type ImpersonationSessionEnded = {
-    sessionUuid: string;
-    state: "stopped" | "terminated";
-};
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Support sessions that act as another user. */
 export declare class ImpersonationAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
+    constructor(request: ApiRequester);
+    /** Start impersonation session. */
     start(body: ImpersonationSessionCreateRequest, options?: RequestOptions): Promise<ImpersonationSession>;
-    /** The caller's most recent sessions. */
+    /** List impersonation sessions. */
     list(options?: RequestOptions): Promise<ImpersonationSessionListResponse>;
-    /** Ends the session as its holder. */
-    stop(sessionUuid: string, options?: RequestOptions): Promise<ImpersonationSessionEnded>;
-    /** Ends the session as an operator action, recorded distinctly from a stop. */
-    terminate(sessionUuid: string, options?: RequestOptions): Promise<ImpersonationSessionEnded>;
+    /**
+     * Stop impersonation session.
+     * @param impersonationSessionUuid Impersonation session UUID.
+     */
+    stop(impersonationSessionUuid: string, options?: RequestOptions): Promise<ImpersonationSessionEnded>;
+    /**
+     * Terminate impersonation session.
+     * @param impersonationSessionUuid Impersonation session UUID.
+     */
+    terminate(impersonationSessionUuid: string, options?: RequestOptions): Promise<ImpersonationSessionEnded>;
 }
-export {};

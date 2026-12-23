@@ -25,21 +25,6 @@ fn billing(name: &str) -> Answer {
     answer(200, &fixture(name).to_string())
 }
 
-/// The issued usage answer, with the invoice fields Custd always sends and the fixture leaves out.
-fn issued_usage() -> Answer {
-    let mut answered = fixture("issuedUsage");
-    let scope = answered["usage"]["line"]["scope"].clone();
-    let invoice = answered["invoice"].as_object_mut().unwrap();
-    invoice.insert("businessTimeZone".to_owned(), json!("Africa/Johannesburg"));
-    invoice.insert("scope".to_owned(), scope);
-    invoice.insert("sellerName".to_owned(), json!("Custd"));
-    invoice.insert(
-        "billTo".to_owned(),
-        json!({"companyUuid": "0198a3b2-0000-7000-8000-000000000010", "name": "Acme", "email": "accounts@example.com"}),
-    );
-    answer(200, &answered.to_string())
-}
-
 fn buyer() -> StorefrontInvoiceBuyer {
     StorefrontInvoiceBuyer {
         buyer_email: "accounts@example.com".to_owned(),
@@ -74,7 +59,7 @@ fn invoices_name_the_buyer_address_only_when_given() {
         answer(200, PURCHASE),
         answer(200, PURCHASE),
         answer(200, PURCHASE),
-        issued_usage(),
+        billing("issuedUsage"),
     ]);
     let client = CustdClient::new(&server.base_url, "t");
     client

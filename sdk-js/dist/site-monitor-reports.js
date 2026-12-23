@@ -1,6 +1,3 @@
-// Reports a domain's own monitors send with only the write credential that create or rotate returned:
-// a scheduled job's heartbeat, and the private uptime probe's observations and pending work. They never
-// carry a Custd client credential.
 import { secureOrLocalUrl } from "./secure-url.js";
 import { SDK_IDENTITY } from "./version.js";
 const heartbeatReportPrefix = "/api/v1/site-heartbeat-reports/";

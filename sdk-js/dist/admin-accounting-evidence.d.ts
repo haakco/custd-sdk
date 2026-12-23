@@ -1,48 +1,61 @@
-/**
- * Accounting evidence: the purchases, balances and corrections a tenant records against a metered
- * quantity. A correction supersedes or targets an earlier record instead of editing it.
- */
-import type { RequestOptions } from "./index.js";
-export type AccountingEvidenceKind = "purchase" | "balance" | "correction";
-/** UCUM unit codes the evidence quantities accept. */
-export type AccountingEvidenceUnit = "W" | "kW" | "Wh" | "kWh" | "V" | "A" | "L" | "Cel" | "By" | "1";
-type AccountingEvidenceFields = {
-    id: string;
+import { type ApiRequester, type RequestOptions } from "./request.js";
+import type { CanonicalUnit } from "./shared-types.js";
+/** Accounting evidence. */
+export type AccountingEvidence = {
     kind: AccountingEvidenceKind;
-    unit: AccountingEvidenceUnit;
-    effectiveAt: string;
-    observedAt: string;
+    unit: CanonicalUnit;
+    id: string;
+    tenantKey: string;
+    actor: string;
     reason: string;
+    observedAt: string;
+    effectiveAt: string;
     auditCorrelationId: string;
-    quantity?: number;
     balance?: number;
     delta?: number;
+    quantity?: number;
     supersedesId?: string;
     targetId?: string;
     targetKind?: AccountingEvidenceKind;
 };
-export type AccountingEvidenceCreateRequest = AccountingEvidenceFields;
-/** One recorded evidence item, with the tenant and actor the server attributed it to. */
-export type AccountingEvidence = AccountingEvidenceFields & {
-    tenantKey: string;
-    actor: string;
+/** Accounting evidence create request. */
+export type AccountingEvidenceCreateRequest = {
+    id: string;
+    kind: AccountingEvidenceKind;
+    reason: string;
+    auditCorrelationId: string;
+    observedAt: string;
+    effectiveAt: string;
+    unit: CanonicalUnit;
+    balance?: number;
+    delta?: number;
+    quantity?: number;
+    supersedesId?: string;
+    targetId?: string;
+    targetKind?: AccountingEvidenceKind;
 };
+/** Accounting evidence create request kind. */
+export type AccountingEvidenceKind = "purchase" | "balance" | "correction";
+/** Accounting evidence list response. */
 export type AccountingEvidenceListResponse = {
     evidence: AccountingEvidence[];
 };
+/** Accounting evidence response. */
 export type AccountingEvidenceResponse = {
     evidence: AccountingEvidence;
 };
-/** `asOf` reads the evidence as it stood at an RFC3339 instant. */
+/** What `list` asks for. */
 export type AccountingEvidenceListQuery = {
     asOf?: string;
+    /** 1 to 10000. */
     limit?: number;
 };
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Accounting evidence. */
 export declare class AccountingEvidenceAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
-    list(query?: AccountingEvidenceListQuery, options?: RequestOptions): Promise<AccountingEvidenceListResponse>;
+    constructor(request: ApiRequester);
+    /** Append tenant accounting evidence. */
     create(body: AccountingEvidenceCreateRequest, options?: RequestOptions): Promise<AccountingEvidenceResponse>;
+    /** List tenant accounting evidence. */
+    list(query?: AccountingEvidenceListQuery, options?: RequestOptions): Promise<AccountingEvidenceListResponse>;
 }
-export {};

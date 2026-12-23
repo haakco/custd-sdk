@@ -1,37 +1,18 @@
 import { AccountHelpClient } from "./account-help.js";
+import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
+import { AdminAuditNamespace } from "./admin-audit.js";
 import { AuthProjectAdminClient } from "./admin-auth-projects.js";
+import { CampaignEmailAdminClient } from "./admin-campaign-email.js";
 import { ClientSetupClient } from "./admin-client-setup.js";
 import { CompanyDomainAdminClient } from "./admin-company-domains.js";
+import { CompanyRoleAdminClient } from "./admin-company-roles.js";
 import { DataLabelAdminClient } from "./admin-data-labels.js";
-import { DataScopeAdminClient, validDataScopeCode } from "./admin-data-scopes.js";
+import { DataScopeAdminClient } from "./admin-data-scopes.js";
+import { validDataScopeCode } from "./admin-data-scopes-checks.js";
 import { DomainReleaseAdminClient } from "./admin-domain-releases.js";
-import { OffboardingClient } from "./admin-offboarding.js";
-import { PredictionAdminClient } from "./admin-predictions.js";
-import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
-import { RetentionClient } from "./admin-retention.js";
-import { SiteDomainAdminClient } from "./admin-site-domains.js";
-import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
-import { SubjectExportClient } from "./admin-subject-exports.js";
-import { TenantStorageClient } from "./admin-tenant-storage.js";
-import { AppFilesClient } from "./app-files.js";
-import { AppHostingClient } from "./app-hosting.js";
-import { AppNotificationsClient } from "./app-notifications.js";
-import { responseDownloadStream, verifiedResponseDownloadStream, } from "./download-stream.js";
-import { createHttpEndpointTimingEvent } from "./http-endpoint-timing.js";
-import { ProjectSecretsClient } from "./project-secrets.js";
-import { isLocalHostname } from "./secure-url.js";
-import { StorefrontClient } from "./storefront.js";
-import { SupportClient } from "./support.js";
-export { AUTH_PROJECT_DOMAIN_CONVERGENCES, AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS, AUTH_PROJECT_DOMAIN_IMAGE_SOURCES, AUTH_PROJECT_DOMAIN_LIFECYCLES, AUTH_PROJECT_DOMAIN_STATUSES, } from "./admin-auth-project-domain.js";
-export { ADMIN_USER_GLOBAL_STATES, ADMIN_USER_MEMBERSHIP_STATES, ADMIN_USER_ROLES, AdminUserAdminClient, } from "./admin-users.js";
-export { WORKFLOW_TIMING_FACT_KINDS, WORKFLOW_TIMING_STATES, WorkflowTimingAdminClient, } from "./admin-workflow-timings.js";
-import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
-import { CampaignEmailAdminClient, } from "./admin-campaign-email.js";
-export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
-import { CompanyRoleAdminClient, SuperuserAdminClient } from "./admin-company-roles.js";
 import { EmailRelayAdminClient } from "./admin-email-relay.js";
 import { EnvironmentPolicyAdminClient } from "./admin-environment-policy.js";
-import { ErrorIssueAdminClient } from "./admin-error-issues.js";
+import { ErrorIssueAdminClient } from "./admin-error-issue-calls.js";
 import { EventTypeAdminClient } from "./admin-event-types.js";
 import { ImpersonationAdminClient } from "./admin-impersonation.js";
 import { IngestClaimAdminClient } from "./admin-ingest-claims.js";
@@ -41,71 +22,93 @@ import { AdminMeasurementNamespace } from "./admin-measurement-projects.js";
 import { NotificationDestinationAdminClient } from "./admin-notification-destinations.js";
 import { NotificationWebhookAdminClient } from "./admin-notification-webhooks.js";
 import { OAuthClientAdmissionAdminClient } from "./admin-oauth-client-admissions.js";
-import { ProtectedDomainAdminClient, ProtectedDomainSyncClient, } from "./admin-protected-domains.js";
+import { AdminOAuthClientNamespace } from "./admin-oauth-clients.js";
+import { OffboardingClient } from "./admin-offboarding.js";
+import { PredictionAdminClient } from "./admin-predictions.js";
+import { AdminPrivacyNamespace } from "./admin-privacy.js";
+import { PrivacyErasureClient } from "./admin-privacy-erasures.js";
+import { ProtectedDomainAdminClient } from "./admin-protected-domains.js";
+import { AdminReportingPacksNamespace } from "./admin-reporting-packs.js";
+import { RetentionClient } from "./admin-retention.js";
 import { RlsAdminClient } from "./admin-rls.js";
+import { AdminSchemaNamespace } from "./admin-schemas.js";
 import { SdkUsageAdminClient } from "./admin-sdk-usage.js";
+import { SiteDomainAdminClient } from "./admin-site-domains.js";
+import { SiteInsightsAdminClient } from "./admin-site-insights-tasks.js";
+import { AdminSiteNamespace } from "./admin-sites.js";
+import { AdminStorageAlertsNamespace } from "./admin-storage-alerts.js";
+import { SubjectExportClient } from "./admin-subject-exports.js";
+import { SuperuserAdminClient } from "./admin-superusers.js";
 import { SystemAdminClient } from "./admin-system.js";
+import { TenantStorageClient } from "./admin-tenant-storage.js";
+import { AdminTenantNamespace } from "./admin-tenants.js";
 import { TimePlanAdminClient } from "./admin-timeplans.js";
 import { UncertaintyModelAdminClient } from "./admin-uncertainty-models.js";
 import { UsageAdminClient } from "./admin-usage.js";
 import { AdminUserAdminClient } from "./admin-users.js";
 import { WorkflowTimingAdminClient } from "./admin-workflow-timings.js";
 import { AnalyticsEventClient } from "./analytics-events.js";
+import { AppFilesClient } from "./app-files.js";
+import { AppHostingClient } from "./app-hosting.js";
+import { AppNotificationsClient } from "./app-notifications.js";
 import { BackendLifecycleClient } from "./backend-lifecycle.js";
+import { responseDownloadStream, verifiedResponseDownloadStream, } from "./download-stream.js";
+import { createHttpEndpointTimingEvent } from "./http-endpoint-timing.js";
 import { IngestOperationsClient } from "./ingest-operations.js";
 import { MeasurementClient } from "./measurement.js";
 import { basicAuthorization } from "./oauth.js";
 import { ParserClient } from "./parsers.js";
+import { ProjectSecretsClient } from "./project-secrets.js";
+import { ProtectedDomainSyncClient } from "./protected-domain-sync.js";
+import { ProvisioningDataSpaceNamespace } from "./provisioning-data-spaces.js";
+import { ProvisioningProducerNamespace } from "./provisioning-producers.js";
+import { ProvisioningReservationsNamespace } from "./provisioning-reservations.js";
 import { PublicReadClient } from "./public-reads.js";
-import { emptyApiNullLists } from "./response-lists.js";
-import { eventSchemaPath, schemaRegistryPath, } from "./schema-registry.js";
+import { ReportingNamespace } from "./reporting.js";
+import { SchemaCalls } from "./schema-calls.js";
+import { isLocalHostname } from "./secure-url.js";
 import { redeemSiteAIOwnerHandoff } from "./site-ai-owner.js";
+import { StorefrontClient } from "./storefront.js";
+import { SupportClient } from "./support.js";
 import { SDK_IDENTITY } from "./version.js";
-export { APP_PROCESSING_MODES, PROCESSING_MERGE_STRATEGIES, threeWayMerge, } from "./admin-app-processing.js";
+export { PROCESSING_MERGE_STRATEGIES, threeWayMerge, } from "./admin-app-processing.js";
 export { APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS, APP_REALTIME_STATES, } from "./admin-app-realtime.js";
-export { APP_AUDIT_OUTCOMES, APP_PRINCIPAL_AUTHORITY_REASONS, APP_WRITE_PROBLEM_CODES, } from "./admin-app-writes.js";
-export { APP_ERROR_CODES, APP_REASON_CODES, APP_SIGN_IN_MODES, APP_STATUSES, } from "./admin-apps.js";
+export { APP_WRITE_PROBLEM_CODES } from "./admin-app-writes.js";
+export { APP_ERROR_CODES } from "./admin-apps.js";
 export { AuthProjectAdminClient, AuthProjectRealmNotConvergedError, AuthProjectRealmProvisionError, parsePrincipalImportCsv, } from "./admin-auth-projects.js";
-export { ClientSetupClient, validateClientSetupManifest, } from "./admin-client-setup.js";
-export { DataLabelAdminClient, } from "./admin-data-labels.js";
-export { DataScopeAdminClient, validDataScopeCode, validDataScopeName, } from "./admin-data-scopes.js";
+export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
+export { ClientSetupClient, } from "./admin-client-setup.js";
+export { validDataScopeCode, validDataScopeName } from "./admin-data-scopes-checks.js";
 export { OffboardingClient, } from "./admin-offboarding.js";
-export { PredictionAdminClient, } from "./admin-predictions.js";
 export { PrivacyErasureClient, PrivacyErasureError, } from "./admin-privacy-erasures.js";
-export { RetentionClient, } from "./admin-retention.js";
-export { SITE_ANALYTICS_CONNECTION_NOT_FOUND_CODE, SITE_ANALYTICS_PROPERTY_INVALID_CODE, SITE_ANALYTICS_PROVIDER_GA4, SiteAnalyticsUnavailableReport, } from "./admin-site-analytics.js";
-export { SITE_AUDIT_PAGES_DEFAULT_LIMIT, SITE_AUDIT_PAGES_MAX_LIMIT, SITE_LIGHTHOUSE_MAX_EXTRA_PAGES, SITE_LIGHTHOUSE_PAGE_NOT_EXTRA_CODE, SiteAuditPageIndexability, SiteAuditRun, } from "./admin-site-audit-pages.js";
+export { SITE_ANALYTICS_CONNECTION_NOT_FOUND_CODE, SITE_ANALYTICS_PROPERTY_INVALID_CODE, SITE_ANALYTICS_PROVIDER_GA4, } from "./admin-site-analytics.js";
+export { SITE_AUDIT_PAGES_DEFAULT_LIMIT, SITE_AUDIT_PAGES_MAX_LIMIT, SITE_LIGHTHOUSE_MAX_EXTRA_PAGES, SITE_LIGHTHOUSE_PAGE_NOT_EXTRA_CODE, } from "./admin-site-audit-pages.js";
 export { SITE_CAMPAIGN_LINK_LIMIT_CODE, SITE_CAMPAIGN_LINK_TAKEN_CODE, SITE_CAMPAIGN_LINKS_MAX, } from "./admin-site-campaign-links.js";
-export { SITE_BROWSER_COLLECTOR_MODES, SITE_DOMAIN_NOT_VERIFIED_CODE, SITE_FINDING_DISMISSAL_SCOPES, SITE_SEARCH_CONNECTION_NOT_FOUND_CODE, SITE_SEARCH_NOT_CONFIGURED_CODE, SITE_SEARCH_RETRY_NOT_FAILING_CODE, SiteDomainAdminClient, SiteRule, } from "./admin-site-domains.js";
-export { SITE_INSIGHTS_EXPORT_SCHEMA, SITE_INSIGHTS_EXPORT_SEARCH_METRICS_MAX_LIMIT, SiteSearchMetricDimension, } from "./admin-site-export.js";
-export { IndexNowSubmissionStatus, SITE_CHOICE_REQUIRED_CODE, SITE_INDEXNOW_DOMAIN_UNVERIFIED_CODE, SITE_INDEXNOW_KEY_UNVERIFIED_CODE, SITE_INDEXNOW_LIMIT_CODE, SITE_INDEXNOW_NOT_ENABLED_CODE, SITE_INDEXNOW_URLS_INVALID_CODE, SITE_PAGE_NOT_ON_DOMAIN_CODE, SITE_PAGE_NOT_READ_CODE, SITE_PAGE_RECHECK_LIMIT_CODE, SITE_PAGE_RECHECK_READ_LIMIT, SITE_SEARCH_INSPECTION_LIMIT_CODE, SITE_SEARCH_INSPECTION_NOT_CONNECTED_CODE, SITE_SEARCH_INSPECTION_URL_INVALID_CODE, SiteGeneratedFormat, SitePageCheckScope, SitePageRecheckState, SiteRemedyKind, } from "./admin-site-insights.js";
-export { SiteInsightsAdminClient, SiteInsightsTaskName, } from "./admin-site-insights-tasks.js";
-export { SiteLinkSource, SiteLinkSourceStatus, } from "./admin-site-links.js";
-export { PRIVATE_UPTIME_FAILURES, PRIVATE_UPTIME_STATUSES, SITE_HEARTBEAT_OUTCOMES, SITE_HEARTBEAT_STATUSES, } from "./admin-site-monitors.js";
+export { SITE_DOMAIN_NOT_VERIFIED_CODE, SITE_SEARCH_CONNECTION_NOT_FOUND_CODE, SITE_SEARCH_NOT_CONFIGURED_CODE, SITE_SEARCH_RETRY_NOT_FAILING_CODE, SiteDomainAdminClient, } from "./admin-site-domains.js";
+export { SITE_INSIGHTS_EXPORT_SCHEMA, SITE_INSIGHTS_EXPORT_SEARCH_METRICS_MAX_LIMIT, } from "./admin-site-export.js";
+export { SITE_CHOICE_REQUIRED_CODE, SITE_INDEXNOW_DOMAIN_UNVERIFIED_CODE, SITE_INDEXNOW_KEY_UNVERIFIED_CODE, SITE_INDEXNOW_LIMIT_CODE, SITE_INDEXNOW_NOT_ENABLED_CODE, SITE_INDEXNOW_URLS_INVALID_CODE, SITE_PAGE_NOT_ON_DOMAIN_CODE, SITE_PAGE_NOT_READ_CODE, SITE_PAGE_RECHECK_LIMIT_CODE, SITE_PAGE_RECHECK_READ_LIMIT, SITE_SEARCH_INSPECTION_LIMIT_CODE, SITE_SEARCH_INSPECTION_NOT_CONNECTED_CODE, SITE_SEARCH_INSPECTION_URL_INVALID_CODE, } from "./admin-site-insights.js";
+export { SiteInsightsTaskName } from "./admin-site-insights-tasks-constants.js";
 export { SITE_NEXT_ACTIONS_MAX, SiteNextActionKind, SiteNextActionPlace, SiteNotChecked, } from "./admin-site-next-actions.js";
-export { SitePageLinkSourceWhere, SitePageQueriesState, SiteTitleTemplate, } from "./admin-site-page-queries.js";
-export { SITE_RANKINGS_DAYS_INVALID_CODE, SITE_RANKINGS_DEFAULT_DAYS, SITE_RANKINGS_MAX_DAYS, SITE_TRACKED_KEYWORD_ALL, SITE_TRACKED_KEYWORD_DEFAULT_NOTIFY_POSITION, SITE_TRACKED_KEYWORD_DUPLICATE_CODE, SITE_TRACKED_KEYWORD_INVALID_CODE, SITE_TRACKED_KEYWORD_LIMIT_CODE, SITE_TRACKED_KEYWORD_NOT_FOUND_CODE, SITE_TRACKED_KEYWORDS_MAX, SiteRankDevice, SiteRankingsSource, SiteRankState, SiteTrackedKeywordStatus, } from "./admin-site-rankings.js";
-export { SAVED_SITE_REPORT_LIMIT_CODE, SAVED_SITE_REPORT_NAME_TAKEN_CODE, SITE_SAVED_REPORTS_MAX, SiteReportTemplate, } from "./admin-site-saved-reports.js";
-export { SEARCH_POOL_MIN_CONTRIBUTORS, SEARCH_POOL_MIN_IMPRESSIONS, SEARCH_POOL_QUERIES_DEFAULT_LIMIT, SEARCH_POOL_QUERIES_MAX_LIMIT, SEARCH_POOL_SEARCH_MAX_LENGTH, SEARCH_POOL_TERMS_VERSION, SEARCH_POOL_WINDOW_DAYS, SearchPoolAccess, SearchPoolDemandBand, SITE_SEARCH_POOL_NOT_JOINED_CODE, SITE_SEARCH_POOL_QUERY_INVALID_CODE, SITE_SEARCH_POOL_SETTING_INVALID_CODE, SITE_SEARCH_POOL_SITE_BOUND_CODE, } from "./admin-site-search-pool.js";
-export { SITE_FINDING_IMPACT_DEFAULT_DAYS, SITE_FINDING_IMPACT_MAX_DAYS, SITE_FINDING_IMPACT_MIN_DAYS, SITE_SEARCH_VALUE_DEFAULT_DAYS, SITE_SEARCH_VALUE_MAX_DAYS, SITE_SEARCH_VALUE_MAX_GOALS, SITE_SEARCH_VALUE_MAX_PAGES, SiteFindingImpactStatus, SiteSearchGoalStatus, } from "./admin-site-search-value.js";
-export { siteStatusPagePublicUrl, } from "./admin-site-status-page.js";
-export { ACCESS_LOG_HOUR_INVALID_CODE, AccessLogHourStatus, SiteCrawlerIdentity, SiteReferrerClass, SiteTrafficDayCoverage, TRAFFIC_OTHER_KEY, } from "./admin-site-traffic.js";
-export { SITE_KEYWORD_DEMAND_SOURCE_BING, SITE_KEYWORD_LIST_LIMIT_CODE, SITE_KEYWORD_LIST_NOT_FOUND_CODE, SiteContentGapCoverage, SiteInventoryState, SiteKeywordDemandState, SiteTopicTrendSource, SiteTopicTrendStatus, SiteTrancoBand, SiteTrendEmptyCause, SiteWebDomainRole, SiteWebInventoryStatus, SiteWebPageSource, } from "./admin-site-web-data.js";
+export { SITE_RANKINGS_DAYS_INVALID_CODE, SITE_RANKINGS_DEFAULT_DAYS, SITE_RANKINGS_MAX_DAYS, SITE_TRACKED_KEYWORD_ALL, SITE_TRACKED_KEYWORD_DEFAULT_NOTIFY_POSITION, SITE_TRACKED_KEYWORD_DUPLICATE_CODE, SITE_TRACKED_KEYWORD_INVALID_CODE, SITE_TRACKED_KEYWORD_LIMIT_CODE, SITE_TRACKED_KEYWORD_NOT_FOUND_CODE, SITE_TRACKED_KEYWORDS_MAX, SiteRankDevice, } from "./admin-site-rankings.js";
+export { SAVED_SITE_REPORT_LIMIT_CODE, SAVED_SITE_REPORT_NAME_TAKEN_CODE, SITE_SAVED_REPORTS_MAX, } from "./admin-site-saved-reports.js";
+export { SEARCH_POOL_MIN_CONTRIBUTORS, SEARCH_POOL_MIN_IMPRESSIONS, SEARCH_POOL_QUERIES_DEFAULT_LIMIT, SEARCH_POOL_QUERIES_MAX_LIMIT, SEARCH_POOL_SEARCH_MAX_LENGTH, SEARCH_POOL_TERMS_VERSION, SEARCH_POOL_WINDOW_DAYS, SITE_SEARCH_POOL_NOT_JOINED_CODE, SITE_SEARCH_POOL_QUERY_INVALID_CODE, SITE_SEARCH_POOL_SETTING_INVALID_CODE, SITE_SEARCH_POOL_SITE_BOUND_CODE, } from "./admin-site-search-pool.js";
+export { SITE_FINDING_IMPACT_DEFAULT_DAYS, SITE_FINDING_IMPACT_MAX_DAYS, SITE_FINDING_IMPACT_MIN_DAYS, SITE_SEARCH_VALUE_DEFAULT_DAYS, SITE_SEARCH_VALUE_MAX_DAYS, SITE_SEARCH_VALUE_MAX_GOALS, SITE_SEARCH_VALUE_MAX_PAGES, } from "./admin-site-search-value.js";
+export { siteStatusPagePublicUrl } from "./admin-site-status-page.js";
+export { ACCESS_LOG_HOUR_INVALID_CODE, TRAFFIC_OTHER_KEY, } from "./admin-site-traffic.js";
+export { SITE_KEYWORD_DEMAND_SOURCE_BING, SITE_KEYWORD_LIST_LIMIT_CODE, SITE_KEYWORD_LIST_NOT_FOUND_CODE, SiteWebPageSource, } from "./admin-site-web-data.js";
 export { SubjectExportClient, } from "./admin-subject-exports.js";
-export { TenantStorageClient, } from "./admin-tenant-storage.js";
-export { TimePlanAdminClient, validateTimePlanDefinition, } from "./admin-timeplans.js";
-export { USAGE_DEFAULT_LIMIT, USAGE_MAX_LIMIT, UsageAdminClient, } from "./admin-usage.js";
-export { ANALYTICS_MAX_LABEL_FILTERS, ANALYTICS_MAX_RANGE_DAYS, ANALYTICS_RANGE_GROUP_BY, AnalyticsEventClient, } from "./analytics-events.js";
-export { AppFilesClient, DEFAULT_BULK_IMPORT_CONCURRENCY, MAX_IDEMPOTENCY_LOOKUP_KEYS, } from "./app-files.js";
+export { validateTimePlanDefinition } from "./admin-timeplans-checks.js";
+export { USAGE_DEFAULT_LIMIT, USAGE_MAX_LIMIT } from "./admin-usage-checks.js";
+export { ADMIN_USER_ROLES } from "./admin-users-constants.js";
+export { ANALYTICS_MAX_LABEL_FILTERS, ANALYTICS_MAX_RANGE_DAYS, ANALYTICS_RANGE_GROUP_BY, } from "./analytics-events-checks.js";
+export { AppFilesClient, DEFAULT_BULK_IMPORT_CONCURRENCY, } from "./app-files.js";
 export { APP_CHANNEL_WATCH_MODES, APP_LIVE_DEFAULT_INTERVAL_MS, APP_LIVE_PUSHED_INTERVAL_MS, watchChannel, } from "./app-live.js";
-export { AppNotificationsClient, appNotificationsPath, } from "./app-notifications.js";
 export { APP_REALTIME_PATH, AppPushChannel, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 export { APPLICATION_IDENTITY_SCOPES, parseApplicationIdentityClaims, readApplicationIdentityClaims, } from "./application-identity-claims.js";
 export { BackendLifecycleClient, createVerifiedOffboardingExportReceiver, } from "./backend-lifecycle.js";
 export { BrowserSignIn, createSignInCodeChallenge, DEFAULT_SIGN_IN_SCOPES, SIGN_IN_ERROR_CODES, SIGN_IN_STATUSES, SignInError, signInConfigFromDiscovery, } from "./browser-sign-in.js";
 export { createEndpointTimingMiddleware, createHttpEndpointTimingEvent, HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH, HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH, HTTP_ENDPOINT_TIMING_METHODS, HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HTTP_ENDPOINT_TIMING_STATUS_CLASSES, sanitizeEndpointTimingRoute, statusClassFromHttpStatus, } from "./http-endpoint-timing.js";
-export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES, MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES, ParserClient, } from "./parsers.js";
-export { ProjectSecretsClient, } from "./project-secrets.js";
+export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES, MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES, } from "./parsers-checks.js";
 export { classifyReportingData, getReportingViewState, reportingQueryKey, } from "./reporting-state.js";
 export { checkRuntimeReadiness, } from "./runtime-readiness.js";
 export { isSupportUnavailableError, SUPPORT_ERROR_CODES, SupportClient, SupportEnvironmentClient, SupportError, supportActorFromSignInToken, } from "./support.js";
@@ -185,14 +188,6 @@ export class CustdRawAcceptanceUnknownError extends Error {
 export const SCHEMA_AUDIT_TENANT_NOT_FOUND_CODE = "schema_audit_tenant_not_found";
 /** A 400 on schema audit: the request names no tenantSlug. */
 export const SCHEMA_AUDIT_TENANT_SLUG_REQUIRED_CODE = "schema_audit_tenant_slug_required";
-function publicAdminSite(site) {
-    const { writeKey: _writeKey, ...safeSite } = site;
-    return {
-        ...safeSite,
-        allowedOrigins: site.allowedOrigins ?? [],
-        allowedEnvironments: site.allowedEnvironments ?? [],
-    };
-}
 export class MemoryQueueStorage {
     constructor() {
         this.events = [];
@@ -243,7 +238,6 @@ export class LocalStorageQueueStorage {
         localStorage.removeItem(this.key);
     }
 }
-export * from "./app-hosting.js";
 export class CustdClient {
     constructor(config) {
         this.queue = [];
@@ -278,22 +272,32 @@ export class CustdClient {
         this.flushOnOnline = config.queue?.flushOnOnline ?? true;
         this.compressionEnabled = config.compression?.enabled ?? true;
         this.compressionThresholdBytes = config.compression?.thresholdBytes ?? 1024;
-        this.admin = new AdminNamespace((method, path, body, options) => this.adminRequest(method, path, body, options), (method, path, body, options) => this.apiRequest(method, path, body, options), (path, etag, options) => this.conditionalRequest(path, etag, options), (path, options) => this.verifiedDownload(path, "offboarding download", options), (path, options) => this.verifiedDownload(path, "subject export download", options), (path, options) => this.auditExportDownload(path, options), (method, path, body) => this.campaignContactCSVResponse(method, path, body), (path, options) => this.apiBinaryDownload(path, options));
-        this.provisioning = new ProvisioningNamespace((method, path, body, options) => this.apiRequest(method, path, body, options));
-        this.reporting = new ReportingNamespace((method, path, body, options) => this.apiRequest(method, path, body, options), (path, options) => this.apiDownload(path, options));
-        this.storefronts = new StorefrontClient((method, path, body, options) => this.apiRequest(method, this.actingCompanyPath(path), body, options));
-        this.schemas = new SchemaNamespace((method, path, body) => this.apiRequest(method, path, body));
-        this.analytics = new AnalyticsEventClient((method, path, body, options) => this.apiRequest(method, path, body, options));
-        this.appHosting = new AppHostingClient((method, path, body, options) => this.apiRequest(method, path, body, options));
-        this.appNotifications = new AppNotificationsClient((method, path, body, options) => this.rootRequest(method, path, body, options));
-        this.files = new AppFilesClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), (path, options) => this.apiBinaryDownload(path, options), (path, options) => this.publicDownload(path, options));
-        this.projectSecrets = new ProjectSecretsClient((method, path, body, options) => this.apiRequest(method, path, body, options));
-        this.support = new SupportClient((method, path, body, options, headers) => this.apiResponse(method, path, body, options, headers));
-        this.accountHelp = new AccountHelpClient((method, path, body, options) => this.apiRequest(method, path, body, options));
-        this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
-        this.measurement = new MeasurementClient((method, path, body, options) => this.apiRequest(method, path, body, options));
+        const request = (method, path, body, options, headers) => this.apiRequest(method, this.actingCompanyPath(path), body, options, headers);
+        const respond = (method, path, body, options, headers) => this.apiResponse(method, path, body, options, headers);
+        this.admin = new AdminNamespace({
+            request,
+            respond,
+            respondToImport: (method, path, body, options, headers) => this.apiResponse(method, path, body, options, headers, [422]),
+            downloadOffboarding: (path, options) => this.verifiedDownload(path, "offboarding download", options),
+            downloadSubjectExport: (path, options) => this.verifiedDownload(path, "subject export download", options),
+            downloadAuditExport: (path, options) => this.auditExportDownload(path, options),
+        });
+        this.provisioning = new ProvisioningNamespace(request);
+        this.reporting = new ReportingNamespace(request, respond);
+        this.storefronts = new StorefrontClient(request, this.actingCompanySlug);
+        this.schemas = new SchemaNamespace(request);
+        this.analytics = new AnalyticsEventClient(request);
+        this.appHosting = new AppHostingClient(request);
+        this.appNotifications = new AppNotificationsClient((method, path, body, options, headers) => this.rootRequest(method, path, body, options, headers));
+        this.files = new AppFilesClient(request, respond, (...call) => this.publicResponse(...call));
+        this.projectSecrets = new ProjectSecretsClient(request);
+        this.support = new SupportClient((method, path, body, options, headers) => this.send(`/api/v1${path}`, method, body, options, headers));
+        this.accountHelp = new AccountHelpClient(request);
+        this.parsers = new ParserClient(request);
+        this.measurement = new MeasurementClient(request);
+        // These calls name no company in their query, so the acting company stays out of it.
         this.ingestOperations = new IngestOperationsClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), this.actingCompanySlug);
-        this.publicReads = new PublicReadClient((path, headers, options) => this.publicRead(path, headers, options), (path, body, options) => this.publicWrite(path, body, options));
+        this.publicReads = new PublicReadClient(async (method, path, body, options, headers) => responseJSON(await this.publicResponse(method, path, body, options, headers)));
         if (this.queueEnabled) {
             this.queue = this.queueStorage.load();
         }
@@ -616,13 +620,10 @@ export class CustdClient {
         }
         return `custd: batch rejected ${failed.length} of ${results?.length ?? failed.length} event(s): ${parts.join("; ")}`;
     }
-    async adminRequest(method, path, body, options) {
-        return this.apiRequest(method, `/admin${this.actingCompanyPath(path)}`, body, options);
-    }
     // actingCompanyPath names the configured acting company in the `companySlug` query
-    // the admin and billing routes read, keeping a selector the call already set.
+    // the admin routes read, keeping a selector the call already set.
     actingCompanyPath(path) {
-        if (this.actingCompanySlug === "") {
+        if (this.actingCompanySlug === "" || !path.startsWith("/admin/")) {
             return path;
         }
         const [route, query = ""] = path.split("?", 2);
@@ -635,7 +636,7 @@ export class CustdClient {
     }
     async adminDownload(path, operation, options) {
         const token = await this.getToken(options);
-        const response = await this.fetchImpl(`${this.baseUrl}/api/v1/admin${this.actingCompanyPath(path)}`, {
+        const response = await this.fetchImpl(`${this.baseUrl}/api/v1${this.actingCompanyPath(path)}`, {
             method: "GET",
             headers: { Authorization: `Bearer ${token}`, ...this.defaultHeaders },
             signal: options?.signal,
@@ -652,28 +653,13 @@ export class CustdClient {
         return responseDownloadStream(await this.adminDownload(path, "audit export", options), "audit export");
     }
     async apiRequest(method, path, body, options, headers) {
-        return this.readApiResponse(method, path, await this.apiResponse(method, path, body, options, headers), options);
+        return this.readJSONResponse(await this.send(`/api/v1${path}`, method, body, options, headers), options);
     }
     // rootRequest calls paths relative to baseUrl without prefixing /api/v1 (e.g. /v1/app-notifications/*).
     async rootRequest(method, path, body, options, headers) {
-        const response = await this.sendAuthenticatedResponse(`${this.baseUrl}${path}`, method, body, options, headers);
-        return this.readJSONResponse(method, path, response, options);
+        return this.readJSONResponse(await this.send(path, method, body, options, headers), options);
     }
-    // conditionalRequest reads a route that answers 304 while the caller's ETag still holds.
-    async conditionalRequest(path, etag, options) {
-        const response = await this.apiResponse("GET", path, undefined, options, etag ? { "If-None-Match": etag } : {});
-        if (response.status === 304 && etag) {
-            if (options?.metadata)
-                options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
-            return { status: "not_modified", etag };
-        }
-        const data = await this.readApiResponse("GET", path, response, options);
-        return { status: "modified", data, etag: response.headers.get("ETag") };
-    }
-    async readApiResponse(method, path, response, options) {
-        return this.readJSONResponse(method, `/api/v1${path}`, response, options);
-    }
-    async readJSONResponse(method, normalizedPath, response, options) {
+    async readJSONResponse(response, options) {
         const requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
         if (options?.metadata)
             options.metadata.requestId = requestId;
@@ -711,15 +697,13 @@ export class CustdClient {
             }
             throw await responseRequestError(response, errorCode || "request_failed", message, text);
         }
-        if (response.status === 204) {
-            return undefined;
-        }
-        return emptyApiNullLists(method, normalizedPath, (await response.json()));
+        return responseJSON(response);
     }
-    async sendAuthenticatedResponse(url, method, body, options, headers) {
+    /** Sends one call with the client's credential and returns whatever the server answered. */
+    async send(path, method, body, options, headers) {
         const token = await this.getToken(options);
         try {
-            return await this.fetchImpl(url, {
+            return await this.fetchImpl(`${this.baseUrl}${path}`, {
                 method,
                 headers: {
                     ...requestContentType(body),
@@ -737,33 +721,39 @@ export class CustdClient {
             throw transportRequestError(error);
         }
     }
-    async apiResponse(method, path, body, options, headers) {
-        return this.sendAuthenticatedResponse(`${this.baseUrl}/api/v1${path}`, method, body, options, headers);
-    }
-    async campaignContactCSVResponse(method, path, body) {
-        const headers = method === "POST" ? { "Content-Type": "text/csv" } : { Accept: "text/csv" };
-        const response = await this.apiResponse(method, path, body, undefined, headers);
-        if (!response.ok && !(method === "POST" && response.status === 422)) {
+    /** Sends one call and returns its accepted response, a 304, or a status the caller reads itself. */
+    async apiResponse(method, path, body, options, headers, readByCaller = []) {
+        const response = await this.send(`/api/v1${path}`, method, body, options, headers);
+        if (options?.metadata)
+            options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
+        if (!response.ok && ![304, ...readByCaller].includes(response.status)) {
             throw await responseRequestError(response, "request_failed");
         }
         return response;
     }
-    // publicRead issues a GET that carries none of the client's own credentials.
-    async publicRead(path, headers, options) {
+    /** Sends one call that carries none of the client's own credentials or headers. */
+    async publicResponse(method, path, body, options, headers) {
         let response;
         try {
             response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
-                method: "GET",
-                headers: { ...headers, "X-Custd-Sdk": SDK_IDENTITY },
+                method,
+                headers: {
+                    ...(body === undefined ? {} : requestContentType(body)),
+                    ...headers,
+                    "X-Custd-Sdk": SDK_IDENTITY,
+                },
+                body: requestBody(body),
                 signal: options?.signal,
             });
         }
         catch (error) {
             throw transportRequestError(error);
         }
+        if (options?.metadata)
+            options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
         if (!response.ok)
             throw await responseRequestError(response, "request_failed");
-        return emptyApiNullLists("GET", `/api/v1${path}`, (await response.json()));
+        return response;
     }
     /**
      * Opens a data-space owner's AI settings session from a handoff, on the broker's hub server.
@@ -773,74 +763,9 @@ export class CustdClient {
         const failure = (response) => responseRequestError(response, "request_failed");
         return redeemSiteAIOwnerHandoff({ fetch: this.fetchImpl, failure }, handoff, hubOrigin, options);
     }
-    // publicWrite posts JSON that carries none of the client's own credentials and expects no body back.
-    async publicWrite(path, body, options) {
-        let response;
-        try {
-            response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "X-Custd-Sdk": SDK_IDENTITY },
-                body: JSON.stringify(body),
-                signal: options?.signal,
-            });
-        }
-        catch (error) {
-            throw transportRequestError(error);
-        }
-        if (!response.ok)
-            throw await responseRequestError(response, "request_failed");
-    }
-    async apiDownloadResponse(path, options) {
-        const token = await this.getToken(options);
-        try {
-            return await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
-                method: "GET",
-                headers: { Authorization: `Bearer ${token}`, ...this.defaultHeaders },
-                signal: options?.signal,
-            });
-        }
-        catch (error) {
-            throw transportRequestError(error);
-        }
-    }
-    async apiDownload(path, options) {
-        const response = await this.apiDownloadResponse(path, options);
-        if (!response.ok)
-            throw new Error(`custd: report export download failed with status ${response.status}`);
-        const declared = Number(response.headers.get("content-length") ?? "0");
-        if (declared > 64 * 1024 * 1024)
-            throw new Error("custd: report export download exceeds 64 MiB");
-        const bytes = new Uint8Array(await response.arrayBuffer());
-        if (bytes.byteLength > 64 * 1024 * 1024)
-            throw new Error("custd: report export download exceeds 64 MiB");
-        return bytes;
-    }
-    async apiBinaryDownload(path, options) {
-        const response = await this.apiDownloadResponse(path, options);
-        if (options?.metadata)
-            options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
-        if (!response.ok)
-            throw await responseRequestError(response, "request_failed");
-        return new Uint8Array(await response.arrayBuffer());
-    }
-    async publicDownload(path, options) {
-        let response;
-        try {
-            response = await this.fetchImpl(`${this.baseUrl}/api/v1${path}`, {
-                method: "GET",
-                headers: { "X-Custd-Sdk": SDK_IDENTITY },
-                signal: options?.signal,
-            });
-        }
-        catch (error) {
-            throw transportRequestError(error);
-        }
-        if (options?.metadata)
-            options.metadata.requestId = response.headers.get(REQUEST_ID_HEADER) ?? "";
-        if (!response.ok)
-            throw await responseRequestError(response, "request_failed");
-        return new Uint8Array(await response.arrayBuffer());
-    }
+}
+async function responseJSON(response) {
+    return (response.status === 204 ? undefined : await response.json());
 }
 // A byte body is a file upload sent as raw bytes, a form is a multipart upload whose boundary fetch
 // sets, and every other body is JSON.
@@ -858,333 +783,7 @@ function requestBody(body) {
         return Uint8Array.from(body);
     return JSON.stringify(body);
 }
-class ReportingNamespace {
-    constructor(request, download) {
-        this.request = request;
-        this.download = download;
-    }
-    createExport(input, options) {
-        if (!input.dashboardKey || input.formats.length < 1 || input.formats.length > 8)
-            throw new Error("custd: report export requires a dashboard key and 1 to 8 formats");
-        return this.request("POST", "/reporting/exports", input, options);
-    }
-    async listExports(limit = 50, options) {
-        if (!Number.isInteger(limit) || limit < 1 || limit > 100)
-            throw new Error("custd: report export limit must be between 1 and 100");
-        const list = await this.request("GET", `/reporting/exports?limit=${limit}`, undefined, options);
-        return { exports: list.exports ?? [] };
-    }
-    getExport(exportId, options) {
-        assertUuid(exportId, "exportId");
-        return this.request("GET", `/reporting/exports/${encodeURIComponent(exportId)}`, undefined, options);
-    }
-    cancelExport(exportId, reason = "", options) {
-        assertUuid(exportId, "exportId");
-        return this.request("POST", `/reporting/exports/${encodeURIComponent(exportId)}/cancel`, { reason }, options);
-    }
-    downloadExport(exportId, artifactId, options) {
-        assertUuid(exportId, "exportId");
-        assertUuid(artifactId, "artifactId");
-        return this.download(`/reporting/exports/${encodeURIComponent(exportId)}/artifacts/${encodeURIComponent(artifactId)}`, options);
-    }
-    /** Exports a completed time-plan run's frozen report source in one to eight formats. */
-    async createCompletedRunExport(input, options) {
-        if (input.formats.length < 1 || input.formats.length > 8)
-            throw new Error("custd: completed run export requires 1 to 8 formats");
-        const job = await this.request("POST", "/reporting/exports/completed-run", input, options);
-        return { ...job, formats: job.formats ?? [] };
-    }
-    /** Lists the dashboards the tenant can open. */
-    async dashboards(options) {
-        const response = await this.request("GET", "/reporting/dashboards", undefined, options);
-        return {
-            dashboards: (response.dashboards ?? []).map((entry) => ({
-                ...entry,
-                interactions: entry.interactions ?? [],
-                exportFormats: entry.exportFormats ?? [],
-            })),
-        };
-    }
-    /** Starts, or returns, the data generation that backs one dashboard view. */
-    async generateDashboardData(input, options) {
-        const generation = await this.request("POST", "/reporting/dashboard-data-generations", input, options);
-        return {
-            ...generation,
-            datasetRowCounts: generation.datasetRowCounts ?? [],
-            datasetSchemas: (generation.datasetSchemas ?? []).map((schema) => ({ ...schema, columns: schema.columns ?? [] })),
-        };
-    }
-    /** Renders one query against a pack definition that is not published. */
-    async previewDraft(input, options) {
-        const data = await this.request("POST", "/reporting/draft-preview", input, options);
-        emptyNullBuckets(data);
-        if (!isRenderedWidgetData(data)) {
-            throw new Error("custd: invalid reporting draft preview response");
-        }
-        return data;
-    }
-    dashboard(key, options) {
-        return this.request("GET", `/reporting/dashboards/${encodeURIComponent(key)}`, undefined, options);
-    }
-    receipt(receiptUuid, options) {
-        assertUuid(receiptUuid, "receiptUuid");
-        return this.request("GET", `/processing/${encodeURIComponent(receiptUuid)}`, undefined, options);
-    }
-    outputs(options) {
-        return this.request("GET", "/reporting/outputs", undefined, options);
-    }
-    output(outputUuid, options) {
-        assertUuid(outputUuid, "outputUuid");
-        return this.request("GET", `/reporting/outputs/${encodeURIComponent(outputUuid)}`, undefined, options);
-    }
-    queryOutput(outputUuid, request, options) {
-        assertUuid(outputUuid, "outputUuid");
-        return this.request("POST", `/reporting/outputs/${encodeURIComponent(outputUuid)}/query`, request, options);
-    }
-    async query(request, options) {
-        const data = await this.request("POST", "/reporting/query", request, options);
-        emptyNullBuckets(data);
-        if (!isRenderedWidgetData(data)) {
-            throw new Error("custd: invalid reporting query response");
-        }
-        if (data.trust && containsForbiddenReportingTrustKey(data.trust)) {
-            throw new Error("custd: unsafe reporting trust diagnostics");
-        }
-        return data;
-    }
-    async subjectInsight(request, options) {
-        if (!isValidSubjectInsightRequest(request)) {
-            throw new Error("custd: invalid subject insight request");
-        }
-        const response = await this.request("POST", "/reporting/insights/subject", request, options);
-        if (isRecord(response))
-            emptyNullBuckets(response.data);
-        if (!isSubjectInsightResponse(response)) {
-            throw new Error("custd: invalid subject insight response");
-        }
-        if (response.data.trust && containsForbiddenReportingTrustKey(response.data.trust)) {
-            throw new Error("custd: unsafe reporting trust diagnostics");
-        }
-        return response;
-    }
-}
-function assertUuid(value, field) {
-    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value)) {
-        throw new Error(`custd: ${field} must be a UUID`);
-    }
-}
-function isValidSubjectInsightRequest(request) {
-    const allowedKeys = new Set(["template", "subject", "from", "to", "rangeDays"]);
-    if (!request ||
-        !isRecord(request) ||
-        Object.keys(request).some((key) => !allowedKeys.has(key)) ||
-        typeof request.template !== "string" ||
-        !/^[a-z][a-z0-9_]{0,127}$/.test(request.template) ||
-        typeof request.subject !== "string" ||
-        request.subject.trim() === "" ||
-        request.subject.length > 512) {
-        return false;
-    }
-    const hasRangeDays = request.rangeDays !== undefined;
-    const hasFrom = request.from !== undefined;
-    const hasTo = request.to !== undefined;
-    if (hasRangeDays === (hasFrom || hasTo))
-        return false;
-    if (request.rangeDays !== undefined) {
-        return Number.isInteger(request.rangeDays) && request.rangeDays >= 1 && request.rangeDays <= 366;
-    }
-    if (typeof request.from !== "string" || typeof request.to !== "string")
-        return false;
-    if (!isValidRfc3339(request.from) || !isValidRfc3339(request.to))
-        return false;
-    const from = Date.parse(request.from);
-    const to = Date.parse(request.to);
-    return Number.isFinite(from) && Number.isFinite(to) && to > from && to - from <= 366 * 24 * 60 * 60 * 1000;
-}
-function isValidRfc3339(value) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/.exec(value);
-    if (!match)
-        return false;
-    const [, yearText, monthText, dayText, hourText, minuteText, secondText, offsetHourText, offsetMinuteText] = match;
-    const year = Number(yearText);
-    const month = Number(monthText);
-    const day = Number(dayText);
-    const hour = Number(hourText);
-    const minute = Number(minuteText);
-    const second = Number(secondText);
-    const offsetHour = offsetHourText === undefined ? 0 : Number(offsetHourText);
-    const offsetMinute = offsetMinuteText === undefined ? 0 : Number(offsetMinuteText);
-    const leapYear = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-    const daysInMonth = [31, leapYear ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1] ?? 0;
-    return (month >= 1 &&
-        month <= 12 &&
-        day >= 1 &&
-        day <= daysInMonth &&
-        hour <= 23 &&
-        minute <= 59 &&
-        second <= 59 &&
-        offsetHour <= 24 &&
-        offsetMinute <= 59 &&
-        (offsetHour !== 24 || offsetMinute === 0));
-}
-/** A JSON null bucket list decodes as empty. */
-function emptyNullBuckets(value) {
-    if (isRecord(value) && value.buckets === null)
-        value.buckets = [];
-}
-function isSubjectInsightResponse(value) {
-    if (!isRecord(value) || !isRenderedWidgetData(value.data))
-        return false;
-    return true;
-}
-function isRenderedWidgetData(value) {
-    return (isRecord(value) &&
-        Array.isArray(value.buckets) &&
-        value.buckets.every(isRenderedWidgetBucket) &&
-        isRenderedMetricValue(value.value) &&
-        isInteger(value.queryDurationMs) &&
-        isOptionalInteger(value.parquetUriCount) &&
-        isInteger(value.snapshotAgeMs) &&
-        isInteger(value.eventLagP95Ms) &&
-        (value.metadata === undefined || isReportingQueryMetadata(value.metadata)) &&
-        (value.sources === undefined || (Array.isArray(value.sources) && value.sources.every(isReportingSourceSummary))) &&
-        isOptionalStringArray(value.warnings) &&
-        (value.delta === undefined || isRenderedMetricValue(value.delta)) &&
-        isOptionalFiniteNumber(value.deltaPercent) &&
-        isOptionalString(value.deltaLabel) &&
-        isOptionalString(value.secondaryLabel) &&
-        (value.trust === undefined || isRenderedReportingTrust(value.trust)));
-}
-function isRenderedWidgetBucket(value) {
-    return (isRecord(value) &&
-        typeof value.date === "string" &&
-        isRenderedMetricValue(value.value) &&
-        typeof value.source === "string" &&
-        isInteger(value.queryDurationMs) &&
-        isOptionalInteger(value.parquetUriCount) &&
-        isOptionalString(value.message) &&
-        (value.secondary === undefined || isRenderedMetricValue(value.secondary)));
-}
-function isRenderedMetricValue(value) {
-    return (isRecord(value) &&
-        isFiniteNumber(value.value) &&
-        typeof value.unit === "string" &&
-        isInteger(value.sampleCount) &&
-        typeof value.dataSufficiency === "string" &&
-        typeof value.complete === "boolean" &&
-        (value.truncated === undefined || typeof value.truncated === "boolean"));
-}
-function isReportingQueryMetadata(value) {
-    return (isRecord(value) &&
-        typeof value.resolvedTemplate === "string" &&
-        isOptionalString(value.rangeStart) &&
-        isOptionalString(value.rangeEnd) &&
-        isInteger(value.effectiveMaxRows) &&
-        isInteger(value.returnedRows) &&
-        isInteger(value.returnedBuckets) &&
-        isInteger(value.coveredWindows));
-}
-function isReportingSourceSummary(value) {
-    return (isRecord(value) &&
-        typeof value.kind === "string" &&
-        isInteger(value.count) &&
-        isOptionalString(value.coverageStart) &&
-        isOptionalString(value.coverageEnd) &&
-        typeof value.completeness === "string");
-}
-function isRenderedReportingTrust(value) {
-    return (isRecord(value) &&
-        typeof value.status === "string" &&
-        typeof value.dataFreshness === "string" &&
-        typeof value.retryability === "string" &&
-        isReportingNextActionHint(value.nextAction) &&
-        isOptionalString(value.lastExport) &&
-        isOptionalString(value.schemaVersion) &&
-        isOptionalString(value.contractVersion) &&
-        typeof value.rollupState === "string" &&
-        isOptionalStringArray(value.queryWarnings) &&
-        typeof value.coverage === "string" &&
-        isOptionalString(value.permissionClass) &&
-        typeof value.captureState === "string" &&
-        typeof value.consentState === "string" &&
-        typeof value.exportState === "string" &&
-        isOptionalString(value.partialReason) &&
-        isOptionalString(value.unavailableReason));
-}
-function isReportingNextActionHint(value) {
-    return (isRecord(value) &&
-        typeof value.action === "string" &&
-        isOptionalInteger(value.pollAfterSeconds) &&
-        isOptionalInteger(value.maxRetries));
-}
-function isFiniteNumber(value) {
-    return typeof value === "number" && Number.isFinite(value);
-}
-function isInteger(value) {
-    return typeof value === "number" && Number.isInteger(value);
-}
-function isOptionalFiniteNumber(value) {
-    return value === undefined || isFiniteNumber(value);
-}
-function isOptionalInteger(value) {
-    return value === undefined || isInteger(value);
-}
-function isOptionalString(value) {
-    return value === undefined || typeof value === "string";
-}
-function isOptionalStringArray(value) {
-    return value === undefined || (Array.isArray(value) && value.every((item) => typeof item === "string"));
-}
-function isRecord(value) {
-    return typeof value === "object" && value !== null;
-}
-class SchemaNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    validate(input) {
-        return this.request("POST", "/schemas/validate", input);
-    }
-    dryRun(input) {
-        return this.request("POST", "/schemas/dry-run", input);
-    }
-    infer(input) {
-        return this.request("POST", "/schemas/infer", input);
-    }
-    /** Lists the tenant's event types. */
-    async list() {
-        const eventTypes = await this.request("GET", schemaRegistryPath);
-        return { eventTypes: eventTypes ?? [] };
-    }
-    /** Lists an event type's schema versions. */
-    async listVersions(eventType) {
-        const versions = await this.request("GET", `${eventSchemaPath(eventType)}/versions`);
-        return { versions: versions ?? [] };
-    }
-    /** Returns one version's JSON Schema document. */
-    async get(eventType, version) {
-        return { schema: await this.request("GET", eventSchemaPath(eventType, version)) };
-    }
-    /** Stores a schema version, creating the event type when it is new, and returns the event type. */
-    register(input) {
-        return this.request("POST", schemaRegistryPath, input);
-    }
-    /** Makes one version the event type's active schema. */
-    activate(eventType, version) {
-        return this.request("POST", `${eventSchemaPath(eventType, version)}/active`);
-    }
-    /** Lets events validate against one version again. */
-    enable(eventType, version) {
-        return this.request("PUT", `${eventSchemaPath(eventType, version)}/enabled`);
-    }
-    /** Deprecates one version so new events no longer validate against it. */
-    disable(eventType, version) {
-        return this.request("DELETE", `${eventSchemaPath(eventType, version)}/enabled`);
-    }
-    /** Retires the tenant's event type. Its schemas and stored events stay readable. */
-    disableEventType(eventType) {
-        return this.request("DELETE", eventSchemaPath(eventType));
-    }
+class SchemaNamespace extends SchemaCalls {
     async sendTestEvent(event) {
         const prepared = prepareEvent(event);
         validateEvent(prepared);
@@ -1196,15 +795,15 @@ class SchemaNamespace {
     }
 }
 class AdminNamespace {
-    constructor(request, nonAdminRequest, conditionalRequest, offboardingDownload, subjectExportDownload, auditExportDownload, campaignContactCSVRequest, nonAdminDownload) {
+    constructor({ request, respond, respondToImport, downloadOffboarding, downloadSubjectExport, downloadAuditExport, }) {
         this.dataLabels = new DataLabelAdminClient(request);
         this.dataScopes = new DataScopeAdminClient(request);
         this.tenants = new AdminTenantNamespace(request);
-        this.lifecycle = new BackendLifecycleClient(request, offboardingDownload);
+        this.lifecycle = new BackendLifecycleClient(request, downloadOffboarding);
         this.clientSetup = new ClientSetupClient(request);
         this.oauthClients = new AdminOAuthClientNamespace(request);
         this.sites = new AdminSiteNamespace(request);
-        this.siteDomains = new SiteDomainAdminClient(nonAdminRequest);
+        this.siteDomains = new SiteDomainAdminClient(request);
         this.siteInsights = new SiteInsightsAdminClient(request);
         this.schemas = new AdminSchemaNamespace(request);
         this.measurement = new AdminMeasurementNamespace(request);
@@ -1212,15 +811,15 @@ class AdminNamespace {
         this.privacy = new AdminPrivacyNamespace(request);
         this.retention = new RetentionClient(request);
         this.storageAlerts = new AdminStorageAlertsNamespace(request);
-        this.audit = new AdminAuditNamespace(request, auditExportDownload);
-        this.offboarding = new OffboardingClient(request, offboardingDownload);
+        this.audit = new AdminAuditNamespace(request, downloadAuditExport);
+        this.offboarding = new OffboardingClient(request, downloadOffboarding);
         this.reportingPacks = new AdminReportingPacksNamespace(request);
-        this.tenantStorage = new TenantStorageClient(nonAdminRequest);
-        this.subjectExports = new SubjectExportClient(request, subjectExportDownload);
+        this.tenantStorage = new TenantStorageClient(request);
+        this.subjectExports = new SubjectExportClient(request, downloadSubjectExport);
         this.privacyErasures = new PrivacyErasureClient(request);
         this.timePlans = new TimePlanAdminClient(request);
         this.usage = new UsageAdminClient(request);
-        this.authProjects = new AuthProjectAdminClient(request, nonAdminRequest);
+        this.authProjects = new AuthProjectAdminClient(request);
         this.workflowTimings = new WorkflowTimingAdminClient(request);
         this.users = new AdminUserAdminClient(request);
         this.uncertaintyModels = new UncertaintyModelAdminClient(request);
@@ -1236,15 +835,15 @@ class AdminNamespace {
         this.ingestClaims = new IngestClaimAdminClient(request);
         this.accountingEvidence = new AccountingEvidenceAdminClient(request);
         this.webhooks = new NotificationWebhookAdminClient(request);
-        this.notificationDestinations = new NotificationDestinationAdminClient(nonAdminRequest);
+        this.notificationDestinations = new NotificationDestinationAdminClient(request);
         this.emailRelay = new EmailRelayAdminClient(request);
-        this.campaignEmail = new CampaignEmailAdminClient(request, nonAdminRequest, campaignContactCSVRequest);
+        this.campaignEmail = new CampaignEmailAdminClient(request, respond, respondToImport);
         this.eventTypes = new EventTypeAdminClient(request);
-        this.errorIssues = new ErrorIssueAdminClient(nonAdminRequest, request, nonAdminDownload);
-        this.managedAudit = new ManagedAuditAdminClient(nonAdminRequest);
+        this.errorIssues = new ErrorIssueAdminClient(request, respond);
+        this.managedAudit = new ManagedAuditAdminClient(request);
         this.protectedDomains = new ProtectedDomainAdminClient(request);
-        this.protectedDomainSync = new ProtectedDomainSyncClient(nonAdminRequest, conditionalRequest);
-        this.domains = new CompanyDomainAdminClient(nonAdminRequest);
+        this.protectedDomainSync = new ProtectedDomainSyncClient(request, respond);
+        this.domains = new CompanyDomainAdminClient(request);
         this.domainReleases = new DomainReleaseAdminClient(request);
     }
 }
@@ -1253,595 +852,6 @@ class ProvisioningNamespace {
         this.dataSpaces = new ProvisioningDataSpaceNamespace(request);
         this.producers = new ProvisioningProducerNamespace(request);
         this.reservations = new ProvisioningReservationsNamespace(request);
-    }
-}
-/** Producer reservations under one data space. A system administrator names the parent tenant. */
-class ProvisioningReservationsNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    reserve(dataSpaceSlug, body, parentCompanySlug) {
-        return this.request("POST", reservationsPath(dataSpaceSlug, "", parentCompanySlug), body);
-    }
-    list(dataSpaceSlug, parentCompanySlug) {
-        return this.request("GET", reservationsPath(dataSpaceSlug, "", parentCompanySlug));
-    }
-    claim(dataSpaceSlug, producerSlug, body, parentCompanySlug) {
-        return this.request("POST", reservationsPath(dataSpaceSlug, `/${encodeURIComponent(producerSlug)}/claim`, parentCompanySlug), body);
-    }
-    release(dataSpaceSlug, producerSlug, parentCompanySlug) {
-        return this.request("DELETE", reservationsPath(dataSpaceSlug, `/${encodeURIComponent(producerSlug)}`, parentCompanySlug));
-    }
-}
-function reservationsPath(dataSpaceSlug, suffix, parentCompanySlug) {
-    return `/data-spaces/${encodeURIComponent(dataSpaceSlug)}/producer-reservations${suffix}${parentQuery(parentCompanySlug)}`;
-}
-function sendingConnectionPath(slug, stream) {
-    return `/campaign-email/sending-connections/${encodeURIComponent(slug)}/${encodeURIComponent(stream)}`;
-}
-class ProvisioningDataSpaceNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    /** Publishes an immutable campaign revision owned by the named data space. */
-    publishOwnedCampaignEmailRevision(slug, body) {
-        return this.request("POST", `/data-spaces/${encodeURIComponent(slug)}/campaign-email-revisions`, body);
-    }
-    /** Previews an exact published campaign revision in the named data space without sending. */
-    previewOwnedCampaignEmailRevision(slug, revision, body) {
-        return this.request("POST", `/data-spaces/${encodeURIComponent(slug)}/campaign-email-revisions/${encodeURIComponent(revision)}/preview`, body);
-    }
-    /** Previews and compiles a new campaign email draft in the named data space without sending. */
-    previewOwnedCampaignEmailDraft(slug, body) {
-        return this.request("POST", `/data-spaces/${encodeURIComponent(slug)}/campaign-email-drafts/preview`, body);
-    }
-    /** Connects the named data space to its email sending, replacing any earlier connection. */
-    setSendingConnection(slug, stream, body) {
-        return this.request("PUT", sendingConnectionPath(slug, stream), body);
-    }
-    /** Stops new sends for the named data space and stream. Repeating it is safe. */
-    removeSendingConnection(slug, stream) {
-        return this.request("DELETE", sendingConnectionPath(slug, stream));
-    }
-    /** Creates a data space under the caller's company; a system administrator names the parent tenant. */
-    create(dataSpace, parentCompanySlug) {
-        return this.request("POST", `/data-spaces${parentQuery(parentCompanySlug)}`, dataSpace);
-    }
-    /** Lists the caller's data spaces; a system administrator names the parent tenant. */
-    list(parentCompanySlug) {
-        return this.request("GET", `/data-spaces${parentQuery(parentCompanySlug)}`);
-    }
-    /** Reads retained storage per data space. A system administrator names the parent tenant. */
-    async usage(parentCompanySlug) {
-        const summary = await this.request("GET", `/data-spaces/usage${parentQuery(parentCompanySlug)}`);
-        return { ...summary, dataSpaces: summary.dataSpaces ?? [] };
-    }
-    revoke(slug, parentCompanySlug) {
-        return this.request("DELETE", `/data-spaces/${encodeURIComponent(slug)}${parentQuery(parentCompanySlug)}`);
-    }
-    /** Asks Custd to erase everything a data space holds. The answer is the accepted request, not the finished erasure. */
-    erase(slug, parentCompanySlug) {
-        return this.request("POST", `/data-spaces/${encodeURIComponent(slug)}/erasure${parentQuery(parentCompanySlug)}`);
-    }
-    getErasure(slug, parentCompanySlug) {
-        return this.request("GET", `/data-spaces/${encodeURIComponent(slug)}/erasure${parentQuery(parentCompanySlug)}`);
-    }
-    /** Reads whether a data space's signing producers are ready and what ingest refused. */
-    async getSigningStatus(slug, parentCompanySlug) {
-        const path = `/data-spaces/${encodeURIComponent(slug)}/signing-status${parentQuery(parentCompanySlug)}`;
-        const status = await this.request("GET", path);
-        return {
-            ...status,
-            producers: (status.producers ?? []).map((producer) => ({
-                ...producer,
-                keyFingerprints: producer.keyFingerprints ?? [],
-            })),
-        };
-    }
-    /**
-     * Moves a parent's Site, with every record keyed to it, into the data space. Its credentials keep their
-     * client id and secret. Repeating it answers `already_adopted`.
-     */
-    async adoptSite(slug, siteUuid, parentCompanySlug) {
-        const path = `/data-spaces/${encodeURIComponent(slug)}/sites/${encodeURIComponent(siteUuid)}/adopt${parentQuery(parentCompanySlug)}`;
-        const adoption = await this.request("POST", path);
-        return { ...adoption, credentialClientIds: adoption.credentialClientIds ?? [] };
-    }
-}
-function parentQuery(parentCompanySlug) {
-    return parentCompanySlug ? `?${new URLSearchParams({ parentCompanySlug })}` : "";
-}
-function provisionedProducer(credentials) {
-    return {
-        ...credentials,
-        scopes: credentials.scopes ?? [],
-        allowedEnvironments: credentials.allowedEnvironments ?? [],
-    };
-}
-class ProvisioningProducerNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    async provision(request) {
-        return provisionedProducer(await this.request("POST", "/producer-provisioning", request));
-    }
-    async list(companySlug) {
-        const query = companySlug ? `?companySlug=${encodeURIComponent(companySlug)}` : "";
-        const response = await this.request("GET", `/producer-provisioning${query}`);
-        return { producers: (response.producers ?? []).map(publicProducer) };
-    }
-    async get(clientId) {
-        return publicProducer(await this.request("GET", `/producer-provisioning/${encodeURIComponent(clientId)}`));
-    }
-    rotateSecret(clientId) {
-        return this.request("POST", `/producer-provisioning/${encodeURIComponent(clientId)}/rotate-secret`);
-    }
-    /**
-     * Sets the environment recorded for this producer. It is the authenticated
-     * default for events that do not declare their own, not a per-environment
-     * credential: one producer is expected to carry every environment unless an
-     * operator deliberately restricts it. Omit `allowedEnvironments` to keep the
-     * current restriction; an empty list clears it.
-     */
-    async updateEnvironment(clientId, environment, allowedEnvironments) {
-        const path = `/producer-provisioning/${encodeURIComponent(clientId)}/environment`;
-        return publicProducer(await this.request("PATCH", path, { environment, allowedEnvironments }));
-    }
-    /** Replaces the public keys a producer minted with the hosting-email-delivery template signs with. */
-    async setSigningKeys(clientId, update) {
-        const path = `/producer-provisioning/${encodeURIComponent(clientId)}/signing-keys`;
-        return signingKeys(await this.request("PUT", path, update));
-    }
-    /** Reads the public keys, and their fingerprints, a signing producer's events are verified with. */
-    async getSigningKeys(clientId) {
-        const path = `/producer-provisioning/${encodeURIComponent(clientId)}/signing-keys`;
-        return signingKeys(await this.request("GET", path));
-    }
-    revoke(clientId) {
-        return this.request("DELETE", `/producer-provisioning/${encodeURIComponent(clientId)}`);
-    }
-}
-function signingKeys(keys) {
-    return { ...keys, publicKeys: keys.publicKeys ?? [], keyFingerprints: keys.keyFingerprints ?? [] };
-}
-function publicProducer(producer) {
-    return { ...producer, scopes: producer.scopes ?? [], allowedEnvironments: producer.allowedEnvironments ?? [] };
-}
-function tenantCompanyPath(slug, action, companyId) {
-    if (!Number.isInteger(companyId) || companyId <= 0) {
-        throw new Error("custd: company id must be a positive integer");
-    }
-    return `/tenants/${encodeURIComponent(slug)}/${action}?companyId=${companyId}`;
-}
-class AdminTenantNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    create(tenant) {
-        return this.request("POST", "/tenants", tenant);
-    }
-    list() {
-        return this.request("GET", "/tenants");
-    }
-    get(slug) {
-        return this.request("GET", `/tenants/${encodeURIComponent(slug)}`);
-    }
-    delete(slug) {
-        return this.request("DELETE", `/tenants/${encodeURIComponent(slug)}`);
-    }
-    /**
-     * Permanently removes an already deleted tenant once its cleanup is finished.
-     * The server refuses an unready tenant with a conflict.
-     */
-    finalize(slug, companyId) {
-        return this.request("POST", tenantCompanyPath(slug, "finalize", companyId));
-    }
-    getDataSpaceEntitlement(slug) {
-        return this.request("GET", `/tenants/${encodeURIComponent(slug)}/data-space-entitlement`);
-    }
-    updateDataSpaceEntitlement(slug, body) {
-        return this.request("PUT", `/tenants/${encodeURIComponent(slug)}/data-space-entitlement`, body);
-    }
-    updateStorageLimit(slug, body) {
-        return this.request("PUT", `/tenants/${encodeURIComponent(slug)}/storage-limit`, body);
-    }
-}
-// Custd requires a canonical UUIDv7 Idempotency-Key on every OAuth client
-// mutation, so one is generated when the caller does not supply it. A caller that
-// retries the same mutation should pass its own key to reuse it; a caller that
-// checks for an existing client first, as a reconcile does, is safe either way.
-class AdminOAuthClientNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    async create(client, options = {}) {
-        const created = await this.request("POST", "/oauth-clients", client, mutationOptions(options));
-        const { loginSetup } = created;
-        return {
-            ...created,
-            scopes: created.scopes ?? [],
-            ...(loginSetup
-                ? {
-                    loginSetup: { ...loginSetup, scopes: loginSetup.scopes ?? [], redirectUris: loginSetup.redirectUris ?? [] },
-                }
-                : {}),
-        };
-    }
-    list() {
-        return this.request("GET", "/oauth-clients");
-    }
-    get(clientId) {
-        return this.request("GET", `/oauth-clients/${encodeURIComponent(clientId)}`);
-    }
-    delete(clientId, options = {}) {
-        return this.request("DELETE", `/oauth-clients/${encodeURIComponent(clientId)}`, undefined, mutationOptions(options));
-    }
-    rotateSecret(clientId, options = {}) {
-        return this.request("POST", `/oauth-clients/${encodeURIComponent(clientId)}/rotate-secret`, undefined, mutationOptions(options));
-    }
-    /**
-     * Issues a new secret for a client whose current secret nobody holds. The new secret is shown only
-     * in this response.
-     */
-    replaceUnknownSecret(clientId, options = {}) {
-        return this.request("POST", `/oauth-clients/${encodeURIComponent(clientId)}/replace-unknown-secret`, undefined, mutationOptions(options));
-    }
-    updateScopes(clientId, body, options = {}) {
-        return this.request("PATCH", `/oauth-clients/${encodeURIComponent(clientId)}/scopes`, body, mutationOptions(options));
-    }
-    /**
-     * Replaces the roles, and optionally the permission narrowing and capabilities, of a tenant
-     * machine credential. Roles are re-resolved at each token issue, so editing a role changes the
-     * credential within one token lifetime. A caller cannot give a credential a role or permission it
-     * does not hold itself.
-     */
-    setRoles(clientId, body, options = {}) {
-        return this.request("PUT", `/oauth-clients/${encodeURIComponent(clientId)}/roles`, body, options);
-    }
-}
-function mutationOptions(options) {
-    return { ...options, idempotencyKey: options.idempotencyKey ?? uuidv7() };
-}
-class AdminSiteNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    create(site) {
-        return this.request("POST", "/sites", site);
-    }
-    async list() {
-        const response = await this.request("GET", "/sites");
-        return { sites: (response.sites ?? []).map(publicAdminSite) };
-    }
-    async get(siteUuid) {
-        const site = await this.request("GET", `/sites/${encodeURIComponent(siteUuid)}`);
-        return publicAdminSite(site);
-    }
-    async update(siteUuid, body) {
-        const site = await this.request("PATCH", `/sites/${encodeURIComponent(siteUuid)}`, body);
-        return publicAdminSite(site);
-    }
-    delete(siteUuid) {
-        return this.request("DELETE", `/sites/${encodeURIComponent(siteUuid)}`);
-    }
-    rotateWriteKey(siteUuid) {
-        return this.request("POST", `/sites/${encodeURIComponent(siteUuid)}/rotate-write-key`);
-    }
-}
-class AdminSchemaNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    validate(body) {
-        return this.request("POST", "/schema/validate", body);
-    }
-    enableVersion(tenantSlug, eventTypeSlug, body) {
-        return this.request("POST", `/schema/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(eventTypeSlug)}/enable`, body);
-    }
-    register(tenantSlug, eventTypeSlug, body) {
-        return this.request("POST", `/schema/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(eventTypeSlug)}/register`, body);
-    }
-    dryRun(tenantSlug, eventTypeSlug, body) {
-        return this.request("POST", `/schema/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(eventTypeSlug)}/dry-run`, body);
-    }
-    async audit(tenantSlug) {
-        const query = tenantSlug ? `?${new URLSearchParams({ tenantSlug })}` : "";
-        const audit = await this.request("GET", `/schema/audit${query}`);
-        return { ...audit, schemas: (audit.schemas ?? []).map(schemaAuditResult) };
-    }
-}
-function schemaAuditResult(result) {
-    const compile = (pass) => ({ ...pass, issues: pass.issues ?? [] });
-    return {
-        ...result,
-        issueCodes: result.issueCodes ?? [],
-        legacyCompile: compile(result.legacyCompile),
-        sharedCompile: compile(result.sharedCompile),
-        exampleValidation: { ...result.exampleValidation, issueCodes: result.exampleValidation.issueCodes ?? [] },
-    };
-}
-function privacyRules(rules) {
-    return { ...rules, rules: rules.rules ?? [] };
-}
-class AdminPrivacyNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    async getRules(companySlug) {
-        const query = companySlug ? `?${new URLSearchParams({ companySlug })}` : "";
-        return privacyRules(await this.request("GET", `/privacy/rules${query}`));
-    }
-    async setRules(body) {
-        return privacyRules(await this.request("PUT", "/privacy/rules", body));
-    }
-    mapIdentifier(companySlug, body) {
-        return this.request("POST", `/privacy/identifiers/${encodeURIComponent(companySlug)}/map`, body);
-    }
-    async listIdentifierMappings(companySlug) {
-        const list = await this.request("GET", `/privacy/identifiers/${encodeURIComponent(companySlug)}`);
-        return { ...list, mappings: list.mappings ?? [] };
-    }
-    async listConsent(subjectId, companySlug) {
-        const params = new URLSearchParams({ subjectId });
-        if (companySlug)
-            params.set("companySlug", companySlug);
-        const response = await this.request("GET", `/privacy/consent?${params}`);
-        return { ...response, records: response.records ?? [] };
-    }
-    recordConsent(body) {
-        return this.request("POST", "/privacy/consent", body);
-    }
-    revokeConsent(subjectId, revoke) {
-        const params = new URLSearchParams({ purpose: revoke.purpose });
-        if (revoke.source)
-            params.set("source", revoke.source);
-        if (revoke.companySlug)
-            params.set("companySlug", revoke.companySlug);
-        return this.request("DELETE", `/privacy/consent/${encodeURIComponent(subjectId)}?${params}`);
-    }
-}
-class AdminStorageAlertsNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    listRules(tenantSlug) {
-        return this.request("GET", `/storage/alerts/${encodeURIComponent(tenantSlug)}`);
-    }
-    createRule(tenantSlug, body) {
-        return this.request("POST", `/storage/alerts/${encodeURIComponent(tenantSlug)}`, body);
-    }
-    deleteRule(tenantSlug, ruleId) {
-        return this.request("DELETE", `/storage/alerts/${encodeURIComponent(tenantSlug)}/${encodeURIComponent(ruleId)}`);
-    }
-    async listEvents(tenantSlug) {
-        const response = await this.request("GET", `/storage/alerts/${encodeURIComponent(tenantSlug)}/events`);
-        return { events: response.events ?? [] };
-    }
-}
-const auditDisclosureStates = new Set(["available", "redacted", "not_recorded"]);
-function mapAdminAuditChange(value) {
-    if (!isRecord(value) || typeof value.field !== "string")
-        return undefined;
-    const change = { field: value.field };
-    if ("before" in value)
-        change.before = value.before;
-    if ("after" in value)
-        change.after = value.after;
-    return change;
-}
-function mapAdminAuditNetwork(value) {
-    if (!isRecord(value))
-        return undefined;
-    const ipAddressState = value.ipAddressState;
-    const userAgentState = value.userAgentState;
-    if (!auditDisclosureStates.has(ipAddressState) ||
-        !auditDisclosureStates.has(userAgentState))
-        return undefined;
-    return {
-        ...(typeof value.ipAddress === "string" ? { ipAddress: value.ipAddress } : {}),
-        ipAddressState: ipAddressState,
-        ...(typeof value.userAgent === "string" ? { userAgent: value.userAgent } : {}),
-        userAgentState: userAgentState,
-    };
-}
-function mapAdminAuditRetention(value) {
-    if (!isRecord(value) ||
-        typeof value.eventMaxAgeSeconds !== "number" ||
-        typeof value.ipAddressMaxAgeSeconds !== "number" ||
-        typeof value.userAgentMaxAgeSeconds !== "number")
-        return undefined;
-    return {
-        eventMaxAgeSeconds: value.eventMaxAgeSeconds,
-        ipAddressMaxAgeSeconds: value.ipAddressMaxAgeSeconds,
-        userAgentMaxAgeSeconds: value.userAgentMaxAgeSeconds,
-    };
-}
-function mapAdminAuditEvent(event) {
-    if (typeof event.eventId !== "string" || !AUDIT_EVENT_UUID_PATTERN.test(event.eventId)) {
-        throw new Error("custd: audit event response eventId must be a UUID");
-    }
-    const details = event.details;
-    const actorRoles = Array.isArray(event.actorRoles)
-        ? event.actorRoles.filter((role) => typeof role === "string")
-        : [];
-    const changes = Array.isArray(event.changes)
-        ? event.changes.map(mapAdminAuditChange).filter((change) => change !== undefined)
-        : [];
-    const network = mapAdminAuditNetwork(event.network);
-    return {
-        eventId: event.eventId,
-        tenantSlug: event.tenantSlug,
-        actorKind: event.actorKind,
-        ...(event.actorReference !== undefined ? { actorReference: event.actorReference } : {}),
-        actorDisplayName: event.actorDisplayName,
-        ...(actorRoles.length > 0 ? { actorRoles } : {}),
-        action: event.action,
-        resourceType: event.resourceType,
-        ...(event.resourceId !== undefined ? { resourceId: event.resourceId } : {}),
-        outcome: event.outcome,
-        ...(event.correlationId !== undefined ? { correlationId: event.correlationId } : {}),
-        ...(event.operationId !== undefined ? { operationId: event.operationId } : {}),
-        ...(changes.length > 0 ? { changes } : {}),
-        ...(details !== undefined && typeof details === "object" && !Array.isArray(details) ? { details } : {}),
-        ...(network !== undefined ? { network } : {}),
-        ...(event.domainHistory !== undefined ? { domainHistory: event.domainHistory } : {}),
-        createdAt: event.createdAt,
-        ...(event.service !== undefined ? { service: event.service } : {}),
-        ...(event.method !== undefined ? { method: event.method } : {}),
-        ...(event.path !== undefined ? { path: event.path } : {}),
-        ...(event.permission !== undefined ? { permission: event.permission } : {}),
-    };
-}
-function mapAdminReportingPackAuditEvent(event) {
-    return {
-        action: event.action,
-        ...(event.actorReference !== undefined ? { actorReference: event.actorReference } : {}),
-        actorDisplayName: event.actorDisplayName,
-        resourceType: event.resourceType,
-        packKey: event.packKey,
-        createdAt: event.createdAt,
-    };
-}
-const AUDIT_EVENT_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-class AdminAuditNamespace {
-    constructor(request, download) {
-        this.request = request;
-        this.download = download;
-    }
-    auditQuery(options, includePagination = true) {
-        if (!options) {
-            return "";
-        }
-        const params = new URLSearchParams();
-        if (options.scope)
-            params.set("scope", options.scope);
-        if (options.companySlug)
-            params.set("companySlug", options.companySlug);
-        if (options.affectedTenantSlug)
-            params.set("affectedTenantSlug", options.affectedTenantSlug);
-        if (options.since)
-            params.set("since", options.since);
-        if (options.until)
-            params.set("until", options.until);
-        if (options.actorKind)
-            params.set("actorKind", options.actorKind);
-        if (options.actorReference)
-            params.set("actorReference", options.actorReference);
-        if (options.action)
-            params.set("action", options.action);
-        if (options.resourceType)
-            params.set("resourceType", options.resourceType);
-        if (options.resourceId)
-            params.set("resourceId", options.resourceId);
-        if (options.outcome)
-            params.set("outcome", options.outcome);
-        if (options.correlationId)
-            params.set("correlationId", options.correlationId);
-        if (options.environmentId)
-            params.set("environmentId", options.environmentId);
-        if (options.changesOnly)
-            params.set("changesOnly", "true");
-        if (includePagination && typeof options.limit === "number")
-            params.set("limit", String(options.limit));
-        if (includePagination && options.cursor)
-            params.set("cursor", options.cursor);
-        const query = params.toString();
-        return query.length === 0 ? "" : `?${query}`;
-    }
-    auditLookupQuery(options) {
-        if (!options)
-            return "";
-        const params = new URLSearchParams();
-        if (options.scope)
-            params.set("scope", options.scope);
-        if (options.companySlug)
-            params.set("companySlug", options.companySlug);
-        const query = params.toString();
-        return query.length === 0 ? "" : `?${query}`;
-    }
-    async listEvents(options) {
-        const response = await this.request("GET", `/audit/events${this.auditQuery(options)}`);
-        const retention = mapAdminAuditRetention(response.retention);
-        return {
-            events: (response.events ?? []).map(mapAdminAuditEvent),
-            nextCursor: response.nextCursor ?? {},
-            ...(typeof response.coverageBeginsAt === "string" ? { coverageBeginsAt: response.coverageBeginsAt } : {}),
-            ...(retention === undefined ? {} : { retention }),
-        };
-    }
-    async getEvent(eventId, options) {
-        const response = await this.request("GET", `/audit/events/${encodeURIComponent(eventId)}${this.auditLookupQuery(options)}`);
-        return mapAdminAuditEvent(response);
-    }
-    exportEvents(options, format = "json") {
-        if (format !== "csv" && format !== "json") {
-            return Promise.reject(new Error("custd: audit export format must be csv or json"));
-        }
-        const query = this.auditQuery(options, false);
-        const suffix = query.length > 0 ? `${query}&format=${format}` : `?format=${format}`;
-        return this.download(`/audit/events/export${suffix}`);
-    }
-    async listReportingPackEvents(packKey) {
-        const response = await this.request("GET", `/reporting-packs/audit-events?packKey=${encodeURIComponent(packKey)}`);
-        return { events: (response.events ?? []).map(mapAdminReportingPackAuditEvent) };
-    }
-}
-class AdminReportingPacksNamespace {
-    constructor(request) {
-        this.request = request;
-    }
-    listDrafts() {
-        return this.request("GET", "/reporting-packs/drafts");
-    }
-    /** List the reviewed setup templates (each with its canonical definition). */
-    listSetupTemplates() {
-        return this.request("GET", "/reporting-packs/setup-templates");
-    }
-    /**
-     * Apply typed bindings to one reviewed setup template and return the
-     * server-built definition. Pure build: the server creates no data, grants no
-     * scope, and writes no generation; post the result through createDraft/preview
-     * only when the caller intends to.
-     */
-    bindSetupTemplate(kind, body) {
-        return this.request("POST", `/reporting-packs/setup-templates/${encodeURIComponent(kind)}/bind`, body);
-    }
-    getDraft(draftId) {
-        return this.request("GET", `/reporting-packs/drafts/${encodeURIComponent(draftId)}`);
-    }
-    createDraft(body) {
-        return this.request("POST", "/reporting-packs/drafts", body);
-    }
-    updateDraft(draftId, body) {
-        return this.request("PUT", `/reporting-packs/drafts/${encodeURIComponent(draftId)}`, body);
-    }
-    validate(body) {
-        return this.request("POST", "/reporting-packs/validate", body);
-    }
-    preview(body) {
-        return this.request("POST", "/reporting-packs/preview", body);
-    }
-    publish(draftId) {
-        return this.request("POST", `/reporting-packs/drafts/${encodeURIComponent(draftId)}/publish`);
-    }
-    restart(draftId) {
-        return this.request("POST", `/reporting-packs/drafts/${encodeURIComponent(draftId)}/restart`);
-    }
-    getGeneration(generationId) {
-        return this.request("GET", `/reporting-packs/generations/${encodeURIComponent(generationId)}`);
-    }
-    getGenerationStatus(generationId) {
-        return this.request("GET", `/reporting-packs/generations/${encodeURIComponent(generationId)}/status`);
-    }
-    rollbackGeneration(generationId) {
-        return this.request("POST", `/reporting-packs/generations/${encodeURIComponent(generationId)}/rollback`);
-    }
-    async listGenerationValidity() {
-        const response = await this.request("GET", "/reporting-packs/generation-validity");
-        return { generations: response.generations ?? [] };
-    }
-    getRollupProvenance(generationId) {
-        return this.request("GET", `/reporting-packs/generations/${encodeURIComponent(generationId)}/rollup-provenance`);
     }
 }
 // redactedProvisionedProducer returns the display-safe view of a provisioned
@@ -2142,27 +1152,6 @@ const dogfoodForbiddenPayloadFields = new Set([
     "devicesecret",
     "providercredential",
 ]);
-const forbiddenReportingTrustKeys = new Set([
-    "rawpayload",
-    "sql",
-    "token",
-    "secret",
-    "stack",
-    "email",
-    "ipaddress",
-    "hostname",
-    "orderid",
-    "carttoken",
-]);
-function containsForbiddenReportingTrustKey(value) {
-    if (Array.isArray(value)) {
-        return value.some(containsForbiddenReportingTrustKey);
-    }
-    if (!value || typeof value !== "object") {
-        return false;
-    }
-    return Object.entries(value).some(([key, child]) => forbiddenReportingTrustKeys.has(key.toLowerCase()) || containsForbiddenReportingTrustKey(child));
-}
 function sanitizeDogfoodPayload(payload, prefix = "") {
     const cleaned = {};
     const droppedKeys = [];
@@ -2285,28 +1274,6 @@ function isOnline() {
     }
     return navigator.onLine;
 }
-// uuidv7 returns a canonical RFC 9562 version 7 UUID. Custd requires one as the
-// Idempotency-Key of an OAuth client mutation.
-function uuidv7() {
-    const bytes = new Uint8Array(16);
-    if (typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function") {
-        crypto.getRandomValues(bytes);
-    }
-    else {
-        for (let index = 0; index < bytes.length; index += 1) {
-            bytes[index] = Math.floor(Math.random() * 256);
-        }
-    }
-    let timestamp = Date.now();
-    for (let index = 5; index >= 0; index -= 1) {
-        bytes[index] = timestamp % 256;
-        timestamp = Math.floor(timestamp / 256);
-    }
-    bytes[6] = (bytes[6] & 0x0f) | 0x70;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
 /** Opaque per-event identity, including runtimes without Web Crypto. Not an authentication token. */
 export function createEventId() {
     return randomUUID();
@@ -2317,38 +1284,22 @@ function randomUUID() {
     }
     return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ ((Math.random() * 16) >> (Number(c) / 4))).toString(16));
 }
-export * from "./account-help.js";
-export * from "./admin-accounting-evidence.js";
-export * from "./admin-app-roles.js";
 export * from "./admin-campaign-email.js";
-export * from "./admin-company-domains.js";
-export * from "./admin-company-roles.js";
-export * from "./admin-domain-releases.js";
-export * from "./admin-email-relay.js";
-export * from "./admin-environment-policy.js";
-export * from "./admin-error-issues.js";
-export * from "./admin-event-types.js";
-export * from "./admin-impersonation.js";
-export * from "./admin-ingest-claims.js";
-export * from "./admin-machine-access.js";
-export * from "./admin-managed-audit.js";
+export { validateClientSetupManifest } from "./admin-client-setup-checks.js";
+export * from "./admin-company-domains-constants.js";
+export * from "./admin-domain-releases-constants.js";
+export * from "./admin-error-issue-calls.js";
+export * from "./admin-machine-access-constants.js";
 export * from "./admin-measurement-projects.js";
-export * from "./admin-notification-destinations.js";
-export * from "./admin-notification-webhooks.js";
-export * from "./admin-oauth-client-admissions.js";
-export { DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE, PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE, PROTECTED_DOMAIN_NOT_FOUND_CODE, PROTECTED_DOMAIN_RANKING_CODE, ProtectedDomainAdminClient, ProtectedDomainSource, ProtectedDomainSurface, ProtectedDomainSyncClient, } from "./admin-protected-domains.js";
-export * from "./admin-rls.js";
-export * from "./admin-sdk-usage.js";
-export * from "./admin-system.js";
-export * from "./admin-uncertainty-models.js";
-export * from "./analytics-reads.js";
+export { DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE, PROTECTED_DOMAIN_EXCEPTION_NOT_FOUND_CODE, PROTECTED_DOMAIN_NAME_INVALID_CODE, PROTECTED_DOMAIN_NOT_FOUND_CODE, PROTECTED_DOMAIN_RANKING_CODE, } from "./admin-protected-domains-constants.js";
 export * from "./app-account.js";
+export { MAX_IDEMPOTENCY_LOOKUP_KEYS } from "./app-files-checks.js";
+export { APP_HOSTING_PROBLEM_CODES, } from "./app-hosting-checks.js";
 export { createErrorCaptureClientFromEnv, createErrorCaptureConfigFromEnv, createErrorCaptureEvent, ErrorCaptureClient, hashUserKey, installBrowserErrorCapture, installNativeErrorCapture, installNativeUnhandledRejectionCapture, } from "./error-capture.js";
+export * from "./generated.js";
 export * from "./ingest-operations.js";
 export * from "./measurement.js";
 export { buildAllowlistedMobileErrorPayload, extractMobileErrorFrames, installReactNativeErrorCapture, MobileErrorCaptureClient, } from "./mobile-error-capture.js";
-export * from "./public-reads.js";
-export * from "./reporting-catalogue.js";
+export * from "./public-reads-constants.js";
 export { SiteAIOwnerSession } from "./site-ai-owner.js";
 export * from "./site-monitor-reports.js";
-export * from "./storefront.js";

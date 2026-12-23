@@ -49,9 +49,7 @@ class Contract:
     models: dict[str, Model]
     refused: dict[str, str]  # operationId to why the reader cannot read it.
     refused_in: dict[str, list[str]]  # Area to its refused operations.
-    waiting: dict[str, str]  # operationId to what Custd must correct in its description.
     schemas: set[str]  # Every schema by name, read or not.
-    complete: bool = False
 
     @property
     def operation_ids(self) -> set[str]:
@@ -181,14 +179,9 @@ def has_models(op: Operation) -> bool:
 def select(contract: Contract, names: Names, module: ModuleType) -> tuple[list[Area], dict[str, Model]]:
     """The areas and models one language generates, under their public names. Copies, so a language can change them."""
     public = public_names(contract, names, module)
-    ready = getattr(module, "READY", None)
-    if set(ready or ()) - set(names.clients_by_area):
-        raise Unsupported(f"READY of {names.file[6:-5]} has areas that {names.file} gives no client: "
-                          f"{', '.join(sorted(set(ready) - set(names.clients_by_area)))}")
-    if contract.complete:
-        require_complete(contract, names, ready)
+    require_every_area(contract, names)
     areas = [generated_area(contract, area, names, module, public) for name, area in contract.areas.items()
-             if name in (names.clients_by_area if ready is None else ready)]
+             if name in names.clients_by_area]
     check_methods(names.clients(areas), names)
     return areas, public_models(contract, areas, names, public)
 
@@ -204,7 +197,7 @@ def public_names(contract: Contract, names: Names, module: ModuleType) -> dict[s
 
 def generated_area(contract: Contract, area: Area, names: Names, module: ModuleType, public: dict[str, str]) -> Area:
     for op_id in contract.refused_in.get(area.name, []):
-        if op_id not in names.handwritten and op_id not in contract.waiting:
+        if op_id not in names.handwritten:
             raise Unsupported(f"{op_id} in area {area.name} cannot be read. {contract.refused[op_id]}")
     operations, handwritten = [], []
     for op in area.operations:
@@ -215,16 +208,12 @@ def generated_area(contract: Contract, area: Area, names: Names, module: ModuleT
     return replace(area, operations=operations, handwritten=handwritten)
 
 
-def require_complete(contract: Contract, names: Names, ready: tuple[str, ...] | None) -> None:
-    """The finished state, which `complete: true` in areas.yaml enforces."""
-    if ready is not None:
-        raise Unsupported(f"the language module of {names.file} still generates only its READY areas; remove READY")
+def require_every_area(contract: Contract, names: Names) -> None:
+    """Every area has a client, unless all its operations are handwritten and none has a type."""
     off = [name for name, area in contract.areas.items() if name not in names.clients_by_area
            and any(op.id not in names.handwritten or has_models(op) for op in area.operations)]
     if off:
         raise Unsupported(f"{names.file} must name a client for every area; missing: {', '.join(off)}")
-    if contract.waiting:
-        raise Unsupported(f"areas.yaml still waits for Custd: {', '.join(sorted(contract.waiting))}")
 
 
 def check_methods(clients: list[Client], names: Names) -> None:

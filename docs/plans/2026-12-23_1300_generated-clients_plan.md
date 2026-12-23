@@ -3,8 +3,9 @@
 **Goal:** One API change in Custd updates all five SDKs in one automatic pull request, with no request or
 response type written by hand.
 
-**Status (2026-12-23):** Active. Approved by the owner, starting with M1, M2 and a webhooks trial (M3).
-M4 needs the trial's result. Nothing here ships before `v3.181.0` is live in Custd.
+**Status (2026-12-23):** M1 to M3 are released. M4 is finished in the code and ships in `v3.186.0`, after
+haakco/custd#434 and haakco/custd#435 are live. Left: the release, a smoke test against Custd, and moving Custd's own
+consumers to it.
 
 This replaces the "not planned" entry for generation in the
 [SDK API Parity Automation plan](./2026-11-26_0006_sdk-api-parity-automation_plan.md).
@@ -84,6 +85,9 @@ This replaces the "not planned" entry for generation in the
 - The contract sync workflow regenerates the clients, so its pull request holds the finished change.
 - These stay handwritten: sign-in, transport, retries, error capture, uploads, streams, and the React,
   Laravel and WordPress packages.
+- **Status (2026-12-23): done in the code, not released.** All 934 required operations are covered in every
+  language and all areas moved in one release. The breaking names are in the
+  [v3.186.0 changelog](../changelog/2026-12-23-v3.186.0-generated-clients.md).
 
 ## Acceptance
 

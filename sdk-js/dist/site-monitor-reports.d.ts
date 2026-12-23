@@ -1,5 +1,5 @@
-import type { PrivateUptimeReport, PrivateUptimeWork, SiteHeartbeatReceipt, SiteHeartbeatReport } from "./admin-site-monitors.js";
-import type { RequestOptions } from "./index.js";
+import type { RequestOptions } from "./request.js";
+import type { PrivateUptimeReport, PrivateUptimeWork, SiteHeartbeatReceipt, SiteHeartbeatReport } from "./shared-types.js";
 /** The API origin plus the monitor's reportPath and token from its one-time credential. */
 export type SiteMonitorDestination = {
     baseUrl: string;

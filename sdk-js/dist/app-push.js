@@ -1,11 +1,3 @@
-// Pushed change notifications for watched app reads and app realtime channels.
-// One WebSocket per client carries every watched item and channel:
-// - Browsers with a Site key say hello with `siteKey`; grant-only clients say hello with a `grant`.
-// - Item reads subscribe with their link or user token and poll conditionally on `subscribed` / `item.changed`.
-// - Channel watches subscribe with a short-lived listen-only grant, renew it automatically at ~80% of
-//   its lifetime, and recover from `grant_expired` without app code handling expiry.
-// - While the socket is down or refused, pollers fall back to their timers; the socket reconnects with
-//   full-jittered exponential backoff and resubscribes everything.
 export const APP_REALTIME_PATH = "/api/v1/realtime";
 const OPEN = 1;
 const MIN_RETRY_MS = 1000;

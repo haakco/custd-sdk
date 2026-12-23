@@ -61,4 +61,3 @@ export type AppRealtimeStatus = {
     subscriptions: number;
     limits: AppRealtimeLimits;
 };
-export declare function appRealtimePath(slug: string): string;

@@ -1,57 +1,129 @@
-import type { RequestOptions } from "./index.js";
-import type { ListSupportTicketsResponse, OpenSupportTicketResponse, SupportPublicMessage, SupportPublicTicketSummary, SupportRequester } from "./support.js";
-type AccountHelpRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+import { type ApiRequester, type RequestOptions } from "./request.js";
+/** Optional status filter. */
 export type AccountHelpTicketStatus = "waiting_on_support" | "waiting_on_requester" | "resolved" | "closed";
-/** `limit` is 1 to 100 and defaults to 50. Pass the previous page's `nextCursor` as `cursor`. */
-export type ListAccountHelpTicketsQuery = {
-    status?: AccountHelpTicketStatus;
-    limit?: number;
-    cursor?: string;
+/** List tickets response. */
+export type ListSupportTicketsResponse = {
+    items: SupportPublicTicketSummary[];
+    totalCount: number;
+    nextCursor?: string;
 };
-/** An https reference to attach to a new ticket. */
-export type AccountHelpTicketLinkInput = {
-    kind: string;
-    id: string;
-    label?: string;
-    url: string;
+/** Message. */
+export type AccountHelpMessage = {
+    messageUuid: string;
+    ticketUuid: string;
+    sequence: number;
+    authorKind: string;
+    authorName: string;
+    sourceSlug: string;
+    text: string;
+    createdAt: string;
+    authorExternalId?: string;
 };
+/** Open ticket request. */
 export type OpenAccountHelpTicketRequest = {
     subject: string;
     text: string;
     links?: AccountHelpTicketLinkInput[];
 };
+/** Open ticket response. */
+export type OpenSupportTicketResponse = {
+    ticketUuid: string;
+    number: number;
+    statusSlug: string;
+    subject: string;
+    openedAt: string;
+    lastSequence: number;
+    messageUuid?: string;
+};
+/** Participant. */
+export type SupportRequester = {
+    requesterUuid: string;
+    name: string;
+    createdAt: string;
+    email?: string;
+    emailVerified?: boolean;
+    userId?: string;
+};
+/** Reply request. */
 export type ReplyAccountHelpTicketRequest = {
     text: string;
 };
+/** Set read request. */
 export type MarkAccountHelpTicketReadRequest = {
-    lastReadSequence: number;
+    /** Omitted means 0. */
+    lastReadSequence?: number;
 };
-export type AccountHelpTicketLink = AccountHelpTicketLinkInput & {
-    linkUuid?: string;
-    createdAt?: string;
-};
-export type AccountHelpMessage = Omit<SupportPublicMessage, "attachments">;
+/** Ticket detail response. */
 export type AccountHelpTicketDetail = {
     ticket: SupportPublicTicketSummary;
     participants: SupportRequester[];
     links: AccountHelpTicketLink[];
     messages: AccountHelpMessage[];
 };
-/**
- * The signed-in company member's help tickets with Custd itself. The server resolves the company
- * and user from the caller's token, and answers `help_unavailable` when its help desk is not set up.
- */
+/** Ticket link. */
+export type AccountHelpTicketLink = {
+    kind: string;
+    id: string;
+    url: string;
+    createdAt?: string;
+    label?: string;
+    linkUuid?: string;
+};
+/** Ticket link input. */
+export type AccountHelpTicketLinkInput = {
+    kind: string;
+    id: string;
+    url: string;
+    label?: string;
+};
+/** Ticket summary. */
+export type SupportPublicTicketSummary = {
+    ticketUuid: string;
+    number: number;
+    statusSlug: string;
+    subject: string;
+    accountId: string;
+    openedAt: string;
+    lastMessageAt: string;
+    lastSequence: number;
+    unreadCount: number;
+    resolvedAt?: string;
+};
+/** What `listAccountHelpTickets` asks for. */
+export type ListAccountHelpTicketsQuery = {
+    /** Optional status filter. */
+    status?: AccountHelpTicketStatus;
+    /** Maximum tickets to return (default 50). 1 to 100. */
+    limit?: number;
+    /** Pagination cursor from the previous page. */
+    cursor?: string;
+};
+/** Support tickets a signed-in user opens and answers. */
 export declare class AccountHelpClient {
     private readonly request;
-    constructor(request: AccountHelpRequester);
+    constructor(request: ApiRequester);
+    /** Open a Custd help ticket for the signed-in company. */
+    openAccountHelpTicket(body: OpenAccountHelpTicketRequest, options?: RequestOptions): Promise<OpenSupportTicketResponse>;
+    /** List the signed-in company's help tickets. */
     listAccountHelpTickets(query?: ListAccountHelpTicketsQuery, options?: RequestOptions): Promise<ListSupportTicketsResponse>;
-    /** Opens a ticket. Pass `options.idempotencyKey` to make a retry safe. */
-    openAccountHelpTicket(request: OpenAccountHelpTicketRequest, options?: RequestOptions): Promise<OpenSupportTicketResponse>;
+    /**
+     * Read one company help ticket and its public messages.
+     * @param ticketUuid Help ticket UUID.
+     */
     getAccountHelpTicket(ticketUuid: string, options?: RequestOptions): Promise<AccountHelpTicketDetail>;
-    /** Adds a message. Pass `options.idempotencyKey` to make a retry safe. */
-    replyAccountHelpTicket(ticketUuid: string, request: ReplyAccountHelpTicketRequest, options?: RequestOptions): Promise<AccountHelpMessage>;
+    /**
+     * Reply to a company help ticket.
+     * @param ticketUuid Help ticket UUID.
+     */
+    replyAccountHelpTicket(ticketUuid: string, body: ReplyAccountHelpTicketRequest, options?: RequestOptions): Promise<AccountHelpMessage>;
+    /**
+     * Update the signed-in user's read marker on a help ticket.
+     * @param ticketUuid Help ticket UUID.
+     */
+    markAccountHelpTicketRead(ticketUuid: string, body: MarkAccountHelpTicketReadRequest, options?: RequestOptions): Promise<void>;
+    /**
+     * Resolve a company help ticket.
+     * @param ticketUuid Help ticket UUID.
+     */
     resolveAccountHelpTicket(ticketUuid: string, options?: RequestOptions): Promise<SupportPublicTicketSummary>;
-    /** Moves the signed-in user's read marker. */
-    markAccountHelpTicketRead(ticketUuid: string, request: MarkAccountHelpTicketReadRequest, options?: RequestOptions): Promise<void>;
 }
-export {};

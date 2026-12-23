@@ -11,7 +11,6 @@ from unittest.mock import patch
 import generate
 from description import Model, Operation, Reader, Type, Unsupported, pascal, trim
 from fixtures import CLIENTS, CONFIG, PATH, STRING, contract, document, json_content, model, operation, ref, spec, thing
-from languages.common import models_of, require_plain
 from names import Names, placed_models, select
 
 BINARY = {"type": "string", "format": "binary", "contentMediaType": "application/octet-stream"}
@@ -219,10 +218,6 @@ class AreaTest(unittest.TestCase):
             described["paths"]["/api/v1/other"] = {"get": operation("other", requestBody=None)}
             contract(described)
 
-    def test_waiting_ends_when_the_description_is_corrected(self) -> None:
-        with self.assertRaisesRegex(Unsupported, "waits for saveThing, which can now be read"):
-            contract(spec({"name": STRING}), waiting={"saveThing": "Wrong."})
-
     def test_a_secret_is_marked_and_must_exist(self) -> None:
         marked = contract(spec({"token": STRING}), secrets={"admin-api:Thing": ["token"]})
         self.assertTrue(marked.models["admin-api:Thing"].fields[0].secret)
@@ -326,7 +321,7 @@ class NamesTest(unittest.TestCase):
         areas, models = select(joined, names, MODULE)
         self.assertEqual((areas[0].operations, [op.id for op in areas[0].handwritten]), ([], ["saveThing"]))
         client, = names.clients(areas)
-        self.assertEqual((client.operations, [m.name for m in models_of(client.areas, models)]), ([], ["Thing"]))
+        self.assertEqual((client.operations, list(models)), ([], ["Thing"]))
         with self.assertRaisesRegex(Unsupported, "handwritten saveThing needs a reason"):
             self.chosen(spec({"name": STRING}), {"handwritten": {"saveThing": ""}})
 
@@ -334,8 +329,6 @@ class NamesTest(unittest.TestCase):
         described = spec({"value": {"allOf": []}})
         with self.assertRaisesRegex(Unsupported, "saveThing in area things cannot be read. Thing.value"):
             self.chosen(described, {})
-        areas, _ = self.chosen(described, {}, waiting={"saveThing": "Uses allOf."})
-        self.assertEqual(areas[0].operations, [])
 
     def test_a_constant_without_a_usable_name_needs_one(self) -> None:
         described = contract(spec({"unit": {"type": "string", "enum": ["kW", "1"]}}))
@@ -345,27 +338,14 @@ class NamesTest(unittest.TestCase):
         named = Names("go", {"types": {"admin-api:ThingUnit": {"values": {1: "One"}}}}, described)
         self.assertEqual(named.constants(unit), [("kW", "KW"), ("1", "One")])
 
-    def test_only_areas_that_are_on_are_generated_until_the_switch_requires_all(self) -> None:
+    def test_every_area_needs_a_client(self) -> None:
         described = spec({"name": STRING})
-        self.assertEqual(self.chosen(described, {"clients": {}}), ([], {}))
-        not_ready = SimpleNamespace(**vars(MODULE), READY=())
-        self.assertEqual(self.chosen(described, {}, not_ready), ([], {}))
-        self.assertEqual(len(self.chosen(described, {}, complete=True)[0]), 1)
+        self.assertEqual(len(self.chosen(described, {})[0]), 1)
         with self.assertRaisesRegex(Unsupported, "must name a client for every area; missing: things"):
-            self.chosen(described, {"clients": {}}, complete=True)
-        with self.assertRaisesRegex(Unsupported, "remove READY"):
-            self.chosen(described, {}, not_ready, complete=True)
-        with self.assertRaisesRegex(Unsupported, "still waits for Custd: saveThing"):
-            self.chosen(spec({"value": {"allOf": []}}), {}, complete=True, waiting={"saveThing": "Uses allOf."})
+            self.chosen(described, {"clients": {}})
 
 
 class RunTest(unittest.TestCase):
-    def test_an_operation_the_first_templates_cannot_render_stops_with_its_name(self) -> None:
-        described = contract(document(operation(parameters=[parameter("header", "Idempotency-Key", STRING)])))
-        areas, models = select(described, Names("go", {"clients": CLIENTS}, described), MODULE)
-        with self.assertRaisesRegex(Unsupported, "saveThing .*the Go templates do not support .*Idempotency-Key"):
-            require_plain("Go", areas, models)
-
     def test_a_handwritten_file_is_never_replaced(self) -> None:
         with tempfile.TemporaryDirectory() as root, patch.object(generate, "ROOT", Path(root)):
             Path(root, "client.go").write_text("package custd\n", encoding="utf-8")

@@ -67,11 +67,6 @@ final class PlatformBillingTest extends TestCase
 
         $usage = [];
         $issued = self::billing()->issuedUsage;
-        // The shared answer leaves out what Custd describes on every invoice.
-        $issued->invoice->scope = $issued->usage->line->scope;
-        $issued->invoice->billTo = (object) ['companyUuid' => 'buyer-1', 'name' => 'Acme', 'email' => $email];
-        $issued->invoice->businessTimeZone = 'Africa/Johannesburg';
-        $issued->invoice->sellerName = 'HaakCo';
         $result = self::client($usage, $issued)->storefronts()->issueUsageInvoice('shop', 'enrollment', $buyer);
         self::assertSame(['buyerEmail' => $email], $usage[0]['body']);
         self::assertSame('platform-operator', $result->invoice?->buyerClientId);

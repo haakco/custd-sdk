@@ -6,20 +6,6 @@
  * through the environment's release routes. The operations live on
  * `admin.authProjects`.
  */
-/** An app's one status. A list shows the worst first. */
-export const APP_STATUSES = {
-    needsAttention: "needs_attention",
-    removalUnfinished: "removal_unfinished",
-    live: "live",
-    notDeployed: "not_deployed",
-    paused: "paused",
-    offboarded: "offboarded",
-};
-/** Why an app needs attention. The set is closed. */
-export const APP_REASON_CODES = {
-    siteRegistrationIncomplete: "site_registration_incomplete",
-    signInNotReady: "sign_in_not_ready",
-};
 /** Problem codes the app routes answer with. */
 export const APP_ERROR_CODES = {
     notFound: "app_not_found",
@@ -36,12 +22,3 @@ export const APP_ERROR_CODES = {
     signInHostingOff: "app_sign_in_hosting_off",
     signInApplyPending: "app_sign_in_apply_pending",
 };
-/** Who may sign in to an app. */
-export const APP_SIGN_IN_MODES = {
-    off: "off",
-    inviteOnly: "invite_only",
-    open: "open",
-};
-export function appPath(slug) {
-    return `/apps/${encodeURIComponent(slug)}`;
-}

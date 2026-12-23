@@ -1,15 +1,8 @@
 # Every operation the SDKs must cover, grouped for all five languages. README.md explains the keys.
 
-# The switch for the finished state. When true, every names file must turn every area on and nothing may wait for Custd.
-complete: true
-
 # Required operations Custd does not describe. Each stays handwritten in every SDK.
 undescribed:
   ANY /api/v1/errors/api/{project}/envelope/: The Sentry envelope, which error capture sends.
-
-# Operations Custd describes wrongly. They stay handwritten until its description is corrected; then the run fails
-# until the entry is removed.
-waiting: {}
 
 # Fields that hold a secret or a link that works like one. Every generated type hides them from debug output and logs.
 secrets:

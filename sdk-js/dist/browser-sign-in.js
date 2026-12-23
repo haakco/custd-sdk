@@ -1,8 +1,3 @@
-// Browser sign-in for app users: OAuth 2.0 authorization code with PKCE (RFC 7636).
-//
-// The app is a public client, so no client secret is involved. Pending sign-in
-// state and the token set live in sessionStorage by default. Tokens are never
-// placed in error messages.
 import { openAppAccountSettings } from "./app-account.js";
 export const SIGN_IN_STATUSES = {
     signedOut: "signed_out",

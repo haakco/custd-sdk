@@ -1,6 +1,8 @@
-import { type OffboardingAcknowledgeResponse, type OffboardingDownloadResponse, type OffboardingDownloadStream, type OffboardingExecuteResponse, type OffboardingExportResponse, type OffboardingPreviewResponse, type OffboardingReceiptResponse } from "./admin-offboarding.js";
-import type { ClientSetupOAuthPurposeProfile, RequestOptions, RuntimeReadinessOptions, RuntimeReadinessResult } from "./index.js";
-export type BackendLifecycleRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+import type { ClientSetupOAuthPurposeProfile } from "./admin-client-setup-calls.js";
+import { type OffboardingDownloadResponse, type OffboardingDownloadStream } from "./admin-offboarding.js";
+import type { OffboardingExportResponse, OffboardingPreviewResponse, OffboardingReceiptResponse, OffboardingRequest } from "./admin-offboarding-calls.js";
+import type { ApiRequester, RequestOptions } from "./request.js";
+import { type RuntimeReadinessOptions, type RuntimeReadinessResult } from "./runtime-readiness.js";
 export type BackendLifecycleDownloader = (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>;
 export type OneTimeCredentialSecret = {
     tenantSlug: string;
@@ -69,15 +71,15 @@ export type CompleteOffboardingResult = {
     export?: OffboardingExportResponse;
     download: OffboardingDownloadResponse;
     exportDelivery: ExportDeliveryVerificationResult;
-    acknowledgement: OffboardingAcknowledgeResponse;
-    execution: OffboardingExecuteResponse;
+    acknowledgement: OffboardingRequest;
+    execution: OffboardingReceiptResponse;
     receipt: OffboardingReceiptResponse;
     zeroState: ZeroStateReconciliationResult;
 };
 export declare class BackendLifecycleClient {
-    private readonly request;
     private readonly offboarding;
-    constructor(request: BackendLifecycleRequester, offboardingDownload: BackendLifecycleDownloader);
+    private readonly oauthClients;
+    constructor(request: ApiRequester, offboardingDownload: BackendLifecycleDownloader);
     rotateCredential(options: RotateCredentialOptions): Promise<RotateCredentialResult>;
     verifyReadiness(options: RuntimeReadinessOptions): Promise<RuntimeReadinessResult>;
     reconcileZeroState(options: ZeroStateReconciliationOptions): Promise<ZeroStateReconciliationResult>;

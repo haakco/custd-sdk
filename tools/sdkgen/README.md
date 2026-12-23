@@ -19,7 +19,7 @@ The hourly contract sync regenerates the clients on its pull request.
 | File | Holds |
 | --- | --- |
 | `contract-fixtures/api/openapi/<service>.json` | Every operation the SDKs must cover, with the schemas it uses. Written by the sync. |
-| `areas.yaml` | Every operation's area, the secret fields, and what cannot be generated yet. |
+| `areas.yaml` | Every operation's area, the secret fields. |
 | `names/<l>.yaml` | One SDK's clients, public names and handwritten operations. |
 | `languages/<l>.py`, `templates/<l>*.jinja` | One SDK's types, templates and formatter. |
 | `php-arguments.json` | The PHP constructor argument order that shipped. The generator updates it: a new optional argument goes last, so positional callers are never shifted. |
@@ -45,16 +45,11 @@ with the longest matching path. The run stops on an operation without an area, s
 only when no existing path covers it. `areas.yaml` also holds:
 
 - `undescribed`: operations Custd does not describe. They stay handwritten.
-- `waiting`: operations Custd describes wrongly. Every SDK leaves them out, and they stay handwritten. Once the
-  description is corrected the run stops until the entry is removed.
 - `secrets`: fields that hold a secret, by schema.
-- `complete`: the switch described next.
 
-## Every area is generated
-
-`complete: true` in `areas.yaml` holds this: a run and CI fail when an SDK leaves an area without a client, or while
-`waiting` still has an entry. An area whose operations are all `handwritten` needs a client only when they have
-types, which go in that client's file.
+A run and CI fail when an SDK gives an area no client. An area whose operations are all `handwritten` needs one
+only when they have types, which go in that client's file. When Custd describes an operation wrongly, correct it in
+Custd; until then it can only be `handwritten`.
 
 ## Names file
 
@@ -98,10 +93,8 @@ handwritten:        # Calls that stay by hand, each with its reason. Their types
 | `STATE` (optional) | A JSON file beside `generate.py`. `state` is its content; what `render` leaves in it is written back. Its keys are the module's own. |
 
 Every generated file starts with a comment that holds the marker text in `generate.py`. A module must stop with
-`Unsupported`, naming the operation, on anything its templates do not support. `require_plain` in
-`languages/common.py` does that for the first templates, which send only text in the path, optional text in the
-query and flat JSON bodies. Replace it as your templates grow. Tests of one language go in `languages/test_<l>.py`;
-`fixtures.py` builds small descriptions.
+`Unsupported`, naming the operation, on anything its templates do not support. Tests of one language go in
+`languages/test_<l>.py`; `fixtures.py` builds small descriptions.
 
 ### What render receives
 
@@ -184,7 +177,7 @@ All names are already public. The classes are in `description.py` and `names.py`
 | `values` | An enum's wire values. An enum has values and no fields. |
 | `one_of` | Fields of which exactly one is set, or empty. Say so in the documentation. |
 | `sent`, `received` | Whether a request or an answer holds it, directly or inside another model |
-| `areas` | Every area that reaches it, whether or not that area is on. A model in one area can live beside its client; one in several needs a shared place. |
+| `areas` | Every area that reaches it. A model in one area can live beside its client; one in several needs a shared place. |
 | `schemas` | The `service:Schema` keys it stands for |
 | `owner`, `owner_field` | For an enum written inside an object: that object's public name, and the field's wire name. Empty for a named enum and for the enum of a parameter. |
 
@@ -193,13 +186,11 @@ By default an inline enum is named after its schema and field. To name it after 
 public name then. A name in the names file still wins.
 
 To write each type once, call `placed_models(names.clients(areas), models)` from `names.py`: it returns the models only
-one file needs, by file, and the list that several files share. `models_of` repeats a shared type in every file.
-`reached` in `description.py` and `models_of` in `languages/common.py` list the models behind some types or areas.
+one file needs, by file, and the list that several files share. `reached` in `description.py` lists the models behind some types.
 A model may contain itself through a list.
 
-## Turn an area on
+## Add an area
 
 1. Give it a client in the names file, and names for what the derived ones would break.
-2. Add it to `READY` if the module still has one.
-3. Delete the handwritten client, and the handwritten types of calls that stay by hand, run `just generate-clients --sdk <l>`, and export the new client.
-4. Run the SDK's tests, the surface conformance suite included.
+2. Run `just generate-clients --sdk <l>` and export the new client.
+3. Run the SDK's tests, the surface conformance suite included.

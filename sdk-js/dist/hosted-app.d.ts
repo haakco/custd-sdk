@@ -1,7 +1,8 @@
 import { AppPushChannel, type AppWebSocketFactory } from "./app-push.js";
 import { BrowserSignIn, type CustdDiscoveryDocument, type CustdDiscoverySignIn, type SignInStorage } from "./browser-sign-in.js";
-import { type BrowserIdentityMode, type BrowserTracker, type BrowserTrackerConfig } from "./browser-tracker.js";
+import { type BrowserTracker, type BrowserTrackerConfig } from "./browser-tracker.js";
 import { ErrorCaptureClient, type ErrorCaptureConfig } from "./error-capture.js";
+import type { BrowserIdentityMode } from "./site-config-types.js";
 export declare const HOSTED_APP_DISCOVERY_PATH = "/.well-known/custd.json";
 export declare const HOSTED_APP_CAPABILITIES: {
     readonly tracking: "tracking";
