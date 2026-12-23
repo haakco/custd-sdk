@@ -7,7 +7,14 @@ import re
 from typing import Literal, NotRequired, TypedDict, TypeVar
 from urllib.parse import urlencode
 
-from .client import AdminTransport, CustdClient, _decode_dto, problem_request_error, quote_path
+from .client import (
+    AdminTransport,
+    CustdClient,
+    _decode_dto,
+    problem_request_error,
+    quote_path,
+    with_acting_company,
+)
 
 
 class StorefrontMoney(TypedDict):
@@ -219,6 +226,10 @@ class InvoiceNotice(TypedDict):
 UsageScheduleState = Literal["scheduled", "cancelled", "invoice_issued", "no_amount_due", "review_required"]
 
 
+# The authority under which a company was opted in to scheduled issuance.
+UsageConsentBasis = Literal["company_member", "superadmin", "platform_operator"]
+
+
 class UsageSchedule(TypedDict):
     invoiceNotice: NotRequired[InvoiceNotice]
     enrollmentUuid: str
@@ -229,6 +240,10 @@ class UsageSchedule(TypedDict):
     completedAt: NotRequired[str]
     invoiceUuid: NotRequired[str]
     reason: NotRequired[str]
+    consentBasis: NotRequired[UsageConsentBasis]
+    # Exactly one of these names who opted the company in.
+    consentedByUserUuid: NotRequired[str]
+    consentedByClientId: NotRequired[str]
 
 
 AccountingRecordKind = Literal[
@@ -490,7 +505,9 @@ class ReferralTermsVersion(TypedDict):
     effectiveFrom: str
     agreementDate: str
     agreementReference: str
-    recordedByUserUuid: str
+    # Exactly one of these names who recorded the terms.
+    recordedByUserUuid: NotRequired[str]
+    recordedByClientId: NotRequired[str]
     share: str
     months: int
     holdDays: int
@@ -555,7 +572,9 @@ class PartnerProductTermsVersion(TypedDict):
     unitCost: str
     sellerCut: str
     termsUuid: str
-    recordedByUserUuid: str
+    # Exactly one of these names who recorded the terms.
+    recordedByUserUuid: NotRequired[str]
+    recordedByClientId: NotRequired[str]
     currency: str
     holdDays: int
 
@@ -833,6 +852,9 @@ class UsageIssuedInvoice(TypedDict):
     issuedAt: str
     totals: StorefrontTotals
     lines: list[StorefrontQuoteLine]
+    # Exactly one of these names who issued the invoice for the buyer.
+    buyerUserUuid: NotRequired[str]
+    buyerClientId: NotRequired[str]
 
 
 class UsageInvoiceScope(TypedDict):
@@ -886,8 +908,17 @@ class IssueUsageResult(TypedDict):
     usage: UsageCertificate
 
 
+class StorefrontInvoiceBuyer(TypedDict):
+    """The company address an invoice is billed to. Platform staff acting for a company must name it;
+    a company's own invoices are billed to the signed-in person."""
+
+    buyerEmail: str
+
+
 class UsageInvoiceOptIn(TypedDict):
     invoiceOnlyAttested: bool
+    # Required from platform staff acting for a company, and refused from its own members.
+    buyerEmail: NotRequired[str]
 
 
 class PublishUsageTariffRequest(TypedDict):
@@ -922,7 +953,7 @@ _DTO = TypeVar("_DTO")
 
 
 class StorefrontClient:
-    """The token selects the buyer or seller. Requests never override that identity."""
+    """The token selects the buyer or seller. Platform staff act for the client's ``acting_company_slug``."""
 
     def __init__(self, client: CustdClient, transport: AdminTransport) -> None:
         self._client = client
@@ -951,8 +982,12 @@ class StorefrontClient:
     def get_quote(self, storefront: str, quote_uuid: str) -> StorefrontQuote:
         return _quote(self._call(StorefrontQuote, "GET", (storefront, "quotes", quote_uuid)))
 
-    def checkout(self, storefront: str, quote_uuid: str) -> StorefrontPurchase:
-        return _purchase(self._call(StorefrontPurchase, "POST", (storefront, "quotes", quote_uuid, "checkout")))
+    def checkout(
+        self, storefront: str, quote_uuid: str, buyer: StorefrontInvoiceBuyer | None = None
+    ) -> StorefrontPurchase:
+        return _purchase(
+            self._call(StorefrontPurchase, "POST", (storefront, "quotes", quote_uuid, "checkout"), _buyer(buyer))
+        )
 
     def get_purchase(self, storefront: str, invoice_uuid: str) -> StorefrontPurchase:
         return _purchase(self._call(StorefrontPurchase, "GET", (storefront, "purchases", invoice_uuid)))
@@ -1271,14 +1306,22 @@ class StorefrontClient:
         _validate_money(value["amount"])
         return value
 
-    def issue_storefront_invoice(self, storefront: str, quote_uuid: str) -> StorefrontPurchase:
-        return _purchase(self._call(StorefrontPurchase, "POST", (storefront, "quotes", quote_uuid, "invoice")))
+    def issue_storefront_invoice(
+        self, storefront: str, quote_uuid: str, buyer: StorefrontInvoiceBuyer | None = None
+    ) -> StorefrontPurchase:
+        return _purchase(
+            self._call(StorefrontPurchase, "POST", (storefront, "quotes", quote_uuid, "invoice"), _buyer(buyer))
+        )
 
     def enroll_usage(self, storefront: str, request: EnrollUsageRequest) -> UsageEnrollment:
         return self._call(UsageEnrollment, "POST", (storefront, "usage-enrollments"), dict(request))
 
-    def issue_usage_invoice(self, storefront: str, enrollment_uuid: str) -> IssueUsageResult:
-        return self._call(IssueUsageResult, "POST", (storefront, "usage-enrollments", enrollment_uuid, "issue"))
+    def issue_usage_invoice(
+        self, storefront: str, enrollment_uuid: str, buyer: StorefrontInvoiceBuyer | None = None
+    ) -> IssueUsageResult:
+        return self._call(
+            IssueUsageResult, "POST", (storefront, "usage-enrollments", enrollment_uuid, "issue"), _buyer(buyer)
+        )
 
     def schedule_usage_invoice(
         self, storefront: str, enrollment_uuid: str, request: UsageInvoiceOptIn
@@ -1334,14 +1377,17 @@ class StorefrontClient:
         encoded = urlencode({key: value for key, value in (query or {}).items() if value})
         if encoded:
             path += "?" + encoded
-        result = self._transport(
-            method, self._client.base_url + path, payload, self._client._headers(), self._client.timeout
-        )
+        url = self._client.base_url + with_acting_company(self._client, path)
+        result = self._transport(method, url, payload, self._client._headers(), self._client.timeout)
         status = int(result["status"])
         if not 200 <= status < 300:
             raise problem_request_error(status, result.get("body"), "billing")
         body = result.get("body")
         return _decode_dto(dto, json.loads(body) if isinstance(body, str) else body)
+
+
+def _buyer(buyer: StorefrontInvoiceBuyer | None) -> dict[str, object] | None:
+    return None if buyer is None else dict(buyer)
 
 
 def _validate_money(value: StorefrontMoney) -> None:

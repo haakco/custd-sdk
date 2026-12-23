@@ -6,6 +6,10 @@ namespace HaakCo\Custd\Admin\Audit;
 
 use HaakCo\Custd\Fields;
 
+/**
+ * AuditEvent is one recorded action. Service, method, path (the route pattern) and permission describe a
+ * request platform staff made for the company; other events leave them null.
+ */
 final readonly class AuditEvent
 {
     /**
@@ -31,6 +35,10 @@ final readonly class AuditEvent
         public ?AuditNetworkDisclosure $network = null,
         public ?string $operationId = null,
         public ?string $resourceId = null,
+        public ?string $service = null,
+        public ?string $method = null,
+        public ?string $path = null,
+        public ?string $permission = null,
     ) {
     }
 
@@ -57,6 +65,10 @@ final readonly class AuditEvent
             $network === null ? null : AuditNetworkDisclosure::fromPayload($network),
             Fields::optionalString($payload, 'operationId'),
             Fields::optionalString($payload, 'resourceId'),
+            Fields::optionalString($payload, 'service'),
+            Fields::optionalString($payload, 'method'),
+            Fields::optionalString($payload, 'path'),
+            Fields::optionalString($payload, 'permission'),
         );
     }
 }

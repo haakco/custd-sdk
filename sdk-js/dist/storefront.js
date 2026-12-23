@@ -1,7 +1,6 @@
 const merchantPath = "/billing/merchant";
 const storefrontRegistryPath = "/billing/storefronts";
 const billingPartnersPath = "/billing/partners";
-/** Browse a seller's offers and check out using the current buyer identity. */
 export class StorefrontClient {
     constructor(request) {
         this.request = request;
@@ -122,7 +121,7 @@ export class StorefrontClient {
         return this.request("POST", storefrontPath(storefront, "usage-enrollments"), input, options);
     }
     async issueUsageInvoice(storefront, enrollmentUuid, options) {
-        const result = await this.request("POST", storefrontPath(storefront, "usage-enrollments", enrollmentUuid, "issue"), undefined, options);
+        const result = await this.request("POST", storefrontPath(storefront, "usage-enrollments", enrollmentUuid, "issue"), invoiceBuyer(options), options);
         validateUsageCertificate(result.usage);
         if (result.status === "invoice_issued")
             validateTotals(result.invoice.totals);
@@ -232,10 +231,12 @@ export class StorefrontClient {
     }
     /** Start or resume the purchase for an accepted quote. */
     async checkout(storefront, quoteUuid, options) {
-        return validatePurchase(await this.request("POST", storefrontPath(storefront, "quotes", quoteUuid, "checkout"), undefined, options));
+        const path = storefrontPath(storefront, "quotes", quoteUuid, "checkout");
+        return validatePurchase(await this.request("POST", path, invoiceBuyer(options), options));
     }
     async issueStorefrontInvoice(storefront, quoteUuid, options) {
-        return validatePurchase(await this.request("POST", storefrontPath(storefront, "quotes", quoteUuid, "invoice"), undefined, options));
+        const path = storefrontPath(storefront, "quotes", quoteUuid, "invoice");
+        return validatePurchase(await this.request("POST", path, invoiceBuyer(options), options));
     }
     getStorefrontSetOffEligibility(storefront, invoiceUuid, options) {
         return this.request("GET", storefrontPath(storefront, "purchases", invoiceUuid, "set-off"), undefined, options);
@@ -252,6 +253,9 @@ export class StorefrontClient {
     async startPayment(storefront, invoiceUuid, options) {
         return validatePurchase(await this.request("POST", storefrontPath(storefront, "purchases", invoiceUuid, "payment"), undefined, options));
     }
+}
+function invoiceBuyer(options) {
+    return options?.buyerEmail === undefined ? undefined : { buyerEmail: options.buyerEmail };
 }
 function storefrontPath(...parts) {
     const segments = parts.map((part) => {
