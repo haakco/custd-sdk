@@ -56,14 +56,13 @@ final class CustdClientTest extends TestCase
         CustdClient::validateEvent($event);
     }
 
-    public function testValidateEventRejectsCanonicalMissingCompanySlugFixture(): void
+    public function testValidateEventAcceptsCanonicalFixtureWithoutCompanySlug(): void
     {
-        $event = $this->loadFixture("invalid-missing-company-slug.json");
-
-        $this->expectException(\InvalidArgumentException::class);
-        $this->expectExceptionMessage("companySlug");
+        $event = $this->loadFixture("valid-without-company-slug.json");
 
         CustdClient::validateEvent($event);
+
+        $this->addToAssertionCount(1);
     }
 
     public function testValidateEventAcceptsCanonicalDogfoodFixture(): void
@@ -128,6 +127,19 @@ final class CustdClientTest extends TestCase
         $this->assertSame("run-123", $event["payload"]["correlationId"]);
         $this->assertSame("media_cache.queue_depth", $event["payload"]["metric"]);
         $this->assertArrayNotHasKey("token", $event["payload"]);
+    }
+
+    public function testCreateDogfoodEventLeavesOutMissingCompanySlug(): void
+    {
+        $event = CustdClient::createDogfoodEvent([
+            "eventTypeSlug" => "dogfood.producer.metric",
+            "schemaVersion" => "1.0.0",
+            "sourceSystem" => "vorrent",
+            "sourceCompany" => "haakco",
+            "environment" => "production",
+        ]);
+
+        $this->assertArrayNotHasKey("companySlug", $event);
     }
 
     public function testCreateDogfoodEventThrowsOnDroppedPayloadKeysInStrictMode(): void

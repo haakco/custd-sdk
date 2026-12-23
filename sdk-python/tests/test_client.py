@@ -123,9 +123,8 @@ class CustdClientTest(unittest.TestCase):
         with self.assertRaisesRegex(ValidationError, "context.device.type"):
             validate_event(load_fixture("invalid-missing-device-type.json"))
 
-    def test_validate_event_rejects_canonical_missing_company_slug_fixture(self):
-        with self.assertRaisesRegex(ValidationError, "companySlug"):
-            validate_event(load_fixture("invalid-missing-company-slug.json"))
+    def test_validate_event_accepts_canonical_fixture_without_company_slug(self):
+        validate_event(load_fixture("valid-without-company-slug.json"))
 
     def test_validate_event_accepts_canonical_dogfood_fixture(self):
         validate_event(load_fixture("valid-dogfood-event.json"))
@@ -178,6 +177,19 @@ class CustdClientTest(unittest.TestCase):
         self.assertEqual("run-123", event["payload"]["correlationId"])
         self.assertEqual("media_cache.queue_depth", event["payload"]["metric"])
         self.assertNotIn("token", event["payload"])
+
+    def test_create_dogfood_event_leaves_out_missing_company_slug(self):
+        event = create_dogfood_event(
+            {
+                "eventTypeSlug": "dogfood.producer.metric",
+                "schemaVersion": "1.0.0",
+                "sourceSystem": "vorrent",
+                "sourceCompany": "haakco",
+                "environment": "production",
+            }
+        )
+
+        self.assertNotIn("companySlug", event)
 
     def test_ingest_event_generates_missing_envelope_identities_before_sending(self):
         transport = CapturingTransport([202])

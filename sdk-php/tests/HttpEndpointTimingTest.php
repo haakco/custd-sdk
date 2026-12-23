@@ -28,6 +28,7 @@ final class HttpEndpointTimingTest extends TestCase
             self::assertSame($fixture['schemaVersion'], $event['schemaVersion']);
             self::assertSame(['device' => ['type' => 'server']], $event['context']);
             self::assertSame($case['expectedPayload'], $event['payload']);
+            self::assertSame(array_key_exists('companySlug', $input), array_key_exists('companySlug', $event));
         }
 
         /** @var list<array{raw: string, expected: string}> $routeCases */

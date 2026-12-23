@@ -13,7 +13,8 @@ export const HTTP_ENDPOINT_TIMING_STATUS_CLASSES = ["1xx", "2xx", "3xx", "4xx", 
 export type HttpEndpointTimingStatusClass = (typeof HTTP_ENDPOINT_TIMING_STATUS_CLASSES)[number];
 
 export type HttpEndpointTimingInput = {
-  companySlug: string;
+  /** Leave it out: Custd uses the credential's own company. A different company is refused. */
+  companySlug?: string;
   environment?: string;
   service: string;
   method: string;
@@ -56,7 +57,8 @@ export type EndpointTimingMiddlewareResponse = {
 
 export type CreateEndpointTimingMiddlewareOptions = {
   client: EndpointTimingTrackClient;
-  companySlug: string;
+  /** Leave it out: Custd uses the credential's own company. A different company is refused. */
+  companySlug?: string;
   environment?: string;
   service: string;
   getRoute?: (req: EndpointTimingMiddlewareRequest & Record<string, unknown>) => string | undefined;
@@ -140,10 +142,6 @@ function assertNonNegativeInteger(value: number, fieldName: string): number {
 }
 
 export function createHttpEndpointTimingEvent(input: HttpEndpointTimingInput): EventEnvelope {
-  const companySlug = input.companySlug.trim();
-  if (!companySlug) {
-    throw new Error("custd: http endpoint timing companySlug is required");
-  }
   const service = input.service.trim();
   if (!service) {
     throw new Error("custd: http endpoint timing service is required");
@@ -184,12 +182,13 @@ export function createHttpEndpointTimingEvent(input: HttpEndpointTimingInput): E
     payload.occurredAt = occurredAt;
   }
 
+  const companySlug = input.companySlug?.trim();
   const environment = input.environment?.trim();
   return {
     eventTypeSlug: HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG,
     schemaVersion: HTTP_ENDPOINT_TIMING_SCHEMA_VERSION,
     timestamp: occurredAt || new Date().toISOString(),
-    companySlug,
+    ...(companySlug ? { companySlug } : {}),
     ...(environment ? { environment } : {}),
     context: { device: { type: "server" } },
     payload,

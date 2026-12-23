@@ -10,8 +10,9 @@ name: API Contract Sync
 # such as a new operation no area holds, is reported the same way. ci.yml does not start for a pull request pushed
 # with GITHUB_TOKEN, so this workflow dispatches it on the branch after each push; that run
 # reports the required CI gate. Its surface check omits --complete, so read the body before merging.
-# Each run merges main into the branch, so the pull request never falls into a conflict: the
-# generated files take the refreshed snapshot, and any other conflict fails the run for a person.
+# Each run brings main into the branch, so the pull request never falls into a conflict. A branch only
+# this workflow wrote to takes main's files whole; a person's commits on it are merged, and a conflict
+# outside the snapshot fails the run for them.
 
 on:
   schedule:
@@ -86,6 +87,8 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Only the generated files: coverage/ belongs to the SDK tests people update on this branch.
           paths=(contract-fixtures/api/operations.json contract-fixtures/api/examples contract-fixtures/api/openapi)
+          # The branch can be older than this script, so it runs from a copy.
+          cp scripts/merge-main-into-sync-branch.sh "$RUNNER_TEMP/merge-main.sh"
           refreshed="$RUNNER_TEMP/refreshed"
           mkdir -p "$refreshed"
           cp -R --parents "${paths[@]}" "$refreshed/"
@@ -98,17 +101,7 @@ jobs:
           else
             git switch --quiet -c "$BRANCH" origin/main
           fi
-          if ! git merge --quiet --no-commit --no-ff origin/main; then
-            # The refreshed snapshot and the JS build replace these files below, which resolves their conflicts.
-            git rm -r --quiet --cached --ignore-unmatch -- "${paths[@]}" sdk-js/dist
-            conflicts="$(git diff --name-only --diff-filter=U)"
-            if [[ -n "$conflicts" ]]; then
-              echo "::error::Merging main into $BRANCH conflicts outside the generated snapshot; merge it by hand:"
-              echo "$conflicts"
-              exit 1
-            fi
-            git rev-parse --quiet --verify MERGE_HEAD > /dev/null || { echo "::error::Merging main into $BRANCH failed."; exit 1; }
-          fi
+          bash "$RUNNER_TEMP/merge-main.sh" "${paths[@]}" sdk-js/dist
           rm -rf contract-fixtures/api/examples contract-fixtures/api/openapi
           cp -R "$refreshed/." .
           clients_status=0

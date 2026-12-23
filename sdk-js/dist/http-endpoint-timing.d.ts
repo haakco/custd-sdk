@@ -9,7 +9,8 @@ export type HttpEndpointTimingMethod = (typeof HTTP_ENDPOINT_TIMING_METHODS)[num
 export declare const HTTP_ENDPOINT_TIMING_STATUS_CLASSES: readonly ["1xx", "2xx", "3xx", "4xx", "5xx", "other"];
 export type HttpEndpointTimingStatusClass = (typeof HTTP_ENDPOINT_TIMING_STATUS_CLASSES)[number];
 export type HttpEndpointTimingInput = {
-    companySlug: string;
+    /** Leave it out: Custd uses the credential's own company. A different company is refused. */
+    companySlug?: string;
     environment?: string;
     service: string;
     method: string;
@@ -49,7 +50,8 @@ export type EndpointTimingMiddlewareResponse = {
 };
 export type CreateEndpointTimingMiddlewareOptions = {
     client: EndpointTimingTrackClient;
-    companySlug: string;
+    /** Leave it out: Custd uses the credential's own company. A different company is refused. */
+    companySlug?: string;
     environment?: string;
     service: string;
     getRoute?: (req: EndpointTimingMiddlewareRequest & Record<string, unknown>) => string | undefined;

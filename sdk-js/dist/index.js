@@ -861,8 +861,6 @@ export function validateEvent(event) {
         missing.push("sessionId");
     if (!event.anonymousId)
         missing.push("anonymousId");
-    if (!event.companySlug)
-        missing.push("companySlug");
     if (!event.context)
         missing.push("context");
     if (!event.payload)
@@ -963,8 +961,6 @@ export function createDogfoodEvent(input) {
         missing.push("eventTypeSlug");
     if (!input.schemaVersion)
         missing.push("schemaVersion");
-    if (!input.companySlug)
-        missing.push("companySlug");
     if (!input.sourceSystem)
         missing.push("sourceSystem");
     if (!input.sourceCompany)

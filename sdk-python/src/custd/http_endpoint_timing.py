@@ -66,7 +66,8 @@ _VALID_STATUS_CLASSES: dict[str, HttpEndpointTimingStatusClass] = {
 
 
 class HttpEndpointTimingInput(TypedDict):
-    companySlug: str
+    # Optional: Custd uses the credential's own company, and refuses a different one.
+    companySlug: NotRequired[str]
     service: str
     method: str
     route: str
@@ -148,10 +149,6 @@ def _require_non_negative_int(value: object, field: str) -> int:
 
 
 def create_http_endpoint_timing_event(input_data: Mapping[str, Any]) -> EventEnvelope:
-    company_slug = str(input_data.get("companySlug") or "").strip()
-    if not company_slug:
-        raise ValidationError("custd: http endpoint timing companySlug is required")
-
     service = str(input_data.get("service") or "").strip()
     if not service:
         raise ValidationError("custd: http endpoint timing service is required")
@@ -193,10 +190,12 @@ def create_http_endpoint_timing_event(input_data: Mapping[str, Any]) -> EventEnv
         "eventTypeSlug": HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG,
         "schemaVersion": HTTP_ENDPOINT_TIMING_SCHEMA_VERSION,
         "timestamp": occurred_at or iso_now(),
-        "companySlug": company_slug,
         "context": {"device": {"type": "server"}},
         "payload": payload,
     }
+    company_slug = str(input_data.get("companySlug") or "").strip()
+    if company_slug:
+        envelope["companySlug"] = company_slug
     environment = str(input_data.get("environment") or "").strip()
     if environment:
         envelope["environment"] = environment
@@ -213,7 +212,7 @@ def record_http_endpoint_timing(client: CustdClient, input_data: Mapping[str, An
 def _emit_fail_open(
     client: CustdClient,
     *,
-    company_slug: str,
+    company_slug: str | None,
     service: str,
     environment: str | None,
     method: str,
@@ -254,7 +253,7 @@ class EndpointTimingWSGIMiddleware:
         app: Callable[[dict[str, Any], Callable[..., Any]], Iterable[bytes]],
         *,
         client: CustdClient,
-        company_slug: str,
+        company_slug: str | None = None,
         service: str,
         environment: str | None = None,
         get_route: Callable[[Mapping[str, Any]], str | None] | None = None,
@@ -317,7 +316,7 @@ class EndpointTimingASGIMiddleware:
         ],
         *,
         client: CustdClient,
-        company_slug: str,
+        company_slug: str | None = None,
         service: str,
         environment: str | None = None,
         get_route: Callable[[Mapping[str, Any]], str | None] | None = None,

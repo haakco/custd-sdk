@@ -73,7 +73,7 @@ describe("declared environment", () => {
       eventTypeSlug: "page-view",
       schemaVersion: "1.0.0",
       timestamp: "2026-09-12T10:00:00Z",
-      context: {},
+      context: { device: { type: "server" } },
       payload: {},
       labels: { "custd.environment": "production" },
     };
