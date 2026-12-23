@@ -12,13 +12,16 @@ use HaakCo\Custd\Admin\SiteDomain\SiteHeartbeatReceipt;
 use HaakCo\Custd\Admin\SiteDomain\SiteHeartbeatReport;
 use HaakCo\Custd\Admin\SiteDomain\SiteReport;
 use HaakCo\Custd\Admin\SiteDomain\SiteStatusPage;
+use HaakCo\Custd\ErrorTracking\MobileErrorReceipt;
+use HaakCo\Custd\ErrorTracking\MobileErrorReport;
 
 /**
  * PublicReadClient sends the Custd routes that take no client credential: a hosted app's discovery
  * document, a Site's browser configuration, a shared site report (its share token is the only
  * authority), a published status page and its email subscriptions, the auth-domain monitoring inventory
  * (its monitoring key is the credential), a job or private-network monitor's reports (the monitor's write
- * token is the credential) and the redemption of an AI settings owner handoff.
+ * token is the credential), a mobile app's error reports (its mobile key is the credential) and the redemption of
+ * an AI settings owner handoff.
  */
 final class PublicReadClient
 {
@@ -122,6 +125,16 @@ final class PublicReadClient
         $path = self::monitorPath($reportPath, self::PRIVATE_UPTIME_REPORTS, $writeToken);
 
         return PrivateUptimeWork::fromPayload($this->http->object('GET', $path, [], null, $writeToken, []));
+    }
+
+    /** Report one mobile error from before sign-in, with the app's public mobile error key. */
+    public function submitMobileError(#[\SensitiveParameter] string $mobileKey, MobileErrorReport $report): MobileErrorReceipt
+    {
+        if (preg_match('/^site_mk_[A-Za-z0-9_-]{32,128}$/D', $mobileKey) !== 1) {
+            throw new \InvalidArgumentException('custd: a mobile error report needs a site_mk_ mobile error key');
+        }
+
+        return MobileErrorReceipt::fromPayload($this->http->object('POST', '/api/v1/errors/mobile/intake', [], $report->serialise(), '', ['X-Custd-Mobile-Key' => $mobileKey]));
     }
 
     /**

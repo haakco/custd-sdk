@@ -98,7 +98,7 @@ export class ErrorIssueAdminClient {
     async listErrorSourceMaps(query = {}) {
         const search = encodeQuery(query);
         const response = await this.request("GET", search ? `/error-sourcemaps?${search}` : "/error-sourcemaps");
-        return { sourceMaps: response.sourceMaps ?? [] };
+        return { ...response, sourceMaps: response.sourceMaps ?? [] };
     }
     uploadErrorSourceMap(request, companySlug) {
         return this.request("POST", scoped("/error-sourcemaps", companySlug), request);
@@ -111,6 +111,10 @@ export class ErrorIssueAdminClient {
     }
     upsertReleaseCommit(request, companySlug) {
         return this.request("POST", scoped("/releases/commits", companySlug), request);
+    }
+    /** Reads the releases still in retention, with the commit each was built from. */
+    getReleaseRetentionHorizon(companySlug) {
+        return this.request("GET", scoped("/releases/retention-horizon", companySlug));
     }
     async listErrorIssueExports(companySlug) {
         const response = await this.request("GET", scoped("/error-issues/exports", companySlug));

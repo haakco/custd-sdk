@@ -238,6 +238,24 @@ export type AppHostingDatabaseExportDownload = {
   restoreTool: string;
 };
 
+/** One native backup capture that can be prepared as a restorable export. */
+export type AppHostingDatabaseBackupSource = {
+  capturedAt?: string;
+  expiresAt?: string;
+  id: string;
+  label: string;
+  format: string;
+  restoreTool: string;
+  scopeLabel: string;
+};
+
+/** The discovered backup captures and the state of their discovery. */
+export type AppHostingDatabaseBackupSourceList = {
+  failureReason?: string;
+  status: string;
+  sources: AppHostingDatabaseBackupSource[];
+};
+
 export type AppHostingLogEntry = { container: string; lines: string[] };
 
 /** Recent container output. readable is false, with a detail, when it cannot be read yet. */
@@ -601,6 +619,22 @@ export class AppHostingClient {
       undefined,
       options,
     );
+  }
+
+  /** Lists the database's native backup captures that may be prepared as restorable exports. */
+  listAppHostingDatabaseBackupSources(
+    env: AppHostingEnvironment,
+    options?: RequestOptions,
+  ): Promise<AppHostingDatabaseBackupSourceList> {
+    return this.request("GET", `${appHostingPath(env)}/database-backup-sources`, undefined, options);
+  }
+
+  /** Asks Hosting to discover the database's backup captures again. */
+  refreshAppHostingDatabaseBackupSources(
+    env: AppHostingEnvironment,
+    options?: RequestOptions,
+  ): Promise<AppHostingDatabaseBackupSourceList> {
+    return this.request("POST", `${appHostingPath(env)}/database-backup-sources/refresh`, undefined, options);
   }
 
   /** The app's own domains. */

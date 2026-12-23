@@ -1,4 +1,5 @@
 import type { AnalyticsActiveNow, AnalyticsDashboardSummary, AnalyticsEventCount, AnalyticsEventCountQuery } from "./analytics-reads.js";
+import { type TelemetryDependenciesQuery, type TelemetryEnvelope, type TelemetryIncidentContext, type TelemetryIncidentContextRequest, type TelemetryLogContextRequest, type TelemetryLogEntry, type TelemetryLogSearchRequest, type TelemetryRuntimeHealth, type TelemetryRuntimeHealthQuery, type TelemetrySavedQuery, type TelemetrySavedQueryUpsertRequest, type TelemetryServiceDependency, type TelemetryTrace, type TelemetryTraceSearchRequest, type TelemetryTraceSummary } from "./analytics-telemetry.js";
 import type { RequestOptions } from "./index.js";
 /** Sources the server may answer a query from. */
 export type AnalyticsQuerySource = "auto" | "postgres" | "duckdb" | "rollup" | "materialized";
@@ -163,5 +164,23 @@ export declare class AnalyticsEventClient {
     dashboardSummary(options?: RequestOptions): Promise<AnalyticsDashboardSummary>;
     /** Counts the tenant's events on one UTC day, optionally of one event type. */
     eventCount(query: AnalyticsEventCountQuery, options?: RequestOptions): Promise<AnalyticsEventCount>;
+    /** Finds the tenant's traces. */
+    searchTelemetryTraces(request?: TelemetryTraceSearchRequest, options?: RequestOptions): Promise<TelemetryEnvelope<TelemetryTraceSummary[]>>;
+    /** Reads one trace's spans by its 32-hex W3C trace ID. */
+    getTelemetryTrace(traceId: string, options?: RequestOptions): Promise<TelemetryEnvelope<TelemetryTrace>>;
+    /** Finds the tenant's telemetry logs. */
+    searchTelemetryLogs(request?: TelemetryLogSearchRequest, options?: RequestOptions): Promise<TelemetryEnvelope<TelemetryLogEntry[]>>;
+    /** Reads the logs on both sides of one moment. */
+    getTelemetryLogContext(request: TelemetryLogContextRequest, options?: RequestOptions): Promise<TelemetryEnvelope<TelemetryLogEntry[]>>;
+    /** Reads which services call which, with call counts and latency. */
+    getTelemetryDependencies(query?: TelemetryDependenciesQuery, options?: RequestOptions): Promise<TelemetryEnvelope<TelemetryServiceDependency[]>>;
+    /** Reads one service's or route's error rate, latency and telemetry coverage. */
+    getTelemetryRuntimeHealth(query?: TelemetryRuntimeHealthQuery, options?: RequestOptions): Promise<TelemetryEnvelope<TelemetryRuntimeHealth>>;
+    /** Joins the trace, logs, health and dependencies around one incident anchor. */
+    getTelemetryIncidentContext(request: TelemetryIncidentContextRequest, options?: RequestOptions): Promise<TelemetryIncidentContext>;
+    listTelemetrySavedQueries(options?: RequestOptions): Promise<TelemetryEnvelope<TelemetrySavedQuery[]>>;
+    /** Creates a saved query, or replaces the one `queryUuid` names. */
+    upsertTelemetrySavedQuery(request: TelemetrySavedQueryUpsertRequest, options?: RequestOptions): Promise<TelemetrySavedQuery>;
+    deleteTelemetrySavedQuery(queryUuid: string, options?: RequestOptions): Promise<void>;
 }
 export {};

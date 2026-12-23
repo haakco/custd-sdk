@@ -12,11 +12,16 @@ final readonly class GitHubConnect
     public function __construct(
         public string $installUrl,
         public string $expiresAt,
+        public ?string $authorizeUrl = null,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
-        return new self(Fields::string($payload, 'installUrl'), Fields::string($payload, 'expiresAt'));
+        return new self(
+            Fields::string($payload, 'installUrl'),
+            Fields::string($payload, 'expiresAt'),
+            Fields::optionalString($payload, 'authorizeUrl'),
+        );
     }
 }

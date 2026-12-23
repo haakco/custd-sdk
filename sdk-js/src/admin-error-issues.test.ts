@@ -204,7 +204,7 @@ describe("ErrorIssueAdminClient", () => {
 
     const request = vi
       .fn()
-      .mockResolvedValueOnce({ sourceMaps: null })
+      .mockResolvedValueOnce({ sourceMaps: null, truncated: false })
       .mockResolvedValueOnce(mapSummary)
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce({ deletedCount: 2 })
@@ -226,7 +226,7 @@ describe("ErrorIssueAdminClient", () => {
       "GET",
       "/error-sourcemaps?companySlug=acme&siteUuid=site-1&releaseName=1.2.3",
     );
-    expect(maps.sourceMaps).toEqual([]);
+    expect(maps).toEqual({ sourceMaps: [], truncated: false });
 
     const uploaded = await client.uploadErrorSourceMap(
       { siteUuid: "site-1", releaseName: "1.2.3", artifactPath: "dist/app.js.map", content: "{}" },

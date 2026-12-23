@@ -13,6 +13,7 @@ final readonly class ErrorIssueDetail
         public Event $latestEvent,
         public string $latestEventUuid,
         public ?string $companyName = null,
+        public ?string $symbolicationStatus = null,
     ) {
     }
 
@@ -23,6 +24,7 @@ final readonly class ErrorIssueDetail
             Event::fromPayload(Fields::object($payload, 'latestEvent')),
             Fields::string($payload, 'latestEventUuid'),
             Fields::optionalString($payload, 'companyName'),
+            Fields::optionalString($payload, 'symbolicationStatus'),
         );
     }
 }

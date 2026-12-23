@@ -22,7 +22,6 @@ final readonly class ErrorIssueExport
         public ?string $completedAt = null,
         public ?string $errorMessage = null,
         public ?string $expiresAt = null,
-        public ?string $objectKey = null,
     ) {
     }
 
@@ -38,7 +37,6 @@ final readonly class ErrorIssueExport
             Fields::optionalString($payload, 'completedAt'),
             Fields::optionalString($payload, 'errorMessage'),
             Fields::optionalString($payload, 'expiresAt'),
-            Fields::optionalString($payload, 'objectKey'),
         );
     }
 }

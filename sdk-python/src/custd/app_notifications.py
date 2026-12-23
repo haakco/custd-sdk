@@ -11,6 +11,7 @@ from typing import Any, NotRequired, TypedDict
 from ._wire import answer as _wire_answer
 from ._wire import decode as _wire_decode
 from ._wire import query_string as _wire_query_string
+from .admin_notifications import NotificationDeliveryAttempt
 from .client import AdminClient, AdminRequestOptions, quote_path
 
 REDACTED_VALUE = "[REDACTED]"
@@ -201,6 +202,11 @@ class AppNotificationStatus(TypedDict):
     providerReceiptAt: NotRequired[str]
     failureReason: NotRequired[str]
     lastErrorClass: NotRequired[str]
+    lastProviderStatus: NotRequired[int]
+    providerDeliveryStatus: NotRequired[str]
+    bouncedAt: NotRequired[str]
+    nextAction: NotRequired[str]
+    attempts: NotRequired[list[NotificationDeliveryAttempt]]
 
 
 class AppNotificationsClient:

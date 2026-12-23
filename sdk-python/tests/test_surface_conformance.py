@@ -17,6 +17,7 @@ import re
 import sys
 import unittest
 from collections.abc import Callable
+from datetime import timedelta
 from typing import Any, NamedTuple
 from unittest import mock
 from urllib.parse import parse_qsl, urlsplit
@@ -24,6 +25,7 @@ from urllib.parse import parse_qsl, urlsplit
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import (
+    TELEMETRY_DEFAULT_TIME,
     CustdClient,
     PutProjectSecretRequest,
     RequestError,
@@ -41,6 +43,7 @@ from custd.app_discovery import read_app_discovery
 from custd.app_profile import CurrentAppProfileClient
 from custd.ingest_operations import (
     ErrorCaptureClient,
+    MobileErrorCaptureClient,
     collect_event,
     collect_events,
     read_auth_domain_monitoring_inventory,
@@ -123,6 +126,62 @@ ERROR_EVENT: Any = {
     "frames": [{"filename": "app.js", "lineno": 1}],
     "mode": "handled",
 }
+
+
+TELEMETRY_WINDOW: Any = {"From": "2026-11-01T00:00:00Z", "To": "2026-11-02T00:00:00Z"}
+TRACE_FILTER: Any = {
+    **TELEMETRY_WINDOW,
+    "ServiceName": "api",
+    "HTTPRoute": "",
+    "MinDurationMS": 0,
+    "ErrorsOnly": False,
+    "Limit": 10,
+    "Cursor": "",
+}
+LOG_FILTER: Any = {
+    **TELEMETRY_WINDOW,
+    "ServiceName": "api",
+    "Severity": "",
+    "TraceID": "",
+    "Route": "",
+    "Contains": "",
+    "Limit": 10,
+    "Cursor": "",
+}
+LOG_CONTEXT: Any = {
+    "ServiceName": "api",
+    "TraceID": "",
+    "Anchor": "2026-11-01T00:00:00Z",
+    "Window": timedelta(0),
+    "Limit": 10,
+}
+INCIDENT: Any = {
+    **TELEMETRY_WINDOW,
+    "TraceID": "",
+    "IssueUUID": U,
+    "SiteUUID": U,
+    "Service": "api",
+    "Route": "",
+}
+SAVED_QUERY: Any = {
+    "queryUuid": "",
+    "queryName": "Errors",
+    "signalKind": "logs",
+    "filter": {"Severity": "error"},
+    "createdAt": TELEMETRY_DEFAULT_TIME,
+    "updatedAt": TELEMETRY_DEFAULT_TIME,
+}
+MOBILE_REPORT: Any = {
+    "platform": "ios",
+    "exceptionType": "TypeError",
+    "frames": [{"filename": "src/app.js", "lineno": 1}],
+    "mode": "unhandled",
+    "environment": "production",
+}
+
+
+def _mobile_error_capture() -> MobileErrorCaptureClient:
+    return MobileErrorCaptureClient(BASE_URL, mobile_key="site_mk_" + "k" * 32)
 
 
 def _monitor(prefix: str) -> SiteMonitorDestination:
@@ -2130,7 +2189,7 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api POST /api/v1/admin/apps/{slug}/server-credentials": RouteCase(
         "/api/v1/admin/apps/done-when/server-credentials",
-        lambda c: c.admin.auth_projects.create_app_server_credential("done-when"),
+        lambda c: c.admin.auth_projects.create_app_server_credential("done-when", {"services": ["audit"]}),
     ),
     "admin-api DELETE /api/v1/admin/apps/{slug}/server-credentials/{clientId}": RouteCase(
         "/api/v1/admin/apps/done-when/server-credentials/client-1",
@@ -3536,6 +3595,250 @@ ROUTES: dict[str, RouteCase] = {
             {"endpointUrl": "https://app.example.com/hook", "enabled": True, "eventTypes": ["principal.suspended"]},
         ),
     ),
+    "admin-api DELETE /api/v1/admin/apps/{slug}/hosting": RouteCase(
+        "/api/v1/admin/apps/done-when/hosting",
+        lambda c: c.admin.auth_projects.remove_hosted_app_only("done-when"),
+    ),
+    "admin-api PATCH /api/v1/admin/apps/{slug}/server-credentials/{clientId}": RouteCase(
+        "/api/v1/admin/apps/done-when/server-credentials/client-1",
+        lambda c: c.admin.auth_projects.update_app_server_credential("done-when", "client-1", {"services": ["audit"]}),
+    ),
+    "admin-api POST /api/v1/admin/apps/{slug}/native-sign-in": RouteCase(
+        "/api/v1/admin/apps/done-when/native-sign-in",
+        lambda c: c.admin.auth_projects.set_app_native_sign_in(
+            "done-when", {"enabled": True, "expectedRevision": 1}, OPT
+        ),
+    ),
+    "admin-api GET /api/v1/admin/platform/app-server-credentials/scope-audit": RouteCase(
+        "/api/v1/admin/platform/app-server-credentials/scope-audit",
+        lambda c: c.admin.auth_projects.audit_app_server_credential_scopes(),
+    ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/server-credentials": RouteCase(
+        f"/api/v1/admin/environments/{U}/server-credentials",
+        lambda c: c.admin.auth_projects.list_environment_server_credentials(U),
+    ),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/server-credentials": RouteCase(
+        f"/api/v1/admin/environments/{U}/server-credentials",
+        lambda c: c.admin.auth_projects.create_environment_server_credential(U, {"services": ["audit"]}),
+    ),
+    "admin-api PATCH /api/v1/admin/environments/{environmentId}/server-credentials/{clientId}": RouteCase(
+        f"/api/v1/admin/environments/{U}/server-credentials/client-1",
+        lambda c: c.admin.auth_projects.update_environment_server_credential(U, "client-1", {"services": ["audit"]}),
+    ),
+    "admin-api DELETE /api/v1/admin/environments/{environmentId}/server-credentials/{clientId}": RouteCase(
+        f"/api/v1/admin/environments/{U}/server-credentials/client-1",
+        lambda c: c.admin.auth_projects.delete_environment_server_credential(U, "client-1"),
+    ),
+    "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/permissions",
+        lambda c: c.admin.auth_projects.list_permissions(U, U),
+    ),
+    (
+        "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}"
+        "/permissions/{permissionSlug}"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/permissions/notes.read",
+        lambda c: c.admin.auth_projects.upsert_permission(
+            U, U, "notes.read", {"name": "Read notes", "permissionGroup": "notes", "description": ""}
+        ),
+    ),
+    (
+        "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}"
+        "/permissions/{permissionSlug}"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/permissions/notes.read",
+        lambda c: c.admin.auth_projects.delete_permission(U, U, "notes.read"),
+    ),
+    "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/roles",
+        lambda c: c.admin.auth_projects.list_roles(U, U, U),
+    ),
+    "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/roles",
+        lambda c: c.admin.auth_projects.create_role(
+            U, U, {"slug": "editor", "name": "Editor", "permissions": ["notes.read"]}
+        ),
+    ),
+    "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles/{roleId}": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/roles/{U}",
+        lambda c: c.admin.auth_projects.update_role(U, U, U, {"name": "Editor", "permissions": []}),
+    ),
+    "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles/{roleId}": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/roles/{U}",
+        lambda c: c.admin.auth_projects.delete_role(U, U, U),
+    ),
+    (
+        "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}"
+        "/memberships/{membershipId}/roles"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/memberships/{U}/roles",
+        lambda c: c.admin.auth_projects.set_membership_roles(U, U, U, {"roles": ["editor"]}),
+    ),
+    "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/client-releases",
+        lambda c: c.admin.auth_projects.list_client_releases(U, U, 10),
+    ),
+    "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/client-releases",
+        lambda c: c.admin.auth_projects.create_client_release(U, U, {"version": "1.0.0", "files": []}),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}"
+        "/client-releases/{releaseId}/files/{os}/{arch}/{name}"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/client-releases/r1/files/darwin/arm64/app.bin",
+        lambda c: c.admin.auth_projects.upload_client_release_file(U, U, "r1", "darwin", "arm64", "app.bin", b"x"),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}"
+        "/client-releases/{releaseId}/verify"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/client-releases/r1/verify",
+        lambda c: c.admin.auth_projects.verify_client_release(U, U, "r1"),
+    ),
+    (
+        "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}"
+        "/client-releases/{releaseId}/withdraw"
+    ): RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/client-releases/r1/withdraw",
+        lambda c: c.admin.auth_projects.withdraw_client_release(U, U, "r1"),
+    ),
+    "admin-api GET /api/v1/releases/retention-horizon": RouteCase(
+        "/api/v1/releases/retention-horizon",
+        lambda c: c.admin.get_release_retention_horizon(),
+    ),
+    "admin-api GET /api/v1/account/help/tickets": RouteCase(
+        "/api/v1/account/help/tickets",
+        lambda c: c.account_help.list_tickets("resolved", limit=10, cursor="next"),
+    ),
+    "admin-api POST /api/v1/account/help/tickets": RouteCase(
+        "/api/v1/account/help/tickets",
+        lambda c: c.account_help.open_ticket({"subject": "Help", "text": "Hello"}, OPT),
+    ),
+    "admin-api GET /api/v1/account/help/tickets/{ticketUuid}": RouteCase(
+        f"/api/v1/account/help/tickets/{U}",
+        lambda c: c.account_help.get_ticket(U),
+    ),
+    "admin-api POST /api/v1/account/help/tickets/{ticketUuid}/messages": RouteCase(
+        f"/api/v1/account/help/tickets/{U}/messages",
+        lambda c: c.account_help.reply_ticket(U, {"text": "Hello"}, OPT),
+    ),
+    "admin-api POST /api/v1/account/help/tickets/{ticketUuid}/resolve": RouteCase(
+        f"/api/v1/account/help/tickets/{U}/resolve",
+        lambda c: c.account_help.resolve_ticket(U),
+    ),
+    "admin-api PUT /api/v1/account/help/tickets/{ticketUuid}/read": RouteCase(
+        f"/api/v1/account/help/tickets/{U}/read",
+        lambda c: c.account_help.mark_ticket_read(U, {"lastReadSequence": 1}),
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/registration-history": RouteCase(
+        f"/api/v1/site-domains/{U}/registration-history",
+        lambda c: c.admin.site_domains.get_registration_history(U),
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/moves": RouteCase(
+        f"/api/v1/site-domains/{U}/moves",
+        lambda c: c.admin.site_domains.list_domain_moves(U),
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/moves": RouteCase(
+        f"/api/v1/site-domains/{U}/moves",
+        lambda c: c.admin.site_domains.start_domain_move(U, {"direction": "move_in", "expectedRecords": []}),
+    ),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/moves/{moveUuid}": RouteCase(
+        f"/api/v1/site-domains/{U}/moves/{U}",
+        lambda c: c.admin.site_domains.get_domain_move(U, U),
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/moves/{moveUuid}/extend": RouteCase(
+        f"/api/v1/site-domains/{U}/moves/{U}/extend",
+        lambda c: c.admin.site_domains.extend_domain_move(U, U, {"addHours": 24}),
+    ),
+    "admin-api POST /api/v1/site-domains/{domainUuid}/moves/{moveUuid}/cancel": RouteCase(
+        f"/api/v1/site-domains/{U}/moves/{U}/cancel",
+        lambda c: c.admin.site_domains.cancel_domain_move(U, U),
+    ),
+    "analytics-api GET /api/v1/telemetry/traces/{traceId}": RouteCase(
+        "/api/v1/telemetry/traces/00000000000000000000000000000000",
+        lambda c: c.analytics.get_telemetry_trace("0" * 32),
+    ),
+    "analytics-api POST /api/v1/telemetry/traces/search": RouteCase(
+        "/api/v1/telemetry/traces/search",
+        lambda c: c.analytics.search_telemetry_traces(TRACE_FILTER),
+    ),
+    "analytics-api POST /api/v1/telemetry/logs/search": RouteCase(
+        "/api/v1/telemetry/logs/search",
+        lambda c: c.analytics.search_telemetry_logs(LOG_FILTER),
+    ),
+    "analytics-api POST /api/v1/telemetry/logs/context": RouteCase(
+        "/api/v1/telemetry/logs/context",
+        lambda c: c.analytics.get_telemetry_log_context(LOG_CONTEXT),
+    ),
+    "analytics-api GET /api/v1/telemetry/dependencies": RouteCase(
+        "/api/v1/telemetry/dependencies",
+        lambda c: c.analytics.get_telemetry_dependencies(),
+    ),
+    "analytics-api GET /api/v1/telemetry/health": RouteCase(
+        "/api/v1/telemetry/health",
+        lambda c: c.analytics.get_telemetry_runtime_health(),
+    ),
+    "analytics-api POST /api/v1/telemetry/incidents": RouteCase(
+        "/api/v1/telemetry/incidents",
+        lambda c: c.analytics.get_telemetry_incident_context(INCIDENT),
+    ),
+    "analytics-api GET /api/v1/telemetry/saved-queries": RouteCase(
+        "/api/v1/telemetry/saved-queries",
+        lambda c: c.analytics.list_telemetry_saved_queries(),
+    ),
+    "analytics-api POST /api/v1/telemetry/saved-queries": RouteCase(
+        "/api/v1/telemetry/saved-queries",
+        lambda c: c.analytics.upsert_telemetry_saved_query(SAVED_QUERY),
+    ),
+    "analytics-api DELETE /api/v1/telemetry/saved-queries/{queryUuid}": RouteCase(
+        f"/api/v1/telemetry/saved-queries/{U}",
+        lambda c: c.analytics.delete_telemetry_saved_query(U),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/database-backup-sources": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/database-backup-sources",
+        lambda c: c.app_hosting.database_backup_sources(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/database-backup-sources/refresh": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/database-backup-sources/refresh",
+        lambda c: c.app_hosting.refresh_database_backup_sources(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/org-databases": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases",
+        lambda c: c.app_hosting.list_org_databases(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/org-databases": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases",
+        lambda c: c.app_hosting.ensure_org_database(APP_HOSTING_ENV, U),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/org-databases/{{organisationUuid}}": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/{U}",
+        lambda c: c.app_hosting.org_database(APP_HOSTING_ENV, U),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/org-databases/migrate": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/migrate",
+        lambda c: c.app_hosting.start_org_database_fleet_migration(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/org-databases/migrations/{{migrationUuid}}": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/migrations/{U}",
+        lambda c: c.app_hosting.org_database_fleet_migration(APP_HOSTING_ENV, U),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/org-databases/migrations/{{migrationUuid}}/retry": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/migrations/{U}/retry",
+        lambda c: c.app_hosting.retry_org_database_fleet_migration(APP_HOSTING_ENV, U),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/org-databases/{{organisationUuid}}/restore": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/{U}/restore",
+        lambda c: c.app_hosting.restore_org_database(APP_HOSTING_ENV, U, {"confirm": True}),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/org-databases/{{organisationUuid}}/retire": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/{U}/retire",
+        lambda c: c.app_hosting.retire_org_database(APP_HOSTING_ENV, U, {"confirm": True}),
+    ),
+    "ingest-api POST /api/v1/errors/mobile/intake": RouteCase(
+        "/api/v1/errors/mobile/intake",
+        lambda c: _mobile_error_capture().capture(MOBILE_REPORT),
+    ),
 }
 
 # A JSON null list in the minimal example must come back as []. Operation ID -> path to the list.
@@ -3711,6 +4014,25 @@ NULL_LISTS: dict[str, tuple[str, ...]] = {
     "notification-api GET /api/v1/campaign-email/crm-connectors/{companySlug}/{connectorId}/deliveries": (
         "deliveries",
     ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/server-credentials": ("credentials",),
+    "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions": ("permissions",),
+    "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles": ("roles",),
+    (
+        "admin-api PUT /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}"
+        "/memberships/{membershipId}/roles"
+    ): ("roles",),
+    "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases": ("releases",),
+    "admin-api GET /api/v1/admin/platform/app-server-credentials/scope-audit": ("problems",),
+    "admin-api GET /api/v1/releases/retention-horizon": ("releases",),
+    "admin-api GET /api/v1/account/help/tickets": ("items",),
+    "admin-api GET /api/v1/account/help/tickets/{ticketUuid}": ("messages",),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/registration-history": ("periods",),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/moves": ("moves",),
+    "admin-api GET /api/v1/site-domains/{domainUuid}/moves/{moveUuid}": ("steps",),
+    "analytics-api GET /api/v1/telemetry/traces/{traceId}": ("data", "spans"),
+    "analytics-api POST /api/v1/telemetry/logs/search": ("data",),
+    "analytics-api GET /api/v1/telemetry/saved-queries": ("data",),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/database-backup-sources": ("sources",),
 }
 
 

@@ -96,6 +96,7 @@ class OAuthClientRolesRequest(TypedDict):
 class OAuthClient(TypedDict):
     clientId: str
     companySlug: str
+    displayName: NotRequired[str]
     scopes: list[str]
     environment: NotRequired[str]
     profile: NotRequired[str]

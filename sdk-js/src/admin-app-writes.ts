@@ -3,7 +3,7 @@
 // ids, outcomes and quantities, which the tenant reads through the audit
 // events read and the usage report.
 
-import type { AppDeployCredential, AppDeployCredentialSummary } from "./admin-apps.js";
+import type { EnvironmentServerCredential, EnvironmentServerCredentialList } from "./admin-auth-projects.js";
 
 /** App audit outcomes. An app records what finished. */
 export const APP_AUDIT_OUTCOMES = {
@@ -27,13 +27,31 @@ export const APP_WRITE_PROBLEM_CODES = {
 export type AppWriteProblemCode = (typeof APP_WRITE_PROBLEM_CODES)[keyof typeof APP_WRITE_PROBLEM_CODES];
 
 /**
- * A credential the app's own server uses to record its audit events and usage. The secret is in
- * this response only.
+ * A credential the app's own server uses to reach the chosen Custd services. The secret is in this
+ * response only.
  */
-export type AppServerCredential = AppDeployCredential;
+export type AppServerCredential = EnvironmentServerCredential;
 
 /** The metadata of an app's active server credentials. */
-export type AppServerCredentialList = { credentials: AppDeployCredentialSummary[] };
+export type AppServerCredentialList = EnvironmentServerCredentialList;
+
+/** One live app server credential whose scopes are empty or could not be read, and why. */
+export type AppServerCredentialScopeProblem = {
+  companySlug: string;
+  clientId: string;
+  projectId: string;
+  environmentId: string;
+  appSlug: string;
+  scopes: string[];
+  issue: string;
+};
+
+/** The platform-wide audit of app server credential scopes. */
+export type AppServerCredentialScopeAudit = {
+  totalChecked: number;
+  problemCount: number;
+  problems: AppServerCredentialScopeProblem[];
+};
 
 /**
  * One finished action the app records. `eventId` is the app's own UUID for it; sending it again

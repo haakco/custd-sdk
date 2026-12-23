@@ -8,6 +8,7 @@ use HaakCo\Custd\Fields;
 
 final readonly class NotificationDeliveryStatus
 {
+    /** @param list<NotificationDeliveryAttempt> $attempts */
     public function __construct(
         public int $attemptCount,
         public string $channel,
@@ -24,6 +25,13 @@ final readonly class NotificationDeliveryStatus
         public ?string $sentAt = null,
         public ?string $terminalAt = null,
         public ?NotificationHostingAcceptance $hostingAcceptance = null,
+        public array $attempts = [],
+        public ?string $bouncedAt = null,
+        public ?string $cancelledAt = null,
+        public ?int $lastProviderStatus = null,
+        public ?string $nextAttemptAt = null,
+        public ?string $providerDeliveryStatus = null,
+        public ?string $providerReceiptAt = null,
     ) {
     }
 
@@ -47,6 +55,13 @@ final readonly class NotificationDeliveryStatus
             Fields::optionalString($payload, 'sentAt'),
             Fields::optionalString($payload, 'terminalAt'),
             $acceptance === null ? null : NotificationHostingAcceptance::fromPayload($acceptance),
+            array_map(NotificationDeliveryAttempt::fromPayload(...), Fields::optionalObjects($payload, 'attempts') ?? []),
+            Fields::optionalString($payload, 'bouncedAt'),
+            Fields::optionalString($payload, 'cancelledAt'),
+            Fields::optionalInteger($payload, 'lastProviderStatus'),
+            Fields::optionalString($payload, 'nextAttemptAt'),
+            Fields::optionalString($payload, 'providerDeliveryStatus'),
+            Fields::optionalString($payload, 'providerReceiptAt'),
         );
     }
 }

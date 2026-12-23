@@ -3,13 +3,19 @@
 //!
 //! Request and response shapes follow the admin-api OpenAPI document.
 
+use std::fmt;
+
 use serde::{Deserialize, Serialize};
 
 use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY};
 use crate::measurement::null_as_empty;
-use crate::support_desk::EnvironmentServerCredential;
+use crate::support_desk::{
+    CreateEnvironmentServerCredentialRequest, EnvironmentServerCredential,
+    EnvironmentServerCredentialList, EnvironmentServerCredentialSummary,
+    UpdateEnvironmentServerCredentialRequest,
+};
 use crate::transport::{Method, percent_encode};
 
 /// A usage batch that would register a meter past the app's 32; nothing in it is stored (409).
@@ -130,13 +136,61 @@ pub struct AppDeployCredentialSummary {
     pub created_at: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// A new credential; `client_secret` is in this response only.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppDeployCredential {
     pub app: String,
     pub client_id: String,
     pub client_secret: String,
     pub scope: String,
+}
+
+impl fmt::Debug for AppDeployCredential {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AppDeployCredential")
+            .field("app", &self.app)
+            .field("client_id", &self.client_id)
+            .field("client_secret", &"<redacted>")
+            .field("scope", &self.scope)
+            .finish()
+    }
+}
+
+/// What removing only an app's hosting removed and kept.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostedAppRemovalResult {
+    pub environment_id: String,
+    pub environment_kept: bool,
+    pub credentials_kept: bool,
+    pub files_kept: bool,
+    pub releases_purged: i64,
+    pub site_removed: bool,
+}
+
+/// The app server credentials whose scopes are wrong, across every tenant.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppServerCredentialScopeAudit {
+    pub total_checked: i64,
+    pub problem_count: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub problems: Vec<AppServerCredentialScopeAuditItem>,
+}
+
+/// One app server credential whose scopes are wrong.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppServerCredentialScopeAuditItem {
+    pub client_id: String,
+    pub company_slug: String,
+    pub project_id: String,
+    pub environment_id: String,
+    pub app_slug: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub scopes: Vec<String>,
+    pub issue: String,
 }
 
 /// One finished action an app records. `event_id` is the app's own UUID for
@@ -368,6 +422,13 @@ impl CustdClient {
         )
     }
 
+    /// Remove only an app's hosting: its server apps, releases and hosted Site. The environment,
+    /// its logins, files, secrets and other services stay.
+    pub fn remove_hosted_app_only(&self, slug: &str) -> Result<HostedAppRemovalResult> {
+        let path = format!("/api/v1/admin/apps/{}/hosting", percent_encode(slug));
+        self.call(Method::Delete, &path, NO_BODY)
+    }
+
     /// Repair an app's setup.
     pub fn repair_app(&self, slug: &str, idempotency_key: &str) -> Result<AppSummary> {
         let path = api_path(
@@ -521,10 +582,13 @@ impl CustdClient {
         self.call(Method::Get, &path, NO_BODY)
     }
 
-    /// Create a client-credentials OAuth client holding `apps.audit.write` and
-    /// `apps.usage.write` that reaches only this app's audit and usage writes.
+    /// Create a server credential for an app that reaches the services `request` names.
     /// The secret is in this response only.
-    pub fn create_app_server_credential(&self, slug: &str) -> Result<AppServerCredential> {
+    pub fn create_app_server_credential(
+        &self,
+        slug: &str,
+        request: &CreateEnvironmentServerCredentialRequest,
+    ) -> Result<AppServerCredential> {
         let path = api_path(
             format!(
                 "/api/v1/admin/apps/{}/server-credentials",
@@ -533,7 +597,31 @@ impl CustdClient {
             &[],
             None,
         );
-        self.call(Method::Post, &path, NO_BODY)
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Replace the services an app's server credential reaches.
+    pub fn update_app_server_credential(
+        &self,
+        slug: &str,
+        client_id: &str,
+        request: &UpdateEnvironmentServerCredentialRequest,
+    ) -> Result<EnvironmentServerCredentialSummary> {
+        let path = format!(
+            "/api/v1/admin/apps/{}/server-credentials/{}",
+            percent_encode(slug),
+            percent_encode(client_id)
+        );
+        self.call(Method::Patch, &path, Some(request))
+    }
+
+    /// Check every tenant's app server credentials for wrong scopes (platform operators only).
+    pub fn audit_app_server_credential_scopes(&self) -> Result<AppServerCredentialScopeAudit> {
+        self.call(
+            Method::Get,
+            "/api/v1/admin/platform/app-server-credentials/scope-audit",
+            NO_BODY,
+        )
     }
 
     /// Replace an app's server credential in place and return its one-time secret.
@@ -616,6 +704,6 @@ impl CustdClient {
 pub type PurchaseHandoffCredential = AppDeployCredential;
 pub type PurchaseHandoffCredentialList = AppDeployCredentialList;
 /// A credential an app's own server uses to record its audit events and usage.
-pub type AppServerCredential = AppDeployCredential;
+pub type AppServerCredential = EnvironmentServerCredential;
 /// The metadata of an app's active server credentials.
-pub type AppServerCredentialList = AppDeployCredentialList;
+pub type AppServerCredentialList = EnvironmentServerCredentialList;

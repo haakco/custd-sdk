@@ -3,12 +3,26 @@ from __future__ import annotations
 import json
 import re
 from collections.abc import Mapping
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Literal, NotRequired, TypedDict, cast
 
 from ._wire import decode, query_string
 from .analytics_reads import AnalyticsActiveNow, AnalyticsDashboardSummary, AnalyticsTelemetryEventCount
-from .client import AdminTransport, CustdClient, RequestError, problem_request_error
+from .client import AdminTransport, CustdClient, RequestError, problem_request_error, quote_path
+from .telemetry_queries import (
+    TelemetryDependenciesResponse,
+    TelemetryIncidentContext,
+    TelemetryIncidentRequest,
+    TelemetryLogContextRequest,
+    TelemetryLogFilter,
+    TelemetryLogSearchResponse,
+    TelemetryRuntimeHealthResponse,
+    TelemetrySavedQuery,
+    TelemetrySavedQueryListResponse,
+    TelemetryTraceFilter,
+    TelemetryTraceResponse,
+    TelemetryTraceSearchResponse,
+)
 
 AnalyticsQuerySource = Literal["auto", "postgres", "duckdb", "rollup", "materialized"]
 
@@ -195,6 +209,54 @@ class AnalyticsEventClient:
             raise ValueError("custd: event count requires a date")
         path = "/telemetry/event-count" + query_string({"date": date, "eventType": event_type})
         return decode(AnalyticsTelemetryEventCount, self._request("GET", path))
+
+    def get_telemetry_trace(self, trace_id: str) -> TelemetryTraceResponse:
+        """Return one trace's spans by its 32-hex W3C trace ID."""
+        if not trace_id.strip():
+            raise ValueError("custd: telemetry trace requires a trace ID")
+        return decode(TelemetryTraceResponse, self._request("GET", "/telemetry/traces/" + quote_path(trace_id)))
+
+    def search_telemetry_traces(self, request: TelemetryTraceFilter) -> TelemetryTraceSearchResponse:
+        """Search trace summaries; pass the answer's ``cursor`` as the next ``Cursor`` while ``hasMore``."""
+        return decode(TelemetryTraceSearchResponse, self._request("POST", "/telemetry/traces/search", dict(request)))
+
+    def search_telemetry_logs(self, request: TelemetryLogFilter) -> TelemetryLogSearchResponse:
+        """Search logs, newest first; pass the answer's ``cursor`` as the next ``Cursor`` while ``hasMore``."""
+        return decode(TelemetryLogSearchResponse, self._request("POST", "/telemetry/logs/search", dict(request)))
+
+    def get_telemetry_log_context(self, request: TelemetryLogContextRequest) -> TelemetryLogSearchResponse:
+        """Return the logs around one moment."""
+        # The service reads Window as whole nanoseconds.
+        payload = {**request, "Window": request["Window"] // timedelta(microseconds=1) * 1000}
+        return decode(TelemetryLogSearchResponse, self._request("POST", "/telemetry/logs/context", payload))
+
+    def get_telemetry_dependencies(
+        self, *, from_time: str | None = None, to_time: str | None = None
+    ) -> TelemetryDependenciesResponse:
+        """List which services call which between two RFC 3339 times; the default is the last 24 hours."""
+        path = "/telemetry/dependencies" + query_string({"from": from_time, "to": to_time})
+        return decode(TelemetryDependenciesResponse, self._request("GET", path))
+
+    def get_telemetry_runtime_health(
+        self, *, service: str | None = None, route: str | None = None, window_hours: int | None = None
+    ) -> TelemetryRuntimeHealthResponse:
+        """Return a service or route's error rate, latency and coverage; the default window is 24 hours."""
+        query = query_string({"service": service, "route": route, "windowHours": window_hours})
+        return decode(TelemetryRuntimeHealthResponse, self._request("GET", "/telemetry/health" + query))
+
+    def get_telemetry_incident_context(self, request: TelemetryIncidentRequest) -> TelemetryIncidentContext:
+        """Collect the trace, logs, health and dependencies around one incident."""
+        return decode(TelemetryIncidentContext, self._request("POST", "/telemetry/incidents", dict(request)))
+
+    def list_telemetry_saved_queries(self) -> TelemetrySavedQueryListResponse:
+        return decode(TelemetrySavedQueryListResponse, self._request("GET", "/telemetry/saved-queries"))
+
+    def upsert_telemetry_saved_query(self, request: TelemetrySavedQuery) -> TelemetrySavedQuery:
+        """Save a query, or replace the one ``queryUuid`` names."""
+        return decode(TelemetrySavedQuery, self._request("POST", "/telemetry/saved-queries", dict(request)))
+
+    def delete_telemetry_saved_query(self, query_uuid: str) -> None:
+        self._request("DELETE", "/telemetry/saved-queries/" + quote_path(query_uuid))
 
     def _request(self, method: str, path: str, payload: dict[str, Any] | None = None) -> dict[str, Any]:
         try:

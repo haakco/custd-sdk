@@ -13,6 +13,28 @@ import type {
   AnalyticsEventCount,
   AnalyticsEventCountQuery,
 } from "./analytics-reads.js";
+import {
+  incidentWire,
+  logContextWire,
+  logFilterWire,
+  type TelemetryDependenciesQuery,
+  type TelemetryEnvelope,
+  type TelemetryIncidentContext,
+  type TelemetryIncidentContextRequest,
+  type TelemetryLogContextRequest,
+  type TelemetryLogEntry,
+  type TelemetryLogSearchRequest,
+  type TelemetryRuntimeHealth,
+  type TelemetryRuntimeHealthQuery,
+  type TelemetrySavedQuery,
+  type TelemetrySavedQueryUpsertRequest,
+  type TelemetryServiceDependency,
+  type TelemetryTrace,
+  type TelemetryTraceSearchRequest,
+  type TelemetryTraceSummary,
+  telemetryPath,
+  traceFilterWire,
+} from "./analytics-telemetry.js";
 import type { RequestOptions } from "./index.js";
 import {
   optionalInteger,
@@ -290,6 +312,79 @@ export class AnalyticsEventClient {
     const params = new URLSearchParams({ date: query.date });
     if (query.eventType) params.set("eventType", query.eventType);
     return this.request("GET", `/telemetry/event-count?${params}`, undefined, options);
+  }
+
+  /** Finds the tenant's traces. */
+  searchTelemetryTraces(
+    request: TelemetryTraceSearchRequest = {},
+    options?: RequestOptions,
+  ): Promise<TelemetryEnvelope<TelemetryTraceSummary[]>> {
+    return this.request("POST", "/telemetry/traces/search", traceFilterWire(request), options);
+  }
+
+  /** Reads one trace's spans by its 32-hex W3C trace ID. */
+  async getTelemetryTrace(traceId: string, options?: RequestOptions): Promise<TelemetryEnvelope<TelemetryTrace>> {
+    const trace = traceId.trim();
+    if (!trace) throw new Error("custd: telemetry trace requires a trace ID");
+    return this.request("GET", `/telemetry/traces/${encodeURIComponent(trace)}`, undefined, options);
+  }
+
+  /** Finds the tenant's telemetry logs. */
+  searchTelemetryLogs(
+    request: TelemetryLogSearchRequest = {},
+    options?: RequestOptions,
+  ): Promise<TelemetryEnvelope<TelemetryLogEntry[]>> {
+    return this.request("POST", "/telemetry/logs/search", logFilterWire(request), options);
+  }
+
+  /** Reads the logs on both sides of one moment. */
+  getTelemetryLogContext(
+    request: TelemetryLogContextRequest,
+    options?: RequestOptions,
+  ): Promise<TelemetryEnvelope<TelemetryLogEntry[]>> {
+    return this.request("POST", "/telemetry/logs/context", logContextWire(request), options);
+  }
+
+  /** Reads which services call which, with call counts and latency. */
+  getTelemetryDependencies(
+    query: TelemetryDependenciesQuery = {},
+    options?: RequestOptions,
+  ): Promise<TelemetryEnvelope<TelemetryServiceDependency[]>> {
+    return this.request("GET", telemetryPath("dependencies", query), undefined, options);
+  }
+
+  /** Reads one service's or route's error rate, latency and telemetry coverage. */
+  getTelemetryRuntimeHealth(
+    query: TelemetryRuntimeHealthQuery = {},
+    options?: RequestOptions,
+  ): Promise<TelemetryEnvelope<TelemetryRuntimeHealth>> {
+    return this.request("GET", telemetryPath("health", query), undefined, options);
+  }
+
+  /** Joins the trace, logs, health and dependencies around one incident anchor. */
+  getTelemetryIncidentContext(
+    request: TelemetryIncidentContextRequest,
+    options?: RequestOptions,
+  ): Promise<TelemetryIncidentContext> {
+    return this.request("POST", "/telemetry/incidents", incidentWire(request), options);
+  }
+
+  listTelemetrySavedQueries(options?: RequestOptions): Promise<TelemetryEnvelope<TelemetrySavedQuery[]>> {
+    return this.request("GET", "/telemetry/saved-queries", undefined, options);
+  }
+
+  /** Creates a saved query, or replaces the one `queryUuid` names. */
+  upsertTelemetrySavedQuery(
+    request: TelemetrySavedQueryUpsertRequest,
+    options?: RequestOptions,
+  ): Promise<TelemetrySavedQuery> {
+    return this.request("POST", "/telemetry/saved-queries", request, options);
+  }
+
+  async deleteTelemetrySavedQuery(queryUuid: string, options?: RequestOptions): Promise<void> {
+    const query = queryUuid.trim();
+    if (!query) throw new Error("custd: telemetry saved query requires a query UUID");
+    await this.request<null>("DELETE", `/telemetry/saved-queries/${encodeURIComponent(query)}`, undefined, options);
   }
 }
 

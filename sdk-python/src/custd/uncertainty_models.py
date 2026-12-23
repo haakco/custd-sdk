@@ -220,7 +220,6 @@ class UncertaintyRunDetail(TypedDict):
     information: NotRequired[UncertaintyInformation]
     modelUuid: str
     quantities: list[UncertaintyQuantityResult]
-    queuedRunFailure: NotRequired[UncertaintyQueuedRunFailure]
     runUuid: str
     sampleCount: int
     seed: int

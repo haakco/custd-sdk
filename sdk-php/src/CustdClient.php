@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.179.0";
+    public const VERSION = "3.180.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -494,6 +494,12 @@ final class CustdClient
     public function support(): Support\Client
     {
         return new Support\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    /** The signed-in company's own help tickets with Custd (/api/v1/account/help/tickets). */
+    public function accountHelp(): Support\AccountHelpClient
+    {
+        return new Support\AccountHelpClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
     /** Client-server Support Desk client keyed to one project environment UUID. */

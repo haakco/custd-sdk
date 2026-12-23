@@ -17,6 +17,7 @@ import uuid
 from typing import Any, Literal, NotRequired, TypedDict, cast
 
 from ._wire import decode as _wire_decode
+from ._wire import query_string as _wire_query_string
 from ._wire import request as _wire_request
 from .admin_auth_project_hosting import (
     AppAuditEventBatch,
@@ -41,6 +42,7 @@ from .admin_auth_project_hosting import (
     AppReleaseUploadedFile,
     AppServerCredential,
     AppServerCredentialList,
+    AppServerCredentialScopeAudit,
     AppSignInRequest,
     AppSummary,
     AppUsageBatch,
@@ -55,8 +57,25 @@ from .admin_auth_project_hosting import (
     ClientReleaseList,
     ClientReleaseUploadedFile,
     CreateClientReleaseRequest,
+    CreateEnvironmentServerCredentialRequest,
+    EnvironmentServerCredential,
+    EnvironmentServerCredentialList,
+    EnvironmentServerCredentialSummary,
+    HostedAppRemoval,
     PurchaseHandoffCredential,
     PurchaseHandoffCredentialList,
+    UpdateEnvironmentServerCredentialRequest,
+)
+from .admin_auth_project_roles import (
+    AuthProjectMembershipRoles,
+    AuthProjectMembershipRolesRequest,
+    AuthProjectPermission,
+    AuthProjectPermissionList,
+    AuthProjectPermissionUpsertRequest,
+    AuthProjectRole,
+    AuthProjectRoleCreateRequest,
+    AuthProjectRoleList,
+    AuthProjectRoleUpdateRequest,
 )
 from .app_processing import (
     AppProcessingConfig,
@@ -966,6 +985,7 @@ class AuthEnvironmentHostingRemoval(TypedDict):
     """The hosted application data deleting an environment removed, by kind."""
 
     sites: int
+    errorIssues: int
     releases: int
     releaseObjects: int
     shareCardObjects: int
@@ -1520,6 +1540,86 @@ class AuthProjectAdminClient:
         path = _principal_target_path(target) + "/memberships"
         return cast(ApplicationMembershipContext, self._admin.request("GET", path, None, options))
 
+    def list_permissions(
+        self, project_id: str, environment_id: str, options: AdminRequestOptions | None = None
+    ) -> AuthProjectPermissionList:
+        """List the application permissions the environment defines."""
+        path = f"{_environment_path(project_id, environment_id)}/permissions"
+        return _wire_decode(AuthProjectPermissionList, self._admin.request("GET", path, None, options))
+
+    def upsert_permission(
+        self,
+        project_id: str,
+        environment_id: str,
+        permission_slug: str,
+        body: AuthProjectPermissionUpsertRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AuthProjectPermission:
+        """Define an application permission, or change its name, group and description."""
+        path = f"{_environment_path(project_id, environment_id)}/permissions/{_segment(permission_slug)}"
+        return _wire_decode(AuthProjectPermission, self._admin.request("PUT", path, dict(body), options))
+
+    def delete_permission(
+        self, project_id: str, environment_id: str, permission_slug: str, options: AdminRequestOptions | None = None
+    ) -> None:
+        """Delete a permission no role uses."""
+        path = f"{_environment_path(project_id, environment_id)}/permissions/{_segment(permission_slug)}"
+        self._admin.request("DELETE", path, None, options)
+
+    def list_roles(
+        self,
+        project_id: str,
+        environment_id: str,
+        organisation_id: str | None = None,
+        options: AdminRequestOptions | None = None,
+    ) -> AuthProjectRoleList:
+        """List the environment's application roles and the custom roles of one organisation, when named."""
+        path = f"{_environment_path(project_id, environment_id)}/roles"
+        path += _wire_query_string({"organisationId": organisation_id})
+        return _wire_decode(AuthProjectRoleList, self._admin.request("GET", path, None, options))
+
+    def create_role(
+        self,
+        project_id: str,
+        environment_id: str,
+        body: AuthProjectRoleCreateRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AuthProjectRole:
+        """Create an application role for the environment, or for one organisation when the body names it."""
+        path = f"{_environment_path(project_id, environment_id)}/roles"
+        return _wire_decode(AuthProjectRole, self._admin.request("POST", path, dict(body), options))
+
+    def update_role(
+        self,
+        project_id: str,
+        environment_id: str,
+        role_id: str,
+        body: AuthProjectRoleUpdateRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AuthProjectRole:
+        """Replace a role's name and permission set."""
+        path = f"{_environment_path(project_id, environment_id)}/roles/{_segment(role_id)}"
+        return _wire_decode(AuthProjectRole, self._admin.request("PUT", path, dict(body), options))
+
+    def delete_role(
+        self, project_id: str, environment_id: str, role_id: str, options: AdminRequestOptions | None = None
+    ) -> None:
+        """Delete a custom role no membership holds."""
+        path = f"{_environment_path(project_id, environment_id)}/roles/{_segment(role_id)}"
+        self._admin.request("DELETE", path, None, options)
+
+    def set_membership_roles(
+        self,
+        project_id: str,
+        environment_id: str,
+        membership_id: str,
+        body: AuthProjectMembershipRolesRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> AuthProjectMembershipRoles:
+        """Replace the roles one membership holds."""
+        path = f"{_environment_path(project_id, environment_id)}/memberships/{_segment(membership_id)}/roles"
+        return _wire_decode(AuthProjectMembershipRoles, self._admin.request("PUT", path, dict(body), options))
+
     def delete_project(
         self,
         project_id: str,
@@ -1790,14 +1890,38 @@ class AuthProjectAdminClient:
         return AppServerCredentialList(credentials=response.get("credentials") or [])
 
     def create_app_server_credential(
-        self, slug: str, options: AdminRequestOptions | None = None
+        self,
+        slug: str,
+        request: CreateEnvironmentServerCredentialRequest,
+        options: AdminRequestOptions | None = None,
     ) -> AppServerCredential:
-        """Mint a credential for the app's own server, holding apps.audit.write and apps.usage.write.
+        """Mint a credential for the app's own server, holding only the chosen services. Secret is shown once."""
+        path = f"{_app_path(slug)}/server-credentials"
+        return _wire_decode(AppServerCredential, self._admin.request("POST", path, dict(request), options))
 
-        It reaches only this app's audit and usage writes; store its secret now.
+    def update_app_server_credential(
+        self,
+        slug: str,
+        client_id: str,
+        request: UpdateEnvironmentServerCredentialRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> EnvironmentServerCredentialSummary:
+        """Replace the services an app server credential may use; its secret stays the same."""
+        path = f"{_app_path(slug)}/server-credentials/{_segment(client_id)}"
+        return _wire_decode(
+            EnvironmentServerCredentialSummary, self._admin.request("PATCH", path, dict(request), options)
+        )
+
+    def audit_app_server_credential_scopes(
+        self, options: AdminRequestOptions | None = None
+    ) -> AppServerCredentialScopeAudit:
+        """Report every company's live server credentials whose scopes are empty or unreadable.
+
+        Read-only, and only for Custd platform operators.
         """
-        return cast(
-            AppServerCredential, self._admin.request("POST", f"{_app_path(slug)}/server-credentials", None, options)
+        return _wire_decode(
+            AppServerCredentialScopeAudit,
+            self._admin.request("GET", "/platform/app-server-credentials/scope-audit", None, options),
         )
 
     def delete_app_server_credential(
@@ -2119,6 +2243,12 @@ class AuthProjectAdminClient:
             self._admin.request("PUT", path, dict(request), options),
         )
 
+    def remove_hosted_app_only(self, slug: str, options: AdminRequestOptions | None = None) -> HostedAppRemoval:
+        """Remove an app's hosting; the answer says what was removed and what was kept."""
+        return _wire_decode(
+            HostedAppRemoval, self._admin.request("DELETE", f"{_app_path(slug)}/hosting", None, options)
+        )
+
     def pause_app(self, slug: str, options: AdminRequestOptions | None = None) -> AppSummary:
         return self._app_action(slug, "pause", None, options)
 
@@ -2415,39 +2545,6 @@ def _environment_server_credentials_path(environment_id: str) -> str:
     if not trimmed:
         raise ValueError("custd: environment_id is required")
     return f"/environments/{urllib.parse.quote(trimmed, safe='')}/server-credentials"
-
-
-class CreateEnvironmentServerCredentialRequest(TypedDict, total=False):
-    services: list[str]
-    allowSupportErase: bool
-
-
-class UpdateEnvironmentServerCredentialRequest(TypedDict):
-    services: list[str]
-    allowSupportErase: NotRequired[bool]
-
-
-class EnvironmentServerCredential(TypedDict):
-    clientId: str
-    clientSecret: str
-    scope: str
-    app: NotRequired[str]
-    environmentId: NotRequired[str]
-    scopes: NotRequired[list[str]]
-    services: NotRequired[list[str]]
-
-
-class EnvironmentServerCredentialSummary(TypedDict):
-    clientId: str
-    createdAt: str
-    app: NotRequired[str]
-    environmentId: NotRequired[str]
-    scopes: NotRequired[list[str]]
-    services: NotRequired[list[str]]
-
-
-class EnvironmentServerCredentialList(TypedDict):
-    credentials: list[EnvironmentServerCredentialSummary]
 
 
 def _app_release(release: dict[str, Any]) -> AppRelease:

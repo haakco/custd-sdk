@@ -19,6 +19,7 @@ use HaakCo\Custd\Admin\Site\MobileErrorKeyRotateRequest;
 use HaakCo\Custd\Admin\Site\MobileErrorKeyRotateResponse;
 use HaakCo\Custd\Admin\Site\ServerErrorSite;
 use HaakCo\Custd\Admin\Site\ServerErrorSiteEnabledRequest;
+use HaakCo\Custd\Admin\Site\ServerErrorSiteKeyResponse;
 use HaakCo\Custd\Admin\Site\Site;
 use HaakCo\Custd\Admin\Site\SiteAppEnvironmentLinkRequest;
 use HaakCo\Custd\Admin\Site\SiteCreateRequest;
@@ -124,9 +125,9 @@ final class SiteClient
     /**
      * Rotate the write key of an environment's managed server error Site.
      */
-    public function rotateEnvironmentServerErrorSiteKey(string $environmentId, ?string $companySlug = null): SiteWriteKeyResponse
+    public function rotateEnvironmentServerErrorSiteKey(string $environmentId, ?string $companySlug = null): ServerErrorSiteKeyResponse
     {
-        return SiteWriteKeyResponse::fromPayload($this->http->object('POST', '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-error-site/rotate-key', ['companySlug' => $companySlug], null));
+        return ServerErrorSiteKeyResponse::fromPayload($this->http->object('POST', '/api/v1/admin/environments/' . rawurlencode($environmentId) . '/server-error-site/rotate-key', ['companySlug' => $companySlug], null));
     }
 
     /**

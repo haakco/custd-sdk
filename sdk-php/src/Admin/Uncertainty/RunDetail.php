@@ -25,7 +25,6 @@ final readonly class RunDetail
         public int $versionNumber,
         public ?Decision $decision = null,
         public ?Information $information = null,
-        public ?QueuedRunFailure $queuedRunFailure = null,
         public ?Sensitivity $sensitivity = null,
         public ?string $sensitivityOutput = null,
         public ?string $sourceForecastRunUuid = null,
@@ -36,7 +35,6 @@ final readonly class RunDetail
     {
         $decision = Fields::optionalObject($payload, 'decision');
         $information = Fields::optionalObject($payload, 'information');
-        $queuedRunFailure = Fields::optionalObject($payload, 'queuedRunFailure');
         $sensitivity = Fields::optionalObject($payload, 'sensitivity');
 
         return new self(
@@ -51,7 +49,6 @@ final readonly class RunDetail
             Fields::integer($payload, 'versionNumber'),
             $decision === null ? null : Decision::fromPayload($decision),
             $information === null ? null : Information::fromPayload($information),
-            $queuedRunFailure === null ? null : QueuedRunFailure::fromPayload($queuedRunFailure),
             $sensitivity === null ? null : Sensitivity::fromPayload($sensitivity),
             Fields::optionalString($payload, 'sensitivityOutput'),
             Fields::optionalString($payload, 'sourceForecastRunUuid'),

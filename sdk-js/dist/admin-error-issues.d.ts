@@ -148,8 +148,10 @@ export type ErrorSourceMapListQuery = {
     siteUuid?: string;
     releaseName?: string;
 };
+/** `truncated` is true when more maps match than the newest 200 listed: narrow by Site or release. */
 export type ErrorSourceMapListResponse = {
     sourceMaps: ErrorSourceMapSummary[];
+    truncated: boolean;
 };
 export type UploadErrorSourceMapRequest = {
     siteUuid: string;
@@ -177,6 +179,10 @@ export type ReleaseCommitSummary = {
     commitSha: string;
     updatedAt: string;
     activeUntil?: string;
+};
+/** The commits of the releases still in retention. */
+export type ReleaseRetentionHorizon = {
+    releases: ReleaseCommitSummary[];
 };
 export type MobileErrorKey = {
     keyUuid: string;
@@ -266,6 +272,8 @@ export declare class ErrorIssueAdminClient {
     deleteErrorSourceMap(sourceMapUuid: string, companySlug?: string): Promise<void>;
     deleteErrorSourceMapsByRelease(query: DeleteErrorSourceMapsByReleaseQuery): Promise<SourceMapReleaseDeleteResponse>;
     upsertReleaseCommit(request: ReleaseCommitRequest, companySlug?: string): Promise<ReleaseCommitSummary>;
+    /** Reads the releases still in retention, with the commit each was built from. */
+    getReleaseRetentionHorizon(companySlug?: string): Promise<ReleaseRetentionHorizon>;
     listErrorIssueExports(companySlug?: string): Promise<ErrorIssueExportListResponse>;
     createErrorIssueExport(request: ErrorIssueExportRequest, companySlug?: string): Promise<ErrorIssueExport>;
     getErrorIssueExport(exportUuid: string, companySlug?: string): Promise<ErrorIssueExport>;

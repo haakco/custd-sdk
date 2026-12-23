@@ -3,6 +3,7 @@
 // It reads a tenant's own ingested events, including payloads, behind the dedicated
 // `events.read` scope. Effective-tenant authority is enforced server-side, so the caller
 // never supplies a tenant slug — the credential already names the tenant.
+import { incidentWire, logContextWire, logFilterWire, telemetryPath, traceFilterWire, } from "./analytics-telemetry.js";
 import { optionalInteger, optionalRecord, optionalString, requireBoolean, requireInteger, requireObjectList, requireRecord, requireString, } from "./response-validation.js";
 const ANALYTICS_RANGE_QUERY_SOURCES = ["", "auto", "duckdb"];
 /** The longest inclusive range the service accepts, in days. */
@@ -102,6 +103,50 @@ export class AnalyticsEventClient {
         if (query.eventType)
             params.set("eventType", query.eventType);
         return this.request("GET", `/telemetry/event-count?${params}`, undefined, options);
+    }
+    /** Finds the tenant's traces. */
+    searchTelemetryTraces(request = {}, options) {
+        return this.request("POST", "/telemetry/traces/search", traceFilterWire(request), options);
+    }
+    /** Reads one trace's spans by its 32-hex W3C trace ID. */
+    async getTelemetryTrace(traceId, options) {
+        const trace = traceId.trim();
+        if (!trace)
+            throw new Error("custd: telemetry trace requires a trace ID");
+        return this.request("GET", `/telemetry/traces/${encodeURIComponent(trace)}`, undefined, options);
+    }
+    /** Finds the tenant's telemetry logs. */
+    searchTelemetryLogs(request = {}, options) {
+        return this.request("POST", "/telemetry/logs/search", logFilterWire(request), options);
+    }
+    /** Reads the logs on both sides of one moment. */
+    getTelemetryLogContext(request, options) {
+        return this.request("POST", "/telemetry/logs/context", logContextWire(request), options);
+    }
+    /** Reads which services call which, with call counts and latency. */
+    getTelemetryDependencies(query = {}, options) {
+        return this.request("GET", telemetryPath("dependencies", query), undefined, options);
+    }
+    /** Reads one service's or route's error rate, latency and telemetry coverage. */
+    getTelemetryRuntimeHealth(query = {}, options) {
+        return this.request("GET", telemetryPath("health", query), undefined, options);
+    }
+    /** Joins the trace, logs, health and dependencies around one incident anchor. */
+    getTelemetryIncidentContext(request, options) {
+        return this.request("POST", "/telemetry/incidents", incidentWire(request), options);
+    }
+    listTelemetrySavedQueries(options) {
+        return this.request("GET", "/telemetry/saved-queries", undefined, options);
+    }
+    /** Creates a saved query, or replaces the one `queryUuid` names. */
+    upsertTelemetrySavedQuery(request, options) {
+        return this.request("POST", "/telemetry/saved-queries", request, options);
+    }
+    async deleteTelemetrySavedQuery(queryUuid, options) {
+        const query = queryUuid.trim();
+        if (!query)
+            throw new Error("custd: telemetry saved query requires a query UUID");
+        await this.request("DELETE", `/telemetry/saved-queries/${encodeURIComponent(query)}`, undefined, options);
     }
 }
 // appendLogDimensionFilters copies the promoted log-dimension filters onto the

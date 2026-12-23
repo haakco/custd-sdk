@@ -28,6 +28,7 @@ final readonly class HostingRemoval
         public int $alertSubscriptions,
         public int $alertWebhooks,
         public int $alertDeliveries,
+        public int $errorIssues,
     ) {
     }
 
@@ -49,6 +50,7 @@ final readonly class HostingRemoval
             Fields::integer($payload, 'alertSubscriptions'),
             Fields::integer($payload, 'alertWebhooks'),
             Fields::integer($payload, 'alertDeliveries'),
+            Fields::integer($payload, 'errorIssues'),
         );
     }
 }

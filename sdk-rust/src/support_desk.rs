@@ -862,7 +862,8 @@ pub struct UpdateEnvironmentServerCredentialRequest {
     pub allow_support_erase: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// A new or replaced server credential; `client_secret` is in this response only.
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EnvironmentServerCredential {
     pub client_id: String,
@@ -876,6 +877,20 @@ pub struct EnvironmentServerCredential {
     pub scopes: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub services: Vec<String>,
+}
+
+impl fmt::Debug for EnvironmentServerCredential {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("EnvironmentServerCredential")
+            .field("client_id", &self.client_id)
+            .field("client_secret", &"<redacted>")
+            .field("app", &self.app)
+            .field("environment_id", &self.environment_id)
+            .field("scope", &self.scope)
+            .field("scopes", &self.scopes)
+            .field("services", &self.services)
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

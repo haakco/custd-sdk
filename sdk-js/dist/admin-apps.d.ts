@@ -127,6 +127,15 @@ export type AppNativeSignInRequest = {
     customScheme?: string;
     expectedRevision: number;
 };
+/** What removing only an app's hosting deleted and kept. */
+export type HostedAppRemoval = {
+    environmentId: string;
+    siteRemoved: boolean;
+    releasesPurged: number;
+    filesKept: boolean;
+    environmentKept: boolean;
+    credentialsKept: boolean;
+};
 export declare function appPath(slug: string): string;
 export type PurchaseHandoffCredential = AppDeployCredential;
 export type PurchaseHandoffCredentialList = AppDeployCredentialList;

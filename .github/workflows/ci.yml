@@ -410,7 +410,7 @@ jobs:
       - name: Check SDK identity constants
         run: bash scripts/check-sdk-version-identity.sh
       - name: Check SDK route coverage against the Custd snapshot
-        run: python3 scripts/check-sdk-surface.py
+        run: python3 scripts/check-sdk-surface.py --complete
       - name: Test the CI job selector
         run: bash scripts/test-select-ci-jobs.sh
       - name: Test release mirror publisher

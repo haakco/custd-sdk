@@ -12,7 +12,7 @@ use HaakCo\Custd\Fields;
 final readonly class AppServerCredentialList
 {
     /**
-     * @param list<AppDeployCredentialSummary> $credentials
+     * @param list<EnvironmentServerCredentialSummary> $credentials
      */
     public function __construct(
         public array $credentials,
@@ -22,7 +22,7 @@ final readonly class AppServerCredentialList
     public static function fromPayload(\stdClass $payload): self
     {
         return new self(
-            array_map(AppDeployCredentialSummary::fromPayload(...), Fields::objects($payload, 'credentials')),
+            array_map(EnvironmentServerCredentialSummary::fromPayload(...), Fields::objects($payload, 'credentials')),
         );
     }
 }

@@ -312,6 +312,33 @@ pub struct AppHostingFleetMigration {
     pub targets: Vec<AppHostingFleetMigrationTarget>,
 }
 
+/// The retained database backups that can be prepared as a restorable export, and the state of that
+/// catalogue.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingBackupSourceList {
+    pub status: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failure_reason: Option<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub sources: Vec<AppHostingBackupSource>,
+}
+
+/// One retained database backup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingBackupSource {
+    pub id: String,
+    pub label: String,
+    pub format: String,
+    pub scope_label: String,
+    pub restore_tool: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub captured_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+}
+
 /// Request to restore one organisation's database from PITR. `confirm` must be true.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -806,6 +833,9 @@ pub struct AppHostingBucketObjectRestore {
 pub struct AppHostingGitHubConnect {
     pub expires_at: String,
     pub install_url: String,
+    /// Where someone who already installed the app authorises it instead.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub authorize_url: Option<String>,
 }
 
 /// What GitHub's redirect gave the callback page.
@@ -814,13 +844,32 @@ pub struct AppHostingGitHubConnect {
 pub struct AppHostingGitHubCallbackRequest {
     pub state: String,
     pub code: String,
-    pub installation_id: i64,
+    /// Unset when GitHub redirected from an authorisation instead of an install.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub installation_id: Option<i64>,
 }
 
 /// The verified installation and the repositories the company may select.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingGitHubCallback {
+    pub account_login: String,
+    #[serde(deserialize_with = "null_as_empty")]
+    pub repositories: Vec<AppHostingGitHubRepository>,
+    pub installation_id: i64,
+    /// Every installation the person can see, when they authorised instead of installing.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub installations: Vec<AppHostingGitHubCallbackInstallation>,
+}
+
+/// One installation and the repositories the company may select from it.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingGitHubCallbackInstallation {
     pub account_login: String,
     #[serde(deserialize_with = "null_as_empty")]
     pub repositories: Vec<AppHostingGitHubRepository>,
@@ -1298,6 +1347,30 @@ impl CustdClient {
         key: &str,
     ) -> Result<AppHostingScheduleRunAccepted> {
         self.call(Method::Post, &schedule_path(env, key, "/run")?, NO_BODY)
+    }
+
+    /// List the environment's retained database backups.
+    pub fn list_app_hosting_database_backup_sources(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingBackupSourceList> {
+        self.call(
+            Method::Get,
+            &app_hosting_path(env, "/database-backup-sources")?,
+            NO_BODY,
+        )
+    }
+
+    /// Ask Hosting to refresh the environment's catalogue of retained database backups.
+    pub fn refresh_app_hosting_database_backup_sources(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingBackupSourceList> {
+        self.call(
+            Method::Post,
+            &app_hosting_path(env, "/database-backup-sources/refresh")?,
+            NO_BODY,
+        )
     }
 
     /// List every per-organisation PostgreSQL database in the project environment.

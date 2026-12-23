@@ -13,6 +13,7 @@ final readonly class SourceMapListResponse
      */
     public function __construct(
         public array $sourceMaps,
+        public bool $truncated = false,
     ) {
     }
 
@@ -20,6 +21,7 @@ final readonly class SourceMapListResponse
     {
         return new self(
             array_map(SourceMapSummary::fromPayload(...), Fields::optionalObjects($payload, 'sourceMaps') ?? []),
+            Fields::boolean($payload, 'truncated'),
         );
     }
 }

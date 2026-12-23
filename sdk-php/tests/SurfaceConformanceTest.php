@@ -749,7 +749,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api DELETE /api/v1/admin/data-label-assignments/schema-fields/{assignmentUuid}', 'DELETE', ['assignmentUuid' => self::A], fn (CustdClient $c) => $c->adminDataLabels()->removeSchemaFieldAssignment(self::A)],
         ];
 
-        return array_merge($rows, Surface\TypedClientRows::rows(), Surface\AppHostingRows::rows(), Surface\Wave2ClientRows::rows(), self::handRows());
+        return array_merge($rows, Surface\TypedClientRows::rows(), Surface\AppHostingRows::rows(), Surface\Wave2ClientRows::rows(), Surface\Wave3ClientRows::rows(), self::handRows());
     }
 
     /**

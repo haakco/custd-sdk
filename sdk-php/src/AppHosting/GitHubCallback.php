@@ -9,11 +9,15 @@ use HaakCo\Custd\Fields;
 /** The verified installation and the repositories the company may select. */
 final readonly class GitHubCallback
 {
-    /** @param list<GitHubRepository> $repositories */
+    /**
+     * @param list<GitHubRepository> $repositories
+     * @param list<GitHubCallbackInstallation> $installations
+     */
     public function __construct(
         public string $accountLogin,
         public int $installationId,
         public array $repositories,
+        public array $installations = [],
     ) {
     }
 
@@ -23,6 +27,7 @@ final readonly class GitHubCallback
             Fields::string($payload, 'accountLogin'),
             Fields::integer($payload, 'installationId'),
             array_map(GitHubRepository::fromPayload(...), Fields::optionalObjects($payload, 'repositories') ?? []),
+            array_map(GitHubCallbackInstallation::fromPayload(...), Fields::optionalObjects($payload, 'installations') ?? []),
         );
     }
 }

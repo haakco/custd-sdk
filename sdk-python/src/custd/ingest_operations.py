@@ -6,7 +6,8 @@ generated-data cleanup jobs. ``client.admin.get_account`` reads the caller's acc
 
 The module functions are the credential-free collector routes: ``collect_event`` and
 ``collect_events`` send browser events with a Site's public write key, ``ErrorCaptureClient``
-relays allowlisted error metadata to the Sentry-compatible envelope route, and
+relays allowlisted error metadata to the Sentry-compatible envelope route,
+``MobileErrorCaptureClient`` sends a mobile app's errors from before sign-in, and
 ``read_shared_site_report`` and ``read_auth_domain_monitoring_inventory`` read with a share token
 or a monitoring key as their only authority.
 """
@@ -20,21 +21,24 @@ import re
 import threading
 import time
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Literal, NotRequired, Self, TypedDict, cast
 
-from ._wire import decode, public_request, request
+from ._wire import answer, decode, public_request, request
 from .admin_site_insights import SiteReport
 from .client import (
     AdminClient,
     AdminTransport,
     EventEnvelope,
     RequestError,
+    RetryableError,
+    TransportResult,
     ValidationError,
     apply_environment_label,
     assert_secure_or_local_http,
     default_admin_transport,
+    no_redirect_transport,
     prepare_event,
     quote_path,
     validate_event,
@@ -531,6 +535,46 @@ class ErrorCaptureResult(TypedDict):
     status: NotRequired[int]
 
 
+MobileErrorPlatform = Literal["javascript", "react-native", "ios", "android"]
+MobileErrorMode = Literal["handled", "unhandled"]
+
+
+class MobileErrorFrame(TypedDict):
+    """One stack frame; ``filename`` is relative and ``lineno`` starts at 1."""
+
+    filename: str
+    lineno: int
+    colno: NotRequired[int]
+    function: NotRequired[str]
+
+
+class MobileErrorReport(TypedDict):
+    """The whole allowlisted report, with 1 to 24 frames. There is no field for a message."""
+
+    platform: MobileErrorPlatform
+    exceptionType: str
+    frames: list[MobileErrorFrame]
+    mode: MobileErrorMode
+    environment: str
+    eventId: NotRequired[str]
+    release: NotRequired[str]
+    correlationId: NotRequired[str]
+    userKeyHash: NotRequired[str]
+
+
+class MobileErrorCaptureResult(TypedDict):
+    """What became of one report.
+
+    ``status`` is absent when Custd did not answer. ``eventId`` comes with an accepted report and
+    ``retryAfterSeconds`` with a limited one.
+    """
+
+    outcome: Literal["accepted", "limited", "rejected", "unavailable"]
+    status: NotRequired[int]
+    eventId: NotRequired[str]
+    retryAfterSeconds: NotRequired[int]
+
+
 class AuthDomainMonitoringInventory(TypedDict):
     hosts: list[str]
     retiredHosts: list[str]
@@ -749,6 +793,13 @@ _CAPTURE_FILENAME = re.compile(r"^[A-Za-z0-9_.+\[\]-]{1,128}\.(go|[cm]?js|jsx|ts
 _CAPTURE_ID = re.compile(r"^[a-f0-9]{32}$")
 _CAPTURE_CORRELATION = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")
 _CAPTURE_USER_KEY_HASH = re.compile(r"^[a-f0-9]{64}$")
+MOBILE_ERROR_KEY_HEADER = "X-Custd-Mobile-Key"
+MOBILE_ERROR_PLATFORMS: tuple[MobileErrorPlatform, ...] = ("javascript", "react-native", "ios", "android")
+MOBILE_ERROR_MAX_FRAMES = 24
+_MOBILE_KEY = re.compile(r"site_mk_[A-Za-z0-9_-]{32,128}")
+_MOBILE_FUNCTION = re.compile(r"[A-Za-z0-9_.$<>:/\[\]()+-]{1,128}")
+_MOBILE_MAX_FILENAME_BYTES = 256
+_MOBILE_UNSAFE_FILENAME = re.compile(r"[\x00-\x1f\x7f?#]|://|^[/\\]|^.:|(?:^|[/\\])\.\.(?:[/\\]|$)", re.DOTALL)
 _SCRUB_SECRET_PATTERNS = (
     re.compile(r"site_pk_[A-Za-z0-9_-]+"),
     re.compile(r"(?i)bearer\s+[A-Za-z0-9._~+/=-]+"),
@@ -956,3 +1007,94 @@ def _valid_frame(frame: dict[str, Any]) -> bool:
         and isinstance(colno, int)
         and 0 <= colno <= 2**31 - 1
     )
+
+
+class MobileErrorCaptureClient:
+    """Sends a mobile app's errors from before sign-in, with a Site's ``site_mk_`` mobile error key.
+
+    Like ``ErrorCaptureClient`` it never retries and reports failures as outcomes, not exceptions.
+    """
+
+    def __init__(self, base_url: str, *, mobile_key: str, transport: AdminTransport | None = None) -> None:
+        self._base_url = base_url.rstrip("/")
+        assert_secure_or_local_http(self._base_url, "base_url")
+        if not _MOBILE_KEY.fullmatch(mobile_key):
+            raise ValueError("custd: mobile_key must be a site_mk_ mobile error key")
+        self._mobile_key = mobile_key
+        # A followed redirect would carry the key to another address.
+        self._transport = transport or no_redirect_transport
+
+    def capture(self, report: MobileErrorReport) -> MobileErrorCaptureResult:
+        """Send one report. Only the allowlisted fields leave; an invalid report is rejected unsent."""
+        payload = _allowlisted(report, MobileErrorReport)
+        frames = report.get("frames") or []
+        if not _valid_mobile_report(payload) or not all(_valid_mobile_frame(frame) for frame in frames):
+            return MobileErrorCaptureResult(outcome="rejected")
+        payload["frames"] = [_allowlisted(frame, MobileErrorFrame) for frame in frames]
+        headers = {"Content-Type": "application/json", MOBILE_ERROR_KEY_HEADER: self._mobile_key}
+        url = self._base_url + "/api/v1/errors/mobile/intake"
+        try:
+            result = self._transport("POST", url, payload, headers, ERROR_CAPTURE_TIMEOUT_SECONDS)
+        except (OSError, RequestError, RetryableError):
+            return MobileErrorCaptureResult(outcome="unavailable")
+        return _mobile_capture_result(result)
+
+
+def _allowlisted(value: Mapping[str, Any], dto: type) -> dict[str, Any]:
+    return {key: value[key] for key in dto.__annotations__ if value.get(key) is not None}
+
+
+def _valid_mobile_report(report: dict[str, Any]) -> bool:
+    patterns = (
+        ("exceptionType", _CAPTURE_TYPE, True),
+        ("environment", _CAPTURE_ENVIRONMENT, True),
+        ("eventId", _CAPTURE_ID, False),
+        ("release", _CAPTURE_RELEASE, False),
+        ("correlationId", _CAPTURE_CORRELATION, False),
+        ("userKeyHash", _CAPTURE_USER_KEY_HASH, False),
+    )
+    return (
+        report.get("platform") in MOBILE_ERROR_PLATFORMS
+        and report.get("mode") in ERROR_CAPTURE_MODES
+        and 1 <= len(report.get("frames", [])) <= MOBILE_ERROR_MAX_FRAMES
+        and all(
+            pattern.fullmatch(str(report[name])) if name in report else not required
+            for name, pattern, required in patterns
+        )
+    )
+
+
+def _valid_mobile_frame(frame: MobileErrorFrame) -> bool:
+    filename = frame.get("filename", "")
+    lineno = frame.get("lineno")
+    colno = frame.get("colno", 0)
+    return (
+        0 < len(filename.encode("utf-8")) <= _MOBILE_MAX_FILENAME_BYTES
+        and not _MOBILE_UNSAFE_FILENAME.search(filename)
+        and isinstance(lineno, int)
+        and lineno >= 1
+        and isinstance(colno, int)
+        and colno >= 0
+        and ("function" not in frame or bool(_MOBILE_FUNCTION.fullmatch(frame["function"])))
+    )
+
+
+def _mobile_capture_result(result: TransportResult) -> MobileErrorCaptureResult:
+    status = int(result["status"])
+    if status == 429:
+        headers = {str(key).lower(): str(value) for key, value in (result.get("headers") or {}).items()}
+        seconds = headers.get("retry-after", "").strip()
+        retry_after = int(seconds) if seconds.isdecimal() else 1
+        return MobileErrorCaptureResult(outcome="limited", status=status, retryAfterSeconds=retry_after)
+    if status >= 500:
+        return MobileErrorCaptureResult(outcome="unavailable", status=status)
+    if not 200 <= status < 300:
+        return MobileErrorCaptureResult(outcome="rejected", status=status)
+    accepted = MobileErrorCaptureResult(outcome="accepted", status=status)
+    try:
+        body = answer(status, result.get("body"), "mobile error intake")
+    except ValueError:
+        return accepted
+    if isinstance(body, dict) and isinstance(body.get("eventId"), str):
+        accepted["eventId"] = body["eventId"]
+    return accepted

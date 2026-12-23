@@ -2,10 +2,13 @@
 //!
 //! Request and response shapes follow the admin-api OpenAPI document.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
 use crate::Result;
-use crate::admin_sites::{Site, SiteWriteKeyResponse};
+use crate::admin_sites::Site;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::CustdClient;
 use crate::measurement::null_as_empty;
@@ -64,6 +67,8 @@ pub struct ErrorIssueDetail {
     pub issue: ErrorIssue,
     pub latest_event: ErrorIssueEvent,
     pub latest_event_uuid: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub symbolication_status: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -103,6 +108,136 @@ pub struct ErrorIssueEvent {
     pub site_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub truncated: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub breadcrumbs: Vec<ErrorIssueBreadcrumb>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub contexts: BTreeMap<String, BTreeMap<String, Value>>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub extra: BTreeMap<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logger: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request: Option<ErrorIssueRequestContext>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub span_id: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub tags: BTreeMap<String, String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub threads: Vec<ErrorIssueThread>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trace_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transaction: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub user: Option<ErrorIssueUserContext>,
+}
+
+/// One thing that happened before an error.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorIssueBreadcrumb {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub data: BTreeMap<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub level: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub timestamp: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub r#type: Option<String>,
+}
+
+/// The HTTP request an error happened in.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorIssueRequestContext {
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub headers: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub query: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub route: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status_code: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// One thread at the time of an error.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorIssueThread {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub crashed: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub frames: Vec<ErrorIssueFrame>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+}
+
+/// The user an error happened to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorIssueUserContext {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ip_address: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -156,6 +291,12 @@ pub struct ErrorIssueFrame {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub pre_context: Vec<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub vars: BTreeMap<String, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -288,6 +429,17 @@ pub struct ServerErrorSite {
     pub site: Site,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub write_key: Option<String>,
+    /// Whether the app received the write key. If not, set it there yourself.
+    pub synced: bool,
+}
+
+/// A server error Site's new write key.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerErrorSiteKeyResponse {
+    pub write_key: String,
+    /// Whether the app received the new write key. If not, set it there yourself.
+    pub synced: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -327,6 +479,8 @@ pub struct ErrorSourceMapSummary {
 pub struct ErrorSourceMapListResponse {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub source_maps: Vec<ErrorSourceMapSummary>,
+    /// True when more maps match than the newest 200 listed. Narrow by Site or release.
+    pub truncated: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -363,6 +517,13 @@ pub struct ReleaseCommitSummary {
     pub release_name: String,
     pub repository: String,
     pub updated_at: String,
+}
+
+/// The active releases whose commit indexes must be kept.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ReleaseRetentionHorizon {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub releases: Vec<ReleaseCommitSummary>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -676,7 +837,7 @@ impl CustdClient {
         &self,
         environment_id: &str,
         company_slug: Option<&str>,
-    ) -> Result<SiteWriteKeyResponse> {
+    ) -> Result<ServerErrorSiteKeyResponse> {
         let path = api_path(
             format!(
                 "/api/v1/admin/environments/{}/server-error-site/rotate-key",
@@ -830,6 +991,19 @@ impl CustdClient {
     ) -> Result<ReleaseCommitSummary> {
         let path = api_path("/api/v1/releases/commits".to_owned(), &[], company_slug);
         self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List the active releases whose commit indexes must be kept.
+    pub fn get_release_retention_horizon(
+        &self,
+        company_slug: Option<&str>,
+    ) -> Result<ReleaseRetentionHorizon> {
+        let path = api_path(
+            "/api/v1/releases/retention-horizon".to_owned(),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     /// List error issue exports for a tenant.

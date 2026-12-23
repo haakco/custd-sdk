@@ -12,6 +12,7 @@ final readonly class ServerErrorSite
         public bool $created,
         public Site $site,
         public ?string $writeKey = null,
+        public bool $synced = false,
     ) {
     }
 
@@ -21,6 +22,7 @@ final readonly class ServerErrorSite
             Fields::boolean($payload, 'created'),
             Site::fromPayload(Fields::object($payload, 'site')),
             Fields::optionalString($payload, 'writeKey'),
+            Fields::boolean($payload, 'synced'),
         );
     }
 }

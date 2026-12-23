@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin\App;
 
-/** Replaces the selected services and scopes on an environment server credential. */
+/** Replaces the selected services and scopes on an app or environment server credential. */
 final readonly class UpdateEnvironmentServerCredentialRequest
 {
     /** @param list<string> $services */

@@ -12,6 +12,8 @@
 //! - [`CustdClient`] also runs measurement predictions, decisions and project changes, time plans,
 //!   workflow timings, uncertainty models and reporting packs (Admin API), and the tenant's
 //!   reporting, event queries, measurement reads and prepared-data receipts (Analytics API).
+//! - [`CustdClient`] also reads the tenant's telemetry (traces, logs, service dependencies, route
+//!   health and incidents) and the signed-in company's own help tickets with Custd.
 //! - [`CustdClient`] also administers the platform and the tenant: tenants, users and roles,
 //!   company roles and superusers, OAuth clients and admissions, impersonation, jobs and scheduled
 //!   tasks, row-level security, storage and usage, audit and accounting, privacy, retention,
@@ -20,6 +22,7 @@
 //! - [`CustdClient`] also sends events and raw lines, manages event schemas and parsers, and runs
 //!   the ingest operations: monitoring, diagnostics and generated-data cleanup plans and jobs.
 //! - [`SiteCollector`] collects events and captures errors with a Site's public write key.
+//! - [`capture_mobile_error`] reports a mobile app's pre-sign-in error with a Site's mobile key.
 //! - [`get_site_config`], [`read_shared_site_report`], [`read_app_host_discovery`],
 //!   [`read_public_status_page`] and the other public routes take no bearer token.
 //! - [`submit_site_heartbeat`], [`submit_private_uptime`] and [`get_private_uptime_work`] report for
@@ -36,6 +39,7 @@
 //!
 //! Every call is blocking. Every request reports this release in `X-Custd-Sdk`.
 
+mod account_help;
 mod admin_actions;
 mod admin_apps;
 mod admin_sites;
@@ -61,6 +65,7 @@ mod auth_project_client_releases;
 mod auth_project_directories;
 mod auth_project_domains;
 mod auth_project_releases;
+mod auth_project_roles;
 mod auth_projects;
 mod auth_takeover;
 mod browser_login;
@@ -87,6 +92,7 @@ mod measurement;
 mod measurement_predictions;
 mod measurement_projects;
 mod measurement_reads;
+mod mobile_error_capture;
 mod native_sign_in;
 mod notifications;
 mod oauth_clients;
@@ -108,6 +114,7 @@ mod site_analytics;
 mod site_collector;
 mod site_dmarc;
 mod site_dns;
+mod site_domain_moves;
 mod site_domains;
 mod site_findings;
 mod site_insights_admin;
@@ -127,6 +134,7 @@ mod storefront;
 mod subject_exports;
 mod support_desk;
 mod system_operations;
+mod telemetry;
 mod tenant_manifest;
 mod tenant_storage;
 mod tenants;
@@ -165,18 +173,19 @@ pub use app_hosting::{
     APP_HOSTING_LOG_HISTORY_RANGE_TOO_LONG_CODE, APP_HOSTING_LOG_HISTORY_TOO_OLD_CODE,
     APP_HOSTING_NO_DATABASE_CODE, APP_HOSTING_NOT_PER_ORG_DATABASE_CODE,
     APP_HOSTING_NOT_PROVISIONED_CODE, APP_HOSTING_ORG_DB_NOT_READY_CODE,
-    APP_HOSTING_REMOVAL_NOT_CONFIRMED_CODE, AppHostingBucket, AppHostingBucketObjectRestore,
-    AppHostingBucketObjectRestoreRequest, AppHostingBucketObjectVersion,
-    AppHostingBucketObjectVersionPage, AppHostingBucketStatus, AppHostingBucketVersionQuery,
-    AppHostingBucketVersioningStatus, AppHostingDatabase, AppHostingDatabaseBackup,
-    AppHostingDatabaseExport, AppHostingDatabaseExportDownload, AppHostingDatabaseExportList,
-    AppHostingDatabaseRestore, AppHostingDatabaseRestoreRequest, AppHostingDatabaseStatus,
-    AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingEnvVar, AppHostingEnvironment,
-    AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList,
-    AppHostingEnvironmentSummary, AppHostingExtraStorage, AppHostingFleetMigration,
-    AppHostingFleetMigrationTarget, AppHostingGitHubCallback, AppHostingGitHubCallbackRequest,
-    AppHostingGitHubConnect, AppHostingGitHubConnection, AppHostingGitHubInstallation,
-    AppHostingGitHubRepository, AppHostingGitHubRepositoryRequest,
+    APP_HOSTING_REMOVAL_NOT_CONFIRMED_CODE, AppHostingBackupSource, AppHostingBackupSourceList,
+    AppHostingBucket, AppHostingBucketObjectRestore, AppHostingBucketObjectRestoreRequest,
+    AppHostingBucketObjectVersion, AppHostingBucketObjectVersionPage, AppHostingBucketStatus,
+    AppHostingBucketVersionQuery, AppHostingBucketVersioningStatus, AppHostingDatabase,
+    AppHostingDatabaseBackup, AppHostingDatabaseExport, AppHostingDatabaseExportDownload,
+    AppHostingDatabaseExportList, AppHostingDatabaseRestore, AppHostingDatabaseRestoreRequest,
+    AppHostingDatabaseStatus, AppHostingDeclaration, AppHostingDeclarationResponse,
+    AppHostingEnvVar, AppHostingEnvironment, AppHostingEnvironmentLimit,
+    AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList, AppHostingEnvironmentSummary,
+    AppHostingExtraStorage, AppHostingFleetMigration, AppHostingFleetMigrationTarget,
+    AppHostingGitHubCallback, AppHostingGitHubCallbackInstallation,
+    AppHostingGitHubCallbackRequest, AppHostingGitHubConnect, AppHostingGitHubConnection,
+    AppHostingGitHubInstallation, AppHostingGitHubRepository, AppHostingGitHubRepositoryRequest,
     AppHostingGitHubRepositorySelection, AppHostingGitHubShownRepository, AppHostingLogEntry,
     AppHostingLogHistory, AppHostingLogHistoryQuery, AppHostingLogs, AppHostingOrgDatabase,
     AppHostingOrgDatabaseList, AppHostingOrgDatabaseRestoreRequest,
@@ -268,6 +277,12 @@ pub use site_dns::{
     SiteDnsExpectationsRequest, SiteDnsHealth, SiteDnsHistory, SiteDnsLookup, SiteDnsMatch,
     SiteDnsOutcome, SiteDnsPeriod, SiteDnsPurpose, SiteDnsRecord, SiteDnsRecordKind,
     SiteDnsRecordType, SiteDnsSnapshot,
+};
+pub use site_domain_moves::{
+    ExtendSiteDomainMoveRequest, SiteDomainMove, SiteDomainMoveDiffRecord, SiteDomainMoveDirection,
+    SiteDomainMoveList, SiteDomainMoveState, SiteDomainMoveStep, SiteDomainMoveWarning,
+    SiteDomainMoveWarningCode, SiteRegistrationHistory, SiteRegistrationPeriod,
+    StartSiteDomainMoveRequest,
 };
 pub use site_domains::{
     SiteBrowserCollector, SiteBrowserCollectorRequest, SiteBrowserCollectorRequestMode,
@@ -377,6 +392,11 @@ pub use site_web_data::{
     SiteWebPagesQuery,
 };
 
+pub use account_help::{
+    AccountHelpParticipant, AccountHelpTicketDetail, AccountHelpTicketLink,
+    AccountHelpTicketLinkInput, AccountHelpTicketQuery, AccountHelpTicketStatus,
+    MarkAccountHelpTicketReadRequest, OpenAccountHelpTicketRequest, ReplyAccountHelpTicketRequest,
+};
 pub use admin_actions::{
     ImpersonationSession, ImpersonationSessionCreateRequest, ImpersonationSessionListResponse,
     ImpersonationSessionState, NotificationDeliveryReplayRequest, PrivacyErasureForceResponse,
@@ -389,8 +409,9 @@ pub use admin_apps::{
     AppDeployCredential, AppDeployCredentialList, AppDeployCredentialSummary, AppListResponse,
     AppNativeSignInRequest, AppOverview, AppPrincipalAuthorityDecision,
     AppPrincipalAuthorityRequest, AppReason, AppReleaseSummary, AppReleaseSummaryState,
-    AppServerCredential, AppServerCredentialList, AppSignInRequest, AppSignInRequestMode,
-    AppSummary, AppSummaryStatus, AppUsageBatch, AppUsageFact, AppWriteResult,
+    AppServerCredential, AppServerCredentialList, AppServerCredentialScopeAudit,
+    AppServerCredentialScopeAuditItem, AppSignInRequest, AppSignInRequestMode, AppSummary,
+    AppSummaryStatus, AppUsageBatch, AppUsageFact, AppWriteResult, HostedAppRemovalResult,
     PurchaseHandoffCredential, PurchaseHandoffCredentialList,
 };
 pub use admin_sites::{
@@ -511,6 +532,11 @@ pub use auth_project_releases::{
     AuthProjectAppSPAFallback, AuthProjectAppShareableRoute, AuthProjectAppSiteCard,
     AuthProjectAppUploadedFile,
 };
+pub use auth_project_roles::{
+    AuthProjectMembershipRoles, AuthProjectMembershipRolesRequest, AuthProjectPermission,
+    AuthProjectPermissionList, AuthProjectPermissionUpsertRequest, AuthProjectRole,
+    AuthProjectRoleCreateRequest, AuthProjectRoleList, AuthProjectRoleUpdateRequest,
+};
 pub use auth_projects::{
     AppItemEnvironmentLink, AppItemEnvironmentLinkKind, AppItemEnvironmentLinkList,
     AppItemEnvironmentLinkRole, AuthEmptyProject, AuthEnvironmentClientCleanup,
@@ -618,18 +644,19 @@ pub use domain_releases::{
 };
 pub use error_issues::{
     AppEnvironmentAlertDestination, AppErrorMessageCaptureResponse, AppLinkCandidate,
-    AppLinkSuggestion, AppLinkSuggestionsResponse, ErrorIssue, ErrorIssueDetail,
-    ErrorIssueDetailWithCompanyName, ErrorIssueEvent, ErrorIssueException, ErrorIssueExport,
-    ErrorIssueExportDownload, ErrorIssueExportFormat, ErrorIssueExportListResponse,
-    ErrorIssueExportRequest, ErrorIssueExportStatus, ErrorIssueFrame, ErrorIssueListQuery,
-    ErrorIssueListResponse, ErrorIssueState, ErrorIssueStateRequest, ErrorIssuesSort,
+    AppLinkSuggestion, AppLinkSuggestionsResponse, ErrorIssue, ErrorIssueBreadcrumb,
+    ErrorIssueDetail, ErrorIssueDetailWithCompanyName, ErrorIssueEvent, ErrorIssueException,
+    ErrorIssueExport, ErrorIssueExportDownload, ErrorIssueExportFormat,
+    ErrorIssueExportListResponse, ErrorIssueExportRequest, ErrorIssueExportStatus, ErrorIssueFrame,
+    ErrorIssueListQuery, ErrorIssueListResponse, ErrorIssueRequestContext, ErrorIssueState,
+    ErrorIssueStateRequest, ErrorIssueThread, ErrorIssueUserContext, ErrorIssuesSort,
     ErrorIssuesState, ErrorMessageCaptureRequest, ErrorSourceMapListResponse,
     ErrorSourceMapReleaseDeleteResponse, ErrorSourceMapSummary, ErrorSourceMapUploadRequest,
     MobileErrorIntakeRequest, MobileErrorIntakeResponse, MobileErrorKey,
     MobileErrorKeyCreateRequest, MobileErrorKeyCreateResponse, MobileErrorKeyEnabledRequest,
     MobileErrorKeyListResponse, MobileErrorKeyRotateRequest, MobileErrorKeyRotateResponse,
-    ReleaseCommitRequest, ReleaseCommitSummary, ServerErrorSite, ServerErrorSiteEnabledRequest,
-    SiteAppEnvironmentLinkRequest,
+    ReleaseCommitRequest, ReleaseCommitSummary, ReleaseRetentionHorizon, ServerErrorSite,
+    ServerErrorSiteEnabledRequest, ServerErrorSiteKeyResponse, SiteAppEnvironmentLinkRequest,
 };
 pub use event_types::{
     EventCategoryConfig, EventCategoryConfigListResponse, EventCategoryConfigUpdateRequest,
@@ -711,10 +738,14 @@ pub use measurement_reads::{
     PresentationLayerYKind, PresentationPoint, PresentationReference, PresentationSupportingTable,
     PresentationSupportingTableRow, PresentationTableColumn, PresentationTableRow,
 };
+pub use mobile_error_capture::{
+    MobileErrorFrame, MobileErrorMode, MobileErrorPlatform, MobileErrorReceipt, MobileErrorReport,
+    capture_mobile_error,
+};
 pub use notifications::{
     AlertMember, AlertMemberList, EmailRelay, EmailRelayEffectiveSender, EmailRelayTestSendRequest,
-    EmailRelayTestSendResult, EmailRelayView, EmailRelayWriteRequest, NotificationDeliveryStatus,
-    NotificationDestinationEventSlug, NotificationHostingAcceptance,
+    EmailRelayTestSendResult, EmailRelayView, EmailRelayWriteRequest, NotificationDeliveryAttempt,
+    NotificationDeliveryStatus, NotificationDestinationEventSlug, NotificationHostingAcceptance,
     NotificationWebhookCreateRequest, NotificationWebhookEnabledRequest,
     NotificationWebhookListResponse, NotificationWebhookSecret, NotificationWebhookSubscription,
     NotificationWebhookSubscriptionKind, TenantDestination, TenantDestinationChannel,
@@ -929,6 +960,13 @@ pub use system_operations::{
     ScheduledTaskRunResponseSummary, SystemRealmCapacity, SystemStageProgress, SystemStageSignals,
     SystemStageStatus, SystemStageStatusStatus, SystemStatusKPIs, SystemStatusResponse,
     SystemStorageStatus, SystemTenantHotspot,
+};
+pub use telemetry::{
+    TelemetryIncidentContext, TelemetryIncidentRequest, TelemetryLogContextRequest,
+    TelemetryLogEntry, TelemetryLogFilter, TelemetryPage, TelemetryResult, TelemetryRuntimeHealth,
+    TelemetryRuntimeHealthQuery, TelemetrySavedQuery, TelemetryServiceDependency, TelemetrySpan,
+    TelemetryTraceDetail, TelemetryTraceFilter, TelemetryTraceSummary,
+    UpsertTelemetrySavedQueryRequest,
 };
 pub use tenant_manifest::{
     EventTypeConfigDesired, OAuthClientDesired, PrivacyDesired, ReportingPackDesired,

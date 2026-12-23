@@ -38,11 +38,23 @@ import type {
   AppReleaseUploadedFile,
 } from "./admin-app-releases.js";
 import type {
+  EnvironmentPermission,
+  EnvironmentPermissionList,
+  EnvironmentPermissionUpsertRequest,
+  EnvironmentRole,
+  EnvironmentRoleCreateRequest,
+  EnvironmentRoleList,
+  EnvironmentRoleUpdateRequest,
+  MembershipRolesAssignment,
+  MembershipRolesSetRequest,
+} from "./admin-app-roles.js";
+import type {
   AppAuditEventBatch,
   AppPrincipalAuthorityDecision,
   AppPrincipalAuthorityRequest,
   AppServerCredential,
   AppServerCredentialList,
+  AppServerCredentialScopeAudit,
   AppUsageBatch,
   AppWriteResult,
 } from "./admin-app-writes.js";
@@ -57,6 +69,7 @@ import {
   type AppSignInRequest,
   type AppSummary,
   appPath,
+  type HostedAppRemoval,
   type PurchaseHandoffCredential,
   type PurchaseHandoffCredentialList,
 } from "./admin-apps.js";
@@ -1402,6 +1415,14 @@ export class AuthProjectAdminClient {
     return this.request<AppSummary>("POST", `${appPath(slug)}/sign-in`, body, requireIdempotencyKey(options));
   }
 
+  /**
+   * Stop hosting and remove only what hosting made: the server app, releases, release objects, items
+   * and hosted Site. The environment, its logins, files and project secrets stay.
+   */
+  removeHostedAppOnly(slug: string, options?: RequestOptions): Promise<HostedAppRemoval> {
+    return this.request<HostedAppRemoval>("DELETE", `${appPath(slug)}/hosting`, undefined, options);
+  }
+
   /** Declare or remove the app's native sign-in client for desktop and CLI clients. */
   setAppNativeSignIn(slug: string, body: AppNativeSignInRequest, options?: RequestOptions): Promise<AppSummary> {
     return this.request<AppSummary>("POST", `${appPath(slug)}/native-sign-in`, body, requireIdempotencyKey(options));
@@ -1420,13 +1441,30 @@ export class AuthProjectAdminClient {
     return { credentials: list.credentials ?? [] };
   }
 
-  /**
-   * Create a client-credentials OAuth client holding `apps.audit.write`, `apps.usage.write` and
-   * `apps.authority.read` that reaches only this app's audit and usage writes and its principal
-   * authority check. Its secret is shown once.
-   */
-  createAppServerCredential(slug: string, options?: RequestOptions): Promise<AppServerCredential> {
-    return this.request<AppServerCredential>("POST", `${appPath(slug)}/server-credentials`, undefined, options);
+  /** Create an app server credential holding only the chosen services, at least one. Its secret is shown once. */
+  createAppServerCredential(
+    slug: string,
+    request: CreateEnvironmentServerCredentialRequest,
+    options?: RequestOptions,
+  ): Promise<AppServerCredential> {
+    return this.request<AppServerCredential>("POST", `${appPath(slug)}/server-credentials`, request, options);
+  }
+
+  /** Update the selected services and scopes on an app server credential. */
+  updateAppServerCredential(
+    slug: string,
+    clientId: string,
+    request: UpdateEnvironmentServerCredentialRequest,
+    options?: RequestOptions,
+  ): Promise<EnvironmentServerCredentialSummary> {
+    const path = `${appPath(slug)}/server-credentials/${encodeURIComponent(clientId)}`;
+    return this.request<EnvironmentServerCredentialSummary>("PATCH", path, request, options);
+  }
+
+  /** Audit every company's live app server credentials for empty or unreadable scopes. Platform operators only. */
+  auditAppServerCredentialScopes(options?: RequestOptions): Promise<AppServerCredentialScopeAudit> {
+    const path = "/platform/app-server-credentials/scope-audit";
+    return this.request<AppServerCredentialScopeAudit>("GET", path, undefined, options);
   }
 
   /** Replace an app server credential's secret and return the new credential once. */
@@ -1498,6 +1536,96 @@ export class AuthProjectAdminClient {
   ): Promise<void> {
     const path = `${environmentServerCredentialsPath(environmentId)}/${encodeURIComponent(clientId)}`;
     await this.request<null>("DELETE", path, undefined, options);
+  }
+
+  /** List the permissions the environment's application defines. */
+  listAuthProjectPermissions(
+    projectId: string,
+    environmentId: string,
+    options?: RequestOptions,
+  ): Promise<EnvironmentPermissionList> {
+    const path = `${environmentDesiredStatePath(projectId, environmentId)}/permissions`;
+    return this.request<EnvironmentPermissionList>("GET", path, undefined, options);
+  }
+
+  /** Create or update one permission by its slug. */
+  upsertAuthProjectPermission(
+    projectId: string,
+    environmentId: string,
+    permissionSlug: string,
+    body: EnvironmentPermissionUpsertRequest,
+    options?: RequestOptions,
+  ): Promise<EnvironmentPermission> {
+    const path = environmentPermissionPath(projectId, environmentId, permissionSlug);
+    return this.request<EnvironmentPermission>("PUT", path, body, options);
+  }
+
+  /** Delete a permission. One a role still holds is refused. */
+  async deleteAuthProjectPermission(
+    projectId: string,
+    environmentId: string,
+    permissionSlug: string,
+    options?: RequestOptions,
+  ): Promise<void> {
+    const path = environmentPermissionPath(projectId, environmentId, permissionSlug);
+    await this.request<null>("DELETE", path, undefined, options);
+  }
+
+  /** List the environment's roles; `organisationId` adds that organisation's custom roles. */
+  listAuthProjectRoles(
+    projectId: string,
+    environmentId: string,
+    organisationId?: string,
+    options?: RequestOptions,
+  ): Promise<EnvironmentRoleList> {
+    const path = environmentRolesPath(projectId, environmentId);
+    const query = organisationId ? `?organisationId=${encodeURIComponent(organisationId)}` : "";
+    return this.request<EnvironmentRoleList>("GET", `${path}${query}`, undefined, options);
+  }
+
+  createAuthProjectRole(
+    projectId: string,
+    environmentId: string,
+    body: EnvironmentRoleCreateRequest,
+    options?: RequestOptions,
+  ): Promise<EnvironmentRole> {
+    return this.request<EnvironmentRole>("POST", environmentRolesPath(projectId, environmentId), body, options);
+  }
+
+  /** Replace a role's name and permission set. */
+  updateAuthProjectRole(
+    projectId: string,
+    environmentId: string,
+    roleId: string,
+    body: EnvironmentRoleUpdateRequest,
+    options?: RequestOptions,
+  ): Promise<EnvironmentRole> {
+    const path = `${environmentRolesPath(projectId, environmentId)}/${encodeURIComponent(roleId)}`;
+    return this.request<EnvironmentRole>("PUT", path, body, options);
+  }
+
+  /** Delete a role. A built-in role, or one an active membership holds, is refused. */
+  async deleteAuthProjectRole(
+    projectId: string,
+    environmentId: string,
+    roleId: string,
+    options?: RequestOptions,
+  ): Promise<void> {
+    const path = `${environmentRolesPath(projectId, environmentId)}/${encodeURIComponent(roleId)}`;
+    await this.request<null>("DELETE", path, undefined, options);
+  }
+
+  /** Replace the roles one membership holds. */
+  setAuthProjectMembershipRoles(
+    projectId: string,
+    environmentId: string,
+    membershipId: string,
+    body: MembershipRolesSetRequest,
+    options?: RequestOptions,
+  ): Promise<MembershipRolesAssignment> {
+    const environment = environmentDesiredStatePath(projectId, environmentId);
+    const path = `${environment}/memberships/${encodeURIComponent(membershipId)}/roles`;
+    return this.request<MembershipRolesAssignment>("PUT", path, body, options);
   }
 
   /** Record the app's audit events. Call it with the app's server credential. */
@@ -2327,6 +2455,14 @@ function parseCsvRecords(csv: string): string[][] {
     records.push(row);
   }
   return records;
+}
+
+function environmentPermissionPath(projectId: string, environmentId: string, permissionSlug: string): string {
+  return `${environmentDesiredStatePath(projectId, environmentId)}/permissions/${encodeURIComponent(permissionSlug)}`;
+}
+
+function environmentRolesPath(projectId: string, environmentId: string): string {
+  return `${environmentDesiredStatePath(projectId, environmentId)}/roles`;
 }
 
 function appReleasesPath(projectId: string, environmentId: string): string {
