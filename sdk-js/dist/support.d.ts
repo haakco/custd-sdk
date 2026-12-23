@@ -1,4 +1,5 @@
 import type { ListSupportTicketsResponse, OpenSupportTicketResponse, SupportPublicTicketSummary, SupportRequester } from "./account-help.js";
+import { type CustdDownloadStream } from "./download-stream.js";
 import type { ProblemDetails } from "./index.js";
 import type { RequestOptions } from "./request.js";
 /** Support API problem codes returned by support-api. */
@@ -572,7 +573,7 @@ export declare class SupportClient {
     eraseStaffAccount(deskUuid: string, accountUuid: string, options?: RequestOptions): Promise<SupportErasureSummary>;
     downloadAttachmentByToken(token: string, options?: RequestOptions): Promise<Uint8Array>;
     createExport(deskUuid: string, options?: RequestOptions): Promise<SupportExport>;
-    getExport(deskUuid: string, exportUuid: string, options?: RequestOptions & {
-        download?: boolean;
-    }): Promise<SupportExport>;
+    getExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<SupportExport>;
+    /** Streams the zip archive of a ready desk export. Reading the body to its end checks it arrived whole. */
+    downloadExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<CustdDownloadStream>;
 }

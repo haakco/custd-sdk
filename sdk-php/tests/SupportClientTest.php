@@ -390,7 +390,7 @@ final class SupportClientTest extends TestCase
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['items' => [['requester' => $fixture['anonymiseRequesterResponse'], 'ticketCount' => 4]]])],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($fixture['anonymiseRequesterResponse'])],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($fixture['eraseAccountResponse'])],
-            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($staff['exportResponse'])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/zip'], 'body' => 'PKzip'],
             ['status' => 201, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($msgWithAtt)],
         ];
         /** @var list<array{method: string, url: string, body: mixed, headers: array<string, string>}> $calls */
@@ -437,7 +437,11 @@ final class SupportClientTest extends TestCase
         self::assertSame(4, $found->items[0]->ticketCount);
         self::assertSame('Deleted user', $support->anonymiseStaffRequester($d, $ids['requesterId'])->name);
         self::assertSame(1, $support->eraseStaffAccount($d, $ids['accountId'])->erasedTickets);
-        self::assertSame('ready', $support->getExport($d, $ids['exportUuid'], true)->status);
+        $sink = self::sink();
+        $download = $support->downloadExport($d, $ids['exportUuid'], $sink);
+        rewind($sink);
+        self::assertSame('PKzip', stream_get_contents($sink));
+        self::assertSame(5, $download->byteSize);
 
         $msg = $support->environment($e)->addMessage(
             $t,
@@ -612,5 +616,34 @@ final class SupportClientTest extends TestCase
     private static function encode(mixed $value): string
     {
         return json_encode($value, JSON_THROW_ON_ERROR);
+    }
+
+    public function testAnExportThatIsNotReadyIsReportedAsASupportRefusal(): void
+    {
+        $transport = static fn (): array => [
+            'status' => 409,
+            'headers' => ['content-type' => 'application/problem+json'],
+            'body' => '{"type":"about:blank","title":"Conflict","status":409,"detail":"The export is not ready.","code":"export_not_ready"}',
+        ];
+        $support = (new CustdClient(self::BASE, 'staff-token', ['admin_http_client' => $transport]))->support();
+        $sink = self::sink();
+        try {
+            $support->downloadExport('desk-1', 'export-1', $sink);
+            self::fail('expected the download to be refused');
+        } catch (SupportException $refusal) {
+            self::assertSame(409, $refusal->status);
+            self::assertSame('export_not_ready', $refusal->problemCode);
+            self::assertFalse($refusal->unavailable);
+        }
+        self::assertSame(0, ftell($sink));
+    }
+
+    /** @return resource */
+    private static function sink()
+    {
+        $sink = fopen('php://memory', 'w+b');
+        self::assertIsResource($sink);
+
+        return $sink;
     }
 }

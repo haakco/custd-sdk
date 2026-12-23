@@ -349,7 +349,7 @@ fn write_verified_download(
 }
 
 /// Copies a download body into the caller's writer, keeping the read and write failures apart.
-fn copy_download(stream: &mut HttpStream, sink: &mut impl Write) -> Result<u64> {
+pub(crate) fn copy_download(stream: &mut HttpStream, sink: &mut impl Write) -> Result<u64> {
     let mut buffer = [0u8; 64 * 1024];
     let mut written = 0u64;
     loop {

@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::io::Write;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -13,6 +14,7 @@ use serde_json::Value;
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY};
 use crate::transport::{HttpResponse, Method};
+use crate::uploads::copy_download;
 use crate::wire::null_as_empty;
 use crate::{
     Error, ListSupportTicketsResponse, OpenSupportTicketResponse, Problem,
@@ -1536,23 +1538,28 @@ impl CustdClient {
         )
     }
 
-    /// Download a ready Support Desk export archive as raw ZIP bytes.
+    /// Download a ready Support Desk export archive, streaming the ZIP into `sink`, and return how
+    /// many bytes were written. The download takes as long as bytes keep arriving. On an error
+    /// `sink` may hold part of the archive, which the caller must discard.
     pub fn download_support_export(
         &self,
         desk_uuid: &str,
         export_uuid: &str,
-    ) -> SupportResult<Vec<u8>> {
+        sink: &mut impl Write,
+    ) -> SupportResult<u64> {
         let base = desk_path(desk_uuid)?;
         let eid = require_non_empty(export_uuid, "exportUuid")?;
         let path = format!("{base}/exports/{}?download=true", support_path_value(eid)?);
-        let resp = support_exchange(
-            self,
-            Method::Get,
-            &path,
-            &[("Accept", "application/zip")],
-            None,
-        )?;
-        Ok(resp.body)
+        let mut stream = self
+            .open_stream(&path)
+            .map_err(|err| support_unavailable(&err))?;
+        if !(200..300).contains(&stream.status) {
+            let refusal = stream
+                .buffered()
+                .map_err(|err| support_unavailable(&Error::Transport(err.message().to_owned())))?;
+            return Err(Box::new(build_support_error(&refusal)));
+        }
+        copy_download(&mut stream, sink).map_err(|err| support_unavailable(&err))
     }
 
     pub fn list_support_desk_environments(
@@ -1941,6 +1948,19 @@ fn support_void(
     Ok(())
 }
 
+fn support_unavailable(err: &Error) -> Box<SupportError> {
+    Box::new(SupportError {
+        status: None,
+        code: SUPPORT_CODE_UNAVAILABLE.to_owned(),
+        detail: err.to_string(),
+        trace_id: None,
+        retry_after_seconds: None,
+        problem: None,
+        current_last_sequence: None,
+        newer_messages: Vec::new(),
+    })
+}
+
 fn support_exchange(
     client: &CustdClient,
     method: Method,
@@ -1950,18 +1970,7 @@ fn support_exchange(
 ) -> SupportResult<HttpResponse> {
     let resp = client
         .exchange_bytes(method, path, extra, content)
-        .map_err(|err| {
-            Box::new(SupportError {
-                status: None,
-                code: SUPPORT_CODE_UNAVAILABLE.to_owned(),
-                detail: err.to_string(),
-                trace_id: None,
-                retry_after_seconds: None,
-                problem: None,
-                current_last_sequence: None,
-                newer_messages: Vec::new(),
-            })
-        })?;
+        .map_err(|err| support_unavailable(&err))?;
     if (200..300).contains(&resp.status) {
         return Ok(resp);
     }

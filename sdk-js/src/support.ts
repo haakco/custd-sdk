@@ -4,6 +4,7 @@ import type {
   SupportPublicTicketSummary,
   SupportRequester,
 } from "./account-help.js";
+import { type CustdDownloadStream, responseDownloadStream } from "./download-stream.js";
 import type { ProblemDetails } from "./index.js";
 import type { RequestOptions } from "./request.js";
 
@@ -1268,24 +1269,24 @@ export class SupportClient {
     return supportJson<SupportExport>(this.send, "POST", `${deskPath(deskUuid)}/exports`, undefined, options);
   }
 
-  getExport(
-    deskUuid: string,
-    exportUuid: string,
-    options?: RequestOptions & { download?: boolean },
-  ): Promise<SupportExport> {
-    const qs = buildQuery({ download: options?.download ? "true" : undefined });
-    return supportJson<SupportExport>(
-      this.send,
-      "GET",
-      `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}${qs}`,
-      undefined,
-      options,
-    );
+  getExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<SupportExport> {
+    return supportJson<SupportExport>(this.send, "GET", exportPath(deskUuid, exportUuid), undefined, options);
+  }
+
+  /** Streams the zip archive of a ready desk export. Reading the body to its end checks it arrived whole. */
+  async downloadExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<CustdDownloadStream> {
+    const path = `${exportPath(deskUuid, exportUuid)}?download=true`;
+    const response = await supportExchange(this.send, "GET", path, undefined, options, { Accept: "application/zip" });
+    return responseDownloadStream(response, "support export download");
   }
 }
 
 function deskPath(deskUuid: string): string {
   return `/support/desks/${encodeURIComponent(requireId(deskUuid, "deskUuid"))}`;
+}
+
+function exportPath(deskUuid: string, exportUuid: string): string {
+  return `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}`;
 }
 
 function requireId(value: string, label: string): string {

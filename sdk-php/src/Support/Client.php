@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Support;
 
+use HaakCo\Custd\Admin\StreamedDownload;
+
 /**
  * Staff and administrator Support Desk client, plus environment-scoped client factory.
  */
@@ -208,13 +210,25 @@ final class Client
         return SupportExport::fromPayload($this->http->object('POST', self::deskPath($deskUuid) . '/exports'));
     }
 
-    public function getExport(string $deskUuid, string $exportUuid, ?bool $download = null): SupportExport
+    public function getExport(string $deskUuid, string $exportUuid): SupportExport
     {
-        return SupportExport::fromPayload($this->http->object(
-            'GET',
-            self::deskPath($deskUuid) . '/exports/' . rawurlencode(self::requireId($exportUuid, 'exportUuid')),
-            ['download' => $download],
-        ));
+        return SupportExport::fromPayload($this->http->object('GET', self::exportPath($deskUuid, $exportUuid)));
+    }
+
+    /**
+     * Stream the zip archive of a ready desk export into `$sink` as it arrives. After an exception the
+     * sink may hold part of the archive, which the caller discards.
+     *
+     * @param resource $sink A writable stream, such as an opened file.
+     */
+    public function downloadExport(string $deskUuid, string $exportUuid, mixed $sink): StreamedDownload
+    {
+        return $this->http->download(self::exportPath($deskUuid, $exportUuid) . '?download=true', $sink);
+    }
+
+    private static function exportPath(string $deskUuid, string $exportUuid): string
+    {
+        return self::deskPath($deskUuid) . '/exports/' . rawurlencode(self::requireId($exportUuid, 'exportUuid'));
     }
 
     public function listEnvironments(string $deskUuid): ListEnvironmentsResponse

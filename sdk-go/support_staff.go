@@ -3,6 +3,7 @@ package custd
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"strconv"
@@ -753,8 +754,18 @@ func (s *SupportClient) GetExport(ctx context.Context, deskUUID, exportUUID stri
 	return supportJSONCall[SupportExport](ctx, s.client, http.MethodGet, path, nil, "")
 }
 
-// DownloadExport downloads the zip archive for a ready desk export.
-func (s *SupportClient) DownloadExport(ctx context.Context, deskUUID, exportUUID string) ([]byte, error) {
+// SupportExportDownload summarizes a streamed desk export download.
+type SupportExportDownload struct {
+	ContentType string
+	ByteSize    int64
+	Metadata    ResponseMetadata
+}
+
+// DownloadExport streams the zip archive of a ready desk export into w. The download takes as long as
+// bytes keep arriving. On error w may hold part of the archive, which the caller must discard.
+func (s *SupportClient) DownloadExport(
+	ctx context.Context, deskUUID, exportUUID string, w io.Writer,
+) (*SupportExportDownload, error) {
 	base, err := deskBasePath(deskUUID)
 	if err != nil {
 		return nil, err
@@ -762,10 +773,10 @@ func (s *SupportClient) DownloadExport(ctx context.Context, deskUUID, exportUUID
 	if strings.TrimSpace(exportUUID) == "" {
 		return nil, validationErrorf("custd support: exportUuid is required")
 	}
-	path := base + "/exports/" + url.PathEscape(strings.TrimSpace(exportUUID)) + "?download=true"
-	headers := s.client.headers(false)
-	headers["Accept"] = "application/zip"
-	return supportRawExchange(ctx, s.client, http.MethodGet, path, nil, headers)
+	if w == nil {
+		return nil, validationErrorf("custd support: export destination writer is required")
+	}
+	return streamSupportDownload(ctx, s.client, base+"/exports/"+url.PathEscape(strings.TrimSpace(exportUUID))+"?download=true", w)
 }
 
 // ListDeskEnvironments lists app environments connected to a desk.

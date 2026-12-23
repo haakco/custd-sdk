@@ -509,7 +509,7 @@ describe("SupportClient and SupportEnvironmentClient", () => {
       .mockResolvedValueOnce(jsonResponse(fixture.anonymiseRequesterResponse))
       .mockResolvedValueOnce(jsonResponse(fixture.eraseAccountResponse))
       .mockResolvedValueOnce(new Response(fileBytes, { status: 200, headers: { "content-type": "text/plain" } }))
-      .mockResolvedValueOnce(jsonResponse(fixture.staff.exportResponse))
+      .mockResolvedValueOnce(new Response("PKzip", { status: 200, headers: { "content-type": "application/zip" } }))
       .mockResolvedValueOnce(
         jsonResponse({
           items: [
@@ -574,7 +574,9 @@ describe("SupportClient and SupportEnvironmentClient", () => {
     const downloaded = await client.support.downloadAttachmentByToken("tok-123");
     expect(new TextDecoder().decode(downloaded)).toBe("log-bytes");
 
-    await client.support.getExport(d, fixture.ids.exportUuid, { download: true });
+    const archive = await client.support.downloadExport(d, fixture.ids.exportUuid);
+    expect(archive.contentType).toBe("application/zip");
+    expect(await new Response(archive.body).text()).toBe("PKzip");
 
     const msgs = await client.support.environment(fixture.ids.environmentUuid).listMessages(t, fixture.ids.accountId);
     expect(msgs.items[0].attachments).toEqual([sampleAttachment]);

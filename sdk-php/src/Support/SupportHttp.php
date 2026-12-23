@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Support;
 
+use HaakCo\Custd\Admin\AdminProblemException;
 use HaakCo\Custd\Admin\ApiHttp;
+use HaakCo\Custd\Admin\StreamedDownload;
 use HaakCo\Custd\Fields;
 use HaakCo\Custd\Problem;
 
@@ -90,6 +92,40 @@ final class SupportHttp
     }
 
     /**
+     * Stream a file answer into `$sink`, reporting a refusal or a broken download as a SupportException.
+     *
+     * @param resource $sink A writable stream.
+     */
+    public function download(string $path, mixed $sink): StreamedDownload
+    {
+        try {
+            return $this->http->download($path, $sink);
+        } catch (AdminProblemException $e) {
+            throw new SupportException(
+                status: $e->status,
+                problemCode: $e->problem->code !== '' ? $e->problem->code : 'request_failed',
+                detail: $e->problem->detail !== '' ? $e->problem->detail : $e->problem->title,
+                unavailable: $e->status >= 500 || $e->problem->code === SupportException::CODE_UNAVAILABLE,
+                problem: $e->problem,
+                previous: $e,
+            );
+        } catch (\RuntimeException $e) {
+            throw self::unavailable($e);
+        }
+    }
+
+    private static function unavailable(\Throwable $cause): SupportException
+    {
+        return new SupportException(
+            status: null,
+            problemCode: SupportException::CODE_UNAVAILABLE,
+            detail: $cause->getMessage() !== '' ? $cause->getMessage() : 'support service unavailable',
+            unavailable: true,
+            previous: $cause,
+        );
+    }
+
+    /**
      * @param array<string, string|null> $headers
      * @return array{status:int, body:string, headers:array<string, string>}
      */
@@ -107,13 +143,7 @@ final class SupportHttp
         try {
             $resp = $this->http->exchange($method, $target, $body, $headers);
         } catch (\Throwable $e) {
-            throw new SupportException(
-                status: null,
-                problemCode: SupportException::CODE_UNAVAILABLE,
-                detail: $e->getMessage() !== '' ? $e->getMessage() : 'support service unavailable',
-                unavailable: true,
-                previous: $e,
-            );
+            throw self::unavailable($e);
         }
 
         if ($resp['status'] >= 200 && $resp['status'] < 300) {

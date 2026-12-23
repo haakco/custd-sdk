@@ -700,9 +700,10 @@ func TestSupportDeskAdditionalRoutesAndPublicAttachments(t *testing.T) {
 	if err != nil || erased.ErasedTickets != 2 {
 		t.Fatalf("EraseStaffAccount = (%+v, %v)", erased, err)
 	}
-	zipBytes, err := client.Support.DownloadExport(ctx, deskUUID, exportUUID)
-	if err != nil || string(zipBytes) != "PKzip" {
-		t.Fatalf("DownloadExport = (%q, %v)", string(zipBytes), err)
+	var archive bytes.Buffer
+	download, err := client.Support.DownloadExport(ctx, deskUUID, exportUUID, &archive)
+	if err != nil || archive.String() != "PKzip" || download.ByteSize != 5 || download.ContentType != "application/zip" {
+		t.Fatalf("DownloadExport = (%+v, %q, %v)", download, archive.String(), err)
 	}
 	msgs, err := client.Support.Environment(envUUID).ListMessages(ctx, ticketUUID, "acct-ext", "")
 	if err != nil || len(msgs.Items) != 1 || len(msgs.Items[0].Attachments) != 1 || msgs.Items[0].Attachments[0].AttachmentUUID != attachmentUUID {

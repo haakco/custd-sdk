@@ -1,3 +1,4 @@
+import { responseDownloadStream } from "./download-stream.js";
 /** Support API problem codes returned by support-api. */
 export const SUPPORT_ERROR_CODES = {
     NOT_ENABLED: "support_not_enabled",
@@ -302,12 +303,20 @@ export class SupportClient {
         return supportJson(this.send, "POST", `${deskPath(deskUuid)}/exports`, undefined, options);
     }
     getExport(deskUuid, exportUuid, options) {
-        const qs = buildQuery({ download: options?.download ? "true" : undefined });
-        return supportJson(this.send, "GET", `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}${qs}`, undefined, options);
+        return supportJson(this.send, "GET", exportPath(deskUuid, exportUuid), undefined, options);
+    }
+    /** Streams the zip archive of a ready desk export. Reading the body to its end checks it arrived whole. */
+    async downloadExport(deskUuid, exportUuid, options) {
+        const path = `${exportPath(deskUuid, exportUuid)}?download=true`;
+        const response = await supportExchange(this.send, "GET", path, undefined, options, { Accept: "application/zip" });
+        return responseDownloadStream(response, "support export download");
     }
 }
 function deskPath(deskUuid) {
     return `/support/desks/${encodeURIComponent(requireId(deskUuid, "deskUuid"))}`;
+}
+function exportPath(deskUuid, exportUuid) {
+    return `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}`;
 }
 function requireId(value, label) {
     const trimmed = value.trim();

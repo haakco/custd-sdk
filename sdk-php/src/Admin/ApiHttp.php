@@ -126,6 +126,16 @@ final class ApiHttp
     }
 
     /**
+     * Stream a file answer into `$sink` as it arrives; see {@see Http::streamRequest}.
+     *
+     * @param resource $sink A writable stream.
+     */
+    public function download(string $path, mixed $sink): StreamedDownload
+    {
+        return Http::streamRequest($this->baseUrl, $this->token, $this->transport, 'GET', $path, $sink, '');
+    }
+
+    /**
      * Send a raw body (such as binary file bytes) and decode its JSON object answer.
      *
      * @param array<string, string|int|float|bool|list<string>|null> $query

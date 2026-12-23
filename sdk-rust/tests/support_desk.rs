@@ -823,10 +823,11 @@ fn support_sf8_routes_and_sf7_public_message_attachments() {
     assert_eq!(req.method, "GET");
     assert_eq!(req.target, "/api/v1/support/downloads/tok-123");
 
-    let export_zip = client
-        .download_support_export(desk_uuid, export_uuid)
+    let mut export_zip = Vec::new();
+    let written = client
+        .download_support_export(desk_uuid, export_uuid, &mut export_zip)
         .unwrap();
-    assert_eq!(export_zip, b"zip-raw");
+    assert_eq!((written, export_zip.as_slice()), (7, b"zip-raw".as_slice()));
     let req = server.next();
     assert_eq!(req.method, "GET");
     assert_eq!(
