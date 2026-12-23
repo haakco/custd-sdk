@@ -1,4 +1,5 @@
 import { AccountHelpClient } from "./account-help.js";
+import { withActingCompany } from "./acting-company.js";
 import { AccountingEvidenceAdminClient } from "./admin-accounting-evidence.js";
 import { type AdminAuditExportResponse, AdminAuditNamespace } from "./admin-audit.js";
 import { AuthProjectAdminClient } from "./admin-auth-projects.js";
@@ -862,9 +863,9 @@ export class CustdClient {
     this.compressionEnabled = config.compression?.enabled ?? true;
     this.compressionThresholdBytes = config.compression?.thresholdBytes ?? 1024;
     const request: ApiRequester = (method, path, body, options, headers) =>
-      this.apiRequest(method, this.actingCompanyPath(path), body, options, headers);
+      this.apiRequest(method, withActingCompany(this.actingCompanySlug, path), body, options, headers);
     const respond: ApiResponder = (method, path, body, options, headers) =>
-      this.apiResponse(method, path, body, options, headers);
+      this.apiResponse(method, withActingCompany(this.actingCompanySlug, path), body, options, headers);
     this.admin = new AdminNamespace({
       request,
       respond,
@@ -1259,24 +1260,9 @@ export class CustdClient {
     return `custd: batch rejected ${failed.length} of ${results?.length ?? failed.length} event(s): ${parts.join("; ")}`;
   }
 
-  // actingCompanyPath names the configured acting company in the `companySlug` query
-  // the admin routes read, keeping a selector the call already set.
-  private actingCompanyPath(path: string): string {
-    if (this.actingCompanySlug === "" || !path.startsWith("/admin/")) {
-      return path;
-    }
-    const [route, query = ""] = path.split("?", 2);
-    const params = new URLSearchParams(query);
-    if (params.get("companySlug")) {
-      return path;
-    }
-    params.set("companySlug", this.actingCompanySlug);
-    return `${route}?${params.toString()}`;
-  }
-
   private async adminDownload(path: string, operation: string, options?: RequestOptions): Promise<Response> {
     const token = await this.getToken(options);
-    const response = await this.fetchImpl(`${this.baseUrl}/api/v1${this.actingCompanyPath(path)}`, {
+    const response = await this.fetchImpl(`${this.baseUrl}/api/v1${withActingCompany(this.actingCompanySlug, path)}`, {
       method: "GET",
       headers: { Authorization: `Bearer ${token}`, ...this.defaultHeaders },
       signal: options?.signal,

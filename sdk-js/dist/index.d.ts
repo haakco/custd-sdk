@@ -422,7 +422,6 @@ export declare class CustdClient {
     private encodeBatchBody;
     private assertBatchResponse;
     private batchRejectionMessage;
-    private actingCompanyPath;
     private adminDownload;
     private verifiedDownload;
     private auditExportDownload;
