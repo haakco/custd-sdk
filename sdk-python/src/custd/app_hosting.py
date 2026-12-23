@@ -456,12 +456,13 @@ class AppHostingResourceStatus(TypedDict):
 class AppHostingGitHubConnect(TypedDict):
     expiresAt: str
     installUrl: str
+    authorizeUrl: NotRequired[str]
 
 
 class AppHostingGitHubCallbackRequest(TypedDict):
     state: str
     code: str
-    installationId: int
+    installationId: NotRequired[int]
 
 
 class AppHostingGitHubRepository(TypedDict):
@@ -471,10 +472,14 @@ class AppHostingGitHubRepository(TypedDict):
     private: bool
 
 
-class AppHostingGitHubCallback(TypedDict):
+class AppHostingGitHubCallbackInstallation(TypedDict):
     accountLogin: str
     repositories: list[AppHostingGitHubRepository]
     installationId: int
+
+
+class AppHostingGitHubCallback(AppHostingGitHubCallbackInstallation):
+    installations: NotRequired[list[AppHostingGitHubCallbackInstallation]]
 
 
 class AppHostingGitHubRepositoryRequest(TypedDict):
@@ -654,6 +659,26 @@ class AppHostingDomainList(TypedDict):
     domains: list[AppHostingDomain]
 
 
+class AppHostingBackupSource(TypedDict):
+    """One retained native database capture that can be prepared for a restore."""
+
+    id: str
+    label: str
+    format: str
+    restoreTool: str
+    scopeLabel: str
+    capturedAt: NotRequired[str]
+    expiresAt: NotRequired[str]
+
+
+class AppHostingBackupSourceList(TypedDict):
+    """The app's retained native database captures and the state of their catalogue."""
+
+    status: str
+    sources: list[AppHostingBackupSource]
+    failureReason: NotRequired[str]
+
+
 _DTO = TypeVar("_DTO")
 
 
@@ -736,6 +761,14 @@ class AppHostingClient:
         return self._call(
             AppHostingDatabaseExportDownload, "POST", env, f"/database-exports/{quote_path(export)}/download"
         )
+
+    def database_backup_sources(self, env: AppHostingEnvironment) -> AppHostingBackupSourceList:
+        """The retained native backup captures of the app's live database."""
+        return self._call(AppHostingBackupSourceList, "GET", env, "/database-backup-sources")
+
+    def refresh_database_backup_sources(self, env: AppHostingEnvironment) -> AppHostingBackupSourceList:
+        """Ask Hosting to look for new backup captures, then return the retained ones."""
+        return self._call(AppHostingBackupSourceList, "POST", env, "/database-backup-sources/refresh")
 
     def domains(self, env: AppHostingEnvironment) -> AppHostingDomainList:
         """The app's own domains."""

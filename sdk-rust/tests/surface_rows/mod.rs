@@ -1,5 +1,6 @@
 //! Rows for the surface conformance test, one file per SDK module.
 
+mod account_help;
 mod admin_actions;
 mod admin_apps;
 mod admin_sites;
@@ -12,9 +13,11 @@ mod app_notifications;
 mod app_processing;
 mod app_profile;
 mod audit_accounting;
+mod auth_project_client_releases;
 mod auth_project_directories;
 mod auth_project_domains;
 mod auth_project_releases;
+mod auth_project_roles;
 mod auth_projects;
 mod auth_takeover;
 mod campaign_email;
@@ -32,6 +35,7 @@ mod machine_access;
 mod measurement_predictions;
 mod measurement_projects;
 mod measurement_reads;
+mod mobile_error_capture;
 mod notifications;
 mod oauth_clients;
 mod offboarding;
@@ -45,6 +49,7 @@ mod retention;
 mod schema_registry;
 mod site_ai_owner;
 mod site_analytics;
+mod site_domain_moves;
 mod site_domains;
 mod site_findings;
 mod site_insights_admin;
@@ -58,6 +63,7 @@ mod storage_usage;
 mod storefront;
 mod subject_exports;
 mod system_operations;
+mod telemetry;
 mod tenant_manifest;
 mod tenant_storage;
 mod tenants;
@@ -137,6 +143,7 @@ fn is_unset(value: &Value) -> bool {
 pub fn site_rows() -> Vec<Row> {
     let mut rows = Vec::new();
     rows.extend(site_domains::rows());
+    rows.extend(site_domain_moves::rows());
     rows.extend(site_findings::rows());
     rows.extend(site_monitors::rows());
     rows.extend(site_pages::rows());
@@ -153,6 +160,8 @@ pub fn admin_rows() -> Vec<Row> {
     let mut rows = Vec::new();
     rows.extend(admin_apps::rows());
     rows.extend(auth_projects::rows());
+    rows.extend(auth_project_roles::rows());
+    rows.extend(auth_project_client_releases::rows());
     rows.extend(auth_project_domains::rows());
     rows.extend(app_profile::rows());
     rows.extend(app_hosting::rows());
@@ -186,6 +195,7 @@ pub fn measurement_and_reporting_rows() -> Vec<Row> {
     rows.extend(analytics_events::rows());
     rows.extend(measurement_reads::rows());
     rows.extend(analytics_reads::rows());
+    rows.extend(telemetry::rows());
     rows
 }
 
@@ -193,6 +203,7 @@ pub fn measurement_and_reporting_rows() -> Vec<Row> {
 pub fn platform_admin_rows() -> Vec<Row> {
     let mut rows = Vec::new();
     rows.extend(tenants::rows());
+    rows.extend(account_help::rows());
     rows.extend(admin_users::rows());
     rows.extend(company_roles::rows());
     rows.extend(oauth_clients::rows());
@@ -223,5 +234,6 @@ pub fn platform_admin_rows() -> Vec<Row> {
 pub fn ingest_rows() -> Vec<Row> {
     let mut rows = schema_registry::rows();
     rows.extend(ingest::rows());
+    rows.extend(mobile_error_capture::rows());
     rows
 }

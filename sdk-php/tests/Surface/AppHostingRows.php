@@ -55,6 +55,16 @@ final class AppHostingRows
             [sprintf(self::ROOT, 'POST', '/schedules/{key}/run'), 'POST', $values + ['key' => 'cleanup'], fn (CustdClient $c) => $c->appHosting()->runScheduleNow($env, 'cleanup')],
             [sprintf(self::ROOT, 'GET', '/bucket/versions'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->listBucketVersions($env, new AH\BucketVersionQuery('uploads/', 'uploads/a', 'v0', 25))],
             [sprintf(self::ROOT, 'POST', '/bucket/restore'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->restoreBucketObject($env, new AH\BucketObjectRestoreRequest('uploads/a', 'v1', true))],
+            [sprintf(self::ROOT, 'GET', '/database-backup-sources'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->databaseBackupSources($env)],
+            [sprintf(self::ROOT, 'POST', '/database-backup-sources/refresh'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->refreshDatabaseBackupSources($env)],
+            [sprintf(self::ROOT, 'GET', '/org-databases'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->listOrgDatabases($env)],
+            [sprintf(self::ROOT, 'POST', '/org-databases'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->ensureOrgDatabase($env, 'org-1')],
+            [sprintf(self::ROOT, 'POST', '/org-databases/migrate'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->startOrgDatabaseFleetMigration($env)],
+            [sprintf(self::ROOT, 'GET', '/org-databases/migrations/{migrationUuid}'), 'GET', $values + ['migrationUuid' => 'mig-1'], fn (CustdClient $c) => $c->appHosting()->orgDatabaseFleetMigration($env, 'mig-1')],
+            [sprintf(self::ROOT, 'POST', '/org-databases/migrations/{migrationUuid}/retry'), 'POST', $values + ['migrationUuid' => 'mig-1'], fn (CustdClient $c) => $c->appHosting()->retryOrgDatabaseFleetMigration($env, 'mig-1')],
+            [sprintf(self::ROOT, 'GET', '/org-databases/{organisationUuid}'), 'GET', $values + ['organisationUuid' => 'org-1'], fn (CustdClient $c) => $c->appHosting()->orgDatabase($env, 'org-1')],
+            [sprintf(self::ROOT, 'POST', '/org-databases/{organisationUuid}/restore'), 'POST', $values + ['organisationUuid' => 'org-1'], fn (CustdClient $c) => $c->appHosting()->restoreOrgDatabase($env, 'org-1', new AH\OrgDatabaseRestoreRequest(true))],
+            [sprintf(self::ROOT, 'POST', '/org-databases/{organisationUuid}/retire'), 'POST', $values + ['organisationUuid' => 'org-1'], fn (CustdClient $c) => $c->appHosting()->retireOrgDatabase($env, 'org-1', new AH\OrgDatabaseRetireRequest(true))],
         ];
     }
 }

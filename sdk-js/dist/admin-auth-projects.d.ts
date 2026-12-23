@@ -1,8 +1,9 @@
 import { type AppProcessingConfig, type AppProcessingCreateJobRequest, type AppProcessingJob, type AppProcessingJobList, type AppProcessingMergeCandidatesRequest, type AppProcessingStatus, type AppProcessingUsage, type AppProcessingUsageQuery, type UpdateAppProcessingConfigRequest } from "./admin-app-processing.js";
 import { type AppRealtimeGrant, type AppRealtimeGrantRequest, type AppRealtimePublishBatch, type AppRealtimePublishResult, type AppRealtimeStatus } from "./admin-app-realtime.js";
 import type { AppRelease, AppReleaseCreateRequest, AppReleaseList, AppReleasePromotion, AppReleaseUploadedFile } from "./admin-app-releases.js";
-import type { AppAuditEventBatch, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppServerCredential, AppServerCredentialList, AppUsageBatch, AppWriteResult } from "./admin-app-writes.js";
-import { type AppCreateRequest, type AppCreation, type AppDeployCredential, type AppDeployCredentialList, type AppListResponse, type AppNativeSignInRequest, type AppOverview, type AppSignInRequest, type AppSummary, type PurchaseHandoffCredential, type PurchaseHandoffCredentialList } from "./admin-apps.js";
+import type { EnvironmentPermission, EnvironmentPermissionList, EnvironmentPermissionUpsertRequest, EnvironmentRole, EnvironmentRoleCreateRequest, EnvironmentRoleList, EnvironmentRoleUpdateRequest, MembershipRolesAssignment, MembershipRolesSetRequest } from "./admin-app-roles.js";
+import type { AppAuditEventBatch, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppServerCredential, AppServerCredentialList, AppServerCredentialScopeAudit, AppUsageBatch, AppWriteResult } from "./admin-app-writes.js";
+import { type AppCreateRequest, type AppCreation, type AppDeployCredential, type AppDeployCredentialList, type AppListResponse, type AppNativeSignInRequest, type AppOverview, type AppSignInRequest, type AppSummary, type HostedAppRemoval, type PurchaseHandoffCredential, type PurchaseHandoffCredentialList } from "./admin-apps.js";
 import type { AuthProjectAppLinkList, AuthProjectBrandLogo, AuthProjectDomainBinding, AuthProjectDomainBindRequest, AuthProjectDomainImageOverrideRequest, AuthProjectDomainMintRequest } from "./admin-auth-project-domain.js";
 import type { ClientRelease, ClientReleaseList, ClientReleaseUploadedFile, CreateClientReleaseRequest } from "./admin-client-releases.js";
 import type { ApplicationProfileAddress } from "./app-account.js";
@@ -997,18 +998,23 @@ export declare class AuthProjectAdminClient {
     repairApp(slug: string, options?: RequestOptions): Promise<AppSummary>;
     /** Change who may sign in to the app. Only the project owner may. */
     setAppSignIn(slug: string, body: AppSignInRequest, options?: RequestOptions): Promise<AppSummary>;
+    /**
+     * Stop hosting and remove only what hosting made: the server app, releases, release objects, items
+     * and hosted Site. The environment, its logins, files and project secrets stay.
+     */
+    removeHostedAppOnly(slug: string, options?: RequestOptions): Promise<HostedAppRemoval>;
     /** Declare or remove the app's native sign-in client for desktop and CLI clients. */
     setAppNativeSignIn(slug: string, body: AppNativeSignInRequest, options?: RequestOptions): Promise<AppSummary>;
     /** Remove a deploy credential. Repeating a delete that failed part-way finishes it. */
     deleteAppDeployCredential(slug: string, clientId: string, options?: RequestOptions): Promise<void>;
     /** List the app's server credentials, newest first. */
     listAppServerCredentials(slug: string, options?: RequestOptions): Promise<AppServerCredentialList>;
-    /**
-     * Create a client-credentials OAuth client holding `apps.audit.write`, `apps.usage.write` and
-     * `apps.authority.read` that reaches only this app's audit and usage writes and its principal
-     * authority check. Its secret is shown once.
-     */
-    createAppServerCredential(slug: string, options?: RequestOptions): Promise<AppServerCredential>;
+    /** Create an app server credential holding only the chosen services, at least one. Its secret is shown once. */
+    createAppServerCredential(slug: string, request: CreateEnvironmentServerCredentialRequest, options?: RequestOptions): Promise<AppServerCredential>;
+    /** Update the selected services and scopes on an app server credential. */
+    updateAppServerCredential(slug: string, clientId: string, request: UpdateEnvironmentServerCredentialRequest, options?: RequestOptions): Promise<EnvironmentServerCredentialSummary>;
+    /** Audit every company's live app server credentials for empty or unreadable scopes. Platform operators only. */
+    auditAppServerCredentialScopes(options?: RequestOptions): Promise<AppServerCredentialScopeAudit>;
     /** Replace an app server credential's secret and return the new credential once. */
     replaceAppServerCredential(slug: string, clientId: string, options?: RequestOptions): Promise<EnvironmentServerCredential>;
     /** Remove a server credential. Repeating a delete that failed part-way finishes it. */
@@ -1023,6 +1029,21 @@ export declare class AuthProjectAdminClient {
     replaceEnvironmentServerCredential(environmentId: string, clientId: string, options?: RequestOptions): Promise<EnvironmentServerCredential>;
     /** Delete an environment server credential and its OAuth client. */
     deleteEnvironmentServerCredential(environmentId: string, clientId: string, options?: RequestOptions): Promise<void>;
+    /** List the permissions the environment's application defines. */
+    listAuthProjectPermissions(projectId: string, environmentId: string, options?: RequestOptions): Promise<EnvironmentPermissionList>;
+    /** Create or update one permission by its slug. */
+    upsertAuthProjectPermission(projectId: string, environmentId: string, permissionSlug: string, body: EnvironmentPermissionUpsertRequest, options?: RequestOptions): Promise<EnvironmentPermission>;
+    /** Delete a permission. One a role still holds is refused. */
+    deleteAuthProjectPermission(projectId: string, environmentId: string, permissionSlug: string, options?: RequestOptions): Promise<void>;
+    /** List the environment's roles; `organisationId` adds that organisation's custom roles. */
+    listAuthProjectRoles(projectId: string, environmentId: string, organisationId?: string, options?: RequestOptions): Promise<EnvironmentRoleList>;
+    createAuthProjectRole(projectId: string, environmentId: string, body: EnvironmentRoleCreateRequest, options?: RequestOptions): Promise<EnvironmentRole>;
+    /** Replace a role's name and permission set. */
+    updateAuthProjectRole(projectId: string, environmentId: string, roleId: string, body: EnvironmentRoleUpdateRequest, options?: RequestOptions): Promise<EnvironmentRole>;
+    /** Delete a role. A built-in role, or one an active membership holds, is refused. */
+    deleteAuthProjectRole(projectId: string, environmentId: string, roleId: string, options?: RequestOptions): Promise<void>;
+    /** Replace the roles one membership holds. */
+    setAuthProjectMembershipRoles(projectId: string, environmentId: string, membershipId: string, body: MembershipRolesSetRequest, options?: RequestOptions): Promise<MembershipRolesAssignment>;
     /** Record the app's audit events. Call it with the app's server credential. */
     recordAppAuditEvents(slug: string, batch: AppAuditEventBatch, options?: RequestOptions): Promise<AppWriteResult>;
     /** Record the app's usage facts. Call it with the app's server credential. */

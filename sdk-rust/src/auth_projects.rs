@@ -127,6 +127,7 @@ pub struct AuthEnvironmentHostingRemoval {
     pub share_card_objects: i64,
     pub sites: i64,
     pub uncertainty_models: i64,
+    pub error_issues: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

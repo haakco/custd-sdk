@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin\App;
 
-/** Selects which Custd services a new environment server credential may reach. */
+/** Selects which Custd services a new app or environment server credential may reach. */
 final readonly class CreateEnvironmentServerCredentialRequest
 {
     /** @param list<string> $services */

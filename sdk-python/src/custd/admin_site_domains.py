@@ -14,6 +14,7 @@ from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Literal, NotRequired, TypedDict, cast
 
+from ._wire import decode
 from .admin_notifications import AlertMember
 from .admin_site_access_logs import SiteAccessLogHourReplay, SiteAIVisibility, SiteTraffic
 from .admin_site_ai import (
@@ -87,6 +88,13 @@ from .admin_site_monitoring import (
     SiteMaintenanceWindow,
     SiteMaintenanceWindowRequest,
     SiteMaintenanceWindows,
+)
+from .admin_site_moves import (
+    ExtendSiteDomainMoveRequest,
+    SiteDomainMove,
+    SiteDomainMoveList,
+    SiteRegistrationHistory,
+    StartSiteDomainMoveRequest,
 )
 from .admin_site_next_actions import SiteNextActions, SitePortfolioSummary
 from .admin_site_page_queries import SitePageSearchQueries
@@ -1462,6 +1470,49 @@ class SiteDomainAdminClient:
         path = _domain_path(domain_uuid) + "/dns-history"
         return cast(SiteDNSHistory, self._request("GET", path, {}, company_slug))
 
+    def get_registration_history(
+        self, domain_uuid: str, *, company_slug: str | None = None
+    ) -> SiteRegistrationHistory:
+        """Return how the domain's registration has changed, newest first."""
+        path = _domain_path(domain_uuid) + "/registration-history"
+        return decode(SiteRegistrationHistory, self._request("GET", path, {}, company_slug))
+
+    def list_domain_moves(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDomainMoveList:
+        """Return the domain's tracked moves, newest first."""
+        return decode(SiteDomainMoveList, self._request("GET", _moves_path(domain_uuid), {}, company_slug))
+
+    def start_domain_move(
+        self, domain_uuid: str, request: StartSiteDomainMoveRequest, *, company_slug: str | None = None
+    ) -> SiteDomainMove:
+        """Start tracking a move in, a move out or a nameserver change (201)."""
+        return decode(
+            SiteDomainMove, self._request("POST", _moves_path(domain_uuid), {}, company_slug, dict(request))
+        )
+
+    def get_domain_move(self, domain_uuid: str, move_uuid: str, *, company_slug: str | None = None) -> SiteDomainMove:
+        """Return one move with its steps, warnings and what changed."""
+        path = _moves_path(domain_uuid) + "/" + quote_path(move_uuid)
+        return decode(SiteDomainMove, self._request("GET", path, {}, company_slug))
+
+    def extend_domain_move(
+        self,
+        domain_uuid: str,
+        move_uuid: str,
+        request: ExtendSiteDomainMoveRequest,
+        *,
+        company_slug: str | None = None,
+    ) -> SiteDomainMove:
+        """Give an active move more time before it expires."""
+        path = _moves_path(domain_uuid) + "/" + quote_path(move_uuid) + "/extend"
+        return decode(SiteDomainMove, self._request("POST", path, {}, company_slug, dict(request)))
+
+    def cancel_domain_move(
+        self, domain_uuid: str, move_uuid: str, *, company_slug: str | None = None
+    ) -> SiteDomainMove:
+        """Stop tracking an active move."""
+        path = _moves_path(domain_uuid) + "/" + quote_path(move_uuid) + "/cancel"
+        return decode(SiteDomainMove, self._request("POST", path, {}, company_slug))
+
     def get_dmarc_reports(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteDMARCReports:
         """Return what receivers reported about mail sent as the domain."""
         path = _domain_path(domain_uuid) + "/dmarc-reports"
@@ -1973,6 +2024,10 @@ def _analytics_path(domain_uuid: str) -> str:
 
 def _indexnow_path(domain_uuid: str) -> str:
     return _domain_path(domain_uuid) + "/indexnow"
+
+
+def _moves_path(domain_uuid: str) -> str:
+    return _domain_path(domain_uuid) + "/moves"
 
 
 def _saved_reports_path(domain_uuid: str) -> str:

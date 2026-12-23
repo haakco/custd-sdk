@@ -65,6 +65,7 @@ if TYPE_CHECKING:
         EnvironmentErrorMessageCaptureResponse,
         EnvironmentServerErrorSiteEnabledRequest,
         EnvironmentServerErrorSiteResponse,
+        EnvironmentServerErrorSiteWriteKey,
         ErrorIssueExport,
         ErrorIssueExportCreateRequest,
         ErrorIssueExportListResponse,
@@ -85,6 +86,7 @@ if TYPE_CHECKING:
         PublicSiteConfig,
         ReleaseCommit,
         ReleaseCommitRequest,
+        ReleaseRetentionHorizon,
         SiteAppEnvironmentRequest,
         SiteAppLinkSuggestionsResponse,
     )
@@ -1080,6 +1082,9 @@ class CustdClient:
         from .support import SupportClient
 
         self.support = SupportClient(self.admin)
+        from .account_help import AccountHelpClient
+
+        self.account_help = AccountHelpClient(self.admin)
         self.timeout = timeout
 
     @classmethod
@@ -1299,6 +1304,7 @@ ACTING_COMPANY_ROUTES = (
     "/api/v1/sites/",
     "/api/v1/error-issues",
     "/api/v1/error-sourcemaps",
+    "/api/v1/releases/",
     "/api/v1/releases/commits",
     "/api/v1/notification-destinations",
 )
@@ -1553,7 +1559,7 @@ class AdminClient:
         environment_id: str,
         *,
         company_slug: str | None = None,
-    ) -> "AdminSiteWriteKey":
+    ) -> "EnvironmentServerErrorSiteWriteKey":
         """Rotate the write key of an environment's managed server error site."""
         from .admin_operations import _rotate_environment_server_error_site_key
 
@@ -1667,6 +1673,16 @@ class AdminClient:
         from .admin_operations import _upsert_release_commit
 
         return _upsert_release_commit(self, body, company_slug=company_slug)
+
+    def get_release_retention_horizon(
+        self,
+        *,
+        company_slug: str | None = None,
+    ) -> "ReleaseRetentionHorizon":
+        """List the active releases whose commit indexes must be kept."""
+        from .admin_operations import _get_release_retention_horizon
+
+        return _get_release_retention_horizon(self, company_slug=company_slug)
 
     def list_error_issue_exports(
         self,
@@ -2542,6 +2558,7 @@ class OAuthClientCreateResponse(TypedDict):
 
     clientId: str
     companySlug: str
+    displayName: NotRequired[str]
     profile: str
     scopes: list[str]
     clientSecret: NotRequired[str]

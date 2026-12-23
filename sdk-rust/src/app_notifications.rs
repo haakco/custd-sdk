@@ -13,6 +13,7 @@ use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::CustdClient;
 use crate::measurement::null_as_empty;
+use crate::notifications::NotificationDeliveryAttempt;
 use crate::transport::{Method, percent_encode};
 
 /// Request creating an immutable app notification template version.
@@ -229,6 +230,20 @@ pub struct AppNotificationDeliveryStatus {
     pub failure_reason: Option<String>,
     pub created_at: String,
     pub updated_at: String,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub attempts: Vec<NotificationDeliveryAttempt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bounced_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_provider_status: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_action: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub provider_delivery_status: Option<String>,
 }
 
 impl CustdClient {

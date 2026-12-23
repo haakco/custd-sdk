@@ -395,22 +395,73 @@ APP_AUDIT_REPLAY_CHANGED_CODE = "app_audit_replay_changed"
 """A replayed audit event id with other content; the batch is rolled back."""
 
 
-class AppServerCredential(TypedDict):
-    """A credential the app's own server uses to record its audit events and usage.
+class CreateEnvironmentServerCredentialRequest(TypedDict, total=False):
+    """The Custd services the credential may use; the server refuses a request that names none."""
 
-    The secret is in this response only.
-    """
+    services: list[str]
+    allowSupportErase: bool
 
+
+class UpdateEnvironmentServerCredentialRequest(TypedDict):
+    services: list[str]
+    allowSupportErase: NotRequired[bool]
+
+
+class EnvironmentServerCredential(TypedDict):
     clientId: str
     clientSecret: str
-    app: str
     scope: str
+    app: NotRequired[str]
+    environmentId: NotRequired[str]
+    scopes: NotRequired[list[str]]
+    services: NotRequired[list[str]]
 
 
-class AppServerCredentialList(TypedDict):
-    """The metadata of an app's active server credentials."""
+class EnvironmentServerCredentialSummary(TypedDict):
+    clientId: str
+    createdAt: str
+    app: NotRequired[str]
+    environmentId: NotRequired[str]
+    scopes: NotRequired[list[str]]
+    services: NotRequired[list[str]]
 
-    credentials: list[AppDeployCredentialSummary]
+
+class EnvironmentServerCredentialList(TypedDict):
+    credentials: list[EnvironmentServerCredentialSummary]
+
+
+# The credential the app's own server uses to record its audit events and usage.
+AppServerCredential = EnvironmentServerCredential
+AppServerCredentialList = EnvironmentServerCredentialList
+
+
+class AppServerCredentialScopeAuditItem(TypedDict):
+    """One live server credential whose scope list is empty or unreadable; ``issue`` says which."""
+
+    companySlug: str
+    clientId: str
+    projectId: str
+    environmentId: str
+    appSlug: str
+    scopes: list[str]
+    issue: str
+
+
+class AppServerCredentialScopeAudit(TypedDict):
+    totalChecked: int
+    problemCount: int
+    problems: list[AppServerCredentialScopeAuditItem]
+
+
+class HostedAppRemoval(TypedDict):
+    """What removing an app's hosting removed and what it kept."""
+
+    environmentId: str
+    siteRemoved: bool
+    releasesPurged: int
+    filesKept: bool
+    environmentKept: bool
+    credentialsKept: bool
 
 
 class AppAuditEvent(TypedDict):

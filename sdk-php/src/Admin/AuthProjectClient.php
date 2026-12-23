@@ -63,6 +63,15 @@ use HaakCo\Custd\Admin\AuthProject\SessionRevokeRequest;
 use HaakCo\Custd\Admin\AuthProject\SessionsRevokeAllRequest;
 use HaakCo\Custd\Admin\AuthProject\Status;
 use HaakCo\Custd\Admin\AuthProject\Summary;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentPermission;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentPermissionList;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentPermissionUpsertRequest;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentRole;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentRoleCreateRequest;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentRoleList;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentRoleUpdateRequest;
+use HaakCo\Custd\Admin\AuthProject\MembershipRolesAssignment;
+use HaakCo\Custd\Admin\AuthProject\MembershipRolesSetRequest;
 use HaakCo\Custd\Admin\AuthProject\AuthProjectDirectoryAction;
 use HaakCo\Custd\Admin\AuthProject\AuthProjectIdentityMode;
 use HaakCo\Custd\Admin\AuthProject\AuthProjectAudienceEntitlementMode;
@@ -999,6 +1008,106 @@ final class AuthProjectClient
         }
 
         return $receipt;
+    }
+
+    /** List the permissions an environment defines for its application. */
+    public function listAuthProjectPermissions(
+        string $projectId,
+        string $environmentId,
+        ?RequestOptions $options = null,
+    ): EnvironmentPermissionList {
+        $path = self::environmentPath($projectId, $environmentId) . "/permissions";
+
+        return EnvironmentPermissionList::fromPayload($this->call("GET", $path, null, $options));
+    }
+
+    /** Define an environment permission, or update the one with this slug. */
+    public function upsertAuthProjectPermission(
+        string $projectId,
+        string $environmentId,
+        string $permissionSlug,
+        EnvironmentPermissionUpsertRequest $request,
+        ?RequestOptions $options = null,
+    ): EnvironmentPermission {
+        $path = self::environmentPath($projectId, $environmentId) . "/permissions/" . self::segment($permissionSlug);
+
+        return EnvironmentPermission::fromPayload($this->call("PUT", $path, $request->toPayload(), $options));
+    }
+
+    /** Delete an environment permission. */
+    public function deleteAuthProjectPermission(
+        string $projectId,
+        string $environmentId,
+        string $permissionSlug,
+        ?RequestOptions $options = null,
+    ): void {
+        $path = self::environmentPath($projectId, $environmentId) . "/permissions/" . self::segment($permissionSlug);
+        $this->call("DELETE", $path, null, $options);
+    }
+
+    /** List an environment's roles; with an organisation id, that organisation's custom roles are included. */
+    public function listAuthProjectRoles(
+        string $projectId,
+        string $environmentId,
+        ?string $organisationId = null,
+        ?RequestOptions $options = null,
+    ): EnvironmentRoleList {
+        $path = ApiHttp::withQuery(
+            self::environmentPath($projectId, $environmentId) . "/roles",
+            ["organisationId" => $organisationId],
+        );
+
+        return EnvironmentRoleList::fromPayload($this->call("GET", $path, null, $options));
+    }
+
+    /** Define a role for the environment, or for the one organisation the request names. */
+    public function createAuthProjectRole(
+        string $projectId,
+        string $environmentId,
+        EnvironmentRoleCreateRequest $request,
+        ?RequestOptions $options = null,
+    ): EnvironmentRole {
+        $path = self::environmentPath($projectId, $environmentId) . "/roles";
+
+        return EnvironmentRole::fromPayload($this->call("POST", $path, $request->toPayload(), $options));
+    }
+
+    /** Replace a role's name and permission set. */
+    public function updateAuthProjectRole(
+        string $projectId,
+        string $environmentId,
+        string $roleId,
+        EnvironmentRoleUpdateRequest $request,
+        ?RequestOptions $options = null,
+    ): EnvironmentRole {
+        $path = self::environmentPath($projectId, $environmentId) . "/roles/" . self::segment($roleId);
+
+        return EnvironmentRole::fromPayload($this->call("PUT", $path, $request->toPayload(), $options));
+    }
+
+    /** Delete a role. */
+    public function deleteAuthProjectRole(
+        string $projectId,
+        string $environmentId,
+        string $roleId,
+        ?RequestOptions $options = null,
+    ): void {
+        $path = self::environmentPath($projectId, $environmentId) . "/roles/" . self::segment($roleId);
+        $this->call("DELETE", $path, null, $options);
+    }
+
+    /** Replace the roles one organisation membership holds. */
+    public function setAuthProjectMembershipRoles(
+        string $projectId,
+        string $environmentId,
+        string $membershipId,
+        MembershipRolesSetRequest $request,
+        ?RequestOptions $options = null,
+    ): MembershipRolesAssignment {
+        $path = self::environmentPath($projectId, $environmentId)
+            . "/memberships/" . self::segment($membershipId) . "/roles";
+
+        return MembershipRolesAssignment::fromPayload($this->call("PUT", $path, $request->toPayload(), $options));
     }
 
     /**

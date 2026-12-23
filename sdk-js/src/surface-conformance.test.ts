@@ -15,8 +15,10 @@ import {
 import { installBrowserGlobals } from "./browser-globals.test-helper";
 import { CustdClient, type SubjectInsightRequest } from "./index";
 import { auditFilter, type Clients, dto, type Row, type RowArea, usageWindow } from "./surface-conformance.test-helper";
+import { accountHelpRows } from "./surface-rows-account-help.test-helper";
 import { appHostingRows } from "./surface-rows-app-hosting.test-helper";
 import { appWriteRows } from "./surface-rows-app-writes.test-helper";
+import { authProjectRows } from "./surface-rows-auth-projects.test-helper";
 import { coreRows } from "./surface-rows-core.test-helper";
 import { ingestRows } from "./surface-rows-ingest.test-helper";
 import { measurementRows } from "./surface-rows-measurement.test-helper";
@@ -24,6 +26,7 @@ import { notifyRows } from "./surface-rows-notify.test-helper";
 import { operatorRows } from "./surface-rows-operator.test-helper";
 import { publicRows } from "./surface-rows-public.test-helper";
 import { storefrontRows } from "./surface-rows-storefront.test-helper";
+import { telemetryRows } from "./surface-rows-telemetry.test-helper";
 import { wave2Rows } from "./surface-rows-wave2.test-helper";
 
 type Operation = {
@@ -2382,9 +2385,12 @@ const baselineDecoded = [
 const areas: RowArea[] = [
   { rows: baselineRows, decoded: baselineDecoded },
   coreRows,
+  accountHelpRows,
   appHostingRows,
   appWriteRows,
+  authProjectRows,
   storefrontRows,
+  telemetryRows,
   ingestRows,
   measurementRows,
   notifyRows,

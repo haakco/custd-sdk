@@ -28,6 +28,10 @@ FREE_FORM: dict[str, str] = {
     "AuditEvent.details": "dto.AuditEventDetails.Details is map[string]any: per-action context",
     "AnalyticsEventQueryResponse.results": "service.EventRow is map[string]any: one Parquet row's columns",
     "AnalyticsEventRangeQueryResponse.rows": "service.EventRow is map[string]any: one Parquet row's columns",
+    "ErrorIssueBreadcrumb.data": "Breadcrumb.Data is map[string]any: whatever the reporting client attached",
+    "ErrorIssueEvent.contexts": "Event.Contexts is map[string]map[string]any: named blocks the client attached",
+    "ErrorIssueEvent.extra": "Event.Extra is map[string]any: whatever the reporting client attached",
+    "TelemetrySavedQuery.filter": "SavedQuery.Filter is map[string]any: the saved search's own filter",
 }
 
 # DTO fields the server sends that the maximal example cannot show. Each is reported to the
@@ -41,18 +45,6 @@ UNSHOWN_FIELDS: dict[str, str] = {
     ),
     "AppHostingDeclaration.storage": (
         "the server sends managed storage volumes in 1B-b; the snapshot example predates that release"
-    ),
-    "ErrorIssue.affectedUsers": (
-        "the server sends affected user counts for error issues (E2c); the snapshot example predates that release"
-    ),
-    "ErrorIssue.appEnvironmentId": (
-        "the server sends app environment IDs for error issues (E2c); the snapshot example predates that release"
-    ),
-    "ErrorIssue.appName": (
-        "the server sends app names for error issues (E2c); the snapshot example predates that release"
-    ),
-    "ErrorIssue.environmentName": (
-        "the server sends environment names for error issues (E2c); the snapshot example predates that release"
     ),
 }
 

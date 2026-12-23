@@ -110,6 +110,18 @@ final class Client
         return DatabaseExportList::fromPayload($this->http->object('GET', $environment->path().'/database-exports'));
     }
 
+    /** List the native backup captures of the app's database that Custd has discovered. */
+    public function databaseBackupSources(Environment $environment): DatabaseBackupSourceList
+    {
+        return DatabaseBackupSourceList::fromPayload($this->http->object('GET', $environment->path().'/database-backup-sources'));
+    }
+
+    /** Ask Custd to discover the database's backup captures again; the answer carries the catalogue's state. */
+    public function refreshDatabaseBackupSources(Environment $environment): DatabaseBackupSourceList
+    {
+        return DatabaseBackupSourceList::fromPayload($this->http->object('POST', $environment->path().'/database-backup-sources/refresh'));
+    }
+
     /** Take a short-lived link to one finished export. */
     public function downloadDatabaseExport(Environment $environment, string $exportId): DatabaseExportDownload
     {

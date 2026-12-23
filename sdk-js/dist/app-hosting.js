@@ -129,6 +129,14 @@ export class AppHostingClient {
             throw new Error("custd: app hosting export download needs an export id");
         return this.request("POST", `${appHostingPath(env)}/database-exports/${encodeURIComponent(id)}/download`, undefined, options);
     }
+    /** Lists the database's native backup captures that may be prepared as restorable exports. */
+    listAppHostingDatabaseBackupSources(env, options) {
+        return this.request("GET", `${appHostingPath(env)}/database-backup-sources`, undefined, options);
+    }
+    /** Asks Hosting to discover the database's backup captures again. */
+    refreshAppHostingDatabaseBackupSources(env, options) {
+        return this.request("POST", `${appHostingPath(env)}/database-backup-sources/refresh`, undefined, options);
+    }
     /** The app's own domains. */
     domains(env, options) {
         return this.request("GET", `${appHostingPath(env)}/domains`, undefined, options);

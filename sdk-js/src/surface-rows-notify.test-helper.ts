@@ -636,6 +636,11 @@ export const notifyRows: RowArea = {
         }),
     },
     {
+      id: "admin-api GET /api/v1/releases/retention-horizon",
+      query: { companySlug: "acme" },
+      call: (c) => c.custd.admin.errorIssues.getReleaseRetentionHorizon("acme"),
+    },
+    {
       id: "admin-api POST /api/v1/releases/commits",
       query: acme,
       call: (c) =>

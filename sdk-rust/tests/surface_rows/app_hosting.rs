@@ -1,14 +1,15 @@
 use custd_sdk::{
-    AppHostingBucketObjectRestore, AppHostingBucketObjectRestoreRequest,
-    AppHostingBucketObjectVersionPage, AppHostingBucketVersionQuery, AppHostingDatabaseExport,
-    AppHostingDatabaseExportDownload, AppHostingDatabaseExportList, AppHostingDatabaseRestore,
-    AppHostingDatabaseRestoreRequest, AppHostingDeclaration, AppHostingDeclarationResponse,
-    AppHostingDomain, AppHostingDomainList, AppHostingDomainRequest, AppHostingEnvironment,
-    AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList,
-    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
-    AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
-    AppHostingGitHubRepositorySelection, AppHostingLogHistory, AppHostingLogHistoryQuery,
-    AppHostingLogs, AppHostingResourceStatus, AppHostingScheduleJobs,
+    AppHostingBackupSourceList, AppHostingBucketObjectRestore,
+    AppHostingBucketObjectRestoreRequest, AppHostingBucketObjectVersionPage,
+    AppHostingBucketVersionQuery, AppHostingDatabaseExport, AppHostingDatabaseExportDownload,
+    AppHostingDatabaseExportList, AppHostingDatabaseRestore, AppHostingDatabaseRestoreRequest,
+    AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingDomain, AppHostingDomainList,
+    AppHostingDomainRequest, AppHostingEnvironment, AppHostingEnvironmentLimit,
+    AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList, AppHostingGitHubCallback,
+    AppHostingGitHubCallbackRequest, AppHostingGitHubConnect, AppHostingGitHubConnection,
+    AppHostingGitHubRepositoryRequest, AppHostingGitHubRepositorySelection, AppHostingLogHistory,
+    AppHostingLogHistoryQuery, AppHostingLogs, AppHostingOrgDatabaseRestoreRequest,
+    AppHostingOrgDatabaseRetireRequest, AppHostingResourceStatus, AppHostingScheduleJobs,
     AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingSelectedRepository,
     AppHostingStatus,
 };
@@ -349,6 +350,91 @@ fn domain_rows() -> Vec<Row> {
                 );
             },
             round_trip::<AppHostingBucketObjectRestore>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-backup-sources",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/database-backup-sources",
+            |c| drop(c.custd.list_app_hosting_database_backup_sources(&env())),
+            round_trip::<AppHostingBackupSourceList>,
+        ),
+        row(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-backup-sources/refresh",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/database-backup-sources/refresh",
+            |c| drop(c.custd.refresh_app_hosting_database_backup_sources(&env())),
+            round_trip::<AppHostingBackupSourceList>,
+        ),
+        bodiless(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases",
+            |c| drop(c.custd.list_app_hosting_org_databases(&env())),
+        ),
+        bodiless(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases",
+            |c| drop(c.custd.ensure_app_hosting_org_database(&env(), "o-1")),
+        ),
+        bodiless(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/o-1",
+            |c| drop(c.custd.app_hosting_org_database(&env(), "o-1")),
+        ),
+        bodiless(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrate",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/migrate",
+            |c| {
+                drop(
+                    c.custd
+                        .start_app_hosting_org_database_fleet_migration(&env(), None),
+                )
+            },
+        ),
+        bodiless(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/migrations/m-1",
+            |c| {
+                drop(
+                    c.custd
+                        .app_hosting_org_database_fleet_migration(&env(), "m-1"),
+                )
+            },
+        ),
+        bodiless(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}/retry",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/migrations/m-1/retry",
+            |c| {
+                drop(
+                    c.custd
+                        .retry_app_hosting_org_database_fleet_migration(&env(), "m-1"),
+                )
+            },
+        ),
+        bodiless(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}/restore",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/o-1/restore",
+            |c| {
+                drop(c.custd.restore_app_hosting_org_database(
+                    &env(),
+                    "o-1",
+                    &AppHostingOrgDatabaseRestoreRequest {
+                        confirm: true,
+                        ..Default::default()
+                    },
+                ))
+            },
+        ),
+        bodiless(
+            "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}/retire",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/o-1/retire",
+            |c| {
+                drop(c.custd.retire_app_hosting_org_database(
+                    &env(),
+                    "o-1",
+                    &AppHostingOrgDatabaseRetireRequest {
+                        confirm: true,
+                        ..Default::default()
+                    },
+                ))
+            },
         ),
     ]
 }

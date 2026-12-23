@@ -475,6 +475,20 @@ class AuthProjectAdminClientTest(unittest.TestCase):
         self.assertEqual([], transport.calls)
 
 
+class AppServerCredentialTest(unittest.TestCase):
+    def test_create_sends_the_chosen_services(self) -> None:
+        client, transport = client_with({"clientId": "c1", "clientSecret": "s1", "scope": "apps.audit.write"})
+
+        created = client.admin.auth_projects.create_app_server_credential(
+            "done-when", {"services": ["audit", "support"], "allowSupportErase": True}
+        )
+
+        self.assertEqual("s1", created["clientSecret"])
+        self.assertEqual("POST", transport.calls[0]["method"])
+        self.assertTrue(transport.calls[0]["url"].endswith("/api/v1/admin/apps/done-when/server-credentials"))
+        self.assertEqual({"services": ["audit", "support"], "allowSupportErase": True}, transport.calls[0]["payload"])
+
+
 class AuthProjectUploadTest(unittest.TestCase):
     def test_brand_favicon_uses_its_own_field_and_route(self) -> None:
         transport = RecordingTransport({})

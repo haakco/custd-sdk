@@ -1,3 +1,4 @@
+import { AccountHelpClient } from "./account-help.js";
 import { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import { ClientSetupClient } from "./admin-client-setup.js";
 import { CompanyDomainAdminClient } from "./admin-company-domains.js";
@@ -288,6 +289,7 @@ export class CustdClient {
         this.files = new AppFilesClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), (path, options) => this.apiBinaryDownload(path, options), (path, options) => this.publicDownload(path, options));
         this.projectSecrets = new ProjectSecretsClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.support = new SupportClient((method, path, body, options, headers) => this.apiResponse(method, path, body, options, headers));
+        this.accountHelp = new AccountHelpClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.measurement = new MeasurementClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.ingestOperations = new IngestOperationsClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), this.actingCompanySlug);
@@ -2310,7 +2312,9 @@ function randomUUID() {
     }
     return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ ((Math.random() * 16) >> (Number(c) / 4))).toString(16));
 }
+export * from "./account-help.js";
 export * from "./admin-accounting-evidence.js";
+export * from "./admin-app-roles.js";
 export * from "./admin-campaign-email.js";
 export * from "./admin-company-domains.js";
 export * from "./admin-company-roles.js";

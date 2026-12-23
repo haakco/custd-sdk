@@ -26,6 +26,7 @@ final readonly class OAuthClientCreateResponse
         public ?string $purposeProfile = null,
         public array $roles = [],
         public array $permissions = [],
+        public ?string $displayName = null,
     ) {
     }
 
@@ -43,6 +44,7 @@ final readonly class OAuthClientCreateResponse
             Fields::optionalString($payload, 'purposeProfile'),
             Fields::optionalStrings($payload, 'roles') ?? [],
             Fields::optionalStrings($payload, 'permissions') ?? [],
+            Fields::optionalString($payload, 'displayName'),
         );
     }
 }

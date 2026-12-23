@@ -1,3 +1,4 @@
+import { AccountHelpClient } from "./account-help.js";
 import { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import { ClientSetupClient } from "./admin-client-setup.js";
 import { CompanyDomainAdminClient } from "./admin-company-domains.js";
@@ -273,6 +274,8 @@ export {
   type AppPrincipalAuthorityRequest,
   type AppServerCredential,
   type AppServerCredentialList,
+  type AppServerCredentialScopeAudit,
+  type AppServerCredentialScopeProblem,
   type AppUsageBatch,
   type AppUsageFact,
   type AppWriteProblemCode,
@@ -298,6 +301,7 @@ export {
   type AppStatus,
   type AppSummary,
   type AppTrafficReporting,
+  type HostedAppRemoval,
   type PurchaseHandoffCredential,
   type PurchaseHandoffCredentialList,
 } from "./admin-apps.js";
@@ -3562,6 +3566,7 @@ export class CustdClient {
   public readonly files: AppFilesClient;
   public readonly projectSecrets: ProjectSecretsClient;
   public readonly support: SupportClient;
+  public readonly accountHelp: AccountHelpClient;
   public readonly parsers: ParserClient;
   public readonly measurement: MeasurementClient;
   public readonly ingestOperations: IngestOperationsClient;
@@ -3654,6 +3659,9 @@ export class CustdClient {
     );
     this.support = new SupportClient((method, path, body, options, headers) =>
       this.apiResponse(method, path, body, options, headers),
+    );
+    this.accountHelp = new AccountHelpClient((method, path, body, options) =>
+      this.apiRequest(method, path, body, options),
     );
     this.parsers = new ParserClient((method, path, body, options) => this.apiRequest(method, path, body, options));
     this.measurement = new MeasurementClient((method, path, body, options) =>
@@ -6244,7 +6252,9 @@ function randomUUID(): string {
   );
 }
 
+export * from "./account-help.js";
 export * from "./admin-accounting-evidence.js";
+export * from "./admin-app-roles.js";
 export * from "./admin-campaign-email.js";
 export * from "./admin-company-domains.js";
 export * from "./admin-company-roles.js";
@@ -6298,6 +6308,25 @@ export type {
 export * from "./admin-system.js";
 export * from "./admin-uncertainty-models.js";
 export * from "./analytics-reads.js";
+export type {
+  TelemetryDependenciesQuery,
+  TelemetryEnvelope,
+  TelemetryIncidentContext,
+  TelemetryIncidentContextRequest,
+  TelemetryLogContextRequest,
+  TelemetryLogEntry,
+  TelemetryLogSearchRequest,
+  TelemetryRuntimeHealth,
+  TelemetryRuntimeHealthQuery,
+  TelemetrySavedQuery,
+  TelemetrySavedQueryFilter,
+  TelemetrySavedQueryUpsertRequest,
+  TelemetryServiceDependency,
+  TelemetrySpan,
+  TelemetryTrace,
+  TelemetryTraceSearchRequest,
+  TelemetryTraceSummary,
+} from "./analytics-telemetry.js";
 export * from "./app-account.js";
 export {
   type CaptureExceptionRequest,

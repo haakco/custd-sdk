@@ -11,6 +11,7 @@ final readonly class Frame
     /**
      * @param list<string> $postContext
      * @param list<string> $preContext
+     * @param array<string, string> $vars
      */
     public function __construct(
         public ?int $column = null,
@@ -22,6 +23,7 @@ final readonly class Frame
         public ?string $module = null,
         public array $postContext = [],
         public array $preContext = [],
+        public array $vars = [],
     ) {
     }
 
@@ -37,6 +39,7 @@ final readonly class Frame
             Fields::optionalString($payload, 'module'),
             Fields::optionalStrings($payload, 'postContext') ?? [],
             Fields::optionalStrings($payload, 'preContext') ?? [],
+            Fields::optionalStringMap($payload, 'vars'),
         );
     }
 }

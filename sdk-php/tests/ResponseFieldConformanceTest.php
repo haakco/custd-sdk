@@ -23,6 +23,7 @@ final class ResponseFieldConformanceTest extends TestCase
     /** Values whose keys are data, not fields: the server types them as a map of any value. Keyed by "<DTO>.<property>". */
     private const FREE_FORM = [
         'AuditEvent.details' => 'dto.AuditEventDetails.Details is map[string]any: per-action context',
+        'Event.contexts' => 'the captured event types it as map[string]map[string]any: context names and their data',
     ];
 
     /** DTO properties the server sends that the maximal example cannot show. Keyed by "<DTO>.<property>". */
@@ -31,10 +32,6 @@ final class ResponseFieldConformanceTest extends TestCase
         'ProtectedDomainExport.etag' => 'the server sends it as the ETag response header, so no body example can show it',
         'HostingStatus.nativeSignIn' => 'the server sends it since native sign-in (Custd N1); the snapshot example predates that release',
         'Declaration.storage' => 'the server sends managed storage volumes in 1B-b; the snapshot example predates that release',
-        'ErrorIssue.appEnvironmentId' => 'the server sends app attribution fields since Error Tracking E2c; the snapshot example predates that release',
-        'ErrorIssue.appName' => 'the server sends app attribution fields since Error Tracking E2c; the snapshot example predates that release',
-        'ErrorIssue.environmentName' => 'the server sends app attribution fields since Error Tracking E2c; the snapshot example predates that release',
-        'ErrorIssue.affectedUsers' => 'the server sends affected user counts since Error Tracking E2c; the snapshot example predates that release',
     ];
 
     /** Operations whose example is not the body the SDK method decodes. */
@@ -56,6 +53,7 @@ final class ResponseFieldConformanceTest extends TestCase
      */
     private const FLATTENED = [
         'AppRelease.summary' => 'AppReleaseSummary reads the release identity and state from the release object itself',
+        'ClientRelease.summary' => 'ClientReleaseSummary reads the release identity and state from the release object itself',
         'SiteAITenantUsage.usage' => 'the Go type embeds SiteAIUsage, so its fields sit on the owner',
         'SiteAIPlatformUsage.usage' => 'the Go type embeds SiteAIUsage, so its fields sit on the owner',
     ];

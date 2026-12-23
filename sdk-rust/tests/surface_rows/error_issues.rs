@@ -7,8 +7,9 @@ use custd_sdk::{
     MobileErrorIntakeRequest, MobileErrorIntakeResponse, MobileErrorKey,
     MobileErrorKeyCreateRequest, MobileErrorKeyCreateResponse, MobileErrorKeyEnabledRequest,
     MobileErrorKeyListResponse, MobileErrorKeyRotateRequest, MobileErrorKeyRotateResponse,
-    ReleaseCommitRequest, ReleaseCommitSummary, ServerErrorSite, ServerErrorSiteEnabledRequest,
-    Site, SiteAlertDestinationRequest, SiteAppEnvironmentLinkRequest, SiteWriteKeyResponse,
+    ReleaseCommitRequest, ReleaseCommitSummary, ReleaseRetentionHorizon, ServerErrorSite,
+    ServerErrorSiteEnabledRequest, ServerErrorSiteKeyResponse, Site, SiteAlertDestinationRequest,
+    SiteAppEnvironmentLinkRequest,
 };
 
 use super::{body, round_trip};
@@ -105,7 +106,7 @@ pub fn rows() -> Vec<Row> {
                         .rotate_environment_server_error_site_key("env-1", Some("acme")),
                 )
             },
-            round_trip::<SiteWriteKeyResponse>,
+            round_trip::<ServerErrorSiteKeyResponse>,
         ),
         row(
             "admin-api PUT /api/v1/admin/environments/{environmentId}/server-error-site/enabled",
@@ -303,6 +304,12 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<MobileErrorIntakeResponse>,
+        ),
+        row(
+            "admin-api GET /api/v1/releases/retention-horizon",
+            "/api/v1/releases/retention-horizon?companySlug=acme",
+            |c| drop(c.custd.get_release_retention_horizon(Some("acme"))),
+            round_trip::<ReleaseRetentionHorizon>,
         ),
     ]
 }

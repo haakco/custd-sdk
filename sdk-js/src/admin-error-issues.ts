@@ -158,7 +158,8 @@ export type ErrorSourceMapListQuery = {
   releaseName?: string;
 };
 
-export type ErrorSourceMapListResponse = { sourceMaps: ErrorSourceMapSummary[] };
+/** `truncated` is true when more maps match than the newest 200 listed: narrow by Site or release. */
+export type ErrorSourceMapListResponse = { sourceMaps: ErrorSourceMapSummary[]; truncated: boolean };
 
 export type UploadErrorSourceMapRequest = {
   siteUuid: string;
@@ -189,6 +190,9 @@ export type ReleaseCommitSummary = {
   updatedAt: string;
   activeUntil?: string;
 };
+
+/** The commits of the releases still in retention. */
+export type ReleaseRetentionHorizon = { releases: ReleaseCommitSummary[] };
 
 export type MobileErrorKey = {
   keyUuid: string;
@@ -488,11 +492,11 @@ export class ErrorIssueAdminClient {
 
   async listErrorSourceMaps(query: ErrorSourceMapListQuery = {}): Promise<ErrorSourceMapListResponse> {
     const search = encodeQuery(query);
-    const response = await this.request<{ sourceMaps?: ErrorSourceMapSummary[] | null }>(
+    const response = await this.request<Wire<ErrorSourceMapListResponse, "sourceMaps">>(
       "GET",
       search ? `/error-sourcemaps?${search}` : "/error-sourcemaps",
     );
-    return { sourceMaps: response.sourceMaps ?? [] };
+    return { ...response, sourceMaps: response.sourceMaps ?? [] };
   }
 
   uploadErrorSourceMap(request: UploadErrorSourceMapRequest, companySlug?: string): Promise<ErrorSourceMapSummary> {
@@ -509,6 +513,11 @@ export class ErrorIssueAdminClient {
 
   upsertReleaseCommit(request: ReleaseCommitRequest, companySlug?: string): Promise<ReleaseCommitSummary> {
     return this.request<ReleaseCommitSummary>("POST", scoped("/releases/commits", companySlug), request);
+  }
+
+  /** Reads the releases still in retention, with the commit each was built from. */
+  getReleaseRetentionHorizon(companySlug?: string): Promise<ReleaseRetentionHorizon> {
+    return this.request<ReleaseRetentionHorizon>("GET", scoped("/releases/retention-horizon", companySlug));
   }
 
   async listErrorIssueExports(companySlug?: string): Promise<ErrorIssueExportListResponse> {

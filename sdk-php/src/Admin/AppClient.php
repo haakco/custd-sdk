@@ -28,6 +28,7 @@ use HaakCo\Custd\Admin\App\AppRealtimePublishResult;
 use HaakCo\Custd\Admin\App\AppRealtimeStatus;
 use HaakCo\Custd\Admin\App\AppServerCredential;
 use HaakCo\Custd\Admin\App\AppServerCredentialList;
+use HaakCo\Custd\Admin\App\AppServerCredentialScopeAudit;
 use HaakCo\Custd\Admin\App\AppSignInRequest;
 use HaakCo\Custd\Admin\App\AppSummary;
 use HaakCo\Custd\Admin\App\AppUsageBatch;
@@ -37,6 +38,7 @@ use HaakCo\Custd\Admin\App\DeployCredential;
 use HaakCo\Custd\Admin\App\EnvironmentServerCredential;
 use HaakCo\Custd\Admin\App\EnvironmentServerCredentialList;
 use HaakCo\Custd\Admin\App\EnvironmentServerCredentialSummary;
+use HaakCo\Custd\Admin\App\HostedAppRemoval;
 use HaakCo\Custd\Admin\App\UpdateEnvironmentServerCredentialRequest;
 
 /**
@@ -134,12 +136,38 @@ final class AppClient
     }
 
     /**
-     * Create a client-credentials OAuth client holding apps.audit.write, apps.usage.write and apps.authority.read that
-     * reaches only this app's audit and usage writes and its principal authority check.
+     * Create a server credential for an app, reaching only the Custd services the request selects. Its secret is in
+     * this response only.
      */
-    public function createServerCredential(string $slug): AppServerCredential
+    public function createServerCredential(string $slug, CreateEnvironmentServerCredentialRequest $request): AppServerCredential
     {
-        return AppServerCredential::fromPayload($this->http->object('POST', '/api/v1/admin/apps/' . rawurlencode($slug) . '/server-credentials', [], null));
+        return AppServerCredential::fromPayload($this->http->object('POST', '/api/v1/admin/apps/' . rawurlencode($slug) . '/server-credentials', [], $request->serialise()));
+    }
+
+    /**
+     * Replace the selected services and scopes on an app's server credential, keeping its secret.
+     */
+    public function updateServerCredential(
+        string $slug,
+        string $clientId,
+        UpdateEnvironmentServerCredentialRequest $request,
+    ): EnvironmentServerCredentialSummary {
+        return EnvironmentServerCredentialSummary::fromPayload(
+            $this->http->object(
+                'PATCH',
+                '/api/v1/admin/apps/' . rawurlencode($slug) . '/server-credentials/' . rawurlencode($clientId),
+                [],
+                $request->serialise(),
+            ),
+        );
+    }
+
+    /**
+     * Find live app server credentials of every company whose scopes are empty or unreadable. Needs platform authority.
+     */
+    public function auditServerCredentialScopes(): AppServerCredentialScopeAudit
+    {
+        return AppServerCredentialScopeAudit::fromPayload($this->http->object('GET', '/api/v1/admin/platform/app-server-credentials/scope-audit'));
     }
 
     /**
@@ -383,5 +411,14 @@ final class AppClient
     public function setNativeSignIn(string $slug, AppNativeSignInRequest $request, string $idempotencyKey): AppSummary
     {
         return AppSummary::fromPayload($this->http->object('POST', '/api/v1/admin/apps/' . rawurlencode($slug) . '/native-sign-in', [], $request->serialise(), $idempotencyKey));
+    }
+
+    /**
+     * Stop hosting an app and delete its releases, items and hosted Site. Its environment, logins, files, project
+     * secrets and server credentials stay.
+     */
+    public function removeHostedAppOnly(string $slug): HostedAppRemoval
+    {
+        return HostedAppRemoval::fromPayload($this->http->object('DELETE', '/api/v1/admin/apps/' . rawurlencode($slug) . '/hosting'));
     }
 }

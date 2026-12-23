@@ -71,17 +71,35 @@ class NotificationHostingAcceptance(TypedDict):
     recipientIds: list[str]
 
 
+class NotificationDeliveryAttempt(TypedDict):
+    """One try at handing a delivery to its provider."""
+
+    attemptNumber: int
+    attemptedAt: str
+    durationMs: int
+    errorClass: NotRequired[str]
+    outcome: str
+    providerStatus: NotRequired[int]
+
+
 class NotificationDeliveryStatus(TypedDict):
     attemptCount: int
+    attempts: NotRequired[list[NotificationDeliveryAttempt]]
+    bouncedAt: NotRequired[str]
+    cancelledAt: NotRequired[str]
     channel: str
     createdAt: str
     deliveryUuid: str
     failureReason: NotRequired[str]
     hostingAcceptance: NotRequired[NotificationHostingAcceptance]
     lastErrorClass: NotRequired[str]
+    lastProviderStatus: NotRequired[int]
     messageUuid: str
     nextAction: NotRequired[str]
+    nextAttemptAt: NotRequired[str]
+    providerDeliveryStatus: NotRequired[str]
     providerMessageId: NotRequired[str]
+    providerReceiptAt: NotRequired[str]
     sentAt: NotRequired[str]
     state: str
     templateId: str
@@ -90,9 +108,12 @@ class NotificationDeliveryStatus(TypedDict):
 
 
 class NotificationWebhookSubscription(TypedDict):
+    appSlug: NotRequired[str]
     createdAt: str
     enabled: bool
     endpoint: str
+    environmentId: NotRequired[str]
+    eventTypes: NotRequired[list[str]]
     kind: NotificationWebhookKind
     name: str
     updatedAt: str
@@ -159,9 +180,12 @@ class NotificationWebhookCreateRequest(TypedDict):
 
 
 class NotificationWebhookSecret(TypedDict):
+    appSlug: NotRequired[str]
     createdAt: str
     enabled: bool
     endpoint: str
+    environmentId: NotRequired[str]
+    eventTypes: NotRequired[list[str]]
     kind: NotificationWebhookKind
     name: str
     # Shown once; empty for a Slack subscription, whose URL is its secret.

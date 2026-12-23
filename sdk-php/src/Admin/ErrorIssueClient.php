@@ -15,6 +15,7 @@ use HaakCo\Custd\Admin\ErrorIssue\ErrorIssueListState;
 use HaakCo\Custd\Admin\ErrorIssue\ErrorIssueSort;
 use HaakCo\Custd\Admin\ErrorIssue\ReleaseCommitRequest;
 use HaakCo\Custd\Admin\ErrorIssue\ReleaseCommitSummary;
+use HaakCo\Custd\Admin\ErrorIssue\ReleaseRetentionHorizon;
 use HaakCo\Custd\Admin\ErrorIssue\SourceMapListResponse;
 use HaakCo\Custd\Admin\ErrorIssue\SourceMapReleaseDeleteResponse;
 use HaakCo\Custd\Admin\ErrorIssue\SourceMapSummary;
@@ -92,6 +93,14 @@ final class ErrorIssueClient
     public function deleteSourceMapsByRelease(string $siteUuid, string $releaseName, ?string $companySlug = null): SourceMapReleaseDeleteResponse
     {
         return SourceMapReleaseDeleteResponse::fromPayload($this->http->object('DELETE', '/api/v1/error-sourcemaps/releases', ['companySlug' => $companySlug, 'siteUuid' => $siteUuid, 'releaseName' => $releaseName], null));
+    }
+
+    /**
+     * Read the active releases whose commit indexes must be retained.
+     */
+    public function getReleaseRetentionHorizon(?string $companySlug = null): ReleaseRetentionHorizon
+    {
+        return ReleaseRetentionHorizon::fromPayload($this->http->object('GET', '/api/v1/releases/retention-horizon', ['companySlug' => $companySlug], null));
     }
 
     /**

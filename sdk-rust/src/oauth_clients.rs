@@ -48,6 +48,8 @@ pub struct OAuthClient {
     pub roles: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub scopes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
 }
 
 /// A tenant machine credential without a `purpose_profile` sends `roles` instead of `scopes`;
@@ -81,6 +83,8 @@ pub struct OAuthClientCreateRequest {
     pub scopes: Vec<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_uuid: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -111,6 +115,8 @@ pub struct OAuthClientCreateResponse {
     pub roles: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub scopes: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub display_name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

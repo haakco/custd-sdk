@@ -524,7 +524,8 @@ where the route accepts one.
   subscriptions (`statusPage()`, `subscribeToStatusPage()`,
   `confirmStatusPageSubscription()`, `unsubscribeFromStatusPage()`), a monitor's
   reports with its report path and write token (`submitSiteHeartbeat()`,
-  `submitPrivateUptime()`, `getPrivateUptimeWork()`), and an AI settings owner
+  `submitPrivateUptime()`, `getPrivateUptimeWork()`), a mobile app's error with its
+  mobile key (`submitMobileError()`), and an AI settings owner
   session from a handoff `adminSiteDomains()->ai()->createOwnerHandoff()` issued
   (`redeemSiteAIOwnerHandoff()`, then `getSettings()`, `setSettings()`,
   `setConsent()`; keep `$session->origin`, `$session->handle` and
@@ -535,7 +536,9 @@ where the route accepts one.
 - Measurement, plans and models: `adminMeasurementWork()`, `measurement()`,
   `adminTimePlanOperations()`, `adminUncertaintyModels()`.
 - Reporting and analytics: `adminReportingGenerations()`, `reportingData()`,
-  `adminAccountingEvidence()`, `analyticsReads()`, `reporting()->previewDraft()`.
+  `adminAccountingEvidence()`, `analyticsReads()` (event overview and telemetry
+  traces, logs, service health and saved queries), `reporting()->previewDraft()`.
+- The company's own help tickets with Custd: `accountHelp()`.
 - Operations: `adminOperations()`, `adminSchemaActions()`, `adminEventConfig()`,
   `adminEnvironmentPolicy()`, `adminPrivacy()`, `adminErrorIssues()`,
   `adminManagedAudit()`, `adminSystemUsage()`.

@@ -1,3 +1,4 @@
+import { MobileErrorCaptureClient } from "./index";
 import { dto, type RowArea } from "./surface-conformance.test-helper";
 
 const jobUuid = "jobUuid-1";
@@ -22,6 +23,25 @@ const plan = {
 
 export const ingestRows: RowArea = {
   rows: [
+    {
+      id: "ingest-api POST /api/v1/errors/mobile/intake",
+      response: () => Response.json({ eventId: "a".repeat(32) }, { status: 202 }),
+      call: async (c) => {
+        const client = new MobileErrorCaptureClient({
+          baseUrl: "http://localhost:8080",
+          mobileKey: `site_mk_${"a".repeat(32)}`,
+          fetch: c.fetch,
+        });
+        const result = await client.capture({
+          platform: "react-native",
+          exceptionType: "TypeError",
+          frames: [{ filename: "App.tsx", lineno: 1 }],
+          mode: "handled",
+          environment: "test",
+        });
+        if (result.status !== "accepted") throw new Error(`mobile intake ${result.status}`);
+      },
+    },
     { id: "ingest-api GET /api/v1/account/me", call: (c) => c.custd.ingestOperations.account() },
     { id: "ingest-api POST /api/v1/admin/cleanup", call: (c) => c.custd.ingestOperations.cleanup() },
     {

@@ -10,6 +10,7 @@ final readonly class NotificationWebhookSubscription
 {
     /**
      * @param NotificationWebhookKind::* $kind
+     * @param list<string> $eventTypes
      */
     public function __construct(
         public string $createdAt,
@@ -19,6 +20,9 @@ final readonly class NotificationWebhookSubscription
         public string $name,
         public string $updatedAt,
         public string $uuid,
+        public ?string $appSlug = null,
+        public ?string $environmentId = null,
+        public array $eventTypes = [],
     ) {
     }
 
@@ -32,6 +36,9 @@ final readonly class NotificationWebhookSubscription
             Fields::string($payload, 'name'),
             Fields::string($payload, 'updatedAt'),
             Fields::string($payload, 'uuid'),
+            Fields::optionalString($payload, 'appSlug'),
+            Fields::optionalString($payload, 'environmentId'),
+            Fields::optionalStrings($payload, 'eventTypes') ?? [],
         );
     }
 }

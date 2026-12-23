@@ -589,6 +589,7 @@ class ErrorIssueFrame(TypedDict):
     module: NotRequired[str]
     postContext: NotRequired[list[str]]
     preContext: NotRequired[list[str]]
+    vars: NotRequired[dict[str, str]]
 
 
 class ErrorIssueException(TypedDict):
@@ -601,20 +602,69 @@ class ErrorIssueException(TypedDict):
     value: NotRequired[str]
 
 
+class ErrorIssueBreadcrumb(TypedDict, total=False):
+    category: str
+    # Whatever the reporting client attached.
+    data: dict[str, Any]
+    level: str
+    message: str
+    timestamp: str
+    type: str
+
+
+class ErrorIssueRequestContext(TypedDict, total=False):
+    headers: dict[str, str]
+    method: str
+    query: dict[str, str]
+    route: str
+    statusCode: int
+    url: str
+
+
+class ErrorIssueUserContext(TypedDict, total=False):
+    email: str
+    id: str
+    ipAddress: str
+    username: str
+
+
+class ErrorIssueThread(TypedDict, total=False):
+    crashed: bool
+    current: bool
+    frames: list[ErrorIssueFrame]
+    id: str
+    name: str
+
+
 class ErrorIssueEvent(TypedDict):
+    breadcrumbs: NotRequired[list[ErrorIssueBreadcrumb]]
+    commit: NotRequired[str]
+    # Named context blocks and extra values, whatever the reporting client attached.
+    contexts: NotRequired[dict[str, dict[str, Any]]]
     correlationId: NotRequired[str]
     environment: NotRequired[str]
-    exceptions: list[ErrorIssueException]
+    exceptions: NotRequired[list[ErrorIssueException]]
+    extra: NotRequired[dict[str, Any]]
     fingerprint: str
     level: NotRequired[str]
+    logger: NotRequired[str]
+    message: NotRequired[str]
     platform: NotRequired[str]
     release: NotRequired[str]
+    request: NotRequired[ErrorIssueRequestContext]
     runtimeName: NotRequired[str]
     runtimeVersion: NotRequired[str]
     sdkName: NotRequired[str]
     sdkVersion: NotRequired[str]
+    serverName: NotRequired[str]
     siteUuid: NotRequired[str]
+    spanId: NotRequired[str]
+    tags: NotRequired[dict[str, str]]
+    threads: NotRequired[list[ErrorIssueThread]]
+    traceId: NotRequired[str]
+    transaction: NotRequired[str]
     truncated: NotRequired[bool]
+    user: NotRequired[ErrorIssueUserContext]
 
 
 class ErrorIssueDetail(TypedDict):
@@ -622,6 +672,7 @@ class ErrorIssueDetail(TypedDict):
     issue: ErrorIssue
     latestEvent: ErrorIssueEvent
     latestEventUuid: str
+    symbolicationStatus: NotRequired[str]
 
 
 class PublicSiteConfig(TypedDict):
@@ -822,7 +873,15 @@ class MobileErrorIntakeResponse(TypedDict):
 class EnvironmentServerErrorSiteResponse(TypedDict):
     created: bool
     site: AdminSite
+    # Whether the app received the returned writeKey; if not, set it there yourself.
+    synced: bool
     writeKey: NotRequired[str]
+
+
+class EnvironmentServerErrorSiteWriteKey(AdminSiteWriteKey):
+    """The replacement write key; when ``synced`` is false, set it in the app yourself."""
+
+    synced: bool
 
 
 class EnvironmentServerErrorSiteEnabledRequest(TypedDict):
@@ -860,6 +919,8 @@ class ErrorSourceMap(TypedDict):
 
 class ErrorSourceMapListResponse(TypedDict):
     sourceMaps: list[ErrorSourceMap]
+    # True when more maps match than the newest 200 listed; narrow by Site or release.
+    truncated: bool
 
 
 class ErrorSourceMapUploadRequest(TypedDict):
@@ -888,6 +949,12 @@ class ReleaseCommit(TypedDict):
     updatedAt: str
 
 
+class ReleaseRetentionHorizon(TypedDict):
+    """The active releases whose commit indexes must be kept."""
+
+    releases: list[ReleaseCommit]
+
+
 class ErrorIssueExport(TypedDict):
     appEnvironmentId: NotRequired[str]
     completedAt: NotRequired[str]
@@ -896,7 +963,6 @@ class ErrorIssueExport(TypedDict):
     expiresAt: NotRequired[str]
     format: ErrorIssueExportFormat
     issueCount: int
-    objectKey: NotRequired[str]
     status: ErrorIssueExportStatus
     uuid: str
 
@@ -1671,9 +1737,9 @@ def _rotate_environment_server_error_site_key(
     environment_id: str,
     *,
     company_slug: str | None = None,
-) -> AdminSiteWriteKey:
+) -> EnvironmentServerErrorSiteWriteKey:
     return decode(
-        AdminSiteWriteKey,
+        EnvironmentServerErrorSiteWriteKey,
         request(
             admin,
             "POST",
@@ -1847,6 +1913,22 @@ def _upsert_release_commit(
             "/api/v1/releases/commits",
             query={"companySlug": company_slug},
             body=dict(body),
+        ),
+    )
+
+
+def _get_release_retention_horizon(
+    admin: AdminClient,
+    *,
+    company_slug: str | None = None,
+) -> ReleaseRetentionHorizon:
+    return decode(
+        ReleaseRetentionHorizon,
+        request(
+            admin,
+            "GET",
+            "/api/v1/releases/retention-horizon",
+            query={"companySlug": company_slug},
         ),
     )
 

@@ -590,7 +590,7 @@ final class AuthProjectSurfaceTest extends TestCase
                 "slug" => "hosting-eu",
                 "name" => "Hosting EU",
                 "released" => ["environments" => 2, "directories" => 2, "organisations" => 2, "memberships" => 1, "invitations" => 3, "audienceBindings" => 1, "operations" => 4],
-                "hosting" => [["environmentId" => "environment-1", "slug" => "staging", "removed" => ["releases" => 1, "releaseObjects" => 2, "shareCardObjects" => 0, "sites" => 1, "requestSummaries" => 0, "items" => 3, "links" => 0, "collectionEntries" => 0, "measurementProjects" => 0, "meetings" => 0, "uncertaintyModels" => 0, "alertRules" => 1, "alertSubscriptions" => 0, "alertWebhooks" => 0, "alertDeliveries" => 0]]],
+                "hosting" => [["environmentId" => "environment-1", "slug" => "staging", "removed" => ["releases" => 1, "releaseObjects" => 2, "shareCardObjects" => 0, "sites" => 1, "requestSummaries" => 0, "items" => 3, "links" => 0, "collectionEntries" => 0, "measurementProjects" => 0, "meetings" => 0, "uncertaintyModels" => 0, "alertRules" => 1, "alertSubscriptions" => 0, "alertWebhooks" => 0, "alertDeliveries" => 0, "errorIssues" => 0]]],
             ]],
             ["body" => [
                 "projectId" => "project-1",
@@ -599,7 +599,7 @@ final class AuthProjectSurfaceTest extends TestCase
                 "slug" => "staging",
                 "name" => "Staging",
                 "released" => ["directories" => 1, "organisations" => 1, "memberships" => 0, "invitations" => 1, "audienceBindings" => 1, "operations" => 2, "profileValues" => 3],
-                "hosting" => ["releases" => 1, "releaseObjects" => 2, "shareCardObjects" => 0, "sites" => 1, "requestSummaries" => 0, "items" => 3, "links" => 0, "collectionEntries" => 0, "measurementProjects" => 0, "meetings" => 0, "uncertaintyModels" => 0, "alertRules" => 1, "alertSubscriptions" => 0, "alertWebhooks" => 0, "alertDeliveries" => 0],
+                "hosting" => ["releases" => 1, "releaseObjects" => 2, "shareCardObjects" => 0, "sites" => 1, "requestSummaries" => 0, "items" => 3, "links" => 0, "collectionEntries" => 0, "measurementProjects" => 0, "meetings" => 0, "uncertaintyModels" => 0, "alertRules" => 1, "alertSubscriptions" => 0, "alertWebhooks" => 0, "alertDeliveries" => 0, "errorIssues" => 0],
             ]],
         ], $calls);
         $projects = $client->adminAuthProjects();

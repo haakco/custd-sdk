@@ -362,14 +362,19 @@ fn f4_error_tracking_routes_encode_and_decode() {
         answer(200, site_json),
         answer(
             200,
-            &format!(r#"{{"created":true,"site":{site_json},"writeKey":"site_pk_new"}}"#),
+            &format!(
+                r#"{{"created":true,"site":{site_json},"writeKey":"site_pk_new","synced":true}}"#
+            ),
         ),
-        answer(200, r#"{"writeKey":"site_pk_rotated"}"#),
+        answer(200, r#"{"writeKey":"site_pk_rotated","synced":false}"#),
         answer(200, site_json),
         answer(200, alert_dest_json),
         answer(200, alert_dest_json),
         answer(200, r#"{"updatedCount":2}"#),
-        answer(200, &format!(r#"{{"sourceMaps":[{source_map_json}]}}"#)),
+        answer(
+            200,
+            &format!(r#"{{"sourceMaps":[{source_map_json}],"truncated":true}}"#),
+        ),
         answer(200, source_map_json),
         support::Answer {
             status: 204,
@@ -461,6 +466,7 @@ fn f4_error_tracking_routes_encode_and_decode() {
         .rotate_environment_server_error_site_key("env-1", Some("acme"))
         .unwrap();
     assert_eq!(rotated.write_key, "site_pk_rotated");
+    assert!(!rotated.synced);
     let req = server.next();
     assert_eq!(req.method, "POST");
     assert_eq!(

@@ -118,6 +118,16 @@ export type AppSignInRequest = { mode: AppSignInMode; expectedRevision: number }
  */
 export type AppNativeSignInRequest = { enabled: boolean; customScheme?: string; expectedRevision: number };
 
+/** What removing only an app's hosting deleted and kept. */
+export type HostedAppRemoval = {
+  environmentId: string;
+  siteRemoved: boolean;
+  releasesPurged: number;
+  filesKept: boolean;
+  environmentKept: boolean;
+  credentialsKept: boolean;
+};
+
 export function appPath(slug: string): string {
   return `/apps/${encodeURIComponent(slug)}`;
 }

@@ -26,6 +26,7 @@ final readonly class OAuthClientRecord
         public ?string $createdAt = null,
         public array $roles = [],
         public array $permissions = [],
+        public ?string $displayName = null,
     ) {
     }
 
@@ -41,6 +42,7 @@ final readonly class OAuthClientRecord
             Fields::optionalString($payload, 'createdAt'),
             Fields::optionalStrings($payload, 'roles') ?? [],
             Fields::optionalStrings($payload, 'permissions') ?? [],
+            Fields::optionalString($payload, 'displayName'),
         );
     }
 }
