@@ -1,7 +1,7 @@
 import unittest
 
 from description import Unsupported
-from fixtures import CLIENTS, PATH, STRING, contract, document, json_content, model, operation, ref, spec, thing, types
+from fixtures import CLIENTS, PATH, STRING, contract, document, json_content, model, operation, ref, spec, types
 from languages import python
 from languages.python import attribute, member
 from names import Names, select
