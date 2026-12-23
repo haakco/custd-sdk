@@ -8,7 +8,7 @@ SCOPE_TEMPLATE_SITE_AI_READ = "site-ai-read"
 
 SiteAIMode = Literal["off", "platform", "own-key"]
 # The AI provider that holds the key. Platform mode is always DeepSeek.
-SiteAIProvider = Literal["deepseek", "openai", "anthropic", "google"]
+SiteAIProvider = Literal["deepseek", "openai", "anthropic", "google", "meta"]
 SiteAIProduct = Literal["hosting", "custd", "cb", "awthy"]
 SiteAIUsagePeriod = Literal["day", "month", "previous-month"]
 

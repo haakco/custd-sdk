@@ -500,6 +500,8 @@ pub enum SiteAIProvider {
     Anthropic,
     #[serde(rename = "google")]
     Google,
+    #[serde(rename = "meta")]
+    Meta,
 }
 
 impl SiteAIProvider {
@@ -510,6 +512,7 @@ impl SiteAIProvider {
             Self::OpenAI => "openai",
             Self::Anthropic => "anthropic",
             Self::Google => "google",
+            Self::Meta => "meta",
         }
     }
 }
