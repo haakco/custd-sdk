@@ -1,6 +1,7 @@
 import type { AppRealtimeGrant } from "./admin-app-realtime.js";
-import type { AppConditionalRead, AppItemError } from "./app-items.js";
+import type { AppItemError } from "./app-items.js";
 import { AppPushChannel, type AppPushTarget, type AppWebSocketFactory } from "./app-push.js";
+import type { AppConditionalRead } from "./request.js";
 export declare const APP_LIVE_STATUSES: {
     /** No answer yet. */
     readonly loading: "loading";

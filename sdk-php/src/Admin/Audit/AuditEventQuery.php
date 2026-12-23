@@ -53,10 +53,4 @@ final readonly class AuditEventQuery
             'changesOnly' => $this->changesOnly ? true : null,
         ];
     }
-
-    /** @return array<string, string|int|bool|null> */
-    public function page(): array
-    {
-        return $this->filters() + ['limit' => $this->limit, 'cursor' => $this->cursor];
-    }
 }

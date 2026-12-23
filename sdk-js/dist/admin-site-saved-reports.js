@@ -6,8 +6,3 @@ export const SAVED_SITE_REPORT_NAME_TAKEN_CODE = "saved_site_report_name_taken";
 export const SAVED_SITE_REPORT_LIMIT_CODE = "saved_site_report_limit";
 /** How many saved reports one domain keeps. */
 export const SITE_SAVED_REPORTS_MAX = 20;
-/** Which sections a report carries; executive is the summary a client reads first. */
-export const SiteReportTemplate = {
-    Executive: "executive",
-    Full: "full",
-};

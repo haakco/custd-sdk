@@ -22,6 +22,7 @@ use HaakCo\Custd\Admin\Prediction\MeasurementPredictionDefinitionCreateRequest;
 use HaakCo\Custd\Admin\Prediction\MeasurementPredictionDefinitionUpdateRequest;
 use HaakCo\Custd\Admin\Prediction\MeasurementPredictionVersionPublishRequest;
 use HaakCo\Custd\Admin\Prediction\MeasurementSignalSourceCreateRequest;
+use HaakCo\Custd\Admin\Prediction\SourceConfig;
 use HaakCo\Custd\Admin\Privacy\PrivacyErasureCreateRequest;
 use HaakCo\Custd\Admin\Privacy\PrivacyErasureSelector;
 use HaakCo\Custd\Admin\ReportingPack as RP;
@@ -33,9 +34,12 @@ use HaakCo\Custd\Admin\WorkflowTiming as WT;
 use HaakCo\Custd\Analytics\AnalyticsEventsQueryRequest;
 use HaakCo\Custd\Analytics\RangeQueryRequest;
 use HaakCo\Custd\App\AppProfilePhoto;
+use HaakCo\Custd\App\ProfileValue;
+use HaakCo\Custd\App\ProfileValuesRequest;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\ErrorTracking as ET;
 use HaakCo\Custd\ErrorTracking\DeliveryRequest;
+use HaakCo\Custd\Parsers\ParserPreviewDefinition;
 use HaakCo\Custd\Parsers\ParserPreviewRequest;
 use HaakCo\Custd\Parsers\SaveParserRequest;
 use HaakCo\Custd\Provisioning as PV;
@@ -333,7 +337,7 @@ final class SurfaceConformanceTest extends TestCase
             ['billing POST /api/v1/billing/partners/{partner}/payouts', 'POST', ['partner' => 'partner'], fn (CustdClient $c) => $c->storefronts()->recordPartnerPayout('partner', new SF\RecordPartnerPayoutRequest(externalReference: 'example', amount: new SF\Money('ZAR', '9007199254740993'), paidAt: '2026-11-01T00:00:00Z'))],
             ['billing POST /api/v1/billing/partners/{partner}/referral-terms', 'POST', ['partner' => 'partner'], fn (CustdClient $c) => $c->storefronts()->publishPartnerReferralTerms('partner', new SF\PublishReferralTerms(code: 'example', effectiveFrom: 'example', agreementDate: 'example', agreementReference: 'example', signedAgreementAttested: true, share: 'example', months: 1, holdDays: 1))],
             ['billing POST /api/v1/billing/storefronts', 'POST', [], fn (CustdClient $c) => $c->storefronts()->registerStorefront(new SF\RegisterStorefront(slug: 'example', appUuid: 'example'))],
-            ['billing POST /api/v1/billing/storefronts/{storefront}/capacity-offers', 'POST', ['storefront' => 'shop'], fn (CustdClient $c) => $c->storefronts()->publishCapacityOffer('shop', new SF\PublishStorefrontCapacityOffer(offerUuid: 'example', name: 'example', billingInterval: 'example', unitPrice: new SF\UnitPrice('ZAR', '25.50'), taxRate: 'example', taxLabel: 'example', dataSpaceCapacity: new SF\DataSpaceCapacity(extraSpacesPerUnit: 1, extraProducersPerSpacePerUnit: 1)))],
+            ['billing POST /api/v1/billing/storefronts/{storefront}/capacity-offers', 'POST', ['storefront' => 'shop'], fn (CustdClient $c) => $c->storefronts()->publishCapacityOffer('shop', new SF\PublishStorefrontCapacityOffer(offerUuid: 'example', name: 'example', billingInterval: 'month', unitPrice: new SF\UnitPrice('ZAR', '25.50'), taxRate: 'example', taxLabel: 'example', dataSpaceCapacity: new SF\CapacityGrant(extraSpacesPerUnit: 1, extraProducersPerSpacePerUnit: 1)))],
             ['billing POST /api/v1/billing/storefronts/{storefront}/offers/{offer}/partner-terms', 'POST', ['storefront' => 'shop', 'offer' => 'offer'], fn (CustdClient $c) => $c->storefronts()->publishPartnerProductTerms('shop', 'offer', new SF\PublishPartnerProductTermsRequest(partnerCompanyUuid: 'example', effectiveFrom: 'example', agreementDate: 'example', agreementReference: 'example', signedAgreementAttested: true, unitCost: 'example', sellerCut: 'example'))],
             ['billing POST /api/v1/storefronts/{storefront}/invoices/{invoice}/refund', 'POST', ['storefront' => 'shop', 'invoice' => 'invoice'], fn (CustdClient $c) => $c->storefronts()->requestRefund('shop', 'invoice', new SF\AdjustmentRequest(reason: 'example'))],
             ['billing POST /api/v1/storefronts/{storefront}/invoices/{invoice}/refund/reconcile', 'POST', ['storefront' => 'shop', 'invoice' => 'invoice'], fn (CustdClient $c) => $c->storefronts()->reconcileRefund('shop', 'invoice')],
@@ -405,7 +409,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api GET /api/v1/site-domains/{domainUuid}/page-search-queries', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->getPageSearchQueries(self::A, self::B)],
             ['admin-api POST /api/v1/site-domains/{domainUuid}/page-rechecks', 'POST', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->requestPageRecheck(self::A, self::B)],
             ['admin-api GET /api/v1/site-domains/{domainUuid}/page-rechecks/{recheckUuid}', 'GET', ['domainUuid' => self::A, 'recheckUuid' => self::B], fn (CustdClient $c) => $c->adminSiteDomains()->getPageRecheck(self::A, self::B)],
-            ['admin-api GET /api/v1/site-domains/{domainUuid}/page-rechecks', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->listPageRechecks(self::A, [])],
+            ['admin-api GET /api/v1/site-domains/{domainUuid}/page-rechecks', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->listPageRechecks(self::A, [self::A])],
             ['admin-api GET /api/v1/site-domains/{domainUuid}/page-wording', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->comparePageWording(self::A, self::B, self::C)],
             ['admin-api GET /api/v1/site-domains/project-context', 'GET', [], fn (CustdClient $c) => $c->adminSiteDomains()->getProjectContext()],
             ['admin-api GET /api/v1/site-domains/{domainUuid}/indexnow', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->getIndexNow(self::A)],
@@ -430,7 +434,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api GET /api/v1/site-domains/{domainUuid}/report-shares', 'GET', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->listReportShares(self::A)],
             ['admin-api DELETE /api/v1/site-domains/{domainUuid}/report-shares/{shareUuid}', 'DELETE', ['domainUuid' => self::A, 'shareUuid' => self::B], fn (CustdClient $c) => $c->adminSiteDomains()->revokeReportShare(self::A, self::B)],
             ['admin-api DELETE /api/v1/site-domains/{domainUuid}', 'DELETE', ['domainUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->delete(self::A)],
-            ['admin-api POST /api/v1/admin/measurement/projects', 'POST', [], fn (CustdClient $c) => $c->adminMeasurementProjects()->create(new MeasurementProjectCreateRequest(kind: 'x', name: 'x', projectCode: 'x', series: [], target: new MeasurementTargetCreateRequest(name: 'x', state: 'x', targetCode: 'x', targetValue: 1.0)))],
+            ['admin-api POST /api/v1/admin/measurement/projects', 'POST', [], fn (CustdClient $c) => $c->adminMeasurementProjects()->create(new MeasurementProjectCreateRequest(kind: 'duration', name: 'x', projectCode: 'x', series: [], target: new MeasurementTargetCreateRequest(name: 'x', state: 'x', targetCode: 'x', targetValue: 1.0)))],
             ['admin-api GET /api/v1/admin/measurement/projects', 'GET', [], fn (CustdClient $c) => $c->adminMeasurementProjects()->list()],
             ['admin-api GET /api/v1/admin/measurement/projects/{projectUuid}', 'GET', ['projectUuid' => self::A], fn (CustdClient $c) => $c->adminMeasurementProjects()->get(self::A)],
             ['admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/observations:bulk', 'POST', ['projectUuid' => self::A], fn (CustdClient $c) => $c->adminMeasurementProjects()->submitObservation(self::A, new MeasurementObservationRow(observedAt: 'x', seriesUuid: 'x', value: 1.0))],
@@ -460,7 +464,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api GET /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/threshold-events', 'GET', ['definitionUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->listThresholdEvents(self::A, self::B)],
             ['admin-api GET /api/v1/admin/measurement/predictions/sources', 'GET', [], fn (CustdClient $c) => $c->adminMeasurementPredictions()->listSignalSources(self::A)],
             ['admin-api GET /api/v1/admin/measurement/predictions/sources/{sourceUuid}', 'GET', ['sourceUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->getSignalSource(self::A, self::B)],
-            ['admin-api POST /api/v1/admin/measurement/predictions/sources', 'POST', [], fn (CustdClient $c) => $c->adminMeasurementPredictions()->createSignalSource(self::A, new MeasurementSignalSourceCreateRequest(displayName: 'x', sourceKey: 'x', sourceMode: 'event_push', configuration: ['producer_code' => 'x']))],
+            ['admin-api POST /api/v1/admin/measurement/predictions/sources', 'POST', [], fn (CustdClient $c) => $c->adminMeasurementPredictions()->createSignalSource(self::A, new MeasurementSignalSourceCreateRequest(displayName: 'x', sourceKey: 'x', sourceMode: 'event_push', configuration: new SourceConfig(producerCode: 'x')))],
             ['admin-api POST /api/v1/admin/measurement/predictions/sources/{sourceUuid}/activate', 'POST', ['sourceUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->activateSignalSource(self::A, self::B)],
             ['admin-api POST /api/v1/admin/measurement/predictions/sources/{sourceUuid}/archive', 'POST', ['sourceUuid' => self::B], fn (CustdClient $c) => $c->adminMeasurementPredictions()->archiveSignalSource(self::A, self::B)],
             ['admin-api GET /api/v1/admin/offboarding/requests/{requestUuid}/download', 'GET', ['requestUuid' => self::A], fn (CustdClient $c) => $c->adminOffboarding()->download(self::A, fopen('php://memory', 'w+b'))],
@@ -634,7 +638,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api PUT /api/v1/admin/reporting-packs/drafts/{draftId}', 'PUT', ['draftId' => self::A], fn (CustdClient $c) => $c->adminReportingPacks()->updateDraft(self::A, new RP\ReportingPackDraftUpdateRequest($pack, 1))],
             ['admin-api POST /api/v1/admin/reporting-packs/validate', 'POST', [], fn (CustdClient $c) => $c->adminReportingPacks()->validate(new RP\ReportingPackDraftCreateRequest($pack))],
             ['admin-api POST /api/v1/admin/reporting-packs/preview', 'POST', [], fn (CustdClient $c) => $c->adminReportingPacks()->preview(new RP\ReportingPackPreviewRequest($pack, 'acme', new RP\QueryHint('summary', ['events'])))],
-            ['admin-api POST /api/v1/admin/reporting-packs/setup-templates/{kind}/bind', 'POST', ['kind' => self::A], fn (CustdClient $c) => $c->adminReportingPacks()->bindSetupTemplate(self::A, new RP\ReportingPackSetupTemplateBindRequest(new RP\LogObservabilityBindings('e', 's', 'r')))],
+            ['admin-api POST /api/v1/admin/reporting-packs/setup-templates/{kind}/bind', 'POST', ['kind' => 'log_observability'], fn (CustdClient $c) => $c->adminReportingPacks()->bindSetupTemplate('log_observability', new RP\ReportingPackSetupTemplateBindRequest(new RP\LogObservabilityBindings('e', 's', 'r')))],
             ['admin-api POST /api/v1/admin/time-plans', 'POST', [], fn (CustdClient $c) => $c->adminTimePlans()->create(self::A, new TP\DraftRequest('plan', 'Plan', $plan))],
             ['admin-api POST /api/v1/admin/time-plans/preview', 'POST', [], fn (CustdClient $c) => $c->adminTimePlans()->preview(self::A, $plan)],
             ['admin-api PATCH /api/v1/admin/time-plans/{planUuid}', 'PATCH', ['planUuid' => self::B], fn (CustdClient $c) => $c->adminTimePlans()->revise(self::A, self::B, new TP\DraftRevisionRequest(1, 'plan', 'Plan', $plan))],
@@ -664,7 +668,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/{providerSubject}/audiences/grant', 'POST', ['projectId' => self::A, 'environmentId' => self::B, 'providerSubject' => self::D], fn (CustdClient $c) => $c->adminAuthProjects()->grantPrincipalAudience($target, new AP\AudienceGrantRequest(self::C, 'aud', 'org-1'), $key)],
             ['admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/{providerSubject}/audiences/revoke', 'POST', ['projectId' => self::A, 'environmentId' => self::B, 'providerSubject' => self::D], fn (CustdClient $c) => $c->adminAuthProjects()->revokePrincipalAudience($target, new AP\AudienceGrantRequest(self::C, 'aud', 'org-1'), $key)],
             ['admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/profile', 'GET', ['projectId' => self::A, 'environmentId' => self::B, 'directoryId' => self::C, 'providerSubject' => self::D], fn (CustdClient $c) => $c->adminAuthProjects()->getPrincipalProfile($target)],
-            ['admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/profile', 'POST', ['projectId' => self::A, 'environmentId' => self::B, 'directoryId' => self::C, 'providerSubject' => self::D], fn (CustdClient $c) => $c->adminAuthProjects()->setPrincipalProfile($target, new AP\ProfileValuesRequest([new AP\ApplicationProfileValue('display_name', 'Ada')]), $key)],
+            ['admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/profile', 'POST', ['projectId' => self::A, 'environmentId' => self::B, 'directoryId' => self::C, 'providerSubject' => self::D], fn (CustdClient $c) => $c->adminAuthProjects()->setPrincipalProfile($target, new ProfileValuesRequest([new ProfileValue('display_name', 'Ada')]), $key)],
             ['admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}/principals/{providerSubject}/memberships', 'GET', ['projectId' => self::A, 'environmentId' => self::B, 'directoryId' => self::C, 'providerSubject' => self::D], fn (CustdClient $c) => $c->adminAuthProjects()->listPrincipalMemberships($target)],
             ['admin-api POST /api/v1/admin/auth-projects/{projectId}/delete', 'POST', ['projectId' => self::A], fn (CustdClient $c) => $c->adminAuthProjects()->deleteProject(self::A, new AP\ProjectDeletionRequest('app'), $key)],
             ['admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/delete', 'POST', ['projectId' => self::A, 'environmentId' => self::B], fn (CustdClient $c) => $c->adminAuthProjects()->deleteEnvironment(self::A, self::B, new AP\EnvironmentDeletionRequest('staging'), $key)],
@@ -675,7 +679,7 @@ final class SurfaceConformanceTest extends TestCase
             ['analytics-api POST /api/v1/analytics/query-range', 'POST', [], fn (CustdClient $c) => $c->analytics()->queryRange(new RangeQueryRequest('2026-09-14', '2026-09-15'))],
             ['schema-registry POST /api/v1/parsers', 'POST', [], fn (CustdClient $c) => $c->parsers()->create($saveParser)],
             ['schema-registry PUT /api/v1/parsers/{uuid}', 'PUT', ['uuid' => self::A], fn (CustdClient $c) => $c->parsers()->update(self::A, $saveParser)],
-            ['ingest-api POST /api/v1/parser-preview', 'POST', [], fn (CustdClient $c) => $c->parsers()->preview(new ParserPreviewRequest('code', 'Name', 'regex', '^\\S+', '2006-01-02T15:04:05Z07:00', [], 'line', 20))],
+            ['ingest-api POST /api/v1/parser-preview', 'POST', [], fn (CustdClient $c) => $c->parsers()->preview(new ParserPreviewRequest('line', 20, new ParserPreviewDefinition(code: 'code', name: 'Name', parserType: 'regex', pattern: '^\\S+')))],
             ['admin-api PUT /api/v1/site-domains/ai-settings', 'PUT', [], fn (CustdClient $c) => $c->adminSiteDomains()->ai()->setSettings(new SD\SiteAISettingsRequest(SD\SiteAIMode::OFF, 0))],
             ['admin-api POST /api/v1/site-domains/ai-settings/keys', 'POST', [], fn (CustdClient $c) => $c->adminSiteDomains()->ai()->addKey(new SD\SiteAIKeyRequest(SD\SiteAIProvider::DEEPSEEK, 'sk-test'))],
             ['admin-api DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}', 'DELETE', ['keyUuid' => self::A], fn (CustdClient $c) => $c->adminSiteDomains()->ai()->removeKey(self::A)],
@@ -734,7 +738,7 @@ final class SurfaceConformanceTest extends TestCase
             ['schema-registry GET /api/v1/schemas/{eventType}/{version}', 'GET', ['eventType' => 'page.view', 'version' => '1.0.0'], fn (CustdClient $c) => $c->schemas()->get('page.view', '1.0.0')],
             ['schema-registry POST /api/v1/schemas', 'POST', [], fn (CustdClient $c) => $c->schemas()->register(new SC\EventSchemaRegisterRequest('page.view', 'Page view', '1.0.0', '{}'))],
             ['schema-registry POST /api/v1/schemas/validate', 'POST', [], fn (CustdClient $c) => $c->schemas()->validate(new SC\EventSchemaCheckRequest('page.view', '1.0.0', '{}'))],
-            ['schema-registry POST /api/v1/schemas/dry-run', 'POST', [], fn (CustdClient $c) => $c->schemas()->dryRun(new SC\EventSchemaCheckRequest('page.view', '1.0.0', '{}'))],
+            ['schema-registry POST /api/v1/schemas/dry-run', 'POST', [], fn (CustdClient $c) => $c->schemas()->dryRun(new SC\DryRunSchemaRequest(slug: 'page.view', name: 'Page view', version: '1.0.0', jsonSchema: '{}'))],
             ['schema-registry POST /api/v1/schemas/infer', 'POST', [], fn (CustdClient $c) => $c->schemas()->infer(new SC\EventSchemaInferRequest([['a' => 1]]))],
             ['schema-registry POST /api/v1/schemas/{eventType}/{version}/active', 'POST', ['eventType' => 'page.view', 'version' => '1.0.0'], fn (CustdClient $c) => $c->schemas()->activate('page.view', '1.0.0')],
             ['schema-registry PUT /api/v1/schemas/{eventType}/{version}/enabled', 'PUT', ['eventType' => 'page.view', 'version' => '1.0.0'], fn (CustdClient $c) => $c->schemas()->enable('page.view', '1.0.0')],
@@ -797,7 +801,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api GET /api/v1/admin/usage', 'GET', [], fn (CustdClient $c) => $c->adminSystemUsage()->list(companySlug: 'acme')],
             ['admin-api GET /api/v1/admin/usage/export', 'GET', [], fn (CustdClient $c) => $c->adminSystemUsage()->export(companySlug: 'acme')],
             ['ingest-api GET /api/v1/monitoring/alerts', 'GET', [], fn (CustdClient $c) => $c->ingestOperations()->monitoringAlerts()],
-            ['analytics-api POST /api/v1/reporting/draft-preview', 'POST', [], fn (CustdClient $c) => $c->reporting()->previewDraft(new RP\ReportingPackPreviewRequest($pack, 'acme', new RP\QueryHint('t', ['m'])))],
+            ['analytics-api POST /api/v1/reporting/draft-preview', 'POST', [], fn (CustdClient $c) => $c->reporting()->previewDraft(new RP\ReportingDraftPreviewRequest($pack, 'acme', new ReportingQueryRequest(['m'], 't')))],
             ['ingest-api POST /api/v1/collect/events', 'POST', [], fn (CustdClient $c) => $c->collectEvent(self::event(), 'site_pk_test', 'https://example.com')],
             ['ingest-api POST /api/v1/collect/events/batch', 'POST', [], fn (CustdClient $c) => $c->collectEvents([self::event()], 'site_pk_test', 'https://example.com')],
             ['admin-api GET /api/v1/public-status-pages/{key}', 'GET', ['key' => 'page-key'], fn (CustdClient $c) => $c->publicReads()->statusPage('page-key')],

@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use custd_sdk::{
     CustdClient, MeasurementForecastRun, MeasurementForecastRunRequest, MeasurementObservationBulk,
     MeasurementObservationImport, MeasurementProject, MeasurementProjectCreate,
-    MeasurementProjectList, MeasurementTargetCreate, ProjectComplete, ProjectEstimate,
+    MeasurementProjectList, MeasurementTargetCreateRequest, ProjectComplete, ProjectEstimate,
     ProjectEstimateCreate, ProjectEstimateList, SDK_IDENTITY, SiteStatusDraft, SiteStatusPage,
     SiteStatusPublication, SiteStatusSettings, SiteStatusUpdateHistory, SiteStatusUpdateRequest,
 };
@@ -89,7 +89,7 @@ fn project_create() -> MeasurementProjectCreate {
         kind: "deadline_forecast".to_owned(),
         description: None,
         series: vec![],
-        target: MeasurementTargetCreate {
+        target: MeasurementTargetCreateRequest {
             target_code: "all".to_owned(),
             name: "All".to_owned(),
             target_value: 10.0,
@@ -410,7 +410,20 @@ fn every_row_sends_each_declared_query_parameter() {
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
 
-/// Billing reads the company platform staff act for from `companySlug` on every route.
+/// Whether the described operation reads the company platform staff act for from `companySlug`.
+fn describes_acting_company(description: &Value, id: &str) -> bool {
+    let (method, path) = id.trim_start_matches("billing ").split_once(' ').unwrap();
+    let operation = &description["paths"][path][method.to_lowercase()];
+    assert!(
+        operation.is_object(),
+        "{id} is not in the billing description"
+    );
+    let parameters = operation["parameters"].as_array().into_iter().flatten();
+    parameters.into_iter().any(|p| p["name"] == "companySlug")
+}
+
+/// Billing calls name the acting company in `companySlug` exactly where Custd reads it. Purchase
+/// handoffs and capacity offers act for no other company.
 #[test]
 fn every_billing_row_names_the_acting_company() {
     let billing: Vec<Row> = rows()
@@ -418,6 +431,7 @@ fn every_billing_row_names_the_acting_company() {
         .filter(|row| row.id.starts_with("billing "))
         .collect();
     assert!(!billing.is_empty());
+    let description = read_json(&api_dir().join("openapi/billing.json"));
     for row in billing {
         let server = FakeServer::start(vec![answer(204, "")]);
         (row.call)(&Clients {
@@ -425,8 +439,9 @@ fn every_billing_row_names_the_acting_company() {
             base_url: server.base_url.clone(),
         });
         let received = server.next();
-        assert!(
+        assert_eq!(
             query_names(&received.target).contains("companySlug"),
+            describes_acting_company(&description, row.id),
             "{} sent {}",
             row.id,
             received.target

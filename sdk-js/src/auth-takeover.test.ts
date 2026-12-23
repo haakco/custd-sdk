@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import {
-  type AuthProjectEnvironmentOrganisation,
-  type EnvironmentAccountWebhook,
-  type EnvironmentAccountWebhookUpsertRequest,
-  type OrganisationPolicyUpdateRequest,
-  type PrincipalImportRequest,
-  type PrincipalImportResponse,
-  parsePrincipalImportCsv,
-} from "./admin-auth-projects";
+import type {
+  AuthProjectEnvironmentOrganisation,
+  EnvironmentAccountWebhook,
+  EnvironmentAccountWebhookUpsertRequest,
+  OrganisationPolicyUpdateRequest,
+  PrincipalImportRequest,
+  PrincipalImportResponse,
+} from "./admin-auth-project-calls";
+import { parsePrincipalImportCsv } from "./admin-auth-projects";
 import { CustdClient } from "./index";
 
 type AuthTakeoverFixture = {

@@ -271,14 +271,14 @@ final class ErrorIssueClientTest extends TestCase
         }
 
         self::assertSame('GET', $calls[0]['method']);
-        self::assertSame('https://api.example.test/api/v1/error-sourcemaps?companySlug=acme&siteUuid=site-1&releaseName=1.2.3', $calls[0]['url']);
+        self::assertSame('https://api.example.test/api/v1/error-sourcemaps?siteUuid=site-1&releaseName=1.2.3&companySlug=acme', $calls[0]['url']);
         self::assertSame('POST', $calls[1]['method']);
         self::assertSame('https://api.example.test/api/v1/error-sourcemaps?companySlug=acme', $calls[1]['url']);
         self::assertSame(['artifactPath' => 'dist/app.js.map', 'content' => '{"version":3}', 'releaseName' => '1.2.3', 'siteUuid' => 'site-1'], $calls[1]['body']);
         self::assertSame('DELETE', $calls[2]['method']);
         self::assertSame('https://api.example.test/api/v1/error-sourcemaps/sm-1?companySlug=acme', $calls[2]['url']);
         self::assertSame('DELETE', $calls[3]['method']);
-        self::assertSame('https://api.example.test/api/v1/error-sourcemaps/releases?companySlug=acme&siteUuid=site-1&releaseName=1.2.3', $calls[3]['url']);
+        self::assertSame('https://api.example.test/api/v1/error-sourcemaps/releases?siteUuid=site-1&releaseName=1.2.3&companySlug=acme', $calls[3]['url']);
         self::assertSame('POST', $calls[4]['method']);
         self::assertSame('https://api.example.test/api/v1/releases/commits?companySlug=acme', $calls[4]['url']);
         self::assertSame('GET', $calls[5]['method']);

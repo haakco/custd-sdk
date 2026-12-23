@@ -35,11 +35,11 @@ fn settings_carry_the_own_keys_and_provider() {
         monthly_cap_usd_micros: 10_000_000,
     };
     assert_eq!(
-        serde_json::to_value(&request).expect("encode"),
+        serde_json::to_value(request).expect("encode"),
         json!({"aiMode": "own-key", "aiProvider": "openai", "monthlyCapUsdMicros": 10_000_000})
     );
     request.ai_provider = None;
-    assert!(serde_json::to_value(&request).expect("encode")["aiProvider"].is_null());
+    assert!(serde_json::to_value(request).expect("encode")["aiProvider"].is_null());
 
     let key = SiteAIKeyRequest {
         provider: SiteAIProvider::OpenAI,

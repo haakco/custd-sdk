@@ -1,18 +1,5 @@
-/**
- * SDK usage by release, as Custd observes it from the `X-Custd-Sdk` header, and the deprecations
- * Custd announces for a release range.
- */
-import type { RequestOptions } from "./index.js";
-/** A deprecation recorded for every release of one SDK within `versionScope`. */
-export type SdkVersionDeprecation = {
-    sdk: string;
-    versionScope: string;
-    recommendedVersion: string;
-    note: string;
-    markedBy: string;
-    deprecatedAt: string;
-};
-/** One SDK release seen in requests. */
+import { type ApiRequester, type RequestOptions } from "./request.js";
+/** Sdk usage item. */
 export type SdkUsageItem = {
     sdk: string;
     version: string;
@@ -22,20 +9,32 @@ export type SdkUsageItem = {
     lastSeenAt: string;
     deprecation?: SdkVersionDeprecation;
 };
+/** Sdk usage list response. */
 export type SdkUsageListResponse = {
     items: SdkUsageItem[];
 };
-export type SdkVersionDeprecationRequest = {
-    recommendedVersion: string;
+/** Sdk version deprecation. */
+export type SdkVersionDeprecation = {
+    sdk: string;
+    versionScope: string;
+    deprecatedAt: string;
+    markedBy: string;
     note: string;
+    recommendedVersion: string;
 };
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Sdk version deprecation request. */
+export type SdkVersionDeprecationRequest = {
+    note?: string;
+    recommendedVersion?: string;
+};
+/** Which SDK versions call Custd, and which are deprecated. */
 export declare class SdkUsageAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
+    constructor(request: ApiRequester);
+    /** List SDK usage. */
     list(options?: RequestOptions): Promise<SdkUsageListResponse>;
-    /** Marks every release of `sdk` within `versionScope` deprecated. */
+    /** Mark an SDK version deprecated. */
     putDeprecation(sdk: string, versionScope: string, body: SdkVersionDeprecationRequest, options?: RequestOptions): Promise<SdkVersionDeprecation>;
+    /** Clear an SDK version deprecation. */
     deleteDeprecation(sdk: string, versionScope: string, options?: RequestOptions): Promise<void>;
 }
-export {};

@@ -313,7 +313,7 @@ class AuthProjectSurfaceTest(unittest.TestCase):
         self.assertEqual({"expectedRevision": 5}, call["payload"])
         self.assertEqual("created", report["clients"][0]["action"])
 
-    def test_reconcile_reports_null_clients_for_an_empty_configuration(self) -> None:
+    def test_reconcile_reports_no_clients_for_an_empty_configuration(self) -> None:
         client, transport = client_with(
             [
                 {
@@ -334,7 +334,7 @@ class AuthProjectSurfaceTest(unittest.TestCase):
         )
 
         self.assertEqual(f"{BASE}/clients/reconcile", transport.calls[0]["url"])
-        self.assertIsNone(report["clients"])
+        self.assertEqual([], report["clients"])
 
     def test_invitation_lifecycle(self) -> None:
         invitation = {

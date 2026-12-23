@@ -20,9 +20,9 @@ use serde::{Deserialize, Serialize};
 
 use crate::browser_login::BrowserLogin;
 use crate::device::{DeviceLogin, DeviceToken, SystemClock};
-use crate::discovery::{HostedAppSignIn, HostedNativeSignIn, read_hosted_app_discovery};
+use crate::discovery::read_hosted_app_discovery;
 use crate::transport::{Transport, UreqTransport};
-use crate::{Error, Result};
+use crate::{Error, HostedAppSignIn, HostedNativeSignIn, Result};
 
 const DEFAULT_KEYRING_SERVICE: &str = "custd-sdk";
 const REFRESH_SKEW: Duration = Duration::from_secs(30);
@@ -253,6 +253,7 @@ impl NativeSignIn {
             client_id: self.native.client_id.clone(),
             audience: self.native.audience.clone(),
             redirect_uri: redirect.clone(),
+            post_logout_redirect_uri: redirect.clone(),
         };
         let token = BrowserLogin::new(&web, redirect, self.scopes()).run_with(
             transport,

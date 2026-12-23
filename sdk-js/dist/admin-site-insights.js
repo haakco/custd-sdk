@@ -18,30 +18,6 @@ export const SITE_SEARCH_INSPECTION_URL_INVALID_CODE = "site_search_inspection_u
 export const SITE_SEARCH_INSPECTION_NOT_CONNECTED_CODE = "site_search_inspection_not_connected";
 /** A 429 on requestSearchInspection: the tenant's daily URL inspections are used up. */
 export const SITE_SEARCH_INSPECTION_LIMIT_CODE = "site_search_inspection_limit";
-/** What a fix changes. A rule without a remedy shape carries no kind. */
-export const SiteRemedyKind = {
-    Markup: "markup",
-    Setting: "setting",
-    Content: "content",
-    Server: "server",
-};
-/** The formats generated fix code comes in. */
-export const SiteGeneratedFormat = {
-    HTML: "html",
-    RobotsTxt: "robots.txt",
-    /** One Apache line and one nginx line. */
-    Redirect: "redirect",
-};
-export const SitePageRecheckState = {
-    Queued: "queued",
-    Checked: "checked",
-    Failed: "failed",
-};
-/** How much of a page a checkPage draft is: the whole page, or only its body content. */
-export const SitePageCheckScope = {
-    Page: "page",
-    Content: "content",
-};
 /** A 409 on enableIndexNow: verify the domain first. */
 export const SITE_INDEXNOW_DOMAIN_UNVERIFIED_CODE = "site_indexnow_domain_unverified";
 /** A 409 on verifyIndexNowKey or submitIndexNow: enable IndexNow for the domain first. */
@@ -52,10 +28,3 @@ export const SITE_INDEXNOW_KEY_UNVERIFIED_CODE = "site_indexnow_key_unverified";
 export const SITE_INDEXNOW_URLS_INVALID_CODE = "site_indexnow_urls_invalid";
 /** A 429 on submitIndexNow: the tenant's daily IndexNow URLs are used up. */
 export const SITE_INDEXNOW_LIMIT_CODE = "site_indexnow_limit";
-/** An IndexNow submission's status. */
-export const IndexNowSubmissionStatus = {
-    Queued: "queued",
-    Accepted: "accepted",
-    Rejected: "rejected",
-    Failed: "failed",
-};

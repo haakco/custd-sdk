@@ -29,7 +29,16 @@ DEFINITION = {
             "aggregation": "count",
         }
     ],
-    "flowRules": [{"key": "f", "correlationSelector": "a", "familySelector": "b", "stepSelector": "c"}],
+    "flowRules": [
+        {
+            "key": "f",
+            "correlationSelector": "a",
+            "familySelector": "b",
+            "stepSelector": "c",
+            "startMarkers": [],
+            "completionMarkers": [],
+        }
+    ],
     "rollupRules": [
         {
             "family": "volume",
@@ -46,18 +55,28 @@ DEFINITION = {
             "defaultRange": "7d",
             "refreshSeconds": 60,
             "requiredScopes": ["reporting:read"],
-            "widgets": [{"key": "volume", "title": "Log volume", "kind": "time_series", "template": "overview"}],
+            "widgets": [
+                {"key": "volume", "title": "Log volume", "kind": "time_series", "template": "overview", "metrics": []}
+            ],
         }
     ],
     "exportFormats": ["manifest"],
     "trust": {"safeFields": ["coverage.status"], "redactionGuard": ["email"]},
-    "proof": {"key": "proof", "templates": [], "outputLayout": "summary"},
+    "proof": {
+        "key": "proof",
+        "templates": [],
+        "outputLayout": "summary",
+        "safeMetadataFields": [],
+        "forbiddenFields": [],
+    },
     "identity": {"subject": {"selector": "s", "type": "subject"}},
-    "transitionRules": [{"key": "t", "identity": "subject", "stepSelector": "s"}],
+    "transitionRules": [{"key": "t", "identity": "subject", "stepSelector": "s", "steps": []}],
     "activationRules": [{"key": "a", "identity": "subject", "predicate": {"selector": "s"}}],
-    "retentionRules": [{"key": "r", "activationRule": "a", "returnPredicate": {"selector": "s"}}],
+    "retentionRules": [
+        {"key": "r", "activationRule": "a", "returnPredicate": {"selector": "s"}, "returnWindowDays": []}
+    ],
     "activityRules": [{"key": "ac", "identity": "subject", "bucketDays": 1}],
-    "observation": {"version": 1, "sources": [{"key": "s", "label": "S"}], "series": []},
+    "observation": {"version": 1, "sources": [{"key": "s", "label": "S"}], "series": [], "assets": []},
     "reconciliations": [{"version": 1, "tenantKey": "t", "seriesKey": "s", "mode": "m", "sources": []}],
     "assetHierarchy": {"version": 1, "tenantKey": "t", "nodes": [], "edges": []},
     "accounting": {"version": 1, "usageMetric": "u", "schedules": []},

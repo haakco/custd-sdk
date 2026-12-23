@@ -31,7 +31,7 @@ describe("AppHostingClient.remove", () => {
       return status as T;
     });
 
-    expect(() => client.remove(env, " ")).toThrow(/confirmation/);
+    await expect(client.remove(env, " ")).rejects.toThrow(/confirmation/);
     const answer = await client.remove(env, "env-1");
 
     expect(sent).toEqual(["DELETE /app-hosting/companies/acme/environments/env-1?confirm=env-1"]);
@@ -52,14 +52,16 @@ describe("AppHostingClient log history, database restore, and schedules", () => 
       end: "2026-12-08T11:00:00Z",
       limit: 50,
     });
-    expect(() => client.requestAppHostingDatabaseRestore(env, { exportId: " ", confirm: true })).toThrow(/export id/);
+    await expect(client.requestAppHostingDatabaseRestore(env, { exportId: " ", confirm: true })).rejects.toThrow(
+      /export id/,
+    );
     await client.requestAppHostingDatabaseRestore(env, { exportId: "exp-1", confirm: true });
-    expect(() => client.getAppHostingDatabaseRestore(env, " ")).toThrow(/restore id/);
+    await expect(client.getAppHostingDatabaseRestore(env, " ")).rejects.toThrow(/restore id/);
     await client.getAppHostingDatabaseRestore(env, "res-1");
     await client.listAppHostingSchedules(env);
-    expect(() => client.getAppHostingScheduleRunLog(env, " ")).toThrow(/run name/);
+    await expect(client.getAppHostingScheduleRunLog(env, " ")).rejects.toThrow(/run name/);
     await client.getAppHostingScheduleRunLog(env, "run-1");
-    expect(() => client.pauseAppHostingSchedule(env, " ")).toThrow(/key/);
+    await expect(client.pauseAppHostingSchedule(env, " ")).rejects.toThrow(/key/);
     await client.pauseAppHostingSchedule(env, "cleanup");
     await client.resumeAppHostingSchedule(env, "cleanup");
     await client.runAppHostingScheduleNow(env, "cleanup");
@@ -163,6 +165,7 @@ describe("AppHostingClient.databaseExports", () => {
           format: "pg_dump_custom",
           restoreTool: "pg_restore",
           downloadable: true,
+          restorable: false,
         },
       ],
     };
@@ -175,7 +178,7 @@ describe("AppHostingClient.databaseExports", () => {
     expect(answer.exports[0]?.restorable).toBe(true);
     expect(answer.exports[1]?.sourceLabel).toBeUndefined();
     expect(answer.exports[1]?.capturedAt).toBeUndefined();
-    expect(answer.exports[1]?.restorable).toBeUndefined();
+    expect(answer.exports[1]?.restorable).toBe(false);
   });
 });
 
@@ -199,7 +202,7 @@ describe("AppHostingClient org databases and nvme_managed storage", () => {
     });
 
     await client.listAppHostingOrgDatabases(env);
-    expect(() => client.ensureAppHostingOrgDatabase(env, " ")).toThrow(/organisation uuid/);
+    await expect(client.ensureAppHostingOrgDatabase(env, " ")).rejects.toThrow(/organisation uuid/);
     await client.ensureAppHostingOrgDatabase(env, "org-1");
     await client.getAppHostingOrgDatabase(env, "org-1");
     await client.startAppHostingOrgDatabaseFleetMigration(env, "5");
@@ -266,7 +269,7 @@ describe("AppHostingClient bucket versioning and object recovery", () => {
       return resources as T;
     });
 
-    expect(() => client.listAppHostingBucketVersions(env, { limit: -1 })).toThrow(/limit/);
+    await expect(client.listAppHostingBucketVersions(env, { limit: -1 })).rejects.toThrow(/limit/);
     const listed = await client.listAppHostingBucketVersions(env, {
       prefix: "uploads/",
       keyMarker: "uploads/a",
@@ -276,12 +279,12 @@ describe("AppHostingClient bucket versioning and object recovery", () => {
     expect(listed.truncated).toBe(true);
     expect(listed.versions[0]?.versionId).toBe("v1");
 
-    expect(() => client.restoreAppHostingBucketObject(env, { key: " ", versionId: "v1", confirm: true })).toThrow(
-      /key/,
-    );
-    expect(() =>
+    await expect(
+      client.restoreAppHostingBucketObject(env, { key: " ", versionId: "v1", confirm: true }),
+    ).rejects.toThrow(/key/);
+    await expect(
       client.restoreAppHostingBucketObject(env, { key: "uploads/a.pdf", versionId: " ", confirm: true }),
-    ).toThrow(/version id/);
+    ).rejects.toThrow(/version id/);
     const restored = await client.restoreAppHostingBucketObject(env, {
       key: "uploads/a.pdf",
       versionId: "v1",

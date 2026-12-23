@@ -1,98 +1,276 @@
-import type { RequestOptions } from "./index.js";
-export type TimePlanAllocationBasis = "absolute" | "horizon_fraction" | "remainder_weight";
-export type TimePlanAnnotationType = "note" | "marker" | "decision" | "action";
-export type TimePlanAnnotationField = "text" | "markerLabel" | "decisionStatus" | "assigneeRef" | "dueDate" | "actionStatus";
-export type TimePlanThresholdCueSeverity = "info" | "warning" | "critical";
-export type TimePlanAnnotationSchema = {
-    allowedTypes?: TimePlanAnnotationType[];
-    fields?: TimePlanAnnotationField[];
-};
-export type TimePlanThresholdCue = {
-    remainingMs: number;
-    remainingFractionBps?: never;
-    severity: TimePlanThresholdCueSeverity;
-} | {
-    remainingFractionBps: number;
-    remainingMs?: never;
-    severity: TimePlanThresholdCueSeverity;
-};
-export type TimePlanRedactionRequest = {
-    reason: string;
-};
-export declare function validateTimePlanDefinition(definition: TimePlanDefinition): void;
-export type TimePlanDefinitionBlock = {
-    uuid: string;
-    semanticKey: string;
-    title: string;
-    description?: string;
-    category?: string;
-    tags?: string[];
-    basis: TimePlanAllocationBasis;
-    durationMs?: number;
-    numerator?: number;
-    denominator?: number;
-    weight?: number;
-};
-export type TimePlanDefinition = {
-    horizonMs: number;
-    defaultStartsAt?: string;
-    defaultEndsAt?: string;
-    /** Leaving it out applies `proportional_current`, the only mode. */
-    redistributionMode?: string;
-    /** Definition v1 refuses true; leave it out. */
-    autoAdvance?: boolean;
-    annotationSchema?: TimePlanAnnotationSchema;
-    thresholdCues?: TimePlanThresholdCue[];
-    blocks: TimePlanDefinitionBlock[];
-};
-/** A stored plan's definition, with the defaults filled in for whatever the server left out. */
-export type TimePlanStoredDefinition = TimePlanDefinition & {
-    redistributionMode: string;
-    autoAdvance: boolean;
-};
-export type TimePlanDraftRequest = {
-    planKey: string;
-    name: string;
-    description?: string;
-    definition: TimePlanDefinition;
-};
-export type TimePlanDraftRevisionRequest = TimePlanDraftRequest & {
-    expectedRevision: number;
-};
-export type TimePlanRevisionRequest = {
-    expectedRevision: number;
-};
-export type TimePlan = {
-    uuid: string;
-    planKey: string;
-    name: string;
-    description: string;
-    status: string;
-    draftRevision: number;
-    definition: TimePlanStoredDefinition;
-    updatedAt: string;
-};
-export type TimePlanListResponse = {
-    plans: TimePlan[];
-};
-export type TimePlanVersion = {
-    uuid: string;
-    planUuid: string;
-    versionNumber: number;
-    definitionHash: string;
-    publishedAt: string;
-};
-export type TimePlanRunRequest = {
-    planUuid: string;
-    versionUuid?: string;
-    scheduledStartsAt?: string;
-    scheduledEndsAt?: string;
-};
+import { type ApiRequester, type CompanyRequestOptions, type RequestOptions } from "./request.js";
+/** Allocation. */
 export type TimePlanAllocation = {
     blockId: string;
     sequence: number;
     durationMs: number;
 };
+/** Allocation change. */
+export type TimePlanCalculationChange = {
+    blockId: string;
+    fromMs: number;
+    toMs: number;
+};
+/** Allocation result. */
+export type TimePlanAllocationPreview = {
+    allocatorVersion: string;
+    horizonMs: number;
+    allocations: TimePlanAllocation[];
+};
+/** Annotation. */
+export type TimePlanAnnotation = {
+    uuid: string;
+    runUuid: string;
+    type: TimePlanAnnotationType;
+    recordedAt: string;
+    actorKind: string;
+    actorRef: string;
+    actionStatus?: string;
+    assigneeRef?: string;
+    decisionStatus?: string;
+    dueDate?: string;
+    markerLabel?: string;
+    redactedAt?: string;
+    redactionReason?: string;
+    runBlockUuid?: string;
+    supersedesUuid?: string;
+    text?: string;
+};
+/** Annotation input. */
+export type TimePlanAnnotationInput = {
+    type: TimePlanAnnotationInputType;
+    actionStatus?: string;
+    assigneeRef?: string;
+    decisionStatus?: string;
+    dueDate?: string;
+    markerLabel?: string;
+    runBlockUuid?: string;
+    text?: string;
+};
+/** Annotation input type. */
+export type TimePlanAnnotationInputType = "note" | "marker" | "decision" | "action";
+/** Annotation list response. */
+export type TimePlanAnnotationListResponse = {
+    annotations: TimePlanAnnotation[];
+};
+/** Annotation schema. */
+export type TimePlanAnnotationSchema = {
+    /** At most 4 items. No repeated items. */
+    allowedTypes?: TimePlanAnnotationType[];
+    /** At most 6 items. No repeated items. */
+    fields?: TimePlanAnnotationField[];
+};
+/** Annotation schema allowed types. */
+export type TimePlanAnnotationType = "note" | "marker" | "decision" | "action";
+/** Annotation schema fields. */
+export type TimePlanAnnotationField = "text" | "markerLabel" | "decisionStatus" | "assigneeRef" | "dueDate" | "actionStatus";
+/** Calculation receipt. */
+export type TimePlanCalculationReceipt = {
+    allocatorVersion: string;
+    summary: string;
+    source: TimePlanAllocation[];
+    result: TimePlanAllocation[];
+    changes: TimePlanCalculationChange[];
+    reason?: TimePlanCalculationReceiptReason;
+};
+/** Calculation receipt reason. */
+export type TimePlanCalculationReceiptReason = "late_start" | "early_completion" | "overrun" | "skip" | "completion" | "boundary_change";
+/** Command request. */
+export type TimePlanCommandRequest = {
+    commandId: string;
+    idempotencyKey: string;
+    expectedVersion: number;
+    type: TimePlanCommandRequestType;
+    blockId?: string;
+    boundaryEndsAt?: string;
+    clientOccurredAt?: string;
+    corrected?: TimePlanCorrectedCommand;
+    reason?: string;
+    scheduledEndsAt?: string;
+    scheduledStartsAt?: string;
+    startPolicy?: TimePlanCommandRequestStartPolicy;
+    supersedesTransitionUuid?: string;
+};
+/** Command request start policy. */
+export type TimePlanCommandRequestStartPolicy = "full_duration" | "fit_scheduled_window";
+/** Command request type. */
+export type TimePlanCommandRequestType = "schedule_run" | "start_run" | "start_block" | "complete_block" | "skip_block" | "change_boundary" | "complete_run" | "cancel_run" | "append_correction";
+/** Command result. */
+export type TimePlanCommandResult = {
+    transitionUuid: string;
+    projection: TimePlanRun;
+    receipt: TimePlanCalculationReceipt;
+    duplicate: boolean;
+};
+/** Completed duration report. */
+export type TimePlanCompletedDurationReport = {
+    tenant_id: string;
+    summary: TimePlanReportSummary;
+    blocks: TimePlanReportBlock[];
+    adjustments: TimePlanReportAdjustment[];
+    annotations: TimePlanReportAnnotation[];
+    prediction_comparisons: TimePlanReportPredictionComparison[];
+    provenance: TimePlanReportProvenance;
+};
+/** Completed duration report adjustment input. */
+export type TimePlanReportAdjustment = {
+    receipt: TimePlanReportCalculationReceipt;
+    transition_uuid: string;
+    stream_version: number;
+    command_id: string;
+    type: string;
+    occurred_at: string;
+    actor_kind?: string;
+    actor_ref?: string;
+    allocator_version?: string;
+    client_occurred_at?: string;
+    current_status?: string;
+    previous_status?: string;
+    reason?: string;
+    schema_version?: string;
+    supersedes_transition_id?: string;
+};
+/** Completed duration report allocation. */
+export type TimePlanReportAllocation = {
+    block_uuid: string;
+    sequence: number;
+    duration_ms: number;
+};
+/** Completed duration report allocation change. */
+export type TimePlanReportAllocationChange = {
+    block_uuid: string;
+    from_ms: number;
+    to_ms: number;
+};
+/** Completed duration report annotation input. */
+export type TimePlanReportAnnotation = {
+    uuid: string;
+    type: string;
+    recorded_at: string;
+    actor_kind: string;
+    action_status?: string;
+    actor_ref?: string;
+    assignee_ref?: string;
+    block_uuid?: string;
+    decision_status?: string;
+    due_date?: string;
+    marker_label?: string;
+    redacted_at?: string;
+    supersedes_uuid?: string;
+    text?: string;
+};
+/** Completed duration report block input. */
+export type TimePlanReportBlock = {
+    block_uuid: string;
+    sequence: number;
+    semantic_key: string;
+    planned_ms: number;
+    current_ms: number;
+    status: TimePlanReportBlockStatus;
+    outcome: TimePlanReportBlockOutcome;
+    actual_ms?: number;
+    allocated_at_start_ms?: number;
+    category?: string;
+    tags?: string[];
+    wall_ended_at?: string;
+    wall_started_at?: string;
+};
+/** Completed duration report block input outcome. */
+export type TimePlanReportBlockOutcome = "completed" | "skipped" | "cancelled" | "not_run" | "censored";
+/** Completed duration report block input status. */
+export type TimePlanReportBlockStatus = "completed" | "skipped" | "not_run" | "pending" | "active";
+/** Completed duration report calculation receipt. */
+export type TimePlanReportCalculationReceipt = {
+    allocator_version?: string;
+    changes?: TimePlanReportAllocationChange[];
+    reason?: TimePlanReportCalculationReceiptReason;
+    result?: TimePlanReportAllocation[];
+    source?: TimePlanReportAllocation[];
+    summary?: string;
+};
+/** Completed duration report calculation receipt reason. */
+export type TimePlanReportCalculationReceiptReason = "late_start" | "early_completion" | "overrun" | "skip" | "completion" | "boundary_change";
+/** Completed duration report prediction comparison. */
+export type TimePlanReportPredictionComparison = {
+    block_uuid: string;
+    method: string;
+    method_version: string;
+    sample_count: number;
+    point_ms: number;
+    input_hash: string;
+    predicted_at: string;
+    absolute_error_ms?: number;
+    actual_ms?: number;
+    interval_covered?: boolean;
+    p10_ms?: number;
+    p90_ms?: number;
+    warnings?: string[];
+};
+/** Completed duration report provenance. */
+export type TimePlanReportProvenance = {
+    report_version: string;
+    input_hash: string;
+    generated_at: string;
+    corrected: boolean;
+    adjustment_count: number;
+    annotation_count: number;
+    prediction_count: number;
+    forecast_evaluation_hash?: string;
+    measurement_input_hash?: string;
+    measurement_projection_version?: string;
+};
+/** Completed duration report summary. */
+export type TimePlanReportSummary = {
+    run_id: string;
+    plan_id: string;
+    version_id: string;
+    run_status: TimePlanReportSummaryRunStatus;
+    stream_version: number;
+    completed_at: string;
+    baseline_horizon_ms: number;
+    lost_ms: number;
+    unused_ms: number;
+    overrun_ms: number;
+    planned_total_ms: number;
+    current_total_ms: number;
+    actual_total_ms: number;
+    final_variance_ms: number;
+    actual_complete: boolean;
+    block_count: number;
+    actual_block_count: number;
+    completed_block_count: number;
+    skipped_block_count: number;
+    cancelled_block_count: number;
+    not_run_block_count: number;
+    censored_block_count: number;
+    effective_ends_at?: string;
+    effective_starts_at?: string;
+    executable_horizon_ms?: number;
+    scheduled_ends_at?: string;
+    scheduled_starts_at?: string;
+};
+/** Completed duration report summary run status. */
+export type TimePlanReportSummaryRunStatus = "completed" | "cancelled";
+/** Corrected command. */
+export type TimePlanCorrectedCommand = {
+    type: TimePlanCorrectedCommandType;
+    effectiveAt: string;
+    blockId?: string;
+    boundaryEndsAt?: string;
+    startPolicy?: TimePlanCorrectedCommandStartPolicy;
+};
+/** Corrected command start policy. */
+export type TimePlanCorrectedCommandStartPolicy = "full_duration" | "fit_scheduled_window";
+/** Corrected command type. */
+export type TimePlanCorrectedCommandType = "schedule_run" | "start_run" | "start_block" | "complete_block" | "skip_block" | "change_boundary" | "complete_run" | "cancel_run" | "append_correction";
+/** Create run input. */
+export type TimePlanRunRequest = {
+    planUuid: string;
+    scheduledEndsAt?: string;
+    scheduledStartsAt?: string;
+    versionUuid?: string;
+};
+/** Created run. */
 export type TimePlanCreatedRun = {
     uuid: string;
     planUuid: string;
@@ -102,77 +280,277 @@ export type TimePlanCreatedRun = {
     blockAllocations: TimePlanAllocation[];
     createdAt: string;
 };
+/** Definition. */
+export type TimePlanDefinition = {
+    horizonMs: number;
+    blocks: TimePlanDefinitionBlock[];
+    annotationSchema?: TimePlanAnnotationSchema;
+    /** Omitted means false. */
+    autoAdvance?: boolean;
+    defaultEndsAt?: string;
+    defaultStartsAt?: string;
+    redistributionMode?: string;
+    thresholdCues?: TimePlanThresholdCue[];
+};
+/** Definition block. */
+export type TimePlanDefinitionBlock = {
+    uuid: string;
+    semanticKey: string;
+    title: string;
+    basis: TimePlanAllocationBasis;
+    category?: string;
+    denominator?: number;
+    description?: string;
+    durationMs?: number;
+    numerator?: number;
+    tags?: string[];
+    weight?: number;
+};
+/** Definition block basis. */
+export type TimePlanAllocationBasis = "absolute" | "horizon_fraction" | "remainder_weight";
+/** Definition math adjustment result. */
+export type TimePlanDefinitionMathAdjustment = {
+    vectorId: string;
+    index: number;
+    reason: TimePlanAdjustmentReason;
+    horizonMs: number;
+    elapsedMs: number;
+    actualMs: number;
+    remainingMs: number;
+    unusedMs: number;
+    overrunMs: number;
+    markFutureNotRun: boolean;
+    allocations: TimePlanAllocation[];
+    exactConservation: boolean;
+    negativeAllocations: number;
+    passed: boolean;
+};
+/** Definition math adjustment result reason. */
+export type TimePlanAdjustmentReason = "late_start" | "early_completion" | "overrun" | "skip" | "completion" | "boundary_change";
+/** Definition math allocation result. */
+export type TimePlanDefinitionMathAllocation = {
+    vectorId: string;
+    index: number;
+    horizonMs: number;
+    allocations: TimePlanAllocation[];
+    exactConservation: boolean;
+    deterministicTieBreak: boolean;
+    negativeAllocations: number;
+    passed: boolean;
+};
+/** Definition math definition result. */
+export type TimePlanDefinitionMathDefinition = {
+    vectorId: string;
+    index: number;
+    horizonMs: number;
+    blockCount: number;
+    allocatedMs: number;
+    exactConservation: boolean;
+    runtimeVocabularyClean: boolean;
+    passed: boolean;
+};
+/** Definition math proof response. */
+export type TimePlanDefinitionMathProof = {
+    schemaVersion: string;
+    companySlug: string;
+    source: string;
+    observedAt: string;
+    conformanceSchemaVersion: string;
+    allocatorVersion: string;
+    definitions: TimePlanDefinitionMathDefinition[];
+    allocations: TimePlanDefinitionMathAllocation[];
+    adjustments: TimePlanDefinitionMathAdjustment[];
+    summary: TimePlanDefinitionMathSummary;
+};
+/** Definition math proof summary. */
+export type TimePlanDefinitionMathSummary = {
+    initialVectorCount: number;
+    adjustmentVectorCount: number;
+    vectorCount: number;
+    passed: boolean;
+    exactConservation: boolean;
+    deterministicTieBreak: boolean;
+    negativeAllocations: number;
+};
+/** Duration observation identity. */
+export type TimePlanDurationObservation = {
+    observationUuid: string;
+    idempotencyKey: string;
+    runUuid: string;
+    blockUuid: string;
+    planUuid: string;
+    semanticKey: string;
+};
+/** Duration observation read response. */
+export type TimePlanDurationObservationList = {
+    runUuid: string;
+    nonDeletedCount: number;
+    observations: TimePlanDurationObservation[];
+};
+/** Operational status. */
+export type TimePlanOperationalStatus = {
+    pendingOutbox: number;
+    failedOutbox: number;
+    publishedOutbox: number;
+    activeRuns: number;
+    staleRuns: number;
+    checkedAt: string;
+    oldestFailureAt?: string;
+};
+/** Outbox replay request. */
+export type TimePlanOutboxReplayRequest = {
+    /** 0 to 500. */
+    limit?: number;
+};
+/** Outbox replay response. */
+export type TimePlanOutboxReplay = {
+    requeued: number;
+    requested: number;
+    replayedAt: string;
+};
+/** Plan. */
+export type TimePlan = {
+    uuid: string;
+    planKey: string;
+    name: string;
+    description: string;
+    status: string;
+    draftRevision: number;
+    definition: TimePlanDefinition;
+    updatedAt: string;
+};
+/** Plan draft input. */
+export type TimePlanDraftRequest = {
+    planKey: string;
+    name: string;
+    definition: TimePlanDefinition;
+    description?: string;
+};
+/** Plan list response. */
+export type TimePlanListResponse = {
+    plans: TimePlan[];
+};
+/** Prediction snapshot. */
+export type TimePlanPredictionSnapshot = {
+    runUuid: string;
+    snapshotUuid: string;
+    blockId: number;
+    blockUuid: string;
+    method: string;
+    methodVersion: string;
+    sampleCount: number;
+    pointMs: number;
+    inputHash: string;
+    warnings: string[];
+    predictedAt: string;
+    p10Ms?: number;
+    p90Ms?: number;
+    predictionVersionUuid?: string;
+};
+/** Prediction snapshot list. */
+export type TimePlanPredictionSnapshotList = {
+    snapshots: TimePlanPredictionSnapshot[];
+};
+/** Projection loss response. */
+export type TimePlanProjectionLoss = {
+    runUuid: string;
+    deletedRows: number;
+    lostAt: string;
+};
+/** Published version. */
+export type TimePlanVersion = {
+    uuid: string;
+    planUuid: string;
+    versionNumber: number;
+    definitionHash: string;
+    publishedAt: string;
+};
+/** Published version details. */
+export type TimePlanPublishedVersion = {
+    uuid: string;
+    planUuid: string;
+    versionNumber: number;
+    definitionHash: string;
+    schemaVersion: string;
+    allocatorVersion: string;
+    publishedAt: string;
+    horizonMs: number;
+    blockCount: number;
+    allocations: TimePlanAllocation[];
+};
+/** Run block view. */
 export type TimePlanRunBlock = {
     uuid: string;
     sequence: number;
     status: string;
     baselineMs: number;
     currentMs: number;
-    allocatedAtStartMs?: number;
     actualActiveMs: number;
-    wallStartedAt?: string;
-    wallEndedAt?: string;
     outcomeCensored: boolean;
+    allocatedAtStartMs?: number;
+    wallEndedAt?: string;
+    wallStartedAt?: string;
 };
+/** Run repair response. */
+export type TimePlanRunRepair = {
+    run: TimePlanRun;
+    repairedAt: string;
+};
+/** Run view. */
 export type TimePlanRun = {
     uuid: string;
     planUuid: string;
     status: string;
     streamVersion: number;
-    scheduledStartsAt?: string;
-    scheduledEndsAt?: string;
-    effectiveStartsAt?: string;
-    effectiveEndsAt?: string;
-    startPolicy?: string;
     baselineHorizonMs: number;
-    executableHorizonMs?: number;
     lostMs: number;
     unusedMs: number;
     overrunMs: number;
-    currentBlockUuid?: string;
     blocks: TimePlanRunBlock[];
-};
-export type TimePlanCommandRequest = {
-    commandId: string;
-    idempotencyKey: string;
-    expectedVersion: number;
-    type: string;
-    blockId?: string;
-    clientOccurredAt?: string;
-    boundaryEndsAt?: string;
-    scheduledStartsAt?: string;
+    currentBlockUuid?: string;
+    effectiveEndsAt?: string;
+    effectiveStartsAt?: string;
+    executableHorizonMs?: number;
     scheduledEndsAt?: string;
-    startPolicy?: string;
-    reason?: string;
-    supersedesTransitionUuid?: string;
-    corrected?: TimePlanCorrectedCommand;
+    scheduledStartsAt?: string;
+    startPolicy?: TimePlanRunStartPolicy;
 };
-export type TimePlanCorrectedCommand = {
-    type: string;
-    blockId?: string;
-    effectiveAt: string;
-    boundaryEndsAt?: string;
-    startPolicy?: string;
+/** Run view start policy. */
+export type TimePlanRunStartPolicy = "full_duration" | "fit_scheduled_window";
+/** Threshold cue. */
+export type TimePlanThresholdCue = {
+    severity: TimePlanThresholdCueSeverity;
+    /** Send one trigger. 0 to 10000. */
+    remainingFractionBps?: number;
+    /** Send one trigger. 0 to 2419200000. */
+    remainingMs?: number;
 };
-export type TimePlanCalculationChange = {
-    blockId: string;
-    fromMs: number;
-    toMs: number;
-};
-export type TimePlanCalculationReceipt = {
-    allocatorVersion: string;
+/** Threshold cue severity. */
+export type TimePlanThresholdCueSeverity = "info" | "warning" | "critical";
+/** Time plan annotation redact body. */
+export type TimePlanRedactionRequest = {
+    /** 1 to 200 characters. */
     reason: string;
-    summary: string;
-    source: TimePlanAllocation[];
-    result: TimePlanAllocation[];
-    changes: TimePlanCalculationChange[];
 };
-export type TimePlanCommandResult = {
-    transitionUuid: string;
-    projection: TimePlanRun;
-    receipt: TimePlanCalculationReceipt;
-    duplicate: boolean;
+/** Time plan revise body. */
+export type TimePlanDraftRevisionRequest = {
+    /** At least 1. */
+    expectedRevision: number;
+    planKey: string;
+    name: string;
+    definition: TimePlanDefinition;
+    description?: string;
 };
+/** Time plan revision body. */
+export type TimePlanRevisionRequest = {
+    /** At least 1. */
+    expectedRevision: number;
+};
+/** Transition history response. */
+export type TimePlanHistoryResponse = {
+    transitions: TimePlanTransition[];
+};
+/** Transition view. */
 export type TimePlanTransition = {
     uuid: string;
     runUuid: string;
@@ -182,331 +560,77 @@ export type TimePlanTransition = {
     actorKind: string;
     actorRef: string;
     serverReceivedAt: string;
-    clientOccurredAt?: string;
-    reason?: string;
-    previousStatus?: string;
     currentStatus: string;
     allocatorVersion: string;
     schemaVersion: string;
-    supersedesTransitionUuid?: string;
     receipt: TimePlanCalculationReceipt;
-};
-export type TimePlanHistoryResponse = {
-    transitions: TimePlanTransition[];
-};
-export type TimePlanAnnotationInput = {
-    type: TimePlanAnnotationType | string;
-    runBlockUuid?: string;
-    text?: string;
-    markerLabel?: string;
-    decisionStatus?: string;
-    assigneeRef?: string;
-    dueDate?: string;
-    actionStatus?: string;
-};
-export type TimePlanAnnotation = TimePlanAnnotationInput & {
-    uuid: string;
-    runUuid: string;
-    supersedesUuid?: string;
-    recordedAt: string;
-    actorKind: string;
-    actorRef: string;
-    redactedAt?: string;
-    redactionReason?: string;
-};
-export type TimePlanAnnotationListResponse = {
-    annotations: TimePlanAnnotation[];
-};
-export type TimePlanAdjustmentReason = "late_start" | "early_completion" | "overrun" | "skip" | "completion" | "boundary_change";
-/** The allocator conformance proof: every published vector re-run against this server's allocator. */
-export type TimePlanDefinitionMathProof = {
-    schemaVersion: string;
-    conformanceSchemaVersion: string;
-    allocatorVersion: string;
-    companySlug: string;
-    source: string;
-    observedAt: string;
-    summary: {
-        vectorCount: number;
-        initialVectorCount: number;
-        adjustmentVectorCount: number;
-        negativeAllocations: number;
-        exactConservation: boolean;
-        deterministicTieBreak: boolean;
-        passed: boolean;
-    };
-    definitions: {
-        index: number;
-        vectorId: string;
-        horizonMs: number;
-        blockCount: number;
-        allocatedMs: number;
-        exactConservation: boolean;
-        runtimeVocabularyClean: boolean;
-        passed: boolean;
-    }[];
-    allocations: {
-        index: number;
-        vectorId: string;
-        horizonMs: number;
-        allocations: TimePlanAllocation[];
-        negativeAllocations: number;
-        exactConservation: boolean;
-        deterministicTieBreak: boolean;
-        passed: boolean;
-    }[];
-    adjustments: {
-        index: number;
-        vectorId: string;
-        reason: TimePlanAdjustmentReason;
-        horizonMs: number;
-        elapsedMs: number;
-        actualMs: number;
-        remainingMs: number;
-        unusedMs: number;
-        overrunMs: number;
-        allocations: TimePlanAllocation[];
-        negativeAllocations: number;
-        exactConservation: boolean;
-        markFutureNotRun: boolean;
-        passed: boolean;
-    }[];
-};
-export type TimePlanOperationalStatus = {
-    checkedAt: string;
-    activeRuns: number;
-    staleRuns: number;
-    pendingOutbox: number;
-    publishedOutbox: number;
-    failedOutbox: number;
-    oldestFailureAt?: string;
-};
-export type TimePlanPublishedVersion = {
-    uuid: string;
-    planUuid: string;
-    versionNumber: number;
-    schemaVersion: string;
-    allocatorVersion: string;
-    definitionHash: string;
-    horizonMs: number;
-    blockCount: number;
-    allocations: TimePlanAllocation[];
-    publishedAt: string;
-};
-export type TimePlanDurationObservation = {
-    observationUuid: string;
-    idempotencyKey: string;
-    planUuid: string;
-    runUuid: string;
-    blockUuid: string;
-    semanticKey: string;
-};
-export type TimePlanDurationObservationList = {
-    runUuid: string;
-    nonDeletedCount: number;
-    observations: TimePlanDurationObservation[];
-};
-export type TimePlanPredictionSnapshot = {
-    snapshotUuid: string;
-    runUuid: string;
-    blockId: number;
-    blockUuid: string;
-    method: string;
-    methodVersion: string;
-    predictionVersionUuid?: string;
-    inputHash: string;
-    sampleCount: number;
-    pointMs: number;
-    p10Ms?: number;
-    p90Ms?: number;
-    warnings: string[];
-    predictedAt: string;
-};
-export type TimePlanPredictionSnapshotList = {
-    snapshots: TimePlanPredictionSnapshot[];
-};
-export type TimePlanReportAllocation = {
-    block_uuid: string;
-    duration_ms: number;
-    sequence: number;
-};
-/** One adjustment in a completed run's report. Fields are as the report owner stores them. */
-export type TimePlanReportAdjustment = {
-    transition_uuid: string;
-    command_id: string;
-    type: string;
-    stream_version: number;
-    occurred_at: string;
-    client_occurred_at?: string;
-    schema_version?: string;
-    allocator_version?: string;
-    previous_status?: string;
-    current_status?: string;
+    clientOccurredAt?: string;
+    previousStatus?: string;
     reason?: string;
-    actor_kind?: string;
-    actor_ref?: string;
-    supersedes_transition_id?: string;
-    receipt: {
-        allocator_version?: string;
-        reason?: string;
-        summary?: string;
-        changes?: {
-            block_uuid: string;
-            from_ms: number;
-            to_ms: number;
-        }[] | null;
-        source?: TimePlanReportAllocation[] | null;
-        result?: TimePlanReportAllocation[] | null;
-    };
+    supersedesTransitionUuid?: string;
 };
-export type TimePlanReportAnnotation = {
-    uuid: string;
-    type: string;
-    actor_kind: string;
-    actor_ref?: string;
-    block_uuid?: string;
-    text?: string;
-    marker_label?: string;
-    decision_status?: string;
-    action_status?: string;
-    assignee_ref?: string;
-    due_date?: string;
-    supersedes_uuid?: string;
-    recorded_at: string;
-    redacted_at?: string;
-};
-export type TimePlanReportBlock = {
-    block_uuid: string;
-    semantic_key: string;
-    sequence: number;
-    status: string;
-    outcome: string;
-    category?: string;
-    tags?: string[] | null;
-    planned_ms: number;
-    current_ms: number;
-    allocated_at_start_ms?: number;
-    actual_ms?: number;
-    wall_started_at?: string;
-    wall_ended_at?: string;
-};
-export type TimePlanReportPredictionComparison = {
-    block_uuid: string;
-    method: string;
-    method_version: string;
-    input_hash: string;
-    sample_count: number;
-    predicted_at: string;
-    point_ms: number;
-    p10_ms?: number;
-    p90_ms?: number;
-    actual_ms?: number;
-    absolute_error_ms?: number;
-    interval_covered?: boolean;
-    warnings?: string[] | null;
-};
-/** The completed run's duration report, exactly as the report owner stores it. */
-export type TimePlanCompletedDurationReport = {
-    tenant_id: string;
-    summary: {
-        plan_id: string;
-        version_id: string;
-        run_id: string;
-        run_status: string;
-        stream_version: number;
-        completed_at: string;
-        scheduled_starts_at?: string;
-        scheduled_ends_at?: string;
-        effective_starts_at?: string;
-        effective_ends_at?: string;
-        baseline_horizon_ms: number;
-        executable_horizon_ms?: number;
-        planned_total_ms: number;
-        current_total_ms: number;
-        actual_total_ms: number;
-        actual_complete: boolean;
-        final_variance_ms: number;
-        lost_ms: number;
-        unused_ms: number;
-        overrun_ms: number;
-        block_count: number;
-        actual_block_count: number;
-        completed_block_count: number;
-        skipped_block_count: number;
-        cancelled_block_count: number;
-        not_run_block_count: number;
-        censored_block_count: number;
-    };
-    blocks: TimePlanReportBlock[];
-    adjustments: TimePlanReportAdjustment[];
-    annotations: TimePlanReportAnnotation[];
-    prediction_comparisons: TimePlanReportPredictionComparison[];
-    provenance: {
-        report_version: string;
-        generated_at: string;
-        input_hash: string;
-        corrected: boolean;
-        adjustment_count: number;
-        annotation_count: number;
-        prediction_count: number;
-        forecast_evaluation_hash?: string;
-        measurement_input_hash?: string;
-        measurement_projection_version?: string;
-    };
-};
-export type TimePlanOutboxReplayRequest = {
-    limit?: number;
-};
-export type TimePlanOutboxReplay = {
-    replayedAt: string;
-    requested: number;
-    requeued: number;
-};
-export type TimePlanProjectionLoss = {
-    runUuid: string;
-    deletedRows: number;
-    lostAt: string;
-};
-export type TimePlanRunRepair = {
-    repairedAt: string;
-    run: TimePlanRun;
-};
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Time plans and their runs. */
 export declare class TimePlanAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
-    list(companySlug: string, limit?: number, options?: RequestOptions): Promise<TimePlanListResponse>;
-    get(companySlug: string, planUuid: string, options?: RequestOptions): Promise<TimePlan>;
+    constructor(request: ApiRequester);
+    /** Create a time-plan draft. */
     create(companySlug: string, body: TimePlanDraftRequest, options?: RequestOptions): Promise<TimePlan>;
-    preview(companySlug: string, definition: TimePlanDefinition, options?: RequestOptions): Promise<TimePlanAllocationPreview>;
-    revise(companySlug: string, planUuid: string, body: TimePlanDraftRevisionRequest, options?: RequestOptions): Promise<TimePlan>;
-    publish(companySlug: string, planUuid: string, body: TimePlanRevisionRequest, options?: RequestOptions): Promise<TimePlanVersion>;
-    retire(companySlug: string, planUuid: string, options?: RequestOptions): Promise<TimePlan>;
-    createRun(companySlug: string, body: TimePlanRunRequest, options?: RequestOptions): Promise<TimePlanCreatedRun>;
-    getRun(companySlug: string, runUuid: string, options?: RequestOptions): Promise<TimePlanRun>;
-    history(companySlug: string, runUuid: string, limit?: number, options?: RequestOptions): Promise<TimePlanHistoryResponse>;
-    execute(companySlug: string, runUuid: string, body: TimePlanCommandRequest, options?: RequestOptions): Promise<TimePlanCommandResult>;
-    createAnnotation(companySlug: string, runUuid: string, body: TimePlanAnnotationInput, options?: RequestOptions): Promise<TimePlanAnnotation>;
-    listAnnotations(companySlug: string, runUuid: string, limit?: number, options?: RequestOptions): Promise<TimePlanAnnotationListResponse>;
-    correctAnnotation(companySlug: string, runUuid: string, annotationUuid: string, body: TimePlanAnnotationInput, options?: RequestOptions): Promise<TimePlanAnnotation>;
-    redactAnnotation(companySlug: string, runUuid: string, annotationUuid: string, request: TimePlanRedactionRequest, options?: RequestOptions): Promise<void>;
-    /** Re-runs the allocator conformance vectors and reports whether every one passed. */
-    getDefinitionMathProof(companySlug: string, options?: RequestOptions): Promise<TimePlanDefinitionMathProof>;
-    getOperationalStatus(companySlug: string, options?: RequestOptions): Promise<TimePlanOperationalStatus>;
-    /** Re-queues failed outbox events for publication. */
-    replayOutbox(companySlug: string, body?: TimePlanOutboxReplayRequest, options?: RequestOptions): Promise<TimePlanOutboxReplay>;
+    /**
+     * List time plans.
+     * @param limit 1 to 200.
+     */
+    list(companySlug?: string, limit?: number, options?: RequestOptions): Promise<TimePlanListResponse>;
+    /** Run source-owned time-plan definition math proof. */
+    getDefinitionMathProof(companySlug?: string, options?: RequestOptions): Promise<TimePlanDefinitionMathProof>;
+    /** Requeue failed time-plan derived events. */
+    replayOutbox(companySlug?: string, body?: TimePlanOutboxReplayRequest, options?: RequestOptions): Promise<TimePlanOutboxReplay>;
+    /** Read redacted time-plan operator status. */
+    getOperationalStatus(companySlug?: string, options?: RequestOptions): Promise<TimePlanOperationalStatus>;
+    /** Get an immutable published time-plan version. */
     getPublishedVersion(companySlug: string, planUuid: string, versionUuid: string, options?: RequestOptions): Promise<TimePlanPublishedVersion>;
+    /** Validate and preview a time plan. */
+    preview(companySlug: string, body: TimePlanDefinition, options?: RequestOptions): Promise<TimePlanAllocationPreview>;
+    /** Create a frozen time-plan run. */
+    createRun(companySlug: string, body: TimePlanRunRequest, options?: RequestOptions): Promise<TimePlanCreatedRun>;
+    /** Get an authoritative time-plan run. */
+    getRun(companySlug: string, runUuid: string, options?: RequestOptions): Promise<TimePlanRun>;
+    /** Add a bounded time-plan annotation. */
+    createAnnotation(companySlug: string, runUuid: string, body: TimePlanAnnotationInput, options?: RequestOptions): Promise<TimePlanAnnotation>;
+    /**
+     * List bounded time-plan annotations.
+     * @param limit 1 to 200.
+     */
+    listAnnotations(companySlug: string, runUuid: string, limit?: number, options?: RequestOptions): Promise<TimePlanAnnotationListResponse>;
+    /** Append a corrected time-plan annotation. */
+    correctAnnotation(companySlug: string, runUuid: string, annotationUuid: string, body: TimePlanAnnotationInput, options?: RequestOptions): Promise<TimePlanAnnotation>;
+    /** Redact sensitive annotation content. */
+    redactAnnotation(companySlug: string, runUuid: string, annotationUuid: string, body: TimePlanRedactionRequest, options?: RequestOptions): Promise<void>;
+    /** Execute a version-checked time-plan command. */
+    execute(companySlug: string, runUuid: string, body: TimePlanCommandRequest, options?: RequestOptions): Promise<TimePlanCommandResult>;
+    /** List persisted system duration observations for a run. */
     listDurationObservations(companySlug: string, runUuid: string, options?: RequestOptions): Promise<TimePlanDurationObservationList>;
+    /**
+     * List bounded time-plan transition history.
+     * @param limit 1 to 200.
+     */
+    history(companySlug: string, runUuid: string, limit?: number, options?: RequestOptions): Promise<TimePlanHistoryResponse>;
+    /**
+     * List immutable time-plan prediction snapshots.
+     * @param limit 1 to 200.
+     */
     listRunPredictions(companySlug: string, runUuid: string, limit?: number, options?: RequestOptions): Promise<TimePlanPredictionSnapshotList>;
-    getCompletedDurationReport(companySlug: string, runUuid: string, options?: RequestOptions): Promise<TimePlanCompletedDurationReport>;
-    /** Drops a run's read projection so it is rebuilt from the event stream. */
+    /** Remove one generated-proof run's rebuildable projection. */
     deleteRunProjection(companySlug: string, runUuid: string, options?: RequestOptions): Promise<TimePlanProjectionLoss>;
-    /** Rebuilds a run's projection from its event stream. The run names its tenant. */
-    repairRun(runUuid: string, options?: RequestOptions): Promise<TimePlanRunRepair>;
+    /** Rebuild a time-plan run projection from immutable history. */
+    repairRun(runUuid: string, options?: CompanyRequestOptions): Promise<TimePlanRunRepair>;
+    /** Get a completed time-plan run report. */
+    getCompletedDurationReport(companySlug: string, runUuid: string, options?: RequestOptions): Promise<TimePlanCompletedDurationReport>;
+    /** Get a time plan. */
+    get(companySlug: string, planUuid: string, options?: RequestOptions): Promise<TimePlan>;
+    /** Revise a time-plan draft. */
+    revise(companySlug: string, planUuid: string, body: TimePlanDraftRevisionRequest, options?: RequestOptions): Promise<TimePlan>;
+    /** Publish an immutable time-plan version. */
+    publish(companySlug: string, planUuid: string, body: TimePlanRevisionRequest, options?: RequestOptions): Promise<TimePlanVersion>;
+    /** Retire a time plan. */
+    retire(companySlug: string, planUuid: string, options?: RequestOptions): Promise<TimePlan>;
 }
-export type TimePlanAllocationPreview = {
-    allocatorVersion: string;
-    horizonMs: number;
-    allocations: TimePlanAllocation[];
-};
-export {};

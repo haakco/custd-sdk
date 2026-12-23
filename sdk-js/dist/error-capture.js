@@ -58,7 +58,7 @@ const scrubEmail = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu;
 const scrubAuthorization = /\b((?:proxy-)?authorization\\?["']?\s*[:=]>?\s*)(?:"[^"]*"|'[^']*'|\\?["']?(?:(?:bearer|basic|digest|negotiate|token|apikey)\s+)?[^\s"',;&)\\]+)/giu;
 const scrubBearer = /\b(bearer)\s+[^\s"',;]+/giu;
 const scrubUrlQuery = /([A-Za-z][A-Za-z0-9+.-]{1,30}:\/\/[^\s?"'<>`]*)\?[^\s"'<>`]+/gu;
-const scrubPathQuery = /([A-Za-z0-9_\/.~%-])\?[A-Za-z0-9_.%~\[\]-]+=[^\s"'<>`]*/gu;
+const scrubPathQuery = /([A-Za-z0-9_/.~%-])\?[A-Za-z0-9_.%~[\]-]+=[^\s"'<>`]*/gu;
 // Phone, location and query patterns are the same in every SDK; contract-fixtures/error-message-redaction.json proves it.
 const scrubLocation = /(^|[^A-Za-z0-9_.])(?:[-+]?[0-9]{1,3}\.[0-9]{4,}(?:\s{0,3},\s{0,3}|\s{1,3})[-+]?[0-9]{1,3}\.[0-9]{2,}|[-+]?[0-9]{1,3}\.[0-9]{2,}(?:\s{0,3},\s{0,3}|\s{1,3})[-+]?[0-9]{1,3}\.[0-9]{4,})\b/gu;
 const scrubInternationalPhone = /(^|[^A-Za-z0-9_.+-])(?:\+[1-9][0-9]{0,2}[ -]?\([0-9]{1,4}\)[ -]?[0-9]{2,4}(?:[ -][0-9]{2,7}){1,4}|\+[1-9][0-9]{0,2}\)?[ -](?:[0-9]{1,4}(?:[ -][0-9]{2,4}){2,4}|[0-9]{2,4}[ -][0-9]{4,9}|[0-9]{7,12})|\+[2-9][0-9]{3,6}(?:(?:[ -][0-9]{3,4}){2}|[ -][0-9]{5,9})|\+1[2-9][0-9]{2}[ -][0-9]{3}[ -][0-9]{4})\b/gu;

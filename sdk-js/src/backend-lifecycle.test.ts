@@ -220,7 +220,7 @@ describe("BackendLifecycleClient", () => {
     });
 
     expect(result.requestUuid).toBe(REQUEST_UUID);
-    expect(result.receipt.finalState).toBe("complete");
+    expect(result.receipt.final_state).toBe("complete");
     expect(result.zeroState).toEqual({ zero: true });
     expect(result.exportDelivery).toEqual({ verified: true, evidence: "stored:test" });
     expect(receiveAndVerifyExport).toHaveBeenCalledTimes(1);

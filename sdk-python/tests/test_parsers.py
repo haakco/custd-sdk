@@ -255,7 +255,7 @@ class ParserFramingOutcomeTest(unittest.TestCase):
         self.assertEqual(result["results"][1]["framing"], "oversize")
 
     def test_rejects_out_of_range_framing_bounds(self) -> None:
-        from custd.parsers import MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES
+        from custd._checks import MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES
 
         cases = [
             {"type": "docker-json", "maxRecordBytes": -1},

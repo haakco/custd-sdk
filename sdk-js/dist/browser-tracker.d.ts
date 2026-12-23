@@ -1,5 +1,5 @@
 import { type QueueStorage, type RetryOptions } from "./index.js";
-export type BrowserIdentityMode = "cookieless" | "extended";
+import type { BrowserIdentityMode, BrowserSiteConfig } from "./site-config-types.js";
 export type BrowserConsentState = "granted" | "denied";
 /** The page context the tracker derives before any provider runs. */
 export type BrowserPageContextDefaults = {
@@ -100,15 +100,6 @@ export type BrowserTracker = {
     flush: () => Promise<void>;
     close: () => void;
 };
-export type BrowserSiteConfig = {
-    siteUuid?: string;
-    /** The environment the Site's events default to. */
-    environment?: string;
-    identityMode?: BrowserIdentityMode;
-    allowedOrigins?: string[];
-    /** The page-view schema version the Site's tenant accepts; absent when it has none. */
-    pageViewSchemaVersion?: string;
-};
 /**
  * AI assistants whose links bring visitors, by referrer hostname, mapped to the
  * assistant name sent as `aiAssistant`. A page view only ever carries this class
@@ -125,6 +116,12 @@ export declare function aiAssistantReferrer(referrer: string): string | undefine
 export declare function defaultSiteConsent(siteConfig: BrowserSiteConfig): BrowserTrackerConfig["consent"];
 /** Extended-identity Sites batch; cookieless Sites send each event as it happens. */
 export declare function defaultSiteBatchSize(siteConfig: BrowserSiteConfig): number;
+/**
+ * The Site configuration's page-view version, or undefined when it is absent or
+ * malformed, so an unexpected configuration falls back to the default rather
+ * than stopping the tracker.
+ */
+export declare function siteConfigSchemaVersion(value: unknown): string | undefined;
 declare global {
     interface Window {
         custd: {
@@ -134,9 +131,3 @@ declare global {
         };
     }
 }
-/**
- * The Site configuration's page-view version, or undefined when it is absent or
- * malformed, so an unexpected configuration falls back to the default rather
- * than stopping the tracker.
- */
-export declare function siteConfigSchemaVersion(value: unknown): string | undefined;

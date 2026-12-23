@@ -1,6 +1,4 @@
-// PrivacyErasureClient owns per-tenant subject erasure requests. Erasures
-// are forward-only. This client owns bounded polling and the single supported
-// force-recovery attempt so product integrations do not recreate that workflow.
+import { PrivacyErasureCalls, } from "./admin-privacy-erasure-calls.js";
 export class PrivacyErasureError extends Error {
     constructor(code, retryClassification, message) {
         super(message);
@@ -10,22 +8,14 @@ export class PrivacyErasureError extends Error {
         this.retryable = retryClassification === "retryable";
     }
 }
-export class PrivacyErasureClient {
+/**
+ * PrivacyErasureClient owns per-tenant subject erasure requests. Erasures
+ * are forward-only. This client owns bounded polling and the single supported
+ * force-recovery attempt so product integrations do not recreate that workflow.
+ */
+export class PrivacyErasureClient extends PrivacyErasureCalls {
     constructor(request) {
-        this.request = request;
-    }
-    create(body, options) {
-        return classifiedRequest(() => this.request("POST", "/privacy/erasures", body, options), "create_request_failed");
-    }
-    async list(companySlug, options) {
-        const list = await classifiedRequest(() => this.request("GET", `/privacy/erasures?companySlug=${encodeURIComponent(companySlug)}`, undefined, options), "list_request_failed");
-        return { requests: list.requests ?? [] };
-    }
-    get(companySlug, requestUuid, options) {
-        return classifiedRequest(() => this.request("GET", `/privacy/erasures/${encodeURIComponent(requestUuid)}?companySlug=${encodeURIComponent(companySlug)}`, undefined, options), "get_request_failed");
-    }
-    force(companySlug, requestUuid, options) {
-        return classifiedRequest(() => this.request("POST", `/privacy/erasures/${encodeURIComponent(requestUuid)}/force?companySlug=${encodeURIComponent(companySlug)}`, undefined, options), "force_request_failed");
+        super((method, path, ...rest) => classifiedRequest(() => request(method, path, ...rest), `${attempted(method, path)}_request_failed`));
     }
     async createAndWait(body, options = {}) {
         const created = await this.create(body, options);
@@ -58,6 +48,11 @@ export class PrivacyErasureClient {
         }
         throw new PrivacyErasureError("poll_timeout", "retryable", "Custd privacy erasure did not complete within the polling limit");
     }
+}
+function attempted(method, path) {
+    if (method === "POST")
+        return path.includes("/force?") ? "force" : "create";
+    return path.includes("/erasures/") ? "get" : "list";
 }
 async function classifiedRequest(request, code) {
     try {

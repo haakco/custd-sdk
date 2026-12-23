@@ -13,12 +13,16 @@ use support::{Answer, FakeServer, answer};
 const PERSON: &str = "0198a3b2-0000-7000-8000-000000000011";
 const PURCHASE: &str = include_str!("../../contract-fixtures/storefront-purchase.json");
 
-fn billing(name: &str) -> Answer {
+fn fixture(name: &str) -> Value {
     let fixture: Value = serde_json::from_str(include_str!(
         "../../contract-fixtures/storefront-platform-billing.json"
     ))
     .unwrap();
-    answer(200, &fixture[name].to_string())
+    fixture[name].clone()
+}
+
+fn billing(name: &str) -> Answer {
+    answer(200, &fixture(name).to_string())
 }
 
 fn buyer() -> StorefrontInvoiceBuyer {
@@ -58,15 +62,17 @@ fn invoices_name_the_buyer_address_only_when_given() {
         billing("issuedUsage"),
     ]);
     let client = CustdClient::new(&server.base_url, "t");
-    client.checkout_storefront_quote("shop", "quote").unwrap();
     client
-        .checkout_storefront_quote_with_buyer("shop", "quote", &buyer())
+        .checkout_storefront_quote("shop", "quote", None)
         .unwrap();
     client
-        .issue_storefront_invoice_with_buyer("shop", "quote", &buyer())
+        .checkout_storefront_quote("shop", "quote", Some(&buyer()))
+        .unwrap();
+    client
+        .issue_storefront_invoice("shop", "quote", Some(&buyer()))
         .unwrap();
     let issued = client
-        .issue_usage_invoice_with_buyer("shop", "enrollment", &buyer())
+        .issue_usage_invoice("shop", "enrollment", Some(&buyer()))
         .unwrap();
 
     assert_eq!(server.next().body, "");
@@ -90,19 +96,17 @@ fn scheduled_issuance_names_the_buyer_address_and_who_consented() {
     let client = CustdClient::new(&server.base_url, "t");
     let opt_in = UsageInvoiceOptIn {
         invoice_only_attested: true,
+        buyer_email: Some("accounts@example.com".to_owned()),
     };
     let schedule = client
-        .schedule_usage_invoice_with_buyer("shop", "enrollment", &opt_in, &buyer())
+        .schedule_usage_invoice("shop", "enrollment", &opt_in)
         .unwrap();
 
     assert_eq!(
         sent_body(&server),
         json!({"invoiceOnlyAttested": true, "buyerEmail": "accounts@example.com"})
     );
-    assert_eq!(
-        schedule.consent_basis,
-        Some(UsageConsentBasis::PlatformOperator)
-    );
+    assert_eq!(schedule.consent_basis, UsageConsentBasis::PlatformOperator);
     assert_eq!(
         schedule.consented_by_client_id.as_deref(),
         Some("platform-operator")

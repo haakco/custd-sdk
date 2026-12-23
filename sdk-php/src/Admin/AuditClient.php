@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
-use HaakCo\Custd\Admin\Audit\AuditEvent;
 use HaakCo\Custd\Admin\Audit\AuditEventQuery;
-use HaakCo\Custd\Admin\Audit\AuditListResponse;
-use HaakCo\Custd\Admin\Audit\ReportingPackAuditListResponse;
 use HaakCo\Custd\Admin\Audit\AuditExportFormat;
 
 /**
@@ -17,6 +14,8 @@ use HaakCo\Custd\Admin\Audit\AuditExportFormat;
  */
 final class AuditClient
 {
+    use AuditClientOperations;
+
     private const FORMATS = [AuditExportFormat::CSV, AuditExportFormat::JSON];
 
     private readonly ApiHttp $http;
@@ -31,28 +30,6 @@ final class AuditClient
     ) {
         $this->token = $token;
         $this->http = new ApiHttp($baseUrl, $token, $transport);
-    }
-
-    /**
-     * List audit events, newest first. Follow nextCursor while it is set.
-     */
-    public function listEvents(AuditEventQuery $query = new AuditEventQuery()): AuditListResponse
-    {
-        $response = AuditListResponse::fromPayload($this->http->object('GET', '/api/v1/admin/audit/events', $query->page(), null));
-        array_map(self::checkEventId(...), $response->events);
-
-        return $response;
-    }
-
-    /**
-     * Get one audit event. Scope is tenant or global; a system administrator names the tenant with companySlug.
-     */
-    public function getEvent(string $eventId, ?string $scope = null, ?string $companySlug = null): AuditEvent
-    {
-        $event = AuditEvent::fromPayload($this->http->object('GET', '/api/v1/admin/audit/events/' . rawurlencode($eventId), ['scope' => $scope, 'companySlug' => $companySlug], null));
-        self::checkEventId($event);
-
-        return $event;
     }
 
     /**
@@ -76,20 +53,5 @@ final class AuditClient
             ApiHttp::withQuery('/audit/events/export', $query->filters() + ['format' => $format]),
             $sink,
         );
-    }
-
-    /**
-     * List a reporting pack's audit events.
-     */
-    public function listReportingPackEvents(string $packKey): ReportingPackAuditListResponse
-    {
-        return ReportingPackAuditListResponse::fromPayload($this->http->object('GET', '/api/v1/admin/reporting-packs/audit-events', ['packKey' => $packKey], null));
-    }
-
-    private static function checkEventId(AuditEvent $event): void
-    {
-        if (preg_match('/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i', $event->eventId) !== 1) {
-            throw new \UnexpectedValueException('custd: audit event response eventId must be a UUID');
-        }
     }
 }

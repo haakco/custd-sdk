@@ -27,15 +27,3 @@ export const SEARCH_POOL_MIN_CONTRIBUTORS = 5;
 export const SEARCH_POOL_MIN_IMPRESSIONS = 100;
 /** The days the pool covers. */
 export const SEARCH_POOL_WINDOW_DAYS = 28;
-/** A pooled query's impressions over the window. */
-export const SearchPoolDemandBand = {
-    Hundreds: "100_999",
-    Thousands: "1k_10k",
-    TensOfThousands: "10k_100k",
-    HundredThousandPlus: "100k_plus",
-};
-/** Whether the tenant takes part in the pool, as SiteRankings.pool reports it. */
-export const SearchPoolAccess = {
-    Joined: "joined",
-    NotJoined: "not_joined",
-};

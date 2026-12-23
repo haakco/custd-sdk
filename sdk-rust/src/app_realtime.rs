@@ -4,11 +4,12 @@
 //! listen-only grants for its clients. Clients subscribe on Custd's realtime
 //! WebSocket using those grants and refetch from the app's own API when told.
 
-use crate::Result;
-use crate::api_path::{NO_BODY, api_path};
-use crate::client::CustdClient;
-use crate::transport::{Method, percent_encode};
 use serde::{Deserialize, Serialize};
+
+use crate::Result;
+use crate::api_path::{NO_BODY, api_path, path_value};
+use crate::client::CustdClient;
+use crate::transport::Method;
 
 /// Health state of an app's realtime live updates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -123,7 +124,7 @@ impl CustdClient {
         batch: &AppRealtimePublishBatch,
     ) -> Result<AppRealtimePublishResult> {
         let path = api_path(
-            format!("/api/v1/app-realtime/{}/changes", percent_encode(slug)),
+            format!("/api/v1/app-realtime/{}/changes", path_value(slug)?),
             &[],
             None,
         );
@@ -139,7 +140,7 @@ impl CustdClient {
         request: &AppRealtimeGrantRequest,
     ) -> Result<AppRealtimeGrant> {
         let path = api_path(
-            format!("/api/v1/app-realtime/{}/grants", percent_encode(slug)),
+            format!("/api/v1/app-realtime/{}/grants", path_value(slug)?),
             &[],
             None,
         );
@@ -151,7 +152,7 @@ impl CustdClient {
     /// allowed to read the app.
     pub fn get_app_realtime_status(&self, slug: &str) -> Result<AppRealtimeStatus> {
         let path = api_path(
-            format!("/api/v1/app-realtime/{}/status", percent_encode(slug)),
+            format!("/api/v1/app-realtime/{}/status", path_value(slug)?),
             &[],
             None,
         );

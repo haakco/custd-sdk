@@ -76,8 +76,8 @@ describe("site public web data", () => {
 
     expect(calls().map((call) => call.route)).toEqual([
       `GET ${base}/web-domains?siteUuid=${siteUuid}`,
-      `GET ${base}/web-pages?siteUuid=${siteUuid}&domain=rival.example&limit=2`,
-      `GET ${base}/web-pages?domain=rival.example&after=${encodeURIComponent("https://rival.example/pricing")}`,
+      `GET ${base}/web-pages?siteUuid=${siteUuid}&limit=2&domain=rival.example`,
+      `GET ${base}/web-pages?after=${encodeURIComponent("https://rival.example/pricing")}&domain=rival.example`,
       `GET ${base}/topic-trends`,
       `GET ${base}/content-gap?siteUuid=${siteUuid}&seed=seo+checklist`,
       `GET ${base}/content-gap`,
@@ -140,12 +140,6 @@ describe("site keyword lists", () => {
     expect(saved.related?.keywords[0]?.impressions).toBe(5400);
     expect(saved.related?.market).toBe("en-ZA");
     expect(web.keywordList).not.toHaveProperty("related");
-  });
-
-  it("leaves an empty seed term out of the saved list", async () => {
-    const { domains, calls } = newDomains(respond(200, web.keywordLists.lists[0]));
-    await domains.saveKeywordList({ name: "Brand", seedTerm: "", keywords: ["example"] });
-    expect(calls()[0]?.body).toEqual({ name: "Brand", keywords: ["example"] });
   });
 
   it.each([

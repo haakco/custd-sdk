@@ -605,7 +605,7 @@ class SiteReportingTest(unittest.TestCase):
                 ("GET", f"{BASE}/{DOMAIN}/lighthouse", None),
                 ("GET", f"{BASE}/{DOMAIN}/lighthouse?days=30&companySlug=acme", None),
                 ("GET", f"{BASE}/{DOMAIN}/report-shares", None),
-                ("POST", f"{BASE}/{DOMAIN}/report-shares", {"expiresInDays": 30}),
+                ("POST", f"{BASE}/{DOMAIN}/report-shares", {}),
                 ("POST", f"{BASE}/{DOMAIN}/report-shares", {"expiresInDays": 7}),
             ],
             transport.calls,
@@ -711,7 +711,7 @@ class SiteIndexNowTest(unittest.TestCase):
 
 class SiteRuleIdsTest(unittest.TestCase):
     def test_rule_ids_are_unique_and_cover_check_rules(self) -> None:
-        self.assertEqual(84, len(SITE_RULE_IDS))
+        self.assertEqual(109, len(SITE_RULE_IDS))
         self.assertEqual(len(SITE_RULE_IDS), len(set(SITE_RULE_IDS)))
         self.assertIn("tls.expiring-soon", SITE_RULE_IDS)
         self.assertIn("lighthouse.mobile-score-drop", SITE_RULE_IDS)

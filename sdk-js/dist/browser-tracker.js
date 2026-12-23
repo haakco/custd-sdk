@@ -1,6 +1,7 @@
 import { startWebVitals } from "./browser-web-vitals.js";
+import { getSiteConfigLists } from "./handwritten-lists.js";
 import { applyEnvironmentLabel, LocalStorageQueueStorage, MemoryQueueStorage, normalizeRetryOptions, prepareEvent, RetryableError, validateBrowserEvent, withRetry, } from "./index.js";
-import { emptySiteConfigNullLists } from "./response-lists.js";
+import { fillLists } from "./request.js";
 import { isLocalHostname } from "./secure-url.js";
 const defaultSchemaVersion = "1.0.0";
 const pageViewEventType = "page-view";
@@ -446,7 +447,7 @@ export async function fetchBrowserSiteConfig(baseUrl, siteUuid, fetchImpl = (inp
     if (!response.ok) {
         throw new Error(`custd: site config request failed with status ${response.status}`);
     }
-    return emptySiteConfigNullLists("GET", path, (await response.json()));
+    return fillLists((await response.json()), getSiteConfigLists);
 }
 function browserContext(page) {
     const context = {

@@ -319,7 +319,7 @@ class WebDataTest(unittest.TestCase):
                 ("GET", f"{BASE}/web-domains?siteUuid={SITE}", None),
                 (
                     "GET",
-                    f"{BASE}/web-pages?siteUuid={SITE}&domain=rival.example"
+                    f"{BASE}/web-pages?domain=rival.example&siteUuid={SITE}"
                     "&after=https%3A%2F%2Frival.example%2Fpricing&limit=2",
                     None,
                 ),
@@ -335,7 +335,7 @@ class WebDataTest(unittest.TestCase):
                     f"{BASE}/keyword-lists",
                     {"name": "Market", "seedTerm": "seo", "keywords": [], "marketSampleEnabled": True},
                 ),
-                ("GET", f"{BASE}/keyword-clusters?siteUuid={SITE}&name=Pricing", None),
+                ("GET", f"{BASE}/keyword-clusters?name=Pricing&siteUuid={SITE}", None),
                 ("GET", f"{BASE}/referring-domains?domain=example.com&siteUuid={SITE}", None),
                 ("GET", f"{BASE}/referring-domains?domain=example.com", None),
             ],
@@ -344,7 +344,7 @@ class WebDataTest(unittest.TestCase):
 
         domains, transport = site_domains(204, None)
         self.assertIsNone(domains.delete_keyword_list("Pricing", SITE))
-        self.assertEqual(("DELETE", f"{BASE}/keyword-lists?siteUuid={SITE}&name=Pricing", None), transport.calls[0])
+        self.assertEqual(("DELETE", f"{BASE}/keyword-lists?name=Pricing&siteUuid={SITE}", None), transport.calls[0])
 
     def test_decodes_web_data_with_absent_measurements(self) -> None:
         domains, _ = site_domains(200, WEB["webDomains"])
@@ -481,7 +481,7 @@ class SearchPoolTest(unittest.TestCase):
                 ("PUT", pool, POOL["joinRequest"]),
                 ("PUT", f"{pool}?companySlug=acme", POOL["leaveRequest"]),
                 ("GET", f"{pool}/queries", None),
-                ("GET", f"{pool}/queries?limit=10&search=pricing", None),
+                ("GET", f"{pool}/queries?search=pricing&limit=10", None),
             ],
             transport.calls,
         )
@@ -566,11 +566,14 @@ class AccessLogsTest(unittest.TestCase):
         traffic = domains.get_traffic(DOMAIN)
         self.assertEqual(("2026-11-15", 750), (traffic["from"], traffic["totals"]["p95Ms"]))
         self.assertEqual((180, 1200), (traffic["totals"]["p50Ms"], traffic["totals"]["p99Ms"]))
-        self.assertEqual(("GET", "2026-11-16T14:00:00Z", 2100), (
-            traffic["slowPaths"][0]["method"],
-            traffic["slowPaths"][0]["peakAt"],
-            traffic["slowPaths"][0]["peakP95Ms"],
-        ))
+        self.assertEqual(
+            ("GET", "2026-11-16T14:00:00Z", 2100),
+            (
+                traffic["slowPaths"][0]["method"],
+                traffic["slowPaths"][0]["peakAt"],
+                traffic["slowPaths"][0]["peakP95Ms"],
+            ),
+        )
         unread, partial = traffic["days"]
         self.assertEqual(SITE_TRAFFIC_DAY_MISSING, unread["coverage"])
         self.assertNotIn("requests", unread)
@@ -665,7 +668,7 @@ class SearchValueTest(unittest.TestCase):
             [
                 ("GET", f"{D}/findings/f-fixed/search-impact", None),
                 ("GET", f"{D}/findings/f-fixed/search-impact?days=14&companySlug=acme", None),
-                ("GET", f"{D}/search-value?goal=signup&goal=purchase", None),
+                ("GET", f"{D}/search-value?goal=signup%2Cpurchase", None),
                 ("GET", f"{D}/search-value?goal=signup&days=7", None),
             ],
             transport.calls,

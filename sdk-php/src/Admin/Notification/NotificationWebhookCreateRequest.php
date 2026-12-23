@@ -18,18 +18,20 @@ final readonly class NotificationWebhookCreateRequest
      * @param string $name Name shown to administrators, at most 120 bytes.
      * @param NotificationWebhookKind::*|null $kind Defaults to webhook.
      * @param string|null $appSlug App whose events are sent; needs eventTypes and kind webhook.
-     * @param string|null $environmentId Environment UUID whose events are sent; needs eventTypes and kind webhook.
-     * @param list<string> $eventTypes Event types to send; required with appSlug or environmentId, refused without.
+     * @param string|null $environmentId Environment UUID whose events are sent; needs eventTypes and kind
+     *     webhook.
+     * @param list<string>|null $eventTypes Event types to send; required with appSlug or environmentId, refused
+     *     without.
      */
     public function __construct(
         public string $companySlug,
         public bool $enabled,
-        public string $endpoint,
+        #[\SensitiveParameter] public string $endpoint,
         public string $name,
         public ?string $kind = null,
         public ?string $appSlug = null,
         public ?string $environmentId = null,
-        public array $eventTypes = [],
+        public ?array $eventTypes = null,
     ) {
     }
 
@@ -51,10 +53,20 @@ final readonly class NotificationWebhookCreateRequest
         if ($this->environmentId !== null) {
             $body['environmentId'] = $this->environmentId;
         }
-        if ($this->eventTypes !== []) {
+        if ($this->eventTypes !== null) {
             $body['eventTypes'] = $this->eventTypes;
         }
 
         return $body;
+    }
+
+    /**
+     * Keeps secrets out of var_dump() and print_r().
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return ['endpoint' => '<redacted>'] + get_object_vars($this);
     }
 }

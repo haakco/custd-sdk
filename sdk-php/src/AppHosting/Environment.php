@@ -12,15 +12,4 @@ final readonly class Environment
         public string $projectEnvironmentUuid,
     ) {
     }
-
-    public function path(): string
-    {
-        $company = trim($this->companySlug);
-        $environment = trim($this->projectEnvironmentUuid);
-        if ($company === '' || $environment === '') {
-            throw new \InvalidArgumentException('custd: app hosting needs a company slug and a project environment UUID');
-        }
-
-        return '/api/v1/app-hosting/companies/'.rawurlencode($company).'/environments/'.rawurlencode($environment);
-    }
 }

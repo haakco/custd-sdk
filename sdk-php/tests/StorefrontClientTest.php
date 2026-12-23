@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\Storefront\Client;
+use HaakCo\Custd\Storefront\Scope;
 use PHPUnit\Framework\TestCase;
 
 final class StorefrontClientTest extends TestCase
@@ -18,5 +19,12 @@ final class StorefrontClientTest extends TestCase
 
         self::assertSame('9007199254740993', $purchase->totals->grossTotal->amountMinor);
         self::assertSame('pending', $purchase->paymentStatus);
+    }
+
+    public function testAnIssuedInvoiceNamesItsSellerAppAndBuyer(): void
+    {
+        $scope = Scope::fromPayload((object) ['sellerCompanyUuid' => 'seller-1', 'appUuid' => 'app-1', 'buyerCompanyUuid' => 'buyer-1']);
+
+        self::assertSame(['seller-1', 'app-1', 'buyer-1'], [$scope->sellerCompanyUuid, $scope->appUuid, $scope->buyerCompanyUuid]);
     }
 }

@@ -74,9 +74,9 @@ describe("site referring domains", () => {
     expect(outside.lost.status).toBe(SiteLinkSourceStatus.Unavailable);
 
     expect(routes()).toEqual([
-      `GET ${base}/referring-domains?domain=example.com&siteUuid=s-1`,
+      `GET ${base}/referring-domains?siteUuid=s-1&domain=example.com`,
       `GET ${base}/referring-domains?domain=rival.example`,
-      `GET ${base}/referring-domains?domain=shop.example.dev&siteUuid=s-1&companySlug=acme`,
+      `GET ${base}/referring-domains?siteUuid=s-1&domain=shop.example.dev&companySlug=acme`,
     ]);
   });
 });

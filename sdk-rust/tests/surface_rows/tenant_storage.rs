@@ -1,8 +1,6 @@
-use custd_sdk::{
-    TenantStorageLocationCreateBody, TenantStorageLocationListResponse, TenantStorageLocationView,
-};
+use custd_sdk::{TenantStorageLocationListResponse, TenantStorageLocationView};
 
-use super::{body, round_trip};
+use super::round_trip;
 use crate::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
@@ -16,11 +14,7 @@ pub fn rows() -> Vec<Row> {
         row(
             "admin-api POST /api/v1/tenant-storage-locations",
             "/api/v1/tenant-storage-locations",
-            |c| {
-                drop(c.custd.create_tenant_storage_location(
-                    &body::<TenantStorageLocationCreateBody>(r#"{}"#),
-                ))
-            },
+            |c| drop(c.custd.create_tenant_storage_location()),
             round_trip::<TenantStorageLocationView>,
         ),
         row(

@@ -1,4 +1,5 @@
-import type { RenderedWidgetData, ReportingNextActionHint, ReportingQueryRequest } from "./index.js";
+import type { ReportingQueryRequest } from "./reporting.js";
+import type { RenderedWidgetData, ReportingNextActionHint } from "./shared-types.js";
 
 /**
  * The server can return data with more than one quality signal at once. Keep

@@ -13,7 +13,7 @@ class Transport:
 
     def __call__(self, method, url, payload, headers, timeout):
         self.calls.append((method, url.removeprefix("http://localhost:8080"), payload))
-        if method == "GET" and url.endswith("/data-labels"):
+        if method == "GET" and url.partition("?")[0].endswith("/data-labels"):
             return {"status": 200, "body": {"definitions": []}}
         if method == "GET" and "/catalogue" in url:
             return {
@@ -24,7 +24,7 @@ class Transport:
             return {"status": 200, "body": {"usage": []}}
         if method == "GET" and url.endswith("/data-label-assignments"):
             return {"status": 200, "body": {"eventTypeDefaults": [], "schemaFieldAssignments": []}}
-        return {"status": 204, "body": ""}
+        return {"status": 200, "body": {}}
 
 
 class DataLabelAdminClientTest(unittest.TestCase):

@@ -1,15 +1,15 @@
 use custd_sdk::{
     AppEnvironmentAlertDestination, AppErrorMessageCaptureResponse, AppLinkSuggestionsResponse,
-    ErrorIssue, ErrorIssueDetailWithCompanyName, ErrorIssueExport, ErrorIssueExportListResponse,
-    ErrorIssueExportRequest, ErrorIssueListQuery, ErrorIssueListResponse, ErrorIssueStateRequest,
-    ErrorIssuesSort, ErrorIssuesState, ErrorMessageCaptureRequest, ErrorSourceMapListResponse,
-    ErrorSourceMapReleaseDeleteResponse, ErrorSourceMapSummary, ErrorSourceMapUploadRequest,
-    MobileErrorIntakeRequest, MobileErrorIntakeResponse, MobileErrorKey,
-    MobileErrorKeyCreateRequest, MobileErrorKeyCreateResponse, MobileErrorKeyEnabledRequest,
-    MobileErrorKeyListResponse, MobileErrorKeyRotateRequest, MobileErrorKeyRotateResponse,
-    ReleaseCommitRequest, ReleaseCommitSummary, ReleaseRetentionHorizon, ServerErrorSite,
-    ServerErrorSiteEnabledRequest, ServerErrorSiteKeyResponse, Site, SiteAlertDestinationRequest,
-    SiteAppEnvironmentLinkRequest,
+    ErrorIssue, ErrorIssueDetail, ErrorIssueExport, ErrorIssueExportListResponse,
+    ErrorIssueExportRequest, ErrorIssueExportRow, ErrorIssueListQuery, ErrorIssueListResponse,
+    ErrorIssueStateRequest, ErrorIssuesSort, ErrorIssuesState, ErrorMessageCaptureRequest,
+    ErrorSourceMapListResponse, ErrorSourceMapReleaseDeleteResponse, ErrorSourceMapSummary,
+    ErrorSourceMapUploadRequest, MobileErrorIntakeRequest, MobileErrorIntakeResponse,
+    MobileErrorKey, MobileErrorKeyCreateRequest, MobileErrorKeyCreateResponse,
+    MobileErrorKeyEnabledRequest, MobileErrorKeyListResponse, MobileErrorKeyRotateRequest,
+    MobileErrorKeyRotateResponse, ReleaseCommitRequest, ReleaseCommitSummary,
+    ReleaseRetentionHorizon, ServerErrorSite, ServerErrorSiteEnabledRequest,
+    ServerErrorSiteKeyResponse, Site, SiteAlertDestinationRequest, SiteAppEnvironmentLinkRequest,
 };
 
 use super::{body, round_trip};
@@ -29,20 +29,15 @@ pub fn rows() -> Vec<Row> {
                     limit: Some(7),
                     cursor: Some("c-1".to_owned()),
                 };
-                drop(c.custd.list_error_issues_query(&query, Some("acme")))
+                drop(c.custd.list_error_issues(&query, Some("acme")))
             },
             round_trip::<ErrorIssueListResponse>,
         ),
         row(
             "admin-api GET /api/v1/error-issues/{issueUuid}",
             "/api/v1/error-issues/i-1?companySlug=acme",
-            |c| {
-                drop(
-                    c.custd
-                        .get_error_issue_with_company_name("i-1", Some("acme")),
-                )
-            },
-            round_trip::<ErrorIssueDetailWithCompanyName>,
+            |c| drop(c.custd.get_error_issue("i-1", Some("acme"))),
+            round_trip::<ErrorIssueDetail>,
         ),
         row(
             "admin-api POST /api/v1/error-issues/{issueUuid}/state",
@@ -235,7 +230,7 @@ pub fn rows() -> Vec<Row> {
             "admin-api GET /api/v1/error-issues/exports/{exportUuid}/download",
             "/api/v1/error-issues/exports/exp-1/download?companySlug=acme",
             |c| drop(c.custd.download_error_issue_export("exp-1", Some("acme"))),
-            round_trip::<String>,
+            round_trip::<Option<Vec<ErrorIssueExportRow>>>,
         ),
         row(
             "admin-api GET /api/v1/sites/{siteUuid}/mobile-error-keys",
@@ -262,9 +257,7 @@ pub fn rows() -> Vec<Row> {
                 drop(c.custd.rotate_site_mobile_error_key(
                     "s-1",
                     "k-1",
-                    Some(&body::<MobileErrorKeyRotateRequest>(
-                        r#"{"overlapHours":24}"#,
-                    )),
+                    &body::<MobileErrorKeyRotateRequest>(r#"{"overlapHours":24}"#),
                     Some("acme"),
                 ))
             },

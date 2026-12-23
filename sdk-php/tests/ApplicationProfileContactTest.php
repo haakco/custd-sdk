@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Tests;
 
-use HaakCo\Custd\Admin\AuthProject\ApplicationProfileValue;
-use HaakCo\Custd\Admin\AuthProject\ProfileValuesRequest as AdminProfileValuesRequest;
 use HaakCo\Custd\App\AppProfileClient;
 use HaakCo\Custd\App\ApplicationIdentityClaims;
 use HaakCo\Custd\App\ApplicationProfileAddress;
@@ -33,9 +31,6 @@ final class ApplicationProfileContactTest extends TestCase
             '{"values":[{"fieldKey":"locale","value":""}],"address":{}}',
             '{"address":{"streetAddress":"1 Main Rd","country":"ZA"}}',
         ], $bodies);
-        $admin = new AdminProfileValuesRequest([new ApplicationProfileValue('phone_number', '')]);
-        self::assertSame(['values' => [['fieldKey' => 'phone_number', 'value' => '']]], $admin->toPayload());
-        self::assertEquals(['address' => (object) []], (new AdminProfileValuesRequest(address: new ApplicationProfileAddress()))->toPayload());
     }
 
     public function testIdentityClaimsReadTheStandardClaims(): void

@@ -39,26 +39,6 @@ final readonly class Query
         }
     }
 
-    /** serialise returns the wire query string, including the leading `?` when non-empty. */
-    public function serialise(): string
-    {
-        $params = [];
-        if ($this->end !== null) {
-            $params["end"] = $this->end;
-        }
-        if ($this->limit !== null) {
-            $params["limit"] = (string) $this->limit;
-        }
-        if ($this->meterSlug !== null) {
-            $params["meter"] = $this->meterSlug;
-        }
-        if ($this->start !== null) {
-            $params["start"] = $this->start;
-        }
-
-        return $params === [] ? "" : "?" . http_build_query($params);
-    }
-
     private static function parseInstant(string $value, string $field): \DateTimeImmutable
     {
         if (preg_match(self::RFC3339_PATTERN, $value, $matches) !== 1) {

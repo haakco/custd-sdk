@@ -13,21 +13,4 @@ final readonly class RuntimeHealthQuery
         public ?int $windowHours = null,
     ) {
     }
-
-    /** @return array<string, mixed> */
-    public function toQuery(): array
-    {
-        $body = [];
-        if ($this->serviceName !== null) {
-            $body['service'] = $this->serviceName;
-        }
-        if ($this->route !== null) {
-            $body['route'] = $this->route;
-        }
-        if ($this->windowHours !== null) {
-            $body['windowHours'] = $this->windowHours;
-        }
-
-        return $body;
-    }
 }

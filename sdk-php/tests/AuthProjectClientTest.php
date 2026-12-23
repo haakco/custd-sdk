@@ -159,7 +159,7 @@ final class AuthProjectClientTest extends TestCase
         self::assertSame(["GET"], array_column($calls, "method"));
         self::assertSame(
             ["http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1"
-                . "/principals?cursor=cursor-1&limit=50"],
+                . "/principals?limit=50&cursor=cursor-1"],
             array_column($calls, "url")
         );
         self::assertSame(self::OWNING_USER, $calls[0]["headers"][self::OWNING_USER_HEADER]);
@@ -526,9 +526,7 @@ final class AuthProjectClientTest extends TestCase
         self::assertSame("hosting-edge", $status->desired->audiences[0]->audience);
         $clientSync = $status->clientSync;
         self::assertNotNull($clientSync);
-        $registrations = $clientSync->registrations;
-        self::assertNotNull($registrations);
-        self::assertSame("custd-app-environment-1-hosting-edge", $registrations[0]->clientId);
+        self::assertSame("custd-app-environment-1-hosting-edge", $clientSync->registrations[0]->clientId);
     }
 
     public function testCarriesTheApplicationDisplayNameAndTheSurfaceThatOwnsIt(): void
@@ -545,7 +543,7 @@ final class AuthProjectClientTest extends TestCase
 
         self::assertSame("Acme Portal", $desiredState->displayName);
         self::assertSame("application", $desiredState->displayNameSource);
-        $payload = $desiredState->toPayload();
+        $payload = $desiredState->serialise();
         self::assertSame("Acme Portal", $payload["displayName"]);
         self::assertSame("application", $payload["displayNameSource"]);
     }
@@ -559,7 +557,7 @@ final class AuthProjectClientTest extends TestCase
         ]);
 
         self::assertNull($desiredState->displayNameSource);
-        self::assertArrayNotHasKey("displayNameSource", $desiredState->toPayload());
+        self::assertArrayNotHasKey("displayNameSource", $desiredState->serialise());
     }
 
     public function testOmitsAnUnknownDisplayNameSoTheStoredNameSurvives(): void
@@ -574,7 +572,7 @@ final class AuthProjectClientTest extends TestCase
 
         self::assertNull($desiredState->displayName);
         self::assertNull($desiredState->displayNameSource);
-        $payload = $desiredState->toPayload();
+        $payload = $desiredState->serialise();
         self::assertArrayNotHasKey("displayName", $payload);
         self::assertArrayNotHasKey("displayNameSource", $payload);
     }
@@ -599,12 +597,13 @@ final class AuthProjectClientTest extends TestCase
         self::assertSame([], $observed->signInMethods);
         self::assertFalse($observed->loginPaused);
         self::assertSame([
-            "identityMode" => "isolated", "registrationPolicy" => "invite_only", "loginPaused" => false,
-            "audiences" => [], "profileFields" => [], "displayNameSource" => "application",
-            "brandAccent" => "", "brandMode" => "shared", "brandPalette" => "default",
-            "brandSupportUrl" => "", "brandPrivacyUrl" => "", "accountReturnUrl" => "", "accountReturnLabel" => "", "signInMethods" => [],
+            "identityMode" => "isolated", "registrationPolicy" => "invite_only", "audiences" => [],
+            "loginPaused" => false, "profileFields" => [], "displayNameSource" => "application",
+            "brandAccent" => "", "signInMethods" => [],
             "applicationSessionPolicy" => "offer_remember_me", "socialSignIn" => ["providers" => []],
-        ], $observed->toPayload());
+            "brandMode" => "shared", "brandPalette" => "default",
+            "brandSupportUrl" => "", "brandPrivacyUrl" => "", "accountReturnUrl" => "", "accountReturnLabel" => "",
+        ], $observed->serialise());
     }
 
     /**
@@ -618,12 +617,12 @@ final class AuthProjectClientTest extends TestCase
 
         self::assertSame(
             ["identityMode" => "isolated", "registrationPolicy" => "invite_only", "audiences" => []],
-            $keeping->toPayload(),
+            $keeping->serialise(),
         );
         self::assertSame([
-            "identityMode" => "isolated", "registrationPolicy" => "invite_only", "loginPaused" => true,
-            "audiences" => [], "profileFields" => [], "brandAccent" => "", "signInMethods" => [],
-        ], $clearing->toPayload());
+            "identityMode" => "isolated", "registrationPolicy" => "invite_only", "audiences" => [],
+            "loginPaused" => true, "profileFields" => [], "brandAccent" => "", "signInMethods" => [],
+        ], $clearing->serialise());
     }
 
     public function testSendsWithdrawalOnlyWhenAsked(): void
@@ -637,7 +636,7 @@ final class AuthProjectClientTest extends TestCase
             "displayNameSource" => "hosting",
         ]);
 
-        self::assertArrayNotHasKey("withdrawDisplayName", $read->toPayload());
+        self::assertArrayNotHasKey("withdrawDisplayName", $read->serialise());
 
         $withdrawing = new DesiredState(
             identityMode: "isolated",
@@ -649,7 +648,7 @@ final class AuthProjectClientTest extends TestCase
             withdrawDisplayName: true,
         );
 
-        $payload = $withdrawing->toPayload();
+        $payload = $withdrawing->serialise();
         self::assertTrue($payload["withdrawDisplayName"]);
         self::assertSame("hosting", $payload["displayNameSource"]);
         self::assertArrayNotHasKey("displayName", $payload);

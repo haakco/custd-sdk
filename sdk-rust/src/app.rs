@@ -1,19 +1,19 @@
-//! Shared wire DTOs for hosted-app items, plans, link collections and conditional reads.
+//! Shared wire DTOs for hosted-app items, link collections and conditional reads.
 
 use std::fmt;
 
 use serde::{Deserialize, Serialize};
 
 use crate::app_models::AppUncertaintyModel;
-use crate::measurement::{
-    MeasurementProject, MeasurementSeriesCreate, MeasurementTargetCreate, ProjectEstimateList,
-    null_as_empty,
+use crate::wire::null_as_empty;
+use crate::{
+    MeasurementProject, MeasurementSeriesCreateRequest, MeasurementTargetCreateRequest,
+    ProjectEstimateList,
 };
 
 pub const APP_ITEM_KIND_MEASUREMENT_PROJECT: &str = "measurement_project";
 pub const APP_ITEM_KIND_LINK_COLLECTION: &str = "link_collection";
 pub const APP_ITEM_KIND_UNCERTAINTY_MODEL: &str = "uncertainty_model";
-pub const APP_ITEM_KIND_PLAN: &str = "plan";
 
 /// A read that may be answered from the caller's copy.
 #[derive(Debug, Clone)]
@@ -33,8 +33,7 @@ pub struct AppReadOptions {
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppItemCreate {
-    /// [`APP_ITEM_KIND_MEASUREMENT_PROJECT`], [`APP_ITEM_KIND_LINK_COLLECTION`] or
-    /// [`APP_ITEM_KIND_PLAN`].
+    /// [`APP_ITEM_KIND_MEASUREMENT_PROJECT`] or [`APP_ITEM_KIND_LINK_COLLECTION`].
     pub kind: String,
     /// How long the item may go unchanged before it is deleted; default 7 days.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -50,8 +49,8 @@ pub struct AppMeasurementProjectCreate {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
-    pub series: Vec<MeasurementSeriesCreate>,
-    pub target: MeasurementTargetCreate,
+    pub series: Vec<MeasurementSeriesCreateRequest>,
+    pub target: MeasurementTargetCreateRequest,
 }
 
 /// A new item and its two link tokens, each shown only this once.
@@ -73,79 +72,7 @@ pub struct AppItemRead {
     pub measurement_project: Option<MeasurementProject>,
     pub estimates: Option<ProjectEstimateList>,
     pub link_collection: Option<AppLinkCollection>,
-    pub plan: Option<AppPlan>,
     pub uncertainty_model: Option<AppUncertaintyModel>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppPlan {
-    pub name: Option<String>,
-    pub revision: i64,
-    pub deadline: Option<String>,
-    pub parts: Vec<AppPlanPart>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppPlanPart {
-    pub item_uuid: String,
-    pub required: bool,
-    pub prerequisites: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppPlanForecast {
-    pub revision: i64,
-    pub as_of: String,
-    pub horizon: String,
-    pub model: String,
-    pub required_parts: u32,
-    pub completed_parts: u32,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub missing_parts: Vec<String>,
-    pub deadline_probability: Option<f64>,
-    pub median: Option<String>,
-    pub previous_median: Option<String>,
-    pub lower: Option<String>,
-    pub upper: Option<String>,
-    pub horizon_miss_fraction: Option<f64>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub observed_progress: Vec<AppPlanProgressPoint>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub projected_progress: Vec<AppPlanProgressBand>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct AppPlanProgressPoint {
-    pub at: String,
-    pub completed: u32,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct AppPlanProgressBand {
-    pub at: String,
-    pub lower: u32,
-    pub median: u32,
-    pub upper: u32,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppPlanUpdate {
-    pub expected_revision: i64,
-    pub deadline: Option<String>,
-    pub parts: Vec<AppPlanPartUpdate>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppPlanPartUpdate {
-    #[serde(flatten)]
-    pub part: AppPlanPart,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub link_token: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

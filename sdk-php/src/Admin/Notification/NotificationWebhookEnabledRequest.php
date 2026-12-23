@@ -22,10 +22,8 @@ final readonly class NotificationWebhookEnabledRequest
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        $body = [
+        return [
             'enabled' => $this->enabled,
         ];
-
-        return $body;
     }
 }

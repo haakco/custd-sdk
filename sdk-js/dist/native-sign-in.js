@@ -1,14 +1,3 @@
-// Native sign-in for a hosted app's desktop and CLI clients, in Node only (import from
-// `@haakco/custd-sdk/native`; the browser entry never loads this module).
-//
-// The app declares native sign-in and Custd publishes the registration in its discovery
-// document's `nativeSignIn` block: a second public client (no secret, PKCE, refresh
-// rotation, device grant) beside the web client. NativeSignIn owns the whole session:
-// stored refresh first, then the browser loopback flow or the device flow, refresh
-// before expiry, and sign-out by clearing the stored credential. Tokens live in the
-// operating system's credential store by default, never in a plain file and never in
-// memory the caller must remember to persist; with no keychain at runtime, sign-in
-// refuses before any browser opens instead of keeping a credential insecurely.
 var __classPrivateFieldGet = (this && this.__classPrivateFieldGet) || function (receiver, state, kind, f) {
     if (kind === "a" && !f) throw new TypeError("Private accessor was defined without a getter");
     if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot read private member from an object whose class did not declare it");

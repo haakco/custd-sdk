@@ -1,12 +1,5 @@
-import type { RequestOptions } from "./index.js";
-/** The closed lifecycle state of a scope or resource. */
-export type DataScopeStatus = "active" | "disabled";
-/** The closed discriminator between the two principals that can hold a grant. */
-export type DataScopePrincipalKind = "human" | "machine";
-/** What a grant covers. */
-export type DataScopeGrantTargetKind = "parent" | "sub_client" | "resource";
-/** A closed data action. */
-export type DataScopeAction = "read" | "write";
+import { type ApiRequester, type CompanyRequestOptions } from "./request.js";
+/** Data scope. */
 export type DataScope = {
     uuid: string;
     code: string;
@@ -15,18 +8,26 @@ export type DataScope = {
     createdAt: string;
     updatedAt: string;
 };
+/** Data scope create request. */
+export type DataScopeCreateRequest = {
+    /** 1 to 128 characters. */
+    code: string;
+    /** 1 to 100 characters. */
+    name: string;
+};
+/** Data scope grant request. */
+export type DataScopeGrant = {
+    principal: DataScopePrincipalRef;
+    target: DataScopeGrantTarget;
+    action: DataScopeAction;
+};
+/** Data scope grant request action. */
+export type DataScopeAction = "read" | "write";
+/** Data scope list response. */
 export type DataScopeListResponse = {
     scopes: DataScope[];
 };
-export type DataScopeCreateRequest = {
-    code: string;
-    name: string;
-};
-/** Both fields are optional, but at least one must be present. */
-export type DataScopeUpdateRequest = {
-    name?: string;
-    status?: DataScopeStatus;
-};
+/** Data scope resource. */
 export type DataScopeResource = {
     uuid: string;
     scopeUuid: string;
@@ -36,58 +37,94 @@ export type DataScopeResource = {
     createdAt: string;
     updatedAt: string;
 };
+/** Data scope resource create request. */
+export type DataScopeResourceCreateRequest = {
+    /** 1 to 128 characters. */
+    code: string;
+    /** 1 to 100 characters. */
+    name: string;
+};
+/** Data scope resource list response. */
 export type DataScopeResourceListResponse = {
     resources: DataScopeResource[];
 };
-export type DataScopeResourceCreateRequest = {
-    code: string;
-    name: string;
-};
+/** Data scope resource status. */
+export type DataScopeStatus = "active" | "disabled";
+/** Data scope resource update request. */
 export type DataScopeResourceUpdateRequest = {
+    /** At most 100 characters. */
     name?: string;
     status?: DataScopeStatus;
 };
-/**
- * The verified principal a grant belongs to. A human is its stable membership
- * user UUID; a machine is its producer client ID.
- */
-export type DataScopePrincipalRef = {
-    kind: DataScopePrincipalKind;
-    userUuid?: string;
-    clientId?: string;
+/** Data scope update request. */
+export type DataScopeUpdateRequest = {
+    /** At most 100 characters. */
+    name?: string;
+    status?: DataScopeStatus;
 };
-export type DataScopeGrantTarget = {
-    kind: DataScopeGrantTargetKind;
-    scopeUuid?: string;
-    resourceUuid?: string;
-};
-/** One principal's grant over one explicit target and action. */
-export type DataScopeGrant = {
-    principal: DataScopePrincipalRef;
-    target: DataScopeGrantTarget;
-    action: DataScopeAction;
-};
+/** Grant list response. */
 export type DataScopeGrantListResponse = {
     grants: DataScopeGrant[];
 };
-export declare function validDataScopeCode(value: string): boolean;
-export declare function validDataScopeName(value: string): boolean;
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Grant target. */
+export type DataScopeGrantTarget = {
+    kind: DataScopeGrantTargetKind;
+    resourceUuid?: string;
+    scopeUuid?: string;
+};
+/** Grant target kind. */
+export type DataScopeGrantTargetKind = "parent" | "sub_client" | "resource";
+/** Principal kind: human or machine. */
+export type DataScopePrincipalKind = "human" | "machine";
+/** Principal ref. */
+export type DataScopePrincipalRef = {
+    kind: DataScopePrincipalKind;
+    clientId?: string;
+    userUuid?: string;
+};
+/** What `listGrants` asks for. */
+export type DataScopeGrantQuery = {
+    /** Principal kind: human or machine. */
+    kind?: DataScopePrincipalKind;
+    /** Human principal's stable user UUID. */
+    userUuid?: string;
+    /** Machine principal's OAuth client ID. */
+    clientId?: string;
+};
+/** Data scopes, their resources and grants. */
 export declare class DataScopeAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
-    createScope(body: DataScopeCreateRequest): Promise<DataScope>;
-    listScopes(includeDisabled?: boolean): Promise<DataScopeListResponse>;
-    getScope(scopeUuid: string): Promise<DataScope>;
-    updateScope(scopeUuid: string, body: DataScopeUpdateRequest): Promise<DataScope>;
-    disableScope(scopeUuid: string): Promise<void>;
-    createResource(scopeUuid: string, body: DataScopeResourceCreateRequest): Promise<DataScopeResource>;
-    listResources(scopeUuid: string, includeDisabled?: boolean): Promise<DataScopeResourceListResponse>;
-    getResource(scopeUuid: string, resourceUuid: string): Promise<DataScopeResource>;
-    updateResource(scopeUuid: string, resourceUuid: string, body: DataScopeResourceUpdateRequest): Promise<DataScopeResource>;
-    disableResource(scopeUuid: string, resourceUuid: string): Promise<void>;
-    listGrants(principal: DataScopePrincipalRef): Promise<DataScopeGrantListResponse>;
-    createGrant(grant: DataScopeGrant): Promise<DataScopeGrant>;
-    revokeGrant(grant: DataScopeGrant): Promise<void>;
+    constructor(request: ApiRequester);
+    /** Create a data scope. */
+    createScope(body: DataScopeCreateRequest, options?: CompanyRequestOptions): Promise<DataScope>;
+    /**
+     * List data scopes.
+     * @param includeDisabled Include disabled scopes in the bounded catalogue.
+     */
+    listScopes(includeDisabled?: boolean, options?: CompanyRequestOptions): Promise<DataScopeListResponse>;
+    /** Get a data scope. */
+    getScope(scopeUuid: string, options?: CompanyRequestOptions): Promise<DataScope>;
+    /** Update a data scope. */
+    updateScope(scopeUuid: string, body: DataScopeUpdateRequest, options?: CompanyRequestOptions): Promise<DataScope>;
+    /** Disable a data scope. */
+    disableScope(scopeUuid: string, options?: CompanyRequestOptions): Promise<void>;
+    /** Create a data-scope resource. */
+    createResource(scopeUuid: string, body: DataScopeResourceCreateRequest, options?: CompanyRequestOptions): Promise<DataScopeResource>;
+    /**
+     * List data-scope resources.
+     * @param includeDisabled Include disabled resources in the bounded catalogue.
+     */
+    listResources(scopeUuid: string, includeDisabled?: boolean, options?: CompanyRequestOptions): Promise<DataScopeResourceListResponse>;
+    /** Get a data-scope resource. */
+    getResource(scopeUuid: string, resourceUuid: string, options?: CompanyRequestOptions): Promise<DataScopeResource>;
+    /** Update a data-scope resource. */
+    updateResource(scopeUuid: string, resourceUuid: string, body: DataScopeResourceUpdateRequest, options?: CompanyRequestOptions): Promise<DataScopeResource>;
+    /** Disable a data-scope resource. */
+    disableResource(scopeUuid: string, resourceUuid: string, options?: CompanyRequestOptions): Promise<void>;
+    /** Create a data-scope grant. */
+    createGrant(body: DataScopeGrant, options?: CompanyRequestOptions): Promise<DataScopeGrant>;
+    /** List data-scope grants. */
+    listGrants(query?: DataScopeGrantQuery, options?: CompanyRequestOptions): Promise<DataScopeGrantListResponse>;
+    /** Revoke a data-scope grant. */
+    revokeGrant(body: DataScopeGrant, options?: CompanyRequestOptions): Promise<void>;
 }
-export {};

@@ -2,8 +2,9 @@
 //! plans and jobs, and the Site write-key routes.
 
 use custd_sdk::{
-    CleanupJobCreateRequest, CleanupPlanCreateRequest, ErrorCaptureEvent, ErrorCaptureMode,
-    EventEnvelope, IngestDiagnosticsSection, RawIngestRequest, SendEventsRequest, SiteCollector,
+    CleanupJobCreateRequest, CleanupPlanCreateRequest, CollectorBatch, CollectorEvent,
+    ErrorCaptureEvent, ErrorCaptureMode, EventEnvelope, RawIngestRequest, SendEventsRequest,
+    SiteCollector,
 };
 
 use crate::{Clients, Row, bodiless, sends};
@@ -56,8 +57,8 @@ pub fn rows() -> Vec<Row> {
         ),
         bodiless(
             "ingest-api GET /api/v1/monitoring/summary",
-            "/api/v1/monitoring/summary",
-            |c| drop(c.custd.get_ingest_monitoring_summary()),
+            "/api/v1/monitoring/summary?counters=measured",
+            |c| drop(c.custd.get_ingest_monitoring_summary(Some("measured"))),
         ),
         bodiless(
             "ingest-api GET /api/v1/monitoring/alerts",
@@ -127,12 +128,17 @@ pub fn rows() -> Vec<Row> {
         bodiless(
             "ingest-api POST /api/v1/collect/events",
             "/api/v1/collect/events",
-            |c| drop(collector(c).collect_event(&EventEnvelope::default())),
+            |c| drop(collector(c).collect_event(&CollectorEvent::default())),
         ),
         bodiless(
             "ingest-api POST /api/v1/collect/events/batch",
             "/api/v1/collect/events/batch",
-            |c| drop(collector(c).collect_events(&batch())),
+            |c| {
+                drop(collector(c).collect_events(&CollectorBatch {
+                    events: vec![CollectorEvent::default()],
+                    write_key: None,
+                }))
+            },
         ),
         sends(
             "POST",
@@ -158,52 +164,27 @@ pub fn rows() -> Vec<Row> {
         bodiless(
             "ingest-api GET /api/v1/diagnostics/ingest",
             "/api/v1/diagnostics/ingest",
-            |c| {
-                drop(
-                    c.custd
-                        .get_ingest_diagnostics(IngestDiagnosticsSection::Ingest),
-                )
-            },
+            |c| drop(c.custd.get_ingest_diagnostics()),
         ),
         bodiless(
             "ingest-api GET /api/v1/diagnostics/buffers",
             "/api/v1/diagnostics/buffers",
-            |c| {
-                drop(
-                    c.custd
-                        .get_ingest_diagnostics(IngestDiagnosticsSection::Buffers),
-                )
-            },
+            |c| drop(c.custd.get_buffer_diagnostics()),
         ),
         bodiless(
             "ingest-api GET /api/v1/diagnostics/database",
             "/api/v1/diagnostics/database",
-            |c| {
-                drop(
-                    c.custd
-                        .get_ingest_diagnostics(IngestDiagnosticsSection::Database),
-                )
-            },
+            |c| drop(c.custd.get_database_diagnostics()),
         ),
         bodiless(
             "ingest-api GET /api/v1/diagnostics/segments",
             "/api/v1/diagnostics/segments",
-            |c| {
-                drop(
-                    c.custd
-                        .get_ingest_diagnostics(IngestDiagnosticsSection::Segments),
-                )
-            },
+            |c| drop(c.custd.get_segment_diagnostics()),
         ),
         bodiless(
             "ingest-api GET /api/v1/diagnostics/reporting",
             "/api/v1/diagnostics/reporting",
-            |c| {
-                drop(
-                    c.custd
-                        .get_ingest_diagnostics(IngestDiagnosticsSection::Reporting),
-                )
-            },
+            |c| drop(c.custd.get_reporting_diagnostics()),
         ),
     ]
 }

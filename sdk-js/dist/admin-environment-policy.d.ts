@@ -1,31 +1,31 @@
-/**
- * The tenant's environment policy: which environment values are active, which are disabled, whether
- * new values are created automatically, and why the policy is in its current state.
- */
-import type { RequestOptions } from "./index.js";
+import { type ApiRequester, type RequestOptions } from "./request.js";
+/** Environment policy. */
+export type EnvironmentPolicy = {
+    autoCreateEnvironments: boolean;
+    definitionPresent: boolean;
+    definitionEnabled: boolean;
+    activeValueLimit: number;
+    activeCount: number;
+    activeValues: string[];
+    disabledValues: string[];
+    reasons: EnvironmentPolicyReason[];
+};
+/** Environment policy reason. */
 export type EnvironmentPolicyReason = {
     code: string;
     summary: string;
     remedy: string;
 };
-export type EnvironmentPolicy = {
-    definitionPresent: boolean;
-    definitionEnabled: boolean;
-    autoCreateEnvironments: boolean;
-    activeCount: number;
-    activeValueLimit: number;
-    activeValues: string[];
-    disabledValues: string[];
-    reasons: EnvironmentPolicyReason[];
-};
+/** Environment policy update request. */
 export type EnvironmentPolicyUpdateRequest = {
     autoCreateEnvironments: boolean;
 };
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** What each kind of environment allows. */
 export declare class EnvironmentPolicyAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
+    constructor(request: ApiRequester);
+    /** Get the environment policy. */
     get(companySlug?: string, options?: RequestOptions): Promise<EnvironmentPolicy>;
+    /** Update the environment policy. */
     update(body: EnvironmentPolicyUpdateRequest, companySlug?: string, options?: RequestOptions): Promise<EnvironmentPolicy>;
 }
-export {};

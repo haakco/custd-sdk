@@ -19,11 +19,24 @@ final class PlatformBillingTest extends TestCase
 {
     private const PERSON = '0198a3b2-0000-7000-8000-000000000011';
 
+    /** The calls that Custd describes without a companySlug. */
+    private const WITHOUT_ACTING_COMPANY = [
+        'billing POST /api/v1/billing/storefronts/{storefront}/capacity-offers',
+        'billing POST /api/v1/billing/storefronts/{storefront}/purchase-handoffs',
+        'billing GET /api/v1/billing/storefronts/{storefront}/purchase-handoffs/{handoff}',
+        'billing POST /api/v1/billing/storefronts/{storefront}/purchase-handoffs/{handoff}/cancel',
+    ];
+
     public function testEveryBillingCallNamesTheActingCompany(): void
     {
         $covered = 0;
         foreach (SurfaceConformanceTest::table() as [$id, , , $call]) {
             if (! str_starts_with($id, 'billing ')) {
+                continue;
+            }
+            if (in_array($id, self::WITHOUT_ACTING_COMPANY, true)) {
+                self::assertNull(self::companySent($call, 'acme'), $id);
+
                 continue;
             }
             $covered++;
@@ -53,7 +66,8 @@ final class PlatformBillingTest extends TestCase
         self::assertSame([null, ['buyerEmail' => $email], ['buyerEmail' => $email]], array_column($calls, 'body'));
 
         $usage = [];
-        $result = self::client($usage, self::billing()->issuedUsage)->storefronts()->issueUsageInvoice('shop', 'enrollment', $buyer);
+        $issued = self::billing()->issuedUsage;
+        $result = self::client($usage, $issued)->storefronts()->issueUsageInvoice('shop', 'enrollment', $buyer);
         self::assertSame(['buyerEmail' => $email], $usage[0]['body']);
         self::assertSame('platform-operator', $result->invoice?->buyerClientId);
         self::assertNull($result->invoice->buyerUserUuid);

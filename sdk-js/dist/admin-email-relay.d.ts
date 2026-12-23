@@ -1,12 +1,6 @@
-/**
- * A tenant's outbound email relay. Without an enabled, complete relay the tenant's mail goes through
- * Custd's shared relay. The password is write-only: reads report only whether one is stored.
- */
-import type { RequestOptions } from "./index.js";
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
-export type EmailRelayTlsMode = "starttls" | "implicit" | "none";
-/** Which relay the next message would use: the tenant's own, or Custd's shared relay. */
-export type EmailRelayKind = "client" | "custd";
+import { type ApiRequester, type RequestOptions } from "./request.js";
+import type { CampaignEmailSelection } from "./shared-types.js";
+/** Email relay. */
 export type EmailRelay = {
     host: string;
     port: number;
@@ -19,49 +13,71 @@ export type EmailRelay = {
     createdAt: string;
     updatedAt: string;
 };
+/** Email relay effective sender. */
 export type EmailRelayEffectiveSender = {
     relay: EmailRelayKind;
     fromAddress: string;
     fromDisplayName: string;
     hasCredential: boolean;
 };
-/** The tenant's relay and the sender the next message would use. `relay` is null when the tenant uses Custd's relay. */
+/** Email relay effective sender relay. */
+export type EmailRelayKind = "client" | "custd";
+/** Email relay test send request. */
+export type EmailRelayTestSendRequest = {
+    recipient: string;
+    campaign?: CampaignEmailSelection;
+    /** Published receipt revision to test with sample purchase data. */
+    receiptRevision?: string;
+};
+/** Email relay test send result. */
+export type EmailRelayTestSendResult = {
+    sender: EmailRelayEffectiveSender;
+    accepted: boolean;
+    messageUuid: string;
+    deliveryUuids: string[];
+};
+/** Email relay tls mode. */
+export type EmailRelayTlsMode = "starttls" | "implicit" | "none";
+/** Email relay view. */
 export type EmailRelayView = {
     relay: EmailRelay | null;
     effective: EmailRelayEffectiveSender;
 };
+/** Email relay write request. */
 export type EmailRelayWriteRequest = {
     host: string;
     port: number;
     tlsMode: EmailRelayTlsMode;
     username: string;
+    /** Secret: never log it. */
     password: string;
     fromAddress: string;
-    fromDisplayName: string;
-    enabled: boolean;
+    /** Omitted means false. */
+    enabled?: boolean;
+    fromDisplayName?: string;
 };
-/** A published campaign revision and the slot values to render it with. */
-export type CampaignEmailSelection = {
-    revision: string;
-    values: Record<string, string>;
-};
-export type EmailRelayTestSendRequest = {
-    recipient: string;
-    campaign?: CampaignEmailSelection;
-    receiptRevision?: string;
-};
-export type EmailRelayTestSendResult = {
-    accepted: boolean;
-    messageUuid: string;
-    deliveryUuids: string[];
-    sender: EmailRelayEffectiveSender;
-};
+/** The mail relay a company sends through. */
 export declare class EmailRelayAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
-    get(tenantSlug: string): Promise<EmailRelayView>;
-    put(tenantSlug: string, body: EmailRelayWriteRequest): Promise<EmailRelay>;
-    delete(tenantSlug: string): Promise<void>;
-    testSend(tenantSlug: string, body: EmailRelayTestSendRequest): Promise<EmailRelayTestSendResult>;
+    constructor(request: ApiRequester);
+    /**
+     * Get a tenant's email relay and effective sender.
+     * @param tenantSlug Tenant slug.
+     */
+    get(tenantSlug: string, options?: RequestOptions): Promise<EmailRelayView>;
+    /**
+     * Create or replace a tenant's email relay.
+     * @param tenantSlug Tenant slug.
+     */
+    put(tenantSlug: string, body: EmailRelayWriteRequest, options?: RequestOptions): Promise<EmailRelay>;
+    /**
+     * Clear a tenant's email relay.
+     * @param tenantSlug Tenant slug.
+     */
+    delete(tenantSlug: string, options?: RequestOptions): Promise<void>;
+    /**
+     * Send a test email on a tenant's effective relay.
+     * @param tenantSlug Tenant slug.
+     */
+    testSend(tenantSlug: string, body: EmailRelayTestSendRequest, options?: RequestOptions): Promise<EmailRelayTestSendResult>;
 }
-export {};

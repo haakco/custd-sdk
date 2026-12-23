@@ -7,7 +7,7 @@ use custd_sdk::{
     AppFileDownloadQuery, AppFileGrantRequest, AppFileListQuery, AppFileQuotaRequest,
     AppFileReplaceOptions, AppFileUploadOptions, BULK_IMPORT_MAX_LOOKUP_KEYS, BulkImportItem,
     BulkImportOptions, CreateEnvironmentBucketRequest, CustdClient, EnvironmentBucketVersionQuery,
-    RestoreEnvironmentBucketObjectRequest, UpdateEnvironmentBucketVersioningRequest,
+    RestoreEnvironmentBucketObjectRequest, UpdateEnvironmentBucketVersioningRequest, download_file,
 };
 use serde_json::{Value, json};
 use support::{Answer, FakeServer, answer};
@@ -169,15 +169,15 @@ fn file_routes_send_headers_and_decode_canonical_contract() {
     assert_eq!(grant.disposition, "attachment");
     assert!(!format!("{grant:?}").contains("super-secret-grant"));
 
-    let dl = client
-        .download_file(
-            "grant-tok",
-            &AppFileDownloadQuery {
-                organisation_id: Some(ORG_ID.to_owned()),
-                environment_id: Some(ENV_ID.to_owned()),
-            },
-        )
-        .unwrap();
+    let dl = download_file(
+        &server.base_url,
+        "grant-tok",
+        &AppFileDownloadQuery {
+            organisation_id: Some(ORG_ID.to_owned()),
+            environment_id: Some(ENV_ID.to_owned()),
+        },
+    )
+    .unwrap();
     assert_eq!(dl.bytes, b"hello bytes");
     assert_eq!(dl.content_type, "application/pdf");
 
@@ -221,6 +221,11 @@ fn file_routes_send_headers_and_decode_canonical_contract() {
     let req2 = server.next();
     assert_eq!(req2.method, "PUT");
     assert_eq!(req2.header("x-content-sha256"), Some(sha));
+
+    let download = std::iter::repeat_with(|| server.next())
+        .find(|sent| sent.target.starts_with("/api/v1/files/downloads/"))
+        .unwrap();
+    assert_eq!(download.header("authorization"), None);
 }
 
 #[test]

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\CustdClient;
-use HaakCo\Custd\Parsers\ParserFraming;
+use HaakCo\Custd\Parsers\ParserFramingRequest;
 use HaakCo\Custd\Parsers\ParserList;
 use HaakCo\Custd\Parsers\ParserPresetList;
 use HaakCo\Custd\Parsers\SaveParserRequest;
+use HaakCo\Custd\Parsers\ParserPreviewDefinition;
+use HaakCo\Custd\Parsers\ParserPreviewFraming;
 use HaakCo\Custd\Parsers\ParserPreviewRequest;
 use HaakCo\Custd\Parsers\ParserPreviewResult;
 use PHPUnit\Framework\TestCase;
@@ -64,7 +66,7 @@ final class ParsersClientTest extends TestCase
             pattern: "^\\S+",
             timestampFormat: "2006-01-02T15:04:05Z07:00",
             fieldMapping: ["client_ip" => "context.ip"],
-            framing: new ParserFraming("docker-json", 262144, 200),
+            framing: new ParserFramingRequest("docker-json", 262144, 200),
         ));
 
         self::assertSame("http://localhost:8080/api/v1/parsers", $calls[0]["url"]);
@@ -72,7 +74,7 @@ final class ParsersClientTest extends TestCase
         self::assertArrayNotHasKey("enabled", $calls[0]["body"]);
         self::assertSame(
             ["type" => "docker-json", "maxRecordBytes" => 262144, "maxLines" => 200],
-            $calls[0]["body"]["framing"]
+            (array) $calls[0]["body"]["framing"]
         );
     }
 
@@ -113,21 +115,23 @@ final class ParsersClientTest extends TestCase
         );
 
         $result = $client->parsers()->preview(new ParserPreviewRequest(
-            code: "php",
-            name: "PHP",
-            parserType: "regex",
-            pattern: "^\\S+",
-            timestampFormat: "2006-01-02T15:04:05Z07:00",
-            fieldMapping: [],
             sample: "line",
             maxLines: 20,
-            framing: new ParserFraming("php-multiline", maxLines: 200),
+            parser: new ParserPreviewDefinition(
+                code: "php",
+                name: "PHP",
+                parserType: "regex",
+                pattern: "^\\S+",
+                timestampFormat: "2006-01-02T15:04:05Z07:00",
+                fieldMapping: [],
+                framing: new ParserPreviewFraming("php-multiline", maxLines: 200),
+            ),
         ));
 
         self::assertSame("http://localhost:8080/api/v1/parser-preview", $calls[0]["url"]);
         self::assertSame(
             ["type" => "php-multiline", "maxLines" => 200],
-            $calls[0]["body"]["parser"]["framing"]
+            (array) $calls[0]["body"]["parser"]["framing"]
         );
         self::assertArrayNotHasKey("enabled", $calls[0]["body"]["parser"]);
         self::assertInstanceOf(ParserPreviewResult::class, $result);
@@ -139,7 +143,7 @@ final class ParsersClientTest extends TestCase
     public function testRejectsAnUnsupportedFramingType(): void
     {
         $this->expectException(\InvalidArgumentException::class);
-        new ParserFraming("idle");
+        new ParserFramingRequest(Unchecked::string("idle"));
     }
 
     /**
@@ -156,6 +160,7 @@ final class ParsersClientTest extends TestCase
             "timestampFormat" => "2006-01-02T15:04:05Z07:00",
             "fieldMapping" => ["client_ip" => "context.ip"],
             "generatedFields" => null,
+            "framing" => ["type" => "none", "maxRecordBytes" => 65536, "maxLines" => 32],
             "enabled" => true,
             "revision" => 3,
         ];

@@ -26,7 +26,7 @@ final class SupportHttp
     /**
      * @param array<string, string|int|float|bool|list<string>|null> $query
      * @param array<string, mixed>|null $body
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function object(
         string $method,
@@ -49,7 +49,7 @@ final class SupportHttp
     /**
      * @param array<string, string|int|float|bool|list<string>|null> $query
      * @param array<string, mixed>|null $body
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function none(
         string $method,
@@ -67,7 +67,7 @@ final class SupportHttp
     }
 
     /**
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function rawObject(
         string $method,
@@ -82,7 +82,7 @@ final class SupportHttp
     }
 
     /**
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function rawBytes(string $method, string $path, array $headers = []): string
     {
@@ -90,7 +90,7 @@ final class SupportHttp
     }
 
     /**
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      * @return array{status:int, body:string, headers:array<string, string>}
      */
     private function exchangeChecked(
@@ -100,6 +100,7 @@ final class SupportHttp
         ?string $idempotencyKey,
         array $headers,
     ): array {
+        $headers = ApiHttp::given($headers);
         if ($idempotencyKey !== null && trim($idempotencyKey) !== '') {
             $headers['Idempotency-Key'] = trim($idempotencyKey);
         }

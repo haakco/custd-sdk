@@ -53,14 +53,14 @@ from custd.admin_timeplans import (
 )
 from custd.app_discovery import read_app_discovery
 from custd.app_profile import CurrentAppProfileClient
+from custd.auth_domain_monitoring import read_auth_domain_monitoring_inventory
 from custd.ingest_operations import (
     ErrorCaptureClient,
     MobileErrorCaptureClient,
     collect_event,
     collect_events,
-    read_auth_domain_monitoring_inventory,
-    read_shared_site_report,
 )
+from custd.shared_site_reports import read_shared_site_report
 from custd.site_ai_owner import SiteAIOwnerClient, redeem_site_ai_owner_handoff
 from custd.site_monitor_reports import (
     SiteMonitorDestination,
@@ -1735,12 +1735,13 @@ ROUTES: dict[str, RouteCase] = {
         ),
     ),
     "admin-api POST /api/v1/admin/oauth-clients/{clientId}/rotate-secret": RouteCase(
-        f"/api/v1/admin/oauth-clients/{U}/rotate-secret", lambda c: c.admin.oauth_clients.rotate_secret(U)
+        f"/api/v1/admin/oauth-clients/{U}/rotate-secret", lambda c: c.admin.oauth_clients.rotate_secret(U, OPT)
     ),
     "admin-api POST /api/v1/admin/oauth-clients": RouteCase(
         "/api/v1/admin/oauth-clients",
         lambda c: c.admin.oauth_clients.create(
-            {"clientId": "client-1", "companySlug": "acme", "profile": "producer", "scopes": ["events.write"]}
+            {"clientId": "client-1", "companySlug": "acme", "profile": "producer", "scopes": ["events.write"]},
+            OPT,
         ),
     ),
     "admin-api POST /api/v1/admin/offboarding/schedules/{tenantSlug}/cancel": RouteCase(
@@ -2794,7 +2795,8 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/reporting/draft-preview", lambda c: c.reporting.preview_draft(PACK_PREVIEW)
     ),
     "admin-api DELETE /api/v1/admin/privacy/consent/{subjectId}": RouteCase(
-        "/api/v1/admin/privacy/consent/a1", lambda c: c.admin.privacy.delete_consent("a1", "a1")
+        "/api/v1/admin/privacy/consent/a1",
+        lambda c: c.admin.privacy.delete_consent("a1", "marketing", source="preference-center"),
     ),
     "admin-api GET /api/v1/admin/privacy/consent": RouteCase(
         "/api/v1/admin/privacy/consent", lambda c: c.admin.privacy.list_consent("a1")
@@ -2878,19 +2880,19 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/schemas/infer", lambda c: c.admin.schemas.infer({"samples": [{}]})
     ),
     "ingest-api GET /api/v1/diagnostics/ingest": RouteCase(
-        "/api/v1/diagnostics/ingest", lambda c: c.admin.ingest.diagnostics("ingest")
+        "/api/v1/diagnostics/ingest", lambda c: c.admin.ingest.get_ingest_diagnostics()
     ),
     "ingest-api GET /api/v1/diagnostics/buffers": RouteCase(
-        "/api/v1/diagnostics/buffers", lambda c: c.admin.ingest.diagnostics("buffers")
+        "/api/v1/diagnostics/buffers", lambda c: c.admin.ingest.get_buffer_diagnostics()
     ),
     "ingest-api GET /api/v1/diagnostics/database": RouteCase(
-        "/api/v1/diagnostics/database", lambda c: c.admin.ingest.diagnostics("database")
+        "/api/v1/diagnostics/database", lambda c: c.admin.ingest.get_database_diagnostics()
     ),
     "ingest-api GET /api/v1/diagnostics/segments": RouteCase(
-        "/api/v1/diagnostics/segments", lambda c: c.admin.ingest.diagnostics("segments")
+        "/api/v1/diagnostics/segments", lambda c: c.admin.ingest.get_segment_diagnostics()
     ),
     "ingest-api GET /api/v1/diagnostics/reporting": RouteCase(
-        "/api/v1/diagnostics/reporting", lambda c: c.admin.ingest.diagnostics("reporting")
+        "/api/v1/diagnostics/reporting", lambda c: c.admin.ingest.get_reporting_diagnostics()
     ),
     "ingest-api GET /api/v1/account/me": RouteCase("/api/v1/account/me", lambda c: c.admin.get_account()),
     "ingest-api POST /api/v1/admin/cleanup": RouteCase("/api/v1/admin/cleanup", lambda c: c.admin.ingest.cleanup()),
@@ -3466,7 +3468,7 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api POST /api/v1/admin/rls/reconciliation-plans": RouteCase(
         "/api/v1/admin/rls/reconciliation-plans",
-        lambda c: c.admin.rls.create_plan({"label": "nightly", "git_commit": "abc123"}),
+        lambda c: c.admin.rls.create_plan({"label": "nightly", "git_commit": "abc123"}, OPT),
     ),
     "admin-api POST /api/v1/admin/rls/reconciliation-plans/{planUuid}/execute": RouteCase(
         "/api/v1/admin/rls/reconciliation-plans/a1/execute", lambda c: c.admin.rls.execute_plan("a1", {}, OPT)
@@ -4320,6 +4322,7 @@ USAGE_WINDOW: Any = {"meterSlug": "events", "start": "2026-11-01T00:00:00Z", "en
 _RESERVATIONS = "/api/v1/data-spaces/{slug}/producer-reservations"
 _SITE_DOMAINS = "/api/v1/site-domains"
 QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
+    "analytics-api GET /api/v1/reporting/exports": lambda c: c.reporting.list_exports(limit=10),
     "admin-api GET /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/threshold-events": (
         lambda c: c.admin.predictions.list_threshold_events("acme", U, page_size=10)
     ),
@@ -4398,9 +4401,7 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     "admin-api GET /api/v1/producer-provisioning": lambda c: c.provisioning.producers.list("acme"),
     f"admin-api DELETE {_SITE_DOMAINS}/keyword-lists": lambda c: c.admin.site_domains.delete_keyword_list("core", U),
     f"admin-api GET {_SITE_DOMAINS}/alert-destination": lambda c: c.admin.site_domains.get_alert_destination(U),
-    f"admin-api PUT {_SITE_DOMAINS}/alert-destination": (
-        lambda c: c.admin.site_domains.set_alert_destination([U], U)
-    ),
+    f"admin-api PUT {_SITE_DOMAINS}/alert-destination": (lambda c: c.admin.site_domains.set_alert_destination([U], U)),
     f"admin-api GET {_SITE_DOMAINS}/content-gap": lambda c: c.admin.site_domains.get_content_gap(U, "seed"),
     f"admin-api GET {_SITE_DOMAINS}/search-pool/queries": (
         lambda c: c.admin.site_domains.list_search_pool_queries("custd", 10)
@@ -4480,10 +4481,10 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     ),
     "admin-api GET /api/v1/admin/users/{userUuid}": lambda c: c.admin.users.get(U, include_ended=True),
     "admin-api POST /api/v1/admin/users/{userUuid}/disable": (
-        lambda c: c.admin.users.disable(U, {"reason": "left", "globalUser": True})
+        lambda c: c.admin.users.disable(U, {"reason": "left"}, global_user=True)
     ),
     "admin-api POST /api/v1/admin/users/{userUuid}/enable": (
-        lambda c: c.admin.users.enable(U, {"roles": ["tenant_admin"], "globalUser": True})
+        lambda c: c.admin.users.enable(U, {"roles": ["tenant_admin"]}, global_user=True)
     ),
     "admin-api GET /api/v1/admin/uncertainty-models": lambda c: c.admin.uncertainty_models.list(source="manual"),
     "analytics-api GET /api/v1/measurement/predictions/definitions/{definitionUuid}/runs": (
@@ -4503,15 +4504,12 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     "analytics-api GET /api/v1/telemetry/health": (
         lambda c: c.analytics.get_telemetry_runtime_health(service="api", route="/", window_hours=6)
     ),
-    "admin-api DELETE /api/v1/admin/privacy/consent/{subjectId}": (
-        lambda c: c.admin.privacy.delete_consent("a1", "a1", source="banner")
-    ),
     "admin-api GET /api/v1/admin/accounting/evidence": (
         lambda c: c.admin.accounting_evidence.list(as_of="2026-11-01T00:00:00Z", limit=10)
     ),
     "admin-api GET /api/v1/admin/ingest/claims/{tenantSlug}": lambda c: c.admin.ingest_claims.list("a1", limit=10),
     "admin-api GET /api/v1/admin/usage": lambda c: c.admin.usage.list_usage(USAGE_WINDOW),
-    "admin-api GET /api/v1/admin/usage/export": lambda c: c.admin.usage.export_usage(USAGE_WINDOW),
+    "admin-api GET /api/v1/admin/usage/export": lambda c: c.admin.usage.export_usage(USAGE_WINDOW, "json"),
     "admin-api GET /api/v1/error-issues": lambda c: c.admin.error_issues.list(
         site_uuid=U, app_environment_id="env-1", state="open", sort="last_seen", limit=10, cursor="next"
     ),
@@ -4546,7 +4544,7 @@ def recording(urlopen: "RecordingUrlopen") -> Any:
     """Route the default transport and the no-redirect transport through one recorder."""
     stack = contextlib.ExitStack()
     stack.enter_context(mock.patch("custd.client.urllib.request.urlopen", urlopen))
-    stack.enter_context(mock.patch("custd.client._NO_REDIRECT_OPENER.open", urlopen))
+    stack.enter_context(mock.patch("custd.transport._NO_REDIRECT_OPENER.open", urlopen))
     return stack
 
 

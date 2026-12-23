@@ -112,7 +112,7 @@ export const measurementRows: RowArea = {
             name: "example",
             objective: "example",
             status: "example",
-            variables: [{ distributionSlug: "example", name: "example", variableCode: "example" }],
+            variables: [{ distributionSlug: "example", name: "example", parameters: {}, variableCode: "example" }],
           },
           "acme",
         ),

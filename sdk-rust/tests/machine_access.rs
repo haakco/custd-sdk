@@ -65,7 +65,7 @@ fn unavailable_refusal_is_a_bounded_retry_without_a_block() {
     };
     assert_eq!(api.code(), Some(MACHINE_ACCESS_UNAVAILABLE_CODE));
     let problem = api.problem.as_deref().unwrap();
-    assert_eq!(problem.retryability.as_deref(), Some("bounded"));
+    assert_eq!(problem.retryability, "bounded");
     assert_eq!(api.machine_access(), None);
 }
 

@@ -43,10 +43,11 @@ fn discovery() -> HostedAppSignIn {
         issuer: "https://auth.example.test/".into(),
         authorization_endpoint: "https://auth.example.test/oauth2/auth".into(),
         token_endpoint: "https://auth.example.test/oauth2/token".into(),
-        end_session_endpoint: None,
+        end_session_endpoint: "https://auth.example.test/oauth2/sessions/logout".into(),
         client_id: "public-app-client".into(),
         audience: "https://app.example.test".into(),
         redirect_uri: "https://app.example.test/auth/callback".into(),
+        post_logout_redirect_uri: "https://app.example.test/".into(),
     }
 }
 

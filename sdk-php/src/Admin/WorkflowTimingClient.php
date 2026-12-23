@@ -4,21 +4,9 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
-use HaakCo\Custd\Admin\TimePlan\Dto;
 use HaakCo\Custd\Admin\WorkflowTiming\BatchResult;
-use HaakCo\Custd\Admin\WorkflowTiming\Definition;
-use HaakCo\Custd\Admin\WorkflowTiming\DefinitionList;
-use HaakCo\Custd\Admin\WorkflowTiming\DurationHistory;
-use HaakCo\Custd\Admin\WorkflowTiming\Evaluation;
 use HaakCo\Custd\Admin\WorkflowTiming\Observation;
-use HaakCo\Custd\Admin\WorkflowTiming\ObservationBatch;
 use HaakCo\Custd\Admin\WorkflowTiming\ObservationResult;
-use HaakCo\Custd\Admin\WorkflowTiming\ObservedRun;
-use HaakCo\Custd\Admin\WorkflowTiming\RebuildResult;
-use HaakCo\Custd\Admin\WorkflowTiming\ReconcileResult;
-use HaakCo\Custd\Admin\WorkflowTiming\RunPrediction;
-use HaakCo\Custd\Admin\WorkflowTiming\RunList;
-use HaakCo\Custd\Admin\WorkflowTiming\WorkflowDeclaration;
 
 /**
  * WorkflowTimingClient records work another system performed.
@@ -30,45 +18,11 @@ use HaakCo\Custd\Admin\WorkflowTiming\WorkflowDeclaration;
  */
 final class WorkflowTimingClient
 {
+    use ApiClient;
+    use WorkflowTimingClientOperations;
+
     private const MAX_BATCH_FACTS = 10000;
     private const MAX_BATCH_BYTES = 1 << 20;
-
-    /** @var string|callable():string Bearer token, or a provider run per request. */
-    private readonly mixed $token;
-
-    public function __construct(
-        private readonly string $baseUrl,
-        string|callable $token,
-        private readonly mixed $transport,
-    ) {
-        $this->token = $token;
-    }
-
-    /**
-     * reconcile declaratively applies one workflow shape. Repeating an identical
-     * declaration is a no-op, and the result says which of the three cases
-     * happened: created, revision changed, or nothing changed.
-     */
-    public function reconcile(string $companySlug, WorkflowDeclaration $declaration): ReconcileResult
-    {
-        $path = $this->resource("/definitions/{$declaration->workflowKey}", $companySlug);
-
-        return ReconcileResult::fromPayload($this->requiredResponse('PUT', $path, $declaration));
-    }
-
-    public function listDefinitions(string $companySlug, ?int $limit = null): DefinitionList
-    {
-        return DefinitionList::fromPayload(
-            $this->requiredResponse('GET', $this->collection('/definitions', $companySlug, $limit)),
-        );
-    }
-
-    public function getDefinition(string $companySlug, string $workflowKey): Definition
-    {
-        return Definition::fromPayload(
-            $this->requiredResponse('GET', $this->resource("/definitions/{$workflowKey}", $companySlug)),
-        );
-    }
 
     /**
      * append records one observed fact. Use the BatchResult::requireAccepted()
@@ -76,20 +30,7 @@ final class WorkflowTimingClient
      */
     public function append(string $companySlug, Observation $observation): BatchResult
     {
-        $path = $this->collection('/observations', $companySlug);
-        return BatchResult::fromPayload(
-            $this->requiredResponse('POST', $path, new class ($observation) implements Dto {
-                public function __construct(private readonly Observation $observation)
-                {
-                }
-
-                /** @return array<string, mixed> */
-                public function toPayload(): array
-                {
-                    return ['observation' => $this->observation->toPayload()];
-                }
-            }),
-        );
+        return $this->send('/observations', $companySlug, ['observation' => $observation->toPayload()]);
     }
 
     /**
@@ -106,7 +47,8 @@ final class WorkflowTimingClient
         $results = [];
         $accepted = $rejected = $duplicates = $offset = 0;
         foreach ($chunks as $chunk) {
-            $batch = $this->appendChunk($companySlug, $chunk);
+            $sent = array_map(static fn (Observation $item): array => $item->toPayload(), $chunk);
+            $batch = $this->send('/observations:batch', $companySlug, ['observations' => $sent]);
             $this->validateBatchResult($batch, count($chunk));
             foreach ($batch->results as $item) {
                 $results[] = new ObservationResult(
@@ -180,128 +122,17 @@ final class WorkflowTimingClient
         }
     }
 
-    /** @param list<Observation> $observations */
-    private function appendChunk(string $companySlug, array $observations): BatchResult
-    {
-        $path = $this->collection('/observations:batch', $companySlug);
-        return BatchResult::fromPayload(
-            $this->requiredResponse('POST', $path, new ObservationBatch($observations)),
-        );
-    }
-
     /** correct appends a superseding fact for an accepted observation. */
     public function correct(string $companySlug, Observation $observation): BatchResult
     {
-        $path = $this->collection('/corrections', $companySlug);
+        return $this->send('/corrections', $companySlug, ['observation' => $observation->toPayload()]);
+    }
+
+    /** @param array<string, mixed> $body */
+    private function send(string $path, string $companySlug, array $body): BatchResult
+    {
         return BatchResult::fromPayload(
-            $this->requiredResponse('POST', $path, new class ($observation) implements Dto {
-                public function __construct(private readonly Observation $observation)
-                {
-                }
-
-                /** @return array<string, mixed> */
-                public function toPayload(): array
-                {
-                    return ['observation' => $this->observation->toPayload()];
-                }
-            }),
+            $this->http->object('POST', '/api/v1/admin/workflow-timings' . $path, ['companySlug' => $companySlug], $body),
         );
-    }
-
-    /**
-     * listRuns lists the tenant's observed runs, newest first. A run whose summary
-     * reports pending facts has observations that are not folded yet.
-     */
-    /** listRuns lists the tenant's observed runs, newest first; workflowKey narrows them to one workflow. */
-    public function listRuns(string $companySlug, ?int $limit = null, ?string $workflowKey = null): RunList
-    {
-        $path = $this->collection('/runs', $companySlug, $limit);
-        if ($workflowKey !== null && $workflowKey !== '') {
-            $path .= '&workflowKey=' . rawurlencode($workflowKey);
-        }
-
-        return RunList::fromPayload($this->requiredResponse('GET', $path));
-    }
-
-    public function getRun(string $companySlug, string $runUuid): ObservedRun
-    {
-        return ObservedRun::fromPayload(
-            $this->requiredResponse('GET', $this->resource("/runs/{$runUuid}", $companySlug)),
-        );
-    }
-
-    /** prediction reads the evidence-backed completion expectation for one run. */
-    public function prediction(string $companySlug, string $runUuid): RunPrediction
-    {
-        $path = $this->resource("/runs/{$runUuid}/prediction", $companySlug);
-        return RunPrediction::fromPayload($this->requiredResponse('GET', $path));
-    }
-
-    public function durationHistory(string $companySlug, string $workflowKey, ?int $limit = null): DurationHistory
-    {
-        $path = $this->resource("/definitions/{$workflowKey}/duration-history", $companySlug, $limit);
-        return DurationHistory::fromPayload($this->requiredResponse('GET', $path));
-    }
-
-    /**
-     * evaluation reads the rolling-origin evaluation of a workflow's duration
-     * series. An unavailable result carries the next safe action rather than an
-     * unattributed calibration.
-     */
-    public function evaluation(string $companySlug, string $workflowKey, string $seriesKey = ''): Evaluation
-    {
-        $query = ['companySlug' => $companySlug];
-        if ($seriesKey !== '') {
-            $query['seriesKey'] = $seriesKey;
-        }
-        $path = '/workflow-timings/definitions/' . rawurlencode($workflowKey) . '/evaluation?'
-            . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
-        return Evaluation::fromPayload(
-            Http::requestStructured($this->baseUrl, $this->token, $this->transport, 'GET', $path),
-        );
-    }
-
-    /** rebuild deterministically rebuilds one run's projections from its ledger and reports what it wrote. */
-    public function rebuild(string $companySlug, string $runUuid): RebuildResult
-    {
-        return RebuildResult::fromPayload(
-            $this->requiredResponse('POST', $this->resource("/runs/{$runUuid}/rebuild", $companySlug)),
-        );
-    }
-
-    /** @return array<string, mixed>|null */
-    private function request(string $method, string $path, ?Dto $body = null): ?array
-    {
-        return Http::request($this->baseUrl, $this->token, $this->transport, $method, $path, $body?->toPayload());
-    }
-
-    /** @return array<string, mixed> */
-    private function requiredResponse(string $method, string $path, ?Dto $body = null): array
-    {
-        $response = $this->request($method, $path, $body);
-        if ($response === null) {
-            throw new \UnexpectedValueException('custd: workflow timing response body is required');
-        }
-        return $response;
-    }
-
-    private function collection(string $path, string $companySlug, ?int $limit = null): string
-    {
-        $query = ['companySlug' => $companySlug];
-        if ($limit !== null) {
-            $query['limit'] = $limit;
-        }
-        return '/workflow-timings' . $path . '?' . http_build_query($query, '', '&', PHP_QUERY_RFC3986);
-    }
-
-    private function resource(string $path, string $companySlug, ?int $limit = null): string
-    {
-        $segments = explode('/', $path);
-        foreach ($segments as $index => $segment) {
-            if ($index > 0) {
-                $segments[$index] = rawurlencode($segment);
-            }
-        }
-        return $this->collection(implode('/', $segments), $companySlug, $limit);
     }
 }

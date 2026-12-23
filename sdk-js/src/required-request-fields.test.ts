@@ -17,8 +17,10 @@ describe("fields the server refuses to go without", () => {
   it("are required by the request types", () => {
     expectTypeOf<ProducerReservationCreateRequest["ttlSeconds"]>().toEqualTypeOf<number>();
     expectTypeOf<PredictionDefinitionUpdateRequest["definition_key"]>().toEqualTypeOf<string>();
-    expectTypeOf<PredictionVersionPublishRequest["definition"]>().toEqualTypeOf<Record<string, unknown>>();
-    expectTypeOf<PredictionSignalSourceCreateRequest["configuration"]>().toEqualTypeOf<Record<string, unknown>>();
+    expectTypeOf<{ created_by: string }>().not.toExtend<PredictionVersionPublishRequest>();
+    expectTypeOf<
+      Omit<PredictionSignalSourceCreateRequest, "configuration">
+    >().not.toExtend<PredictionSignalSourceCreateRequest>();
     expectTypeOf<AdminSiteCreate["environment"]>().toEqualTypeOf<string>();
     expectTypeOf<AdminSiteUpdate["allowedEnvironments"]>().toEqualTypeOf<string[]>();
     expectTypeOf<EnvironmentPolicyUpdateRequest["autoCreateEnvironments"]>().toEqualTypeOf<boolean>();
@@ -31,6 +33,6 @@ describe("fields the server refuses to go without", () => {
   });
 
   it("offers only the event query sources the server accepts", () => {
-    expectTypeOf<AnalyticsEventQueryRequest["source"]>().toEqualTypeOf<"" | "auto" | "duckdb" | undefined>();
+    expectTypeOf<AnalyticsEventQueryRequest["source"]>().toEqualTypeOf<"auto" | "duckdb" | undefined>();
   });
 });

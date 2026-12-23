@@ -363,7 +363,7 @@ jobs:
       - name: Test Rust SDK
         run: cd sdk-rust && cargo test
 
-  # The clients tools/sdkgen writes must equal what it writes from the committed API description.
+  # The clients tools/sdkgen writes must equal what it writes from the committed API descriptions.
   sdkgen:
     needs: [changes]
     if: needs.changes.outputs.sdkgen == 'true'

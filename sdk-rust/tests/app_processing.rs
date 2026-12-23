@@ -58,7 +58,15 @@ fn app_processing_routes_follow_wire_contract() {
         .unwrap();
     assert_eq!(created.job_id, "job-1");
 
-    let list = client.list_app_processing_jobs("meridian", org_id).unwrap();
+    let list = client
+        .list_app_processing_jobs(
+            "meridian",
+            &AppProcessingJobListQuery {
+                organisation_id: Some(org_id.to_owned()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
     assert_eq!(list.jobs.len(), 1);
     assert_eq!(list.jobs[0].tier_used.as_deref(), Some("native_text"));
 
@@ -220,7 +228,7 @@ fn app_processing_config_usage_and_filtered_jobs() {
     assert_eq!(usage.fallback_jobs_count, 1);
 
     let list = client
-        .list_app_processing_jobs_with_query(
+        .list_app_processing_jobs(
             "meridian",
             &AppProcessingJobListQuery {
                 organisation_id: Some(org_id.to_owned()),

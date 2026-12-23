@@ -1,33 +1,11 @@
-/**
- * Tenant administrator users and their roles. A user has a global identity state and a
- * per-company membership state, reported separately: disabling an identity and ending a
- * membership are different decisions.
- */
-import type { RequestOptions } from "./index.js";
-/** The roles a tenant membership can carry. */
-export declare const ADMIN_USER_ROLES: {
-    readonly tenantOwner: "tenant_owner";
-    readonly tenantAdmin: "tenant_admin";
-    readonly tenantIngestManager: "tenant_ingest_manager";
-    readonly tenantAnalyst: "tenant_analyst";
-};
-export type AdminUserRole = (typeof ADMIN_USER_ROLES)[keyof typeof ADMIN_USER_ROLES];
-export declare const ADMIN_USER_GLOBAL_STATES: {
-    readonly enabled: "enabled";
-    readonly suspended: "suspended";
-};
-export type AdminUserGlobalState = (typeof ADMIN_USER_GLOBAL_STATES)[keyof typeof ADMIN_USER_GLOBAL_STATES];
-export declare const ADMIN_USER_MEMBERSHIP_STATES: {
-    readonly active: "active";
-    readonly ended: "ended";
-};
-export type AdminUserMembershipState = (typeof ADMIN_USER_MEMBERSHIP_STATES)[keyof typeof ADMIN_USER_MEMBERSHIP_STATES];
-/** One administrator user in one company. The removal fields are null until the user is removed. */
+import { type ApiRequester, type CompanyRequestOptions, type RequestOptions } from "./request.js";
+/** Admin user. */
 export type AdminUser = {
     userUuid: string;
     email: string;
     companySlug: string;
-    roles: AdminUserRole[];
+    /** At least 1 item. */
+    roles: string[];
     globalUserState: AdminUserGlobalState;
     membershipState: AdminUserMembershipState;
     createdAt: string;
@@ -37,97 +15,161 @@ export type AdminUser = {
     deletedByUserUuid: string | null;
     deleteReason: string | null;
 };
-export type AdminUserListResponse = {
-    users: AdminUser[];
-};
-/** A role a membership can carry, with its display name. */
-export type AdminUserRoleDescription = {
-    slug: AdminUserRole;
-    name: string;
-    description: string;
-};
-export type AdminUserRoleListResponse = {
-    roles: AdminUserRoleDescription[];
-};
-/** Filters for a user list. A tenant administrator always sees only its own company. */
-export type AdminUserListQuery = {
-    companySlug?: string;
-    role?: AdminUserRole;
-    globalState?: AdminUserGlobalState;
-    membershipState?: AdminUserMembershipState;
-    welcomeStatus?: string;
-    includeEnded?: boolean;
-    /** Lists removed users too. System administrators only. */
-    includeDeleted?: boolean;
-};
-/** Narrows a single-user read or action to one company, optionally including ended memberships. */
-export type AdminUserScope = {
-    companySlug?: string;
-    includeEnded?: boolean;
-};
+/** Admin user create request. */
 export type AdminUserCreateRequest = {
     companySlug: string;
     email: string;
-    roles: AdminUserRole[];
+    /** At least 1 item. */
+    roles: string[];
 };
-export type AdminUserUpdateRequest = {
-    roles: AdminUserRole[];
-};
-export type AdminUserMembershipCreateRequest = {
-    companySlug: string;
-    roles: AdminUserRole[];
-};
-/** A disable. `globalUser` disables the identity rather than one membership (system administrators only). */
+/** Admin user disable request. */
 export type AdminUserDisableRequest = {
     reason?: string;
-    companySlug?: string;
-    globalUser?: boolean;
 };
-/** An enable. A membership reopens only with the roles it carries. */
+/** Admin user enable request. */
 export type AdminUserEnableRequest = {
-    roles: AdminUserRole[];
-    companySlug?: string;
-    globalUser?: boolean;
+    /** At least 1 item. */
+    roles: string[];
 };
-/** The reason for a soft delete or restore; it lands in the tenant's audit stream. */
+/** Admin user global user state. */
+export declare const ADMIN_USER_GLOBAL_STATES: {
+    readonly enabled: "enabled";
+    readonly suspended: "suspended";
+};
+/** Admin user global user state. */
+export type AdminUserGlobalState = (typeof ADMIN_USER_GLOBAL_STATES)[keyof typeof ADMIN_USER_GLOBAL_STATES];
+/** Admin user list response. */
+export type AdminUserListResponse = {
+    users: AdminUser[];
+};
+/** Admin user membership create request. */
+export type AdminUserMembershipCreateRequest = {
+    companySlug: string;
+    /** At least 1 item. */
+    roles: string[];
+};
+/** Admin user membership state. */
+export declare const ADMIN_USER_MEMBERSHIP_STATES: {
+    readonly active: "active";
+    readonly ended: "ended";
+};
+/** Admin user membership state. */
+export type AdminUserMembershipState = (typeof ADMIN_USER_MEMBERSHIP_STATES)[keyof typeof ADMIN_USER_MEMBERSHIP_STATES];
+/** Admin user removal request. */
 export type AdminUserRemovalRequest = {
     reason: string;
 };
-/** The notification a reset queued, not a password: the server never returns the credential. */
+/** Admin user role. */
+export type AdminUserRoleDescription = {
+    /**
+     * A built-in role (tenant_owner, tenant_admin, tenant_ingest_manager, tenant_analyst) or the slug of a role
+     * the company defined.
+     */
+    slug: string;
+    name: string;
+    description: string;
+};
+/** Admin user role list response. */
+export type AdminUserRoleListResponse = {
+    roles: AdminUserRoleDescription[];
+};
+/** Admin user update request. */
+export type AdminUserUpdateRequest = {
+    /** At least 1 item. */
+    roles: string[];
+};
+/** Password reset response. */
 export type AdminUserPasswordReset = {
     messageUuid: string;
     deliveryUuids: string[];
 };
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** What `list` asks for. */
+export type AdminUserListQuery = {
+    /** Tenant override for system administrators. */
+    companySlug?: string;
+    /** Filter by tenant role. */
+    role?: string;
+    /** Filter by global identity state. */
+    globalState?: AdminUserGlobalState;
+    /** Filter by tenant membership state. */
+    membershipState?: AdminUserMembershipState;
+    /** Filter by onboarding notification state. */
+    welcomeStatus?: string;
+    /** Include ended memberships. */
+    includeEnded?: boolean;
+    /** Include removed users. System administrators only. */
+    includeDeleted?: boolean;
+};
+/** What `get` asks for. */
+export type AdminUserScope = {
+    /** Tenant override for system administrators. */
+    companySlug?: string;
+    /** Include ended memberships. */
+    includeEnded?: boolean;
+};
+/** The options of `disable`. */
+export type AdminUserAccountOptions = CompanyRequestOptions & {
+    /** Apply the change to the global user identity; system administrators only. */
+    globalUser?: boolean;
+};
+/** User accounts, their memberships and lifecycle. */
 export declare class AdminUserAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
-    list(query?: AdminUserListQuery, options?: RequestOptions): Promise<AdminUserListResponse>;
-    /** The roles a membership can be given. */
-    listRoles(options?: RequestOptions): Promise<AdminUserRoleListResponse>;
-    get(userUuid: string, scope?: AdminUserScope, options?: RequestOptions): Promise<AdminUser>;
-    /** Creates a user with a membership in one company and queues the welcome notification. */
+    constructor(request: ApiRequester);
+    /** Create an admin user. */
     create(body: AdminUserCreateRequest, options?: RequestOptions): Promise<AdminUser>;
-    /** Replaces the user's roles in one company. */
-    update(userUuid: string, body: AdminUserUpdateRequest, companySlug?: string, options?: RequestOptions): Promise<AdminUser>;
-    disable(userUuid: string, request?: AdminUserDisableRequest, options?: RequestOptions): Promise<void>;
-    enable(userUuid: string, request: AdminUserEnableRequest, options?: RequestOptions): Promise<void>;
-    /** Adds an existing user to another company with the given roles. */
-    addMembership(userUuid: string, body: AdminUserMembershipCreateRequest, options?: RequestOptions): Promise<AdminUser>;
-    resetPassword(userUuid: string, scope?: AdminUserScope, options?: RequestOptions): Promise<AdminUserPasswordReset>;
-    /** Removes the user's access in one company while keeping the record. */
-    softDelete(userUuid: string, companySlug: string, body: AdminUserRemovalRequest, options?: RequestOptions): Promise<AdminUser>;
-    /** Reverses a soft delete in one company. */
-    restore(userUuid: string, companySlug: string, body: AdminUserRemovalRequest, options?: RequestOptions): Promise<AdminUser>;
+    /** List admin users. */
+    list(query?: AdminUserListQuery, options?: RequestOptions): Promise<AdminUserListResponse>;
     /**
-     * Erases one platform user's personal data; it cannot be undone. System-admin only, with no
-     * tenant scope: the sign-in identity, every membership and every project ownership end, and the
-     * anonymised row stays so audit history still resolves. Refused with a 409 problem
-     * (`user_last_system_admin`, `user_last_owner`, `user_last_project_owner`) for the final system
-     * administrator, company owner or project owner. A retry after a partial failure is safe.
+     * Get an admin user.
+     * @param userUuid Admin user UUID.
+     */
+    get(userUuid: string, query?: AdminUserScope, options?: RequestOptions): Promise<AdminUser>;
+    /**
+     * Update an admin user.
+     * @param userUuid Admin user UUID.
+     */
+    update(userUuid: string, body: AdminUserUpdateRequest, companySlug?: string, options?: RequestOptions): Promise<AdminUser>;
+    /**
+     * Disable an admin user.
+     * @param userUuid Admin user UUID.
+     */
+    disable(userUuid: string, body?: AdminUserDisableRequest, options?: AdminUserAccountOptions): Promise<void>;
+    /**
+     * Enable an admin user.
+     * @param userUuid Admin user UUID.
+     */
+    enable(userUuid: string, body?: AdminUserEnableRequest, options?: AdminUserAccountOptions): Promise<void>;
+    /**
+     * Erase a platform user's personal data.
+     * @param userUuid Platform user UUID.
      */
     erase(userUuid: string, options?: RequestOptions): Promise<void>;
-    /** Re-sends the welcome notification. */
-    retryWelcome(userUuid: string, scope?: AdminUserScope, options?: RequestOptions): Promise<void>;
+    /**
+     * Add an existing user to a tenant.
+     * @param userUuid Existing user UUID.
+     */
+    addMembership(userUuid: string, body: AdminUserMembershipCreateRequest, options?: RequestOptions): Promise<AdminUser>;
+    /**
+     * Reset an admin user password.
+     * @param userUuid Admin user UUID.
+     */
+    resetPassword(userUuid: string, query?: AdminUserScope, options?: RequestOptions): Promise<AdminUserPasswordReset>;
+    /**
+     * Restore a soft-deleted admin user.
+     * @param userUuid Admin user UUID.
+     */
+    restore(userUuid: string, companySlug: string, body: AdminUserRemovalRequest, options?: RequestOptions): Promise<AdminUser>;
+    /**
+     * Retry an admin user welcome notification.
+     * @param userUuid Admin user UUID.
+     */
+    retryWelcome(userUuid: string, query?: AdminUserScope, options?: RequestOptions): Promise<void>;
+    /**
+     * Soft-delete an admin user.
+     * @param userUuid Admin user UUID.
+     */
+    softDelete(userUuid: string, companySlug: string, body: AdminUserRemovalRequest, options?: RequestOptions): Promise<AdminUser>;
+    /** List admin user roles. */
+    listRoles(options?: RequestOptions): Promise<AdminUserRoleListResponse>;
 }
-export {};

@@ -6,6 +6,7 @@ namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\SiteDomain\SearchPoolQueryPage;
 use HaakCo\Custd\Admin\SiteDomain\SearchPoolSetting;
+use HaakCo\Custd\Admin\SiteDomain\SearchPoolSettingRequest;
 
 /**
  * SiteSearchPoolClient joins or leaves the tenant-wide shared search pool and reads its pooled
@@ -15,6 +16,8 @@ use HaakCo\Custd\Admin\SiteDomain\SearchPoolSetting;
  */
 final class SiteSearchPoolClient
 {
+    use SiteSearchPoolClientOperations;
+
     /** The problem code of the 403 returned when reading the pool's queries before joining it. */
     public const SEARCH_POOL_NOT_JOINED_CODE = 'site_search_pool_not_joined';
 
@@ -36,16 +39,8 @@ final class SiteSearchPoolClient
      */
     public const SEARCH_POOL_TERMS_VERSION = '2026-11-18';
 
-    private const PATH = SiteDomainHttp::COLLECTION . '/search-pool';
-
-    public function __construct(private readonly SiteDomainHttp $http)
+    public function __construct(private readonly ApiHttp $http)
     {
-    }
-
-    /** Read whether the tenant has joined the pool and the rules pooled queries meet. */
-    public function getSearchPool(?string $companySlug = null): SearchPoolSetting
-    {
-        return SearchPoolSetting::fromPayload($this->http->send('GET', self::PATH, [], $companySlug));
     }
 
     /**
@@ -55,31 +50,16 @@ final class SiteSearchPoolClient
      */
     public function setSearchPool(bool $joined, ?string $termsVersion, ?string $companySlug = null): SearchPoolSetting
     {
-        $body = ['joined' => $joined];
-        if ($joined) {
-            if ($termsVersion === null || trim($termsVersion) === '') {
-                throw new \InvalidArgumentException('custd: joining the shared search pool requires the accepted termsVersion');
-            }
-            $body['termsVersion'] = $termsVersion;
+        if ($joined && trim($termsVersion ?? '') === '') {
+            throw new \InvalidArgumentException('custd: joining the shared search pool requires the accepted termsVersion');
         }
+        $request = new SearchPoolSettingRequest($joined, $joined ? $termsVersion : null);
 
-        return SearchPoolSetting::fromPayload($this->http->send('PUT', self::PATH, [], $companySlug, $body));
-    }
-
-    /**
-     * Read the pooled queries, optionally narrowed to those containing $search; $limit is 1 to
-     * SearchPoolQueryPage::MAX_LIMIT and null uses SearchPoolQueryPage::DEFAULT_LIMIT. A tenant that has
-     * not joined is refused with {@see self::SEARCH_POOL_NOT_JOINED_CODE}.
-     */
-    public function listSearchPoolQueries(
-        ?string $search = null,
-        ?int $limit = null,
-        ?string $companySlug = null,
-    ): SearchPoolQueryPage {
-        $query = SiteDomainHttp::query(['limit' => $limit, 'search' => $search]);
-
-        return SearchPoolQueryPage::fromPayload(
-            $this->http->send('GET', self::PATH . '/queries', $query, $companySlug)
-        );
+        return SearchPoolSetting::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/site-domains/search-pool',
+            ['companySlug' => $companySlug],
+            $request->serialise(),
+        ));
     }
 }

@@ -1,75 +1,73 @@
-/**
- * Company roles and platform superusers. A company assigns built-in roles, shown as templates to
- * copy, and roles it defines itself. Superuser management needs platform authority.
- */
-import type { RequestOptions } from "./index.js";
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
-/** One role a company can assign. `updatedAt` is absent for built-in roles. */
+import { type ApiRequester, type RequestOptions } from "./request.js";
+/** Company role. */
 export type CompanyRole = {
     slug: string;
     name: string;
     description: string;
     builtIn: boolean;
     permissions: string[];
-    /** How many members hold the role. */
     memberCount: number;
     updatedAt?: string;
 };
-/** One catalogue permission a company role may hold. */
+/** Company role create request. */
+export type CompanyRoleCreate = {
+    /** 2 to 63 characters. */
+    slug: string;
+    /** 1 to 255 characters. */
+    name: string;
+    /** At most 1000 characters. */
+    description?: string;
+    groups?: string[];
+    permissions?: string[];
+};
+/** Company role delete response. */
+export type CompanyRoleDeleteResult = {
+    slug: string;
+    unassignedMembers: number;
+};
+/** Company role list response. */
+export type CompanyRoleList = {
+    companySlug: string;
+    roles: CompanyRole[];
+    assignablePermissions: CompanyRolePermission[];
+};
+/** Company role permission. */
 export type CompanyRolePermission = {
     name: string;
     group: string;
     description: string;
     dangerous: boolean;
 };
-/** A company's roles, built-in first, with every permission a company role may hold. */
-export type CompanyRoleList = {
-    companySlug: string;
-    roles: CompanyRole[];
-    assignablePermissions: CompanyRolePermission[];
-};
-/** Groups grant every company-role permission in each named group; permissions add single ones. */
+/** Company role update request. */
 export type CompanyRoleUpdate = {
+    /** 1 to 255 characters. */
     name: string;
+    /** At most 1000 characters. */
     description?: string;
     groups?: string[];
     permissions?: string[];
 };
-export type CompanyRoleCreate = CompanyRoleUpdate & {
-    slug: string;
-};
-/** A removed role and how many members it was taken from. */
-export type CompanyRoleDeleteResult = {
-    slug: string;
-    unassignedMembers: number;
-};
-/** A person who holds the platform superuser role. */
-export type Superuser = {
-    userUuid: string;
-    email: string;
-    since: string;
-};
-export type SuperuserList = {
-    superusers: Superuser[];
-};
-/** Company roles. Omit `companySlug` to act in your own company; platform callers name it. */
+/** Roles a company defines, and their permissions. */
 export declare class CompanyRoleAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
-    list(companySlug?: string): Promise<CompanyRoleList>;
-    get(roleSlug: string, companySlug?: string): Promise<CompanyRole>;
-    create(body: CompanyRoleCreate, companySlug?: string): Promise<CompanyRole>;
-    update(roleSlug: string, body: CompanyRoleUpdate, companySlug?: string): Promise<CompanyRole>;
-    /** Delete a company-defined role and take it from every member who held it. */
-    delete(roleSlug: string, companySlug?: string): Promise<CompanyRoleDeleteResult>;
+    constructor(request: ApiRequester);
+    /** Create a company role from permission groups and permissions. */
+    create(body: CompanyRoleCreate, companySlug?: string, options?: RequestOptions): Promise<CompanyRole>;
+    /** List the company's roles and the permissions a role may hold. */
+    list(companySlug?: string, options?: RequestOptions): Promise<CompanyRoleList>;
+    /**
+     * Get one role and exactly what it grants.
+     * @param roleSlug Role slug: a built-in role name or a company role slug.
+     */
+    get(roleSlug: string, companySlug?: string, options?: RequestOptions): Promise<CompanyRole>;
+    /**
+     * Replace a company role's name, description and permissions.
+     * @param roleSlug Company role slug.
+     */
+    update(roleSlug: string, body: CompanyRoleUpdate, companySlug?: string, options?: RequestOptions): Promise<CompanyRole>;
+    /**
+     * Remove a company role and take it from everyone who holds it.
+     * @param roleSlug Role slug: a built-in role name or a company role slug.
+     */
+    delete(roleSlug: string, companySlug?: string, options?: RequestOptions): Promise<CompanyRoleDeleteResult>;
 }
-/** Platform superusers. Every call returns the updated list. */
-export declare class SuperuserAdminClient {
-    private readonly request;
-    constructor(request: AdminRequester);
-    list(): Promise<SuperuserList>;
-    grant(userUuid: string): Promise<SuperuserList>;
-    /** The server refuses to remove the last superuser. */
-    remove(userUuid: string): Promise<SuperuserList>;
-}
-export {};

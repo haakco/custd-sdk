@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
-use HaakCo\Custd\Admin\SubjectExport\SubjectExportCreateRequest;
-use HaakCo\Custd\Admin\SubjectExport\SubjectExportListResponse;
-use HaakCo\Custd\Admin\SubjectExport\SubjectExportResponse;
 use HaakCo\Custd\Admin\SubjectExport\SubjectExportScope;
 
 /**
@@ -16,6 +13,8 @@ use HaakCo\Custd\Admin\SubjectExport\SubjectExportScope;
  */
 final class SubjectExportClient
 {
+    use SubjectExportClientOperations;
+
     private readonly ApiHttp $http;
 
     /** @var string|callable():string */
@@ -30,39 +29,6 @@ final class SubjectExportClient
         $this->token = $token;
         $this->transport = $transport;
         $this->http = new ApiHttp($baseUrl, $token, $transport);
-    }
-
-    /**
-     * Queue a subject export.
-     */
-    public function create(SubjectExportCreateRequest $request, ?string $companySlug = null): SubjectExportResponse
-    {
-        return SubjectExportResponse::fromPayload($this->http->object('POST', '/api/v1/admin/subject-exports', ['companySlug' => $companySlug], $request->serialise()));
-    }
-
-    /**
-     * List the tenant's subject exports, newest first. A null limit uses the server default; the server accepts 1
-     * to 1000.
-     */
-    public function list(?int $limit = null, ?string $companySlug = null): SubjectExportListResponse
-    {
-        return SubjectExportListResponse::fromPayload($this->http->object('GET', '/api/v1/admin/subject-exports', ['limit' => $limit, 'companySlug' => $companySlug], null));
-    }
-
-    /**
-     * Get subject export status.
-     */
-    public function get(string $requestId, ?string $companySlug = null): SubjectExportResponse
-    {
-        return SubjectExportResponse::fromPayload($this->http->object('GET', '/api/v1/admin/subject-exports/' . rawurlencode($requestId), ['companySlug' => $companySlug], null));
-    }
-
-    /**
-     * Cancel a subject export.
-     */
-    public function cancel(string $requestId, ?string $companySlug = null): SubjectExportResponse
-    {
-        return SubjectExportResponse::fromPayload($this->http->object('POST', '/api/v1/admin/subject-exports/' . rawurlencode($requestId) . '/cancel', ['companySlug' => $companySlug], null));
     }
 
     /**
@@ -84,13 +50,5 @@ final class SubjectExportClient
             $sink,
             'subject export download',
         );
-    }
-
-    /**
-     * Force a queued subject export.
-     */
-    public function force(string $requestId, string $companySlug): SubjectExportResponse
-    {
-        return SubjectExportResponse::fromPayload($this->http->object('POST', '/api/v1/admin/subject-exports/' . rawurlencode($requestId) . '/force', ['companySlug' => $companySlug], null));
     }
 }

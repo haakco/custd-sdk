@@ -13,7 +13,7 @@ async function sentBody(call: (client: CustdClient) => Promise<unknown>): Promis
 describe("database export request", () => {
   it("sends a body only when a backup source is named", async () => {
     expect(await sentBody((c) => c.appHosting.requestDatabaseExport(env))).toBeUndefined();
-    expect(await sentBody((c) => c.appHosting.requestDatabaseExport(env, undefined, "source-1"))).toEqual({
+    expect(await sentBody((c) => c.appHosting.requestDatabaseExport(env, "source-1"))).toEqual({
       sourceId: "source-1",
     });
   });
@@ -41,7 +41,7 @@ describe("optional request fields", () => {
     ],
     [
       "domain check expectations",
-      (c) => c.admin.siteDomains.setCheckMode("domain-1", "uptime", undefined, { statusCode: 204 }),
+      (c) => c.admin.siteDomains.setCheckMode("domain-1", "uptime", { statusCode: 204 }),
       { mode: "uptime", httpExpectations: { statusCode: 204 } },
     ],
     [
@@ -51,12 +51,12 @@ describe("optional request fields", () => {
     ],
     [
       "prediction resume reason",
-      (c) => c.admin.predictions.resumeDefinition("acme", "definition-1", undefined, { reason: "fixed" }),
+      (c) => c.admin.predictions.resumeDefinition("acme", "definition-1", { reason: "fixed" }),
       { reason: "fixed" },
     ],
     [
       "prediction archive reason",
-      (c) => c.admin.predictions.archiveDefinition("acme", "definition-1", undefined, { reason: "retired" }),
+      (c) => c.admin.predictions.archiveDefinition("acme", "definition-1", { reason: "retired" }),
       { reason: "retired" },
     ],
   ])("sends the %s", async (_name, call, body) => {

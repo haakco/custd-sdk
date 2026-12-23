@@ -81,7 +81,7 @@ final class AppHostingBucketVersioningTest extends TestCase
     public function testBucketValidationRejectsEmptyOrNegativeInputs(): void
     {
         $client = new CustdClient('http://localhost:8080', 'token', [
-            'admin_http_client' => static fn (): array => ['status' => 200, 'body' => '{}', 'headers' => []],
+            'admin_http_client' => static fn (): array => ['status' => 200, 'body' => '{"versions":[],"truncated":false}', 'headers' => []],
         ]);
         $env = new Environment('acme', 'env-1');
 

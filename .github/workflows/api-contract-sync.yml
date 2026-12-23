@@ -6,8 +6,8 @@ name: API Contract Sync
 # A failed fetch fails the run before anything is written; an unchanged snapshot opens nothing.
 # SDK coverage gaps the new snapshot exposes go in the pull request body, not the run status:
 # they are the work the pull request asks for. The generated SDK clients (tools/sdkgen) and the built
-# JS are written from the pull request branch's own names and templates, and a failure there is
-# reported the same way. ci.yml does not start for a pull request pushed
+# JS are written from the pull request branch's own areas, names and templates, and a failure there,
+# such as a new operation no area holds, is reported the same way. ci.yml does not start for a pull request pushed
 # with GITHUB_TOKEN, so this workflow dispatches it on the branch after each push; that run
 # reports the required CI gate. Its surface check omits --complete, so read the body before merging.
 # Each run merges main into the branch, so the pull request never falls into a conflict: the
@@ -66,9 +66,6 @@ jobs:
           fi
       - uses: ./.github/actions/setup-sdkgen
         if: steps.sync.outputs.changed == 'true'
-      - name: Regenerate the JS response lists
-        if: steps.sync.outputs.changed == 'true'
-        run: pnpm -C sdk-js run generate:response-lists
       - name: Check SDK coverage against the refreshed snapshot
         id: surface
         if: steps.sync.outputs.changed == 'true'
@@ -88,12 +85,11 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           # Only the generated files: coverage/ belongs to the SDK tests people update on this branch.
-          paths=(contract-fixtures/api/operations.json contract-fixtures/api/examples
-            contract-fixtures/api/generated-clients.openapi.json sdk-js/src/response-lists.generated.ts)
+          paths=(contract-fixtures/api/operations.json contract-fixtures/api/examples contract-fixtures/api/openapi)
           refreshed="$RUNNER_TEMP/refreshed"
           mkdir -p "$refreshed"
           cp -R --parents "${paths[@]}" "$refreshed/"
-          rm -rf contract-fixtures/api/examples
+          rm -rf contract-fixtures/api/examples contract-fixtures/api/openapi
           git restore -- "${paths[@]}"
           # Commits people add to the branch (SDK coverage for the new operations) are kept:
           # the refresh lands on top of the existing branch and is never force-pushed.
@@ -113,7 +109,7 @@ jobs:
             fi
             git rev-parse --quiet --verify MERGE_HEAD > /dev/null || { echo "::error::Merging main into $BRANCH failed."; exit 1; }
           fi
-          rm -rf contract-fixtures/api/examples
+          rm -rf contract-fixtures/api/examples contract-fixtures/api/openapi
           cp -R "$refreshed/." .
           clients_status=0
           {

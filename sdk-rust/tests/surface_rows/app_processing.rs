@@ -33,7 +33,7 @@ pub fn rows() -> Vec<Row> {
             "processing-api GET /api/v1/app-processing/{slug}/jobs",
             "/api/v1/app-processing/meridian/jobs?organisationId=o-1&limit=10&offset=5",
             |c| {
-                let _ = c.custd.list_app_processing_jobs_with_query(
+                let _ = c.custd.list_app_processing_jobs(
                     "meridian",
                     &AppProcessingJobListQuery {
                         organisation_id: Some("o-1".to_owned()),

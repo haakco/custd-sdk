@@ -2,8 +2,7 @@
 //! then the optional `?companySlug=` a system administrator uses to name the tenant.
 
 use crate::transport::percent_encode;
-
-pub(crate) const SITE_DOMAINS: &str = "/api/v1/site-domains";
+use crate::{Error, Result};
 
 pub(crate) const NO_BODY: Option<&()> = None;
 
@@ -26,4 +25,14 @@ pub(crate) fn api_path(
     } else {
         format!("{path}?{}", pairs.join("&"))
     }
+}
+
+/// One escaped path value. A blank, `.` or `..` value would address another route, so it is refused.
+pub(crate) fn path_value(value: &str) -> Result<String> {
+    if value.trim().is_empty() || matches!(value, "." | "..") {
+        return Err(Error::InvalidInput(
+            "a path value is blank, `.` or `..`".to_owned(),
+        ));
+    }
+    Ok(percent_encode(value))
 }

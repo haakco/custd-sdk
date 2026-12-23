@@ -1,3 +1,7 @@
+import { createHash, randomBytes } from "node:crypto";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+
 // Native sign-in for a hosted app's desktop and CLI clients, in Node only (import from
 // `@haakco/custd-sdk/native`; the browser entry never loads this module).
 //
@@ -9,10 +13,6 @@
 // operating system's credential store by default, never in a plain file and never in
 // memory the caller must remember to persist; with no keychain at runtime, sign-in
 // refuses before any browser opens instead of keeping a credential insecurely.
-
-import { createHash, randomBytes } from "node:crypto";
-import { createServer } from "node:http";
-import type { AddressInfo } from "node:net";
 
 /** Native sign-in block of the hosted app discovery file `/.well-known/custd.json`. */
 export type CustdDiscoveryNativeSignIn = {

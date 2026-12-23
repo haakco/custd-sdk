@@ -9,10 +9,9 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::client::{decode, execute, json_request, trim_base_url};
-use crate::error::Error;
 use crate::transport::{Method, UreqTransport};
 use crate::{
-    Result, SiteHeartbeatReceipt, SiteHeartbeatReport, SitePrivateUptimeReport,
+    Error, Result, SiteHeartbeatReceipt, SiteHeartbeatReport, SitePrivateUptimeReport,
     SitePrivateUptimeWork,
 };
 

@@ -12,7 +12,7 @@ namespace HaakCo\Custd\Admin\Notification;
 final readonly class NotificationDeliveryReplayRequest
 {
     /**
-     * @param string $reason Why the delivery is replayed; recorded in the audit log.
+     * @param string $reason Why the delivery is replayed; recorded in the audit log. 1 to 255 characters.
      */
     public function __construct(
         public string $reason,
@@ -22,10 +22,8 @@ final readonly class NotificationDeliveryReplayRequest
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        $body = [
+        return [
             'reason' => $this->reason,
         ];
-
-        return $body;
     }
 }

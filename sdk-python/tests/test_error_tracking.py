@@ -463,9 +463,7 @@ class ErrorTrackingAdminRoutesTest(unittest.TestCase):
         ]
         recorded: list[tuple[str, str, Any]] = []
 
-        def transport(
-            method: str, url: str, payload: Any, headers: dict[str, str], timeout: float
-        ) -> dict[str, Any]:
+        def transport(method: str, url: str, payload: Any, headers: dict[str, str], timeout: float) -> dict[str, Any]:
             del headers, timeout
             recorded.append((method, url, payload))
             return responses.pop(0)
@@ -575,7 +573,7 @@ class ErrorTrackingAdminRoutesTest(unittest.TestCase):
             ("DELETE", f"{base}/api/v1/error-sourcemaps/sm-1?companySlug=acme", None),
             (
                 "DELETE",
-                f"{base}/api/v1/error-sourcemaps/releases?companySlug=acme&siteUuid=site-1&releaseName=1.2.3",
+                f"{base}/api/v1/error-sourcemaps/releases?siteUuid=site-1&releaseName=1.2.3&companySlug=acme",
                 None,
             ),
             (
@@ -627,9 +625,7 @@ class ErrorTrackingAdminRoutesTest(unittest.TestCase):
         ]
         recorded: list[tuple[str, str, Any]] = []
 
-        def transport(
-            method: str, url: str, payload: Any, headers: dict[str, str], timeout: float
-        ) -> dict[str, Any]:
+        def transport(method: str, url: str, payload: Any, headers: dict[str, str], timeout: float) -> dict[str, Any]:
             del headers, timeout
             recorded.append((method, url, payload))
             return responses.pop(0)
@@ -654,9 +650,7 @@ class ErrorTrackingAdminRoutesTest(unittest.TestCase):
         self.assertEqual("mob_pk_secret_2", rotated_default["mobileKey"])
         self.assertEqual("key-0", rotated_default["previousKey"]["keyUuid"])
 
-        rotated_custom = admin.rotate_site_mobile_error_key(
-            "site-1", "key-1", {"overlapHours": 0}, company_slug="acme"
-        )
+        rotated_custom = admin.rotate_site_mobile_error_key("site-1", "key-1", {"overlapHours": 0}, company_slug="acme")
         self.assertEqual("mob_pk_secret_3", rotated_custom["mobileKey"])
 
         with self.assertRaises(ValueError):
@@ -664,17 +658,13 @@ class ErrorTrackingAdminRoutesTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             admin.rotate_site_mobile_error_key("site-1", "key-1", {"overlapHours": -1})
 
-        toggled = admin.set_site_mobile_error_key_enabled(
-            "site-1", "key-1", {"enabled": False}, company_slug="acme"
-        )
+        toggled = admin.set_site_mobile_error_key_enabled("site-1", "key-1", {"enabled": False}, company_slug="acme")
         self.assertFalse(toggled["enabled"])
         self.assertEqual("key-1", toggled["keyUuid"])
 
         admin.revoke_site_mobile_error_key("site-1", "key-1", company_slug="acme")
 
-        intake = admin.set_site_mobile_error_intake_enabled(
-            "site-1", {"enabled": True}, company_slug="acme"
-        )
+        intake = admin.set_site_mobile_error_intake_enabled("site-1", {"enabled": True}, company_slug="acme")
         self.assertTrue(intake["mobileErrorIntakeEnabled"])
 
         base = "http://localhost:8080/api/v1/sites/site-1"

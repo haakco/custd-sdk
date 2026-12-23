@@ -46,8 +46,6 @@ describe("analytics event query", () => {
     expect(response.sources[0]?.fresh).toBe(true);
     expect(response.timing.eventLagP95Ms).toBe(20);
     expect(response.results[0]).toEqual({ eventTypeSlug: "page_view", payload: { path: "/" } });
-    const payload: Record<string, unknown> = response.results[0]?.payload ?? {};
-    expect(payload.path).toBe("/");
   });
 
   it("serialises only documented public fields", async () => {
@@ -246,9 +244,9 @@ describe("analytics event range query", () => {
     const fetchImpl = mockFetch(rangeResponseBody);
     const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "token", fetch: fetchImpl });
 
-    await expect(
-      client.analytics.queryRange({ from: "2026-09-14", to: "2026-09-15", source: "" }),
-    ).resolves.toBeDefined();
+    // The type offers no empty source, but plain JavaScript can still send one.
+    const query = JSON.parse('{"from":"2026-09-14","to":"2026-09-15","source":""}');
+    await expect(client.analytics.queryRange(query)).resolves.toBeDefined();
     const body = JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body)) as Record<string, unknown>;
     // An empty source is normalized to an omitted one, matching the Go SDK's
     // omitempty wire tag.

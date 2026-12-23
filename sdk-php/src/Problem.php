@@ -55,8 +55,7 @@ final class Problem
     public const APP_AUDIT_REPLAY_CHANGED_CODE = "app_audit_replay_changed";
 
     /**
-     * $traceId is the identifier the server logged the request under, and $requestId the flat error
-     * envelope's; quote either in a support request. $retryability is "none" or "bounded" when sent.
+     * $traceId is the identifier the server logged the request under; quote it in a support request. $retryability is "none" or "bounded" when sent.
      *
      * @param array<string, string> $fields
      */
@@ -69,7 +68,6 @@ final class Problem
         public readonly string $instance = "",
         public readonly string $traceId = "",
         public readonly array $fields = [],
-        public readonly string $requestId = "",
         public readonly string $retryability = "",
         public readonly ?MachineAccessBlock $machineAccess = null,
     ) {
@@ -91,6 +89,12 @@ final class Problem
             return null;
         }
         return self::fromArray($decoded);
+    }
+
+    /** Read a problem that is a field of an answer, such as the error of one event in a batch. */
+    public static function fromPayload(\stdClass $payload): self
+    {
+        return self::parse(json_encode($payload, JSON_THROW_ON_ERROR)) ?? new self();
     }
 
     /**
@@ -118,7 +122,6 @@ final class Problem
             instance: (string) ($decoded["instance"] ?? ""),
             traceId: (string) ($decoded["traceId"] ?? ""),
             fields: $fields,
-            requestId: is_string($decoded["requestId"] ?? null) ? $decoded["requestId"] : "",
             retryability: is_string($decoded["retryability"] ?? null) ? $decoded["retryability"] : "",
             machineAccess: is_array($decoded["machineAccess"] ?? null)
                 ? MachineAccessBlock::fromArray($decoded["machineAccess"])

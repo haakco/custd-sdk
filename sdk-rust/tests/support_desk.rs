@@ -975,6 +975,26 @@ fn support_sf14_optional_fields_round_trip() {
 }
 
 #[test]
+fn a_support_path_value_that_would_address_another_route_is_refused_before_sending() {
+    let server = FakeServer::start(vec![]);
+    let staff = CustdClient::new(&server.base_url, "t");
+    for value in ["", " ", ".", ".."] {
+        let environment = SupportEnvironmentClient::new(&server.base_url, "key", value)
+            .get_ticket("t-1", "a-1", None)
+            .map(drop);
+        let ticket = SupportEnvironmentClient::new(&server.base_url, "key", "e-1")
+            .get_ticket(value, "a-1", None)
+            .map(drop);
+        let desk = staff.get_support_desk_status(value).map(drop);
+        let desk_ticket = staff.get_support_staff_ticket("d-1", value).map(drop);
+        let staff_email = staff.set_support_ticket_email_staff(value, true).map(drop);
+        for refused in [environment, ticket, desk, desk_ticket, staff_email] {
+            assert_eq!(refused.unwrap_err().code, "invalid_input", "{value:?}");
+        }
+    }
+}
+
+#[test]
 fn lists_who_gets_ticket_emails_and_changes_one_person() {
     let body = fixture_root()["staff"]["ticketEmailStaffResponse"].to_string();
     let server = FakeServer::start(vec![answer(200, &body), answer(200, &body)]);

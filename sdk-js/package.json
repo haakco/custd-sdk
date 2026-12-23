@@ -1,6 +1,6 @@
 {
   "name": "@haakco/custd-sdk",
-  "version": "3.185.0",
+  "version": "3.186.0",
   "type": "module",
   "engines": {
     "node": ">=24 <27"
@@ -46,13 +46,12 @@
   "scripts": {
     "build": "pnpm run build:ts && pnpm run build:browser",
     "build:browser": "node scripts/build-browser.mjs",
-    "build:ts": "tsc -p tsconfig.build.json",
+    "build:ts": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "biome check src",
     "lint:fix": "biome check --write src",
     "test": "vitest run src",
-    "smoke:dev": "pnpm run build && node scripts/smoke-dev.js",
-    "generate:response-lists": "node scripts/generate-response-lists.ts"
+    "smoke:dev": "pnpm run build && node scripts/smoke-dev.js"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.10",

@@ -35,7 +35,7 @@ final class AppHostingOrgDatabasesTest extends TestCase
         $encoded = $declaration->serialise();
         self::assertTrue($encoded['database']['perOrganisation']);
         self::assertSame(8, $encoded['database']['storageGib']);
-        self::assertArrayNotHasKey('storageGib', (new Database())->serialise());
+        self::assertArrayNotHasKey('storageGib', (new Database('postgres'))->serialise());
         self::assertSame('ocr_scratch', $encoded['storage'][0]['key']);
     }
 

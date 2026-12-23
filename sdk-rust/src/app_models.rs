@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::measurement::null_as_empty;
+use crate::AppModelQuantityResult;
+use crate::wire::null_as_empty;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -35,43 +36,4 @@ pub struct AppModelRun {
     pub source_forecast_run_uuid: Option<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub quantities: Vec<AppModelQuantityResult>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AppModelQuantityResult {
-    pub name: String,
-    pub summary: Option<AppModelQuantitySummary>,
-    pub error: Option<AppModelQuantityError>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppModelQuantitySummary {
-    pub mean: f64,
-    pub std_dev: f64,
-    pub percentiles: AppModelPercentiles,
-    pub histogram: AppModelHistogram,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AppModelPercentiles {
-    pub p5: f64,
-    pub p25: f64,
-    pub p50: f64,
-    pub p75: f64,
-    pub p95: f64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AppModelHistogram {
-    pub min: f64,
-    pub max: f64,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub counts: Vec<u32>,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct AppModelQuantityError {
-    pub code: String,
-    pub detail: String,
 }

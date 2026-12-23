@@ -1,4 +1,6 @@
-import type { ProblemDetails, RequestOptions } from "./index.js";
+import type { ListSupportTicketsResponse, OpenSupportTicketResponse, SupportPublicTicketSummary, SupportRequester } from "./account-help.js";
+import type { ProblemDetails } from "./index.js";
+import type { RequestOptions } from "./request.js";
 /** Support API problem codes returned by support-api. */
 export declare const SUPPORT_ERROR_CODES: {
     readonly NOT_ENABLED: "support_not_enabled";
@@ -47,46 +49,12 @@ export type OpenSupportTicketRequest = {
     links?: SupportTicketLink[];
     attachmentUuids?: string[];
 };
-export type OpenSupportTicketResponse = {
-    ticketUuid: string;
-    number: number;
-    statusSlug: string;
-    subject: string;
-    openedAt: string;
-    lastSequence: number;
-    messageUuid?: string;
-};
-export type SupportRequester = {
-    requesterUuid: string;
-    userId?: string;
-    name: string;
-    email?: string;
-    emailVerified?: boolean;
-    createdAt: string;
-};
-export type SupportPublicTicketSummary = {
-    ticketUuid: string;
-    number: number;
-    statusSlug: string;
-    subject: string;
-    accountId: string;
-    openedAt: string;
-    lastMessageAt: string;
-    resolvedAt?: string;
-    lastSequence: number;
-    unreadCount: number;
-};
 export type ListSupportTicketsQuery = {
     accountId: string;
     userId?: string;
     status?: string;
     limit?: number;
     cursor?: string;
-};
-export type ListSupportTicketsResponse = {
-    items: SupportPublicTicketSummary[];
-    totalCount: number;
-    nextCursor?: string;
 };
 export type SupportPublicTicketDetail = {
     ticket: SupportPublicTicketSummary;

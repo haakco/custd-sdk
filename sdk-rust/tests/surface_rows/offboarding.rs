@@ -99,9 +99,9 @@ pub fn rows() -> Vec<Row> {
             |c| {
                 drop(c.custd.execute_offboarding(
                     "r-1",
-                    &body::<OffboardingExecuteRequest>(
+                    Some(&body::<OffboardingExecuteRequest>(
                         r#"{"waiver_reason":"x","waiver_role":"x","waiver_timestamp":"x"}"#,
-                    ),
+                    )),
                 ))
             },
             round_trip::<TenantOffboardingReceipt>,

@@ -1,44 +1,47 @@
-import type { SiteAIPlatformUsage, SiteAIUsagePeriod } from "./admin-site-ai.js";
-import type { RequestOptions } from "./index.js";
-/** The Site Insights task names; newer tasks may appear. */
-export declare const SiteInsightsTaskName: {
-    readonly SiteChecks: "site-checks";
-    readonly SiteAudits: "site-audits";
-    readonly SiteSearchImports: "site-search-imports";
-    readonly SiteWebData: "site-web-data";
-    readonly SiteWebGraph: "site-web-graph";
-    readonly SiteAccessLogs: "site-access-logs";
-    readonly SiteSearchPool: "site-search-pool";
+import { type ApiRequester, type RequestOptions } from "./request.js";
+import type { SiteAIUsagePeriod, SiteAIUsageRow } from "./shared-types.js";
+/** Site ai platform usage. */
+export type SiteAIPlatformUsage = {
+    samplingMonthlyCapUsdMicros: number;
+    period: SiteAIUsagePeriod;
+    from: string;
+    until: string;
+    rows: SiteAIUsageRow[];
 };
-/** One count of work a task has waiting, with what it means. */
+/** Site insights backlog. */
 export type SiteInsightsBacklog = {
     name: string;
     count: number;
     meaning: string;
 };
-export type SiteInsightsTaskStatus = {
-    /** A SiteInsightsTaskName value. */
-    taskName: string;
-    registered: boolean;
-    enabled: boolean;
-    nextRunAt?: string;
-    lastRunAt?: string;
-    lastRunStatus?: string;
-    lastFailureAt?: string;
-    lastFailure?: string;
-    backlog: SiteInsightsBacklog[];
-};
+/** Site insights task list. */
 export type SiteInsightsTaskList = {
     generatedAt: string;
     tasks: SiteInsightsTaskStatus[];
 };
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Site insights task status. */
+export type SiteInsightsTaskStatus = {
+    taskName: string;
+    /** False when this deployment's scheduler never registered the task. */
+    registered: boolean;
+    enabled: boolean;
+    backlog: SiteInsightsBacklog[];
+    lastFailure?: string;
+    /** Start of the newest failed run among the recent runs. */
+    lastFailureAt?: string;
+    lastRunAt?: string;
+    lastRunStatus?: string;
+    nextRunAt?: string;
+};
+/** Site Insights across the platform: background tasks and AI use. */
 export declare class SiteInsightsAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
-    /** Reads every Site Insights task's schedule, last outcome and backlog. System administrators only. */
-    listTasks(options?: RequestOptions): Promise<SiteInsightsTaskList>;
-    /** Reads AI usage across tenants. System administrators only. */
+    constructor(request: ApiRequester);
+    /**
+     * Read platform-wide Site Insights AI usage for a UTC period.
+     * @param period UTC day or current or previous UTC month. Default month.
+     */
     getAIUsage(period?: SiteAIUsagePeriod, options?: RequestOptions): Promise<SiteAIPlatformUsage>;
+    /** List the Site Insights scheduler tasks with their state and backlog. */
+    listTasks(options?: RequestOptions): Promise<SiteInsightsTaskList>;
 }
-export {};

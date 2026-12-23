@@ -27,23 +27,22 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Protocol, TypedDict, cast
 
+from .app_discovery import NativeSignInBlock
+
+__all__ = [
+    "KeyringNativeTokenStore",
+    "MemoryNativeTokenStore",
+    "NativeDeviceInstructions",
+    "NativeSignIn",
+    "NativeStoredTokens",
+    "NativeTokenStore",
+    "Opener",
+]
+
+
 _DEFAULT_SCOPES = ("openid", "profile", "offline_access")
 _REFRESH_SKEW_SECONDS = 30
 _DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
-
-
-class NativeSignInBlock(TypedDict):
-    """The ``nativeSignIn`` block of a hosted app's ``/.well-known/custd.json``."""
-
-    issuer: str
-    authorizationEndpoint: str
-    tokenEndpoint: str
-    clientId: str
-    audience: str
-    redirectUris: list[str]
-    endSessionEndpoint: str
-    deviceEndpoint: str
-    customScheme: str
 
 
 class NativeStoredTokens(TypedDict):

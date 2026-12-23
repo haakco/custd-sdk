@@ -5,11 +5,8 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::error::{ApiError, Error, Problem};
-use crate::transport::{
-    HttpRequest, HttpResponse, HttpStream, Method, Transport, UreqTransport, percent_encode,
-};
-use crate::{Result, SDK_IDENTITY};
+use crate::transport::{HttpRequest, HttpResponse, HttpStream, Method, Transport, UreqTransport};
+use crate::{ApiError, Error, Problem, Result, SDK_IDENTITY};
 
 /// The signed-in Custd API: measurement projects, observations, estimates and forecasts.
 ///
@@ -20,6 +17,7 @@ pub struct CustdClient {
     base_url: String,
     access_token: String,
     acting_company: Option<String>,
+    owning_user: Option<String>,
     pub(crate) transport: Arc<dyn Transport>,
 }
 
@@ -29,12 +27,14 @@ impl CustdClient {
             base_url: trim_base_url(base_url.into()),
             access_token: access_token.into(),
             acting_company: None,
+            owning_user: None,
             transport: Arc::new(UreqTransport::new()),
         }
     }
 
     /// Names the client company a system administrator acts for. Billing calls send it as the
-    /// `companySlug` query. The ingest cleanup-job routes read the tenant only from
+    /// `companySlug` query, except the purchase handoff and capacity offer calls, which act for no
+    /// other company. The ingest cleanup-job routes read the tenant only from
     /// `X-Custd-Effective-Company`, and the server then requires an active support grant for that
     /// company. Other calls never send it.
     pub fn with_acting_company(mut self, company_slug: impl Into<String>) -> Self {
@@ -42,13 +42,20 @@ impl CustdClient {
         self
     }
 
-    /// The `X-Custd-Effective-Company` header for the cleanup-job routes, when one is set.
-    pub(crate) fn acting_company_header(&self) -> Vec<(&'static str, &str)> {
-        self.acting_company
-            .as_deref()
-            .map(|company| (EFFECTIVE_COMPANY_HEADER, company))
-            .into_iter()
-            .collect()
+    pub(crate) fn acting_company(&self) -> Option<&str> {
+        self.acting_company.as_deref()
+    }
+
+    /// Names the platform user a machine credential acts for, who must be a member of its company.
+    /// Custd refuses a machine credential without it on the hosted-app and auth-project routes. It is
+    /// sent there as `X-Custd-Owning-User-UUID` and on no other call; a person never needs it.
+    pub fn with_owning_user(mut self, user_uuid: impl Into<String>) -> Self {
+        self.owning_user = Some(user_uuid.into());
+        self
+    }
+
+    pub(crate) fn owning_user(&self) -> Option<&str> {
+        self.owning_user.as_deref()
     }
 
     pub(crate) fn call<T: DeserializeOwned>(
@@ -58,27 +65,6 @@ impl CustdClient {
         body: Option<&impl Serialize>,
     ) -> Result<T> {
         self.call_with_headers(method, path, &[], body)
-    }
-
-    /// [`CustdClient::call`] on a billing route, for the acting company when one is set.
-    pub(crate) fn call_billing<T: DeserializeOwned>(
-        &self,
-        method: Method,
-        path: &str,
-        body: Option<&impl Serialize>,
-    ) -> Result<T> {
-        match self.acting_company.as_deref() {
-            Some(company) if !company.is_empty() => {
-                let separator = if path.contains('?') { '&' } else { '?' };
-                let company = percent_encode(company);
-                self.call(
-                    method,
-                    &format!("{path}{separator}companySlug={company}"),
-                    body,
-                )
-            }
-            _ => self.call(method, path, body),
-        }
     }
 
     /// [`CustdClient::call`] with extra request headers, such as [`IDEMPOTENCY_KEY`].
@@ -180,8 +166,21 @@ impl CustdClient {
 /// The header that makes a retried write safe: a repeat with the same key returns the first answer.
 pub(crate) const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
 
-/// The header that asks for grant-backed support context for one client company.
-const EFFECTIVE_COMPANY_HEADER: &str = "X-Custd-Effective-Company";
+/// The header that names the client company a system administrator acts for.
+pub(crate) const ACTING_COMPANY: &str = "X-Custd-Effective-Company";
+
+/// The header that names the platform user a machine credential acts for.
+pub(crate) const OWNING_USER: &str = "X-Custd-Owning-User-UUID";
+
+/// The headers that have a value.
+pub(crate) fn given_headers<'a>(
+    headers: &[(&'static str, Option<&'a str>)],
+) -> Vec<(&'static str, &'a str)> {
+    headers
+        .iter()
+        .filter_map(|(name, value)| value.filter(|v| !v.is_empty()).map(|v| (*name, v)))
+        .collect()
+}
 
 /// A JSON call that carries no Custd bearer token: a public route, or one with its own key header.
 pub(crate) fn call_public<T: DeserializeOwned>(
@@ -196,12 +195,20 @@ pub(crate) fn call_public<T: DeserializeOwned>(
     decode(&execute(&UreqTransport::new(), &request)?.body)
 }
 
+/// Reads a file from a public route.
+pub(crate) fn fetch_public(base_url: &str, path: &str) -> Result<HttpResponse> {
+    let url = format!("{}{path}", trim_base_url(base_url.to_owned()));
+    let request = json_request(Method::Get, url, Vec::new(), None::<&()>)?;
+    execute(&UreqTransport::new(), &request)
+}
+
 impl fmt::Debug for CustdClient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CustdClient")
             .field("base_url", &self.base_url)
             .field("access_token", &"<redacted>")
             .field("acting_company", &self.acting_company)
+            .field("owning_user", &self.owning_user)
             .finish()
     }
 }
@@ -307,13 +314,9 @@ pub(crate) fn checked(response: HttpResponse) -> Result<HttpResponse> {
         return Ok(response);
     }
     let problem = serde_json::from_slice::<Problem>(&response.body).ok();
-    let request_id = header.filter(|id| !id.is_empty()).or_else(|| {
-        let problem = problem.as_ref()?;
-        problem
-            .request_id
-            .clone()
-            .or_else(|| problem.trace_id.clone())
-    });
+    let request_id = header
+        .filter(|id| !id.is_empty())
+        .or_else(|| problem.as_ref()?.trace_id.clone());
     Err(Error::Api(ApiError {
         status: response.status,
         problem: problem.map(Box::new),

@@ -67,7 +67,7 @@ class QueueTransport:
 class SiteMonitorReportTest(unittest.TestCase):
     def send(self, receipt: object) -> Opener:
         opener = Opener(Response(200, receipt))
-        with mock.patch("custd.client._NO_REDIRECT_OPENER.open", opener):
+        with mock.patch("custd.transport._NO_REDIRECT_OPENER.open", opener):
             submit_site_heartbeat(DESTINATION, REPORT)
         return opener
 

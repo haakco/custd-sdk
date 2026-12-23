@@ -4,10 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
-use HaakCo\Custd\Admin\ProtectedDomain\ProtectedDomain;
 use HaakCo\Custd\Admin\ProtectedDomain\ProtectedDomainExport;
-use HaakCo\Custd\Admin\ProtectedDomain\ProtectedDomainSyncAddRequest;
-use HaakCo\Custd\Admin\ProtectedDomain\ProtectedDomainSyncRemoveRequest;
 use HaakCo\Custd\Fields;
 
 /**
@@ -16,15 +13,10 @@ use HaakCo\Custd\Fields;
  */
 final class ProtectedDomainSyncClient
 {
+    use ApiClient;
+    use ProtectedDomainSyncClientOperations;
+
     private const PATH = '/api/v1/protected-domains';
-
-    private readonly ApiHttp $http;
-
-    /** @param string|callable():string $token Bearer token, or a provider run per request. */
-    public function __construct(string $baseUrl, string|callable $token, ?callable $transport = null)
-    {
-        $this->http = new ApiHttp($baseUrl, $token, $transport);
-    }
 
     /**
      * Read the whole protected list. Pass the last export's etag: null means it is unchanged (304) and the
@@ -44,22 +36,5 @@ final class ProtectedDomainSyncClient
             Fields::jsonObject(json_decode($body ?? 'null', false, flags: JSON_THROW_ON_ERROR), "GET {$path} response"),
             $answer['headers']['etag'] ?? null,
         );
-    }
-
-    /**
-     * Protect a name. Repeating it returns the existing name.
-     */
-    public function addProtectedDomain(ProtectedDomainSyncAddRequest $request): ProtectedDomain
-    {
-        return ProtectedDomain::fromPayload($this->http->object('POST', self::PATH, [], $request->serialise()));
-    }
-
-    /**
-     * Stop protecting a name staff added. ProtectedDomainProblemCode::NOT_FOUND means it is already removed and
-     * ProtectedDomainProblemCode::RANKING that only the ranking protects it.
-     */
-    public function removeProtectedDomain(string $name, ProtectedDomainSyncRemoveRequest $request): void
-    {
-        $this->http->none('DELETE', self::PATH . '/' . rawurlencode($name), [], $request->serialise());
     }
 }

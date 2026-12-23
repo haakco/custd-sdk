@@ -11,8 +11,9 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import CustdClient, RequestError, SiteReport
 from custd._wire import decode
-from custd.client import AdminStream
-from custd.ingest_operations import EFFECTIVE_COMPANY_HEADER, ErrorCaptureClient
+from custd.client import EFFECTIVE_COMPANY_HEADER
+from custd.ingest_operations import ErrorCaptureClient
+from custd.transport import AdminStream
 
 
 class RecordingTransport:
@@ -66,6 +67,9 @@ class WireTest(unittest.TestCase):
         job = {"jobUuid": "job-1", "items": [], "approval": {}}
         calls = (
             lambda c: c.admin.ingest.list_cleanup_jobs(),
+            lambda c: c.admin.ingest.create_cleanup_job(
+                {"approvedS3Prefixes": ["p/"], "jetStream": [], "approval": {"expiresAt": "2026-12-31T00:00:00Z"}}
+            ),
             lambda c: c.admin.ingest.get_cleanup_job("job-1"),
             lambda c: c.admin.ingest.get_cleanup_job_proof("job-1"),
             lambda c: c.admin.ingest.cancel_cleanup_job("job-1"),

@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.185.0";
+    public const VERSION = "3.186.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -100,9 +100,8 @@ final class CustdClient
      *     - `acting_company_slug`: string|null The company a system
      *       administrator's billing calls and ingest-api cleanup jobs act for.
      *       {@see storefronts()} sends it as the `companySlug` query, and the
-     *       cleanup-job list, read, proof and cancel calls send it as
-     *       `X-Custd-Effective-Company`; unset, the credential's own company
-     *       applies.
+     *       cleanup-job calls send it as `X-Custd-Effective-Company`; unset,
+     *       the credential's own company applies.
      *     - `admin_http_client`: callable|null Custom admin HTTP transport.
      *       When provided, it receives
      *       `(string $method, string $url, array|string|null $body, string $token, array<string, string> $headers)`
@@ -456,7 +455,7 @@ final class CustdClient
 
     /**
      * Operate the tenant's stored events on ingest-api. The `acting_company_slug` option is sent
-     * as X-Custd-Effective-Company on the cleanup-job list, read, proof and cancel calls only,
+     * as X-Custd-Effective-Company on the cleanup-job calls only,
      * where ingest-api reads a system administrator's tenant; no other ingest call carries it.
      */
     public function ingestOperations(): Ingest\OperationsClient
@@ -704,7 +703,7 @@ final class CustdClient
             }
 
             return RawIngest\RawIngestResult::fromPayload(
-                json_decode($result["body"], false, flags: JSON_THROW_ON_ERROR)
+                Fields::jsonObject(json_decode($result["body"], false, flags: JSON_THROW_ON_ERROR), "raw ingest response")
             );
         } catch (\UnexpectedValueException | \JsonException $error) {
             // The 202 arrived but its body cannot be read, so acceptance is unknown.

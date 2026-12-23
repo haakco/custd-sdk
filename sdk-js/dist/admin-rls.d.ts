@@ -1,66 +1,9 @@
-/**
- * Row-level security status and reconciliation plans. A plan records the policy state the catalogue
- * expects; executing it converges the live database and returns a diff plus the SQL that undoes it.
- * Creating and executing a plan both require an idempotency key.
- */
-import type { RequestOptions } from "./index.js";
-/** One table's row-level security policy. */
-export type RlsPolicySpec = {
-    enabled: boolean;
-    force: boolean;
-    policy_name: string;
-};
-/** One table's live policy compared with the catalogue. */
-export type RlsTableDiff = {
-    table: string;
-    classification: string;
-    drift: boolean;
-    desired?: RlsPolicySpec;
-    live?: RlsPolicySpec;
-    reason?: string;
-};
-export type RlsStatus = {
-    catalog_version: string;
-    catalog_digest: string;
-    tables: RlsTableDiff[];
-};
-/** A table's policy before and after reconciliation. */
-export type RlsPolicyDiff = {
-    table: string;
-    converged: boolean;
-    desired: RlsPolicySpec;
-    live: RlsPolicySpec;
-    drift: string[];
-};
-export type RlsPlanRequest = {
-    label: string;
-    git_commit: string;
-    expires_in_seconds?: number;
-};
-/** One catalogue decision the plan expects to hold. */
-export type RlsExpectedTable = {
-    table: string;
-    classification: string;
-    reason?: string;
-};
-export type RlsPlan = {
-    plan_uuid: string;
-    label: string;
-    git_commit: string;
-    catalog_version: string;
-    catalog_digest: string;
-    target_tables: string[];
-    expected_state: RlsExpectedTable[];
-    reversible_sql_digest: string;
-    created_at: string;
-    expires_at: string;
-    idempotency_key: string;
-    actor_id: string;
-};
+import { type ApiRequester, type RequestOptions } from "./request.js";
+/** Rls execute request. */
 export type RlsExecuteRequest = {
     force?: boolean;
 };
-export type RlsExecuteOutcome = "attempted" | "success" | "failure";
+/** Rls execute response. */
 export type RlsExecuteResponse = {
     plan_uuid: string;
     outcome: RlsExecuteOutcome;
@@ -69,6 +12,45 @@ export type RlsExecuteResponse = {
     started_at: string;
     finished_at: string;
 };
+/** Rls execute response outcome. */
+export type RlsExecuteOutcome = "attempted" | "success" | "failure";
+/** Rls plan. */
+export type RlsPlan = {
+    plan_uuid: string;
+    label: string;
+    git_commit: string;
+    catalog_version: string;
+    catalog_digest: string;
+    target_tables: string[];
+    /** The catalogue's decision for every table when the plan was made. */
+    expected_state: RlsExpectedTable[];
+    reversible_sql_digest: string;
+    created_at: string;
+    expires_at: string;
+    idempotency_key: string;
+    actor_id: string;
+};
+/** Rls plan request. */
+export type RlsPlanRequest = {
+    label: string;
+    git_commit: string;
+    expires_in_seconds?: number;
+};
+/** Rls policy diff. */
+export type RlsPolicyDiff = {
+    table: string;
+    desired: RlsPolicySpec;
+    live: RlsPolicySpec;
+    converged: boolean;
+    drift?: string[];
+};
+/** Rls policy spec. */
+export type RlsPolicySpec = {
+    enabled: boolean;
+    force: boolean;
+    policy_name: string;
+};
+/** Rls proof response. */
 export type RlsProof = {
     plan_uuid: string;
     diff: RlsPolicyDiff[];
@@ -78,17 +60,40 @@ export type RlsProof = {
     attempted_at: string;
     completed_at: string;
 };
-/** Plan creation and execution are rejected without an idempotency key. */
-export type RlsIdempotentOptions = RequestOptions & {
-    idempotencyKey: string;
+/** Rls status. */
+export type RlsStatus = {
+    catalog_version: string;
+    catalog_digest: string;
+    tables: RlsTableDiff[];
 };
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Rls table decision. */
+export type RlsExpectedTable = {
+    classification: RlsExpectedTableClassification;
+    table: string;
+    /** Why the table is not tenant-enforced. */
+    reason?: string;
+};
+/** Rls table decision classification. */
+export type RlsExpectedTableClassification = "tenant_enforced" | "deferred_with_reason" | "operator_only" | "global_reference";
+/** Rls table diff. */
+export type RlsTableDiff = {
+    table: string;
+    classification: string;
+    drift: boolean;
+    desired?: RlsPolicySpec;
+    live?: RlsPolicySpec;
+    reason?: string;
+};
+/** Row-level security state and repair. */
 export declare class RlsAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
-    status(options?: RequestOptions): Promise<RlsStatus>;
-    createPlan(body: RlsPlanRequest, options: RlsIdempotentOptions): Promise<RlsPlan>;
-    executePlan(planUuid: string, body: RlsExecuteRequest, options: RlsIdempotentOptions): Promise<RlsExecuteResponse>;
+    constructor(request: ApiRequester);
+    /** Create an RLS reconciliation plan. */
+    createPlan(body: RlsPlanRequest, options?: RequestOptions): Promise<RlsPlan>;
+    /** Execute an RLS reconciliation plan. */
+    executePlan(planUuid: string, body: RlsExecuteRequest, options?: RequestOptions): Promise<RlsExecuteResponse>;
+    /** Get an RLS reconciliation plan proof. */
     getPlanProof(planUuid: string, options?: RequestOptions): Promise<RlsProof>;
+    /** Get RLS catalog status. */
+    status(options?: RequestOptions): Promise<RlsStatus>;
 }
-export {};

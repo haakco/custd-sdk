@@ -183,7 +183,7 @@ fn limit_export_rows() -> Vec<Row> {
             |c| {
                 let _ = c.custd.request_app_hosting_database_export(
                     &env(),
-                    &AppHostingDatabaseExportRequest::default(),
+                    Some(&AppHostingDatabaseExportRequest::default()),
                 );
             },
             round_trip::<AppHostingDatabaseExport>,

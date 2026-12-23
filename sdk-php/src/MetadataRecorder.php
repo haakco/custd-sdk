@@ -65,20 +65,14 @@ final class MetadataRecorder
     }
 
     /**
-     * The ID a refusal carries: the last answer's X-Request-Id, else the first non-empty fallback (the flat
-     * envelope's requestId, then the problem's traceId).
+     * The ID a refusal carries: the last answer's X-Request-Id, else the fallback: the flat envelope's
+     * requestId or the problem's traceId.
      *
      * @internal
      */
-    public static function refusalRequestId(string ...$fallbacks): string
+    public static function refusalRequestId(string $fallback): string
     {
-        foreach ([self::$answerRequestId, ...$fallbacks] as $candidate) {
-            if ($candidate !== '') {
-                return $candidate;
-            }
-        }
-
-        return '';
+        return self::$answerRequestId !== '' ? self::$answerRequestId : $fallback;
     }
 
     /**

@@ -1,29 +1,23 @@
+import type { ClientSetupOAuthPurposeProfile } from "./admin-client-setup-calls.js";
+import { clientSetupPurposeProfiles } from "./admin-client-setup-checks.js";
+import { AdminOAuthClientNamespace } from "./admin-oauth-clients.js";
 import {
-  type OffboardingAcknowledgeResponse,
   OffboardingClient,
   type OffboardingDownloadResponse,
   type OffboardingDownloadStream,
-  type OffboardingExecuteResponse,
-  type OffboardingExportResponse,
-  type OffboardingPreviewResponse,
-  type OffboardingReceiptResponse,
 } from "./admin-offboarding.js";
 import type {
-  AdminOAuthClient,
-  AdminOAuthClientSecretResponse,
-  ClientSetupOAuthPurposeProfile,
-  RequestOptions,
-  RuntimeReadinessOptions,
-  RuntimeReadinessResult,
-} from "./index.js";
-import { checkRuntimeReadiness } from "./runtime-readiness.js";
-
-export type BackendLifecycleRequester = <T>(
-  method: string,
-  path: string,
-  body?: unknown,
-  options?: RequestOptions,
-) => Promise<T>;
+  OffboardingExportResponse,
+  OffboardingPreviewResponse,
+  OffboardingReceiptResponse,
+  OffboardingRequest,
+} from "./admin-offboarding-calls.js";
+import type { ApiRequester, RequestOptions } from "./request.js";
+import {
+  checkRuntimeReadiness,
+  type RuntimeReadinessOptions,
+  type RuntimeReadinessResult,
+} from "./runtime-readiness.js";
 
 export type BackendLifecycleDownloader = (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>;
 
@@ -135,19 +129,11 @@ export type CompleteOffboardingResult = {
   export?: OffboardingExportResponse;
   download: OffboardingDownloadResponse;
   exportDelivery: ExportDeliveryVerificationResult;
-  acknowledgement: OffboardingAcknowledgeResponse;
-  execution: OffboardingExecuteResponse;
+  acknowledgement: OffboardingRequest;
+  execution: OffboardingReceiptResponse;
   receipt: OffboardingReceiptResponse;
   zeroState: ZeroStateReconciliationResult;
 };
-
-const purposeProfiles: readonly ClientSetupOAuthPurposeProfile[] = [
-  "ingest",
-  "schema",
-  "reporting",
-  "lifecycle",
-  "broker",
-];
 
 function nonEmpty(value: unknown): value is string {
   return typeof value === "string" && value.trim() !== "";
@@ -158,7 +144,7 @@ function requireText(name: string, value: unknown): asserts value is string {
 }
 
 function requirePurpose(value: unknown): asserts value is ClientSetupOAuthPurposeProfile {
-  if (!purposeProfiles.includes(value as ClientSetupOAuthPurposeProfile)) {
+  if (!clientSetupPurposeProfiles.includes(value as ClientSetupOAuthPurposeProfile)) {
     throw new Error(`Custd lifecycle does not support credential purpose "${String(value)}"`);
   }
 }
@@ -170,8 +156,8 @@ function requireRequestUuid(value: unknown, expected: string, step: string): voi
 }
 
 function requireReceipt(receipt: OffboardingReceiptResponse): void {
-  if (receipt.finalState !== "complete") {
-    throw new Error(`Custd lifecycle receipt is not complete (state ${receipt.finalState || "unknown"})`);
+  if (receipt.final_state !== "complete") {
+    throw new Error(`Custd lifecycle receipt is not complete (state ${receipt.final_state || "unknown"})`);
   }
 }
 
@@ -226,31 +212,20 @@ function validateOffboarding(options: CompleteOffboardingOptions): void {
 
 export class BackendLifecycleClient {
   private readonly offboarding: OffboardingClient;
+  private readonly oauthClients: AdminOAuthClientNamespace;
 
-  constructor(
-    private readonly request: BackendLifecycleRequester,
-    offboardingDownload: BackendLifecycleDownloader,
-  ) {
+  constructor(request: ApiRequester, offboardingDownload: BackendLifecycleDownloader) {
     this.offboarding = new OffboardingClient(request, offboardingDownload);
+    this.oauthClients = new AdminOAuthClientNamespace(request);
   }
 
   async rotateCredential(options: RotateCredentialOptions): Promise<RotateCredentialResult> {
     validateRotation(options);
-    const existing = await this.request<AdminOAuthClient>(
-      "GET",
-      `/oauth-clients/${encodeURIComponent(options.clientId)}`,
-      undefined,
-      options,
-    );
+    const existing = await this.oauthClients.get(options.clientId, options);
     if (existing.clientId !== options.clientId || existing.companySlug !== options.tenantSlug) {
       throw new Error("Custd lifecycle credential does not belong to the requested tenant");
     }
-    const rotated = await this.request<AdminOAuthClientSecretResponse>(
-      "POST",
-      `/oauth-clients/${encodeURIComponent(options.clientId)}/rotate-secret`,
-      undefined,
-      options,
-    );
+    const rotated = await this.oauthClients.rotateSecret(options.clientId, options);
     requireText("rotated client secret", rotated?.clientSecret);
     try {
       await options.persistSecret({

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\App;
 
+use HaakCo\Custd\Admin\ApiHttp;
+use HaakCo\Custd\Path;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIConsentRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIKeyRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIOwnerSettings;
@@ -30,7 +32,7 @@ final class SiteAIOwnerSession
      * @param string $binding The write binding from the last {@see getSettings()}, or empty to read it first.
      */
     public function __construct(
-        private readonly AppHttp $http,
+        private readonly ApiHttp $http,
         public readonly string $origin,
         #[\SensitiveParameter] public readonly string $handle,
         private string $binding = '',
@@ -73,13 +75,13 @@ final class SiteAIOwnerSession
     /** Delete one of the session tenant's own provider keys. */
     public function removeKey(string $keyUuid): SiteAISettings
     {
-        return $this->write('DELETE', '/keys/' . rawurlencode($keyUuid), null);
+        return $this->write('DELETE', '/keys/' . Path::segment($keyUuid), null);
     }
 
     /** Ask Custd to check an unchecked or refused key again. */
     public function checkKey(string $keyUuid): SiteAISettings
     {
-        return $this->write('POST', '/keys/' . rawurlencode($keyUuid) . '/check', null);
+        return $this->write('POST', '/keys/' . Path::segment($keyUuid) . '/check', null);
     }
 
     /**
@@ -105,7 +107,7 @@ final class SiteAIOwnerSession
             $headers += ['Origin' => $this->origin, self::BINDING_HEADER => $this->binding];
         }
 
-        return $this->http->object($method, self::PATH . $path, [], $body, '', $headers);
+        return $this->http->object($method, self::PATH . $path, [], $body, headers: $headers);
     }
 
     /**

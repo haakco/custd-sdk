@@ -1,9 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import {
-  installReactNativeErrorCapture,
-  MobileErrorCaptureClient,
-  type MobileErrorPayload,
-} from "./mobile-error-capture.js";
+import type { MobileErrorPayload } from "./ingest-types.js";
+import { installReactNativeErrorCapture, MobileErrorCaptureClient } from "./mobile-error-capture.js";
 
 const VALID_MOBILE_KEY = `site_mk_${"a".repeat(32)}`;
 const BASE_PAYLOAD: MobileErrorPayload = {

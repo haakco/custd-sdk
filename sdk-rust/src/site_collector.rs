@@ -13,13 +13,11 @@ use serde_json::json;
 use url::Url;
 
 use crate::client::{decode, execute, json_request, trim_base_url};
-use crate::error::Error;
-use crate::ingest::{
-    EventEnvelope, EventIngestReceipt, SendEventsRequest, SendEventsResponse, check_batch_size,
-    check_receipt, checked_batch,
-};
+use crate::ingest::{check_batch_size, check_receipt, checked_batch};
 use crate::transport::{Method, UreqTransport};
-use crate::{Result, VERSION};
+use crate::{
+    CollectorBatch, CollectorEvent, Error, EventIngestReceipt, Result, SendEventsResponse, VERSION,
+};
 
 const WRITE_KEY_PREFIX: &str = "site_pk_";
 const DEFAULT_CUSTD_API_URL: &str = "https://api.custd.com";
@@ -250,17 +248,20 @@ impl SiteCollector {
     }
 
     /// Collect one event. A receipt that does not acknowledge this event is an error.
-    pub fn collect_event(&self, event: &EventEnvelope) -> Result<EventIngestReceipt> {
+    pub fn collect_event(&self, event: &CollectorEvent) -> Result<EventIngestReceipt> {
         let receipt: EventIngestReceipt = self.post("/api/v1/collect/events", event)?;
-        check_receipt(&receipt, event)?;
+        check_receipt(&receipt, &event.event_uuid)?;
         Ok(receipt)
     }
 
     /// Collect a batch of events; every result is checked against the sent events.
-    pub fn collect_events(&self, request: &SendEventsRequest) -> Result<SendEventsResponse> {
-        check_batch_size(request)?;
+    pub fn collect_events(&self, request: &CollectorBatch) -> Result<SendEventsResponse> {
+        check_batch_size(request.events.len())?;
         let response = self.post("/api/v1/collect/events/batch", request)?;
-        checked_batch(&request.events, response)
+        checked_batch(
+            request.events.iter().map(|e| e.event_uuid.as_str()),
+            response,
+        )
     }
 
     /// Send one error to the Site's error tracking. Any 2xx answer means it was accepted.

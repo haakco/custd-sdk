@@ -1,7 +1,3 @@
-// Zero-config start for an app Custd hosts: read the app's own discovery file and
-// start tracking, error capture and sign-in as the file enables them. Starting
-// never throws; every failure comes back as a typed state the app can show.
-
 import { AppPushChannel, type AppWebSocketFactory, appRealtimeUrl, globalWebSocketFactory } from "./app-push.js";
 import {
   BrowserSignIn,
@@ -11,8 +7,6 @@ import {
   signInConfigFromDiscovery,
 } from "./browser-sign-in.js";
 import {
-  type BrowserIdentityMode,
-  type BrowserSiteConfig,
   type BrowserTracker,
   type BrowserTrackerConfig,
   createBrowserTracker,
@@ -22,6 +16,11 @@ import {
   siteConfigSchemaVersion,
 } from "./browser-tracker.js";
 import { ErrorCaptureClient, type ErrorCaptureConfig, installBrowserErrorCapture } from "./error-capture.js";
+import type { BrowserIdentityMode, BrowserSiteConfig } from "./site-config-types.js";
+
+// Zero-config start for an app Custd hosts: read the app's own discovery file and
+// start tracking, error capture and sign-in as the file enables them. Starting
+// never throws; every failure comes back as a typed state the app can show.
 
 export const HOSTED_APP_DISCOVERY_PATH = "/.well-known/custd.json";
 
@@ -322,6 +321,8 @@ async function startTracking(
 async function hostedSiteConfig(discovery: HostedAppDiscovery, fetchImpl: typeof fetch): Promise<BrowserSiteConfig> {
   if (discovery.identityMode && discovery.allowedOrigins && discovery.pageViewSchemaVersion) {
     return {
+      siteUuid: discovery.siteUuid,
+      environment: discovery.environment,
       identityMode: discovery.identityMode,
       allowedOrigins: discovery.allowedOrigins,
       pageViewSchemaVersion: discovery.pageViewSchemaVersion,
