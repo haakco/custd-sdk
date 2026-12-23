@@ -415,11 +415,11 @@ state and observation time when known, and omits a comparison for unread or unav
 (`/api/v1/schemas`). The credential names the tenant, so no slug is supplied:
 
 ```php
-use HaakCo\Custd\Schemas\EventSchemaCheckRequest;
+use HaakCo\Custd\Schemas\DryRunSchemaRequest;
 use HaakCo\Custd\Schemas\EventSchemaRegisterRequest;
 
-$check = $client->schemas()->dryRun(new EventSchemaCheckRequest(
-    "courib.delivery.created", "1.1.0", '{"type":"object"}',
+$check = $client->schemas()->dryRun(new DryRunSchemaRequest(
+    "courib.delivery.created", "1.1.0", "Delivery created", '{"type":"object"}',
 ));
 $client->schemas()->register(new EventSchemaRegisterRequest(
     "courib.delivery.created", "Delivery created", "1.1.0", '{"type":"object"}',
@@ -524,7 +524,8 @@ where the route accepts one.
   subscriptions (`statusPage()`, `subscribeToStatusPage()`,
   `confirmStatusPageSubscription()`, `unsubscribeFromStatusPage()`), a monitor's
   reports with its report path and write token (`submitSiteHeartbeat()`,
-  `submitPrivateUptime()`, `getPrivateUptimeWork()`), and an AI settings owner
+  `submitPrivateUptime()`, `getPrivateUptimeWork()`), a mobile app's error with its
+  mobile key (`submitMobileError()`), and an AI settings owner
   session from a handoff `adminSiteDomains()->ai()->createOwnerHandoff()` issued
   (`redeemSiteAIOwnerHandoff()`, then `getSettings()`, `setSettings()`,
   `setConsent()`; keep `$session->origin`, `$session->handle` and
@@ -535,7 +536,9 @@ where the route accepts one.
 - Measurement, plans and models: `adminMeasurementWork()`, `measurement()`,
   `adminTimePlanOperations()`, `adminUncertaintyModels()`.
 - Reporting and analytics: `adminReportingGenerations()`, `reportingData()`,
-  `adminAccountingEvidence()`, `analyticsReads()`, `reporting()->previewDraft()`.
+  `adminAccountingEvidence()`, `analyticsReads()` (event overview and telemetry
+  traces, logs, service health and saved queries), `reporting()->previewDraft()`.
+- The company's own help tickets with Custd: `accountHelp()`.
 - Operations: `adminOperations()`, `adminSchemaActions()`, `adminEventConfig()`,
   `adminEnvironmentPolicy()`, `adminPrivacy()`, `adminErrorIssues()`,
   `adminManagedAudit()`, `adminSystemUsage()`.
@@ -549,8 +552,10 @@ where the route accepts one.
 - Ingest: `ingestOperations()` (monitoring, diagnostics, cleanup plans and jobs)
   and `collectEvent()` / `collectEvents()` for the public browser collector. A
   system administrator's cleanup jobs act for the `acting_company_slug` client
-  option, which is sent as `X-Custd-Effective-Company` on the cleanup-job list,
-  read, proof and cancel calls only.
+  option, which is sent as `X-Custd-Effective-Company` on the cleanup-job calls.
+  `storefronts()` sends the same option as the `companySlug` query on every
+  billing call that takes one: all but the capacity offer and the calls that
+  create, read and cancel a purchase handoff.
 
 `appProfile($accessToken)->createAccountEntry()` obtains a one-use ticket that
 opens hosted account settings, with a link back to `returnPath` on the app.
@@ -676,7 +681,8 @@ the application principals a directory holds, through
 - `listPrincipalSessions`, `revokePrincipalSession`, `revokePrincipalSessions`
 - `revokePrincipalMembership`
 
-Every call takes an `AuthProject\RequestOptions`. A machine credential must name
+Every call takes an `AuthProject\RequestOptions`, except the two that set and
+clear the image override of a sign-in domain. A machine credential must name
 the platform user it acts for in `owningUserUuid`, sent as
 `X-Custd-Owning-User-UUID`; Custd validates the named user as a live member of
 the machine's own company. A human administrator's own token subject is the actor
@@ -691,6 +697,7 @@ $creation = $client->adminAuthProjects()->createProject(
         name: "Hosting EU",
         environmentSlug: "production",
         identityMode: \HaakCo\Custd\Admin\AuthProject\AuthProjectIdentityMode::ISOLATED,
+        audienceEntitlementMode: \HaakCo\Custd\Admin\AuthProject\AuthProjectAudienceEntitlementMode::ORGANISATION_MEMBERSHIP,
     ),
     new \HaakCo\Custd\Admin\AuthProject\RequestOptions(
         owningUserUuid: $owningUserUuid,

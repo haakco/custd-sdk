@@ -125,10 +125,8 @@ final class EnvironmentClient
 
     public function exportAccount(string $accountId): string
     {
-        return $this->http->rawBytes(
-            'GET',
+        return $this->http->downloadBytes(
             $this->envPath('/accounts/' . rawurlencode(self::requireId($accountId, 'accountId')) . '/export'),
-            ['Accept' => 'application/zip'],
         );
     }
 

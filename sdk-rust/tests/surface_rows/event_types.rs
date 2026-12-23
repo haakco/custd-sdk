@@ -18,11 +18,12 @@ pub fn rows() -> Vec<Row> {
         ),
         bodiless(
             "admin-api PATCH /api/v1/admin/event-types/{slug}",
-            "/api/v1/admin/event-types/s-1",
+            "/api/v1/admin/event-types/s-1?companySlug=acme",
             |c| {
                 drop(c.custd.update_event_type(
                     "s-1",
                     &body::<EventTypeConfigUpdateRequest>(r#"{"retentionDays":1}"#),
+                    Some("acme"),
                 ))
             },
         ),
@@ -81,7 +82,7 @@ pub fn rows() -> Vec<Row> {
                     "t-1",
                     "e-1",
                     &body::<SchemaActionEnableRequest>(
-                        r#"{"enabledAt":"x","eventTypeSlug":"x","tenantSlug":"x","version":"x"}"#,
+                        r#"{"eventTypeSlug":"x","tenantSlug":"x","version":"x"}"#,
                     ),
                 ))
             },

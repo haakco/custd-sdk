@@ -1,236 +1,37 @@
-"""Buyer and seller operations on a credential-scoped storefront."""
-
-from __future__ import annotations
-
-import json
-import re
-from typing import Literal, NotRequired, TypedDict, TypeVar
-from urllib.parse import urlencode
-
-from .client import AdminTransport, CustdClient, _decode_dto, problem_request_error, quote_path
-
-
-class StorefrontMoney(TypedDict):
-    currency: str
-    amountMinor: str
-
-
-class StorefrontUnitPrice(TypedDict):
-    currency: str
-    amount: str
-
-
-class StorefrontPriceRevision(TypedDict):
-    priceRevisionUuid: str
-    revision: int
-    unitPrice: StorefrontUnitPrice
-    taxTreatment: str
-    taxRate: str
-    taxLabel: str
-    effectiveFrom: str
-
-
-class StorefrontDataSpaceCapacity(TypedDict):
-    extraSpacesPerUnit: int
-    extraProducersPerSpacePerUnit: int
-
-
-class StorefrontOffer(TypedDict):
-    offerUuid: str
-    name: str
-    billingInterval: str
-    priceRevision: StorefrontPriceRevision
-    dataSpaceCapacity: NotRequired[StorefrontDataSpaceCapacity]
-    complementaryForOfferUuid: NotRequired[str]
-
-
-class StorefrontCatalogue(TypedDict):
-    offers: list[StorefrontOffer]
-    canPublish: bool
-
-
-class StorefrontPublishOffer(TypedDict):
-    offerUuid: NotRequired[str]
-    name: str
-    billingInterval: str
-    unitPrice: StorefrontUnitPrice
-    taxRate: str
-    taxLabel: str
-    effectiveFrom: NotRequired[str]
-    complementaryForOfferUuid: NotRequired[str]
-
-
-class StorefrontCartLine(TypedDict):
-    offerUuid: str
-    priceRevisionUuid: str
-    quantity: str
-
-
-class StorefrontCart(TypedDict):
-    cartUuid: str
-    revision: int
-    status: str
-    currency: str
-    createdAt: str
-    lines: list[StorefrontCartLine]
-
-
-class StorefrontLineQuantity(TypedDict):
-    quantity: str
-
-
-class StorefrontTotals(TypedDict):
-    netTotal: StorefrontMoney
-    taxTotal: StorefrontMoney
-    grossTotal: StorefrontMoney
-
-
-class StorefrontTax(TypedDict):
-    label: str
-    rate: str
-    rounding: str
-    roundingPoint: str
-    amount: StorefrontMoney
-
-
-class StorefrontServicePeriod(TypedDict):
-    start: str
-    endExclusive: str
-
-
-class StorefrontQuoteLine(TypedDict):
-    lineNumber: int
-    offerUuid: str
-    priceRevisionUuid: str
-    description: str
-    quantity: str
-    unitPrice: StorefrontUnitPrice
-    extensionRounding: str
-    servicePeriod: StorefrontServicePeriod
-    netAmount: StorefrontMoney
-    tax: StorefrontTax
-    grossAmount: StorefrontMoney
-
-
-class StorefrontQuote(TypedDict):
-    quoteUuid: str
-    cartUuid: str
-    cartRevision: int
-    issuedAt: str
-    expiresAt: str
-    lines: list[StorefrontQuoteLine]
-    totals: StorefrontTotals
-
-
-class StorefrontReceiptDelivery(TypedDict):
-    channel: str
-    notificationSourceKey: str
-    status: str
-
-
-class StorefrontReceipt(TypedDict):
-    receiptUuid: str
-    receiptNumber: str
-    invoiceUuid: str
-    paymentUuid: str
-    issuedAt: str
-    amountReceived: StorefrontMoney
-    delivery: StorefrontReceiptDelivery
-
-
-class StorefrontBillingContact(TypedDict):
-    companyUuid: str
-    name: str
-    email: str
-
-
-class StorefrontCreditNote(TypedDict):
-    creditNoteUuid: str
-    creditNoteNumber: str
-    totals: StorefrontTotals
-    invoiceUuid: NotRequired[str]
-    invoiceNumber: NotRequired[str]
-    invoiceIssuedAt: NotRequired[str]
-    issuedAt: NotRequired[str]
-    status: NotRequired[str]
-    billTo: NotRequired[StorefrontBillingContact]
-    sellerName: NotRequired[str]
-    reason: NotRequired[str]
-    lines: NotRequired[list[StorefrontQuoteLine]]
-
-
-class StorefrontAdjustmentRequest(TypedDict):
-    reason: str
-
-
-class StorefrontPurchase(TypedDict):
-    invoiceUuid: str
-    invoiceNumber: str
-    status: Literal["open", "paid"]
-    totals: StorefrontTotals
-    checkoutState: NotRequired[Literal["creating", "ready", "review_required"]]
-    paymentStatus: NotRequired[Literal["pending", "settled", "failed"]]
-    paymentUrl: NotRequired[str]
-    receipt: NotRequired[StorefrontReceipt]
-    creditNote: NotRequired[StorefrontCreditNote]
-    usage: NotRequired[UsageCertificate]
-    invoiceNotice: NotRequired[InvoiceNotice]
-    setOff: NotRequired[StorefrontSetOff]
-    activationStatus: NotRequired[str]
-    refund: NotRequired[StorefrontRefund]
-
-
-class MerchantAccount(TypedDict):
-    accountUuid: str
-    sellerCompanyUuid: str
-    merchantId: str
-    mode: str
-    revision: int
-    status: str
-    refundsEnabled: bool
-    businessTimeZone: str
-    updatedAt: str
-
-
-class MerchantAccountResponse(TypedDict):
-    account: NotRequired[MerchantAccount]
-
-
-class RevokeMerchant(TypedDict):
-    expectedRevision: int
-
-
-class StorefrontAnalyticsDestination(TypedDict):
-    siteUuid: NotRequired[str]
-    enabled: bool
-
-
-InvoiceNoticeStatus = Literal["pending", "queued", "sent", "failed", "unknown", "seller_unavailable", "review_required"]
-
-
-InvoiceNoticeReason = Literal["invalid_document", "payload_mismatch"]
-
-
-class InvoiceNotice(TypedDict):
-    status: InvoiceNoticeStatus
-    reason: NotRequired[InvoiceNoticeReason]
-
-
-UsageScheduleState = Literal["scheduled", "cancelled", "invoice_issued", "no_amount_due", "review_required"]
-
-
-class UsageSchedule(TypedDict):
-    invoiceNotice: NotRequired[InvoiceNotice]
-    enrollmentUuid: str
-    state: UsageScheduleState
-    consentedAt: str
-    attempts: int
-    nextAttemptAt: NotRequired[str]
-    completedAt: NotRequired[str]
-    invoiceUuid: NotRequired[str]
-    reason: NotRequired[str]
-
-
+# Generated by tools/sdkgen from the Custd API description. Do not edit.
+"""Selling partners: invitations, terms, fees and payouts."""
+
+from typing import Annotated, Literal, NotRequired, TypedDict
+
+from ._checks import storefront_money
+from ._wire import (
+    SECRET,
+    Caller,
+    decode,
+    segment,
+    send,
+)
+
+# Account mode.
+MerchantAccountMode = Literal["live", "test"]
+
+# Account status.
+MerchantAccountStatus = Literal["active", "revoked"]
+
+# Accounting export source gaps.
+AccountingGap = Literal[
+    "provider_fee_evidence_missing",
+    "provider_net_deposit_evidence_missing",
+    "provider_settlement_batch_reference_missing",
+]
+
+# Accounting movement fee kind.
+AccountingFeeKind = Literal["product_fee", "referral_fee"]
+
+# Accounting payment posting basis.
+AccountingPostingBasis = Literal["provider_received_at", "recorded_received_date", "verification_date"]
+
+# Accounting record kind.
 AccountingRecordKind = Literal[
     "invoice",
     "credit_note",
@@ -244,28 +45,236 @@ AccountingRecordKind = Literal[
     "partner_referral_projection_gap",
 ]
 
+# Cart status.
+StorefrontCartStatus = Literal["open", "checked_out"]
+
+# Invoice notice reason.
+InvoiceNoticeReason = Literal["invalid_document", "payload_mismatch"]
+
+# Invoice notice status.
+InvoiceNoticeStatus = Literal["pending", "queued", "sent", "failed", "unknown", "seller_unavailable", "review_required"]
+
+# Invoice status.
+StorefrontInvoiceStatus = Literal["open", "paid"]
+
+# Issue usage result status.
+UsageIssuanceStatus = Literal["invoice_issued", "no_amount_due"]
+
+# Partner settlement preference mode.
+PartnerSettlementMode = Literal["payout", "set_off"]
+
+# Partner tax disclosure status.
+PartnerTaxStatus = Literal["registered", "not_registered"]
+
+# Omitted means no interval.
+StorefrontBillingInterval = Literal["", "month"]
+
+# Purchase view activation status.
+StorefrontPurchaseActivationStatus = Literal["pending", "applied", "review_required"]
+
+# Purchase view checkout state.
+StorefrontCheckoutState = Literal["creating", "ready", "review_required"]
+
+# Purchase view payment status.
+StorefrontPaymentStatus = Literal["pending", "settled", "failed"]
+
+# Referral review item event type.
+ReferralReviewEventType = Literal[
+    "billing.invoice.issued",
+    "billing.invoice.set_off",
+    "billing.invoice.set_off_reversed",
+    "billing.payment.settled",
+    "billing.payment.refunded",
+    "billing.receipt.issued",
+    "billing.credit_note.issued",
+]
+
+# Referral review retry status.
+ReferralRetryStatus = Literal["blocked", "requeued", "no_review_to_retry"]
+
+# Refund status.
+StorefrontRefundStatus = Literal["submitting", "pending", "succeeded", "review_required"]
+
+# Statement item kind.
+StorefrontPartnerMovementKind = Literal["accrual", "reversal"]
+
+# Usage enrollment item status.
+UsageEnrollmentItemStatus = Literal["awaiting_cutoff", "awaiting_closure", "certified", "invoice_issued"]
+
+# Usage schedule consent basis.
+UsageConsentBasis = Literal["company_member", "superadmin", "platform_operator"]
+
+# Usage schedule reason.
+UsageScheduleReason = Literal[
+    "coverage_pending", "billing_unavailable", "contact_unavailable", "support_automation_off"
+]
+
+# Usage schedule state.
+UsageScheduleState = Literal["scheduled", "cancelled", "invoice_issued", "no_amount_due", "review_required"]
+
+# Window evidence state.
+UsageWindowEvidenceState = Literal["final", "corrected", "certified"]
+
+
+class AcceptBillingPartnerInvitationRequest(TypedDict):
+    """Accept partner invitation."""
+
+    code: Annotated[str, SECRET]
+
+
+class AcceptedBillingPartnerInvitation(TypedDict):
+    """Accepted partner invitation."""
+
+    sellerCompanyName: str
+
+
+class MerchantAccount(TypedDict):
+    """Account."""
+
+    accountUuid: str
+    sellerCompanyUuid: str
+    merchantId: str
+    mode: MerchantAccountMode
+    revision: int
+    status: MerchantAccountStatus
+    refundsEnabled: bool
+    businessTimeZone: str
+    updatedAt: str
+
+
+class StorefrontUnitPrice(TypedDict):
+    """Unit price."""
+
+    currency: str
+    amount: str
+
+
+class StorefrontServicePeriod(TypedDict):
+    """Service period."""
+
+    start: str
+    endExclusive: str
+
+
+class StorefrontMoney(TypedDict):
+    """Money."""
+
+    currency: str
+    # Whole number sent as a string.
+    amountMinor: str
+
+
+class StorefrontTax(TypedDict):
+    """Tax."""
+
+    label: str
+    rate: str
+    rounding: str
+    roundingPoint: str
+    amount: StorefrontMoney
+
+
+class StorefrontQuoteLine(TypedDict):
+    """Quote line."""
+
+    lineNumber: int
+    offerUuid: str
+    priceRevisionUuid: str
+    description: str
+    quantity: str
+    unitPrice: StorefrontUnitPrice
+    extensionRounding: str
+    servicePeriod: StorefrontServicePeriod
+    netAmount: StorefrontMoney
+    tax: StorefrontTax
+    grossAmount: StorefrontMoney
+
+
+class StorefrontTotals(TypedDict):
+    """Totals."""
+
+    netTotal: StorefrontMoney
+    taxTotal: StorefrontMoney
+    grossTotal: StorefrontMoney
+
 
 class AccountingDocument(TypedDict):
+    """Accounting document."""
+
     number: str
     issuedAt: str
     lines: list[StorefrontQuoteLine]
     totals: StorefrontTotals
 
 
-AccountingPostingBasis = Literal["provider_received_at", "recorded_received_date", "verification_date"]
+class AccountingEarningAllocation(TypedDict):
+    """Accounting earning allocation."""
+
+    earningMovementUuid: str
+    amountMinor: str
+
+
+class AccountingMovement(TypedDict):
+    """Accounting movement."""
+
+    feeKind: AccountingFeeKind
+    partnerCompanyUuid: str
+    paymentUuid: str
+    termsUuid: str
+    lineNumber: int
+    availableOn: str
+    partnerDelta: StorefrontMoney
+    sellerCutDelta: StorefrontMoney
+    originalMovementUuid: NotRequired[str]
+
+
+class AccountingPayout(TypedDict):
+    """Accounting payout."""
+
+    partnerCompanyUuid: str
+    amount: StorefrontMoney
+    externalReference: str
+    paidAt: str
+    preferenceUuid: str
+    taxDisclosureUuid: str
+    allocations: list[AccountingEarningAllocation]
+
+
+class AccountingProjectionGap(TypedDict):
+    """Accounting projection gap."""
+
+    outcome: str
+    failureCode: NotRequired[str]
+
+
+class AccountingSetOff(TypedDict):
+    """Accounting set off."""
+
+    setOffUuid: str
+    partnerCompanyUuid: str
+    amount: StorefrontMoney
+    occurredAt: str
+    preferenceUuid: str
+    taxDisclosureUuid: str
+    allocations: list[AccountingEarningAllocation]
+    creditNoteUuid: NotRequired[str]
 
 
 class AccountingPayment(TypedDict):
+    """Accounting payment."""
+
     amount: StorefrontMoney
     verifiedAt: str
-    providerReceivedAt: NotRequired[str]
     provider: str
     providerReference: str
-    providerAccountUuid: NotRequired[str]
     postingBasis: AccountingPostingBasis
+    providerAccountUuid: NotRequired[str]
+    providerReceivedAt: NotRequired[str]
 
 
 class AccountingRefund(TypedDict):
+    """Accounting refund."""
+
     amount: StorefrontMoney
     paymentUuid: str
     processedAt: str
@@ -274,77 +283,28 @@ class AccountingRefund(TypedDict):
     providerAccountUuid: NotRequired[str]
 
 
-AccountingFeeKind = Literal["product_fee", "referral_fee"]
-
-
-class AccountingMovement(TypedDict):
-    feeKind: AccountingFeeKind
-    partnerCompanyUuid: str
-    originalMovementUuid: NotRequired[str]
-    paymentUuid: str
-    termsUuid: str
-    lineNumber: int
-    availableOn: str
-    partnerDelta: StorefrontMoney
-    sellerCutDelta: StorefrontMoney
-
-
-class AccountingEarningAllocation(TypedDict):
-    earningMovementUuid: str
-    amountMinor: str
-
-
-class AccountingPayout(TypedDict):
-    partnerCompanyUuid: str
-    amount: StorefrontMoney
-    externalReference: str
-    paidAt: str
-    preferenceUuid: str
-    taxDisclosureUuid: str
-    allocations: list[AccountingEarningAllocation]
-
-
-class AccountingSetOff(TypedDict):
-    setOffUuid: str
-    partnerCompanyUuid: str
-    amount: StorefrontMoney
-    occurredAt: str
-    creditNoteUuid: NotRequired[str]
-    preferenceUuid: str
-    taxDisclosureUuid: str
-    allocations: list[AccountingEarningAllocation]
-
-
-class AccountingProjectionGap(TypedDict):
-    outcome: str
-    failureCode: NotRequired[str]
-
-
 class AccountingRecord(TypedDict):
+    """Accounting record."""
+
     kind: AccountingRecordKind
     recordUuid: str
-    appUuid: NotRequired[str]
-    invoiceUuid: NotRequired[str]
-    invoiceNumber: NotRequired[str]
-    buyerCompanyUuid: NotRequired[str]
     postedOn: str
+    appUuid: NotRequired[str]
+    buyerCompanyUuid: NotRequired[str]
     document: NotRequired[AccountingDocument]
-    paymentAllocation: NotRequired[AccountingPayment]
-    refund: NotRequired[AccountingRefund]
+    invoiceNumber: NotRequired[str]
+    invoiceUuid: NotRequired[str]
     partnerMovement: NotRequired[AccountingMovement]
     partnerPayout: NotRequired[AccountingPayout]
-    partnerSetOff: NotRequired[AccountingSetOff]
     partnerProjectionGap: NotRequired[AccountingProjectionGap]
-
-
-AccountingGap = Literal[
-    "provider_fee_evidence_missing",
-    "provider_net_deposit_evidence_missing",
-    "provider_settlement_batch_reference_missing",
-]
+    partnerSetOff: NotRequired[AccountingSetOff]
+    paymentAllocation: NotRequired[AccountingPayment]
+    refund: NotRequired[AccountingRefund]
 
 
 class AccountingExport(TypedDict):
+    """Accounting export."""
+
     sellerCompanyUuid: str
     month: str
     businessTimeZone: str
@@ -353,455 +313,313 @@ class AccountingExport(TypedDict):
     nextAfter: NotRequired[str]
 
 
-class AccountingExportRequest(TypedDict):
-    month: str
-    businessTimeZone: str
-    after: NotRequired[str]
+class StorefrontAnalyticsDestination(TypedDict):
+    """Analytics destination."""
 
-
-class BillingPartner(TypedDict):
-    partnerCompanyUuid: str
-    name: str
-    active: bool
-
-
-class BillingPartnerPage(TypedDict):
-    partners: list[BillingPartner]
-    nextAfter: NotRequired[str]
-
-
-class BillingPartnerPageRequest(TypedDict):
-    after: NotRequired[str]
-
-
-ReferralReviewEventType = Literal["billing.payment.settled", "billing.payment.refunded"]
-
-
-class ReferralReviewItem(TypedDict):
-    attributionUuid: str
-    eventUuid: str
-    buyerCompanyUuid: str
-    partnerCompanyUuid: str
-    invoiceUuid: str
-    eventType: ReferralReviewEventType
-    failureCode: str
-    reviewedAt: str
-    firstReceivedOn: NotRequired[str]
-    retryEligible: bool
-
-
-class ReferralReviewPage(TypedDict):
-    reviews: list[ReferralReviewItem]
-    nextBefore: NotRequired[str]
-
-
-class PartnerReferralPageRequest(TypedDict):
-    before: NotRequired[str]
-
-
-class BillingPartnerSeller(TypedDict):
-    sellerCompanyUuid: str
-    name: str
-    active: bool
-
-
-class BillingPartnerSellerPage(TypedDict):
-    sellers: list[BillingPartnerSeller]
-    nextAfter: NotRequired[str]
-
-
-PartnerSettlementMode = Literal["payout", "set_off"]
-
-
-class PartnerSettlementPreference(TypedDict):
-    preferenceUuid: str
-    mode: PartnerSettlementMode
-    effectiveFrom: str
-    recordedAt: str
-
-
-class PartnerSettlementSelection(TypedDict):
-    sellerCompanyUuid: str
-    partnerCompanyUuid: str
-    current: NotRequired[PartnerSettlementPreference]
-    next: NotRequired[PartnerSettlementPreference]
-
-
-PartnerTaxStatus = Literal["registered", "not_registered"]
-
-
-class PartnerTaxDisclosure(TypedDict):
-    disclosureUuid: str
-    status: PartnerTaxStatus
-    jurisdiction: str
-    registrationNumber: NotRequired[str]
-    effectiveFrom: str
-    recordedAt: str
-
-
-class PartnerTaxDisclosureSelection(TypedDict):
-    sellerCompanyUuid: str
-    partnerCompanyUuid: str
-    current: NotRequired[PartnerTaxDisclosure]
-    next: NotRequired[PartnerTaxDisclosure]
+    enabled: bool
+    siteUuid: NotRequired[str]
 
 
 class PartnerFeeBalanceCurrency(TypedDict):
+    """Balance."""
+
     held: StorefrontMoney
     available: StorefrontMoney
     negative: StorefrontMoney
 
 
-class PartnerFeeBalance(TypedDict):
-    sellerCompanyUuid: str
-    partnerCompanyUuid: str
-    asOf: str
-    currencies: list[PartnerFeeBalanceCurrency]
+class StorefrontBillingContact(TypedDict):
+    """Billing contact."""
+
+    companyUuid: str
+    name: str
+    email: str
 
 
-class PartnerFeeBalanceRequest(TypedDict):
-    asOf: str
+class RegisterStorefront(TypedDict):
+    """Bind request."""
 
-
-class PartnerPayout(TypedDict):
-    externalReference: str
-    amount: StorefrontMoney
-    paidAt: str
-    payoutUuid: str
-    partnerCompanyUuid: str
-    paidOn: str
-    recordedAt: str
-    preferenceUuid: str
-    taxDisclosureUuid: str
-
-
-class PartnerPayoutPage(TypedDict):
-    payouts: list[PartnerPayout]
-    nextBefore: NotRequired[str]
-
-
-class PartnerPayoutPageRequest(TypedDict):
-    partnerCompanyUuid: str
-    before: NotRequired[str]
-
-
-class ReferralTermsVersion(TypedDict):
-    termsUuid: str
-    effectiveFrom: str
-    agreementDate: str
-    agreementReference: str
-    recordedByUserUuid: str
-    share: str
-    months: int
-    holdDays: int
-
-
-class ReferralCodeTerms(TypedDict):
-    code: NotRequired[str]
-    businessTimeZone: NotRequired[str]
-    versions: list[ReferralTermsVersion]
-    nextBefore: NotRequired[str]
+    slug: str
+    appUuid: str
 
 
 class StorefrontBinding(TypedDict):
+    """Binding."""
+
     slug: str
     sellerCompanyUuid: str
     appUuid: str
     createdAt: str
 
 
-class OwnedStorefronts(TypedDict):
-    sellerCompanyUuid: str
-    storefronts: list[StorefrontBinding]
+class StorefrontCapacityGrant(TypedDict):
+    """Capacity grant."""
+
+    extraProducersPerSpacePerUnit: NotRequired[int]
+    extraSpacesPerUnit: NotRequired[int]
 
 
-StorefrontInvoiceStatus = Literal["open", "paid"]
+class StorefrontCartLine(TypedDict):
+    """Cart line."""
 
-
-StorefrontPaymentStatus = Literal["pending", "settled", "failed"]
-
-
-StorefrontCheckoutState = Literal["creating", "ready", "review_required"]
-
-
-class SellerInvoiceItem(TypedDict):
-    invoiceUuid: str
-    invoiceNumber: str
-    issuedAt: str
-    totals: StorefrontTotals
-    status: StorefrontInvoiceStatus
-    paymentStatus: NotRequired[StorefrontPaymentStatus]
-    checkoutState: NotRequired[StorefrontCheckoutState]
-    refundStatus: NotRequired[str]
-    creditNoteUuid: NotRequired[str]
-
-
-class SellerInvoiceList(TypedDict):
-    invoices: list[SellerInvoiceItem]
-    nextBefore: NotRequired[str]
-
-
-class SellerInvoiceListRequest(TypedDict):
-    storefront: str
-    before: NotRequired[str]
-
-
-class PartnerProductTermsVersion(TypedDict):
-    partnerCompanyUuid: str
-    effectiveFrom: str
-    agreementDate: str
-    agreementReference: str
-    signedAgreementAttested: bool
-    unitCost: str
-    sellerCut: str
-    termsUuid: str
-    recordedByUserUuid: str
-    currency: str
-    holdDays: int
-
-
-class PartnerProductTermsPage(TypedDict):
-    versions: list[PartnerProductTermsVersion]
-    nextBefore: NotRequired[str]
-
-
-class PartnerProductTermsPageRequest(TypedDict):
-    storefront: str
     offerUuid: str
-    before: NotRequired[str]
+    priceRevisionUuid: str
+    quantity: str
 
 
-class StorefrontPartnerEarning(TypedDict):
-    gross: StorefrontMoney
-    tax: StorefrontMoney
-    net: StorefrontMoney
-    costToProvide: StorefrontMoney
-    remainder: StorefrontMoney
+class StorefrontCart(TypedDict):
+    """Cart."""
+
+    cartUuid: str
+    revision: int
+    status: StorefrontCartStatus
+    currency: str
+    createdAt: str
+    lines: list[StorefrontCartLine]
 
 
-class StorefrontPartnerMovement(TypedDict):
-    movementUuid: str
-    kind: str
-    originalMovementUuid: NotRequired[str]
-    termsUuid: str
-    buyerCompanyUuid: str
-    invoiceUuid: str
-    paymentUuid: str
-    lineNumber: int
-    postedOn: str
-    availableOn: str
-    partnerDelta: StorefrontMoney
-    sellerCutDelta: StorefrontMoney
-    earning: NotRequired[StorefrontPartnerEarning]
+class StorefrontPriceRevision(TypedDict):
+    """Price revision."""
+
+    priceRevisionUuid: str
+    revision: int
+    unitPrice: StorefrontUnitPrice
+    taxTreatment: str
+    effectiveFrom: str
+    taxRate: str
+    taxLabel: str
 
 
-class StorefrontPartnerStatement(TypedDict):
+class StorefrontDataSpaceCapacity(TypedDict):
+    """Data space capacity."""
+
+    extraSpacesPerUnit: int
+    extraProducersPerSpacePerUnit: int
+
+
+class StorefrontOffer(TypedDict):
+    """Offer."""
+
+    offerUuid: str
+    name: str
+    billingInterval: str
+    priceRevision: StorefrontPriceRevision
+    complementaryForOfferUuid: NotRequired[str]
+    dataSpaceCapacity: NotRequired[StorefrontDataSpaceCapacity]
+
+
+class StorefrontCatalogue(TypedDict):
+    """Catalogue view."""
+
+    canPublish: bool
+    offers: list[StorefrontOffer]
+
+
+class UsageInvoiceScope(TypedDict):
+    """Usage scope."""
+
     sellerCompanyUuid: str
     appUuid: str
-    partnerCompanyUuid: str
-    month: str
-    movements: list[StorefrontPartnerMovement]
-    nextCursor: NotRequired[str]
+    buyerCompanyUuid: str
 
 
-class StorefrontPartnerStatementRequest(TypedDict):
-    storefront: str
-    partnerCompanyUuid: str
-    month: str
-    cursor: NotRequired[str]
+class UsagePeriod(TypedDict):
+    """Period."""
 
-
-class StorefrontPurchaseHandoff(TypedDict):
-    handoffUuid: str
-    orderReference: str
-    offerUuid: str
-    amount: StorefrontMoney
-    checkoutPath: str
-    expiresAt: str
-    invoiceUuid: NotRequired[str]
-    settled: bool
-    cancelled: bool
-
-
-class StorefrontReceiptTemplateSelection(TypedDict):
-    revision: NotRequired[str]
-    selectedAt: NotRequired[str]
-
-
-class StorefrontSetOffEligibility(TypedDict):
-    eligible: bool
-
-
-class UsageEnrollmentItem(TypedDict):
-    tariffDescription: str
-    enrollmentUuid: str
-    tariffRevisionUuid: str
-    dataSpaceCompanyUuid: NotRequired[str]
-    periodStart: str
-    closeNotBefore: str
-    closedAt: NotRequired[str]
-    status: str
-    invoiceUuid: NotRequired[str]
-
-
-class UsageEnrollmentPage(TypedDict):
-    canSchedule: bool
-    enrollments: list[UsageEnrollmentItem]
-    nextBefore: NotRequired[str]
-
-
-class StorefrontUsagePageRequest(TypedDict):
-    storefront: str
-    before: NotRequired[str]
+    start: str
+    endExclusive: str
 
 
 class UsageMeter(TypedDict):
+    """Meter."""
+
     slug: str
     version: int
     unit: str
 
 
+class UsageSource(TypedDict):
+    """Source."""
+
+    accountCompanyUuid: str
+    meter: UsageMeter
+    dataSpaceCompanyUuid: NotRequired[str]
+
+
 class UsageRate(TypedDict):
+    """Rate."""
+
     currency: str
     majorAmount: str
+    # Whole number sent as a string.
     perUnits: str
 
 
 class UsageTax(TypedDict):
+    """Tax rate."""
+
     label: str
     rate: str
 
 
 class UsageTariffRevision(TypedDict):
+    """Tariff revision."""
+
     tariffRevisionUuid: str
-    productUuid: str
-    description: str
-    meter: UsageMeter
-    effectiveFrom: str
-    effectiveTo: NotRequired[str]
-    rate: UsageRate
-    tax: UsageTax
     sellerCompanyUuid: str
     appUuid: str
-
-
-class UsageTariffPage(TypedDict):
-    tariffs: list[UsageTariffRevision]
-    nextBefore: NotRequired[str]
-
-
-class VerifyMerchantResult(TypedDict):
-    verified: bool
-
-
-class VerifyMerchant(TypedDict):
-    appUuid: str
-    invoiceUuid: str
-
-
-class BillingPartnerInvitation(TypedDict):
-    code: str
-    expiresAt: str
-
-
-class AcceptedBillingPartnerInvitation(TypedDict):
-    sellerCompanyName: str
-
-
-class AcceptBillingPartnerInvitationRequest(TypedDict):
-    code: str
-
-
-ReferralRetryStatus = Literal["blocked", "requeued", "no_review_to_retry"]
-
-
-class ReferralReviewRetry(TypedDict):
-    attributionUuid: str
-    status: ReferralRetryStatus
-    failureCode: NotRequired[str]
-    requeuedCount: int
-    hasMore: bool
-
-
-class RecordPartnerSettlementPreferenceRequest(TypedDict):
-    preferenceUuid: str
-    mode: PartnerSettlementMode
-    effectiveFrom: NotRequired[str]
-
-
-class RecordPartnerTaxDisclosureRequest(TypedDict):
-    disclosureUuid: str
-    status: PartnerTaxStatus
-    jurisdiction: str
-    registrationNumber: NotRequired[str]
-    effectiveFrom: NotRequired[str]
-
-
-class RecordPartnerPayoutRequest(TypedDict):
-    externalReference: str
-    amount: StorefrontMoney
-    paidAt: str
-
-
-class PublishReferralTerms(TypedDict):
-    code: str
+    meter: UsageMeter
     effectiveFrom: str
-    agreementDate: str
-    agreementReference: str
-    signedAgreementAttested: bool
-    share: str
-    months: int
-    holdDays: int
+    rate: UsageRate
+    tax: UsageTax
+    productUuid: str
+    description: str
+    effectiveTo: NotRequired[str]
 
 
-class RegisterStorefront(TypedDict):
-    slug: str
-    appUuid: str
+class UsageWindowEvidence(TypedDict):
+    """Window evidence."""
+
+    period: UsagePeriod
+    # Whole number sent as a string.
+    quantity: str
+    state: UsageWindowEvidenceState
+    # Whole number sent as a string.
+    sourceWatermark: str
+    correctionGeneration: int
+    calculationVersion: int
 
 
-class PublishStorefrontCapacityOffer(TypedDict):
-    offerUuid: str
-    name: str
-    billingInterval: str
-    unitPrice: StorefrontUnitPrice
-    taxRate: str
-    taxLabel: str
-    effectiveFrom: NotRequired[str]
-    dataSpaceCapacity: StorefrontDataSpaceCapacity
+class UsagePricedLine(TypedDict):
+    """Priced line."""
+
+    scope: UsageInvoiceScope
+    period: UsagePeriod
+    source: UsageSource
+    tariff: UsageTariffRevision
+    # Whole number sent as a string.
+    quantity: str
+    rounding: str
+    windows: list[UsageWindowEvidence]
+    netAmount: StorefrontMoney
+    taxAmount: StorefrontMoney
+    grossAmount: StorefrontMoney
 
 
-class PublishPartnerProductTermsRequest(TypedDict):
-    partnerCompanyUuid: str
-    effectiveFrom: str
-    agreementDate: str
-    agreementReference: str
-    signedAgreementAttested: bool
-    unitCost: str
-    sellerCut: str
+class UsageCertificate(TypedDict):
+    """Certificate."""
+
+    enrollmentUuid: str
+    closedAt: str
+    line: UsagePricedLine
+
+
+class ConfigureMerchant(TypedDict):
+    """Configure request."""
+
+    merchantId: str
+    businessTimeZone: str
+    checkoutSecretKey: Annotated[str, SECRET]
+    paymentsReadToken: Annotated[str, SECRET]
+    # Revision being replaced; omitted for the first configuration.
+    expectedRevision: NotRequired[int]
+    # Omitted means false.
+    refundsEnabled: NotRequired[bool]
 
 
 class CreateStorefrontPurchaseHandoff(TypedDict):
+    """Create purchase handoff body."""
+
     orderReference: str
     offerUuid: str
     amount: StorefrontMoney
 
 
-class StorefrontRefund(TypedDict):
-    refundUuid: str
+class StorefrontCreditNote(TypedDict):
+    """Credit note."""
+
+    creditNoteUuid: str
+    creditNoteNumber: str
     status: str
-    amount: StorefrontMoney
-    invoiceUuid: NotRequired[str]
-    paymentUuid: NotRequired[str]
-    requestedAt: NotRequired[str]
-    processedAt: NotRequired[str]
+    issuedAt: str
+    reason: str
+    lines: list[StorefrontQuoteLine]
+    totals: StorefrontTotals
+    invoiceUuid: str
+    invoiceNumber: str
+    invoiceIssuedAt: str
+    billTo: StorefrontBillingContact
+    sellerName: str
+
+
+class StorefrontPurchaseCreditNote(TypedDict):
+    """Credit note view."""
+
+    creditNoteUuid: str
+    creditNoteNumber: str
+    totals: StorefrontTotals
+
+
+class EnrollUsageRequest(TypedDict):
+    """Enroll usage."""
+
+    tariffRevisionUuid: str
+    periodStart: str
+    closeNotBefore: str
+    dataSpaceCompanyUuid: NotRequired[str]
+
+
+class UsageEnrollment(TypedDict):
+    """Enrollment."""
+
+    enrollmentUuid: str
+
+
+class StorefrontScope(TypedDict):
+    """Scope."""
+
+    sellerCompanyUuid: str
+    appUuid: str
+    buyerCompanyUuid: str
+
+
+class UsageIssuedInvoice(TypedDict):
+    """Invoice."""
+
+    invoiceUuid: str
+    invoiceNumber: str
+    status: StorefrontInvoiceStatus
+    issuedAt: str
+    businessTimeZone: str
+    lines: list[StorefrontQuoteLine]
+    totals: StorefrontTotals
+    scope: StorefrontScope
+    billTo: StorefrontBillingContact
+    sellerName: str
+    buyerClientId: NotRequired[str]
+    buyerUserUuid: NotRequired[str]
+    quoteUuid: NotRequired[str]
+    storefrontSlug: NotRequired[str]
+    usage: NotRequired[UsageCertificate]
+
+
+class InvoiceNotice(TypedDict):
+    """Invoice notice."""
+
+    status: InvoiceNoticeStatus
+    reason: NotRequired[InvoiceNoticeReason]
 
 
 class StorefrontSetOffReversal(TypedDict):
+    """Invoice set off reversal."""
+
     creditNoteUuid: str
     reversedAt: str
 
 
 class StorefrontSetOff(TypedDict):
+    """Invoice set off."""
+
     setOffUuid: str
     invoiceUuid: str
     amount: StorefrontMoney
@@ -812,577 +630,1885 @@ class StorefrontSetOff(TypedDict):
     reversal: NotRequired[StorefrontSetOffReversal]
 
 
-class UsageEnrollment(TypedDict):
-    enrollmentUuid: str
+class StorefrontSetOffEligibility(TypedDict):
+    """Invoice set off eligibility."""
+
+    eligible: bool
 
 
-class EnrollUsageRequest(TypedDict):
-    tariffRevisionUuid: str
-    dataSpaceCompanyUuid: NotRequired[str]
-    periodStart: str
-    closeNotBefore: str
+class StorefrontAdjustmentRequest(TypedDict):
+    """Issue credit note request."""
+
+    reason: str
 
 
-UsageIssuanceStatus = Literal["invoice_issued", "no_amount_due"]
+class StorefrontInvoiceBuyer(TypedDict):
+    """Issue for company."""
 
-
-class UsageIssuedInvoice(TypedDict):
-    invoiceUuid: str
-    invoiceNumber: str
-    status: StorefrontInvoiceStatus
-    issuedAt: str
-    totals: StorefrontTotals
-    lines: list[StorefrontQuoteLine]
-
-
-class UsageInvoiceScope(TypedDict):
-    sellerCompanyUuid: str
-    appUuid: str
-    buyerCompanyUuid: str
-
-
-class UsagePeriod(TypedDict):
-    start: str
-    endExclusive: str
-
-
-class UsageSource(TypedDict):
-    accountCompanyUuid: str
-    dataSpaceCompanyUuid: NotRequired[str]
-    meter: UsageMeter
-
-
-class UsageWindowEvidence(TypedDict):
-    period: UsagePeriod
-    quantity: str
-    state: str
-    sourceWatermark: str
-    correctionGeneration: int
-    calculationVersion: int
-
-
-class UsagePricedLine(TypedDict):
-    scope: UsageInvoiceScope
-    period: UsagePeriod
-    source: UsageSource
-    tariff: UsageTariffRevision
-    quantity: str
-    rounding: str
-    windows: list[UsageWindowEvidence]
-    netAmount: StorefrontMoney
-    taxAmount: StorefrontMoney
-    grossAmount: StorefrontMoney
-
-
-class UsageCertificate(TypedDict):
-    enrollmentUuid: str
-    closedAt: str
-    line: UsagePricedLine
+    # Address to bill. Custd platform staff must send it; members omit it.
+    buyerEmail: NotRequired[str]
 
 
 class IssueUsageResult(TypedDict):
+    """Issue usage result."""
+
     status: UsageIssuanceStatus
-    invoice: NotRequired[UsageIssuedInvoice]
     usage: UsageCertificate
+    invoice: NotRequired[UsageIssuedInvoice]
 
 
-class UsageInvoiceOptIn(TypedDict):
-    invoiceOnlyAttested: bool
+class VerifyMerchant(TypedDict):
+    """Merchant test request."""
+
+    appUuid: str
+    invoiceUuid: str
+
+
+class VerifyMerchantResult(TypedDict):
+    """Merchant test result."""
+
+    verified: bool
+
+
+class MerchantAccountResponse(TypedDict):
+    """Merchant view."""
+
+    account: NotRequired[MerchantAccount]
+
+
+class OwnedStorefronts(TypedDict):
+    """Owned storefronts."""
+
+    sellerCompanyUuid: str
+    storefronts: list[StorefrontBinding]
+
+
+class PartnerFeeBalance(TypedDict):
+    """Partner balance."""
+
+    sellerCompanyUuid: str
+    partnerCompanyUuid: str
+    asOf: str
+    currencies: list[PartnerFeeBalanceCurrency]
+
+
+class BillingPartnerInvitation(TypedDict):
+    """Partner invitation."""
+
+    code: Annotated[str, SECRET]
+    expiresAt: str
+
+
+class BillingPartner(TypedDict):
+    """Registered partner."""
+
+    partnerCompanyUuid: str
+    name: str
+    active: bool
+
+
+class BillingPartnerPage(TypedDict):
+    """Partner page."""
+
+    partners: list[BillingPartner]
+    nextAfter: NotRequired[str]
+
+
+class PartnerPayout(TypedDict):
+    """Partner payout."""
+
+    payoutUuid: str
+    partnerCompanyUuid: str
+    externalReference: str
+    amount: StorefrontMoney
+    paidAt: str
+    paidOn: str
+    recordedAt: str
+    preferenceUuid: str
+    taxDisclosureUuid: str
+
+
+class PartnerPayoutPage(TypedDict):
+    """Partner payout page."""
+
+    payouts: list[PartnerPayout]
+    nextBefore: NotRequired[str]
+
+
+class BillingPartnerSeller(TypedDict):
+    """Partner seller."""
+
+    sellerCompanyUuid: str
+    name: str
+    active: bool
+
+
+class BillingPartnerSellerPage(TypedDict):
+    """Partner seller page."""
+
+    sellers: list[BillingPartnerSeller]
+    nextAfter: NotRequired[str]
+
+
+class PartnerSettlementPreference(TypedDict):
+    """Partner settlement preference."""
+
+    preferenceUuid: str
+    mode: PartnerSettlementMode
+    effectiveFrom: str
+    recordedAt: str
+
+
+class PartnerSettlementSelection(TypedDict):
+    """Partner settlement selection."""
+
+    sellerCompanyUuid: str
+    partnerCompanyUuid: str
+    current: NotRequired[PartnerSettlementPreference]
+    next: NotRequired[PartnerSettlementPreference]
+
+
+class PartnerTaxDisclosure(TypedDict):
+    """Partner tax disclosure."""
+
+    disclosureUuid: str
+    status: PartnerTaxStatus
+    jurisdiction: str
+    effectiveFrom: str
+    recordedAt: str
+    registrationNumber: NotRequired[str]
+
+
+class PartnerTaxDisclosureSelection(TypedDict):
+    """Partner tax disclosure selection."""
+
+    sellerCompanyUuid: str
+    partnerCompanyUuid: str
+    current: NotRequired[PartnerTaxDisclosure]
+    next: NotRequired[PartnerTaxDisclosure]
+
+
+class PartnerProductTermsVersion(TypedDict):
+    """Product terms version."""
+
+    termsUuid: str
+    partnerCompanyUuid: str
+    effectiveFrom: str
+    currency: str
+    unitCost: str
+    sellerCut: str
+    holdDays: int
+    signedAgreementAttested: bool
+    agreementDate: str
+    agreementReference: str
+    recordedByClientId: NotRequired[str]
+    recordedByUserUuid: NotRequired[str]
+
+
+class PartnerProductTermsPage(TypedDict):
+    """Product terms page."""
+
+    versions: list[PartnerProductTermsVersion]
+    nextBefore: NotRequired[str]
+
+
+class PublishStorefrontCapacityOffer(TypedDict):
+    """Publish capacity offer."""
+
+    offerUuid: str
+    name: str
+    unitPrice: StorefrontUnitPrice
+    taxRate: str
+    taxLabel: str
+    dataSpaceCapacity: StorefrontCapacityGrant
+    # Omitted means no interval.
+    billingInterval: NotRequired[StorefrontBillingInterval]
+    # Omitted means now.
+    effectiveFrom: NotRequired[str]
+
+
+class StorefrontPublishOffer(TypedDict):
+    """Publish offer."""
+
+    name: str
+    unitPrice: StorefrontUnitPrice
+    taxRate: str
+    taxLabel: str
+    # Omitted means no interval.
+    billingInterval: NotRequired[StorefrontBillingInterval]
+    complementaryForOfferUuid: NotRequired[str]
+    # Omitted means now.
+    effectiveFrom: NotRequired[str]
+    offerUuid: NotRequired[str]
+
+
+class PublishPartnerProductTermsRequest(TypedDict):
+    """Publish product terms."""
+
+    partnerCompanyUuid: str
+    effectiveFrom: str
+    agreementDate: str
+    agreementReference: str
+    signedAgreementAttested: bool
+    unitCost: str
+    sellerCut: str
+
+
+class PublishReferralTerms(TypedDict):
+    """Publish referral terms."""
+
+    code: str
+    effectiveFrom: str
+    agreementDate: str
+    agreementReference: str
+    signedAgreementAttested: bool
+    share: str
+    months: int
+    # Omitted means the default hold.
+    holdDays: NotRequired[int]
 
 
 class PublishUsageTariffRequest(TypedDict):
+    """Publish usage tariff."""
+
     tariffRevisionUuid: str
     productUuid: str
     description: str
     meter: UsageMeter
     effectiveFrom: str
-    effectiveTo: NotRequired[str]
     rate: UsageRate
     tax: UsageTax
+    effectiveTo: NotRequired[str]
 
 
-class ConfigureMerchant(TypedDict):
-    merchantId: str
+class StorefrontPurchaseHandoff(TypedDict):
+    """Purchase handoff view."""
+
+    checkoutPath: str
+    handoffUuid: str
+    orderReference: str
+    offerUuid: str
+    amount: StorefrontMoney
+    expiresAt: str
+    settled: bool
+    cancelled: bool
+    invoiceUuid: NotRequired[str]
+
+
+class StorefrontReceiptDelivery(TypedDict):
+    """Receipt delivery."""
+
+    channel: str
+    notificationSourceKey: str
+    status: str
+
+
+class StorefrontReceipt(TypedDict):
+    """Receipt."""
+
+    receiptUuid: str
+    receiptNumber: str
+    invoiceUuid: str
+    paymentUuid: str
+    issuedAt: str
+    amountReceived: StorefrontMoney
+    delivery: StorefrontReceiptDelivery
+
+
+class StorefrontRefund(TypedDict):
+    """Refund."""
+
+    refundUuid: str
+    invoiceUuid: str
+    paymentUuid: str
+    status: StorefrontRefundStatus
+    amount: StorefrontMoney
+    requestedAt: str
+    processedAt: NotRequired[str]
+
+
+class StorefrontPurchase(TypedDict):
+    """Purchase view."""
+
+    invoiceUuid: str
+    invoiceNumber: str
+    status: StorefrontInvoiceStatus
+    totals: StorefrontTotals
+    activationStatus: NotRequired[StorefrontPurchaseActivationStatus]
+    checkoutState: NotRequired[StorefrontCheckoutState]
+    creditNote: NotRequired[StorefrontPurchaseCreditNote]
+    invoiceNotice: NotRequired[InvoiceNotice]
+    paymentStatus: NotRequired[StorefrontPaymentStatus]
+    paymentUrl: NotRequired[str]
+    receipt: NotRequired[StorefrontReceipt]
+    refund: NotRequired[StorefrontRefund]
+    setOff: NotRequired[StorefrontSetOff]
+    usage: NotRequired[UsageCertificate]
+
+
+class StorefrontQuote(TypedDict):
+    """Quote."""
+
+    quoteUuid: str
+    cartUuid: str
+    cartRevision: int
+    issuedAt: str
+    expiresAt: str
+    lines: list[StorefrontQuoteLine]
+    totals: StorefrontTotals
+
+
+class StorefrontReceiptTemplateSelection(TypedDict):
+    """Receipt template selection."""
+
+    revision: NotRequired[str]
+    selectedAt: NotRequired[str]
+
+
+class RecordPartnerPayoutRequest(TypedDict):
+    """Record partner payout."""
+
+    externalReference: str
+    amount: StorefrontMoney
+    paidAt: str
+
+
+class RecordPartnerSettlementPreferenceRequest(TypedDict):
+    """Record partner settlement preference."""
+
+    preferenceUuid: str
+    mode: PartnerSettlementMode
+    effectiveFrom: NotRequired[str]
+
+
+class RecordPartnerTaxDisclosureRequest(TypedDict):
+    """Record partner tax disclosure."""
+
+    disclosureUuid: str
+    status: PartnerTaxStatus
+    jurisdiction: str
+    effectiveFrom: NotRequired[str]
+    registrationNumber: NotRequired[str]
+
+
+class ReferralTermsVersion(TypedDict):
+    """Referral terms version."""
+
+    termsUuid: str
+    effectiveFrom: str
+    agreementDate: str
+    agreementReference: str
+    share: str
+    months: int
+    holdDays: int
+    recordedByClientId: NotRequired[str]
+    recordedByUserUuid: NotRequired[str]
+
+
+class ReferralCodeTerms(TypedDict):
+    """Referral code terms."""
+
+    versions: list[ReferralTermsVersion]
+    businessTimeZone: NotRequired[str]
+    code: NotRequired[str]
+    nextBefore: NotRequired[str]
+
+
+class ReferralReviewItem(TypedDict):
+    """Referral review item."""
+
+    attributionUuid: str
+    eventUuid: str
+    buyerCompanyUuid: str
+    partnerCompanyUuid: str
+    invoiceUuid: str
+    eventType: ReferralReviewEventType
+    failureCode: str
+    reviewedAt: str
+    retryEligible: bool
+    firstReceivedOn: NotRequired[str]
+
+
+class ReferralReviewPage(TypedDict):
+    """Referral review page."""
+
+    reviews: list[ReferralReviewItem]
+    nextBefore: NotRequired[str]
+
+
+class ReferralReviewRetry(TypedDict):
+    """Referral review retry."""
+
+    attributionUuid: str
+    status: ReferralRetryStatus
+    requeuedCount: int
+    hasMore: bool
+    failureCode: NotRequired[str]
+
+
+class RevokeMerchant(TypedDict):
+    """Revoke request."""
+
     expectedRevision: int
-    businessTimeZone: str
-    refundsEnabled: bool
-    checkoutSecretKey: str
-    paymentsReadToken: str
 
 
 class SelectStorefrontAnalyticsDestination(TypedDict):
+    """Select analytics destination."""
+
     siteUuid: str
 
 
 class SelectStorefrontReceiptTemplate(TypedDict):
+    """Select receipt template request."""
+
     revision: str
 
 
-_DTO = TypeVar("_DTO")
+class SellerInvoiceItem(TypedDict):
+    """Seller invoice item."""
+
+    invoiceUuid: str
+    invoiceNumber: str
+    issuedAt: str
+    totals: StorefrontTotals
+    status: StorefrontInvoiceStatus
+    checkoutState: NotRequired[StorefrontCheckoutState]
+    creditNoteUuid: NotRequired[str]
+    paymentStatus: NotRequired[StorefrontPaymentStatus]
+    refundStatus: NotRequired[StorefrontRefundStatus]
+
+
+class SellerInvoiceList(TypedDict):
+    """Seller invoice list."""
+
+    invoices: list[SellerInvoiceItem]
+    nextBefore: NotRequired[str]
+
+
+class StorefrontLineQuantity(TypedDict):
+    """Set quantity request."""
+
+    quantity: str
+
+
+class StorefrontPartnerEarning(TypedDict):
+    """Statement earning."""
+
+    gross: StorefrontMoney
+    tax: StorefrontMoney
+    net: StorefrontMoney
+    costToProvide: NotRequired[StorefrontMoney]
+    remainder: NotRequired[StorefrontMoney]
+
+
+class StorefrontPartnerMovement(TypedDict):
+    """Statement item."""
+
+    movementUuid: str
+    kind: StorefrontPartnerMovementKind
+    feeKind: AccountingFeeKind
+    postedOn: str
+    availableOn: str
+    partnerDelta: StorefrontMoney
+    sellerCutDelta: StorefrontMoney
+    termsUuid: str
+    buyerCompanyUuid: str
+    invoiceUuid: str
+    paymentUuid: str
+    lineNumber: int
+    earning: NotRequired[StorefrontPartnerEarning]
+    originalMovementUuid: NotRequired[str]
+
+
+class StorefrontPartnerStatement(TypedDict):
+    """Statement."""
+
+    sellerCompanyUuid: str
+    appUuid: str
+    partnerCompanyUuid: str
+    month: str
+    movements: list[StorefrontPartnerMovement]
+    nextCursor: NotRequired[str]
+
+
+class UsageEnrollmentItem(TypedDict):
+    """Usage enrollment item."""
+
+    enrollmentUuid: str
+    tariffDescription: str
+    tariffRevisionUuid: str
+    periodStart: str
+    closeNotBefore: str
+    status: UsageEnrollmentItemStatus
+    closedAt: NotRequired[str]
+    dataSpaceCompanyUuid: NotRequired[str]
+    dataSpaceName: NotRequired[str]
+    invoiceUuid: NotRequired[str]
+
+
+class UsageEnrollmentPage(TypedDict):
+    """Usage enrollment page."""
+
+    canSchedule: bool
+    enrollments: list[UsageEnrollmentItem]
+    nextBefore: NotRequired[str]
+
+
+class UsageInvoiceOptIn(TypedDict):
+    """Usage invoice opt in."""
+
+    # Must be true: the explicit consent to scheduled issuance.
+    invoiceOnlyAttested: bool
+    # Address to bill. Custd platform staff must send it; members omit it.
+    buyerEmail: NotRequired[str]
+
+
+class UsageSchedule(TypedDict):
+    """Usage schedule."""
+
+    enrollmentUuid: str
+    state: UsageScheduleState
+    consentedAt: str
+    attempts: int
+    consentBasis: UsageConsentBasis
+    completedAt: NotRequired[str]
+    # The machine that agreed; absent when a person did.
+    consentedByClientId: NotRequired[str]
+    # The person who agreed; absent when a machine did.
+    consentedByUserUuid: NotRequired[str]
+    invoiceNotice: NotRequired[InvoiceNotice]
+    invoiceUuid: NotRequired[str]
+    nextAttemptAt: NotRequired[str]
+    reason: NotRequired[UsageScheduleReason]
+
+
+class UsageTariffPage(TypedDict):
+    """Usage tariff page."""
+
+    tariffs: list[UsageTariffRevision]
+    nextBefore: NotRequired[str]
+
+
+class AccountingExportRequest(TypedDict):
+    """The parameters that say what a call reads or changes."""
+
+    # Month to export, YYYY-MM.
+    month: str
+    # IANA time zone of the seller's business day.
+    businessTimeZone: str
+    # nextAfter from the previous page.
+    after: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
+
+
+class BillingPartnerPageRequest(TypedDict):
+    """The parameters that say what a call reads or changes."""
+
+    # nextAfter from the previous page.
+    after: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
+
+
+class PartnerReferralPageRequest(TypedDict):
+    """The parameters that say what a call reads or changes."""
+
+    # nextBefore from the previous page.
+    before: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
+
+
+class PartnerFeeBalanceRequest(TypedDict):
+    """The parameters that say what a call reads or changes."""
+
+    # Balance date, YYYY-MM-DD.
+    asOf: str
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
+
+
+class PartnerPayoutPageRequest(TypedDict):
+    """The parameters that say what a call reads or changes."""
+
+    # Partner company UUID.
+    partnerCompanyUuid: str
+    # nextBefore from the previous page.
+    before: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
+
+
+class StorefrontPartnerStatementRequest(TypedDict):
+    """The parameters that say what a call reads or changes."""
+
+    # Storefront slug.
+    storefront: str
+    # Partner company UUID.
+    partnerCompanyUuid: str
+    # Statement month, YYYY-MM.
+    month: str
+    # nextCursor from the previous page.
+    cursor: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
+
+
+class PartnerProductTermsPageRequest(TypedDict):
+    """The parameters that say what a call reads or changes."""
+
+    # Storefront slug.
+    storefront: str
+    # Offer UUID.
+    offerUuid: str
+    # nextBefore from the previous page.
+    before: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
+
+
+class SellerInvoiceListRequest(TypedDict):
+    """The parameters that say what a call reads or changes."""
+
+    # Storefront slug.
+    storefront: str
+    # nextBefore from the previous page.
+    before: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
+
+
+class StorefrontUsagePageRequest(TypedDict):
+    """The parameters that say what a call reads or changes."""
+
+    # Storefront slug.
+    storefront: str
+    # nextBefore from the previous page.
+    before: NotRequired[str]
+    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
+    # their own company. A slug that differs from the support view answers 400
+    # `support_view_company_mismatch`.
+    companySlug: NotRequired[str]
 
 
 class StorefrontClient:
-    """The token selects the buyer or seller. Requests never override that identity."""
+    """Selling partners: invitations, terms, fees and payouts."""
 
-    def __init__(self, client: CustdClient, transport: AdminTransport) -> None:
-        self._client = client
-        self._transport = transport
+    def __init__(self, api: Caller) -> None:
+        self._api = api
 
-    def list_offers(self, storefront: str) -> StorefrontCatalogue:
-        return self._call(StorefrontCatalogue, "GET", (storefront, "offers"))
+    def get_merchant(self, *, company_slug: str | None = None) -> MerchantAccountResponse:
+        """Get your merchant account.
 
-    def publish_offer(self, storefront: str, request: StorefrontPublishOffer) -> StorefrontOffer:
-        return self._call(StorefrontOffer, "POST", (storefront, "offers"), dict(request))
-
-    def create_cart(self, storefront: str) -> StorefrontCart:
-        return self._call(StorefrontCart, "POST", (storefront, "carts"))
-
-    def get_cart(self, storefront: str, cart_uuid: str) -> StorefrontCart:
-        return self._call(StorefrontCart, "GET", (storefront, "carts", cart_uuid))
-
-    def update_line(
-        self, storefront: str, cart_uuid: str, offer_uuid: str, request: StorefrontLineQuantity
-    ) -> StorefrontCart:
-        return self._call(StorefrontCart, "PUT", (storefront, "carts", cart_uuid, "lines", offer_uuid), dict(request))
-
-    def create_quote(self, storefront: str, cart_uuid: str) -> StorefrontQuote:
-        return _quote(self._call(StorefrontQuote, "POST", (storefront, "carts", cart_uuid, "quotes")))
-
-    def get_quote(self, storefront: str, quote_uuid: str) -> StorefrontQuote:
-        return _quote(self._call(StorefrontQuote, "GET", (storefront, "quotes", quote_uuid)))
-
-    def checkout(self, storefront: str, quote_uuid: str) -> StorefrontPurchase:
-        return _purchase(self._call(StorefrontPurchase, "POST", (storefront, "quotes", quote_uuid, "checkout")))
-
-    def get_purchase(self, storefront: str, invoice_uuid: str) -> StorefrontPurchase:
-        return _purchase(self._call(StorefrontPurchase, "GET", (storefront, "purchases", invoice_uuid)))
-
-    def start_payment(self, storefront: str, invoice_uuid: str) -> StorefrontPurchase:
-        return _purchase(self._call(StorefrontPurchase, "POST", (storefront, "purchases", invoice_uuid, "payment")))
-
-    def issue_credit_note(
-        self, storefront: str, invoice_uuid: str, request: StorefrontAdjustmentRequest
-    ) -> StorefrontCreditNote:
-        return _credit_note(
-            self._call(
-                StorefrontCreditNote, "POST", (storefront, "invoices", invoice_uuid, "credit-note"), dict(request)
-            )
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            MerchantAccountResponse,
+            send(self._api, "GET", "/api/v1/billing/merchant", query={"companySlug": company_slug}),
         )
 
-    def revoke_merchant(self, request: RevokeMerchant) -> MerchantAccountResponse:
-        return self._call(MerchantAccountResponse, "DELETE", ("merchant",), dict(request), prefix=("billing",))
+    def configure_merchant(
+        self, request: ConfigureMerchant, *, company_slug: str | None = None
+    ) -> MerchantAccountResponse:
+        """Configure your merchant account.
 
-    def disable_analytics_destination(self, slug: str) -> StorefrontAnalyticsDestination:
-        return self._call(
-            StorefrontAnalyticsDestination, "DELETE", (slug, "analytics-destination"), prefix=("billing", "storefronts")
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            MerchantAccountResponse,
+            send(self._api, "PUT", "/api/v1/billing/merchant", query={"companySlug": company_slug}, body=request),
         )
 
-    def cancel_usage_schedule(self, storefront: str, enrollment_uuid: str) -> UsageSchedule:
-        return self._call(
-            UsageSchedule, "DELETE", (storefront, "usage-enrollments", enrollment_uuid, "scheduled-issuance")
+    def revoke_merchant(self, request: RevokeMerchant, *, company_slug: str | None = None) -> MerchantAccountResponse:
+        """Revoke your merchant account.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            MerchantAccountResponse,
+            send(self._api, "DELETE", "/api/v1/billing/merchant", query={"companySlug": company_slug}, body=request),
+        )
+
+    def verify_merchant(self, request: VerifyMerchant, *, company_slug: str | None = None) -> VerifyMerchantResult:
+        """Verify merchant credentials against a settled invoice.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            VerifyMerchantResult,
+            send(self._api, "POST", "/api/v1/billing/merchant/test", query={"companySlug": company_slug}, body=request),
         )
 
     def read_accounting_export(self, request: AccountingExportRequest) -> AccountingExport:
-        return self._call(
+        """Export a month of accounting records."""
+        return decode(
             AccountingExport,
-            "GET",
-            ("accounting-export",),
-            prefix=("billing",),
-            query={
-                "month": request["month"],
-                "businessTimeZone": request["businessTimeZone"],
-                "after": request.get("after"),
-            },
+            send(
+                self._api,
+                "GET",
+                "/api/v1/billing/accounting-export",
+                query={
+                    "month": request["month"],
+                    "businessTimeZone": request["businessTimeZone"],
+                    "after": request.get("after"),
+                    "companySlug": request.get("companySlug"),
+                },
+            ),
         )
 
-    def get_merchant(self) -> MerchantAccountResponse:
-        return self._call(MerchantAccountResponse, "GET", ("merchant",), prefix=("billing",))
-
-    def list_billing_partners(self, request: BillingPartnerPageRequest) -> BillingPartnerPage:
-        return self._call(
-            BillingPartnerPage, "GET", ("partners",), prefix=("billing",), query={"after": request.get("after")}
+    def list_billing_partners(self, request: BillingPartnerPageRequest | None = None) -> BillingPartnerPage:
+        """List your billing partners."""
+        request = request or {}
+        return decode(
+            BillingPartnerPage,
+            send(
+                self._api,
+                "GET",
+                "/api/v1/billing/partners",
+                query={"after": request.get("after"), "companySlug": request.get("companySlug")},
+            ),
         )
 
-    def list_referral_reviews(self, request: PartnerReferralPageRequest) -> ReferralReviewPage:
-        return self._call(
-            ReferralReviewPage,
-            "GET",
-            ("partners", "referral-reviews"),
-            prefix=("billing",),
-            query={"before": request.get("before")},
+    def create_billing_partner_invitation(self, *, company_slug: str | None = None) -> BillingPartnerInvitation:
+        """Invite a billing partner.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            BillingPartnerInvitation,
+            send(self._api, "POST", "/api/v1/billing/partners/invitations", query={"companySlug": company_slug}),
         )
-
-    def list_billing_partner_sellers(self, request: BillingPartnerPageRequest) -> BillingPartnerSellerPage:
-        return self._call(
-            BillingPartnerSellerPage,
-            "GET",
-            ("partners", "sellers"),
-            prefix=("billing",),
-            query={"after": request.get("after")},
-        )
-
-    def get_seller_settlement_preference(self, seller_uuid: str) -> PartnerSettlementSelection:
-        return self._call(
-            PartnerSettlementSelection,
-            "GET",
-            ("partners", "sellers", seller_uuid, "settlement-preference"),
-            prefix=("billing",),
-        )
-
-    def get_seller_tax_disclosure(self, seller_uuid: str) -> PartnerTaxDisclosureSelection:
-        return self._call(
-            PartnerTaxDisclosureSelection,
-            "GET",
-            ("partners", "sellers", seller_uuid, "tax-disclosure"),
-            prefix=("billing",),
-        )
-
-    def get_partner_fee_balance(self, partner_uuid: str, request: PartnerFeeBalanceRequest) -> PartnerFeeBalance:
-        return self._call(
-            PartnerFeeBalance,
-            "GET",
-            ("partners", partner_uuid, "fee-balance"),
-            prefix=("billing",),
-            query={"asOf": request["asOf"]},
-        )
-
-    def list_partner_payouts(self, request: PartnerPayoutPageRequest) -> PartnerPayoutPage:
-        return self._call(
-            PartnerPayoutPage,
-            "GET",
-            ("partners", request["partnerCompanyUuid"], "payouts"),
-            prefix=("billing",),
-            query={"before": request.get("before")},
-        )
-
-    def list_partner_referral_terms(self, partner_uuid: str, request: PartnerReferralPageRequest) -> ReferralCodeTerms:
-        return self._call(
-            ReferralCodeTerms,
-            "GET",
-            ("partners", partner_uuid, "referral-terms"),
-            prefix=("billing",),
-            query={"before": request.get("before")},
-        )
-
-    def get_partner_settlement_preference(self, partner_uuid: str) -> PartnerSettlementSelection:
-        return self._call(
-            PartnerSettlementSelection, "GET", ("partners", partner_uuid, "settlement-preference"), prefix=("billing",)
-        )
-
-    def get_partner_tax_disclosure(self, partner_uuid: str) -> PartnerTaxDisclosureSelection:
-        return self._call(
-            PartnerTaxDisclosureSelection, "GET", ("partners", partner_uuid, "tax-disclosure"), prefix=("billing",)
-        )
-
-    def list_owned_storefronts(self) -> OwnedStorefronts:
-        return self._call(OwnedStorefronts, "GET", (), prefix=("billing", "storefronts"))
-
-    def get_analytics_destination(self, slug: str) -> StorefrontAnalyticsDestination:
-        return self._call(
-            StorefrontAnalyticsDestination, "GET", (slug, "analytics-destination"), prefix=("billing", "storefronts")
-        )
-
-    def list_seller_invoices(self, request: SellerInvoiceListRequest) -> SellerInvoiceList:
-        return self._call(
-            SellerInvoiceList,
-            "GET",
-            (request["storefront"], "invoices"),
-            prefix=("billing", "storefronts"),
-            query={"before": request.get("before")},
-        )
-
-    def list_partner_product_terms(self, request: PartnerProductTermsPageRequest) -> PartnerProductTermsPage:
-        return self._call(
-            PartnerProductTermsPage,
-            "GET",
-            (request["storefront"], "offers", request["offerUuid"], "partner-terms"),
-            prefix=("billing", "storefronts"),
-            query={"before": request.get("before")},
-        )
-
-    def get_partner_statement(self, request: StorefrontPartnerStatementRequest) -> StorefrontPartnerStatement:
-        return self._call(
-            StorefrontPartnerStatement,
-            "GET",
-            (request["storefront"], "partners", request["partnerCompanyUuid"], "statement"),
-            prefix=("billing", "storefronts"),
-            query={"month": request["month"], "cursor": request.get("cursor")},
-        )
-
-    def get_purchase_handoff(self, storefront: str, handoff_uuid: str) -> StorefrontPurchaseHandoff:
-        value = self._call(
-            StorefrontPurchaseHandoff,
-            "GET",
-            (storefront, "purchase-handoffs", handoff_uuid),
-            prefix=("billing", "storefronts"),
-        )
-        _validate_money(value["amount"])
-        return value
-
-    def get_receipt_template(self, slug: str) -> StorefrontReceiptTemplateSelection:
-        return self._call(
-            StorefrontReceiptTemplateSelection, "GET", (slug, "receipt-template"), prefix=("billing", "storefronts")
-        )
-
-    def get_storefront_set_off_eligibility(self, storefront: str, invoice_uuid: str) -> StorefrontSetOffEligibility:
-        return self._call(StorefrontSetOffEligibility, "GET", (storefront, "purchases", invoice_uuid, "set-off"))
-
-    def list_usage_enrollments(self, request: StorefrontUsagePageRequest) -> UsageEnrollmentPage:
-        return self._call(
-            UsageEnrollmentPage,
-            "GET",
-            (request["storefront"], "usage-enrollments"),
-            query={"before": request.get("before")},
-        )
-
-    def get_usage_schedule(self, storefront: str, enrollment_uuid: str) -> UsageSchedule:
-        return self._call(
-            UsageSchedule, "GET", (storefront, "usage-enrollments", enrollment_uuid, "scheduled-issuance")
-        )
-
-    def list_usage_tariffs(self, request: StorefrontUsagePageRequest) -> UsageTariffPage:
-        return self._call(
-            UsageTariffPage, "GET", (request["storefront"], "usage-tariffs"), query={"before": request.get("before")}
-        )
-
-    def get_usage_tariff(self, storefront: str, revision_uuid: str) -> UsageTariffRevision:
-        return self._call(UsageTariffRevision, "GET", (storefront, "usage-tariffs", revision_uuid))
-
-    def verify_merchant(self, request: VerifyMerchant) -> VerifyMerchantResult:
-        return self._call(VerifyMerchantResult, "POST", ("merchant", "test"), dict(request), prefix=("billing",))
-
-    def create_billing_partner_invitation(self) -> BillingPartnerInvitation:
-        return self._call(BillingPartnerInvitation, "POST", ("partners", "invitations"), prefix=("billing",))
 
     def accept_billing_partner_invitation(
-        self, request: AcceptBillingPartnerInvitationRequest
+        self, request: AcceptBillingPartnerInvitationRequest, *, company_slug: str | None = None
     ) -> AcceptedBillingPartnerInvitation:
-        return self._call(
+        """Accept a partner invitation.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
             AcceptedBillingPartnerInvitation,
-            "POST",
-            ("partners", "invitations", "accept"),
-            dict(request),
-            prefix=("billing",),
+            send(
+                self._api,
+                "POST",
+                "/api/v1/billing/partners/invitations/accept",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
-    def retry_referral_review(self, attribution_uuid: str) -> ReferralReviewRetry:
-        return self._call(
+    def list_referral_reviews(self, request: PartnerReferralPageRequest | None = None) -> ReferralReviewPage:
+        """List referrals that need review."""
+        request = request or {}
+        return decode(
+            ReferralReviewPage,
+            send(
+                self._api,
+                "GET",
+                "/api/v1/billing/partners/referral-reviews",
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
+            ),
+        )
+
+    def retry_referral_review(self, attribution_uuid: str, *, company_slug: str | None = None) -> ReferralReviewRetry:
+        """Retry a referral that needs review.
+
+        ``attribution_uuid``: Referral attribution UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
             ReferralReviewRetry,
-            "POST",
-            ("partners", "referral-reviews", attribution_uuid, "retry"),
-            prefix=("billing",),
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/billing/partners/referral-reviews/{segment(attribution_uuid)}/retry",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def list_billing_partner_sellers(
+        self, request: BillingPartnerPageRequest | None = None
+    ) -> BillingPartnerSellerPage:
+        """List the sellers you partner with."""
+        request = request or {}
+        return decode(
+            BillingPartnerSellerPage,
+            send(
+                self._api,
+                "GET",
+                "/api/v1/billing/partners/sellers",
+                query={"after": request.get("after"), "companySlug": request.get("companySlug")},
+            ),
         )
 
     def record_partner_settlement_preference(
-        self, seller_uuid: str, request: RecordPartnerSettlementPreferenceRequest
+        self, seller_uuid: str, request: RecordPartnerSettlementPreferenceRequest, *, company_slug: str | None = None
     ) -> PartnerSettlementPreference:
-        return self._call(
+        """Choose how a seller settles your fees.
+
+        ``seller_uuid``: Seller company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
             PartnerSettlementPreference,
-            "POST",
-            ("partners", "sellers", seller_uuid, "settlement-preference"),
-            dict(request),
-            prefix=("billing",),
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/billing/partners/sellers/{segment(seller_uuid)}/settlement-preference",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
+        )
+
+    def get_seller_settlement_preference(
+        self, seller_uuid: str, *, company_slug: str | None = None
+    ) -> PartnerSettlementSelection:
+        """Get how a seller settles your fees.
+
+        ``seller_uuid``: Seller company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            PartnerSettlementSelection,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/sellers/{segment(seller_uuid)}/settlement-preference",
+                query={"companySlug": company_slug},
+            ),
         )
 
     def record_partner_tax_disclosure(
-        self, seller_uuid: str, request: RecordPartnerTaxDisclosureRequest
+        self, seller_uuid: str, request: RecordPartnerTaxDisclosureRequest, *, company_slug: str | None = None
     ) -> PartnerTaxDisclosure:
-        return self._call(
+        """Disclose your tax status to a seller.
+
+        ``seller_uuid``: Seller company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
             PartnerTaxDisclosure,
-            "POST",
-            ("partners", "sellers", seller_uuid, "tax-disclosure"),
-            dict(request),
-            prefix=("billing",),
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/billing/partners/sellers/{segment(seller_uuid)}/tax-disclosure",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
-    def record_partner_payout(self, partner_uuid: str, request: RecordPartnerPayoutRequest) -> PartnerPayout:
-        _validate_money(request["amount"])
-        value = self._call(
-            PartnerPayout, "POST", ("partners", partner_uuid, "payouts"), dict(request), prefix=("billing",)
+    def get_seller_tax_disclosure(
+        self, seller_uuid: str, *, company_slug: str | None = None
+    ) -> PartnerTaxDisclosureSelection:
+        """Get the tax status you disclosed to a seller.
+
+        ``seller_uuid``: Seller company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            PartnerTaxDisclosureSelection,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/sellers/{segment(seller_uuid)}/tax-disclosure",
+                query={"companySlug": company_slug},
+            ),
         )
-        _validate_money(value["amount"])
-        return value
 
-    def publish_partner_referral_terms(self, partner_uuid: str, request: PublishReferralTerms) -> ReferralCodeTerms:
-        return self._call(
-            ReferralCodeTerms, "POST", ("partners", partner_uuid, "referral-terms"), dict(request), prefix=("billing",)
+    def get_partner_fee_balance(self, partner_uuid: str, request: PartnerFeeBalanceRequest) -> PartnerFeeBalance:
+        """Get the fee balance of a partner.
+
+        ``partner_uuid``: Partner company UUID.
+        """
+        return decode(
+            PartnerFeeBalance,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/{segment(partner_uuid)}/fee-balance",
+                query={"asOf": request["asOf"], "companySlug": request.get("companySlug")},
+            ),
         )
 
-    def register_storefront(self, request: RegisterStorefront) -> StorefrontBinding:
-        return self._call(StorefrontBinding, "POST", (), dict(request), prefix=("billing", "storefronts"))
+    def record_partner_payout(
+        self, partner_uuid: str, request: RecordPartnerPayoutRequest, *, company_slug: str | None = None
+    ) -> PartnerPayout:
+        """Record a payout to a partner.
 
-    def publish_capacity_offer(self, storefront: str, request: PublishStorefrontCapacityOffer) -> StorefrontOffer:
-        return self._call(
-            StorefrontOffer, "POST", (storefront, "capacity-offers"), dict(request), prefix=("billing", "storefronts")
+        ``partner_uuid``: Partner company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                PartnerPayout,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/billing/partners/{segment(partner_uuid)}/payouts",
+                    query={"companySlug": company_slug},
+                    body=request,
+                ),
+            )
+        )
+
+    def list_partner_payouts(self, request: PartnerPayoutPageRequest) -> PartnerPayoutPage:
+        """List payouts to a partner."""
+        return decode(
+            PartnerPayoutPage,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/{segment(request['partnerCompanyUuid'])}/payouts",
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
+            ),
+        )
+
+    def publish_partner_referral_terms(
+        self, partner_uuid: str, request: PublishReferralTerms, *, company_slug: str | None = None
+    ) -> ReferralCodeTerms:
+        """Publish referral terms for a partner.
+
+        ``partner_uuid``: Partner company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            ReferralCodeTerms,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/billing/partners/{segment(partner_uuid)}/referral-terms",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
+        )
+
+    def list_partner_referral_terms(
+        self, partner_uuid: str, request: PartnerReferralPageRequest | None = None
+    ) -> ReferralCodeTerms:
+        """List the referral terms of a partner.
+
+        ``partner_uuid``: Partner company UUID.
+        """
+        request = request or {}
+        return decode(
+            ReferralCodeTerms,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/{segment(partner_uuid)}/referral-terms",
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
+            ),
+        )
+
+    def get_partner_settlement_preference(
+        self, partner_uuid: str, *, company_slug: str | None = None
+    ) -> PartnerSettlementSelection:
+        """Get how a partner wants fees settled.
+
+        ``partner_uuid``: Partner company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            PartnerSettlementSelection,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/{segment(partner_uuid)}/settlement-preference",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def get_partner_tax_disclosure(
+        self, partner_uuid: str, *, company_slug: str | None = None
+    ) -> PartnerTaxDisclosureSelection:
+        """Get the tax status a partner disclosed.
+
+        ``partner_uuid``: Partner company UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            PartnerTaxDisclosureSelection,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/partners/{segment(partner_uuid)}/tax-disclosure",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def get_partner_statement(self, request: StorefrontPartnerStatementRequest) -> StorefrontPartnerStatement:
+        """Get the monthly fee statement of a partner."""
+        return decode(
+            StorefrontPartnerStatement,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/storefronts/{segment(request['storefront'])}/partners/{segment(request['partnerCompanyUuid'])}/statement",
+                query={
+                    "month": request["month"],
+                    "cursor": request.get("cursor"),
+                    "companySlug": request.get("companySlug"),
+                },
+            ),
         )
 
     def publish_partner_product_terms(
-        self, storefront: str, offer_uuid: str, request: PublishPartnerProductTermsRequest
+        self,
+        storefront: str,
+        offer_uuid: str,
+        request: PublishPartnerProductTermsRequest,
+        *,
+        company_slug: str | None = None,
     ) -> PartnerProductTermsVersion:
-        return self._call(
+        """Publish partner terms for an offer.
+
+        ``storefront``: Storefront slug.
+        ``offer_uuid``: Offer UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
             PartnerProductTermsVersion,
-            "POST",
-            (storefront, "offers", offer_uuid, "partner-terms"),
-            dict(request),
-            prefix=("billing", "storefronts"),
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/billing/storefronts/{segment(storefront)}/offers/{segment(offer_uuid)}/partner-terms",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
+        )
+
+    def list_partner_product_terms(self, request: PartnerProductTermsPageRequest) -> PartnerProductTermsPage:
+        """List the partner terms of an offer."""
+        return decode(
+            PartnerProductTermsPage,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/storefronts/{segment(request['storefront'])}/offers/{segment(request['offerUuid'])}/partner-terms",
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
+            ),
+        )
+
+    def register_storefront(self, request: RegisterStorefront, *, company_slug: str | None = None) -> StorefrontBinding:
+        """Bind a storefront slug to an app.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontBinding,
+            send(self._api, "POST", "/api/v1/billing/storefronts", query={"companySlug": company_slug}, body=request),
+        )
+
+    def list_owned_storefronts(self, *, company_slug: str | None = None) -> OwnedStorefronts:
+        """List your storefronts.
+
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            OwnedStorefronts, send(self._api, "GET", "/api/v1/billing/storefronts", query={"companySlug": company_slug})
+        )
+
+    def get_analytics_destination(
+        self, slug: str, *, company_slug: str | None = None
+    ) -> StorefrontAnalyticsDestination:
+        """Get the site a storefront reports to.
+
+        ``slug``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontAnalyticsDestination,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/storefronts/{segment(slug)}/analytics-destination",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def select_analytics_destination(
+        self, slug: str, request: SelectStorefrontAnalyticsDestination, *, company_slug: str | None = None
+    ) -> StorefrontAnalyticsDestination:
+        """Select the site a storefront reports to.
+
+        ``slug``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontAnalyticsDestination,
+            send(
+                self._api,
+                "PUT",
+                f"/api/v1/billing/storefronts/{segment(slug)}/analytics-destination",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
+        )
+
+    def disable_analytics_destination(
+        self, slug: str, *, company_slug: str | None = None
+    ) -> StorefrontAnalyticsDestination:
+        """Stop a storefront reporting to a site.
+
+        ``slug``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontAnalyticsDestination,
+            send(
+                self._api,
+                "DELETE",
+                f"/api/v1/billing/storefronts/{segment(slug)}/analytics-destination",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def publish_capacity_offer(self, storefront: str, request: PublishStorefrontCapacityOffer) -> StorefrontOffer:
+        """Publish an offer that sells data-space capacity.
+
+        ``storefront``: Storefront slug.
+        """
+        return decode(
+            StorefrontOffer,
+            send(self._api, "POST", f"/api/v1/billing/storefronts/{segment(storefront)}/capacity-offers", body=request),
+        )
+
+    def list_seller_invoices(self, request: SellerInvoiceListRequest) -> SellerInvoiceList:
+        """List the invoices a storefront issued."""
+        return decode(
+            SellerInvoiceList,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/storefronts/{segment(request['storefront'])}/invoices",
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
+            ),
         )
 
     def create_purchase_handoff(
         self, storefront: str, request: CreateStorefrontPurchaseHandoff
     ) -> StorefrontPurchaseHandoff:
-        _validate_money(request["amount"])
-        value = self._call(
-            StorefrontPurchaseHandoff,
-            "POST",
-            (storefront, "purchase-handoffs"),
-            dict(request),
-            prefix=("billing", "storefronts"),
+        """Create a purchase handoff.
+
+        ``storefront``: Storefront slug.
+        """
+        return storefront_money(
+            decode(
+                StorefrontPurchaseHandoff,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/billing/storefronts/{segment(storefront)}/purchase-handoffs",
+                    body=request,
+                ),
+            )
         )
-        _validate_money(value["amount"])
-        return value
+
+    def get_purchase_handoff(self, storefront: str, handoff_uuid: str) -> StorefrontPurchaseHandoff:
+        """Get a purchase handoff.
+
+        ``storefront``: Storefront slug.
+        ``handoff_uuid``: Purchase handoff UUID.
+        """
+        return storefront_money(
+            decode(
+                StorefrontPurchaseHandoff,
+                send(
+                    self._api,
+                    "GET",
+                    f"/api/v1/billing/storefronts/{segment(storefront)}/purchase-handoffs/{segment(handoff_uuid)}",
+                ),
+            )
+        )
 
     def cancel_purchase_handoff(self, storefront: str, handoff_uuid: str) -> StorefrontPurchaseHandoff:
-        value = self._call(
-            StorefrontPurchaseHandoff,
-            "POST",
-            (storefront, "purchase-handoffs", handoff_uuid, "cancel"),
-            prefix=("billing", "storefronts"),
-        )
-        _validate_money(value["amount"])
-        return value
+        """Cancel a purchase handoff.
 
-    def request_refund(
-        self, storefront: str, invoice_uuid: str, request: StorefrontAdjustmentRequest
-    ) -> StorefrontRefund:
-        value = self._call(StorefrontRefund, "POST", (storefront, "invoices", invoice_uuid, "refund"), dict(request))
-        _validate_money(value["amount"])
-        return value
-
-    def reconcile_refund(self, storefront: str, invoice_uuid: str) -> StorefrontRefund:
-        value = self._call(StorefrontRefund, "POST", (storefront, "invoices", invoice_uuid, "refund", "reconcile"))
-        _validate_money(value["amount"])
-        return value
-
-    def redeem_purchase_handoff(self, storefront: str, handoff_uuid: str) -> StorefrontQuote:
-        return _quote(self._call(StorefrontQuote, "POST", (storefront, "purchase-handoffs", handoff_uuid, "redeem")))
-
-    def apply_storefront_set_off(self, storefront: str, invoice_uuid: str) -> StorefrontSetOff:
-        value = self._call(StorefrontSetOff, "POST", (storefront, "purchases", invoice_uuid, "set-off"))
-        _validate_money(value["amount"])
-        return value
-
-    def issue_storefront_invoice(self, storefront: str, quote_uuid: str) -> StorefrontPurchase:
-        return _purchase(self._call(StorefrontPurchase, "POST", (storefront, "quotes", quote_uuid, "invoice")))
-
-    def enroll_usage(self, storefront: str, request: EnrollUsageRequest) -> UsageEnrollment:
-        return self._call(UsageEnrollment, "POST", (storefront, "usage-enrollments"), dict(request))
-
-    def issue_usage_invoice(self, storefront: str, enrollment_uuid: str) -> IssueUsageResult:
-        return self._call(IssueUsageResult, "POST", (storefront, "usage-enrollments", enrollment_uuid, "issue"))
-
-    def schedule_usage_invoice(
-        self, storefront: str, enrollment_uuid: str, request: UsageInvoiceOptIn
-    ) -> UsageSchedule:
-        return self._call(
-            UsageSchedule,
-            "POST",
-            (storefront, "usage-enrollments", enrollment_uuid, "scheduled-issuance"),
-            dict(request),
+        ``storefront``: Storefront slug.
+        ``handoff_uuid``: Purchase handoff UUID.
+        """
+        return storefront_money(
+            decode(
+                StorefrontPurchaseHandoff,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/billing/storefronts/{segment(storefront)}/purchase-handoffs/{segment(handoff_uuid)}/cancel",
+                ),
+            )
         )
 
-    def publish_usage_tariff(self, storefront: str, request: PublishUsageTariffRequest) -> UsageTariffRevision:
-        return self._call(UsageTariffRevision, "POST", (storefront, "usage-tariffs"), dict(request))
+    def get_receipt_template(self, slug: str, *, company_slug: str | None = None) -> StorefrontReceiptTemplateSelection:
+        """Get the receipt template of a storefront.
 
-    def configure_merchant(self, request: ConfigureMerchant) -> MerchantAccountResponse:
-        return self._call(MerchantAccountResponse, "PUT", ("merchant",), dict(request), prefix=("billing",))
-
-    def select_analytics_destination(
-        self, slug: str, request: SelectStorefrontAnalyticsDestination
-    ) -> StorefrontAnalyticsDestination:
-        return self._call(
-            StorefrontAnalyticsDestination,
-            "PUT",
-            (slug, "analytics-destination"),
-            dict(request),
-            prefix=("billing", "storefronts"),
+        ``slug``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontReceiptTemplateSelection,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/billing/storefronts/{segment(slug)}/receipt-template",
+                query={"companySlug": company_slug},
+            ),
         )
 
     def select_receipt_template(
-        self, slug: str, request: SelectStorefrontReceiptTemplate
+        self, slug: str, request: SelectStorefrontReceiptTemplate, *, company_slug: str | None = None
     ) -> StorefrontReceiptTemplateSelection:
-        return self._call(
+        """Select the receipt template of a storefront.
+
+        ``slug``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
             StorefrontReceiptTemplateSelection,
-            "PUT",
-            (slug, "receipt-template"),
-            dict(request),
-            prefix=("billing", "storefronts"),
+            send(
+                self._api,
+                "PUT",
+                f"/api/v1/billing/storefronts/{segment(slug)}/receipt-template",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
 
-    def _call(
+    def create_cart(self, storefront: str, *, company_slug: str | None = None) -> StorefrontCart:
+        """Open a cart.
+
+        ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontCart,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/storefronts/{segment(storefront)}/carts",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def get_cart(self, storefront: str, cart_uuid: str, *, company_slug: str | None = None) -> StorefrontCart:
+        """Get a cart.
+
+        ``storefront``: Storefront slug.
+        ``cart_uuid``: Cart UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontCart,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(storefront)}/carts/{segment(cart_uuid)}",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def update_line(
         self,
-        dto: type[_DTO],
-        method: str,
-        parts: tuple[str, ...],
-        payload: dict[str, object] | None = None,
+        storefront: str,
+        cart_uuid: str,
+        offer_uuid: str,
+        request: StorefrontLineQuantity,
         *,
-        prefix: tuple[str, ...] = ("storefronts",),
-        query: dict[str, str | None] | None = None,
-    ) -> _DTO:
-        if any(part in ("", ".", "..") or "/" in part or "\\" in part for part in parts):
-            raise ValueError("custd: invalid storefront path segment")
-        path = "/api/v1/" + "/".join((*prefix, *(quote_path(part) for part in parts)))
-        encoded = urlencode({key: value for key, value in (query or {}).items() if value})
-        if encoded:
-            path += "?" + encoded
-        result = self._transport(
-            method, self._client.base_url + path, payload, self._client._headers(), self._client.timeout
+        company_slug: str | None = None,
+    ) -> StorefrontCart:
+        """Set the quantity of an offer in a cart.
+
+        ``storefront``: Storefront slug.
+        ``cart_uuid``: Cart UUID.
+        ``offer_uuid``: Offer UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontCart,
+            send(
+                self._api,
+                "PUT",
+                f"/api/v1/storefronts/{segment(storefront)}/carts/{segment(cart_uuid)}/lines/{segment(offer_uuid)}",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
         )
-        status = int(result["status"])
-        if not 200 <= status < 300:
-            raise problem_request_error(status, result.get("body"), "billing")
-        body = result.get("body")
-        return _decode_dto(dto, json.loads(body) if isinstance(body, str) else body)
 
+    def create_quote(self, storefront: str, cart_uuid: str, *, company_slug: str | None = None) -> StorefrontQuote:
+        """Quote a cart.
 
-def _validate_money(value: StorefrontMoney) -> None:
-    amount = value["amountMinor"]
-    if (
-        not re.fullmatch(r"[A-Z]{3}", value["currency"])
-        or not re.fullmatch(r"0|-?[1-9][0-9]{0,18}", amount)
-        or not -(1 << 63) <= int(amount) < (1 << 63)
-    ):
-        raise ValueError("custd: invalid storefront money")
+        ``storefront``: Storefront slug.
+        ``cart_uuid``: Cart UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontQuote,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/carts/{segment(cart_uuid)}/quotes",
+                    query={"companySlug": company_slug},
+                ),
+            )
+        )
 
+    def issue_credit_note(
+        self,
+        storefront: str,
+        invoice_uuid: str,
+        request: StorefrontAdjustmentRequest,
+        *,
+        company_slug: str | None = None,
+    ) -> StorefrontCreditNote:
+        """Issue a credit note for an invoice.
 
-def _validate_totals(totals: StorefrontTotals) -> None:
-    _validate_money(totals["netTotal"])
-    _validate_money(totals["taxTotal"])
-    _validate_money(totals["grossTotal"])
+        ``storefront``: Storefront slug.
+        ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontCreditNote,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/invoices/{segment(invoice_uuid)}/credit-note",
+                    query={"companySlug": company_slug},
+                    body=request,
+                ),
+            )
+        )
 
+    def request_refund(
+        self,
+        storefront: str,
+        invoice_uuid: str,
+        request: StorefrontAdjustmentRequest,
+        *,
+        company_slug: str | None = None,
+    ) -> StorefrontRefund:
+        """Refund a settled invoice.
 
-def _validate_lines(lines: list[StorefrontQuoteLine]) -> None:
-    for line in lines:
-        _validate_money(line["netAmount"])
-        _validate_money(line["tax"]["amount"])
-        _validate_money(line["grossAmount"])
+        ``storefront``: Storefront slug.
+        ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontRefund,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/invoices/{segment(invoice_uuid)}/refund",
+                    query={"companySlug": company_slug},
+                    body=request,
+                ),
+            )
+        )
 
+    def reconcile_refund(
+        self, storefront: str, invoice_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontRefund:
+        """Refresh a refund from the payment provider.
 
-def _quote(quote: StorefrontQuote) -> StorefrontQuote:
-    _validate_totals(quote["totals"])
-    _validate_lines(quote["lines"])
-    return quote
+        ``storefront``: Storefront slug.
+        ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontRefund,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/invoices/{segment(invoice_uuid)}/refund/reconcile",
+                    query={"companySlug": company_slug},
+                ),
+            )
+        )
 
+    def publish_offer(
+        self, storefront: str, request: StorefrontPublishOffer, *, company_slug: str | None = None
+    ) -> StorefrontOffer:
+        """Publish an offer or a new price for it.
 
-def _credit_note(note: StorefrontCreditNote) -> StorefrontCreditNote:
-    _validate_totals(note["totals"])
-    _validate_lines(note.get("lines", []))
-    return note
+        ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontOffer,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/storefronts/{segment(storefront)}/offers",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
+        )
 
+    def list_offers(self, storefront: str, *, company_slug: str | None = None) -> StorefrontCatalogue:
+        """List the offers on a storefront.
 
-def _purchase(purchase: StorefrontPurchase) -> StorefrontPurchase:
-    _validate_totals(purchase["totals"])
-    if (receipt := purchase.get("receipt")) is not None:
-        _validate_money(receipt["amountReceived"])
-    if (note := purchase.get("creditNote")) is not None:
-        _credit_note(note)
-    return purchase
+        ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontCatalogue,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(storefront)}/offers",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def redeem_purchase_handoff(
+        self, storefront: str, handoff_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontQuote:
+        """Redeem a purchase handoff for a quote.
+
+        ``storefront``: Storefront slug.
+        ``handoff_uuid``: Purchase handoff UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontQuote,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/purchase-handoffs/{segment(handoff_uuid)}/redeem",
+                    query={"companySlug": company_slug},
+                ),
+            )
+        )
+
+    def get_purchase(
+        self, storefront: str, invoice_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontPurchase:
+        """Get a purchase.
+
+        ``storefront``: Storefront slug.
+        ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontPurchase,
+                send(
+                    self._api,
+                    "GET",
+                    f"/api/v1/storefronts/{segment(storefront)}/purchases/{segment(invoice_uuid)}",
+                    query={"companySlug": company_slug},
+                ),
+            )
+        )
+
+    def start_payment(
+        self, storefront: str, invoice_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontPurchase:
+        """Start the payment of an invoice.
+
+        ``storefront``: Storefront slug.
+        ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontPurchase,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/purchases/{segment(invoice_uuid)}/payment",
+                    query={"companySlug": company_slug},
+                ),
+            )
+        )
+
+    def apply_storefront_set_off(
+        self, storefront: str, invoice_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontSetOff:
+        """Settle an invoice with partner fees.
+
+        ``storefront``: Storefront slug.
+        ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontSetOff,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/purchases/{segment(invoice_uuid)}/set-off",
+                    query={"companySlug": company_slug},
+                ),
+            )
+        )
+
+    def get_storefront_set_off_eligibility(
+        self, storefront: str, invoice_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontSetOffEligibility:
+        """Report whether partner fees can settle an invoice.
+
+        ``storefront``: Storefront slug.
+        ``invoice_uuid``: Invoice UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            StorefrontSetOffEligibility,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(storefront)}/purchases/{segment(invoice_uuid)}/set-off",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def get_quote(self, storefront: str, quote_uuid: str, *, company_slug: str | None = None) -> StorefrontQuote:
+        """Get a quote.
+
+        ``storefront``: Storefront slug.
+        ``quote_uuid``: Quote UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontQuote,
+                send(
+                    self._api,
+                    "GET",
+                    f"/api/v1/storefronts/{segment(storefront)}/quotes/{segment(quote_uuid)}",
+                    query={"companySlug": company_slug},
+                ),
+            )
+        )
+
+    def checkout(
+        self,
+        storefront: str,
+        quote_uuid: str,
+        buyer: StorefrontInvoiceBuyer | None = None,
+        *,
+        company_slug: str | None = None,
+    ) -> StorefrontPurchase:
+        """Issue an invoice for a quote and start its payment.
+
+        ``storefront``: Storefront slug.
+        ``quote_uuid``: Quote UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontPurchase,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/quotes/{segment(quote_uuid)}/checkout",
+                    query={"companySlug": company_slug},
+                    body=buyer,
+                ),
+            )
+        )
+
+    def issue_storefront_invoice(
+        self,
+        storefront: str,
+        quote_uuid: str,
+        buyer: StorefrontInvoiceBuyer | None = None,
+        *,
+        company_slug: str | None = None,
+    ) -> StorefrontPurchase:
+        """Issue an invoice for a quote without starting a payment.
+
+        ``storefront``: Storefront slug.
+        ``quote_uuid``: Quote UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return storefront_money(
+            decode(
+                StorefrontPurchase,
+                send(
+                    self._api,
+                    "POST",
+                    f"/api/v1/storefronts/{segment(storefront)}/quotes/{segment(quote_uuid)}/invoice",
+                    query={"companySlug": company_slug},
+                    body=buyer,
+                ),
+            )
+        )
+
+    def enroll_usage(
+        self, storefront: str, request: EnrollUsageRequest, *, company_slug: str | None = None
+    ) -> UsageEnrollment:
+        """Enroll a month of usage.
+
+        ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            UsageEnrollment,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
+        )
+
+    def list_usage_enrollments(self, request: StorefrontUsagePageRequest) -> UsageEnrollmentPage:
+        """List usage enrollments."""
+        return decode(
+            UsageEnrollmentPage,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(request['storefront'])}/usage-enrollments",
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
+            ),
+        )
+
+    def issue_usage_invoice(
+        self,
+        storefront: str,
+        enrollment_uuid: str,
+        buyer: StorefrontInvoiceBuyer | None = None,
+        *,
+        company_slug: str | None = None,
+    ) -> IssueUsageResult:
+        """Issue the invoice of a usage enrollment.
+
+        ``storefront``: Storefront slug.
+        ``enrollment_uuid``: Usage enrollment UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            IssueUsageResult,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments/{segment(enrollment_uuid)}/issue",
+                query={"companySlug": company_slug},
+                body=buyer,
+            ),
+        )
+
+    def schedule_usage_invoice(
+        self, storefront: str, enrollment_uuid: str, request: UsageInvoiceOptIn, *, company_slug: str | None = None
+    ) -> UsageSchedule:
+        """Schedule the invoice of a usage enrollment.
+
+        ``storefront``: Storefront slug.
+        ``enrollment_uuid``: Usage enrollment UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            UsageSchedule,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments/{segment(enrollment_uuid)}/scheduled-issuance",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
+        )
+
+    def get_usage_schedule(
+        self, storefront: str, enrollment_uuid: str, *, company_slug: str | None = None
+    ) -> UsageSchedule:
+        """Get the scheduled issuance of a usage enrollment.
+
+        ``storefront``: Storefront slug.
+        ``enrollment_uuid``: Usage enrollment UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            UsageSchedule,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments/{segment(enrollment_uuid)}/scheduled-issuance",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def cancel_usage_schedule(
+        self, storefront: str, enrollment_uuid: str, *, company_slug: str | None = None
+    ) -> UsageSchedule:
+        """Cancel the scheduled issuance of a usage enrollment.
+
+        ``storefront``: Storefront slug.
+        ``enrollment_uuid``: Usage enrollment UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            UsageSchedule,
+            send(
+                self._api,
+                "DELETE",
+                f"/api/v1/storefronts/{segment(storefront)}/usage-enrollments/{segment(enrollment_uuid)}/scheduled-issuance",
+                query={"companySlug": company_slug},
+            ),
+        )
+
+    def publish_usage_tariff(
+        self, storefront: str, request: PublishUsageTariffRequest, *, company_slug: str | None = None
+    ) -> UsageTariffRevision:
+        """Publish a usage tariff revision.
+
+        ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            UsageTariffRevision,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/storefronts/{segment(storefront)}/usage-tariffs",
+                query={"companySlug": company_slug},
+                body=request,
+            ),
+        )
+
+    def list_usage_tariffs(self, request: StorefrontUsagePageRequest) -> UsageTariffPage:
+        """List usage tariff revisions."""
+        return decode(
+            UsageTariffPage,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(request['storefront'])}/usage-tariffs",
+                query={"before": request.get("before"), "companySlug": request.get("companySlug")},
+            ),
+        )
+
+    def get_usage_tariff(
+        self, storefront: str, revision_uuid: str, *, company_slug: str | None = None
+    ) -> UsageTariffRevision:
+        """Get a usage tariff revision.
+
+        ``storefront``: Storefront slug.
+        ``revision_uuid``: Tariff revision UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
+            and acts for their own company. A slug that differs from the support view answers 400
+            `support_view_company_mismatch`.
+        """
+        return decode(
+            UsageTariffRevision,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/storefronts/{segment(storefront)}/usage-tariffs/{segment(revision_uuid)}",
+                query={"companySlug": company_slug},
+            ),
+        )

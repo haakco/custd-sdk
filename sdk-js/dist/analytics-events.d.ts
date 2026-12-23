@@ -1,167 +1,434 @@
-import type { AnalyticsActiveNow, AnalyticsDashboardSummary, AnalyticsEventCount, AnalyticsEventCountQuery } from "./analytics-reads.js";
-import type { RequestOptions } from "./index.js";
-/** Sources the server may answer a query from. */
-export type AnalyticsQuerySource = "auto" | "postgres" | "duckdb" | "rollup" | "materialized";
-/**
- * Sources the range query accepts. The range API accepts only omitted, empty,
- * `auto`, or `duckdb`; the single-day query's retired `postgres`, `rollup`, and
- * `materialized` sources are not part of the range contract. An empty string is
- * accepted as the default and normalized to an omitted `source`.
- */
-export type AnalyticsRangeQuerySource = "" | "auto" | "duckdb";
-/**
- * One exact tenant-vocabulary key/value filter.
- *
- * The server accepts at most ANALYTICS_MAX_LABEL_FILTERS of these; more is a request
- * error, so the client rejects the overflow before it leaves the process.
- */
-export type AnalyticsLabelFilter = {
-    key: string;
-    value: string;
+import { type ApiRequester, type RequestOptions } from "./request.js";
+/** Active now response. */
+export type AnalyticsActiveNow = {
+    activeNow: number;
+    windowSeconds: number;
 };
+/** Analytics events query request. */
 export type AnalyticsEventQueryRequest = {
-    /** UTC day to query, formatted YYYY-MM-DD. The server requires this. */
+    /** UTC day, YYYY-MM-DD. */
     date: string;
-    /** Exact event-type slug to match. */
+    /** Restrict to one event type; omitted means every type. */
     eventType?: string;
-    /** Maximum rows to return. The server clamps this and reports the applied count. */
-    limit?: number;
-    source?: AnalyticsQuerySource;
+    /** At most 4 items. */
     labelFilters?: AnalyticsLabelFilter[];
-    /**
-     * Optional promoted log-dimension filters. Each is an exact equality match
-     * against the matching typed column (max 256 bytes server-side); an empty
-     * value is omitted so an unset filter never narrows the query.
-     */
-    severity?: string;
-    service?: string;
-    subClient?: string;
+    /** Rows to return, at most 10000; omitted means 1000. */
+    limit?: number;
     resource?: string;
+    service?: string;
+    severity?: string;
+    /** Read path; omitted means auto. */
+    source?: AnalyticsRequestSource;
+    subClient?: string;
 };
-/**
- * One tenant event.
- *
- * The wire shape is an extensible column bag, but the canonical event payload is always
- * a JSON object. Custd normalises its internal Parquet representation at the API boundary
- * so consumers never need to parse an escaped JSON string.
- */
-export type AnalyticsEventRow = {
-    payload?: Record<string, unknown>;
-    [column: string]: unknown;
-};
-/**
- * How one source contributed to a query.
- *
- * `complete` and `fresh` are the server's own assessment of whether that source answered
- * the whole request and whether its data sat inside the freshness window. They are the
- * authority for how far a result may be trusted, so they are surfaced unchanged; the
- * client must not substitute its own confidence heuristic.
- */
-export type AnalyticsEventSourceSummary = {
-    name: AnalyticsQuerySource;
-    count: number;
-    parquetUriCount?: number;
-    complete: boolean;
-    fresh: boolean;
-    queryDurationMs: number;
-    freshnessLagMs: number;
-    message?: string;
-};
-/** Server-measured lag and coverage for a query. */
-export type AnalyticsEventTiming = {
-    eventLagP50Ms: number;
-    eventLagP95Ms: number;
-    eventLagMaxMs: number;
-    queryDurationMs: number;
-    oldestEventTimestamp?: string;
-    newestEventTimestamp?: string;
-    snapshotAgeMs: number;
-};
+/** Read path; omitted means auto. */
+export type AnalyticsRequestSource = "auto" | "duckdb";
+/** Analytics events query response. */
 export type AnalyticsEventQueryResponse = {
-    results: AnalyticsEventRow[];
+    /** One object per event: column name to value. The selected columns decide the keys. */
+    results: Record<string, unknown>[];
     count: number;
     sources: AnalyticsEventSourceSummary[];
     timing: AnalyticsEventTiming;
 };
-/** The longest inclusive range the service accepts, in days. */
-export declare const ANALYTICS_MAX_RANGE_DAYS = 120;
-/** The only bucket granularity the service supports today. */
-export declare const ANALYTICS_RANGE_GROUP_BY = "day";
+/** Analytics range query request. */
 export type AnalyticsEventRangeQueryRequest = {
-    /** Inclusive range start, formatted YYYY-MM-DD. The server requires this. */
+    /** First UTC day, YYYY-MM-DD. */
     from: string;
-    /** Inclusive range end, formatted YYYY-MM-DD. The server requires this. */
+    /** Last UTC day, inclusive, YYYY-MM-DD. */
     to: string;
-    /** Exact event-type slug to match. */
+    /** Restrict to one event type; omitted means every type. */
     eventType?: string;
-    /** Maximum rows across the whole range. The server clamps this and reports the applied count. */
-    limit?: number;
-    /** Query source. Omitted, `auto`, or `duckdb` only. */
-    source?: AnalyticsRangeQuerySource;
-    /** Bucket granularity. Omit, or set to {@link ANALYTICS_RANGE_GROUP_BY}. */
-    groupBy?: typeof ANALYTICS_RANGE_GROUP_BY;
+    /** Bucket size. Only day is supported and it is the default. */
+    groupBy?: string;
+    /** At most 4 items. */
     labelFilters?: AnalyticsLabelFilter[];
-    /**
-     * Optional promoted log-dimension filters, shared with the single-day query.
-     * Each filters exactly like the day query it summarizes; an empty value is
-     * omitted from the wire.
-     */
-    severity?: string;
-    service?: string;
-    subClient?: string;
+    /** Rows to return, at most 10000; omitted means 1000. */
+    limit?: number;
     resource?: string;
+    service?: string;
+    severity?: string;
+    /** Read path; omitted means auto. */
+    source?: AnalyticsRequestSource;
+    subClient?: string;
 };
-/**
- * One day's coverage inside a range query.
- *
- * `complete` is the server's own assessment of whether that day's source answered the
- * whole request, so it is surfaced unchanged; the client must not substitute its own
- * confidence heuristic.
- */
+/** Analytics range query response. */
+export type AnalyticsEventRangeQueryResponse = {
+    /** One object per event: column name to value. The selected columns decide the keys. */
+    rows: Record<string, unknown>[];
+    count: number;
+    buckets: AnalyticsEventRangeBucket[];
+    sources: AnalyticsEventSourceSummary[];
+    timing: AnalyticsEventTiming;
+};
+/** Context window request. */
+export type TelemetryLogContextRequest = {
+    /** Centre of the window; omitted means now. */
+    anchor?: string;
+    limit?: number;
+    serviceName?: string;
+    traceId?: string;
+    /** Nanoseconds either side of the anchor; omitted means 2 minutes. */
+    window?: number;
+};
+/** Count response. */
+export type AnalyticsEventCount = {
+    count: number;
+};
+/** Dashboard coverage. */
+export type AnalyticsDashboardCoverage = {
+    firstDay: string;
+    lastDay: string;
+    loadedDayCount: number;
+};
+/** Dashboard dogfood. */
+export type AnalyticsDashboardDogfood = {
+    sources: AnalyticsDashboardDogfoodSource[];
+    metrics: AnalyticsDashboardDogfoodMetric[];
+};
+/** Dashboard dogfood metric. */
+export type AnalyticsDashboardDogfoodMetric = {
+    sourceSystem: string;
+    service: string;
+    metricName: string;
+    metricKind: string;
+    value: number;
+    unit: string;
+    windowStart: string | null;
+    windowEnd: string | null;
+    route?: string;
+    status?: string;
+};
+/** Dashboard dogfood source. */
+export type AnalyticsDashboardDogfoodSource = {
+    sourceSystem: string;
+    sourceCompany: string;
+    environment: string;
+    eventCount: number;
+    latestEventAt: string | null;
+    latestEventType: string;
+    failureCount: number;
+    rejectionCount: number;
+    status: string;
+};
+/** Dashboard events. */
+export type AnalyticsDashboardEvents = {
+    total: number;
+    oldestEventAt: string | null;
+    latestEventAt: string | null;
+    latestReceivedAt: string | null;
+    loadedDayCount: number;
+};
+/** Dashboard loaded day. */
+export type AnalyticsDashboardLoadedDay = {
+    date: string;
+    eventCount: number;
+    archiveStatus: string;
+    archiveVerifiedAt: string | null;
+    queryHref: string;
+};
+/** Dashboard summary. */
+export type AnalyticsDashboardSummary = {
+    tenant: AnalyticsDashboardTenant;
+    events: AnalyticsDashboardEvents;
+    coverage: AnalyticsDashboardCoverage;
+    loadedDays: AnalyticsDashboardLoadedDay[];
+    dogfood: AnalyticsDashboardDogfood;
+    generatedAt: string;
+};
+/** Dashboard tenant. */
+export type AnalyticsDashboardTenant = {
+    companySlug: string;
+};
+/** Envelope list log entry. */
+export type TelemetryLogListEnvelope = {
+    data: TelemetryLogEntry[];
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
+/** Envelope list saved query. */
+export type TelemetrySavedQueryListEnvelope = {
+    data: TelemetrySavedQuery[];
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
+/** Envelope list service dependency. */
+export type TelemetryServiceDependencyListEnvelope = {
+    data: TelemetryServiceDependency[];
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
+/** Envelope list trace summary. */
+export type TelemetryTraceListEnvelope = {
+    data: TelemetryTraceSummary[];
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
+/** Envelope runtime health. */
+export type TelemetryRuntimeHealthEnvelope = {
+    data: TelemetryRuntimeHealth;
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
+/** Envelope trace detail. */
+export type TelemetryTraceDetailEnvelope = {
+    data: TelemetryTrace;
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
+/** Incident context. */
+export type TelemetryIncidentContext = {
+    anchor: string;
+    dependencies?: TelemetryServiceDependency[];
+    health?: TelemetryRuntimeHealth;
+    logs?: TelemetryLogEntry[];
+    nextCalls?: string[];
+    trace?: TelemetryTrace;
+};
+/** Incident request. */
+export type TelemetryIncidentContextRequest = {
+    /** Start of the window; omitted means 24 hours before to. */
+    from?: string;
+    issueUuid?: string;
+    route?: string;
+    service?: string;
+    siteUuid?: string;
+    /** End of the window; omitted means now. */
+    to?: string;
+    traceId?: string;
+};
+/** Label filter. */
+export type AnalyticsLabelFilter = {
+    key: string;
+    value: string;
+};
+/** Log entry. */
+export type TelemetryLogEntry = {
+    timestamp: string;
+    serviceName: string;
+    body: string;
+    commitSha?: string;
+    environment?: string;
+    route?: string;
+    severity?: string;
+    traceId?: string;
+};
+/** Log filter. */
+export type TelemetryLogSearchRequest = {
+    /** Text the log body must contain. */
+    contains?: string;
+    /** Cursor from the previous page. */
+    cursor?: string;
+    /** Start of the window; omitted means 24 hours before to. */
+    from?: string;
+    limit?: number;
+    route?: string;
+    serviceName?: string;
+    severity?: string;
+    /** End of the window; omitted means now. */
+    to?: string;
+    traceId?: string;
+};
+/** Range bucket. */
 export type AnalyticsEventRangeBucket = {
     date: string;
     count: number;
     source: AnalyticsQuerySource;
     complete: boolean;
     queryDurationMs: number;
-    parquetUriCount?: number;
     message?: string;
+    parquetUriCount?: number;
 };
-export type AnalyticsEventRangeQueryResponse = {
-    rows: AnalyticsEventRow[];
+/** Range bucket source. */
+export type AnalyticsQuerySource = "auto" | "postgres" | "duckdb" | "rollup" | "materialized";
+/** Runtime health. */
+export type TelemetryRuntimeHealth = {
+    serviceName: string;
+    openErrors: number;
+    errorRate: number;
+    p95Ms: number;
+    telemetryCoverage: string;
+    lastSeenAt?: string;
+    route?: string;
+};
+/** Saved query. */
+export type TelemetrySavedQuery = {
+    queryUuid: string;
+    queryName: string;
+    signalKind: string;
+    /** The caller's own JSON as saved; empty when none was saved. */
+    filter: Record<string, unknown>;
+    createdAt: string;
+    updatedAt: string;
+};
+/** Saved query request. */
+export type TelemetrySavedQueryUpsertRequest = {
+    /** 1 to 120 characters. */
+    queryName: string;
+    signalKind: TelemetrySavedQueryUpsertRequestSignalKind;
+    /** Ignored; the server sets it. */
+    createdAt?: string;
+    /** Stored and returned unchanged; the caller's own JSON. */
+    filter?: Record<string, unknown>;
+    /** Query to update; omitted creates a new one. */
+    queryUuid?: string;
+    /** Ignored; the server sets it. */
+    updatedAt?: string;
+};
+/** Saved query request signal kind. */
+export type TelemetrySavedQueryUpsertRequestSignalKind = "traces" | "logs" | "incidents";
+/** Service dependency. */
+export type TelemetryServiceDependency = {
+    callerService: string;
+    calleeService: string;
+    callKind: string;
+    callCount: number;
+    errorCount: number;
+    p50Ms: number;
+    p95Ms: number;
+    p99Ms: number;
+};
+/** Source summary. */
+export type AnalyticsEventSourceSummary = {
+    name: AnalyticsQuerySource;
     count: number;
-    buckets: AnalyticsEventRangeBucket[];
-    sources: AnalyticsEventSourceSummary[];
-    timing: AnalyticsEventTiming;
+    complete: boolean;
+    fresh: boolean;
+    queryDurationMs: number;
+    freshnessLagMs: number;
+    message?: string;
+    parquetUriCount?: number;
 };
-/** The server accepts at most this many label filters on one query. */
-export declare const ANALYTICS_MAX_LABEL_FILTERS = 4;
-type AnalyticsRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Span record. */
+export type TelemetrySpan = {
+    spanId: string;
+    serviceName: string;
+    startTime: string;
+    durationMs: number;
+    dbSqlShape?: string;
+    dbSystem?: string;
+    httpStatus?: number;
+    parentSpanId?: string;
+    route?: string;
+    statusCode?: string;
+};
+/** Timing summary. */
+export type AnalyticsEventTiming = {
+    eventLagP50Ms: number;
+    eventLagP95Ms: number;
+    eventLagMaxMs: number;
+    queryDurationMs: number;
+    snapshotAgeMs: number;
+    newestEventTimestamp?: string;
+    oldestEventTimestamp?: string;
+};
+/** Trace detail. */
+export type TelemetryTrace = {
+    summary: TelemetryTraceSummary;
+    spans: TelemetrySpan[];
+    source: string;
+};
+/** Trace filter. */
+export type TelemetryTraceSearchRequest = {
+    /** Cursor from the previous page. */
+    cursor?: string;
+    errorsOnly?: boolean;
+    /** Start of the window; omitted means 24 hours before to. */
+    from?: string;
+    httpRoute?: string;
+    limit?: number;
+    minDurationMs?: number;
+    serviceName?: string;
+    /** End of the window; omitted means now. */
+    to?: string;
+};
+/** Trace summary. */
+export type TelemetryTraceSummary = {
+    traceId: string;
+    serviceName: string;
+    durationMs: number;
+    spanCount: number;
+    errorCount: number;
+    startTime: string;
+    commitSha?: string;
+    httpRoute?: string;
+    releaseName?: string;
+    siteUuid?: string;
+    statusCode?: number;
+};
+/** What `getTelemetryDependencies` asks for. */
+export type TelemetryDependenciesQuery = {
+    /** Start of the window; omitted means 24 hours before to. */
+    from?: string;
+    /** End of the window; omitted means now. */
+    to?: string;
+};
+/** What `eventCount` asks for. */
+export type AnalyticsEventCountQuery = {
+    /** UTC day to count, YYYY-MM-DD. */
+    date: string;
+    /** Restrict the count to one event type. */
+    eventType?: string;
+};
+/** What `getTelemetryRuntimeHealth` asks for. */
+export type TelemetryRuntimeHealthQuery = {
+    /** Service to report on. */
+    service?: string;
+    /** Route to report on. */
+    route?: string;
+    /** Hours to look back, 1 to 720; any other value means 24. */
+    windowHours?: number;
+};
+/** Analytics queries and telemetry reads. */
 export declare class AnalyticsEventClient {
     private readonly request;
-    constructor(request: AnalyticsRequester);
+    constructor(request: ApiRequester);
     /**
-     * Query this tenant's own events.
-     *
-     * Only the documented public fields are serialised. The service also accepts an
-     * internal `anonymousId` exact-subject predicate and a `countOnly` flag, but both are
-     * deliberately absent from its public JSON contract, so this client must not transmit
-     * them even when a caller passes extra properties.
+     * Count active sessions on a site.
+     * @param site Tenant-owned site UUID to count active sessions for.
      */
-    query(request: AnalyticsEventQueryRequest, options?: RequestOptions): Promise<AnalyticsEventQueryResponse>;
-    /**
-     * Query this tenant's own events across an inclusive date range.
-     *
-     * Only the documented public fields are serialised. As with {@link query}, the internal
-     * `anonymousId` predicate and `countOnly` flag are absent from the service's public JSON
-     * contract and cannot be transmitted by a caller passing extra properties.
-     */
-    queryRange(request: AnalyticsEventRangeQueryRequest, options?: RequestOptions): Promise<AnalyticsEventRangeQueryResponse>;
-    /** Counts the sessions active on one site now. A 503 means realtime counts are unavailable: hide them. */
-    activeNow(siteUuid: string, options?: RequestOptions): Promise<AnalyticsActiveNow>;
-    /** Returns the tenant's stored-event overview. */
+    activeNow(site: string, options?: RequestOptions): Promise<AnalyticsActiveNow>;
+    /** Get tenant event dashboard summary. */
     dashboardSummary(options?: RequestOptions): Promise<AnalyticsDashboardSummary>;
-    /** Counts the tenant's events on one UTC day, optionally of one event type. */
+    /** Query tenant events. */
+    query(body: AnalyticsEventQueryRequest, options?: RequestOptions): Promise<AnalyticsEventQueryResponse>;
+    /** Query tenant event range. */
+    queryRange(body: AnalyticsEventRangeQueryRequest, options?: RequestOptions): Promise<AnalyticsEventRangeQueryResponse>;
+    /** List service dependency edges. */
+    getTelemetryDependencies(query?: TelemetryDependenciesQuery, options?: RequestOptions): Promise<TelemetryServiceDependencyListEnvelope>;
+    /** Count tenant events for one day. */
     eventCount(query: AnalyticsEventCountQuery, options?: RequestOptions): Promise<AnalyticsEventCount>;
+    /** Get route runtime health and coverage. */
+    getTelemetryRuntimeHealth(query?: TelemetryRuntimeHealthQuery, options?: RequestOptions): Promise<TelemetryRuntimeHealthEnvelope>;
+    /** Get correlated incident context. */
+    getTelemetryIncidentContext(body: TelemetryIncidentContextRequest, options?: RequestOptions): Promise<TelemetryIncidentContext>;
+    /** Get log context window. */
+    getTelemetryLogContext(body: TelemetryLogContextRequest, options?: RequestOptions): Promise<TelemetryLogListEnvelope>;
+    /** Search telemetry logs. */
+    searchTelemetryLogs(body?: TelemetryLogSearchRequest, options?: RequestOptions): Promise<TelemetryLogListEnvelope>;
+    /** Save a telemetry query. */
+    upsertTelemetrySavedQuery(body: TelemetrySavedQueryUpsertRequest, options?: RequestOptions): Promise<TelemetrySavedQuery>;
+    /** List saved telemetry queries. */
+    listTelemetrySavedQueries(options?: RequestOptions): Promise<TelemetrySavedQueryListEnvelope>;
+    /** Delete a saved telemetry query. */
+    deleteTelemetrySavedQuery(queryUuid: string, options?: RequestOptions): Promise<void>;
+    /** Search trace summaries. */
+    searchTelemetryTraces(body?: TelemetryTraceSearchRequest, options?: RequestOptions): Promise<TelemetryTraceListEnvelope>;
+    /**
+     * Get a trace waterfall.
+     * @param traceId 32-hex W3C trace ID.
+     */
+    getTelemetryTrace(traceId: string, options?: RequestOptions): Promise<TelemetryTraceDetailEnvelope>;
 }
-export {};

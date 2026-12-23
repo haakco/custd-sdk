@@ -117,7 +117,7 @@ final class SiteWebDataClientTest extends TestCase
         self::assertSame(6.5, $clusters->strikingDistance[0]->position);
         self::assertSame(['name' => 'Brand', 'keywords' => []], (new SiteKeywordListRequest('Brand', []))->serialise());
         self::assertSame(
-            ['name' => 'Trail', 'seedTerm' => 'trail running', 'keywords' => ['trail shoes'], 'marketSampleEnabled' => true],
+            ['name' => 'Trail', 'keywords' => ['trail shoes'], 'seedTerm' => 'trail running', 'marketSampleEnabled' => true],
             (new SiteKeywordListRequest('Trail', ['trail shoes'], 'trail running', true))->serialise(),
         );
         self::assertSame([
@@ -126,7 +126,13 @@ final class SiteWebDataClientTest extends TestCase
             'DELETE ' . self::BASE . '/keyword-lists?siteUuid=' . self::SITE . '&name=Pricing&companySlug=acme',
             'GET ' . self::BASE . '/keyword-clusters?name=Pricing',
         ], array_column($calls, 'route'));
-        self::assertSame([null, self::fixtureArray('keywordListRequest'), null, null], array_column($calls, 'body'));
+        $sent = $calls[1]['body'];
+        $expected = self::fixtureArray('keywordListRequest');
+        self::assertIsArray($sent);
+        ksort($sent);
+        ksort($expected);
+        self::assertSame($expected, $sent);
+        self::assertSame([null, null, null], [$calls[0]['body'], $calls[2]['body'], $calls[3]['body']]);
     }
 
     public function testKeywordResearchDecodesBingDemandAndRelatedKeywords(): void

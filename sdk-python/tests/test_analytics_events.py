@@ -1,9 +1,10 @@
 import json
 import unittest
+from datetime import timedelta
 from typing import Any
 
 from custd import CustdClient
-from custd.analytics_events import MAX_ANALYTICS_LABEL_FILTERS
+from custd._checks import MAX_ANALYTICS_LABEL_FILTERS
 
 
 class FakeTransport:
@@ -239,6 +240,15 @@ class AnalyticsEventClientTest(unittest.TestCase):
 
         self.assertEqual({"date": "2026-09-14"}, transport.calls[0][2])
 
+    def test_rejects_answer_only_sources_before_sending(self) -> None:
+        for source in ("postgres", "rollup", "materialized"):
+            with self.subTest(source=source):
+                transport = FakeTransport(RESPONSE)
+                client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+                with self.assertRaises(ValueError):
+                    client.analytics.query({"date": "2026-09-14", "source": source})
+                self.assertEqual([], transport.calls)
+
     def test_rejects_invalid_requests_before_sending(self) -> None:
         too_many = [{"key": "k", "value": "v"} for _ in range(MAX_ANALYTICS_LABEL_FILTERS + 1)]
         cases: list[dict[str, Any]] = [
@@ -299,6 +309,52 @@ class AnalyticsLogDimensionFilterTest(unittest.TestCase):
         self.assertEqual(body["severity"], "error")
         self.assertEqual(body["subClient"], "acme-store")
         self.assertNotIn("service", body)
+
+    def test_telemetry_reads_send_only_the_named_query_parameters(self) -> None:
+        transport = FakeTransport({"data": None, "count": 0, "hasMore": False, "source": "parquet"})
+        client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+
+        client.analytics.get_telemetry_runtime_health()
+        client.analytics.get_telemetry_runtime_health(service="api", route="/a b", window_hours=6)
+        page = client.analytics.get_telemetry_dependencies(from_time="2026-11-01T00:00:00Z")
+
+        base = "http://localhost:8080/api/v1/telemetry/"
+        self.assertEqual([], page["data"])
+        self.assertEqual(
+            [
+                base + "health",
+                base + "health?service=api&route=%2Fa+b&windowHours=6",
+                base + "dependencies?from=2026-11-01T00%3A00%3A00Z",
+            ],
+            [call[1] for call in transport.calls],
+        )
+
+    def test_telemetry_log_context_sends_its_window_in_nanoseconds(self) -> None:
+        transport = FakeTransport({"data": [], "count": 0, "hasMore": False, "source": "parquet"})
+        client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+
+        client.analytics.get_telemetry_log_context(
+            {
+                "serviceName": "api",
+                "traceId": "",
+                "anchor": "2026-11-01T00:00:00Z",
+                "window": timedelta(seconds=90),
+                "limit": 10,
+            }
+        )
+
+        body = transport.calls[0][2]
+        assert body is not None
+        self.assertEqual(
+            {
+                "serviceName": "api",
+                "traceId": "",
+                "anchor": "2026-11-01T00:00:00Z",
+                "window": 90_000_000_000,
+                "limit": 10,
+            },
+            body,
+        )
 
 
 if __name__ == "__main__":

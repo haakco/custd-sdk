@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Tests;
 
+use HaakCo\Custd\Admin\App\CreateEnvironmentServerCredentialRequest;
 use HaakCo\Custd\Admin\AppClient;
 use HaakCo\Custd\Admin\Site\MobileErrorIntakeRequest;
 use HaakCo\Custd\Admin\Site\MobileErrorKeyCreateRequest;
@@ -15,6 +16,35 @@ use PHPUnit\Framework\TestCase;
 final class MobileErrorKeysAndCredentialReplaceTest extends TestCase
 {
     private const BASE = 'https://api.example.test';
+
+    public function test_create_app_server_credential_sends_the_selected_services(): void
+    {
+        $calls = [];
+        $client = new AppClient(
+            self::BASE,
+            'token',
+            static function (string $method, string $url, mixed $body) use (&$calls): array {
+                $calls[] = [$method, $url, json_encode($body, JSON_THROW_ON_ERROR)];
+
+                return ['status' => 201, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode([
+                    'app' => 'meridian',
+                    'clientId' => 'cred-1',
+                    'clientSecret' => 'sec-1',
+                    'environmentId' => 'env-1',
+                    'scope' => 'apps.audit.write',
+                    'scopes' => ['apps.audit.write'],
+                    'services' => ['audit'],
+                ])];
+            },
+        );
+
+        $created = $client->createServerCredential('meridian', new CreateEnvironmentServerCredentialRequest(['audit', 'support'], true));
+
+        self::assertSame([['POST', self::BASE . '/api/v1/admin/apps/meridian/server-credentials', '{"services":["audit","support"],"allowSupportErase":true}']], $calls);
+        self::assertSame('env-1', $created->environmentId);
+        self::assertSame(['audit'], $created->services);
+        self::assertSame(['apps.audit.write'], $created->scopes);
+    }
 
     public function test_replace_app_and_environment_server_credentials(): void
     {
@@ -135,7 +165,7 @@ final class MobileErrorKeysAndCredentialReplaceTest extends TestCase
         self::assertSame('key-1', $created->key->keyUuid);
         self::assertSame('site-1', $created->key->siteUuid);
 
-        $rotatedDefault = $client->rotateMobileErrorKey('site-1', 'key-1', null, 'acme');
+        $rotatedDefault = $client->rotateMobileErrorKey('site-1', 'key-1', new MobileErrorKeyRotateRequest(), 'acme');
         self::assertSame('site_mk_plaintext_2', $rotatedDefault->mobileKey);
         self::assertSame('key-2', $rotatedDefault->key->keyUuid);
         self::assertSame('key-1', $rotatedDefault->previousKey->keyUuid);

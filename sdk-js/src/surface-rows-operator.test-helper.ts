@@ -1,4 +1,4 @@
-import { dto, type RowArea, usageWindow } from "./surface-conformance.test-helper";
+import { type RowArea, usageWindow } from "./surface-conformance.test-helper";
 
 const idempotent = { idempotencyKey: "idempotency-key-1" };
 
@@ -10,7 +10,13 @@ export const operatorRows: RowArea = {
     },
     {
       id: "admin-api POST /api/v1/admin/impersonation-sessions",
-      call: (c) => c.custd.admin.impersonation.start(dto()),
+      call: (c) =>
+        c.custd.admin.impersonation.start({
+          companySlug: "example",
+          expiresAt: "example",
+          reason: "example",
+          targetUserUuid: "example",
+        }),
     },
     {
       id: "admin-api POST /api/v1/admin/impersonation-sessions/{impersonationSessionUuid}/stop",
@@ -61,7 +67,15 @@ export const operatorRows: RowArea = {
       call: (c) => c.custd.admin.system.retryScheduledTaskRun("run-1"),
     },
     { id: "admin-api GET /api/v1/admin/bootstrap", call: (c) => c.custd.admin.system.getBootstrap() },
-    { id: "admin-api POST /api/v1/admin/bootstrap", call: (c) => c.custd.admin.system.submitBootstrap(dto()) },
+    {
+      id: "admin-api POST /api/v1/admin/bootstrap",
+      call: (c) =>
+        c.custd.admin.system.submitBootstrap({
+          contactEmail: "person@example.com",
+          note: "example",
+          proofs: [{ kind: "dns_txt", observedAt: "2026-11-20T06:00:00Z", value: "example" }],
+        }),
+    },
     {
       id: "admin-api GET /api/v1/admin/environment-policy",
       query: { companySlug: "acme" },
@@ -90,7 +104,8 @@ export const operatorRows: RowArea = {
     {
       id: "admin-api PUT /api/v1/admin/machine-access/clients/{clientId}",
       params: { clientId: "client-1" },
-      call: (c) => c.custd.admin.machineAccess.updateOverride("client-1", dto()),
+      call: (c) =>
+        c.custd.admin.machineAccess.updateOverride("client-1", { areas: [{ area: "sites", state: "allowed" }] }),
     },
     {
       id: "admin-api GET /api/v1/admin/machine-access/clients/{clientId}/effective",
@@ -100,7 +115,8 @@ export const operatorRows: RowArea = {
     { id: "admin-api GET /api/v1/admin/rls/status", call: (c) => c.custd.admin.rls.status() },
     {
       id: "admin-api POST /api/v1/admin/rls/reconciliation-plans",
-      call: (c) => c.custd.admin.rls.createPlan(dto(), idempotent),
+      call: (c) =>
+        c.custd.admin.rls.createPlan({ expires_in_seconds: 1, git_commit: "example", label: "example" }, idempotent),
     },
     {
       id: "admin-api POST /api/v1/admin/rls/reconciliation-plans/{planUuid}/execute",
@@ -125,7 +141,14 @@ export const operatorRows: RowArea = {
     {
       id: "admin-api POST /api/v1/admin/oauth-client-admissions/{admissionUuid}/approve",
       params: { admissionUuid: "admission-1" },
-      call: (c) => c.custd.admin.oauthClientAdmissions.approve("admission-1", dto()),
+      call: (c) =>
+        c.custd.admin.oauthClientAdmissions.approve("admission-1", {
+          clientId: "example",
+          companySlug: "example",
+          expectedRevision: 1,
+          grants: [{ resourceUri: "example", scopes: ["example"] }],
+          securityRevision: "example",
+        }),
     },
     {
       id: "admin-api POST /api/v1/admin/oauth-client-admissions/{admissionUuid}/revoke",
@@ -167,7 +190,22 @@ export const operatorRows: RowArea = {
     },
     {
       id: "admin-api POST /api/v1/admin/accounting/evidence",
-      call: (c) => c.custd.admin.accountingEvidence.create(dto()),
+      call: (c) =>
+        c.custd.admin.accountingEvidence.create({
+          auditCorrelationId: "example",
+          balance: 1.5,
+          delta: 1.5,
+          effectiveAt: "2026-11-20T06:00:00Z",
+          id: "example",
+          kind: "purchase",
+          observedAt: "2026-11-20T06:00:00Z",
+          quantity: 1.5,
+          reason: "example",
+          supersedesId: "example",
+          targetId: "example",
+          targetKind: "purchase",
+          unit: "W",
+        }),
     },
     {
       id: "admin-api GET /api/v1/admin/usage",
@@ -228,7 +266,7 @@ export const operatorRows: RowArea = {
     },
     {
       id: "admin-api POST /api/v1/admin/protected-domains",
-      call: (c) => c.custd.admin.protectedDomains.add(dto()),
+      call: (c) => c.custd.admin.protectedDomains.add({ name: "example", reason: "example" }),
     },
     {
       id: "admin-api GET /api/v1/admin/protected-domains/held",
@@ -246,7 +284,8 @@ export const operatorRows: RowArea = {
     },
     {
       id: "admin-api POST /api/v1/admin/protected-domain-exceptions",
-      call: (c) => c.custd.admin.protectedDomains.allowException(dto()),
+      call: (c) =>
+        c.custd.admin.protectedDomains.allowException({ companySlug: "example", name: "example", reason: "example" }),
     },
     {
       id: "admin-api DELETE /api/v1/admin/protected-domain-exceptions/{uuid}",
@@ -259,52 +298,54 @@ export const operatorRows: RowArea = {
     },
     {
       id: "admin-api POST /api/v1/protected-domains",
-      call: (c) => c.custd.admin.protectedDomainSync.add(dto()),
+      call: (c) =>
+        c.custd.admin.protectedDomainSync.add({ name: "example", reason: "example", staffReference: "example" }),
     },
     {
       id: "admin-api DELETE /api/v1/protected-domains/{name}",
       params: { name: "absa.co.za" },
-      call: (c) => c.custd.admin.protectedDomainSync.remove("absa.co.za", dto()),
+      call: (c) =>
+        c.custd.admin.protectedDomainSync.remove("absa.co.za", { reason: "example", staffReference: "example" }),
     },
-    { id: "admin-api GET /api/v1/domains", call: (c) => c.custd.admin.domains.list() },
+    { id: "admin-api GET /api/v1/domains", call: (c) => c.custd.admin.domains.list({ companySlug: "acme" }) },
     {
       id: "admin-api POST /api/v1/domains",
-      call: (c) => c.custd.admin.domains.add({ name: "example.com" }),
+      call: (c) => c.custd.admin.domains.add({ name: "example.com" }, { companySlug: "acme" }),
     },
     {
       id: "admin-api GET /api/v1/domains/{domainUuid}",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.get("u-1"),
+      call: (c) => c.custd.admin.domains.get("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api DELETE /api/v1/domains/{domainUuid}",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.remove("u-1"),
+      call: (c) => c.custd.admin.domains.remove("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api POST /api/v1/domains/{domainUuid}/check",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.check("u-1"),
+      call: (c) => c.custd.admin.domains.check("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api POST /api/v1/domains/{domainUuid}/approval",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.approve("u-1"),
+      call: (c) => c.custd.admin.domains.approve("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api DELETE /api/v1/domains/{domainUuid}/approval",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.withdrawApproval("u-1"),
+      call: (c) => c.custd.admin.domains.withdrawApproval("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api GET /api/v1/domains/{domainUuid}/take-over",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.previewTakeover("u-1"),
+      call: (c) => c.custd.admin.domains.previewTakeover("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api POST /api/v1/domains/{domainUuid}/take-over",
       params: { domainUuid: "u-1" },
-      call: (c) => c.custd.admin.domains.takeOver("u-1"),
+      call: (c) => c.custd.admin.domains.takeOver("u-1", { companySlug: "acme" }),
     },
     {
       id: "admin-api GET /api/v1/admin/domain-holders",

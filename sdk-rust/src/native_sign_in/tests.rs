@@ -3,8 +3,8 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::*;
+use crate::HostedAppDiscovery;
 use crate::device::Clock;
-use crate::discovery::HostedAppDiscovery;
 use crate::transport::{HttpRequest, HttpResponse, Method, Transport, TransportError};
 
 struct FakeTransport {
@@ -80,8 +80,8 @@ fn native() -> HostedNativeSignIn {
         issuer: "https://auth.custd.test".into(),
         authorization_endpoint: "https://auth.custd.test/oauth2/auth".into(),
         token_endpoint: "https://auth.custd.test/oauth2/token".into(),
-        end_session_endpoint: Some("https://auth.custd.test/oauth2/sessions/logout".into()),
-        device_endpoint: Some("https://auth.custd.test/oauth2/device/auth".into()),
+        end_session_endpoint: "https://auth.custd.test/oauth2/sessions/logout".into(),
+        device_endpoint: "https://auth.custd.test/oauth2/device/auth".into(),
         client_id: "custd-app-env-app-native".into(),
         audience: "app-native".into(),
         redirect_uris: vec![
@@ -222,7 +222,7 @@ fn device_sign_in_stores_the_issued_token() {
 fn discovery_parses_the_native_sign_in_block() {
     let discovery: HostedAppDiscovery = serde_json::from_str(
         r#"{"apiBaseUrl":"https://api.custd.test","host":"app.apps.custd.test","siteUuid":"s-1",
-        "browserKey":"site_pk_x","environment":"prod","signIn":null,
+        "browserKey":"site_pk_x","environment":"prod","identityMode":"signed_in","signIn":null,
         "nativeSignIn":{"issuer":"https://auth.custd.test","authorizationEndpoint":"https://auth.custd.test/oauth2/auth",
         "tokenEndpoint":"https://auth.custd.test/oauth2/token","endSessionEndpoint":"https://auth.custd.test/oauth2/sessions/logout",
         "deviceEndpoint":"https://auth.custd.test/oauth2/device/auth","clientId":"custd-app-env-app-native",

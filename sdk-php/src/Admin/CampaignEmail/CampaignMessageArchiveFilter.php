@@ -11,13 +11,4 @@ final readonly class CampaignMessageArchiveFilter
         public ?string $deliveryUuid = null,
     ) {
     }
-
-    /** @return array<string, string|null> */
-    public function toQuery(): array
-    {
-        return [
-            'recipient' => $this->recipient,
-            'deliveryUuid' => $this->deliveryUuid,
-        ];
-    }
 }

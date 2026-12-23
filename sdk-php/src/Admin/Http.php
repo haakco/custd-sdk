@@ -311,7 +311,7 @@ final class Http
             $written += strlen($chunk);
         };
         if ($transport) {
-            $result = $transport($method, $url, null, $token);
+            $result = $transport($method, $url, null, $token, []);
             self::successBody($result);
             /** @var array{status:int, body:string} $result */
             $write($result["body"]);

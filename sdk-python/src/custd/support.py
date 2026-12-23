@@ -3,24 +3,117 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import uuid
 from collections.abc import Mapping
-from typing import Any, NotRequired, TypedDict, cast
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict, cast
 
-from ._wire import QueryValue
+from ._wire import AdminRequestOptions, Caller, QueryValue, query_string, segment
 from ._wire import decode as _wire_decode
-from ._wire import exchange as _wire_exchange
-from .client import (
-    AdminClient,
-    AdminRequestOptions,
+from .account_help import (
+    ListSupportTicketsResponse,
+    OpenSupportTicketResponse,
+    SupportPublicTicketSummary,
+    SupportRequester,
+)
+from .errors import RequestError
+from .transport import (
+    REQUEST_ID_HEADER,
     AdminTransport,
-    RequestError,
+    BinaryWriter,
     assert_secure_or_local_http,
+    copy_stream,
     default_admin_transport,
-    quote_path,
+    read_refusal,
 )
 from .version import IDENTITY
+
+if TYPE_CHECKING:
+    from .client import AdminClient
+
+__all__ = [
+    "AddSupportMailboxSourceRequest",
+    "AddSupportMessageRequest",
+    "AddSupportStaffNoteRequest",
+    "AddSupportTicketLinkRequest",
+    "AssignSupportTicketRequest",
+    "ConnectSupportDeskEnvironmentRequest",
+    "CreateSupportDeskRequest",
+    "CreateSupportDeskResponse",
+    "CreateSupportDownloadLinkInput",
+    "CreateSupportMailboxRequest",
+    "LinkSupportTicketAccountRequest",
+    "ListSupportDeskEnvironmentsResponse",
+    "ListSupportDesksResponse",
+    "ListSupportMailboxesResponse",
+    "ListSupportMessagesResponse",
+    "ListSupportQueueResponse",
+    "ListSupportRequestersResponse",
+    "MarkSupportTicketReadRequest",
+    "MoveSupportTicketMailboxRequest",
+    "OpenHeldSupportMailboxMailResponse",
+    "OpenSupportStaffTicketRequest",
+    "OpenSupportTicketRequest",
+    "ReplySupportStaffTicketRequest",
+    "ResolveSupportTicketRequest",
+    "SUPPORT_CODE_FILE_TOO_LARGE",
+    "SUPPORT_CODE_FILE_TYPE_REFUSED",
+    "SUPPORT_CODE_KEY_REUSED",
+    "SUPPORT_CODE_NOT_ENABLED",
+    "SUPPORT_CODE_NOT_FOUND",
+    "SUPPORT_CODE_TICKET_CHANGED",
+    "SUPPORT_CODE_TICKET_CLOSED",
+    "SUPPORT_CODE_TOO_MANY_MESSAGES",
+    "SUPPORT_CODE_TOO_MANY_OPEN_TICKETS",
+    "SUPPORT_CODE_UNAVAILABLE",
+    "SaveSupportDraftRequest",
+    "SupportAccount",
+    "SupportActiveWriter",
+    "SupportActor",
+    "SupportActorUser",
+    "SupportAttachment",
+    "SupportClient",
+    "SupportDelivery",
+    "SupportDesk",
+    "SupportDeskEnvironment",
+    "SupportDeskSettings",
+    "SupportDeskStatus",
+    "SupportDeskUsage",
+    "SupportFairUseCaps",
+    "SupportHeldReason",
+    "SupportDownloadLink",
+    "SupportEnvironmentClient",
+    "SupportEnvironmentNoticeStaff",
+    "SupportErasureSummary",
+    "SupportError",
+    "SupportExport",
+    "SupportExportDownload",
+    "SupportExportCounts",
+    "SupportExportManifest",
+    "SupportMailbox",
+    "SupportMailboxSource",
+    "SupportPublicMessage",
+    "SupportPublicTicketDetail",
+    "SupportRequesterSummary",
+    "SupportStaffDraft",
+    "SupportStaffMessage",
+    "SupportStaffQueueItem",
+    "SupportStaffTicket",
+    "SupportStaffTicketDetail",
+    "SupportStaffTicketEvent",
+    "SupportTicketEmailStaff",
+    "SupportTicketEmailStaffMember",
+    "SupportTicketLink",
+    "TestSupportMailboxSourceRequest",
+    "TestSupportMailboxSourceResponse",
+    "UpdateSupportDeskSettingsInput",
+    "UpdateSupportMailboxRequest",
+    "download_support_attachment_by_token",
+    "is_support_unavailable_error",
+    "support_actor_from_sign_in_token",
+]
+
 
 SUPPORT_CODE_NOT_ENABLED = "support_not_enabled"
 SUPPORT_CODE_NOT_FOUND = "not_found"
@@ -71,44 +164,6 @@ class OpenSupportTicketRequest(TypedDict):
     mailboxUuid: NotRequired[str]
     links: NotRequired[list[SupportTicketLink]]
     attachmentUuids: NotRequired[list[str]]
-
-
-class OpenSupportTicketResponse(TypedDict):
-    ticketUuid: str
-    number: int
-    statusSlug: str
-    subject: str
-    openedAt: str
-    lastSequence: int
-    messageUuid: NotRequired[str]
-
-
-class SupportRequester(TypedDict):
-    requesterUuid: str
-    name: str
-    createdAt: str
-    userId: NotRequired[str]
-    email: NotRequired[str]
-    emailVerified: NotRequired[bool]
-
-
-class SupportPublicTicketSummary(TypedDict):
-    ticketUuid: str
-    number: int
-    statusSlug: str
-    subject: str
-    accountId: str
-    openedAt: str
-    lastMessageAt: str
-    lastSequence: int
-    unreadCount: int
-    resolvedAt: NotRequired[str]
-
-
-class ListSupportTicketsResponse(TypedDict):
-    items: list[SupportPublicTicketSummary]
-    totalCount: int
-    nextCursor: NotRequired[str]
 
 
 class SupportPublicTicketDetail(TypedDict):
@@ -188,6 +243,13 @@ class SupportErasureSummary(TypedDict):
     environmentUuid: NotRequired[str]
 
 
+class SupportHeldReason(TypedDict):
+    """Held emails that share one reason, such as ``rate_limited`` or ``daily_cap``."""
+
+    reason: str
+    count: int
+
+
 class SupportDesk(TypedDict):
     deskUuid: str
     name: str
@@ -199,6 +261,7 @@ class SupportDesk(TypedDict):
     createdAt: str
     updatedAt: str
     heldCount: NotRequired[int]
+    heldReasons: NotRequired[list[SupportHeldReason] | None]
 
 
 class ListSupportDesksResponse(TypedDict):
@@ -270,10 +333,44 @@ class UpdateSupportDeskSettingsInput(TypedDict, total=False):
     environmentNoticeStaff: list[SupportEnvironmentNoticeStaff]
 
 
+class SupportDeskUsage(TypedDict):
+    """Today's use (UTC day) of the desk's busiest environment for each counter."""
+
+    day: str
+    ticketsOpened: int
+    messagesCount: int
+    emailsSent: int
+    attachmentBytes: int
+
+
+class SupportFairUseCaps(TypedDict):
+    """Daily limits of one environment on a desk."""
+
+    maxTicketsPerDay: int
+    maxMessagesPerDay: int
+    maxEmailsPerDay: int
+    maxAttachmentBytesPerDay: int
+
+
 class SupportDeskStatus(TypedDict):
     failedDeliveryCount: int
+    usageToday: SupportDeskUsage
+    fairUseCaps: SupportFairUseCaps
+    betaFreeTier: bool
     oldestWaitingEmailAt: NotRequired[str]
     lastInboundReplyAt: NotRequired[str]
+
+
+class SupportTicketEmailStaffMember(TypedDict):
+    userUuid: str
+    name: str
+    email: str
+    enabled: bool
+
+
+class SupportTicketEmailStaff(TypedDict):
+    items: list[SupportTicketEmailStaffMember]
+    everyoneTurnedOff: bool
 
 
 class ListSupportMailboxesResponse(TypedDict):
@@ -401,6 +498,7 @@ class ListSupportQueueResponse(TypedDict):
     heldCount: NotRequired[int]
     heldSourceUuid: NotRequired[str]
     heldDeskUuid: NotRequired[str]
+    heldReasons: NotRequired[list[SupportHeldReason] | None]
 
 
 class OpenSupportStaffTicketRequest(TypedDict):
@@ -530,6 +628,14 @@ class SupportExport(TypedDict):
     error: NotRequired[str]
 
 
+class SupportExportDownload(TypedDict):
+    """An export written to the caller's writer; ``requestId`` is "" when the server sent none."""
+
+    contentType: str
+    byteSize: int
+    requestId: str
+
+
 class SupportError(RequestError):
     """Typed error raised by Support Desk SDK operations."""
 
@@ -616,7 +722,7 @@ class SupportEnvironmentClient:
         self._env_uuid = _require_id(environment_uuid, "environment_uuid")
 
     def _path(self, suffix: str) -> str:
-        return f"/api/v1/support/environments/{quote_path(self._env_uuid)}{suffix}"
+        return f"/api/v1/support/environments/{segment(self._env_uuid)}{suffix}"
 
     def open_ticket(
         self,
@@ -667,7 +773,7 @@ class SupportEnvironmentClient:
         user_id: str | None = None,
         options: AdminRequestOptions | None = None,
     ) -> SupportPublicTicketDetail:
-        path = self._path(f"/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}")
+        path = self._path(f"/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}")
         query: dict[str, QueryValue] = {"accountId": _require_id(account_id, "account_id"), "userId": user_id}
         return _wire_decode(
             SupportPublicTicketDetail,
@@ -682,7 +788,7 @@ class SupportEnvironmentClient:
         user_id: str | None = None,
         options: AdminRequestOptions | None = None,
     ) -> ListSupportMessagesResponse:
-        path = self._path(f"/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/messages")
+        path = self._path(f"/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/messages")
         query: dict[str, QueryValue] = {"accountId": _require_id(account_id, "account_id"), "userId": user_id}
         return _wire_decode(
             ListSupportMessagesResponse,
@@ -697,7 +803,7 @@ class SupportEnvironmentClient:
         idempotency_key: str,
         options: AdminRequestOptions | None = None,
     ) -> SupportPublicMessage:
-        path = self._path(f"/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/messages")
+        path = self._path(f"/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/messages")
         return _wire_decode(
             SupportPublicMessage,
             _support_json(
@@ -717,7 +823,7 @@ class SupportEnvironmentClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportPublicTicketSummary:
-        path = self._path(f"/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/resolve")
+        path = self._path(f"/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/resolve")
         return _wire_decode(
             SupportPublicTicketSummary,
             _support_json(self._admin, "POST", path, body=dict(request), options=options),
@@ -730,7 +836,7 @@ class SupportEnvironmentClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> None:
-        path = self._path(f"/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/read")
+        path = self._path(f"/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/read")
         _support_exchange(self._admin, "PUT", path, body=dict(request), options=options)
 
     def upload_attachment(
@@ -761,26 +867,17 @@ class SupportEnvironmentClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportDownloadLink:
-        path = self._path(f"/attachments/{quote_path(_require_id(attachment_uuid, 'attachment_uuid'))}/link")
+        path = self._path(f"/attachments/{segment(_require_id(attachment_uuid, 'attachment_uuid'))}/link")
         return _wire_decode(
             SupportDownloadLink,
             _support_json(self._admin, "POST", path, body=dict(request), options=options),
         )
 
-    def export_account(
-        self,
-        account_id: str,
-        *,
-        options: AdminRequestOptions | None = None,
-    ) -> bytes:
-        path = self._path(f"/accounts/{quote_path(_require_id(account_id, 'account_id'))}/export")
-        raw = _support_exchange(self._admin, "GET", path, headers={"Accept": "application/zip"}, options=options)
-        body = raw.get("body")
-        if isinstance(body, bytes):
-            return body
-        if isinstance(body, str):
-            return body.encode("latin-1")
-        return b""
+    def export_account(self, account_id: str) -> bytes:
+        path = self._path(f"/accounts/{segment(_require_id(account_id, 'account_id'))}/export")
+        archive = io.BytesIO()
+        _support_download(self._admin, path, archive)
+        return archive.getvalue()
 
     def erase_account(
         self,
@@ -788,7 +885,7 @@ class SupportEnvironmentClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportErasureSummary:
-        path = self._path(f"/accounts/{quote_path(_require_id(account_id, 'account_id'))}")
+        path = self._path(f"/accounts/{segment(_require_id(account_id, 'account_id'))}")
         return _wire_decode(
             SupportErasureSummary,
             _support_json(self._admin, "DELETE", path, options=options),
@@ -800,7 +897,7 @@ class SupportEnvironmentClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportRequester:
-        path = self._path(f"/requesters/{quote_path(_require_id(requester_id, 'requester_id'))}/anonymise")
+        path = self._path(f"/requesters/{segment(_require_id(requester_id, 'requester_id'))}/anonymise")
         return _wire_decode(
             SupportRequester,
             _support_json(self._admin, "POST", path, options=options),
@@ -866,9 +963,7 @@ class SupportClient:
             _support_json(self._admin, "GET", "/api/v1/support/queue", query=params, options=options),
         )
 
-    def get_desk_settings(
-        self, desk_uuid: str, *, options: AdminRequestOptions | None = None
-    ) -> SupportDeskSettings:
+    def get_desk_settings(self, desk_uuid: str, *, options: AdminRequestOptions | None = None) -> SupportDeskSettings:
         return _wire_decode(
             SupportDeskSettings,
             _support_json(self._admin, "GET", f"{_desk_path(desk_uuid)}/settings", options=options),
@@ -892,6 +987,28 @@ class SupportClient:
             _support_json(self._admin, "GET", f"{_desk_path(desk_uuid)}/status", options=options),
         )
 
+    def list_ticket_email_staff(self, *, options: AdminRequestOptions | None = None) -> SupportTicketEmailStaff:
+        """List who can get emails about new and unassigned tickets, and whether each person does."""
+        return _wire_decode(
+            SupportTicketEmailStaff,
+            _support_json(self._admin, "GET", "/api/v1/support/ticket-emails/staff", options=options),
+        )
+
+    def set_ticket_email_staff(
+        self, user_uuid: str, enabled: bool, *, options: AdminRequestOptions | None = None
+    ) -> SupportTicketEmailStaff:
+        """Turn emails about new and unassigned tickets on or off for one person."""
+        return _wire_decode(
+            SupportTicketEmailStaff,
+            _support_json(
+                self._admin,
+                "PUT",
+                f"/api/v1/support/ticket-emails/staff/{segment(_require_id(user_uuid, 'user_uuid'))}",
+                body={"enabled": enabled},
+                options=options,
+            ),
+        )
+
     def list_desk_environments(
         self, desk_uuid: str, *, options: AdminRequestOptions | None = None
     ) -> ListSupportDeskEnvironmentsResponse:
@@ -908,7 +1025,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportDeskEnvironment:
-        env = quote_path(_require_id(environment_uuid, "environment_uuid"))
+        env = segment(_require_id(environment_uuid, "environment_uuid"))
         path = f"{_desk_path(desk_uuid)}/environments/{env}"
         return _wire_decode(
             SupportDeskEnvironment,
@@ -918,7 +1035,7 @@ class SupportClient:
     def disconnect_desk_environment(
         self, desk_uuid: str, environment_uuid: str, *, options: AdminRequestOptions | None = None
     ) -> None:
-        env = quote_path(_require_id(environment_uuid, "environment_uuid"))
+        env = segment(_require_id(environment_uuid, "environment_uuid"))
         path = f"{_desk_path(desk_uuid)}/environments/{env}"
         _support_exchange(self._admin, "DELETE", path, options=options)
 
@@ -952,7 +1069,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportMailbox:
-        path = f"{_desk_path(desk_uuid)}/mailboxes/{quote_path(_require_id(mailbox_uuid, 'mailbox_uuid'))}"
+        path = f"{_desk_path(desk_uuid)}/mailboxes/{segment(_require_id(mailbox_uuid, 'mailbox_uuid'))}"
         return _wire_decode(
             SupportMailbox,
             _support_json(self._admin, "PATCH", path, body=dict(request), options=options),
@@ -966,7 +1083,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportMailboxSource:
-        mailbox = quote_path(_require_id(mailbox_uuid, "mailbox_uuid"))
+        mailbox = segment(_require_id(mailbox_uuid, "mailbox_uuid"))
         path = f"{_desk_path(desk_uuid)}/mailboxes/{mailbox}/sources"
         return _wire_decode(
             SupportMailboxSource,
@@ -976,7 +1093,7 @@ class SupportClient:
     def delete_mailbox_source(
         self, desk_uuid: str, source_uuid: str, *, options: AdminRequestOptions | None = None
     ) -> None:
-        source = quote_path(_require_id(source_uuid, "source_uuid"))
+        source = segment(_require_id(source_uuid, "source_uuid"))
         path = f"{_desk_path(desk_uuid)}/sources/{source}"
         _support_exchange(self._admin, "DELETE", path, options=options)
 
@@ -988,7 +1105,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> TestSupportMailboxSourceResponse:
-        source = quote_path(_require_id(source_uuid, "source_uuid"))
+        source = segment(_require_id(source_uuid, "source_uuid"))
         path = f"{_desk_path(desk_uuid)}/sources/{source}/test"
         return _wire_decode(
             TestSupportMailboxSourceResponse,
@@ -998,7 +1115,7 @@ class SupportClient:
     def open_held_mailbox_mail(
         self, desk_uuid: str, source_uuid: str, *, options: AdminRequestOptions | None = None
     ) -> OpenHeldSupportMailboxMailResponse:
-        source = quote_path(_require_id(source_uuid, "source_uuid"))
+        source = segment(_require_id(source_uuid, "source_uuid"))
         path = f"{_desk_path(desk_uuid)}/sources/{source}/open-held"
         return _wire_decode(
             OpenHeldSupportMailboxMailResponse,
@@ -1028,7 +1145,7 @@ class SupportClient:
     def get_staff_ticket(
         self, desk_uuid: str, ticket_uuid: str, *, options: AdminRequestOptions | None = None
     ) -> SupportStaffTicketDetail:
-        path = f"{_desk_path(desk_uuid)}/staff/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}"
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}"
         return _wire_decode(
             SupportStaffTicketDetail,
             _support_json(self._admin, "GET", path, options=options),
@@ -1043,7 +1160,7 @@ class SupportClient:
         idempotency_key: str,
         options: AdminRequestOptions | None = None,
     ) -> SupportStaffMessage:
-        path = f"{_desk_path(desk_uuid)}/staff/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/replies"
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/replies"
         return _wire_decode(
             SupportStaffMessage,
             _support_json(
@@ -1065,7 +1182,7 @@ class SupportClient:
         idempotency_key: str,
         options: AdminRequestOptions | None = None,
     ) -> SupportStaffMessage:
-        path = f"{_desk_path(desk_uuid)}/staff/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/notes"
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/notes"
         return _wire_decode(
             SupportStaffMessage,
             _support_json(
@@ -1086,7 +1203,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportStaffTicket:
-        path = f"{_desk_path(desk_uuid)}/staff/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/assignee"
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/assignee"
         return _wire_decode(
             SupportStaffTicket,
             _support_json(self._admin, "PUT", path, body=dict(request), options=options),
@@ -1095,7 +1212,7 @@ class SupportClient:
     def resolve_staff_ticket(
         self, desk_uuid: str, ticket_uuid: str, *, options: AdminRequestOptions | None = None
     ) -> SupportStaffTicket:
-        path = f"{_desk_path(desk_uuid)}/staff/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/resolve"
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/resolve"
         return _wire_decode(
             SupportStaffTicket,
             _support_json(self._admin, "POST", path, options=options),
@@ -1109,7 +1226,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportStaffDraft:
-        path = f"{_desk_path(desk_uuid)}/staff/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/draft"
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/draft"
         return _wire_decode(
             SupportStaffDraft,
             _support_json(self._admin, "PUT", path, body=dict(request), options=options),
@@ -1123,7 +1240,7 @@ class SupportClient:
         kind: str | None = None,
         options: AdminRequestOptions | None = None,
     ) -> None:
-        path = f"{_desk_path(desk_uuid)}/staff/tickets/{quote_path(_require_id(ticket_uuid, 'ticket_uuid'))}/draft"
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/draft"
         _support_exchange(self._admin, "DELETE", path, query={"kind": kind}, options=options)
 
     def add_ticket_link(
@@ -1134,7 +1251,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportTicketLink:
-        ticket = quote_path(_require_id(ticket_uuid, "ticket_uuid"))
+        ticket = segment(_require_id(ticket_uuid, "ticket_uuid"))
         path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/links"
         return _wire_decode(
             SupportTicketLink,
@@ -1149,8 +1266,8 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> None:
-        ticket = quote_path(_require_id(ticket_uuid, "ticket_uuid"))
-        link = quote_path(_require_id(link_uuid, "link_uuid"))
+        ticket = segment(_require_id(ticket_uuid, "ticket_uuid"))
+        link = segment(_require_id(link_uuid, "link_uuid"))
         path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/links/{link}"
         _support_exchange(self._admin, "DELETE", path, options=options)
 
@@ -1162,7 +1279,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportStaffTicket:
-        ticket = quote_path(_require_id(ticket_uuid, "ticket_uuid"))
+        ticket = segment(_require_id(ticket_uuid, "ticket_uuid"))
         path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/mailbox"
         return _wire_decode(
             SupportStaffTicket,
@@ -1177,7 +1294,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportStaffTicket:
-        ticket = quote_path(_require_id(ticket_uuid, "ticket_uuid"))
+        ticket = segment(_require_id(ticket_uuid, "ticket_uuid"))
         path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/account"
         return _wire_decode(
             SupportStaffTicket,
@@ -1211,7 +1328,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportDownloadLink:
-        attachment = quote_path(_require_id(attachment_uuid, "attachment_uuid"))
+        attachment = segment(_require_id(attachment_uuid, "attachment_uuid"))
         path = f"{_desk_path(desk_uuid)}/staff/attachments/{attachment}/link"
         return _wire_decode(
             SupportDownloadLink,
@@ -1238,7 +1355,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportRequester:
-        requester = quote_path(_require_id(requester_uuid, "requester_uuid"))
+        requester = segment(_require_id(requester_uuid, "requester_uuid"))
         path = f"{_desk_path(desk_uuid)}/staff/requesters/{requester}/anonymise"
         return _wire_decode(
             SupportRequester,
@@ -1252,7 +1369,7 @@ class SupportClient:
         *,
         options: AdminRequestOptions | None = None,
     ) -> SupportErasureSummary:
-        account = quote_path(_require_id(account_uuid, "account_uuid"))
+        account = segment(_require_id(account_uuid, "account_uuid"))
         path = f"{_desk_path(desk_uuid)}/staff/accounts/{account}"
         return _wire_decode(
             SupportErasureSummary,
@@ -1262,7 +1379,7 @@ class SupportClient:
     def retry_delivery(
         self, desk_uuid: str, delivery_uuid: str, *, options: AdminRequestOptions | None = None
     ) -> SupportDelivery:
-        delivery = quote_path(_require_id(delivery_uuid, "delivery_uuid"))
+        delivery = segment(_require_id(delivery_uuid, "delivery_uuid"))
         path = f"{_desk_path(desk_uuid)}/staff/deliveries/{delivery}/retry"
         return _wire_decode(
             SupportDelivery,
@@ -1278,30 +1395,19 @@ class SupportClient:
     def get_export(
         self, desk_uuid: str, export_uuid: str, *, options: AdminRequestOptions | None = None
     ) -> SupportExport:
-        path = f"{_desk_path(desk_uuid)}/exports/{quote_path(_require_id(export_uuid, 'export_uuid'))}"
+        path = f"{_desk_path(desk_uuid)}/exports/{segment(_require_id(export_uuid, 'export_uuid'))}"
         return _wire_decode(
             SupportExport,
             _support_json(self._admin, "GET", path, options=options),
         )
 
-    def download_export(
-        self, desk_uuid: str, export_uuid: str, *, options: AdminRequestOptions | None = None
-    ) -> bytes:
-        path = f"{_desk_path(desk_uuid)}/exports/{quote_path(_require_id(export_uuid, 'export_uuid'))}"
-        raw = _support_exchange(
-            self._admin,
-            "GET",
-            path,
-            query={"download": True},
-            headers={"Accept": "application/zip"},
-            options=options,
-        )
-        body = raw.get("body")
-        if isinstance(body, bytes):
-            return body
-        if isinstance(body, str):
-            return body.encode("latin-1")
-        return b""
+    def download_export(self, desk_uuid: str, export_uuid: str, writer: BinaryWriter) -> SupportExportDownload:
+        """Stream the zip archive of a ready desk export into ``writer`` as it arrives.
+
+        On an error ``writer`` may hold part of the archive, which the caller must discard.
+        """
+        path = f"{_desk_path(desk_uuid)}/exports/{segment(_require_id(export_uuid, 'export_uuid'))}?download=true"
+        return _support_download(self._admin, path, writer)
 
 
 def download_support_attachment_by_token(
@@ -1314,19 +1420,14 @@ def download_support_attachment_by_token(
     """Download a support attachment using a signed expiring download token."""
     base = api_base_url.rstrip("/")
     assert_secure_or_local_http(base, "api_base_url")
-    safe_token = quote_path(_require_id(token, "token"))
+    safe_token = segment(_require_id(token, "token"))
     path = f"/api/v1/support/downloads/{safe_token}"
     try:
         result = (transport or default_admin_transport)("GET", base + path, None, {"X-Custd-Sdk": IDENTITY}, timeout)
     except Exception as exc:
         if isinstance(exc, SupportError):
             raise
-        raise SupportError(
-            f"custd support: request failed: {exc}",
-            status=None,
-            code=SUPPORT_CODE_UNAVAILABLE,
-            detail=str(exc),
-        ) from exc
+        raise _support_unavailable(exc) from exc
     status = int(result["status"])
     if status >= 400:
         raise _build_support_error(status, result.get("body"), result.get("headers"))
@@ -1346,11 +1447,44 @@ def _require_id(value: str, label: str) -> str:
 
 
 def _desk_path(desk_uuid: str) -> str:
-    return f"/api/v1/support/desks/{quote_path(_require_id(desk_uuid, 'desk_uuid'))}"
+    return f"/api/v1/support/desks/{segment(_require_id(desk_uuid, 'desk_uuid'))}"
+
+
+def _support_unavailable(cause: Exception) -> SupportError:
+    return SupportError(
+        f"custd support: request failed: {cause}",
+        status=None,
+        code=SUPPORT_CODE_UNAVAILABLE,
+        detail=str(cause),
+    )
+
+
+def _support_download(admin: AdminClient, path: str, writer: BinaryWriter) -> SupportExportDownload:
+    """Stream a support file into ``writer``, raising a refusal or a broken download as SupportError."""
+    try:
+        stream = admin.stream(path)
+        if stream.status >= 400:
+            raise _build_support_error(stream.status, read_refusal(stream), stream.headers)
+        try:
+            written, _ = copy_stream(stream, writer)
+        finally:
+            stream.body.close()
+    except SupportError:
+        raise
+    except Exception as exc:
+        raise _support_unavailable(exc) from exc
+    declared = stream.headers.get("content-length", "").strip()
+    if declared.isdigit() and int(declared) != written:
+        raise _support_unavailable(ValueError("the export download ended early"))
+    return {
+        "contentType": stream.headers.get("content-type", ""),
+        "byteSize": written,
+        "requestId": stream.headers.get(REQUEST_ID_HEADER, ""),
+    }
 
 
 def _support_exchange(
-    admin: AdminClient,
+    admin: Caller,
     method: str,
     path: str,
     *,
@@ -1364,11 +1498,9 @@ def _support_exchange(
     if idempotency_key is not None and idempotency_key.strip():
         sent_headers["Idempotency-Key"] = idempotency_key.strip()
     try:
-        result = _wire_exchange(
-            admin,
+        result = admin.exchange(
             method,
-            path,
-            query=query,
+            path + query_string(query),
             body=body,
             options=options,
             headers=sent_headers,
@@ -1376,12 +1508,7 @@ def _support_exchange(
     except Exception as exc:
         if isinstance(exc, SupportError):
             raise
-        raise SupportError(
-            f"custd support: request failed: {exc}",
-            status=None,
-            code=SUPPORT_CODE_UNAVAILABLE,
-            detail=str(exc),
-        ) from exc
+        raise _support_unavailable(exc) from exc
     status = int(result["status"])
     if status >= 400:
         raise _build_support_error(status, result.get("body"), result.get("headers"))
@@ -1389,7 +1516,7 @@ def _support_exchange(
 
 
 def _support_json(
-    admin: AdminClient,
+    admin: Caller,
     method: str,
     path: str,
     *,
@@ -1483,11 +1610,7 @@ def _build_multipart_attachment(account_id: str | None, filename: str, data: byt
     safe_name = filename.replace('"', "_").replace("\r", "_").replace("\n", "_")
     account_part = ""
     if account_id is not None:
-        account_part = (
-            f"--{boundary}\r\n"
-            f'Content-Disposition: form-data; name="accountId"\r\n\r\n'
-            f"{account_id}\r\n"
-        )
+        account_part = f'--{boundary}\r\nContent-Disposition: form-data; name="accountId"\r\n\r\n{account_id}\r\n'
     head = (
         f"{account_part}"
         f"--{boundary}\r\n"

@@ -1,7 +1,7 @@
 use custd_sdk::{
     SiteAlertDestination, SiteAlertDestinationList, SiteAlertDestinationRequest,
     SiteDmarcReportRequest, SiteDmarcReports, SiteDnsCheck, SiteDnsExpectationList,
-    SiteDnsExpectationsRequest, SiteDnsHistory, SiteDomainWithUptimePath, SiteHeartbeatCreate,
+    SiteDnsExpectationsRequest, SiteDnsHistory, SiteDomain, SiteHeartbeatCreate,
     SiteHeartbeatCredential, SiteHeartbeatList, SiteIncident, SiteIncidentListResponse,
     SiteMailCheck, SiteMailComplaintRequest, SiteMailComplaints, SiteMailSendersRequest,
     SiteMaintenanceWindow, SiteMaintenanceWindowRequest, SiteMaintenanceWindows,
@@ -36,7 +36,7 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/site-domains/{domainUuid}/uptime-check",
             "/api/v1/site-domains/d-1/uptime-check?companySlug=acme",
             |c| drop(c.custd.request_site_uptime_check("d-1", Some("acme"))),
-            round_trip::<SiteDomainWithUptimePath>,
+            round_trip::<SiteDomain>,
         ),
         row(
             "admin-api GET /api/v1/site-domains/{domainUuid}/heartbeats",

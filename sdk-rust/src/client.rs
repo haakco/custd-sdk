@@ -5,9 +5,8 @@ use std::sync::Arc;
 use serde::Serialize;
 use serde::de::DeserializeOwned;
 
-use crate::error::{ApiError, Error, Problem};
 use crate::transport::{HttpRequest, HttpResponse, HttpStream, Method, Transport, UreqTransport};
-use crate::{Result, SDK_IDENTITY};
+use crate::{ApiError, Error, Problem, Result, SDK_IDENTITY};
 
 /// The signed-in Custd API: measurement projects, observations, estimates and forecasts.
 ///
@@ -18,6 +17,7 @@ pub struct CustdClient {
     base_url: String,
     access_token: String,
     acting_company: Option<String>,
+    owning_user: Option<String>,
     pub(crate) transport: Arc<dyn Transport>,
 }
 
@@ -27,25 +27,35 @@ impl CustdClient {
             base_url: trim_base_url(base_url.into()),
             access_token: access_token.into(),
             acting_company: None,
+            owning_user: None,
             transport: Arc::new(UreqTransport::new()),
         }
     }
 
-    /// Names the client company a system administrator acts for on the ingest cleanup-job routes,
-    /// which read the tenant only from `X-Custd-Effective-Company`. The server then requires an
-    /// active support grant for that company. Other calls never send it.
+    /// Names the client company a system administrator acts for. Billing calls send it as the
+    /// `companySlug` query, except the purchase handoff and capacity offer calls, which act for no
+    /// other company. The ingest cleanup-job routes read the tenant only from
+    /// `X-Custd-Effective-Company`, and the server then requires an active support grant for that
+    /// company. Other calls never send it.
     pub fn with_acting_company(mut self, company_slug: impl Into<String>) -> Self {
         self.acting_company = Some(company_slug.into());
         self
     }
 
-    /// The `X-Custd-Effective-Company` header for the cleanup-job routes, when one is set.
-    pub(crate) fn acting_company_header(&self) -> Vec<(&'static str, &str)> {
-        self.acting_company
-            .as_deref()
-            .map(|company| (EFFECTIVE_COMPANY_HEADER, company))
-            .into_iter()
-            .collect()
+    pub(crate) fn acting_company(&self) -> Option<&str> {
+        self.acting_company.as_deref()
+    }
+
+    /// Names the platform user a machine credential acts for, who must be a member of its company.
+    /// Custd refuses a machine credential without it on the hosted-app and auth-project routes. It is
+    /// sent there as `X-Custd-Owning-User-UUID` and on no other call; a person never needs it.
+    pub fn with_owning_user(mut self, user_uuid: impl Into<String>) -> Self {
+        self.owning_user = Some(user_uuid.into());
+        self
+    }
+
+    pub(crate) fn owning_user(&self) -> Option<&str> {
+        self.owning_user.as_deref()
     }
 
     pub(crate) fn call<T: DeserializeOwned>(
@@ -128,9 +138,8 @@ impl CustdClient {
             .map_err(|error| Error::Transport(error.message().to_owned()))
     }
 
-    /// Sends a bodiless GET and returns a success answer with its body unread. Any other answer
-    /// is read whole and becomes [`Error::Api`], so a problem body never reaches a download.
-    pub(crate) fn stream_get(&self, path: &str) -> Result<HttpStream> {
+    /// Sends a bodiless GET and returns the answer, whatever its status, with its body unread.
+    pub(crate) fn open_stream(&self, path: &str) -> Result<HttpStream> {
         let headers = vec![("Authorization", format!("Bearer {}", self.access_token))];
         let request = json_request(
             Method::Get,
@@ -138,15 +147,27 @@ impl CustdClient {
             headers,
             None::<&()>,
         )?;
-        let transport_error =
-            |error: crate::transport::TransportError| Error::Transport(error.message().to_owned());
-        let stream = self.transport.stream(&request).map_err(transport_error)?;
+        let stream = self
+            .transport
+            .stream(&request)
+            .map_err(|error| Error::Transport(error.message().to_owned()))?;
         record_request_id(stream.header(REQUEST_ID_HEADER));
+        Ok(stream)
+    }
+
+    /// Sends a bodiless GET and returns a success answer with its body unread. Any other answer
+    /// is read whole and becomes [`Error::Api`], so a problem body never reaches a download.
+    pub(crate) fn stream_get(&self, path: &str) -> Result<HttpStream> {
+        let stream = self.open_stream(path)?;
         let status = stream.status;
         if (200..300).contains(&status) {
             return Ok(stream);
         }
-        checked(stream.buffered().map_err(transport_error)?)?;
+        checked(
+            stream
+                .buffered()
+                .map_err(|error| Error::Transport(error.message().to_owned()))?,
+        )?;
         Err(Error::InvalidResponse(format!(
             "a download answered HTTP {status}"
         )))
@@ -156,8 +177,21 @@ impl CustdClient {
 /// The header that makes a retried write safe: a repeat with the same key returns the first answer.
 pub(crate) const IDEMPOTENCY_KEY: &str = "Idempotency-Key";
 
-/// The header that asks for grant-backed support context for one client company.
-const EFFECTIVE_COMPANY_HEADER: &str = "X-Custd-Effective-Company";
+/// The header that names the client company a system administrator acts for.
+pub(crate) const ACTING_COMPANY: &str = "X-Custd-Effective-Company";
+
+/// The header that names the platform user a machine credential acts for.
+pub(crate) const OWNING_USER: &str = "X-Custd-Owning-User-UUID";
+
+/// The headers that have a value.
+pub(crate) fn given_headers<'a>(
+    headers: &[(&'static str, Option<&'a str>)],
+) -> Vec<(&'static str, &'a str)> {
+    headers
+        .iter()
+        .filter_map(|(name, value)| value.filter(|v| !v.is_empty()).map(|v| (*name, v)))
+        .collect()
+}
 
 /// A JSON call that carries no Custd bearer token: a public route, or one with its own key header.
 pub(crate) fn call_public<T: DeserializeOwned>(
@@ -172,12 +206,20 @@ pub(crate) fn call_public<T: DeserializeOwned>(
     decode(&execute(&UreqTransport::new(), &request)?.body)
 }
 
+/// Reads a file from a public route.
+pub(crate) fn fetch_public(base_url: &str, path: &str) -> Result<HttpResponse> {
+    let url = format!("{}{path}", trim_base_url(base_url.to_owned()));
+    let request = json_request(Method::Get, url, Vec::new(), None::<&()>)?;
+    execute(&UreqTransport::new(), &request)
+}
+
 impl fmt::Debug for CustdClient {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("CustdClient")
             .field("base_url", &self.base_url)
             .field("access_token", &"<redacted>")
             .field("acting_company", &self.acting_company)
+            .field("owning_user", &self.owning_user)
             .finish()
     }
 }
@@ -283,13 +325,9 @@ pub(crate) fn checked(response: HttpResponse) -> Result<HttpResponse> {
         return Ok(response);
     }
     let problem = serde_json::from_slice::<Problem>(&response.body).ok();
-    let request_id = header.filter(|id| !id.is_empty()).or_else(|| {
-        let problem = problem.as_ref()?;
-        problem
-            .request_id
-            .clone()
-            .or_else(|| problem.trace_id.clone())
-    });
+    let request_id = header
+        .filter(|id| !id.is_empty())
+        .or_else(|| problem.as_ref()?.trace_id.clone());
     Err(Error::Api(ApiError {
         status: response.status,
         problem: problem.map(Box::new),

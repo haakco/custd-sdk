@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { CustdClient } from "./index";
-import { MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES } from "./parsers";
+import { MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES } from "./parsers-checks";
 
 function mockFetch(body: unknown, status = 200) {
   return vi.fn().mockResolvedValue(

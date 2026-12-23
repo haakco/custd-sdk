@@ -1,4 +1,4 @@
-import { dto, type RowArea } from "./surface-conformance.test-helper";
+import type { RowArea } from "./surface-conformance.test-helper";
 
 const acme = { companySlug: "acme" };
 const selection = { revision: "revision-1", values: {} };
@@ -19,7 +19,17 @@ export const notifyRows: RowArea = {
     {
       id: "admin-api PUT /api/v1/admin/email-relay/{tenantSlug}",
       params: { tenantSlug: "acme" },
-      call: (c) => c.custd.admin.emailRelay.put("acme", dto()),
+      call: (c) =>
+        c.custd.admin.emailRelay.put("acme", {
+          enabled: true,
+          fromAddress: "example",
+          fromDisplayName: "example",
+          host: "example",
+          password: "example",
+          port: 1,
+          tlsMode: "starttls",
+          username: "example",
+        }),
     },
     {
       id: "admin-api POST /api/v1/data-spaces/{slug}/campaign-email-drafts/preview",
@@ -160,12 +170,20 @@ export const notifyRows: RowArea = {
     {
       id: "notification-api POST /api/v1/campaign-email/journeys/{companySlug}",
       params: { companySlug: "acme" },
-      call: (c) => c.custd.admin.campaignEmail.createJourney("acme", dto()),
+      call: (c) =>
+        c.custd.admin.campaignEmail.createJourney("acme", {
+          definition: { entry: { kind: "signup" }, steps: [{ id: "example", kind: "send" }] },
+          name: "example",
+        }),
     },
     {
       id: "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}",
       params: { companySlug: "acme", journeyId: "j1" },
-      call: (c) => c.custd.admin.campaignEmail.saveJourney("acme", "j1", dto()),
+      call: (c) =>
+        c.custd.admin.campaignEmail.saveJourney("acme", "j1", {
+          definition: { entry: { kind: "signup" }, steps: [{ id: "example", kind: "send" }] },
+          name: "example",
+        }),
     },
     {
       id: "notification-api PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}/running",
@@ -180,7 +198,14 @@ export const notifyRows: RowArea = {
     {
       id: "notification-api POST /api/v1/campaign-email/newsletters/{companySlug}",
       params: { companySlug: "acme" },
-      call: (c) => c.custd.admin.campaignEmail.scheduleNewsletter("acme", dto()),
+      call: (c) =>
+        c.custd.admin.campaignEmail.scheduleNewsletter("acme", {
+          audienceListId: "0198a3b2-0000-7000-8000-000000000001",
+          audienceSegmentId: "0198a3b2-0000-7000-8000-000000000001",
+          campaign: { revision: "example", values: {} },
+          id: "0198a3b2-0000-7000-8000-000000000001",
+          scheduledAt: "2026-11-20T06:00:00Z",
+        }),
     },
     {
       id: "notification-api POST /api/v1/campaign-email/newsletters/{companySlug}/{newsletterId}/cancel",
@@ -190,7 +215,13 @@ export const notifyRows: RowArea = {
     {
       id: "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/events",
       params: { companySlug: "acme" },
-      call: (c) => c.custd.admin.campaignEmail.recordContactEvent("acme", dto()),
+      call: (c) =>
+        c.custd.admin.campaignEmail.recordContactEvent("acme", {
+          email: "example",
+          id: "example",
+          name: "example",
+          occurredAt: "2026-11-20T06:00:00Z",
+        }),
     },
     {
       id: "notification-api GET /api/v1/campaign-email/contacts/{companySlug}/fields",
@@ -413,7 +444,7 @@ export const notifyRows: RowArea = {
     {
       id: "admin-api POST /api/v1/admin/campaign-email-revisions",
       query: acme,
-      call: (c) => c.custd.admin.campaignEmail.createRevision(dto(), "acme"),
+      call: (c) => c.custd.admin.campaignEmail.createRevision({ artifactJson: "example", revision: "example" }, "acme"),
     },
     {
       id: "admin-api GET /api/v1/admin/campaign-email-revisions/{revision}",
@@ -435,7 +466,18 @@ export const notifyRows: RowArea = {
       id: "admin-api POST /api/v1/admin/campaign-email-runs",
       query: acme,
       call: (c) =>
-        c.custd.admin.campaignEmail.startRun(dto({ audienceListId: "0198a3b2-0000-7000-8000-000000000001" }), "acme"),
+        c.custd.admin.campaignEmail.startRun(
+          {
+            audienceDigest: "example",
+            audienceListId: "0198a3b2-0000-7000-8000-000000000001",
+            audienceSegmentId: "0198a3b2-0000-7000-8000-000000000001",
+            campaign: { revision: "example", values: {} },
+            id: "0198a3b2-0000-7000-8000-000000000001",
+            recipients: ["example"],
+            scheduledAt: "2026-11-20T06:00:00Z",
+          },
+          "acme",
+        ),
     },
     {
       id: "admin-api GET /api/v1/admin/campaign-email-runs/{runId}",
@@ -457,7 +499,11 @@ export const notifyRows: RowArea = {
     {
       id: "admin-api POST /api/v1/admin/campaign-email-permissions/confirm",
       query: acme,
-      call: (c) => c.custd.admin.campaignEmail.confirmPermission(dto(), "acme"),
+      call: (c) =>
+        c.custd.admin.campaignEmail.confirmPermission(
+          { confirmedAt: "2026-11-20T06:00:00Z", email: "example", evidenceRef: "example", source: "example" },
+          "acme",
+        ),
     },
     {
       id: "admin-api POST /api/v1/admin/campaign-email-permissions/withdraw",
@@ -634,6 +680,11 @@ export const notifyRows: RowArea = {
           releaseName: "1.0.0",
           companySlug: "acme",
         }),
+    },
+    {
+      id: "admin-api GET /api/v1/releases/retention-horizon",
+      query: { companySlug: "acme" },
+      call: (c) => c.custd.admin.errorIssues.getReleaseRetentionHorizon("acme"),
     },
     {
       id: "admin-api POST /api/v1/releases/commits",

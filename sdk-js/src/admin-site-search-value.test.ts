@@ -50,7 +50,7 @@ describe("site finding search impact", () => {
 });
 
 describe("site search value", () => {
-  it("repeats goal per event type and keeps unmatched goals absent", async () => {
+  it("sends the goals as one list and keeps unmatched goals absent", async () => {
     const { domains, routes } = newDomains(respond(200, value.searchValue), respond(200, value.searchValueUnavailable));
 
     const searchValue = await domains.getSearchValue(domainUuid, ["signup", "purchase"]);
@@ -65,8 +65,8 @@ describe("site search value", () => {
     expect(unavailable.pages[0]?.goalConversions).toBeUndefined();
 
     expect(routes()).toEqual([
-      `GET ${item}/search-value?goal=signup&goal=purchase`,
-      `GET ${item}/search-value?goal=signup&days=7&companySlug=acme`,
+      `GET ${item}/search-value?goal=signup%2Cpurchase`,
+      `GET ${item}/search-value?days=7&goal=signup&companySlug=acme`,
     ]);
   });
 });

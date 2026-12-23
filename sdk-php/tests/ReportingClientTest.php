@@ -42,7 +42,7 @@ final class ReportingClientTest extends TestCase
         $client->reporting()->getExport($id);
         $client->reporting()->cancelExport($id, new ReportExportCancelRequest("done"));
         self::assertSame("example", $created->id);
-        self::assertSame(["dashboardKey" => "executive", "formats" => ["csv"], "parameters" => ["rangeDays" => 7]], $calls[0]["body"]);
+        self::assertSame(["dashboardKey" => "executive", "formats" => ["csv"], "parameters" => ["rangeDays" => 7]], json_decode((string) json_encode($calls[0]["body"]), true));
         self::assertSame(["reason" => "done"], $calls[2]["body"]);
         self::assertSame([
             "http://localhost:8080/api/v1/reporting/exports",

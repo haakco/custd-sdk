@@ -67,7 +67,7 @@ final class SiteSearchValueClientTest extends TestCase
         self::assertSame(SiteSearchGoalStatus::UNAVAILABLE, $unavailable->goalStatus);
         self::assertNull($unavailable->pages[0]->landings);
         self::assertSame([
-            'GET ' . self::BASE . '/search-value?goal=signup&goal=purchase&days=28&companySlug=acme',
+            'GET ' . self::BASE . '/search-value?days=28&goal=signup%2Cpurchase&companySlug=acme',
             'GET ' . self::BASE . '/search-value?goal=signup',
         ], array_column($calls, 'route'));
     }

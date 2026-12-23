@@ -5,8 +5,7 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from custd import CustdClient
-from custd.admin_usage import USAGE_MAX_LIMIT
+from custd import USAGE_MAX_LIMIT, CustdClient
 
 
 class FakeTransport:
@@ -86,7 +85,7 @@ class UsageAdminClientTest(unittest.TestCase):
 
         self.assertEqual(
             "http://localhost:8080/api/v1/admin/usage/me"
-            "?end=2026-10-01T00%3A00%3A00Z&limit=100&meter=events.ingested&start=2026-09-01T00%3A00%3A00Z",
+            "?meter=events.ingested&start=2026-09-01T00%3A00%3A00Z&end=2026-10-01T00%3A00%3A00Z&limit=100",
             transport.calls[0][1],
         )
 

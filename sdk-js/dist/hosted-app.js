@@ -1,10 +1,10 @@
-// Zero-config start for an app Custd hosts: read the app's own discovery file and
-// start tracking, error capture and sign-in as the file enables them. Starting
-// never throws; every failure comes back as a typed state the app can show.
 import { AppPushChannel, appRealtimeUrl, globalWebSocketFactory } from "./app-push.js";
 import { BrowserSignIn, signInConfigFromDiscovery, } from "./browser-sign-in.js";
 import { createBrowserTracker, defaultSiteBatchSize, defaultSiteConsent, fetchBrowserSiteConfig, siteConfigSchemaVersion, } from "./browser-tracker.js";
 import { ErrorCaptureClient, installBrowserErrorCapture } from "./error-capture.js";
+// Zero-config start for an app Custd hosts: read the app's own discovery file and
+// start tracking, error capture and sign-in as the file enables them. Starting
+// never throws; every failure comes back as a typed state the app can show.
 export const HOSTED_APP_DISCOVERY_PATH = "/.well-known/custd.json";
 export const HOSTED_APP_CAPABILITIES = {
     tracking: "tracking",
@@ -199,6 +199,8 @@ async function startTracking(discovery, options, fetchImpl) {
 async function hostedSiteConfig(discovery, fetchImpl) {
     if (discovery.identityMode && discovery.allowedOrigins && discovery.pageViewSchemaVersion) {
         return {
+            siteUuid: discovery.siteUuid,
+            environment: discovery.environment,
             identityMode: discovery.identityMode,
             allowedOrigins: discovery.allowedOrigins,
             pageViewSchemaVersion: discovery.pageViewSchemaVersion,

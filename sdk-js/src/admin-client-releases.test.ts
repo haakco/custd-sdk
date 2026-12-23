@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ClientRelease, ClientReleaseList, ClientReleaseSummary } from "./admin-client-releases";
+import type { ClientRelease, ClientReleaseList, ClientReleaseSummary } from "./admin-auth-project-calls";
 import { CustdClient } from "./index";
 
 const base = "http://localhost:8080/api/v1/admin/auth-projects/p/environments/e/client-releases";
@@ -96,7 +96,7 @@ describe("native sign-in admin", () => {
   it("refuses without an Idempotency-Key before sending", async () => {
     const { authProjects, fetchImpl } = clientAnswering({});
 
-    expect(() => authProjects.setAppNativeSignIn("acme", { enabled: true, expectedRevision: 3 })).toThrow(
+    await expect(authProjects.setAppNativeSignIn("acme", { enabled: true, expectedRevision: 3 })).rejects.toThrow(
       /idempotency key/,
     );
     expect(fetchImpl).not.toHaveBeenCalled();

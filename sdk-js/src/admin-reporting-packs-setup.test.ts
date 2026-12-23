@@ -140,10 +140,10 @@ describe("reporting pack setup templates", () => {
     expect(response.definition).toEqual(definition);
   });
 
-  it("surfaces an unknown kind or invalid field as the backend problem error", async () => {
+  it("surfaces a refused binding as the backend problem error", async () => {
     const fetchImpl = mockFetch({ title: "unknown setup template", status: 400 }, 400);
     const error = await client(fetchImpl)
-      .admin.reportingPacks.bindSetupTemplate("nope", {
+      .admin.reportingPacks.bindSetupTemplate("log_observability", {
         bindings: { eventType: "e", severityField: "s", resourceField: "r" },
       })
       .catch((thrown: unknown) => thrown);

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"mime/multipart"
 	"net/http"
 	"net/url"
@@ -150,19 +151,6 @@ type SupportActorUser struct {
 	EmailVerified bool   `json:"emailVerified,omitempty"`
 }
 
-// SupportTicketLink represents an external https link attached to a ticket.
-type SupportTicketLink struct {
-	LinkUUID           string    `json:"linkUuid,omitempty"`
-	Kind               string    `json:"kind"`
-	ID                 string    `json:"id"`
-	Label              string    `json:"label,omitempty"`
-	URL                string    `json:"url,omitempty"`
-	AppEnvironmentUUID string    `json:"appEnvironmentUuid,omitempty"`
-	ConsolePath        string    `json:"consolePath,omitempty"`
-	StaffOnly          bool      `json:"staffOnly,omitempty"`
-	CreatedAt          time.Time `json:"createdAt,omitempty"`
-}
-
 // OpenSupportTicketRequest opens a support ticket from a client's server.
 type OpenSupportTicketRequest struct {
 	Account         SupportAccount      `json:"account"`
@@ -174,41 +162,6 @@ type OpenSupportTicketRequest struct {
 	AttachmentUUIDs []string            `json:"attachmentUuids,omitempty"`
 }
 
-// OpenSupportTicketResponse summarizes a newly opened or idempotently replayed ticket.
-type OpenSupportTicketResponse struct {
-	TicketUUID   string    `json:"ticketUuid"`
-	Number       int64     `json:"number"`
-	StatusSlug   string    `json:"statusSlug"`
-	Subject      string    `json:"subject"`
-	OpenedAt     time.Time `json:"openedAt"`
-	LastSequence int       `json:"lastSequence"`
-	MessageUUID  string    `json:"messageUuid,omitempty"`
-}
-
-// SupportRequester represents one ticket participant returned to client servers.
-type SupportRequester struct {
-	RequesterUUID string    `json:"requesterUuid"`
-	UserID        string    `json:"userId,omitempty"`
-	Name          string    `json:"name"`
-	Email         string    `json:"email,omitempty"`
-	EmailVerified bool      `json:"emailVerified,omitempty"`
-	CreatedAt     time.Time `json:"createdAt"`
-}
-
-// SupportPublicTicketSummary summarizes one account-scoped ticket without staff-only fields.
-type SupportPublicTicketSummary struct {
-	TicketUUID    string     `json:"ticketUuid"`
-	Number        int64      `json:"number"`
-	StatusSlug    string     `json:"statusSlug"`
-	Subject       string     `json:"subject"`
-	AccountID     string     `json:"accountId"`
-	OpenedAt      time.Time  `json:"openedAt"`
-	LastMessageAt time.Time  `json:"lastMessageAt"`
-	ResolvedAt    *time.Time `json:"resolvedAt,omitempty"`
-	LastSequence  int        `json:"lastSequence"`
-	UnreadCount   int        `json:"unreadCount"`
-}
-
 // ListSupportTicketsOptions filters client-server ticket listing for one account.
 type ListSupportTicketsOptions struct {
 	AccountID string
@@ -218,32 +171,11 @@ type ListSupportTicketsOptions struct {
 	Cursor    string
 }
 
-// ListSupportTicketsResponse is a cursor-paginated list of public tickets for one account.
-type ListSupportTicketsResponse struct {
-	Items      []SupportPublicTicketSummary `json:"items"`
-	TotalCount int                          `json:"totalCount"`
-	NextCursor string                       `json:"nextCursor,omitempty"`
-}
-
 // SupportPublicTicketDetail returns one public ticket, its participants, and public links.
 type SupportPublicTicketDetail struct {
 	Ticket       SupportPublicTicketSummary `json:"ticket"`
 	Participants []SupportRequester         `json:"participants"`
 	Links        []SupportTicketLink        `json:"links"`
-}
-
-// SupportPublicMessage is one public ticket message returned to client servers.
-type SupportPublicMessage struct {
-	MessageUUID      string              `json:"messageUuid"`
-	TicketUUID       string              `json:"ticketUuid"`
-	Sequence         int                 `json:"sequence"`
-	AuthorKind       string              `json:"authorKind"`
-	AuthorExternalID string              `json:"authorExternalId,omitempty"`
-	AuthorName       string              `json:"authorName"`
-	SourceSlug       string              `json:"sourceSlug"`
-	Text             string              `json:"text"`
-	Attachments      []SupportAttachment `json:"attachments,omitempty"`
-	CreatedAt        time.Time           `json:"createdAt"`
 }
 
 // ListSupportMessagesResponse lists public messages on a ticket ordered oldest first.
@@ -460,12 +392,7 @@ func (s *SupportClient) DownloadAttachment(
 		Headers: s.client.headers(false),
 	})
 	if err != nil {
-		return nil, &SupportError{
-			StatusCode: 0,
-			Code:       SupportCodeUnavailable,
-			Detail:     fmt.Sprintf("support request failed: %v", err),
-			Cause:      err,
-		}
+		return nil, supportUnavailable("support request failed", err)
 	}
 	recordMetadata(ctx, resp.Header.Get(requestIDHeader))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -550,9 +477,11 @@ func (c *SupportEnvironmentClient) ExportAccount(ctx context.Context, accountID 
 	if err != nil {
 		return nil, err
 	}
-	headers := c.client.headers(false)
-	headers["Accept"] = "application/zip"
-	return supportRawExchange(ctx, c.client, http.MethodGet, path, nil, headers)
+	var archive bytes.Buffer
+	if _, err := streamSupportDownload(ctx, c.client, path, &archive); err != nil {
+		return nil, err
+	}
+	return archive.Bytes(), nil
 }
 
 // EraseAccount erases an account's tickets, files, and stored inbound mail (requires support.erase).
@@ -621,6 +550,43 @@ func supportNoContentCall(
 	return err
 }
 
+// streamSupportDownload copies a support file into w as it arrives, without the client's whole-request
+// timeout, and turns a refusal into the same SupportError a buffered call returns.
+func streamSupportDownload(
+	ctx context.Context, client *CustdClient, path string, w io.Writer,
+) (*SupportExportDownload, error) {
+	headers := client.headers(false)
+	headers["Accept"] = "application/zip"
+	resp, err := client.sendStream(ctx, &bufferedRequest{
+		Method: http.MethodGet, URL: strings.TrimRight(client.config.BaseURL, "/") + path, Headers: headers,
+	})
+	if err != nil {
+		return nil, supportUnavailable("support request failed", err)
+	}
+	metadata := ResponseMetadata{RequestID: resp.Header.Get(requestIDHeader)}
+	recordMetadata(ctx, metadata.RequestID)
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
+		body, readErr := readResponseBody(resp.Body)
+		if readErr != nil {
+			return nil, supportUnavailable("read support refusal", readErr)
+		}
+		return nil, buildSupportError(&bufferedResponse{StatusCode: resp.StatusCode, Body: body, Header: resp.Header})
+	}
+	written, copyErr := io.Copy(w, resp.Body)
+	if err := errors.Join(copyErr, resp.Body.Close()); err != nil {
+		return nil, supportUnavailable("support download failed", err)
+	}
+	return &SupportExportDownload{
+		ContentType: resp.Header.Get("Content-Type"), ByteSize: written, Metadata: metadata,
+	}, nil
+}
+
+func supportUnavailable(action string, cause error) *SupportError {
+	return &SupportError{
+		Code: SupportCodeUnavailable, Detail: fmt.Sprintf("%s: %v", action, cause), Cause: cause,
+	}
+}
+
 func supportRawExchange(
 	ctx context.Context, client *CustdClient, method, path string, body []byte, headers map[string]string,
 ) ([]byte, error) {
@@ -631,12 +597,7 @@ func supportRawExchange(
 		Body:    body,
 	})
 	if err != nil {
-		return nil, &SupportError{
-			StatusCode: 0,
-			Code:       SupportCodeUnavailable,
-			Detail:     fmt.Sprintf("support request failed: %v", err),
-			Cause:      err,
-		}
+		return nil, supportUnavailable("support request failed", err)
 	}
 	recordMetadata(ctx, resp.Header.Get(requestIDHeader))
 	if resp.StatusCode >= 200 && resp.StatusCode < 300 {
@@ -680,4 +641,31 @@ func buildSupportError(resp *bufferedResponse) *SupportError {
 		}
 	}
 	return sErr
+}
+
+// SupportTicketLink represents an external https link attached to a ticket.
+type SupportTicketLink struct {
+	LinkUUID           string    `json:"linkUuid,omitempty"`
+	Kind               string    `json:"kind"`
+	ID                 string    `json:"id"`
+	Label              string    `json:"label,omitempty"`
+	URL                string    `json:"url,omitempty"`
+	AppEnvironmentUUID string    `json:"appEnvironmentUuid,omitempty"`
+	ConsolePath        string    `json:"consolePath,omitempty"`
+	StaffOnly          bool      `json:"staffOnly,omitempty"`
+	CreatedAt          time.Time `json:"createdAt,omitempty"`
+}
+
+// SupportPublicMessage is one public ticket message returned to client servers.
+type SupportPublicMessage struct {
+	MessageUUID      string              `json:"messageUuid"`
+	TicketUUID       string              `json:"ticketUuid"`
+	Sequence         int                 `json:"sequence"`
+	AuthorKind       string              `json:"authorKind"`
+	AuthorExternalID string              `json:"authorExternalId,omitempty"`
+	AuthorName       string              `json:"authorName"`
+	SourceSlug       string              `json:"sourceSlug"`
+	Text             string              `json:"text"`
+	Attachments      []SupportAttachment `json:"attachments,omitempty"`
+	CreatedAt        time.Time           `json:"createdAt"`
 }

@@ -337,7 +337,7 @@ final class SiteDomainClientTest extends TestCase
             CreateSiteDomainRequest::forOwnSite('mail.example.com', SiteDomainWatch::RECORDS)->serialise(),
         );
         self::assertSame(
-            ['siteUuid' => 's-1', 'host' => 'example.com'],
+            ['host' => 'example.com', 'siteUuid' => 's-1'],
             (new CreateSiteDomainRequest('s-1', 'example.com'))->serialise(),
         );
     }
@@ -435,7 +435,7 @@ final class SiteDomainClientTest extends TestCase
         $domains->listFindings("d-1", SiteFindingState::ALL, "acme");
         $domains->delete("d-1", "acme");
 
-        self::assertSame(["siteUuid" => "s-1", "host" => "www.example.com"], $calls[0]["body"]);
+        self::assertSame(["host" => "www.example.com", "siteUuid" => "s-1"], $calls[0]["body"]);
         self::assertSame(
             [
                 "POST " . self::BASE . "?companySlug=acme",
@@ -627,7 +627,7 @@ final class SiteDomainClientTest extends TestCase
     public function testSiteRuleNamesEveryCatalogueRuleAndTheFixtureFindings(): void
     {
         $rules = (new \ReflectionClass(SiteRule::class))->getConstants();
-        self::assertCount(108, $rules);
+        self::assertCount(109, $rules);
         $fixture = json_decode(
             (string) file_get_contents(__DIR__ . "/../../contract-fixtures/site-insights.json"),
             true,

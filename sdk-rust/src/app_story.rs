@@ -5,7 +5,8 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::measurement::{MeasurementForecastWarning, null_as_empty};
+use crate::MeasurementForecastWarning;
+use crate::wire::null_as_empty;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Files;
 
-use HaakCo\Custd\Admin\ApiHttp;
+use HaakCo\Custd\Admin\ApiClient;
 use HaakCo\Custd\Admin\Http;
 
 /**
@@ -13,15 +13,10 @@ use HaakCo\Custd\Admin\Http;
  */
 final class Client
 {
+    use ApiClient;
+    use ClientOperations;
+
     public const MAX_IDEMPOTENCY_LOOKUP_KEYS = 500;
-
-    private readonly ApiHttp $http;
-
-    /** @param string|callable():string $token Bearer token, or a provider run per request. */
-    public function __construct(string $baseUrl, string|callable $token, ?callable $transport = null)
-    {
-        $this->http = new ApiHttp($baseUrl, $token, $transport);
-    }
 
     /** Upload a private file with optional idempotency key and SHA-256 integrity header. */
     public function uploadFile(string $orgId, string $bytes, ?UploadFileOptions $options = null): FileRecord
@@ -74,39 +69,6 @@ final class Client
         ));
     }
 
-    /** List private files for an organisation. */
-    public function listFiles(string $orgId, ?ListFilesQuery $query = null): FileListResponse
-    {
-        return FileListResponse::fromPayload($this->http->object(
-            'GET',
-            self::orgPath($orgId) . '/files',
-            $query !== null ? $query->toQuery() : [],
-        ));
-    }
-
-    /** Get metadata for one private file. */
-    public function getFile(string $orgId, string $fileId): FileRecord
-    {
-        return FileRecord::fromPayload($this->http->object(
-            'GET',
-            self::orgPath($orgId) . '/files/' . rawurlencode($fileId),
-        ));
-    }
-
-    /** Create a short-lived signed download grant for a file. */
-    public function createDownloadGrant(
-        string $orgId,
-        string $fileId,
-        CreateDownloadGrantRequest $request,
-    ): DownloadGrant {
-        return DownloadGrant::fromPayload($this->http->object(
-            'POST',
-            self::orgPath($orgId) . '/files/' . rawurlencode($fileId) . '/grants',
-            [],
-            $request->serialise(),
-        ));
-    }
-
     /** Download a file using a signed grant token (sends no bearer token). */
     public function downloadFile(
         string $grantToken,
@@ -131,29 +93,6 @@ final class Client
         );
     }
 
-    /** Delete a private file. */
-    public function deleteFile(string $orgId, string $fileId): void
-    {
-        $this->http->none('DELETE', self::orgPath($orgId) . '/files/' . rawurlencode($fileId));
-    }
-
-    /** Read organisation storage usage, active quota, and package-bounded ceilings. */
-    public function getFileUsage(string $orgId): FileUsage
-    {
-        return FileUsage::fromPayload($this->http->object('GET', self::orgPath($orgId) . '/usage'));
-    }
-
-    /** Set organisation storage quota within package bounds. */
-    public function setFileQuota(string $orgId, SetFileQuotaRequest $request): FileUsage
-    {
-        return FileUsage::fromPayload($this->http->object(
-            'PUT',
-            self::orgPath($orgId) . '/quota',
-            [],
-            $request->serialise(),
-        ));
-    }
-
     /** Export organisation files as a deterministic tar.gz archive. */
     public function exportOrganisationFiles(string $orgId): FileDownload
     {
@@ -166,19 +105,6 @@ final class Client
             $result['status'],
             $result['headers'],
         );
-    }
-
-    /** Look up active files matching up to 500 idempotency keys. */
-    public function lookupIdempotencyKeys(
-        string $orgId,
-        LookupIdempotencyKeysRequest $request,
-    ): LookupIdempotencyKeysResponse {
-        return LookupIdempotencyKeysResponse::fromPayload($this->http->object(
-            'POST',
-            self::orgPath($orgId) . '/files/lookup-idempotency',
-            [],
-            $request->serialise(),
-        ));
     }
 
     /**
@@ -237,115 +163,8 @@ final class Client
         return new BulkImportResult($uploaded, $skipped, $failed);
     }
 
-    /** Create a client-facing S3 bucket for an environment. */
-    public function createBucket(string $envId, CreateBucketRequest $request): BucketResponse
-    {
-        return BucketResponse::fromPayload($this->http->object(
-            'POST',
-            self::bucketsPath($envId),
-            [],
-            $request->serialise(),
-        ));
-    }
-
-    /** List client-facing S3 buckets for an environment. */
-    public function listBuckets(string $envId): BucketListResponse
-    {
-        return BucketListResponse::fromPayload($this->http->object('GET', self::bucketsPath($envId)));
-    }
-
-    /** Get one client-facing S3 bucket. */
-    public function getBucket(string $envId, string $bucketId): BucketResponse
-    {
-        return BucketResponse::fromPayload($this->http->object('GET', self::bucketPath($envId, $bucketId)));
-    }
-
-    /** Retire a client-facing S3 bucket. */
-    public function deleteBucket(string $envId, string $bucketId): void
-    {
-        $this->http->none('DELETE', self::bucketPath($envId, $bucketId));
-    }
-
-    /** Update versioning settings on a client-facing S3 bucket. */
-    public function updateBucketVersioning(
-        string $envId,
-        string $bucketId,
-        UpdateBucketVersioningRequest $request,
-    ): BucketResponse {
-        return BucketResponse::fromPayload($this->http->object(
-            'PUT',
-            self::bucketPath($envId, $bucketId) . '/versioning',
-            [],
-            $request->serialise(),
-        ));
-    }
-
-    /** List object versions in a client-facing S3 bucket. */
-    public function listBucketVersions(
-        string $envId,
-        string $bucketId,
-        ?BucketVersionQuery $query = null,
-    ): BucketObjectVersionPage {
-        return BucketObjectVersionPage::fromPayload($this->http->object(
-            'GET',
-            self::bucketPath($envId, $bucketId) . '/versions',
-            $query !== null ? $query->toQuery() : [],
-        ));
-    }
-
-    /** Restore a historical object version in a client-facing S3 bucket. */
-    public function restoreBucketObject(
-        string $envId,
-        string $bucketId,
-        RestoreBucketObjectRequest $request,
-    ): BucketObjectRestoreResult {
-        return BucketObjectRestoreResult::fromPayload($this->http->object(
-            'POST',
-            self::bucketPath($envId, $bucketId) . '/restore',
-            [],
-            $request->serialise(),
-        ));
-    }
-
-    /** List credentials for a client-facing S3 bucket. */
-    public function listBucketCredentials(string $envId, string $bucketId): BucketCredentialListResponse
-    {
-        return BucketCredentialListResponse::fromPayload($this->http->object(
-            'GET',
-            self::bucketPath($envId, $bucketId) . '/credentials',
-        ));
-    }
-
-    /** Issue a new access key credential for a client-facing S3 bucket. */
-    public function issueBucketCredential(string $envId, string $bucketId): IssuedBucketCredential
-    {
-        return IssuedBucketCredential::fromPayload($this->http->object(
-            'POST',
-            self::bucketPath($envId, $bucketId) . '/credentials',
-        ));
-    }
-
-    /** Revoke an access key credential for a client-facing S3 bucket. */
-    public function revokeBucketCredential(string $envId, string $bucketId, string $credentialId): void
-    {
-        $this->http->none(
-            'DELETE',
-            self::bucketPath($envId, $bucketId) . '/credentials/' . rawurlencode($credentialId),
-        );
-    }
-
     private static function orgPath(string $orgId): string
     {
         return '/api/v1/files/organisations/' . rawurlencode($orgId);
-    }
-
-    private static function bucketsPath(string $envId): string
-    {
-        return '/api/v1/files/environments/' . rawurlencode($envId) . '/buckets';
-    }
-
-    private static function bucketPath(string $envId, string $bucketId): string
-    {
-        return self::bucketsPath($envId) . '/' . rawurlencode($bucketId);
     }
 }

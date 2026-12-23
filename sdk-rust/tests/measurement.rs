@@ -2,8 +2,8 @@ mod support;
 
 use custd_sdk::{
     CustdClient, Error, MeasurementForecastRunRequest, MeasurementObservation,
-    MeasurementObservationBulk, MeasurementProjectCreate, MeasurementSeriesCreate,
-    MeasurementSimulationRunRequest, MeasurementTargetCreate, SDK_IDENTITY,
+    MeasurementObservationBulk, MeasurementProjectCreate, MeasurementSeriesCreateRequest,
+    MeasurementSimulationRunRequest, MeasurementTargetCreateRequest, SDK_IDENTITY,
 };
 use support::{FakeServer, answer};
 
@@ -13,18 +13,20 @@ const PROJECT: &str = r#"{"$schema":"x","projectUuid":"p-1","projectCode":"launc
 
 fn project_create() -> MeasurementProjectCreate {
     MeasurementProjectCreate {
+        company_slug: None,
         project_code: "launch".to_owned(),
         name: "Launch".to_owned(),
         kind: "deadline_forecast".to_owned(),
         description: None,
-        series: vec![MeasurementSeriesCreate {
+        series: vec![MeasurementSeriesCreateRequest {
             series_code: "done".to_owned(),
             name: "Done".to_owned(),
             unit_slug: "count".to_owned(),
             completion_direction: "up".to_owned(),
             source: "manual".to_owned(),
+            unit_label: None,
         }],
-        target: MeasurementTargetCreate {
+        target: MeasurementTargetCreateRequest {
             target_code: "all".to_owned(),
             name: "All".to_owned(),
             target_value: 10.0,
@@ -84,6 +86,7 @@ fn observation_import_checks_every_row() {
         observed_at: "2026-11-17T00:00:00Z".to_owned(),
         value: 1.0,
         idempotency_key: None,
+        observation_uuid: None,
     };
 
     let result = client.add_measurement_observations(

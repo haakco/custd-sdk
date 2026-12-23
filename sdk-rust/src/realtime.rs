@@ -4,20 +4,21 @@
 //! a named channel, renews the grant automatically at ~80% of its lifetime, recovers from
 //! `grant_expired`, and reconnects with full-jittered exponential backoff.
 
-use crate::Result;
-use crate::app_realtime::AppRealtimeGrant;
-use crate::error::Error;
+use std::future::Future;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
 use futures_util::{SinkExt, StreamExt};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
-use std::future::Future;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::{mpsc, oneshot};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
 use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 use url::Url;
+
+use crate::app_realtime::AppRealtimeGrant;
+use crate::{Error, Result};
 
 /// Path of Custd's realtime WebSocket endpoint on an API origin.
 pub const APP_REALTIME_PATH: &str = "/api/v1/realtime";

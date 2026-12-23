@@ -27,7 +27,10 @@ describe("CustdClient time-plan admin", () => {
     const fetchMock = vi
       .fn()
       .mockResolvedValueOnce(
-        new Response(JSON.stringify({ plans: [{ uuid: "plan-1", planKey: "focus" }] }), { status: 200 }),
+        new Response(
+          JSON.stringify({ plans: [{ uuid: "plan-1", planKey: "focus", definition: { horizonMs: 1, blocks: [] } }] }),
+          { status: 200 },
+        ),
       )
       .mockResolvedValueOnce(
         new Response(JSON.stringify({ transitions: [{ uuid: "transition-1", type: "start_run" }] }), { status: 200 }),
@@ -42,12 +45,16 @@ describe("CustdClient time-plan admin", () => {
     const annotation = await client.admin.timePlans.createAnnotation("acme", "run-1", { type: "note", text: "hello" });
     await client.admin.timePlans.redactAnnotation("acme", "run-1", "annotation-1", { reason: "privacy request" });
 
-    expect(plans.plans[0]?.uuid).toBe("plan-1");
+    expect(plans.plans[0]).toMatchObject({
+      uuid: "plan-1",
+      description: "",
+      definition: { redistributionMode: "proportional_current", autoAdvance: false },
+    });
     expect(history.transitions[0]?.type).toBe("start_run");
     expect(annotation.uuid).toBe("annotation-1");
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
-      "http://localhost:8080/api/v1/admin/time-plans?companySlug=acme&limit=25",
-      "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/history?companySlug=acme&limit=10",
+      "http://localhost:8080/api/v1/admin/time-plans?limit=25&companySlug=acme",
+      "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/history?limit=10&companySlug=acme",
       "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/annotations?companySlug=acme",
       "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/annotations/annotation-1/redact?companySlug=acme",
     ]);

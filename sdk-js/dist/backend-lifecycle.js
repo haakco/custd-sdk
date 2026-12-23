@@ -1,5 +1,7 @@
+import { clientSetupPurposeProfiles } from "./admin-client-setup-checks.js";
+import { AdminOAuthClientNamespace } from "./admin-oauth-clients.js";
 import { OffboardingClient, } from "./admin-offboarding.js";
-import { checkRuntimeReadiness } from "./runtime-readiness.js";
+import { checkRuntimeReadiness, } from "./runtime-readiness.js";
 function hex(bytes) {
     return Array.from(bytes, (value) => value.toString(16).padStart(2, "0")).join("");
 }
@@ -24,13 +26,6 @@ export function createVerifiedOffboardingExportReceiver(options) {
         return { verified: true, ...(evidence ? { evidence } : {}) };
     };
 }
-const purposeProfiles = [
-    "ingest",
-    "schema",
-    "reporting",
-    "lifecycle",
-    "broker",
-];
 function nonEmpty(value) {
     return typeof value === "string" && value.trim() !== "";
 }
@@ -39,7 +34,7 @@ function requireText(name, value) {
         throw new Error(`Custd lifecycle requires ${name}`);
 }
 function requirePurpose(value) {
-    if (!purposeProfiles.includes(value)) {
+    if (!clientSetupPurposeProfiles.includes(value)) {
         throw new Error(`Custd lifecycle does not support credential purpose "${String(value)}"`);
     }
 }
@@ -49,8 +44,8 @@ function requireRequestUuid(value, expected, step) {
     }
 }
 function requireReceipt(receipt) {
-    if (receipt.finalState !== "complete") {
-        throw new Error(`Custd lifecycle receipt is not complete (state ${receipt.finalState || "unknown"})`);
+    if (receipt.final_state !== "complete") {
+        throw new Error(`Custd lifecycle receipt is not complete (state ${receipt.final_state || "unknown"})`);
     }
 }
 function requireNonNegativeInteger(name, value) {
@@ -94,16 +89,16 @@ function validateOffboarding(options) {
 }
 export class BackendLifecycleClient {
     constructor(request, offboardingDownload) {
-        this.request = request;
         this.offboarding = new OffboardingClient(request, offboardingDownload);
+        this.oauthClients = new AdminOAuthClientNamespace(request);
     }
     async rotateCredential(options) {
         validateRotation(options);
-        const existing = await this.request("GET", `/oauth-clients/${encodeURIComponent(options.clientId)}`, undefined, options);
+        const existing = await this.oauthClients.get(options.clientId, options);
         if (existing.clientId !== options.clientId || existing.companySlug !== options.tenantSlug) {
             throw new Error("Custd lifecycle credential does not belong to the requested tenant");
         }
-        const rotated = await this.request("POST", `/oauth-clients/${encodeURIComponent(options.clientId)}/rotate-secret`, undefined, options);
+        const rotated = await this.oauthClients.rotateSecret(options.clientId, options);
         requireText("rotated client secret", rotated?.clientSecret);
         try {
             await options.persistSecret({

@@ -35,7 +35,7 @@ final class AppHostingOrgDatabasesTest extends TestCase
         $encoded = $declaration->serialise();
         self::assertTrue($encoded['database']['perOrganisation']);
         self::assertSame(8, $encoded['database']['storageGib']);
-        self::assertArrayNotHasKey('storageGib', (new Database())->serialise());
+        self::assertArrayNotHasKey('storageGib', (new Database('postgres'))->serialise());
         self::assertSame('ocr_scratch', $encoded['storage'][0]['key']);
     }
 
@@ -92,6 +92,10 @@ final class AppHostingOrgDatabasesTest extends TestCase
 
         $restored = $client->restoreOrgDatabase($env, $orgUuid, new OrgDatabaseRestoreRequest(true, '2026-12-15T17:55:00Z'));
         self::assertSame('queued', $restored->status);
+        self::assertSame($fixture['scopedRestore']['phase'], $restored->phase);
+        self::assertSame($fixture['scopedRestore']['requestedAt'], $restored->requestedAt);
+        self::assertNull($restored->failureReason);
+        self::assertNull($restored->completedAt);
 
         $retired = $client->retireOrgDatabase($env, $orgUuid, new OrgDatabaseRetireRequest(true, 7));
         self::assertSame('ready', $retired->state);

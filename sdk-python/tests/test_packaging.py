@@ -27,6 +27,10 @@ class PackagingTest(unittest.TestCase):
         package_data = config["tool"]["setuptools"]["package-data"]
         self.assertIn("py.typed", package_data.get("custd", []))
 
+    def test_every_exported_name_exists(self) -> None:
+        script = "import custd; assert not [name for name in custd.__all__ if not hasattr(custd, name)]"
+        subprocess.run([sys.executable, "-c", script], env={**os.environ, "PYTHONPATH": str(ROOT / "src")}, check=True)
+
     def test_clean_package_import_exposes_file_queue_storage(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             shutil.copytree(ROOT / "src" / "custd", pathlib.Path(directory) / "custd")

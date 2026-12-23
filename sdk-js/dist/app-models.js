@@ -1,36 +1,3 @@
-// Uncertainty model items: a named set of quantities, each an input estimate or a formula over
-// other quantities, saved as immutable numbered versions (Admin API /api/v1/app/item/model) and
-// run as seeded Monte Carlo (Analytics API /api/v1/app/models). The JSON names match the routes.
-export const APP_MODEL_QUANTITY_KINDS = {
-    input: "input",
-    formula: "formula",
-};
-export const APP_MODEL_INPUT_SHAPES = {
-    /** One known value. */
-    point: "point",
-    /** A low and high read as a 90% interval. */
-    range: "range",
-    /** k successes of n trials, read as a beta distribution. */
-    proportion: "proportion",
-    /** Pasted data used as an empirical distribution. */
-    samples: "samples",
-    /** A live input read from its source when the model runs. */
-    bound: "bound",
-};
-export const APP_MODEL_RANGE_DISTRIBUTIONS = {
-    normal: "normal",
-    lognormal: "lognormal",
-    uniform: "uniform",
-};
-export const APP_MODEL_SOURCE_KINDS = {
-    /** The latest completed counter forecast of a measurement project. */
-    counterForecast: "counter_forecast",
-};
-export const APP_MODEL_FORECAST_FIELDS = {
-    completionDays: "completion_days",
-    deadlineProbability: "deadline_probability",
-    ratePerDay: "rate_per_day",
-};
 /** Problem codes of the model routes, beside the app item codes. */
 export const APP_MODEL_ERROR_CODES = {
     versionLimit: "app_item_model_version_limit",
@@ -40,15 +7,6 @@ export const APP_MODEL_ERROR_CODES = {
     formulaCycle: "formula_cycle",
     /** Too many calculations from this caller; wait and try again. */
     calculateLimited: "app_model_calculate_limited",
-};
-export const APP_MODEL_RUN_TRIGGERS = {
-    request: "request",
-    sourceChanged: "source_changed",
-};
-export const APP_MODEL_BOUND_STATES = {
-    resolved: "resolved",
-    sourceMissing: "source_missing",
-    valueMissing: "value_missing",
 };
 // ---- Summary CSV ----
 const CSV_COLUMNS = ["quantity", "unit", "mean", "std_dev", "p5", "p25", "p50", "p75", "p95", "error"];

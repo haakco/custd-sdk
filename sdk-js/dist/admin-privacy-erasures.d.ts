@@ -1,51 +1,5 @@
-import type { RequestOptions } from "./index.js";
-export type PrivacyErasureSelector = {
-    type: string;
-    value?: string;
-    values?: string[];
-};
-export type PrivacyErasure = {
-    requestUuid: string;
-    status: string;
-    selectorType: string;
-    selectorDisplay: string;
-    source?: string;
-    requestedBy?: string;
-    matchedEventCount: number;
-    redactedEventCount: number;
-    affectedSegmentCount: number;
-    rewriteCount?: number;
-    pendingRewriteCount?: number;
-    rewritingRewriteCount?: number;
-    rewrittenRewriteCount?: number;
-    recompactedRewriteCount?: number;
-    failedRewriteCount?: number;
-    oldestPendingRewriteAt?: string;
-    latestRecompactedAt?: string;
-    archiveRecompactedAt?: string;
-    s3PropagationLagSeconds?: number;
-    latestFailureReason?: string;
-    slaDeadlineAt?: string;
-    slaState?: string;
-    forceRequestedAt?: string;
-    createdAt?: string;
-    updatedAt?: string;
-};
-export type PrivacyErasureCreateRequest = {
-    companySlug: string;
-    selector: PrivacyErasureSelector;
-    reason: string;
-    redactionId: string;
-    forceNow?: boolean;
-};
-export type PrivacyErasureListResponse = {
-    requests: PrivacyErasure[];
-};
-export type PrivacyErasureState = {
-    request?: PrivacyErasure;
-    safe_next_action?: string;
-    safe_next_action_code?: string;
-};
+import { type PrivacyErasure, PrivacyErasureCalls, type PrivacyErasureCreateRequest } from "./admin-privacy-erasure-calls.js";
+import type { ApiRequester, RequestOptions } from "./request.js";
 export type PrivacyErasureWaitOptions = RequestOptions & {
     maxPolls?: number;
     pollIntervalMs?: number;
@@ -58,17 +12,15 @@ export declare class PrivacyErasureError extends Error {
     readonly retryable: boolean;
     constructor(code: string, retryClassification: PrivacyErasureRetryClassification, message: string);
 }
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
-export declare class PrivacyErasureClient {
-    private readonly request;
-    constructor(request: AdminRequester);
-    create(body: PrivacyErasureCreateRequest, options?: RequestOptions): Promise<PrivacyErasure>;
-    list(companySlug: string, options?: RequestOptions): Promise<PrivacyErasureListResponse>;
-    get(companySlug: string, requestUuid: string, options?: RequestOptions): Promise<PrivacyErasure>;
-    force(companySlug: string, requestUuid: string, options?: RequestOptions): Promise<PrivacyErasureState>;
+/**
+ * PrivacyErasureClient owns per-tenant subject erasure requests. Erasures
+ * are forward-only. This client owns bounded polling and the single supported
+ * force-recovery attempt so product integrations do not recreate that workflow.
+ */
+export declare class PrivacyErasureClient extends PrivacyErasureCalls {
+    constructor(request: ApiRequester);
     createAndWait(body: PrivacyErasureCreateRequest, options?: PrivacyErasureWaitOptions): Promise<PrivacyErasure>;
     waitForCompletion(companySlug: string, requestUuid: string, options?: PrivacyErasureWaitOptions & {
         initialRequest?: PrivacyErasure;
     }): Promise<PrivacyErasure>;
 }
-export {};

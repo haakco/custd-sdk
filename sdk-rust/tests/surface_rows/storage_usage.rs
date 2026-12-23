@@ -10,8 +10,8 @@ pub fn rows() -> Vec<Row> {
     vec![
         row(
             "admin-api GET /api/v1/admin/storage-usage",
-            "/api/v1/admin/storage-usage",
-            |c| drop(c.custd.list_storage_usage()),
+            "/api/v1/admin/storage-usage?companySlug=acme",
+            |c| drop(c.custd.list_storage_usage(Some("acme"))),
             round_trip::<StorageUsageSummary>,
         ),
         row(

@@ -5,66 +5,26 @@
 //! its own cookie and write binding; it never sends the broker's credential or a company. The
 //! handoff shapes follow the admin-api OpenAPI document; the session shapes follow its handlers.
 
+use serde::Serialize;
 use serde::de::DeserializeOwned;
-use serde::{Deserialize, Serialize};
 
-use crate::client::{CustdClient, checked, decode, execute, json_request};
-use crate::error::Error;
-use crate::transport::{HttpRequest, Method, Transport, UreqTransport, form_body, percent_encode};
+use crate::api_path::path_value;
+use crate::client::{checked, decode, execute, json_request};
+use crate::transport::{HttpRequest, Method, Transport, UreqTransport, form_body};
 use crate::{
-    Result, SDK_IDENTITY, SiteAIConsentRequest, SiteAIKeyRequest, SiteAISettings,
-    SiteAISettingsRequest,
+    Error, Result, SDK_IDENTITY, SiteAIConsentRequest, SiteAIKeyRequest,
+    SiteAIOwnerHandoffResponse, SiteAIOwnerSettings, SiteAISettings, SiteAISettingsRequest,
 };
 
-const HANDOFF_PATH: &str = "/api/v1/site-domains/ai-owner-handoffs";
 const OWNER_PATH: &str = "/api/v1/site-ai-owner";
 const SESSION_COOKIE: &str = "__Host-custd-site-ai-owner";
 const BINDING_HEADER: &str = "X-Custd-Site-AI-Session";
-
-/// Asks for a handoff that lets one owner of a data space the calling broker manages change that
-/// tenant's AI settings.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SiteAIOwnerHandoffRequest {
-    /// Slug of a data space the calling broker owns.
-    pub tenant_slug: String,
-    /// The broker's opaque owner identifier: 1-96 of A-Z, a-z, 0-9, `_` or `-`.
-    pub owner_subject: String,
-}
-
-/// A single-use handoff code, valid for one minute, and the address it is redeemed at.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SiteAIOwnerHandoffResponse {
-    pub code: String,
-    pub redeem_url: String,
-}
-
-/// The session's tenant, its write binding and the tenant's current AI settings.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SiteAIOwnerSettings {
-    pub tenant_slug: String,
-    pub session_binding: String,
-    pub settings: SiteAISettings,
-}
 
 /// A signed-in AI settings session opened by redeeming a handoff.
 pub struct SiteAIOwnerSession {
     origin: String,
     handle: String,
     binding: Option<String>,
-}
-
-impl CustdClient {
-    /// Issue an AI settings handoff (approved data-space brokers). The tenant comes from the
-    /// request body, so no company is sent.
-    pub fn create_site_ai_owner_handoff(
-        &self,
-        request: &SiteAIOwnerHandoffRequest,
-    ) -> Result<SiteAIOwnerHandoffResponse> {
-        self.call(Method::Post, HANDOFF_PATH, Some(request))
-    }
 }
 
 /// Open an owner session from a handoff. `hub_origin` is the broker's registered hub origin the
@@ -139,13 +99,13 @@ impl SiteAIOwnerSession {
 
     /// Delete one of the session tenant's own provider keys.
     pub fn remove_key(&mut self, key_uuid: &str) -> Result<SiteAISettings> {
-        let path = format!("/keys/{}", percent_encode(key_uuid));
+        let path = format!("/keys/{}", path_value(key_uuid)?);
         self.write(Method::Delete, &path, None::<&()>)
     }
 
     /// Ask Custd to check an unchecked or refused key again.
     pub fn check_key(&mut self, key_uuid: &str) -> Result<SiteAISettings> {
-        let path = format!("/keys/{}/check", percent_encode(key_uuid));
+        let path = format!("/keys/{}/check", path_value(key_uuid)?);
         self.write(Method::Post, &path, None::<&()>)
     }
 

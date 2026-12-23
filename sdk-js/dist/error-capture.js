@@ -22,6 +22,7 @@ export function createErrorCaptureEvent(request, config) {
         (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash))) {
         throw new Error("custd: invalid error event configuration");
     }
+    const message = config.includeErrorMessage ? scrubErrorMessage(extractErrorMessage(request.error)) : "";
     return {
         ...(config.eventId === undefined ? {} : { eventId: config.eventId }),
         platform: "javascript",
@@ -32,6 +33,7 @@ export function createErrorCaptureEvent(request, config) {
         ...(config.release === undefined ? {} : { release: config.release }),
         ...(request.correlationId && ulid.test(request.correlationId) ? { correlationId: request.correlationId } : {}),
         ...(request.userKeyHash === undefined ? {} : { userKeyHash: request.userKeyHash }),
+        ...(message ? { message } : {}),
     };
 }
 /** Pure lowercase SHA-256 hex digest of a trimmed non-empty user key (no node:crypto import). */
@@ -53,9 +55,17 @@ const hex64 = /^[a-f0-9]{64}$/u;
 const hex32 = /^[0-9a-f]{32}$/u;
 const hex16 = /^[0-9a-f]{16}$/u;
 const scrubEmail = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gu;
-const scrubBearer = /\b(bearer)\s+[A-Za-z0-9._~+/=-]+/giu;
+const scrubAuthorization = /\b((?:proxy-)?authorization\\?["']?\s*[:=]>?\s*)(?:"[^"]*"|'[^']*'|\\?["']?(?:(?:bearer|basic|digest|negotiate|token|apikey)\s+)?[^\s"',;&)\\]+)/giu;
+const scrubBearer = /\b(bearer)\s+[^\s"',;]+/giu;
+const scrubUrlQuery = /([A-Za-z][A-Za-z0-9+.-]{1,30}:\/\/[^\s?"'<>`]*)\?[^\s"'<>`]+/gu;
+const scrubPathQuery = /([A-Za-z0-9_/.~%-])\?[A-Za-z0-9_.%~[\]-]+=[^\s"'<>`]*/gu;
+// Phone, location and query patterns are the same in every SDK; contract-fixtures/error-message-redaction.json proves it.
+const scrubLocation = /(^|[^A-Za-z0-9_.])(?:[-+]?[0-9]{1,3}\.[0-9]{4,}(?:\s{0,3},\s{0,3}|\s{1,3})[-+]?[0-9]{1,3}\.[0-9]{2,}|[-+]?[0-9]{1,3}\.[0-9]{2,}(?:\s{0,3},\s{0,3}|\s{1,3})[-+]?[0-9]{1,3}\.[0-9]{4,})\b/gu;
+const scrubInternationalPhone = /(^|[^A-Za-z0-9_.+-])(?:\+[1-9][0-9]{0,2}[ -]?\([0-9]{1,4}\)[ -]?[0-9]{2,4}(?:[ -][0-9]{2,7}){1,4}|\+[1-9][0-9]{0,2}\)?[ -](?:[0-9]{1,4}(?:[ -][0-9]{2,4}){2,4}|[0-9]{2,4}[ -][0-9]{4,9}|[0-9]{7,12})|\+[2-9][0-9]{3,6}(?:(?:[ -][0-9]{3,4}){2}|[ -][0-9]{5,9})|\+1[2-9][0-9]{2}[ -][0-9]{3}[ -][0-9]{4})\b/gu;
+const scrubNationalPhone = /(^|[^A-Za-z0-9_.+-])(?:\(?0[0-9]{1,4}\)?[ -][0-9]{3,4}[ -][0-9]{3,4}|\(?0[0-9]{2,4}\)?[ -][0-9]{6,9}|0[1-9](?:[ -][0-9]{2}){4}|(?:\([0-9]{3}\) ?|[0-9]{3}[ -])[0-9]{3}[ -][0-9]{4})\b/gu;
+const loneSurrogate = /[\uD800-\uDFFF]/gu;
 const scrubApiKey = /\b(?:site_pk_|sk_live_|sk_test_|pk_live_|pk_test_|custd_|gh[pousr]_|AKIA)[A-Za-z0-9_-]{8,}/gu;
-const scrubSecret = /\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|authorization|cookie|set-cookie|client[_-]?secret|private[_-]?key|dsn|credential)\s*([=:])\s*(?:"[^"]*"|'[^']*'|[^\s,;&)]+)/giu;
+const scrubSecret = /\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|cookie|set-cookie|client[_-]?secret|private[_-]?key|dsn|credential)\s*([=:])\s*(?:"[^"]*"|'[^']*'|[^\s,;&)]+)/giu;
 const scrubDigits = /\d{8,}/gu;
 const repoFramePath = /^(?!.*\.\.)(?:[A-Za-z0-9_.+[\]-]+\/)*[A-Za-z0-9_.+[\]-]{1,128}\.(?:go|[cm]?js|jsx|tsx?|bundle)$/u;
 /** Native Custd collector with a refilling 20-event burst bucket. No persisted queue or retries. */
@@ -102,10 +112,7 @@ export class ErrorCaptureClient {
         if (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash)) {
             return { outcome: "rejected" };
         }
-        const scrubbedMessage = this.config.includeErrorMessage
-            ? scrubErrorMessage(extractErrorMessage(request.error))
-            : undefined;
-        return this.deliver(() => createErrorCaptureEvent(request, this.config), scrubbedMessage);
+        return this.deliver(() => createErrorCaptureEvent(request, this.config));
     }
     /** Sends an exception-less message event matching Custd's rich error-occurred schema when includeErrorMessage is enabled. */
     async captureMessage(request) {
@@ -165,24 +172,26 @@ export class ErrorCaptureClient {
     /**
      * Relay one event an application formatted with createErrorCaptureEvent. The environment and
      * Site key are this client's own; its release replaces the event's when set. An unknown field
-     * or an unsafe value is rejected without a request.
+     * or an unsafe value is rejected without a request. Its message is scrubbed again, and dropped
+     * unless this client has includeErrorMessage.
      */
     async captureEvent(event) {
         if (!validErrorCaptureEvent(event))
             return { outcome: "rejected" };
         return this.deliver(() => ({
             ...event,
+            message: this.config.includeErrorMessage ? scrubErrorMessage(event.message ?? "") : undefined,
             environment: this.config.environment,
             ...(this.config.release === undefined ? {} : { release: this.config.release }),
         }));
     }
-    async deliver(format, scrubbedMessage) {
+    async deliver(format) {
         if (!this.tryAcquire())
             return { outcome: "limited" };
         try {
             const capture = format();
             const id = capture.eventId ?? createOpaqueEventId();
-            const message = scrubbedMessage || undefined;
+            const message = capture.message || undefined;
             const event = {
                 event_id: id,
                 timestamp: new Date(this.now()).toISOString(),
@@ -250,10 +259,16 @@ const eventFields = new Set([
     "release",
     "correlationId",
     "userKeyHash",
+    "message",
 ]);
 const frameFields = new Set(["filename", "function", "lineno", "colno"]);
 const integerWithin = (value, low, high) => typeof value === "number" && Number.isInteger(value) && value >= low && value <= high;
 const optionalMatch = (value, pattern) => value === undefined || (typeof value === "string" && pattern.test(value));
+/** Counts code points, as every SDK does; a code point is at most two UTF-16 units. */
+const optionalMessage = (value) => value === undefined ||
+    (typeof value === "string" &&
+        value.length <= maxErrorMessageChars * 2 &&
+        Array.from(value).length <= maxErrorMessageChars);
 /** The relay boundary check: the declared type is not trusted, because the value arrived as JSON. */
 function validErrorCaptureEvent(value) {
     if (typeof value !== "object" || value === null)
@@ -270,6 +285,7 @@ function validErrorCaptureEvent(value) {
         optionalMatch(event.eventId, /^[a-f0-9]{32}$/u) &&
         optionalMatch(event.correlationId, ulid) &&
         optionalMatch(event.userKeyHash, hex64) &&
+        optionalMessage(event.message) &&
         Array.isArray(event.frames) &&
         event.frames.length <= maxFrames &&
         event.frames.every(validErrorFrame));
@@ -384,12 +400,19 @@ function scrubErrorMessage(raw) {
     return raw
         .slice(0, maxScrubInputChars)
         .replace(scrubEmail, "[email]")
+        .replace(scrubAuthorization, "$1[redacted]")
         .replace(scrubBearer, "$1 [redacted]")
         .replace(scrubApiKey, "[redacted]")
         .replace(scrubSecret, "$1$2[redacted]")
+        .replace(scrubUrlQuery, "$1?[query]")
+        .replace(scrubPathQuery, "$1?[query]")
+        .replace(scrubLocation, "$1[location]")
+        .replace(scrubInternationalPhone, "$1[phone]")
+        .replace(scrubNationalPhone, "$1[phone]")
         .replace(scrubDigits, "[number]")
         .trim()
-        .slice(0, maxErrorMessageChars);
+        .slice(0, maxErrorMessageChars)
+        .replace(loneSurrogate, "\uFFFD");
 }
 const sha256K = new Uint32Array([
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98,

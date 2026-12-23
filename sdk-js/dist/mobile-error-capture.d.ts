@@ -1,27 +1,4 @@
-/**
- * Pre-sign-in mobile error capture client and React Native global/rejection hook.
- * Strictly posts allowlisted, message-free, PII-free payloads authenticated with a
- * `site_mk_` key to `POST /api/v1/errors/mobile/intake`.
- */
-export type MobileErrorPlatform = "javascript" | "react-native" | "ios" | "android";
-export type MobileErrorMode = "handled" | "unhandled";
-export type MobileErrorFrame = {
-    filename: string;
-    lineno: number;
-    colno?: number;
-    function?: string;
-};
-export type MobileErrorPayload = {
-    eventId?: string;
-    platform: MobileErrorPlatform;
-    exceptionType: string;
-    frames: MobileErrorFrame[];
-    mode: MobileErrorMode;
-    environment: string;
-    release?: string;
-    correlationId?: string;
-    userKeyHash?: string;
-};
+import type { MobileErrorFrame, MobileErrorMode, MobileErrorPayload, MobileErrorPlatform } from "./ingest-types.js";
 export type MobileErrorCaptureConfig = {
     baseUrl: string;
     mobileKey: string;

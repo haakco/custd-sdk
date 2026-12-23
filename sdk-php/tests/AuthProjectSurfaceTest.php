@@ -29,8 +29,8 @@ use HaakCo\Custd\Admin\AuthProject\Operation;
 use HaakCo\Custd\Admin\AuthProject\ApplicationPrincipalProfile;
 use HaakCo\Custd\Admin\AuthProject\ApplicationPrincipalTarget;
 use HaakCo\Custd\Admin\AuthProject\ApplicationMembershipContext;
-use HaakCo\Custd\Admin\AuthProject\ApplicationProfileValue;
-use HaakCo\Custd\Admin\AuthProject\ProfileValuesRequest;
+use HaakCo\Custd\App\ProfileValue;
+use HaakCo\Custd\App\ProfileValuesRequest;
 use HaakCo\Custd\Admin\AuthProject\ProjectDeletion;
 use HaakCo\Custd\Admin\AuthProject\ProjectDeletionRequest;
 use HaakCo\Custd\Admin\AuthProject\RealmProvisionException;
@@ -110,6 +110,9 @@ final class AuthProjectSurfaceTest extends TestCase
             "host" => "auth.example.test",
             "issuer" => "https://auth.example.test/",
             "status" => "active",
+            "lifecycle" => "unclaimed",
+            "intentRevision" => 0,
+            "images" => ["expected" => new \stdClass(), "running" => new \stdClass(), "convergence" => "unobserved", "source" => "release-default"],
             "dnsTarget" => "edge.custd.com",
             "createdAt" => "2026-11-20T00:00:00Z",
         ], $calls);
@@ -128,12 +131,11 @@ final class AuthProjectSurfaceTest extends TestCase
         self::assertSame("active", $binding->status);
         self::assertSame("edge.custd.com", $binding->dnsTarget);
         self::assertNull($binding->certificateExpiresAt);
-        // An older Custd that publishes no admission leaves every new field null
-        // rather than failing the read.
+        // A domain that was never admitted holds no slot and has no image of its own.
         self::assertNull($binding->slotRef);
-        self::assertNull($binding->lifecycle);
-        self::assertNull($binding->intentRevision);
-        self::assertNull($binding->images);
+        self::assertSame(AuthProjectDomainLifecycle::UNCLAIMED, $binding->lifecycle);
+        self::assertSame(0, $binding->intentRevision);
+        self::assertSame("unobserved", $binding->images->convergence);
     }
 
     public function testReadsAnAuthDomainPausedBecauseItsCnameWasRemoved(): void
@@ -145,6 +147,8 @@ final class AuthProjectSurfaceTest extends TestCase
             "issuer" => "https://auth.example.test/",
             "status" => "dns-removed",
             "lifecycle" => "paused",
+            "intentRevision" => 0,
+            "images" => ["expected" => new \stdClass(), "running" => new \stdClass(), "convergence" => "unobserved", "source" => "release-default"],
             "dnsTarget" => "edge.custd.com",
             "createdAt" => "2026-11-20T00:00:00Z",
         ], $calls);
@@ -167,6 +171,9 @@ final class AuthProjectSurfaceTest extends TestCase
             "host" => "auth.example.test",
             "issuer" => "https://auth.example.test/",
             "status" => "pending",
+            "lifecycle" => "unclaimed",
+            "intentRevision" => 0,
+            "images" => ["expected" => new \stdClass(), "running" => new \stdClass(), "convergence" => "unobserved", "source" => "release-default"],
             "dnsTarget" => "edge.custd.com",
             "createdAt" => "2026-11-20T00:00:00Z",
         ], $calls);
@@ -250,7 +257,6 @@ final class AuthProjectSurfaceTest extends TestCase
         self::assertSame("slot-a", $binding->slotRef);
         self::assertSame(AuthProjectDomainLifecycle::ADMITTED, $binding->lifecycle);
         self::assertSame(7, $binding->intentRevision);
-        self::assertNotNull($binding->images);
         self::assertSame("registry.example.test/gateway:1", $binding->images->expected->gateway);
         self::assertSame("registry.example.test/hydra:1", $binding->images->expected->hydra);
         self::assertSame("registry.example.test/gateway:0", $binding->images->running->gateway);
@@ -548,8 +554,9 @@ final class AuthProjectSurfaceTest extends TestCase
                     "editable" => false,
                 ]],
                 "missingRequired" => ["display_name"],
+                "phoneNumberVerified" => false,
             ]],
-            ["body" => ["projectId" => "project-1", "environmentId" => "environment-1", "directoryId" => "directory-1", "principalId" => "principal-1", "fields" => [], "missingRequired" => []]],
+            ["body" => ["projectId" => "project-1", "environmentId" => "environment-1", "directoryId" => "directory-1", "principalId" => "principal-1", "fields" => [], "missingRequired" => [], "phoneNumberVerified" => false]],
             ["body" => [
                 "projectId" => "project-1",
                 "environmentId" => "environment-1",
@@ -564,7 +571,7 @@ final class AuthProjectSurfaceTest extends TestCase
         $profile = $projects->getPrincipalProfile($target, new RequestOptions(owningUserUuid: self::OWNING_USER));
         $projects->setPrincipalProfile(
             $target,
-            new ProfileValuesRequest([new ApplicationProfileValue("display_name", "Ada")]),
+            new ProfileValuesRequest([new ProfileValue("display_name", "Ada")]),
             new RequestOptions(owningUserUuid: self::OWNING_USER, idempotencyKey: "idem-profile"),
         );
         $memberships = $projects->listPrincipalMemberships($target);
@@ -590,7 +597,7 @@ final class AuthProjectSurfaceTest extends TestCase
                 "slug" => "hosting-eu",
                 "name" => "Hosting EU",
                 "released" => ["environments" => 2, "directories" => 2, "organisations" => 2, "memberships" => 1, "invitations" => 3, "audienceBindings" => 1, "operations" => 4],
-                "hosting" => [["environmentId" => "environment-1", "slug" => "staging", "removed" => ["releases" => 1, "releaseObjects" => 2, "shareCardObjects" => 0, "sites" => 1, "requestSummaries" => 0, "items" => 3, "links" => 0, "collectionEntries" => 0, "measurementProjects" => 0, "meetings" => 0, "uncertaintyModels" => 0, "alertRules" => 1, "alertSubscriptions" => 0, "alertWebhooks" => 0, "alertDeliveries" => 0]]],
+                "hosting" => [["environmentId" => "environment-1", "slug" => "staging", "removed" => ["releases" => 1, "releaseObjects" => 2, "shareCardObjects" => 0, "sites" => 1, "requestSummaries" => 0, "items" => 3, "links" => 0, "collectionEntries" => 0, "measurementProjects" => 0, "meetings" => 0, "uncertaintyModels" => 0, "alertRules" => 1, "alertSubscriptions" => 0, "alertWebhooks" => 0, "alertDeliveries" => 0, "errorIssues" => 0]]],
             ]],
             ["body" => [
                 "projectId" => "project-1",
@@ -599,7 +606,7 @@ final class AuthProjectSurfaceTest extends TestCase
                 "slug" => "staging",
                 "name" => "Staging",
                 "released" => ["directories" => 1, "organisations" => 1, "memberships" => 0, "invitations" => 1, "audienceBindings" => 1, "operations" => 2, "profileValues" => 3],
-                "hosting" => ["releases" => 1, "releaseObjects" => 2, "shareCardObjects" => 0, "sites" => 1, "requestSummaries" => 0, "items" => 3, "links" => 0, "collectionEntries" => 0, "measurementProjects" => 0, "meetings" => 0, "uncertaintyModels" => 0, "alertRules" => 1, "alertSubscriptions" => 0, "alertWebhooks" => 0, "alertDeliveries" => 0],
+                "hosting" => ["releases" => 1, "releaseObjects" => 2, "shareCardObjects" => 0, "sites" => 1, "requestSummaries" => 0, "items" => 3, "links" => 0, "collectionEntries" => 0, "measurementProjects" => 0, "meetings" => 0, "uncertaintyModels" => 0, "alertRules" => 1, "alertSubscriptions" => 0, "alertWebhooks" => 0, "alertDeliveries" => 0, "errorIssues" => 0],
             ]],
         ], $calls);
         $projects = $client->adminAuthProjects();

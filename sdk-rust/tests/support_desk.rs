@@ -238,13 +238,10 @@ fn support_staff_operations_and_env_server_credentials() {
             .desk_uuid,
         desk_uuid
     );
-    assert_eq!(
-        client
-            .get_support_desk_status(desk_uuid)
-            .unwrap()
-            .failed_delivery_count,
-        1
-    );
+    let status = client.get_support_desk_status(desk_uuid).unwrap();
+    assert_eq!(status.failed_delivery_count, 1);
+    assert_eq!(status.usage_today.emails_sent, 25);
+    assert_eq!(status.fair_use_caps.max_emails_per_day, 5000);
     assert_eq!(
         client
             .list_support_mailboxes(desk_uuid)
@@ -826,10 +823,11 @@ fn support_sf8_routes_and_sf7_public_message_attachments() {
     assert_eq!(req.method, "GET");
     assert_eq!(req.target, "/api/v1/support/downloads/tok-123");
 
-    let export_zip = client
-        .download_support_export(desk_uuid, export_uuid)
+    let mut export_zip = Vec::new();
+    let written = client
+        .download_support_export(desk_uuid, export_uuid, &mut export_zip)
         .unwrap();
-    assert_eq!(export_zip, b"zip-raw");
+    assert_eq!((written, export_zip.as_slice()), (7, b"zip-raw".as_slice()));
     let req = server.next();
     assert_eq!(req.method, "GET");
     assert_eq!(
@@ -972,4 +970,50 @@ fn support_sf14_optional_fields_round_trip() {
     }))
     .unwrap();
     assert_eq!(writer_minimal.author_name, None);
+}
+
+#[test]
+fn a_support_path_value_that_would_address_another_route_is_refused_before_sending() {
+    let server = FakeServer::start(vec![]);
+    let staff = CustdClient::new(&server.base_url, "t");
+    for value in ["", " ", ".", ".."] {
+        let environment = SupportEnvironmentClient::new(&server.base_url, "key", value)
+            .get_ticket("t-1", "a-1", None)
+            .map(drop);
+        let ticket = SupportEnvironmentClient::new(&server.base_url, "key", "e-1")
+            .get_ticket(value, "a-1", None)
+            .map(drop);
+        let desk = staff.get_support_desk_status(value).map(drop);
+        let desk_ticket = staff.get_support_staff_ticket("d-1", value).map(drop);
+        let staff_email = staff.set_support_ticket_email_staff(value, true).map(drop);
+        for refused in [environment, ticket, desk, desk_ticket, staff_email] {
+            assert_eq!(refused.unwrap_err().code, "invalid_input", "{value:?}");
+        }
+    }
+}
+
+#[test]
+fn lists_who_gets_ticket_emails_and_changes_one_person() {
+    let body = fixture_root()["staff"]["ticketEmailStaffResponse"].to_string();
+    let server = FakeServer::start(vec![answer(200, &body), answer(200, &body)]);
+    let client = CustdClient::new(&server.base_url, "staff-token");
+
+    let list = client.list_support_ticket_email_staff().unwrap();
+    assert_eq!(list.items[0].email, "priya@example.com");
+    assert!(!list.items[0].enabled && list.everyone_turned_off);
+    client
+        .set_support_ticket_email_staff("user-1", false)
+        .unwrap();
+    assert!(client.set_support_ticket_email_staff(" ", false).is_err());
+
+    let listed = server.next();
+    assert_eq!(listed.method, "GET");
+    assert_eq!(listed.target, "/api/v1/support/ticket-emails/staff");
+    let changed = server.next();
+    assert_eq!(changed.method, "PUT");
+    assert_eq!(changed.target, "/api/v1/support/ticket-emails/staff/user-1");
+    assert_eq!(
+        serde_json::from_str::<Value>(&changed.body).unwrap(),
+        json!({ "enabled": false })
+    );
 }

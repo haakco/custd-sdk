@@ -73,8 +73,8 @@ pub fn rows() -> Vec<Row> {
         ),
         bodiless(
             "admin-api DELETE /api/v1/admin/notification-webhooks/{uuid}",
-            "/api/v1/admin/notification-webhooks/u-1",
-            |c| drop(c.custd.delete_notification_webhook("u-1")),
+            "/api/v1/admin/notification-webhooks/u-1?companySlug=acme",
+            |c| drop(c.custd.delete_notification_webhook("u-1", Some("acme"))),
         ),
         row(
             "admin-api POST /api/v1/admin/notification-webhooks/{uuid}/rotate-secret",

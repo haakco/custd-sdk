@@ -35,7 +35,7 @@ final class ApiHttp
      *
      * @param array<string, string|int|float|bool|list<string>|null> $query
      * @param array<string, mixed>|null $body
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function object(
         string $method,
@@ -56,7 +56,7 @@ final class ApiHttp
      *
      * @param array<string, string|int|float|bool|list<string>|null> $query
      * @param array<string, mixed>|null $body
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function none(
         string $method,
@@ -75,7 +75,7 @@ final class ApiHttp
      *
      * @param array<string, string|int|float|bool|list<string>|null> $query
      * @param array<string, mixed>|null $body
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function structured(
         string $method,
@@ -86,34 +86,53 @@ final class ApiHttp
         array $headers = [],
     ): mixed {
         $target = self::withQuery($path, $query);
+        $headers = self::given($headers);
         if ($body === []) {
-            // A request DTO whose optional fields are all unset is the empty JSON object, which an
-            // array body would encode as [].
-            return Http::requestRaw(
-                $this->baseUrl,
-                $this->token,
-                $this->transport,
-                $method,
-                $target,
-                '{}',
-                'application/json',
-                '',
-                $idempotencyKey,
-            );
+            // A request whose optional fields are all unset is the empty JSON object; an array would encode as [].
+            return Http::requestRaw($this->baseUrl, $this->token, $this->transport, $method, $target, '{}', 'application/json', '', $idempotencyKey, null, $headers);
         }
 
-        return Http::requestStructured(
-            $this->baseUrl,
-            $this->token,
-            $this->transport,
-            $method,
-            $target,
-            $body,
-            '',
-            $idempotencyKey,
-            null,
-            $headers,
-        );
+        return Http::requestStructured($this->baseUrl, $this->token, $this->transport, $method, $target, $body, '', $idempotencyKey, null, $headers);
+    }
+
+    /**
+     * Send a request whose answer is a JSON list of objects.
+     *
+     * @param array<string, string|int|float|bool|list<string>|null> $query
+     * @return list<\stdClass>
+     */
+    public function list(string $method, string $path, array $query = []): array
+    {
+        $answer = (object) ['response' => $this->structured($method, $path, $query)];
+
+        return Fields::objects($answer, 'response');
+    }
+
+    /**
+     * The headers that have a value.
+     *
+     * @param array<string, string|null> $headers
+     * @return array<string, string>
+     */
+    public static function given(array $headers): array
+    {
+        return array_filter(array_map(static fn (?string $value): string => trim($value ?? ''), $headers), static fn (string $value): bool => $value !== '');
+    }
+
+    /** Send a request whose answer is a file, and return its bytes. */
+    public function bytes(string $method, string $path): string
+    {
+        return Http::successBody($this->exchange($method, $path, null, [])) ?? '';
+    }
+
+    /**
+     * Stream a file answer into `$sink` as it arrives; see {@see Http::streamRequest}.
+     *
+     * @param resource $sink A writable stream.
+     */
+    public function download(string $path, mixed $sink): StreamedDownload
+    {
+        return Http::streamRequest($this->baseUrl, $this->token, $this->transport, 'GET', $path, $sink, '');
     }
 
     /**

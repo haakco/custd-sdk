@@ -9,8 +9,19 @@ use custd_sdk::{
     AuthProjectSummary,
 };
 
-use super::{body, round_trip};
+use serde_json::{Value, json};
+
+use super::{body, round_trip, round_trip_filling};
 use crate::{Row, row};
+
+/// An answer without a display name or its source reads them as empty.
+fn status(value: &Value) -> Result<(), serde_json::Error> {
+    round_trip_filling::<AuthProjectStatus>(
+        value,
+        "/desired",
+        json!({"displayName": "", "displayNameSource": ""}),
+    )
+}
 
 pub fn rows() -> Vec<Row> {
     vec![
@@ -97,7 +108,7 @@ pub fn rows() -> Vec<Row> {
             "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/status",
             "/api/v1/admin/auth-projects/p-1/environments/e-1/status",
             |c| drop(c.custd.get_auth_project_status("p-1", "e-1")),
-            round_trip::<AuthProjectStatus>,
+            status,
         ),
         row(
             "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/capability",

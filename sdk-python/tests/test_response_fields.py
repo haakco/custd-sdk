@@ -2,11 +2,12 @@
 
 For each route case whose operation has an example, the public method's declared return type is
 resolved and walked alongside the maximal example, which carries every field the server sends. A
-key the server sends that the DTO lacks fails, and so does a DTO field the server never sends, or a
-Literal that does not admit the value the server sends. An untyped value (``Any``, ``object`` or
-``dict[str, Any]``) over a structured object fails unless it is a genuinely free-form map named in
-FREE_FORM. The walk fails closed: a row whose method or
-return type cannot be resolved, or whose shape does not line up, is reported, never skipped.
+method that returns nothing must have an empty example. A key the server sends that the DTO lacks
+fails, and so does a DTO field the server never sends, or a Literal that does not admit the value
+the server sends. An untyped value (``Any``, ``object`` or ``dict[str, Any]``) over a structured
+object fails unless it is a genuinely free-form map named in FREE_FORM. The walk fails closed: a row
+whose method or return type cannot be resolved, or whose shape does not line up, is reported, never
+skipped.
 """
 
 import dataclasses
@@ -28,38 +29,20 @@ FREE_FORM: dict[str, str] = {
     "AuditEvent.details": "dto.AuditEventDetails.Details is map[string]any: per-action context",
     "AnalyticsEventQueryResponse.results": "service.EventRow is map[string]any: one Parquet row's columns",
     "AnalyticsEventRangeQueryResponse.rows": "service.EventRow is map[string]any: one Parquet row's columns",
+    "ErrorIssueBreadcrumb.data": "Breadcrumb.Data is map[string]any: whatever the reporting client attached",
+    "ErrorIssueEvent.contexts": "Event.Contexts is map[string]map[string]any: named blocks the client attached",
+    "ErrorIssueEvent.extra": "Event.Extra is map[string]any: whatever the reporting client attached",
+    "AppProcessingJob.extractedMetadata": "the description leaves it open: facts read from the document, by its type",
+    "PredictionVersion.definition": "the description leaves it open: the rules differ by kind of prediction",
+    "TelemetrySavedQuery.filter": "SavedQuery.Filter is map[string]any: the saved search's own filter",
 }
 
 # DTO fields the server sends that the maximal example cannot show. Each is reported to the
 # coordinator so the snapshot can be refreshed or the server contract corrected.
-UNSHOWN_FIELDS: dict[str, str] = {
-    "TimePlanThresholdCue.remainingFractionBps": (
-        "a cue carries remainingMs or remainingFractionBps, never both; the example shows remainingMs"
-    ),
-    "AuthProjectHostingStatus.nativeSignIn": (
-        "the server sends it since native sign-in (Custd N1); the snapshot example predates that release"
-    ),
-    "AppHostingDeclaration.storage": (
-        "the server sends managed storage volumes in 1B-b; the snapshot example predates that release"
-    ),
-    "ErrorIssue.affectedUsers": (
-        "the server sends affected user counts for error issues (E2c); the snapshot example predates that release"
-    ),
-    "ErrorIssue.appEnvironmentId": (
-        "the server sends app environment IDs for error issues (E2c); the snapshot example predates that release"
-    ),
-    "ErrorIssue.appName": (
-        "the server sends app names for error issues (E2c); the snapshot example predates that release"
-    ),
-    "ErrorIssue.environmentName": (
-        "the server sends environment names for error issues (E2c); the snapshot example predates that release"
-    ),
-}
+UNSHOWN_FIELDS: dict[str, str] = {}
 
 # Literal fields whose example value the SDK rightly does not admit. Keyed by "<DTO>.<field>".
-LITERAL_EXAMPLES: dict[str, str] = {
-    "SiteAITenantUsage.period": "the tenant read is always the current month; the shared enum also has day",
-}
+LITERAL_EXAMPLES: dict[str, str] = {}
 
 # Operations whose example is not the body the SDK method decodes. Each is reported to the owner.
 UNCHECKED_BODY: dict[str, str] = {
@@ -69,20 +52,20 @@ UNCHECKED_BODY: dict[str, str] = {
     "admin-api GET /api/v1/error-issues/exports/{exportUuid}/download": (
         "the method streams raw JSON or CSV export bytes, not a JSON document"
     ),
-    "files-api GET /api/v1/files/downloads/{grantToken}": (
-        "the method returns raw downloaded file bytes, not a JSON document"
-    ),
-    "files-api GET /api/v1/files/organisations/{orgId}/export": (
-        "the method returns raw tar.gz archive bytes, not a JSON document"
-    ),
 }
 
 # Example bodies a method's own validation rightly refuses: the snapshot omits per-row results the
 # SDK requires. The test asserts the refusal.
 _ROW_RESULTS = "the SDK requires one result per submitted row; the minimal example has none"
+_TWO_TRIGGERS = "the server accepts one trigger per threshold cue; the maximal example shows both"
 REFUSED_EXAMPLES: dict[tuple[str, str], str] = {
     ("admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/observations:bulk", "minimal"): _ROW_RESULTS,
     ("admin-api POST /api/v1/admin/measurement/projects/{projectUuid}/observations:csv", "minimal"): _ROW_RESULTS,
+    ("admin-api GET /api/v1/admin/time-plans", "maximal"): _TWO_TRIGGERS,
+    ("admin-api GET /api/v1/admin/time-plans/{planUuid}", "maximal"): _TWO_TRIGGERS,
+    ("admin-api PATCH /api/v1/admin/time-plans/{planUuid}", "maximal"): _TWO_TRIGGERS,
+    ("admin-api POST /api/v1/admin/time-plans", "maximal"): _TWO_TRIGGERS,
+    ("admin-api POST /api/v1/admin/time-plans/{planUuid}/retire", "maximal"): _TWO_TRIGGERS,
 }
 
 ROOT = "$"
@@ -265,10 +248,14 @@ class ResponseFieldConformanceTest(unittest.TestCase):
         for operation_id, operation in example_rows().items():
             with self.subTest(operation_id):
                 hint = response_hint(called_method(surface.ROUTES[operation_id]))
+                maximal = load_example(operation)["maximal"]
+                if hint is type(None):
+                    self.assertEqual({}, maximal, "the method drops an answer that carries fields")
+                    continue
                 typed = (is_structured(hint) or typing.get_origin(hint) is not None) and not is_untyped(hint)
                 self.assertTrue(typed, f"untyped return {hint!r}")
                 walk = FieldWalk()
-                walk.walk(hint, load_example(operation)["maximal"], ROOT)
+                walk.walk(hint, maximal, ROOT)
                 self.assertEqual([], walk.drifts)
                 used |= walk.exemptions_used
         self.assertEqual(set(FREE_FORM) | set(UNSHOWN_FIELDS) | set(LITERAL_EXAMPLES), used, "an exemption is stale")

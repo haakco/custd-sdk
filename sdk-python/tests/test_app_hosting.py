@@ -9,7 +9,7 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import CustdClient
-from custd.app_hosting import AppHostingClient, AppHostingDeclaration
+from custd.app_hosting import AppHostingDeclaration
 
 ENV: Any = {"companySlug": "acme", "projectEnvironmentUuid": "env-1"}
 STATUS = {
@@ -32,7 +32,7 @@ class AppHostingRemovalTest(unittest.TestCase):
             sent.append((method, url))
             return {"status": 202, "body": STATUS}
 
-        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        hosting = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport).app_hosting
         with self.assertRaises(ValueError):
             hosting.remove(ENV, " ")
         status = hosting.remove(ENV, "env-1")
@@ -43,6 +43,19 @@ class AppHostingRemovalTest(unittest.TestCase):
         self.assertEqual(status["removal"]["reference"], "ref-1")
         self.assertEqual(status["removal"].get("dataRecoverableUntil"), "2027-01-01T00:00:00Z")
 
+    def test_a_database_export_names_a_backup_source_only_when_given(self) -> None:
+        payloads: list[Any] = []
+
+        def transport(method: str, url: str, payload: Any, headers: Any, timeout: Any) -> dict[str, Any]:
+            payloads.append(payload)
+            return {"status": 201, "body": "{}"}
+
+        hosting = CustdClient(base_url="http://localhost:8080", token="t", admin_transport=transport).app_hosting
+        hosting.request_database_export(ENV)
+        hosting.request_database_export(ENV, "source-1")
+
+        self.assertEqual([None, {"sourceId": "source-1"}], payloads)
+
     def test_log_history_database_restore_and_schedules(self) -> None:
         sent: list[tuple[str, str, Any]] = []
 
@@ -50,7 +63,7 @@ class AppHostingRemovalTest(unittest.TestCase):
             sent.append((method, url, payload))
             return {"status": 200, "body": {}}
 
-        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        hosting = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport).app_hosting
         hosting.log_history(ENV, {"start": "2026-12-08T10:00:00Z", "end": "2026-12-08T11:00:00Z", "limit": 50})
         with self.assertRaises(ValueError):
             hosting.request_database_restore(ENV, {"exportId": " ", "confirm": True})
@@ -122,7 +135,7 @@ class AppHostingDomainTest(unittest.TestCase):
         def transport(method: str, url: str, payload: Any, headers: Any, timeout: Any) -> dict[str, Any]:
             return {"status": 200, "body": body}
 
-        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        hosting = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport).app_hosting
         covered, unknown = hosting.domains(ENV)["domains"]
         self.assertEqual("example.com", covered.get("companyDomain"))
         self.assertEqual("_custd-challenge.example.com", covered["records"][0]["name"])
@@ -157,7 +170,7 @@ class AppHostingDatabaseExportTest(unittest.TestCase):
         def transport(method: str, url: str, payload: Any, headers: Any, timeout: Any) -> dict[str, Any]:
             return {"status": 200, "body": body}
 
-        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        hosting = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport).app_hosting
         full, legacy = hosting.database_exports(ENV)["exports"]
         self.assertEqual("scheduled-backup", full.get("sourceLabel"))
         self.assertEqual("2026-12-15T10:30:00Z", full.get("capturedAt"))
@@ -188,7 +201,7 @@ class AppHostingOrgDatabasesTest(unittest.TestCase):
                 return {"status": 202, "body": fixture["scopedRestore"]}
             return {"status": 200, "body": fixture["orgDatabase"]}
 
-        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        hosting = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport).app_hosting
         with self.assertRaises(ValueError):
             hosting.ensure_org_database(ENV, " ")
         self.assertEqual(1, len(hosting.list_org_databases(ENV)["orgDatabases"]))
@@ -258,7 +271,7 @@ class AppHostingBucketVersioningTest(unittest.TestCase):
                 return {"status": 200, "body": restore_body}
             return {"status": 200, "body": resources_body}
 
-        hosting = AppHostingClient(CustdClient(base_url="http://localhost:8080", token="token"), transport)
+        hosting = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport).app_hosting
         with self.assertRaises(ValueError):
             hosting.list_bucket_versions(ENV, {"limit": -1})
         page = hosting.list_bucket_versions(
@@ -272,9 +285,7 @@ class AppHostingBucketVersioningTest(unittest.TestCase):
             hosting.restore_bucket_object(ENV, {"key": " ", "versionId": "v1", "confirm": True})
         with self.assertRaises(ValueError):
             hosting.restore_bucket_object(ENV, {"key": "uploads/a.pdf", "versionId": " ", "confirm": True})
-        restored = hosting.restore_bucket_object(
-            ENV, {"key": "uploads/a.pdf", "versionId": "v1", "confirm": True}
-        )
+        restored = hosting.restore_bucket_object(ENV, {"key": "uploads/a.pdf", "versionId": "v1", "confirm": True})
         self.assertEqual("v2", restored.get("restoredVersionId"))
 
         res = hosting.resources(ENV)

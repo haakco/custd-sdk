@@ -1,10 +1,10 @@
+import { AppPushChannel, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 // Self-refreshing reads of app items by conditional polling. One poller serves every watcher
 // of the same resource and link; it asks with If-None-Match, so an unchanged item costs one
 // 304. Polling pauses while the page is hidden, resumes at once when it is shown again, and
 // backs off while requests fail. When the client has a realtime channel, a pushed change
 // replaces the timer: the poller polls when told, and falls back to its timer whenever push
 // is not carrying it.
-import { AppPushChannel, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 export const APP_LIVE_STATUSES = {
     /** No answer yet. */
     loading: "loading",

@@ -69,7 +69,7 @@ final class ReportingPackSetupTest extends TestCase
         $client = $this->clientWithResponse(['title' => 'unknown setup template'], $calls, 400);
         $this->expectException(\RuntimeException::class);
         $client->adminReportingPacks()->bindSetupTemplate(
-            'nope',
+            Unchecked::string('nope'),
             new ReportingPackSetupTemplateBindRequest(new LogObservabilityBindings('e', 's', 'r')),
         );
     }

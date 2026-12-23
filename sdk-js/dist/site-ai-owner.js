@@ -1,18 +1,20 @@
+import { secureOrLocalUrl } from "./secure-url.js";
+import { SiteAIOwnerCalls } from "./site-ai-owner-calls.js";
+import { SDK_IDENTITY } from "./version.js";
 // The AI settings session a data-space owner opens by redeeming a handoff the broker created with
 // admin.siteDomains.createAIOwnerHandoff. Redeeming runs on the broker's hub server: it sends the
 // hub origin and reads the session cookie, which a browser page cannot do. The session then carries
 // its own cookie and write binding and never sends a Custd client credential or an acting company.
-import { secureOrLocalUrl } from "./secure-url.js";
-import { SDK_IDENTITY } from "./version.js";
-const siteAIOwnerPath = "/api/v1/site-ai-owner";
+const siteAIOwnerRedeemPath = "/api/v1/site-ai-owner/redeem";
 const siteAIOwnerCookie = "__Host-custd-site-ai-owner";
 const siteAIOwnerBindingHeader = "X-Custd-Site-AI-Session";
 /**
  * A signed-in AI settings session for one tenant, valid for ten minutes after redeeming. Open one with
  * CustdClient.redeemSiteAIOwnerHandoff.
  */
-export class SiteAIOwnerSession {
+export class SiteAIOwnerSession extends SiteAIOwnerCalls {
     constructor(transport, origin, handle) {
+        super((method, path, body, options) => this.send(method, path, body, options));
         this.transport = transport;
         this.origin = origin;
         this.handle = handle;
@@ -20,37 +22,14 @@ export class SiteAIOwnerSession {
     }
     /** Reads the session tenant's AI settings and refreshes the write binding. */
     async getSettings(options) {
-        const settings = await this.send("GET", "/settings", undefined, options);
+        const settings = await super.getSettings(options);
         this.binding = settings.sessionBinding;
         return settings;
     }
-    /** Replaces the session tenant's AI mode and cap. */
-    setSettings(body, options) {
-        return this.write("PUT", "/settings", body, options);
-    }
-    /** Records or revokes the session tenant's AI terms consent. */
-    setConsent(body, options) {
-        return this.write("PUT", "/consent", body, options);
-    }
-    /** Adds one own provider key for the session tenant. The key is write-only. */
-    addKey(body, options) {
-        return this.write("POST", "/keys", body, options);
-    }
-    /** Deletes one of the session tenant's own provider keys. */
-    removeKey(keyUuid, options) {
-        return this.write("DELETE", `/keys/${encodeURIComponent(keyUuid)}`, undefined, options);
-    }
-    /** Asks Custd to check an unchecked or refused key again. */
-    checkKey(keyUuid, options) {
-        return this.write("POST", `/keys/${encodeURIComponent(keyUuid)}/check`, undefined, options);
-    }
-    // A write needs the binding, so the first write after redeeming reads the settings once.
-    async write(method, path, body, options) {
-        if (this.binding === "")
-            await this.getSettings(options);
-        return this.send(method, path, body, options);
-    }
     async send(method, path, body, options) {
+        // A write needs the binding, so the first write after redeeming reads the settings once.
+        if (method !== "GET" && this.binding === "")
+            await this.getSettings(options);
         const headers = {
             Cookie: `${siteAIOwnerCookie}=${this.handle}`,
             "X-Custd-Sdk": SDK_IDENTITY,
@@ -61,7 +40,7 @@ export class SiteAIOwnerSession {
             headers.Origin = this.origin;
             headers[siteAIOwnerBindingHeader] = this.binding;
         }
-        const response = await this.transport.fetch(`${this.origin}${siteAIOwnerPath}${path}`, {
+        const response = await this.transport.fetch(`${this.origin}/api/v1${path}`, {
             method,
             headers,
             body: body === undefined ? undefined : JSON.stringify(body),
@@ -96,7 +75,7 @@ export async function redeemSiteAIOwnerHandoff(transport, handoff, hubOrigin, op
 }
 function redeemOrigin(redeemUrl) {
     const url = secureOrLocalUrl(redeemUrl);
-    if (url?.pathname !== `${siteAIOwnerPath}/redeem`) {
+    if (url?.pathname !== siteAIOwnerRedeemPath) {
         throw new Error("custd: AI owner handoff requires the Custd redeem URL");
     }
     return url.origin;

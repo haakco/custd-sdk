@@ -1,4 +1,9 @@
 use crate::{Row, bodiless};
+use custd_sdk::{
+    AccountingExportRequest, BillingPartnerPageRequest, PartnerFeeBalanceRequest,
+    PartnerPayoutPageRequest, PartnerProductTermsPageRequest, PartnerReferralPageRequest,
+    SellerInvoiceListRequest, StorefrontPartnerStatementRequest, StorefrontUsagePageRequest,
+};
 
 use super::body;
 
@@ -51,7 +56,7 @@ pub fn rows() -> Vec<Row> {
         bodiless(
             "billing POST /api/v1/storefronts/{storefront}/quotes/{quote}/checkout",
             "/api/v1/storefronts/shop/quotes/quote-1/checkout",
-            |c| drop(c.custd.checkout_storefront_quote("shop", "quote-1")),
+            |c| drop(c.custd.checkout_storefront_quote("shop", "quote-1", None)),
         ),
         bodiless(
             "billing GET /api/v1/storefronts/{storefront}/purchases/{invoice}",
@@ -93,9 +98,11 @@ pub fn rows() -> Vec<Row> {
             "billing GET /api/v1/billing/accounting-export",
             "/api/v1/billing/accounting-export?month=2026-11&businessTimeZone=UTC&after=sample-after",
             |c| {
-                drop(c.custd.read_accounting_export(&body(
-                    r#"{"month":"2026-11","businessTimeZone":"UTC","after":"sample-after"}"#,
-                )))
+                drop(c.custd.read_accounting_export(&AccountingExportRequest {
+                    month: "2026-11".to_owned(),
+                    business_time_zone: "UTC".to_owned(),
+                    after: Some("sample-after".to_owned()),
+                }))
             },
         ),
         bodiless(
@@ -107,20 +114,18 @@ pub fn rows() -> Vec<Row> {
             "billing GET /api/v1/billing/partners",
             "/api/v1/billing/partners?after=sample-after",
             |c| {
-                drop(
-                    c.custd
-                        .list_billing_partners(&body(r#"{"after":"sample-after"}"#)),
-                )
+                drop(c.custd.list_billing_partners(&BillingPartnerPageRequest {
+                    after: Some("sample-after".to_owned()),
+                }))
             },
         ),
         bodiless(
             "billing GET /api/v1/billing/partners/referral-reviews",
             "/api/v1/billing/partners/referral-reviews?before=sample-before",
             |c| {
-                drop(
-                    c.custd
-                        .list_referral_reviews(&body(r#"{"before":"sample-before"}"#)),
-                )
+                drop(c.custd.list_referral_reviews(&PartnerReferralPageRequest {
+                    before: Some("sample-before".to_owned()),
+                }))
             },
         ),
         bodiless(
@@ -129,7 +134,9 @@ pub fn rows() -> Vec<Row> {
             |c| {
                 drop(
                     c.custd
-                        .list_billing_partner_sellers(&body(r#"{"after":"sample-after"}"#)),
+                        .list_billing_partner_sellers(&BillingPartnerPageRequest {
+                            after: Some("sample-after".to_owned()),
+                        }),
                 )
             },
         ),
@@ -147,31 +154,34 @@ pub fn rows() -> Vec<Row> {
             "billing GET /api/v1/billing/partners/{partner}/fee-balance",
             "/api/v1/billing/partners/partner/fee-balance?asOf=2026-11-01",
             |c| {
-                drop(
-                    c.custd
-                        .get_partner_fee_balance("partner", &body(r#"{"asOf":"2026-11-01"}"#)),
-                )
+                drop(c.custd.get_partner_fee_balance(
+                    "partner",
+                    &PartnerFeeBalanceRequest {
+                        as_of: "2026-11-01".to_owned(),
+                    },
+                ))
             },
         ),
         bodiless(
             "billing GET /api/v1/billing/partners/{partner}/payouts",
             "/api/v1/billing/partners/partner/payouts?before=sample-before",
             |c| {
-                drop(c.custd.list_partner_payouts(&body(
-                    r#"{"partnerCompanyUuid":"partner","before":"sample-before"}"#,
-                )))
+                drop(c.custd.list_partner_payouts(&PartnerPayoutPageRequest {
+                    partner_company_uuid: "partner".to_owned(),
+                    before: Some("sample-before".to_owned()),
+                }))
             },
         ),
         bodiless(
             "billing GET /api/v1/billing/partners/{partner}/referral-terms",
             "/api/v1/billing/partners/partner/referral-terms?before=sample-before",
             |c| {
-                drop(
-                    c.custd.list_partner_referral_terms(
-                        "partner",
-                        &body(r#"{"before":"sample-before"}"#),
-                    ),
-                )
+                drop(c.custd.list_partner_referral_terms(
+                    "partner",
+                    &PartnerReferralPageRequest {
+                        before: Some("sample-before".to_owned()),
+                    },
+                ))
             },
         ),
         bodiless(
@@ -198,25 +208,39 @@ pub fn rows() -> Vec<Row> {
             "billing GET /api/v1/billing/storefronts/{storefront}/invoices",
             "/api/v1/billing/storefronts/shop/invoices?before=sample-before",
             |c| {
-                drop(c.custd.list_seller_invoices(&body(
-                    r#"{"storefront":"shop","before":"sample-before"}"#,
-                )))
+                drop(c.custd.list_seller_invoices(&SellerInvoiceListRequest {
+                    storefront: "shop".to_owned(),
+                    before: Some("sample-before".to_owned()),
+                }))
             },
         ),
         bodiless(
             "billing GET /api/v1/billing/storefronts/{storefront}/offers/{offer}/partner-terms",
             "/api/v1/billing/storefronts/shop/offers/offer/partner-terms?before=sample-before",
             |c| {
-                drop(c.custd.list_partner_product_terms(&body(
-                    r#"{"storefront":"shop","offerUuid":"offer","before":"sample-before"}"#,
-                )))
+                drop(
+                    c.custd
+                        .list_partner_product_terms(&PartnerProductTermsPageRequest {
+                            storefront: "shop".to_owned(),
+                            offer_uuid: "offer".to_owned(),
+                            before: Some("sample-before".to_owned()),
+                        }),
+                )
             },
         ),
         bodiless(
             "billing GET /api/v1/billing/storefronts/{storefront}/partners/{partner}/statement",
             "/api/v1/billing/storefronts/shop/partners/partner/statement?month=2026-11&cursor=sample-cursor",
             |c| {
-                drop(c.custd.get_partner_statement(&body(r#"{"storefront":"shop","partnerCompanyUuid":"partner","month":"2026-11","cursor":"sample-cursor"}"#)))
+                drop(
+                    c.custd
+                        .get_partner_statement(&StorefrontPartnerStatementRequest {
+                            storefront: "shop".to_owned(),
+                            partner_company_uuid: "partner".to_owned(),
+                            month: "2026-11".to_owned(),
+                            cursor: Some("sample-cursor".to_owned()),
+                        }),
+                )
             },
         ),
         bodiless(
@@ -243,9 +267,10 @@ pub fn rows() -> Vec<Row> {
             "billing GET /api/v1/storefronts/{storefront}/usage-enrollments",
             "/api/v1/storefronts/shop/usage-enrollments?before=sample-before",
             |c| {
-                drop(c.custd.list_usage_enrollments(&body(
-                    r#"{"storefront":"shop","before":"sample-before"}"#,
-                )))
+                drop(c.custd.list_usage_enrollments(&StorefrontUsagePageRequest {
+                    storefront: "shop".to_owned(),
+                    before: Some("sample-before".to_owned()),
+                }))
             },
         ),
         bodiless(
@@ -257,11 +282,10 @@ pub fn rows() -> Vec<Row> {
             "billing GET /api/v1/storefronts/{storefront}/usage-tariffs",
             "/api/v1/storefronts/shop/usage-tariffs?before=sample-before",
             |c| {
-                drop(
-                    c.custd.list_usage_tariffs(&body(
-                        r#"{"storefront":"shop","before":"sample-before"}"#,
-                    )),
-                )
+                drop(c.custd.list_usage_tariffs(&StorefrontUsagePageRequest {
+                    storefront: "shop".to_owned(),
+                    before: Some("sample-before".to_owned()),
+                }))
             },
         ),
         bodiless(
@@ -394,7 +418,7 @@ pub fn rows() -> Vec<Row> {
         bodiless(
             "billing POST /api/v1/storefronts/{storefront}/quotes/{quote}/invoice",
             "/api/v1/storefronts/shop/quotes/quote/invoice",
-            |c| drop(c.custd.issue_storefront_invoice("shop", "quote")),
+            |c| drop(c.custd.issue_storefront_invoice("shop", "quote", None)),
         ),
         bodiless(
             "billing POST /api/v1/storefronts/{storefront}/usage-enrollments",
@@ -406,7 +430,7 @@ pub fn rows() -> Vec<Row> {
         bodiless(
             "billing POST /api/v1/storefronts/{storefront}/usage-enrollments/{enrollment}/issue",
             "/api/v1/storefronts/shop/usage-enrollments/enrollment/issue",
-            |c| drop(c.custd.issue_usage_invoice("shop", "enrollment")),
+            |c| drop(c.custd.issue_usage_invoice("shop", "enrollment", None)),
         ),
         bodiless(
             "billing POST /api/v1/storefronts/{storefront}/usage-enrollments/{enrollment}/scheduled-issuance",

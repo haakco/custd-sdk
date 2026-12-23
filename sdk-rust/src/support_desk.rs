@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::io::Write;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -10,11 +11,15 @@ use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::api_path::{NO_BODY, api_path};
+use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY};
-use crate::error::{Error, Problem};
-use crate::measurement::null_as_empty;
-use crate::transport::{HttpResponse, Method, percent_encode};
+use crate::transport::{HttpResponse, Method};
+use crate::uploads::copy_download;
+use crate::wire::null_as_empty;
+use crate::{
+    Error, ListSupportTicketsResponse, OpenSupportTicketResponse, Problem,
+    SupportPublicTicketSummary,
+};
 
 pub const SUPPORT_CODE_NOT_ENABLED: &str = "support_not_enabled";
 pub const SUPPORT_CODE_NOT_FOUND: &str = "not_found";
@@ -124,19 +129,6 @@ pub struct OpenSupportTicketRequest {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub struct OpenSupportTicketResponse {
-    pub ticket_uuid: String,
-    pub number: i64,
-    pub status_slug: String,
-    pub subject: String,
-    pub opened_at: String,
-    pub last_sequence: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub message_uuid: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub struct SupportRequester {
     pub requester_uuid: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -149,22 +141,6 @@ pub struct SupportRequester {
     pub created_at: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SupportPublicTicketSummary {
-    pub ticket_uuid: String,
-    pub number: i64,
-    pub status_slug: String,
-    pub subject: String,
-    pub account_id: String,
-    pub opened_at: String,
-    pub last_message_at: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub resolved_at: Option<String>,
-    pub last_sequence: i64,
-    pub unread_count: i64,
-}
-
 #[derive(Debug, Clone, Default)]
 pub struct ListSupportTicketsOptions {
     pub account_id: String,
@@ -172,16 +148,6 @@ pub struct ListSupportTicketsOptions {
     pub status: Option<String>,
     pub limit: Option<i64>,
     pub cursor: Option<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ListSupportTicketsResponse {
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub items: Vec<SupportPublicTicketSummary>,
-    pub total_count: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub next_cursor: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -295,6 +261,14 @@ pub struct SupportErasureSummary {
 
 // --- Staff / Desk Support DTOs ---
 
+/// Held emails that share one reason, such as `rate_limited` or `daily_cap`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportHeldReason {
+    pub reason: String,
+    pub count: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SupportDesk {
@@ -308,6 +282,8 @@ pub struct SupportDesk {
     pub reminder_hours: Option<i64>,
     #[serde(default)]
     pub held_count: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub held_reasons: Vec<SupportHeldReason>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -424,6 +400,27 @@ pub struct UpdateSupportDeskSettingsInput {
     pub environment_notice_staff: Vec<SupportEnvironmentNoticeStaff>,
 }
 
+/// Today's use (UTC day) of the desk's busiest environment for each counter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportDeskUsage {
+    pub day: String,
+    pub tickets_opened: i64,
+    pub messages_count: i64,
+    pub emails_sent: i64,
+    pub attachment_bytes: i64,
+}
+
+/// Daily limits of one environment on a desk.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportFairUseCaps {
+    pub max_tickets_per_day: i64,
+    pub max_messages_per_day: i64,
+    pub max_emails_per_day: i64,
+    pub max_attachment_bytes_per_day: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SupportDeskStatus {
@@ -432,6 +429,33 @@ pub struct SupportDeskStatus {
     pub failed_delivery_count: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_inbound_reply_at: Option<String>,
+    pub usage_today: SupportDeskUsage,
+    pub fair_use_caps: SupportFairUseCaps,
+    pub beta_free_tier: bool,
+}
+
+/// One person who can get ticket emails and whether they do.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportTicketEmailStaffMember {
+    pub user_uuid: String,
+    pub name: String,
+    pub email: String,
+    pub enabled: bool,
+}
+
+/// Everyone in the company who can get ticket emails.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportTicketEmailStaff {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub items: Vec<SupportTicketEmailStaffMember>,
+    pub everyone_turned_off: bool,
+}
+
+#[derive(Debug, Serialize)]
+struct SetTicketEmailStaffRequest {
+    enabled: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -655,6 +679,8 @@ pub struct ListSupportQueueResponse {
     pub held_source_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_desk_uuid: Option<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub held_reasons: Vec<SupportHeldReason>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -845,61 +871,6 @@ pub struct SupportExport {
 
 // --- Environment Server Credentials DTOs (P0d) ---
 
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct CreateEnvironmentServerCredentialRequest {
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub services: Vec<String>,
-    #[serde(default)]
-    pub allow_support_erase: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct UpdateEnvironmentServerCredentialRequest {
-    pub services: Vec<String>,
-    #[serde(default)]
-    pub allow_support_erase: bool,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentServerCredential {
-    pub client_id: String,
-    pub client_secret: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub app: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub environment_id: Option<String>,
-    pub scope: String,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub scopes: Vec<String>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub services: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentServerCredentialSummary {
-    pub client_id: String,
-    pub created_at: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub app: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub environment_id: Option<String>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub scopes: Vec<String>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub services: Vec<String>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct EnvironmentServerCredentialList {
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub credentials: Vec<EnvironmentServerCredentialSummary>,
-}
-
 // --- Sign-in Token Helper ---
 
 /// Decodes a verified Custd sign-in JWT into a Support account and acting user, refusing any
@@ -1048,7 +1019,7 @@ impl SupportEnvironmentClient {
         }
         Ok(format!(
             "/api/v1/support/environments/{}{suffix}",
-            percent_encode(&self.environment_uuid)
+            support_path_value(&self.environment_uuid)?
         ))
     }
 
@@ -1097,7 +1068,7 @@ impl SupportEnvironmentClient {
     ) -> SupportResult<SupportPublicTicketDetail> {
         let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
         let acc = require_non_empty(account_id, "accountId")?;
-        let base = self.env_path(&format!("/tickets/{}", percent_encode(tid)))?;
+        let base = self.env_path(&format!("/tickets/{}", support_path_value(tid)?))?;
         let path = api_path(
             base,
             &[
@@ -1117,7 +1088,7 @@ impl SupportEnvironmentClient {
     ) -> SupportResult<ListSupportMessagesResponse> {
         let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
         let acc = require_non_empty(account_id, "accountId")?;
-        let base = self.env_path(&format!("/tickets/{}/messages", percent_encode(tid)))?;
+        let base = self.env_path(&format!("/tickets/{}/messages", support_path_value(tid)?))?;
         let path = api_path(
             base,
             &[
@@ -1136,7 +1107,7 @@ impl SupportEnvironmentClient {
         idempotency_key: &str,
     ) -> SupportResult<SupportPublicMessage> {
         let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
-        let path = self.env_path(&format!("/tickets/{}/messages", percent_encode(tid)))?;
+        let path = self.env_path(&format!("/tickets/{}/messages", support_path_value(tid)?))?;
         support_json(
             &self.client,
             Method::Post,
@@ -1152,7 +1123,7 @@ impl SupportEnvironmentClient {
         request: &ResolveSupportTicketRequest,
     ) -> SupportResult<SupportPublicTicketSummary> {
         let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
-        let path = self.env_path(&format!("/tickets/{}/resolve", percent_encode(tid)))?;
+        let path = self.env_path(&format!("/tickets/{}/resolve", support_path_value(tid)?))?;
         support_json(&self.client, Method::Post, &path, Some(request), None)
     }
 
@@ -1162,7 +1133,7 @@ impl SupportEnvironmentClient {
         request: &MarkSupportTicketReadRequest,
     ) -> SupportResult<()> {
         let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
-        let path = self.env_path(&format!("/tickets/{}/read", percent_encode(tid)))?;
+        let path = self.env_path(&format!("/tickets/{}/read", support_path_value(tid)?))?;
         support_void(&self.client, Method::Put, &path, Some(request), None)
     }
 
@@ -1202,32 +1173,30 @@ impl SupportEnvironmentClient {
         request: &CreateSupportDownloadLinkInput,
     ) -> SupportResult<SupportDownloadLink> {
         let aid = require_non_empty(attachment_uuid, "attachmentUuid")?;
-        let path = self.env_path(&format!("/attachments/{}/link", percent_encode(aid)))?;
+        let path = self.env_path(&format!("/attachments/{}/link", support_path_value(aid)?))?;
         support_json(&self.client, Method::Post, &path, Some(request), None)
     }
 
     pub fn export_account(&self, account_id: &str) -> SupportResult<Vec<u8>> {
         let acc = require_non_empty(account_id, "accountId")?;
-        let path = self.env_path(&format!("/accounts/{}/export", percent_encode(acc)))?;
-        let resp = support_exchange(
-            &self.client,
-            Method::Get,
-            &path,
-            &[("Accept", "application/zip")],
-            None,
-        )?;
-        Ok(resp.body)
+        let path = self.env_path(&format!("/accounts/{}/export", support_path_value(acc)?))?;
+        let mut archive = Vec::new();
+        support_download(&self.client, &path, &mut archive)?;
+        Ok(archive)
     }
 
     pub fn erase_account(&self, account_id: &str) -> SupportResult<SupportErasureSummary> {
         let acc = require_non_empty(account_id, "accountId")?;
-        let path = self.env_path(&format!("/accounts/{}", percent_encode(acc)))?;
+        let path = self.env_path(&format!("/accounts/{}", support_path_value(acc)?))?;
         support_json(&self.client, Method::Delete, &path, NO_BODY, None)
     }
 
     pub fn anonymise_requester(&self, requester_id: &str) -> SupportResult<SupportRequester> {
         let rid = require_non_empty(requester_id, "requesterId")?;
-        let path = self.env_path(&format!("/requesters/{}/anonymise", percent_encode(rid)))?;
+        let path = self.env_path(&format!(
+            "/requesters/{}/anonymise",
+            support_path_value(rid)?
+        ))?;
         support_json(&self.client, Method::Post, &path, NO_BODY, None)
     }
 }
@@ -1314,6 +1283,33 @@ impl CustdClient {
         support_json(self, Method::Get, &format!("{base}/status"), NO_BODY, None)
     }
 
+    /// Lists who can get emails about new and unassigned tickets, and whether each person does.
+    pub fn list_support_ticket_email_staff(&self) -> SupportResult<SupportTicketEmailStaff> {
+        support_json(
+            self,
+            Method::Get,
+            "/api/v1/support/ticket-emails/staff",
+            NO_BODY,
+            None,
+        )
+    }
+
+    /// Turns emails about new and unassigned tickets on or off for one person.
+    pub fn set_support_ticket_email_staff(
+        &self,
+        user_uuid: &str,
+        enabled: bool,
+    ) -> SupportResult<SupportTicketEmailStaff> {
+        let user = support_path_value(require_non_empty(user_uuid, "userUuid")?)?;
+        support_json(
+            self,
+            Method::Put,
+            &format!("/api/v1/support/ticket-emails/staff/{user}"),
+            Some(&SetTicketEmailStaffRequest { enabled }),
+            None,
+        )
+    }
+
     pub fn list_support_mailboxes(
         &self,
         desk_uuid: &str,
@@ -1354,7 +1350,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Patch,
-            &format!("{base}/mailboxes/{}", percent_encode(mid)),
+            &format!("{base}/mailboxes/{}", support_path_value(mid)?),
             Some(request),
             None,
         )
@@ -1386,7 +1382,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Get,
-            &format!("{base}/staff/tickets/{}", percent_encode(tid)),
+            &format!("{base}/staff/tickets/{}", support_path_value(tid)?),
             NO_BODY,
             None,
         )
@@ -1404,7 +1400,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Post,
-            &format!("{base}/staff/tickets/{}/replies", percent_encode(tid)),
+            &format!("{base}/staff/tickets/{}/replies", support_path_value(tid)?),
             Some(request),
             Some(idempotency_key),
         )
@@ -1422,7 +1418,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Post,
-            &format!("{base}/staff/tickets/{}/notes", percent_encode(tid)),
+            &format!("{base}/staff/tickets/{}/notes", support_path_value(tid)?),
             Some(request),
             Some(idempotency_key),
         )
@@ -1439,7 +1435,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Put,
-            &format!("{base}/staff/tickets/{}/assignee", percent_encode(tid)),
+            &format!("{base}/staff/tickets/{}/assignee", support_path_value(tid)?),
             Some(request),
             None,
         )
@@ -1455,7 +1451,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Post,
-            &format!("{base}/staff/tickets/{}/resolve", percent_encode(tid)),
+            &format!("{base}/staff/tickets/{}/resolve", support_path_value(tid)?),
             NO_BODY,
             None,
         )
@@ -1472,7 +1468,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Put,
-            &format!("{base}/staff/tickets/{}/draft", percent_encode(tid)),
+            &format!("{base}/staff/tickets/{}/draft", support_path_value(tid)?),
             Some(request),
             None,
         )
@@ -1487,7 +1483,7 @@ impl CustdClient {
         let base = desk_path(desk_uuid)?;
         let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
         let path = api_path(
-            format!("{base}/staff/tickets/{}/draft", percent_encode(tid)),
+            format!("{base}/staff/tickets/{}/draft", support_path_value(tid)?),
             &[("kind", kind.map(str::to_owned))],
             None,
         );
@@ -1504,7 +1500,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Post,
-            &format!("{base}/staff/deliveries/{}/retry", percent_encode(did)),
+            &format!("{base}/staff/deliveries/{}/retry", support_path_value(did)?),
             NO_BODY,
             None,
         )
@@ -1531,29 +1527,25 @@ impl CustdClient {
         support_json(
             self,
             Method::Get,
-            &format!("{base}/exports/{}", percent_encode(eid)),
+            &format!("{base}/exports/{}", support_path_value(eid)?),
             NO_BODY,
             None,
         )
     }
 
-    /// Download a ready Support Desk export archive as raw ZIP bytes.
+    /// Download a ready Support Desk export archive, streaming the ZIP into `sink`, and return how
+    /// many bytes were written. The download takes as long as bytes keep arriving. On an error
+    /// `sink` may hold part of the archive, which the caller must discard.
     pub fn download_support_export(
         &self,
         desk_uuid: &str,
         export_uuid: &str,
-    ) -> SupportResult<Vec<u8>> {
+        sink: &mut impl Write,
+    ) -> SupportResult<u64> {
         let base = desk_path(desk_uuid)?;
         let eid = require_non_empty(export_uuid, "exportUuid")?;
-        let path = format!("{base}/exports/{}?download=true", percent_encode(eid));
-        let resp = support_exchange(
-            self,
-            Method::Get,
-            &path,
-            &[("Accept", "application/zip")],
-            None,
-        )?;
-        Ok(resp.body)
+        let path = format!("{base}/exports/{}?download=true", support_path_value(eid)?);
+        support_download(self, &path, sink)
     }
 
     pub fn list_support_desk_environments(
@@ -1581,7 +1573,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Put,
-            &format!("{base}/environments/{}", percent_encode(eid)),
+            &format!("{base}/environments/{}", support_path_value(eid)?),
             Some(request),
             None,
         )
@@ -1597,7 +1589,7 @@ impl CustdClient {
         support_void(
             self,
             Method::Delete,
-            &format!("{base}/environments/{}", percent_encode(eid)),
+            &format!("{base}/environments/{}", support_path_value(eid)?),
             NO_BODY,
             None,
         )
@@ -1614,7 +1606,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Post,
-            &format!("{base}/mailboxes/{}/sources", percent_encode(mid)),
+            &format!("{base}/mailboxes/{}/sources", support_path_value(mid)?),
             Some(request),
             None,
         )
@@ -1630,7 +1622,7 @@ impl CustdClient {
         support_void(
             self,
             Method::Delete,
-            &format!("{base}/sources/{}", percent_encode(sid)),
+            &format!("{base}/sources/{}", support_path_value(sid)?),
             NO_BODY,
             None,
         )
@@ -1647,7 +1639,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Post,
-            &format!("{base}/sources/{}/test", percent_encode(sid)),
+            &format!("{base}/sources/{}/test", support_path_value(sid)?),
             Some(request),
             None,
         )
@@ -1663,7 +1655,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Post,
-            &format!("{base}/sources/{}/open-held", percent_encode(sid)),
+            &format!("{base}/sources/{}/open-held", support_path_value(sid)?),
             NO_BODY,
             None,
         )
@@ -1680,7 +1672,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Post,
-            &format!("{base}/staff/tickets/{}/links", percent_encode(tid)),
+            &format!("{base}/staff/tickets/{}/links", support_path_value(tid)?),
             Some(request),
             None,
         )
@@ -1700,8 +1692,8 @@ impl CustdClient {
             Method::Delete,
             &format!(
                 "{base}/staff/tickets/{}/links/{}",
-                percent_encode(tid),
-                percent_encode(lid)
+                support_path_value(tid)?,
+                support_path_value(lid)?
             ),
             NO_BODY,
             None,
@@ -1719,7 +1711,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Put,
-            &format!("{base}/staff/tickets/{}/mailbox", percent_encode(tid)),
+            &format!("{base}/staff/tickets/{}/mailbox", support_path_value(tid)?),
             Some(request),
             None,
         )
@@ -1736,7 +1728,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Put,
-            &format!("{base}/staff/tickets/{}/account", percent_encode(tid)),
+            &format!("{base}/staff/tickets/{}/account", support_path_value(tid)?),
             Some(request),
             None,
         )
@@ -1783,7 +1775,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Post,
-            &format!("{base}/staff/attachments/{}/link", percent_encode(aid)),
+            &format!("{base}/staff/attachments/{}/link", support_path_value(aid)?),
             Some(request),
             None,
         )
@@ -1813,7 +1805,10 @@ impl CustdClient {
         support_json(
             self,
             Method::Post,
-            &format!("{base}/staff/requesters/{}/anonymise", percent_encode(rid)),
+            &format!(
+                "{base}/staff/requesters/{}/anonymise",
+                support_path_value(rid)?
+            ),
             NO_BODY,
             None,
         )
@@ -1829,7 +1824,7 @@ impl CustdClient {
         support_json(
             self,
             Method::Delete,
-            &format!("{base}/staff/accounts/{}", percent_encode(aid)),
+            &format!("{base}/staff/accounts/{}", support_path_value(aid)?),
             NO_BODY,
             None,
         )
@@ -1841,7 +1836,7 @@ impl CustdClient {
         token: &str,
     ) -> SupportResult<SupportDownloadedAttachment> {
         let tok = require_non_empty(token, "token")?;
-        let path = format!("/api/v1/support/downloads/{}", percent_encode(tok));
+        let path = format!("/api/v1/support/downloads/{}", support_path_value(tok)?);
         let resp = support_exchange(self, Method::Get, &path, &[("Accept", "*/*")], None)?;
         let content_type = resp
             .header("content-type")
@@ -1856,74 +1851,14 @@ impl CustdClient {
     }
 
     // --- Environment Server Credentials (P0d) ---
-
-    pub fn list_environment_server_credentials(
-        &self,
-        environment_id: &str,
-    ) -> crate::Result<EnvironmentServerCredentialList> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/server-credentials",
-            percent_encode(environment_id)
-        );
-        self.call(Method::Get, &path, NO_BODY)
-    }
-
-    pub fn create_environment_server_credential(
-        &self,
-        environment_id: &str,
-        request: &CreateEnvironmentServerCredentialRequest,
-    ) -> crate::Result<EnvironmentServerCredential> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/server-credentials",
-            percent_encode(environment_id)
-        );
-        self.call(Method::Post, &path, Some(request))
-    }
-
-    pub fn update_environment_server_credential(
-        &self,
-        environment_id: &str,
-        client_id: &str,
-        request: &UpdateEnvironmentServerCredentialRequest,
-    ) -> crate::Result<EnvironmentServerCredentialSummary> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/server-credentials/{}",
-            percent_encode(environment_id),
-            percent_encode(client_id)
-        );
-        self.call(Method::Patch, &path, Some(request))
-    }
-
-    pub fn replace_environment_server_credential(
-        &self,
-        environment_id: &str,
-        client_id: &str,
-    ) -> crate::Result<EnvironmentServerCredential> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/server-credentials/{}/replace",
-            percent_encode(environment_id),
-            percent_encode(client_id)
-        );
-        self.call(Method::Post, &path, NO_BODY)
-    }
-
-    pub fn delete_environment_server_credential(
-        &self,
-        environment_id: &str,
-        client_id: &str,
-    ) -> crate::Result<()> {
-        let path = format!(
-            "/api/v1/admin/environments/{}/server-credentials/{}",
-            percent_encode(environment_id),
-            percent_encode(client_id)
-        );
-        self.call(Method::Delete, &path, NO_BODY)
-    }
 }
 
 fn desk_path(desk_uuid: &str) -> SupportResult<String> {
     let trimmed = require_non_empty(desk_uuid, "deskUuid")?;
-    Ok(format!("/api/v1/support/desks/{}", percent_encode(trimmed)))
+    Ok(format!(
+        "/api/v1/support/desks/{}",
+        support_path_value(trimmed)?
+    ))
 }
 
 fn require_non_empty<'a>(value: &'a str, label: &str) -> SupportResult<&'a str> {
@@ -1932,6 +1867,14 @@ fn require_non_empty<'a>(value: &'a str, label: &str) -> SupportResult<&'a str> 
         return Err(invalid_support_input(&format!("{label} is required")));
     }
     Ok(trimmed)
+}
+
+/// One escaped path value, with a refused one as a support error.
+fn support_path_value(value: &str) -> SupportResult<String> {
+    path_value(value).map_err(|error| match error {
+        Error::InvalidInput(message) => invalid_support_input(&message),
+        other => invalid_support_input(&other.to_string()),
+    })
 }
 
 fn invalid_support_input(msg: &str) -> Box<SupportError> {
@@ -1991,6 +1934,33 @@ fn support_void(
     Ok(())
 }
 
+fn support_unavailable(err: &Error) -> Box<SupportError> {
+    Box::new(SupportError {
+        status: None,
+        code: SUPPORT_CODE_UNAVAILABLE.to_owned(),
+        detail: err.to_string(),
+        trace_id: None,
+        retry_after_seconds: None,
+        problem: None,
+        current_last_sequence: None,
+        newer_messages: Vec::new(),
+    })
+}
+
+/// Streams a support file into `sink` with no limit on how long the whole download takes.
+fn support_download(client: &CustdClient, path: &str, sink: &mut impl Write) -> SupportResult<u64> {
+    let mut stream = client
+        .open_stream(path)
+        .map_err(|err| support_unavailable(&err))?;
+    if !(200..300).contains(&stream.status) {
+        let refusal = stream
+            .buffered()
+            .map_err(|err| support_unavailable(&Error::Transport(err.message().to_owned())))?;
+        return Err(Box::new(build_support_error(&refusal)));
+    }
+    copy_download(&mut stream, sink).map_err(|err| support_unavailable(&err))
+}
+
 fn support_exchange(
     client: &CustdClient,
     method: Method,
@@ -2000,18 +1970,7 @@ fn support_exchange(
 ) -> SupportResult<HttpResponse> {
     let resp = client
         .exchange_bytes(method, path, extra, content)
-        .map_err(|err| {
-            Box::new(SupportError {
-                status: None,
-                code: SUPPORT_CODE_UNAVAILABLE.to_owned(),
-                detail: err.to_string(),
-                trace_id: None,
-                retry_after_seconds: None,
-                problem: None,
-                current_last_sequence: None,
-                newer_messages: Vec::new(),
-            })
-        })?;
+        .map_err(|err| support_unavailable(&err))?;
     if (200..300).contains(&resp.status) {
         return Ok(resp);
     }

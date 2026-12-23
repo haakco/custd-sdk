@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AuthProjectDesiredState } from "./admin-auth-projects";
+import type { AuthProjectDesiredState } from "./admin-auth-project-calls";
 import { AuthProjectRealmNotConvergedError, AuthProjectRealmProvisionError } from "./admin-auth-projects";
 import { CustdClient } from "./index";
 

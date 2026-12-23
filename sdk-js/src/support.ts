@@ -1,4 +1,12 @@
-import type { ProblemDetails, RequestOptions } from "./index.js";
+import type {
+  ListSupportTicketsResponse,
+  OpenSupportTicketResponse,
+  SupportPublicTicketSummary,
+  SupportRequester,
+} from "./account-help.js";
+import { type CustdDownloadStream, responseDownloadStream } from "./download-stream.js";
+import type { ProblemDetails } from "./index.js";
+import type { RequestOptions } from "./request.js";
 
 /** Support API problem codes returned by support-api. */
 export const SUPPORT_ERROR_CODES = {
@@ -61,50 +69,12 @@ export type OpenSupportTicketRequest = {
   attachmentUuids?: string[];
 };
 
-export type OpenSupportTicketResponse = {
-  ticketUuid: string;
-  number: number;
-  statusSlug: string;
-  subject: string;
-  openedAt: string;
-  lastSequence: number;
-  messageUuid?: string;
-};
-
-export type SupportRequester = {
-  requesterUuid: string;
-  userId?: string;
-  name: string;
-  email?: string;
-  emailVerified?: boolean;
-  createdAt: string;
-};
-
-export type SupportPublicTicketSummary = {
-  ticketUuid: string;
-  number: number;
-  statusSlug: string;
-  subject: string;
-  accountId: string;
-  openedAt: string;
-  lastMessageAt: string;
-  resolvedAt?: string;
-  lastSequence: number;
-  unreadCount: number;
-};
-
 export type ListSupportTicketsQuery = {
   accountId: string;
   userId?: string;
   status?: string;
   limit?: number;
   cursor?: string;
-};
-
-export type ListSupportTicketsResponse = {
-  items: SupportPublicTicketSummary[];
-  totalCount: number;
-  nextCursor?: string;
 };
 
 export type SupportPublicTicketDetail = {
@@ -184,6 +154,12 @@ export type SupportErasureSummary = {
   invalidatedExports: number;
 };
 
+/** Held emails that share one reason, such as `rate_limited` or `daily_cap`. */
+export type SupportHeldReason = {
+  reason: string;
+  count: number;
+};
+
 export type SupportDesk = {
   deskUuid: string;
   name: string;
@@ -193,6 +169,7 @@ export type SupportDesk = {
   autoCloseDays: number;
   reminderHours: number | null;
   heldCount?: number;
+  heldReasons?: SupportHeldReason[] | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -326,10 +303,42 @@ export type UpdateSupportDeskSettingsInput = {
   environmentNoticeStaff?: SupportEnvironmentNoticeStaff[];
 };
 
+/** Today's use (UTC day) of the desk's busiest environment for each counter. */
+export type SupportDeskUsage = {
+  day: string;
+  ticketsOpened: number;
+  messagesCount: number;
+  emailsSent: number;
+  attachmentBytes: number;
+};
+
+/** Daily limits of one environment on a desk. */
+export type SupportFairUseCaps = {
+  maxTicketsPerDay: number;
+  maxMessagesPerDay: number;
+  maxEmailsPerDay: number;
+  maxAttachmentBytesPerDay: number;
+};
+
 export type SupportDeskStatus = {
   oldestWaitingEmailAt?: string;
   failedDeliveryCount: number;
   lastInboundReplyAt?: string;
+  usageToday: SupportDeskUsage;
+  fairUseCaps: SupportFairUseCaps;
+  betaFreeTier: boolean;
+};
+
+export type SupportTicketEmailStaffMember = {
+  userUuid: string;
+  name: string;
+  email: string;
+  enabled: boolean;
+};
+
+export type SupportTicketEmailStaff = {
+  items: SupportTicketEmailStaffMember[];
+  everyoneTurnedOff: boolean;
 };
 
 export type ListSupportMailboxesResponse = {
@@ -410,6 +419,7 @@ export type ListSupportQueueResponse = {
   heldCount?: number;
   heldSourceUuid?: string;
   heldDeskUuid?: string;
+  heldReasons?: SupportHeldReason[] | null;
 };
 
 export type OpenSupportStaffTicketRequest = {
@@ -863,6 +873,22 @@ export class SupportClient {
     return supportJson<SupportDeskStatus>(this.send, "GET", `${deskPath(deskUuid)}/status`, undefined, options);
   }
 
+  /** Lists who can get emails about new and unassigned tickets, and whether each person does. */
+  listTicketEmailStaff(options?: RequestOptions): Promise<SupportTicketEmailStaff> {
+    return supportJson<SupportTicketEmailStaff>(this.send, "GET", "/support/ticket-emails/staff", undefined, options);
+  }
+
+  /** Turns emails about new and unassigned tickets on or off for one person. */
+  setTicketEmailStaff(userUuid: string, enabled: boolean, options?: RequestOptions): Promise<SupportTicketEmailStaff> {
+    return supportJson<SupportTicketEmailStaff>(
+      this.send,
+      "PUT",
+      `/support/ticket-emails/staff/${encodeURIComponent(requireId(userUuid, "userUuid"))}`,
+      { enabled },
+      options,
+    );
+  }
+
   listMailboxes(deskUuid: string, options?: RequestOptions): Promise<ListSupportMailboxesResponse> {
     return supportJson<ListSupportMailboxesResponse>(
       this.send,
@@ -1243,24 +1269,24 @@ export class SupportClient {
     return supportJson<SupportExport>(this.send, "POST", `${deskPath(deskUuid)}/exports`, undefined, options);
   }
 
-  getExport(
-    deskUuid: string,
-    exportUuid: string,
-    options?: RequestOptions & { download?: boolean },
-  ): Promise<SupportExport> {
-    const qs = buildQuery({ download: options?.download ? "true" : undefined });
-    return supportJson<SupportExport>(
-      this.send,
-      "GET",
-      `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}${qs}`,
-      undefined,
-      options,
-    );
+  getExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<SupportExport> {
+    return supportJson<SupportExport>(this.send, "GET", exportPath(deskUuid, exportUuid), undefined, options);
+  }
+
+  /** Streams the zip archive of a ready desk export. Reading the body to its end checks it arrived whole. */
+  async downloadExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<CustdDownloadStream> {
+    const path = `${exportPath(deskUuid, exportUuid)}?download=true`;
+    const response = await supportExchange(this.send, "GET", path, undefined, options, { Accept: "application/zip" });
+    return responseDownloadStream(response, "support export download");
   }
 }
 
 function deskPath(deskUuid: string): string {
   return `/support/desks/${encodeURIComponent(requireId(deskUuid, "deskUuid"))}`;
+}
+
+function exportPath(deskUuid: string, exportUuid: string): string {
+  return `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}`;
 }
 
 function requireId(value: string, label: string): string {

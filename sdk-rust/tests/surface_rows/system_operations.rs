@@ -69,11 +69,10 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/admin/rls/reconciliation-plans",
             "/api/v1/admin/rls/reconciliation-plans",
             |c| {
-                drop(
-                    c.custd.create_rls_plan(&body::<RLSPlanRequest>(
-                        r#"{"git_commit":"x","label":"x"}"#,
-                    )),
-                )
+                drop(c.custd.create_rls_plan(
+                    &body::<RLSPlanRequest>(r#"{"git_commit":"x","label":"x"}"#),
+                    "key-1",
+                ))
             },
             round_trip::<RLSPlan>,
         ),

@@ -81,15 +81,20 @@ let entry = client.create_app_account_entry(&app_access_token, &AppAccountEntryR
 A Site's public write key collects events and captures errors without a login:
 
 ```rust
-use custd_sdk::{EventEnvelope, SiteCollector};
+use custd_sdk::{CollectorEvent, SiteCollector};
 
 let site = SiteCollector::new("https://api.custd.com", "<site_pk_ key>", "https://www.example.com")?;
-let receipt = site.collect_event(&EventEnvelope { /* … */ ..Default::default() })?;
+let receipt = site.collect_event(&CollectorEvent { /* … */ ..Default::default() })?;
 ```
 
-A system administrator acting for a client company on the ingest cleanup-job routes names it with
-`CustdClient::with_acting_company(slug)`; it is sent as `X-Custd-Effective-Company` on those calls
-only, and the server requires an active support grant for that company.
+A system administrator acting for a client company names it with
+`CustdClient::with_acting_company(slug)`. Billing calls send it as the `companySlug` query, except the
+purchase handoff and capacity offer calls, which act for no other company. The
+ingest cleanup-job calls send it as `X-Custd-Effective-Company`, and the server requires an active
+support grant for that company. Other calls never send it.
+
+A machine credential names the platform user it acts for with `CustdClient::with_owning_user(uuid)`.
+The hosted-app and auth-project calls send it as `X-Custd-Owning-User-UUID`; no other call does.
 
 Event batches check that every sent event has exactly one result and that `success` agrees with
 the results. Observation imports check that every row has a result and that every accepted row

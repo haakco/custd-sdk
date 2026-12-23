@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\App;
 
+use HaakCo\Custd\Admin\ApiHttp;
+
 /**
  * AppProfileClient reads and changes the signed-in application user's own profile and photo. Its
  * only credential is that user's application access token, sent as the bearer; it never sends an
@@ -11,6 +13,8 @@ namespace HaakCo\Custd\App;
  */
 final class AppProfileClient
 {
+    use AppProfileClientOperations;
+
     public const MAX_PHOTO_BYTES = 262144;
 
     public const SETTINGS_ENTRY_PATH = '/settings/entry';
@@ -22,7 +26,7 @@ final class AppProfileClient
 
     private const INVALID_ENTRY_RESPONSE = 'custd: invalid app account entry response';
 
-    private readonly AppHttp $http;
+    private readonly ApiHttp $http;
 
     /** @var callable|null */
     private readonly mixed $transport;
@@ -33,7 +37,7 @@ final class AppProfileClient
     /** @param string|callable():string $accessToken The application access token, or a provider run per request. */
     public function __construct(string $apiBaseUrl, string|callable $accessToken, ?callable $transport = null)
     {
-        $this->http = new AppHttp($apiBaseUrl, $transport);
+        $this->http = new ApiHttp($apiBaseUrl, $this->accessToken(...), $transport);
         $this->transport = $transport;
         $this->accessToken = $accessToken;
     }
@@ -50,12 +54,10 @@ final class AppProfileClient
             }
             $body['returnPath'] = $request->returnPath;
         }
-        $result = (new AppHttp($issuer, $this->transport))->exchange(
+        $result = (new ApiHttp($issuer, $token, $this->transport))->exchange(
             'POST',
             self::SETTINGS_ENTRY_PATH . '/ticket',
-            [],
-            $body,
-            $token,
+            json_encode($body, JSON_THROW_ON_ERROR),
             ['Content-Type' => 'application/json'],
         );
         // Status only: an issuer error body could carry ticket material.
@@ -75,7 +77,7 @@ final class AppProfileClient
     /** The user's photo; a PNG or WebP image of at most 256 KiB. */
     public function readPhoto(): AppProfilePhoto
     {
-        return AppProfilePhoto::fromBytes($this->http->send('GET', '/api/v1/app/profile/photo', [], null, $this->accessToken(), []) ?? '');
+        return AppProfilePhoto::fromBytes($this->http->bytes('GET', '/api/v1/app/profile/photo'));
     }
 
     /** Replace the user's photo. */
@@ -90,47 +92,14 @@ final class AppProfileClient
         return $this->writePhoto('POST', $photo);
     }
 
-    /**
-     * Read the signed-in application profile.
-     */
-    public function read(): CurrentApplicationProfile
-    {
-        return CurrentApplicationProfile::fromPayload($this->http->object('GET', '/api/v1/app/profile', [], null, $this->accessToken(), []));
-    }
-
-    /**
-     * Edit the signed-in application's profile names.
-     */
-    public function update(ProfileValuesRequest $request): CurrentApplicationProfile
-    {
-        return CurrentApplicationProfile::fromPayload($this->http->object('PATCH', '/api/v1/app/profile', [], $request->serialise(), $this->accessToken(), []));
-    }
-
-    /**
-     * Initialize absent profile names.
-     */
-    public function initialize(ProfileValuesRequest $request): CurrentApplicationProfile
-    {
-        return CurrentApplicationProfile::fromPayload($this->http->object('POST', '/api/v1/app/profile', [], $request->serialise(), $this->accessToken(), []));
-    }
-
-    /**
-     * Remove the signed-in user's photo.
-     */
-    public function removePhoto(): CurrentApplicationProfile
-    {
-        return CurrentApplicationProfile::fromPayload($this->http->object('DELETE', '/api/v1/app/profile/photo', [], null, $this->accessToken(), []));
-    }
-
     private function writePhoto(string $method, AppProfilePhoto $photo): CurrentApplicationProfile
     {
-        return CurrentApplicationProfile::fromPayload($this->http->object(
+        return CurrentApplicationProfile::fromPayload($this->http->rawObject(
             $method,
             '/api/v1/app/profile/photo',
             [],
             $photo->bytes,
-            $this->accessToken(),
-            ['Content-Type' => $photo->contentType],
+            $photo->contentType,
         ));
     }
 

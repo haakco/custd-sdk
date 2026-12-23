@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
-import { ClientSetupClient, type ClientSetupManifest, validateClientSetupManifest } from "./admin-client-setup.js";
+import { ClientSetupClient } from "./admin-client-setup.js";
+import type { ClientSetupManifest } from "./admin-client-setup-calls.js";
+import { validateClientSetupManifest } from "./admin-client-setup-checks.js";
 import type { PackDefinition } from "./index.js";
 
 const reportingPack: PackDefinition = {
@@ -52,7 +54,7 @@ describe("client setup reporting-pack manifests", () => {
 
     await client.apply("acme/tenant", manifest, { idempotencyKey: "setup-acme-1" });
 
-    expect(request).toHaveBeenCalledWith("PUT", "/tenant-manifest/acme%2Ftenant", manifest, {
+    expect(request).toHaveBeenCalledWith("PUT", "/admin/tenant-manifest/acme%2Ftenant", manifest, {
       idempotencyKey: "setup-acme-1",
     });
   });
@@ -134,7 +136,7 @@ describe("client setup reporting-pack manifests", () => {
           idempotencyKey: " ",
         },
       ),
-    ).rejects.toThrow("idempotencyKey must be non-empty");
+    ).rejects.toThrow("an idempotency key is required");
     expect(request).not.toHaveBeenCalled();
   });
 
@@ -162,6 +164,7 @@ describe("client setup reporting-pack manifests", () => {
         {
           key: "journey",
           correlationSelector: "payload.journeyId",
+          familySelector: "payload.family",
           stepSelector: "payload.step",
           startMarkers: ["open"],
           completionMarkers: ["done"],
@@ -263,9 +266,9 @@ describe("client setup reporting-pack manifests", () => {
     expect(result.readiness.operation?.completedAt).toBe("2026-08-26T00:00:01Z");
     expect(request).toHaveBeenCalledTimes(3);
     expect(request.mock.calls.map(([method, path]) => [method, path])).toEqual([
-      ["PUT", "/tenant-manifest/acme"],
-      ["GET", "/tenant-manifest/acme/readiness"],
-      ["GET", "/tenant-manifest/acme/readiness"],
+      ["PUT", "/admin/tenant-manifest/acme"],
+      ["GET", "/admin/tenant-manifest/acme/readiness"],
+      ["GET", "/admin/tenant-manifest/acme/readiness"],
     ]);
   });
 

@@ -13,20 +13,8 @@ final readonly class BucketVersionQuery
         public ?string $versionIdMarker = null,
         public ?int $limit = null,
     ) {
-    }
-
-    /** @return array<string, string|int|null> */
-    public function parameters(): array
-    {
-        if ($this->limit !== null && $this->limit < 0) {
+        if ($limit !== null && $limit < 0) {
             throw new \InvalidArgumentException('custd: app hosting bucket version limit must be positive');
         }
-
-        return [
-            'prefix' => $this->prefix !== null && $this->prefix !== '' ? $this->prefix : null,
-            'keyMarker' => $this->keyMarker !== null && $this->keyMarker !== '' ? $this->keyMarker : null,
-            'versionIdMarker' => $this->versionIdMarker !== null && $this->versionIdMarker !== '' ? $this->versionIdMarker : null,
-            'limit' => $this->limit !== null && $this->limit > 0 ? $this->limit : null,
-        ];
     }
 }

@@ -4,98 +4,38 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\App;
 
+use HaakCo\Custd\Admin\ApiHttp;
 use HaakCo\Custd\Admin\Http;
 use HaakCo\Custd\Admin\SiteDomain\PrivateUptimeReport;
 use HaakCo\Custd\Admin\SiteDomain\PrivateUptimeWork;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIOwnerHandoff;
 use HaakCo\Custd\Admin\SiteDomain\SiteHeartbeatReceipt;
 use HaakCo\Custd\Admin\SiteDomain\SiteHeartbeatReport;
-use HaakCo\Custd\Admin\SiteDomain\SiteReport;
-use HaakCo\Custd\Admin\SiteDomain\SiteStatusPage;
 
 /**
  * PublicReadClient sends the Custd routes that take no client credential: a hosted app's discovery
  * document, a Site's browser configuration, a shared site report (its share token is the only
  * authority), a published status page and its email subscriptions, the auth-domain monitoring inventory
  * (its monitoring key is the credential), a job or private-network monitor's reports (the monitor's write
- * token is the credential) and the redemption of an AI settings owner handoff.
+ * token is the credential), a mobile app's error reports (its mobile key is the credential) and the redemption of
+ * an AI settings owner handoff.
  */
 final class PublicReadClient
 {
-    private const STATUS_PAGES = '/api/v1/public-status-pages/';
+    use PublicReadClientOperations;
+
     private const HEARTBEAT_REPORTS = '/api/v1/site-heartbeat-reports/';
     private const PRIVATE_UPTIME_REPORTS = '/api/v1/site-private-uptime-reports/';
 
-    private readonly AppHttp $http;
+    private readonly ApiHttp $http;
 
     /** @var callable|null */
     private $transport;
 
-    public function __construct(string $apiBaseUrl, ?callable $transport = null)
+    public function __construct(private readonly string $apiBaseUrl, ?callable $transport = null)
     {
-        $this->http = new AppHttp($apiBaseUrl, $transport);
+        $this->http = new ApiHttp($apiBaseUrl, '', $transport);
         $this->transport = $transport;
-    }
-
-    /** The site report a share link opens. */
-    public function sharedSiteReport(string $token): SiteReport
-    {
-        if (trim($token) === '') {
-            throw new \InvalidArgumentException('custd: a shared site report needs its share token');
-        }
-
-        return SiteReport::fromPayload($this->http->object('GET', '/api/v1/shared-site-reports/' . rawurlencode($token), [], null, '', []));
-    }
-
-    /**
-     * Read the discovery document a hosted application serves as /.well-known/custd.json.
-     */
-    public function appDiscovery(string $host): AppDiscovery
-    {
-        return AppDiscovery::fromPayload($this->http->object('GET', '/api/v1/app-hosts/' . rawurlencode($host) . '/discovery', [], null, '', []));
-    }
-
-    /**
-     * Get public site config.
-     */
-    public function siteConfig(string $siteUuid): SiteConfigResponse
-    {
-        return SiteConfigResponse::fromPayload($this->http->object('GET', '/api/v1/sites/' . rawurlencode($siteUuid) . '/config', [], null, '', []));
-    }
-
-    /**
-     * Read the realm hostnames the external checker may probe; the monitoring key is its only credential.
-     */
-    public function authDomainMonitoringInventory(string $monitoringKey): AuthDomainMonitoringInventory
-    {
-        return AuthDomainMonitoringInventory::fromPayload($this->http->object('GET', '/api/v1/auth-domain-monitoring/inventory', [], null, '', ['X-Custd-Auth-Domain-Monitoring-Key' => $monitoringKey]));
-    }
-
-    /** The status page published under its public key. */
-    public function statusPage(string $key): SiteStatusPage
-    {
-        return SiteStatusPage::fromPayload($this->http->object('GET', self::statusPagePath($key), [], null, '', []));
-    }
-
-    /**
-     * Ask for status updates by email. Custd mails a confirmation link; the answer is the same whether or not
-     * the page exists, so it cannot be used to discover pages.
-     */
-    public function subscribeToStatusPage(string $key, string $email): void
-    {
-        $this->http->send('POST', self::statusPagePath($key) . '/subscribe', [], ['email' => $email], '', []);
-    }
-
-    /** Confirm a subscription with the token from its confirmation email. */
-    public function confirmStatusPageSubscription(string $key, #[\SensitiveParameter] string $token): void
-    {
-        $this->http->send('POST', self::statusPagePath($key) . '/confirm-subscription', [], ['token' => $token], '', []);
-    }
-
-    /** End a subscription with the token from any update email. */
-    public function unsubscribeFromStatusPage(string $key, #[\SensitiveParameter] string $token): void
-    {
-        $this->http->send('POST', self::statusPagePath($key) . '/unsubscribe', [], ['token' => $token], '', []);
     }
 
     /**
@@ -106,14 +46,14 @@ final class PublicReadClient
     {
         $path = self::monitorPath($reportPath, self::HEARTBEAT_REPORTS, $writeToken);
 
-        return SiteHeartbeatReceipt::fromPayload($this->http->object('POST', $path, [], $report->toPayload(), $writeToken, []));
+        return SiteHeartbeatReceipt::fromPayload($this->monitor($writeToken)->object('POST', $path, [], $report->serialise()));
     }
 
     /** Report one check a private-network probe ran, with the monitor's report path and write token. */
     public function submitPrivateUptime(string $reportPath, #[\SensitiveParameter] string $writeToken, PrivateUptimeReport $report): void
     {
         $path = self::monitorPath($reportPath, self::PRIVATE_UPTIME_REPORTS, $writeToken);
-        $this->http->send('POST', $path, [], $report->toPayload(), $writeToken, []);
+        $this->monitor($writeToken)->none('POST', $path, [], $report->serialise());
     }
 
     /** Read whether the private-network monitor has a check waiting, with its report path and write token. */
@@ -121,7 +61,7 @@ final class PublicReadClient
     {
         $path = self::monitorPath($reportPath, self::PRIVATE_UPTIME_REPORTS, $writeToken);
 
-        return PrivateUptimeWork::fromPayload($this->http->object('GET', $path, [], null, $writeToken, []));
+        return PrivateUptimeWork::fromPayload($this->monitor($writeToken)->object('GET', $path));
     }
 
     /**
@@ -134,8 +74,8 @@ final class PublicReadClient
         if ($handoff->code === '' || trim($hubOrigin) === '') {
             throw new \InvalidArgumentException('custd: an AI owner handoff needs its code and the hub origin');
         }
-        $session = new AppHttp($origin, $this->transport);
-        $answer = $session->exchange('POST', SiteAIOwnerSession::PATH . '/redeem', [], http_build_query(['code' => $handoff->code]), '', [
+        $session = new ApiHttp($origin, '', $this->transport);
+        $answer = $session->exchange('POST', SiteAIOwnerSession::PATH . '/redeem', http_build_query(['code' => $handoff->code]), [
             'Content-Type' => 'application/x-www-form-urlencoded', 'Origin' => $hubOrigin,
         ]);
         if ($answer['status'] !== 303) {
@@ -143,7 +83,7 @@ final class PublicReadClient
             throw new \UnexpectedValueException("custd: the AI owner redeem answered HTTP {$answer['status']}, not 303");
         }
 
-        return new SiteAIOwnerSession($session, $origin, SiteAIOwnerSession::handleFrom($answer['headers'] ?? []));
+        return new SiteAIOwnerSession($session, $origin, SiteAIOwnerSession::handleFrom($answer['headers']));
     }
 
     /**
@@ -157,16 +97,21 @@ final class PublicReadClient
             throw new \InvalidArgumentException('custd: an AI owner session needs its handle');
         }
 
-        return new SiteAIOwnerSession(new AppHttp($origin, $this->transport), $origin, $handle, $binding);
+        return new SiteAIOwnerSession(new ApiHttp($origin, '', $this->transport), $origin, $handle, $binding);
     }
 
-    private static function statusPagePath(string $key): string
+    /** Refuses a value that is not a mobile error key, so no other credential is sent in its place. */
+    private static function assertMobileKey(#[\SensitiveParameter] string $mobileKey): void
     {
-        if (trim($key) === '') {
-            throw new \InvalidArgumentException('custd: a public status page needs its key');
+        if (preg_match('/^site_mk_[A-Za-z0-9_-]{32,128}$/D', $mobileKey) !== 1) {
+            throw new \InvalidArgumentException('custd: a mobile error report needs a site_mk_ mobile error key');
         }
+    }
 
-        return self::STATUS_PAGES . rawurlencode($key);
+    /** The transport that signs in with a monitor's write token. */
+    private function monitor(string $writeToken): ApiHttp
+    {
+        return new ApiHttp($this->apiBaseUrl, $writeToken, $this->transport);
     }
 
     /**

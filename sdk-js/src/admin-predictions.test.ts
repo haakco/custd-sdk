@@ -62,7 +62,7 @@ describe("CustdClient prediction admin", () => {
       "http://localhost:8080/api/v1/admin/measurement/predictions/definitions?companySlug=acme",
     );
     expect(fetchMock.mock.calls[1]?.[0]).toBe(
-      "http://localhost:8080/api/v1/admin/measurement/predictions/sources?companySlug=acme&pageSize=10&pageToken=next",
+      "http://localhost:8080/api/v1/admin/measurement/predictions/sources?pageSize=10&pageToken=next&companySlug=acme",
     );
     expect(fetchMock.mock.calls[2]?.[0]).toBe(
       "http://localhost:8080/api/v1/admin/measurement/predictions/definitions/definition-1/run-now?companySlug=acme",

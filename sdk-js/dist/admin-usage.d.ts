@@ -1,11 +1,18 @@
-import type { RequestOptions, StorageLimit, StorageMeasurementState } from "./index.js";
-/** The row cap the service applies when a request omits a limit. */
-export declare const USAGE_DEFAULT_LIMIT = 500;
-/** The most rows the usage endpoint returns in one request. */
-export declare const USAGE_MAX_LIMIT = 5000;
-/** How final one usage row is. The server derives it and owns its meaning. */
-export type UsageCompletenessState = "provisional" | "final" | "corrected" | "incomplete";
-/** One attributed usage quantity for one half-open UTC window. */
+import { type ApiRequester, type CompanyRequestOptions, type RequestOptions } from "./request.js";
+import type { StorageLimit, StorageMeasurementState } from "./shared-types.js";
+/** Response. */
+export type UsageReport = {
+    schemaVersion: string;
+    start: string;
+    end: string;
+    rows: UsageRow[];
+    totals: UsageTotal[];
+    sourceWatermark: number;
+    containsProvisional: boolean;
+    containsIncomplete: boolean;
+    companySlug?: string;
+};
+/** Row. */
 export type UsageRow = {
     accountCompanySlug: string;
     dataSpaceCompanySlug: string;
@@ -20,7 +27,54 @@ export type UsageRow = {
     correctionGeneration: number;
     calculationVersion: number;
 };
-/** A meter total across every row returned for the window. */
+/** Row completeness state. */
+export type UsageCompletenessState = "provisional" | "final" | "corrected" | "incomplete";
+/** Storage usage breakdown. */
+export type StorageUsageBreakdown = {
+    dbCoreLogicalBytes: number;
+    dbRawInlineLogicalBytes: number;
+    s3RawBytes: number;
+    s3ParquetArchiveBytes: number;
+    s3RawObjectCount: number;
+    s3ParquetArchiveObjectCount: number;
+    parquetArchiveAttribution: string;
+};
+/** Storage usage summary. */
+export type StorageUsageSummary = {
+    tenantCount: number;
+    tenants: TenantStorageUsage[];
+    retainedLogicalBytes: number;
+    attributedStorageBytes: number;
+    retainedEventCount: number;
+    effectiveLimitBytes: number;
+    percentUsed: number;
+    remainingBytes: number;
+    warning: boolean;
+    warningState: string;
+    /** Older of the retained and attributed measurements; 0001-01-01T00:00:00Z until both exist. */
+    measuredAt: string;
+    measurementState: StorageMeasurementState;
+    breakdown?: StorageUsageBreakdown;
+};
+/** Tenant storage usage. */
+export type TenantStorageUsage = {
+    companySlug: string;
+    companyName: string;
+    limit: StorageLimit;
+    retainedLogicalBytes: number;
+    attributedStorageBytes: number;
+    retainedEventCount: number;
+    effectiveLimitBytes: number;
+    percentUsed: number;
+    remainingBytes: number;
+    warning: boolean;
+    warningState: string;
+    /** Older of the retained and attributed measurements; 0001-01-01T00:00:00Z until both exist. */
+    measuredAt: string;
+    measurementState: StorageMeasurementState;
+    breakdown?: StorageUsageBreakdown;
+};
+/** Total. */
 export type UsageTotal = {
     accountCompanySlug: string;
     dataSpaceCompanySlug: string;
@@ -28,97 +82,42 @@ export type UsageTotal = {
     unit: string;
     quantity: number;
 };
-/** Attributed usage for the token's own tenant. */
-export type UsageReport = {
-    schemaVersion: string;
+/** What `listUsage` asks for. */
+export type UsageAdminQuery = {
+    /** Account or data-space slug for system-admin filtering. */
     companySlug?: string;
-    start: string;
-    end: string;
-    rows: UsageRow[];
-    totals: UsageTotal[];
-    sourceWatermark: number;
-    containsProvisional: boolean;
-    containsIncomplete: boolean;
-};
-/**
- * Narrows and bounds the usage window.
- *
- * Omitting `start` and `end` uses the service default, the trailing 30 days
- * ending now; omitting `limit` uses {@link USAGE_DEFAULT_LIMIT}.
- */
-export type UsageQuery = {
+    /** Optional meter slug. */
     meterSlug?: string;
     /** Inclusive RFC3339 UTC window start. */
     start?: string;
     /** Exclusive RFC3339 UTC window end. */
     end?: string;
-    /** Maximum rows, between 1 and {@link USAGE_MAX_LIMIT}. */
+    /** Maximum 5,000 rows. */
     limit?: number;
 };
-/** A usage window for the system-admin views, optionally narrowed to one company. */
-export type UsageAdminQuery = UsageQuery & {
-    companySlug?: string;
+/** What `get` asks for. */
+export type UsageQuery = {
+    /** Optional meter slug. */
+    meterSlug?: string;
+    /** Inclusive RFC3339 UTC window start. */
+    start?: string;
+    /** Exclusive RFC3339 UTC window end. */
+    end?: string;
+    /** Maximum 5,000 rows. */
+    limit?: number;
 };
-/** Where a tenant's retained bytes are held. */
-export type StorageUsageBreakdown = {
-    dbCoreLogicalBytes: number;
-    dbRawInlineLogicalBytes: number;
-    s3RawBytes: number;
-    s3RawObjectCount: number;
-    s3ParquetArchiveBytes: number;
-    s3ParquetArchiveObjectCount: number;
-    parquetArchiveAttribution: string;
-};
-/** One tenant's retained storage against its limit. */
-export type TenantStorageUsage = {
-    companySlug: string;
-    companyName: string;
-    attributedStorageBytes: number;
-    retainedLogicalBytes: number;
-    retainedEventCount: number;
-    effectiveLimitBytes: number;
-    remainingBytes: number;
-    percentUsed: number;
-    warning: boolean;
-    warningState: string;
-    limit: StorageLimit;
-    measuredAt: string;
-    measurementState: StorageMeasurementState;
-    breakdown?: StorageUsageBreakdown;
-};
-/** Retained storage across every tenant. */
-export type StorageUsageSummary = {
-    tenantCount: number;
-    attributedStorageBytes: number;
-    retainedLogicalBytes: number;
-    retainedEventCount: number;
-    effectiveLimitBytes: number;
-    remainingBytes: number;
-    percentUsed: number;
-    warning: boolean;
-    warningState: string;
-    measuredAt: string;
-    measurementState: StorageMeasurementState;
-    breakdown?: StorageUsageBreakdown;
-    tenants: TenantStorageUsage[];
-};
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
+/** Metered usage and stored data. */
 export declare class UsageAdminClient {
     private readonly request;
-    constructor(request: AdminRequester);
-    /**
-     * Return the attributed usage for the token's own tenant. The tenant is
-     * derived from the credential, so the caller never supplies a company slug.
-     */
-    get(query?: UsageQuery, options?: RequestOptions): Promise<UsageReport>;
-    /** System administrators: attributed usage across tenants, or one company's. */
+    constructor(request: ApiRequester);
+    /** List reconciled usage. */
     listUsage(query?: UsageAdminQuery, options?: RequestOptions): Promise<UsageReport>;
-    /** System administrators: the same rows as `listUsage`, as a JSON billing export. */
+    /** Export reconciled usage. */
     exportUsage(query?: UsageAdminQuery, options?: RequestOptions): Promise<UsageReport>;
-    /** System administrators: retained storage for every tenant. */
-    listStorageUsage(options?: RequestOptions): Promise<StorageUsageSummary>;
-    /** The token's own tenant's retained storage. */
+    /** Get current tenant usage. */
+    get(query?: UsageQuery, options?: CompanyRequestOptions): Promise<UsageReport>;
+    /** List tenant storage usage. */
+    listStorageUsage(options?: CompanyRequestOptions): Promise<StorageUsageSummary>;
+    /** Get current tenant storage usage. */
     getRetainedUsage(options?: RequestOptions): Promise<TenantStorageUsage>;
-    private adminUsage;
 }
-export {};

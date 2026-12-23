@@ -95,7 +95,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api PATCH /api/v1/admin/oauth-clients/{clientId}/scopes",
 		path: "/api/v1/admin/oauth-clients/a1/scopes",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.OAuthClients.UpdateScopes(context.Background(), "a1", AdminOAuthClientUpdateScopesRequest{})
+			_, err := e.client.Admin.OAuthClients.UpdateScopes(context.Background(), "a1", AdminOAuthClientUpdateScopesRequest{Scopes: []string{"events.write"}})
 			return err
 		},
 	},
@@ -143,7 +143,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/sites",
 		path: "/api/v1/admin/sites",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.Sites.Create(context.Background(), AdminSiteCreate{})
+			_, err := e.client.Admin.Sites.Create(context.Background(), AdminSiteCreate{Environment: "production"})
 			return err
 		},
 	},
@@ -213,8 +213,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/schema/{tenantSlug}/{eventType}/register",
 		path: "/api/v1/admin/schema/a1/a2/register",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.Schemas.Register(context.Background(), "a1", "a2", AdminSchemaRegister{})
-			return err
+			return e.client.Admin.Schemas.Register(context.Background(), "a1", "a2", AdminSchemaRegister{})
 		},
 	},
 	{
@@ -322,7 +321,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/archive",
 		path: "/api/v1/admin/measurement/predictions/definitions/a2/archive",
 		call: func(e *surfaceEnv) error {
-			return e.client.Admin.Predictions.ArchiveDefinition(context.Background(), "a1", "a2")
+			return e.client.Admin.Predictions.ArchiveDefinition(context.Background(), "a1", "a2", PredictionPauseRequest{})
 		},
 	},
 	{
@@ -344,7 +343,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/measurement/predictions/sources",
 		path: "/api/v1/admin/measurement/predictions/sources",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.Predictions.CreateSignalSource(context.Background(), "a1", PredictionSignalSourceCreateRequest{})
+			_, err := e.client.Admin.Predictions.CreateSignalSource(context.Background(), "a1", PredictionSignalSourceCreateRequest{Configuration: &PredictionSourceConfig{}})
 			return err
 		},
 	},
@@ -431,7 +430,9 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/publish",
 		path: "/api/v1/admin/measurement/predictions/definitions/a2/publish",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.Predictions.PublishVersion(context.Background(), "a1", "a2", PredictionVersionPublishRequest{})
+			_, err := e.client.Admin.Predictions.PublishVersion(context.Background(), "a1", "a2", PredictionVersionPublishRequest{
+				Definition: map[string]any{"kind": "duration"},
+			})
 			return err
 		},
 	},
@@ -439,7 +440,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/resume",
 		path: "/api/v1/admin/measurement/predictions/definitions/a2/resume",
 		call: func(e *surfaceEnv) error {
-			return e.client.Admin.Predictions.ResumeDefinition(context.Background(), "a1", "a2")
+			return e.client.Admin.Predictions.ResumeDefinition(context.Background(), "a1", "a2", PredictionPauseRequest{})
 		},
 	},
 	{
@@ -557,7 +558,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api PUT /api/v1/admin/privacy/rules",
 		path: "/api/v1/admin/privacy/rules",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.Privacy.SetRules(context.Background(), PrivacyRules{})
+			_, err := e.client.Admin.Privacy.SetRules(context.Background(), PrivacyRulesReplaceRequest{})
 			return err
 		},
 	},
@@ -763,7 +764,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/offboarding",
 		path: "/api/v1/admin/offboarding",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.Offboarding.RequestOffboarding(context.Background(), OffboardingRequestCreate{})
+			_, err := e.client.Admin.Offboarding.RequestOffboarding(context.Background(), OffboardingRequestCreate{}, "")
 			return err
 		},
 	},
@@ -907,15 +908,15 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/tenant-storage-locations",
 		path: "/api/v1/tenant-storage-locations",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.TenantStorage.Create(context.Background(), TenantStorageCreateRequest{})
+			_, err := e.client.Admin.TenantStorage.Create(context.Background())
 			return err
 		},
 	},
 	{
 		id:   "admin-api GET /api/v1/tenant-storage-locations/{id}",
-		path: "/api/v1/tenant-storage-locations/a1",
+		path: "/api/v1/tenant-storage-locations/1",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.TenantStorage.Get(context.Background(), "a1")
+			_, err := e.client.Admin.TenantStorage.Get(context.Background(), 1)
 			return err
 		},
 	},
@@ -929,9 +930,9 @@ var adminSurfaceRows = []surfaceRow{
 	},
 	{
 		id:   "admin-api DELETE /api/v1/tenant-storage-locations/{id}",
-		path: "/api/v1/tenant-storage-locations/a1",
+		path: "/api/v1/tenant-storage-locations/1",
 		call: func(e *surfaceEnv) error {
-			return e.client.Admin.TenantStorage.Revoke(context.Background(), "a1")
+			return e.client.Admin.TenantStorage.Revoke(context.Background(), 1)
 		},
 	},
 	{
@@ -1402,7 +1403,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/notification-webhooks",
 		path: "/api/v1/admin/notification-webhooks",
 		call: func(e *surfaceEnv) error {
-			_, _, err := e.client.Admin.Webhooks.Create(context.Background(), NotificationWebhookCreateRequest{})
+			_, _, err := e.client.Admin.Webhooks.Create(context.Background(), NotificationWebhookCreateRequest{CompanySlug: "a1"})
 			return err
 		},
 	},
@@ -1450,7 +1451,9 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api PATCH /api/v1/admin/environment-policy",
 		path: "/api/v1/admin/environment-policy",
 		call: func(e *surfaceEnv) error {
-			_, _, err := e.client.Admin.EnvironmentPolicy.Update(context.Background(), "a1", EnvironmentPolicyUpdateRequest{})
+			autoCreate := true
+			_, _, err := e.client.Admin.EnvironmentPolicy.Update(context.Background(), "a1",
+				EnvironmentPolicyUpdateRequest{AutoCreateEnvironments: &autoCreate})
 			return err
 		},
 	},
@@ -1516,7 +1519,9 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/users/{userUuid}/memberships",
 		path: "/api/v1/admin/users/a1/memberships",
 		call: func(e *surfaceEnv) error {
-			_, _, err := e.client.Admin.AdminUsers.AddMembership(context.Background(), "a1", AdminUserMembershipCreateRequest{})
+			_, _, err := e.client.Admin.AdminUsers.AddMembership(context.Background(), "a1", AdminUserMembershipCreateRequest{
+				Roles: []string{TenantRoleTenantAnalyst},
+			})
 			return err
 		},
 	},
@@ -1524,7 +1529,9 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/users",
 		path: "/api/v1/admin/users",
 		call: func(e *surfaceEnv) error {
-			_, _, err := e.client.Admin.AdminUsers.Create(context.Background(), AdminUserCreateRequest{})
+			_, _, err := e.client.Admin.AdminUsers.Create(context.Background(), AdminUserCreateRequest{
+				CompanySlug: "a1", Roles: []string{TenantRoleTenantAnalyst},
+			})
 			return err
 		},
 	},
@@ -1597,7 +1604,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api PUT /api/v1/admin/users/{userUuid}",
 		path: "/api/v1/admin/users/a1",
 		call: func(e *surfaceEnv) error {
-			_, _, err := e.client.Admin.AdminUsers.Update(context.Background(), "a1", nil)
+			_, _, err := e.client.Admin.AdminUsers.Update(context.Background(), "a1", []string{TenantRoleTenantAnalyst})
 			return err
 		},
 	},
@@ -1685,7 +1692,7 @@ var adminSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/scheduled-tasks/{taskName}/run",
 		path: "/api/v1/admin/scheduled-tasks/a1/run",
 		call: func(e *surfaceEnv) error {
-			_, _, err := e.client.Admin.System.RunScheduledTaskWithOptions(context.Background(), "a1", &ScheduledTaskRunRequest{Force: true})
+			_, _, err := e.client.Admin.System.RunScheduledTaskWithOptions(context.Background(), "a1", ScheduledTaskRunRequest{Force: new(true)})
 			return err
 		},
 	},

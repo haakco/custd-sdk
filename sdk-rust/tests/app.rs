@@ -6,8 +6,9 @@ use support::{FakeServer, answer};
 #[test]
 fn reads_the_discovery_file() {
     let discovery = r#"{"apiBaseUrl":"https://api.custd.com","host":"counter.apps.custd.com","siteUuid":"s-1",
-"browserKey":"site_pk_1","environment":"prod","capabilities":["app_data","sign_in"],
+"browserKey":"site_pk_1","environment":"prod","identityMode":"signed_in","capabilities":["app_data","sign_in"],
 "signIn":{"issuer":"https://auth","authorizationEndpoint":"https://auth/a","tokenEndpoint":"https://auth/t",
+"endSessionEndpoint":"https://auth/l","postLogoutRedirectUri":"https://counter.apps.custd.com/",
 "clientId":"c-1","audience":"aud","redirectUri":"https://counter.apps.custd.com/cb"},
 "allowedOrigins":["https://counter.apps.custd.com"],"newerField":1}"#;
     let server = FakeServer::start(vec![answer(200, discovery)]);

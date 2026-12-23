@@ -17,9 +17,7 @@ pub fn rows() -> Vec<Row> {
         row(
             "admin-api GET /api/v1/admin/retention/policies/{tenantSlug}",
             "/api/v1/admin/retention/policies/t-1",
-            |c| {
-                drop(c.custd.get_retention_policy("t-1", &body::<RetentionPolicyUpsertRequest>(r#"{"legalHold":true,"maxAgeSeconds":1,"precedence":1,"retentionClass":"raw","scope":"tenant"}"#)))
-            },
+            |c| drop(c.custd.get_retention_policy("t-1")),
             round_trip::<RetentionPoliciesEnvelope>,
         ),
         row(
@@ -33,9 +31,7 @@ pub fn rows() -> Vec<Row> {
         bodiless(
             "admin-api DELETE /api/v1/admin/retention/policies/{tenantSlug}",
             "/api/v1/admin/retention/policies/t-1",
-            |c| {
-                drop(c.custd.delete_retention_policy("t-1", &body::<RetentionPolicyUpsertRequest>(r#"{"legalHold":true,"maxAgeSeconds":1,"precedence":1,"retentionClass":"raw","scope":"tenant"}"#)))
-            },
+            |c| drop(c.custd.delete_retention_policy("t-1")),
         ),
     ]
 }

@@ -33,6 +33,7 @@
       "redistributionMode": "example",
       "thresholdCues": [
         {
+          "remainingFractionBps": 1,
           "remainingMs": 1,
           "severity": "info"
         }
@@ -48,10 +49,8 @@
   },
   "minimal": {
     "definition": {
-      "autoAdvance": true,
-      "blocks": null,
-      "horizonMs": 1,
-      "redistributionMode": "example"
+      "blocks": [],
+      "horizonMs": 1
     },
     "description": "example",
     "draftRevision": 1,

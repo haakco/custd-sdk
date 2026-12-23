@@ -2,14 +2,16 @@
 """Refresh the SDK API contract snapshot from the route list and OpenAPI Custd publishes.
 
 Writes contract-fixtures/api/operations.json (every public operation, its declared query
-parameters, and whether the SDKs must cover it) and contract-fixtures/api/examples/<operationId>.json (a minimal and a maximal success
-response generated from the OpenAPI schema, for the SDK decode tests).
+parameters and JSON body fields, and whether the SDKs must cover it) and contract-fixtures/api/examples/<operationId>.json (a minimal and a maximal success
+response generated from the OpenAPI schema, for the SDK decode tests). Also writes
+contract-fixtures/api/openapi/<service>.json: the part of each service's description that holds the
+operations every SDK must cover, which tools/sdkgen generates the SDK clients from.
 
 The source is Custd's published docs directory: https://custd.com/docs/openapi, or a Custd
 checkout's packages/frontend/docs-site/static/openapi before it is deployed.
 
---keep-from names main's contract-fixtures/api: rows main added ahead of a Custd deploy, and their
-examples, stay until Custd publishes them, so a refresh never deletes them.
+--keep-from names main's contract-fixtures/api: rows main added ahead of a Custd deploy, with their
+examples and descriptions, stay until Custd publishes them, so a refresh never deletes them.
 
 Run: uv run --with pyyaml python scripts/sync-api-contract.py --source https://custd.com/docs/openapi
 """
@@ -21,10 +23,16 @@ import hashlib
 import json
 import re
 import shutil
+import sys
 import urllib.request
 from pathlib import Path
 
 import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+SDKGEN = ROOT / "tools" / "sdkgen"
+sys.path.insert(0, str(SDKGEN))
+from description import references, trim
 
 SERVICES = (
     "admin-api",
@@ -49,10 +57,22 @@ OPENAPI: dict[str, tuple[str, ...]] = {
     "processing-api": ("processing-api.openapi.yaml",),
     "project-secrets": ("project-secrets.openapi.yaml",),
 }
+# Every published description, for the generated clients.
+DESCRIPTIONS = (
+    "admin-api",
+    "analytics-api",
+    "billing",
+    "files-api",
+    "ingest-api",
+    "notification-api",
+    "processing-api",
+    "project-secrets",
+    "schema-registry",
+    "support-api",
+)
 OPERATIONS = "api-operations.json"
 INFRASTRUCTURE = re.compile(r"^/(debug|internal|metrics|health|healthz|readyz|ready)(/|$)")
 METHODS = ("get", "post", "put", "patch", "delete")
-ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "contract-fixtures" / "api"
 
 
@@ -160,13 +180,13 @@ def fetch(source: str, name: str) -> bytes:
         return response.read()
 
 
-def openapi_operations(inputs: dict[str, bytes]) -> tuple[dict, dict]:
+def openapi_operations(documents: dict[str, dict]) -> tuple[dict, dict]:
     """Maps (service, METHOD, path) to the OpenAPI operation, and the schemas by service."""
     operations, schemas = {}, {}
     for service, names in OPENAPI.items():
         merged_schemas: dict = {}
         for name in names:
-            document = yaml.safe_load(inputs[name].decode("utf-8"))
+            document = documents[name]
             merged_schemas.update(document.get("components", {}).get("schemas", {}))
             for path, item in document.get("paths", {}).items():
                 for method in METHODS:
@@ -183,6 +203,47 @@ def query_parameters(operation: dict) -> list[dict]:
         for p in operation.get("parameters", [])
         if p.get("in") == "query"
     ]
+
+
+def body_fields(operation: dict, schemas: dict) -> list[dict]:
+    """The top-level fields of a JSON object body, so each SDK can prove what it sends. A body that is
+    not an object with named fields, such as an upload or a free-form map, declares none."""
+    body = operation.get("requestBody", {})
+    schema = body.get("content", {}).get("application/json", {}).get("schema", {})
+    while "$ref" in schema:
+        schema = schemas[schema["$ref"].rsplit("/", 1)[-1]]
+    if schema.get("additionalProperties"):
+        return []
+    required = set(schema.get("required") or []) if body.get("required") else set()
+    return [{"name": name, "required": name in required}
+            for name in schema.get("properties") or {} if name != "$schema"]
+
+
+def write_descriptions(documents: dict[str, dict], entries: list[dict], keep_from: Path | None) -> None:
+    """The operations every SDK must cover, with the schemas they use, one file per service."""
+    wanted = {(e["method"], e["path"]) for e in entries if e["sdk"] == "required"}
+    trimmed = {service: trim(documents[f"{service}.openapi.yaml"], wanted) for service in DESCRIPTIONS}
+    if keep_from:
+        keep_unpublished_descriptions(trimmed, wanted, keep_from)
+    shutil.rmtree(OUT / "openapi", ignore_errors=True)
+    (OUT / "openapi").mkdir()
+    for service, description in trimmed.items():
+        if description["paths"]:
+            (OUT / "openapi" / f"{service}.json").write_text(json.dumps(description, indent=2) + "\n", encoding="utf-8")
+
+
+def keep_unpublished_descriptions(trimmed: dict[str, dict], wanted: set[tuple[str, str]], keep_from: Path) -> None:
+    """Adds the operations keep_from describes that Custd does not publish yet, and the schemas they still lack."""
+    published = {(method.upper(), path) for description in trimmed.values()
+                 for path, item in description["paths"].items() for method in item}
+    for file in sorted((keep_from / "openapi").glob("*.json")):
+        kept = trim(json.loads(file.read_text(encoding="utf-8")), wanted - published)
+        description = trimmed[file.stem]
+        for path, item in kept["paths"].items():
+            description["paths"].setdefault(path, {}).update(item)
+        schemas = kept["components"]["schemas"] | description["components"]["schemas"]
+        # A published schema replaces the kept one, and may no longer reach everything the kept one did.
+        description["components"]["schemas"] = {n: schemas[n] for n in sorted(references(description["paths"], schemas))}
 
 
 def success_schema(operation: dict) -> dict | None:
@@ -218,10 +279,10 @@ def main() -> None:
     source = args.source.rstrip("/")
     if "://" not in source:
         source = Path(source).resolve().as_uri()
-    openapi_names = {name for names in OPENAPI.values() for name in names}
-    inputs = {name: fetch(source, name) for name in (OPERATIONS, *sorted(openapi_names))}
+    inputs = {name: fetch(source, name) for name in (OPERATIONS, *(f"{s}.openapi.yaml" for s in DESCRIPTIONS))}
     catalogue = json.loads(inputs[OPERATIONS].decode("utf-8"))
-    by_route, schemas = openapi_operations(inputs)
+    documents = {name: yaml.safe_load(data.decode("utf-8")) for name, data in inputs.items() if name != OPERATIONS}
+    by_route, schemas = openapi_operations(documents)
 
     examples_dir = OUT / "examples"
     shutil.rmtree(examples_dir, ignore_errors=True)
@@ -243,6 +304,9 @@ def main() -> None:
             query = query_parameters(spec)
             if query:
                 entry["query"] = query
+            fields = body_fields(spec, schemas[op["service"]])
+            if fields:
+                entry["body"] = fields
             schema = success_schema(spec)
             if schema and not reason:
                 builder = Examples(schemas[op["service"]])
@@ -262,6 +326,7 @@ def main() -> None:
         "operations": entries,
     }
     (OUT / "operations.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    write_descriptions(documents, entries, args.keep_from)
     required = sum(e["sdk"] == "required" for e in entries)
     print(f"{len(entries)} operations, {required} required, {len(entries) - required} excluded")
     for row in kept:

@@ -64,9 +64,7 @@ pub fn rows() -> Vec<Row> {
             |c| {
                 drop(c.custd.update_oauth_client_scopes(
                     "c-1",
-                    &body::<OAuthClientUpdateScopesRequest>(
-                        r#"{"companySlug":"x","profile":"x","scopes":[]}"#,
-                    ),
+                    &body::<OAuthClientUpdateScopesRequest>(r#"{"scopes":[]}"#),
                 ))
             },
             round_trip::<OAuthClient>,

@@ -1,8 +1,3 @@
-/**
- * Pre-sign-in mobile error capture client and React Native global/rejection hook.
- * Strictly posts allowlisted, message-free, PII-free payloads authenticated with a
- * `site_mk_` key to `POST /api/v1/errors/mobile/intake`.
- */
 const MOBILE_ERROR_INTAKE_PATH = "/api/v1/errors/mobile/intake";
 const MOBILE_KEY_HEADER = "X-Custd-Mobile-Key";
 const DEFAULT_TIMEOUT_MS = 2000;

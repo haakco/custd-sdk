@@ -10,6 +10,9 @@ use HaakCo\Custd\Admin\SiteDomain\SiteAIOwnerHandoff;
 use HaakCo\Custd\Admin\SiteDomain\SiteHeartbeatOutcome;
 use HaakCo\Custd\Admin\SiteDomain\SiteHeartbeatReport;
 use HaakCo\Custd\CustdClient;
+use HaakCo\Custd\ErrorTracking\CaptureMode;
+use HaakCo\Custd\ErrorTracking\MobileErrorFrame;
+use HaakCo\Custd\ErrorTracking\MobileErrorReport;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -79,6 +82,29 @@ final class CredentialFreeRoutesTest extends TestCase
 
         $this->expectExceptionMessage('custd: a monitor report needs its /api/v1/site-private-uptime-reports/<tenant>/<monitor> path');
         $reads->getPrivateUptimeWork('/api/v1/site-heartbeat-reports/acme/m-1', self::TOKEN);
+    }
+
+    public function testAMobileErrorCarriesOnlyItsMobileKey(): void
+    {
+        $key = 'site_mk_' . str_repeat('a', 32);
+        $report = new MobileErrorReport('ios', 'TypeError', [new MobileErrorFrame('App.swift', 7, 0)], CaptureMode::Unhandled, 'production', release: '1.0.0');
+        $reads = self::client($calls, [['status' => 202, 'body' => json_encode(['eventId' => 'e-1', 'accepted' => true])]])->publicReads();
+
+        self::assertTrue($reads->submitMobileError($key, $report)->accepted);
+        self::assertSame(self::BASE . '/api/v1/errors/mobile/intake', $calls[0]['url']);
+        self::assertSame('', $calls[0]['bearer']);
+        self::assertSame($key, $calls[0]['headers']['X-Custd-Mobile-Key']);
+        self::assertSame([
+            'platform' => 'ios',
+            'exceptionType' => 'TypeError',
+            'frames' => [['filename' => 'App.swift', 'lineno' => 7, 'colno' => 0]],
+            'mode' => 'unhandled',
+            'environment' => 'production',
+            'release' => '1.0.0',
+        ], $calls[0]['body']);
+
+        $this->expectExceptionMessage('custd: a mobile error report needs a site_mk_ mobile error key');
+        $reads->submitMobileError('site_pk_wrong', $report);
     }
 
     /** @return array<string, mixed> */

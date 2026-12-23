@@ -11,13 +11,4 @@ final readonly class CampaignLeadScoreFilter
         public ?int $limit = null,
     ) {
     }
-
-    /** @return array<string, string|int|null> */
-    public function toQuery(): array
-    {
-        return [
-            'email' => $this->email,
-            'limit' => $this->limit,
-        ];
-    }
 }

@@ -886,8 +886,11 @@ root entry would add the whole SDK to the bundle.
 Use `createErrorCaptureEvent({ error, mode }, { environment, release })` to
 format a sanitized `ErrorCaptureEvent` for an application-authenticated relay.
 It keeps only the exception type and bounded code basenames/line/column locations,
-including Hermes and Metro bundle locations. Messages, full paths, request data,
-and user context are excluded. Without `eventId`, it needs no `crypto`, DOM,
+including Hermes and Metro bundle locations. Full paths, request data and user
+context are excluded. The message is excluded too unless you pass
+`includeErrorMessage: true`, which adds a scrubbed `message` that the relay sends
+only when its own client has `includeErrorMessage` on. Scrubbing cannot recognize
+names or street addresses. Without `eventId`, it needs no `crypto`, DOM,
 `TextEncoder`, or fetch globals; the relay generates the ID and supplies its own
 server-only Site credential. A relay calls Go `CaptureEvent`, PHP
 `Client::captureEvent`, Python `capture_event` or, in Node,

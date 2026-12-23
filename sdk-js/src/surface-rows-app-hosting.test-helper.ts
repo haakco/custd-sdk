@@ -165,6 +165,56 @@ export const appHostingRows: RowArea = {
           confirm: true,
         }),
     },
+    {
+      id: `app-delivery GET ${root}/database-backup-sources`,
+      params,
+      call: (c) => c.custd.appHosting.listAppHostingDatabaseBackupSources(env),
+    },
+    {
+      id: `app-delivery POST ${root}/database-backup-sources/refresh`,
+      params,
+      call: (c) => c.custd.appHosting.refreshAppHostingDatabaseBackupSources(env),
+    },
+    {
+      id: `app-delivery GET ${root}/org-databases`,
+      params,
+      call: (c) => c.custd.appHosting.listAppHostingOrgDatabases(env),
+    },
+    {
+      id: `app-delivery POST ${root}/org-databases`,
+      params,
+      call: (c) => c.custd.appHosting.ensureAppHostingOrgDatabase(env, "org-1"),
+    },
+    {
+      id: `app-delivery GET ${root}/org-databases/{organisationUuid}`,
+      params: { ...params, organisationUuid: "org-1" },
+      call: (c) => c.custd.appHosting.getAppHostingOrgDatabase(env, "org-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/org-databases/{organisationUuid}/restore`,
+      params: { ...params, organisationUuid: "org-1" },
+      call: (c) => c.custd.appHosting.restoreAppHostingOrgDatabase(env, "org-1", { confirm: true }),
+    },
+    {
+      id: `app-delivery POST ${root}/org-databases/{organisationUuid}/retire`,
+      params: { ...params, organisationUuid: "org-1" },
+      call: (c) => c.custd.appHosting.retireAppHostingOrgDatabase(env, "org-1", { confirm: true }),
+    },
+    {
+      id: `app-delivery POST ${root}/org-databases/migrate`,
+      params,
+      call: (c) => c.custd.appHosting.startAppHostingOrgDatabaseFleetMigration(env, "1.2.0"),
+    },
+    {
+      id: `app-delivery GET ${root}/org-databases/migrations/{migrationUuid}`,
+      params: { ...params, migrationUuid: "migration-1" },
+      call: (c) => c.custd.appHosting.getAppHostingOrgDatabaseFleetMigration(env, "migration-1"),
+    },
+    {
+      id: `app-delivery POST ${root}/org-databases/migrations/{migrationUuid}/retry`,
+      params: { ...params, migrationUuid: "migration-1" },
+      call: (c) => c.custd.appHosting.retryAppHostingOrgDatabaseFleetMigration(env, "migration-1"),
+    },
   ],
   decoded: [],
 };

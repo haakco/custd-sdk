@@ -6,8 +6,8 @@ use custd_sdk::{
     AuditEventExport, AuditEventsFormat, AuditListResponse, ImpersonationSession,
     ImpersonationSessionCreateRequest, ImpersonationSessionListResponse, ImpersonationSessionState,
     NotificationDeliveryReplayRequest, OffboardingDownload, PrivacyErasureForceResponse,
-    ProducerProvisionRequest, RetentionRunListResponse, RetentionRunPreview,
-    ScheduledTaskDetailResponse, ScheduledTaskRunResponse,
+    ProducerProvisionRequest, ProducerProvisionResponse, RetentionRunListResponse,
+    RetentionRunPreview, ScheduledTaskDetailResponse, ScheduledTaskRunResponse,
 };
 
 use super::{audit_query, round_trip};
@@ -99,13 +99,14 @@ pub fn rows() -> Vec<Row> {
             |c| drop(c.custd.force_privacy_erasure("r-1", Some("acme"))),
             round_trip::<PrivacyErasureForceResponse>,
         ),
-        bodiless(
+        row(
             "admin-api POST /api/v1/managed-audit/provision",
             "/api/v1/managed-audit/provision",
             |c| {
                 let request = ProducerProvisionRequest::default();
                 drop(c.custd.provision_managed_audit_producer(&request))
             },
+            round_trip::<ProducerProvisionResponse>,
         ),
         row(
             "admin-api GET /api/v1/admin/audit/events/export",

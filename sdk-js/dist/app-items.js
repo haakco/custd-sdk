@@ -1,6 +1,7 @@
+import { APP_LINK_ROLES } from "./admin-auth-project-calls.js";
+import { APP_ALERT_ERROR_CODES } from "./app-alerts.js";
 // Shared DTOs, problem codes and link helpers for app items. Link tokens travel only in the
 // Authorization header: never in a URL, a log line or an error message.
-import { APP_ALERT_ERROR_CODES } from "./app-alerts.js";
 export const APP_ITEM_SITE_KEY_HEADER = "X-Custd-Site-Key";
 /** Carries the signed-in user's access token beside the link token. */
 export const APP_ITEM_USER_TOKEN_HEADER = "X-Custd-User-Token";
@@ -9,24 +10,9 @@ export const APP_ITEM_OWNERSHIPS = {
     yours: "yours",
     other: "other",
 };
-export const APP_ITEM_KINDS = {
-    measurementProject: "measurement_project",
-    linkCollection: "link_collection",
-    uncertaintyModel: "uncertainty_model",
-    plan: "plan",
-};
-export const APP_LINK_ROLES = {
-    owner: "owner",
-    share: "share",
-};
 export const APP_MEASUREMENT_PROJECT_KINDS = {
     deadlineForecast: "deadline_forecast",
     runwayForecast: "runway_forecast",
-};
-export const APP_FORECAST_METHODS = {
-    bootstrapQuantile: "bootstrap_quantile",
-    bayesianLinearRegression: "bayesian_linear_regression",
-    seasonal7Day: "seasonal_7_day",
 };
 /** Problem codes the app routes answer with. */
 export const APP_ITEM_ERROR_CODES = {

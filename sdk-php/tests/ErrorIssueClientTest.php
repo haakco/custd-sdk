@@ -120,8 +120,8 @@ final class ErrorIssueClientTest extends TestCase
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($sitePayload)],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['suggestions' => [['siteUuid' => 'site-1', 'siteName' => 'Web', 'environment' => 'prod', 'candidates' => [['environmentId' => 'env-1', 'appSlug' => 'meridian', 'appName' => 'Meridian', 'environmentSlug' => 'prod', 'environmentName' => 'Production', 'reason' => 'origin', 'score' => 90]]]]])],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($sitePayload)],
-            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['created' => true, 'site' => $sitePayload, 'writeKey' => 'site_pk_secret'])],
-            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['writeKey' => 'site_pk_rotated'])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['created' => true, 'site' => $sitePayload, 'writeKey' => 'site_pk_secret', 'synced' => true])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['writeKey' => 'site_pk_rotated', 'synced' => false])],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($sitePayload)],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($recipientsPayload)],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($recipientsPayload)],
@@ -158,7 +158,10 @@ final class ErrorIssueClientTest extends TestCase
         self::assertSame('site_pk_secret', $ensured->writeKey);
         self::assertSame('site-1', $ensured->site->siteUuid);
 
-        self::assertSame('site_pk_rotated', $client->rotateEnvironmentServerErrorSiteKey('env-1', 'acme')->writeKey);
+        self::assertTrue($ensured->synced);
+        $rotated = $client->rotateEnvironmentServerErrorSiteKey('env-1', 'acme');
+        self::assertSame('site_pk_rotated', $rotated->writeKey);
+        self::assertFalse($rotated->synced);
         self::assertTrue($client->setEnvironmentServerErrorSiteEnabled('env-1', new ServerErrorSiteEnabledRequest(false), 'acme')->enabled);
 
         $gotRecipients = $client->getEnvironmentAlertRecipients('env-1', 'acme');
@@ -213,12 +216,11 @@ final class ErrorIssueClientTest extends TestCase
             'expiresAt' => '2026-12-28T00:00:00Z',
             'format' => ErrorIssueExportFormat::CSV,
             'issueCount' => 12,
-            'objectKey' => 'exports/exp-1.csv',
             'status' => ErrorIssueExportStatus::COMPLETED,
             'uuid' => 'exp-1',
         ];
         $queue = [
-            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['sourceMaps' => [$sourceMap]])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['sourceMaps' => [$sourceMap], 'truncated' => true])],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($sourceMap)],
             ['status' => 204, 'headers' => [], 'body' => ''],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['deletedCount' => 2])],
@@ -244,6 +246,7 @@ final class ErrorIssueClientTest extends TestCase
         $listedMaps = $client->listSourceMaps('site-1', '1.2.3', 'acme');
         self::assertCount(1, $listedMaps->sourceMaps);
         self::assertSame('sm-1', $listedMaps->sourceMaps[0]->uuid);
+        self::assertTrue($listedMaps->truncated);
 
         $uploaded = $client->uploadSourceMap(new SourceMapUploadRequest('dist/app.js.map', '{"version":3}', '1.2.3', 'site-1'), 'acme');
         self::assertSame(128, $uploaded->byteSize);
@@ -268,14 +271,14 @@ final class ErrorIssueClientTest extends TestCase
         }
 
         self::assertSame('GET', $calls[0]['method']);
-        self::assertSame('https://api.example.test/api/v1/error-sourcemaps?companySlug=acme&siteUuid=site-1&releaseName=1.2.3', $calls[0]['url']);
+        self::assertSame('https://api.example.test/api/v1/error-sourcemaps?siteUuid=site-1&releaseName=1.2.3&companySlug=acme', $calls[0]['url']);
         self::assertSame('POST', $calls[1]['method']);
         self::assertSame('https://api.example.test/api/v1/error-sourcemaps?companySlug=acme', $calls[1]['url']);
         self::assertSame(['artifactPath' => 'dist/app.js.map', 'content' => '{"version":3}', 'releaseName' => '1.2.3', 'siteUuid' => 'site-1'], $calls[1]['body']);
         self::assertSame('DELETE', $calls[2]['method']);
         self::assertSame('https://api.example.test/api/v1/error-sourcemaps/sm-1?companySlug=acme', $calls[2]['url']);
         self::assertSame('DELETE', $calls[3]['method']);
-        self::assertSame('https://api.example.test/api/v1/error-sourcemaps/releases?companySlug=acme&siteUuid=site-1&releaseName=1.2.3', $calls[3]['url']);
+        self::assertSame('https://api.example.test/api/v1/error-sourcemaps/releases?siteUuid=site-1&releaseName=1.2.3&companySlug=acme', $calls[3]['url']);
         self::assertSame('POST', $calls[4]['method']);
         self::assertSame('https://api.example.test/api/v1/releases/commits?companySlug=acme', $calls[4]['url']);
         self::assertSame('GET', $calls[5]['method']);

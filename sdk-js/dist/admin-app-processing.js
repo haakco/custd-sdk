@@ -1,16 +1,8 @@
-export const APP_PROCESSING_MODES = {
-    deterministic: "deterministic",
-    auto: "auto",
-    vision: "vision",
-};
 export const PROCESSING_MERGE_STRATEGIES = {
     keepUserEdits: "KEEP_USER_EDITS",
     preferNewResult: "PREFER_NEW_RESULT",
     manual: "MANUAL",
 };
-export function appProcessingPath(slug) {
-    return `/app-processing/${encodeURIComponent(slug)}`;
-}
 function splitNormalizedLines(text) {
     const normalized = text.replace(/\r\n/g, "\n").replace(/\r/g, "\n");
     if (normalized === "") {

@@ -14,13 +14,13 @@ use std::path::{Path, PathBuf};
 use custd_sdk::{
     CustdClient, MeasurementForecastRun, MeasurementForecastRunRequest, MeasurementObservationBulk,
     MeasurementObservationImport, MeasurementProject, MeasurementProjectCreate,
-    MeasurementProjectList, MeasurementTargetCreate, ProjectComplete, ProjectEstimate,
+    MeasurementProjectList, MeasurementTargetCreateRequest, ProjectComplete, ProjectEstimate,
     ProjectEstimateCreate, ProjectEstimateList, SDK_IDENTITY, SiteStatusDraft, SiteStatusPage,
     SiteStatusPublication, SiteStatusSettings, SiteStatusUpdateHistory, SiteStatusUpdateRequest,
 };
 use serde::de::DeserializeOwned;
-use serde_json::Value;
-use support::{Answer, FakeServer, answer};
+use serde_json::{Map, Value};
+use support::{Answer, FakeServer, Received, answer};
 
 struct Clients {
     custd: CustdClient,
@@ -83,12 +83,13 @@ const fn after(prelude: fn() -> Vec<Answer>, row: Row) -> Row {
 
 fn project_create() -> MeasurementProjectCreate {
     MeasurementProjectCreate {
+        company_slug: None,
         project_code: "launch".to_owned(),
         name: "Launch".to_owned(),
         kind: "deadline_forecast".to_owned(),
         description: None,
         series: vec![],
-        target: MeasurementTargetCreate {
+        target: MeasurementTargetCreateRequest {
             target_code: "all".to_owned(),
             name: "All".to_owned(),
             target_value: 10.0,
@@ -279,22 +280,27 @@ fn read_json(path: &Path) -> Value {
     serde_json::from_str(&text).unwrap()
 }
 
+/// Runs the row's call against a fake server and returns the operation's own request.
+fn capture(row: &Row) -> Received {
+    let mut answers = (row.prelude)();
+    let skipped = answers.len();
+    answers.push(answer(204, ""));
+    let server = FakeServer::start(answers);
+    let clients = Clients {
+        custd: CustdClient::new(&server.base_url, "t"),
+        base_url: server.base_url.clone(),
+    };
+    (row.call)(&clients);
+    for _ in 0..skipped {
+        server.next();
+    }
+    server.next()
+}
+
 #[test]
 fn every_row_sends_its_operation_method_and_path() {
     for row in rows() {
-        let mut answers = (row.prelude)();
-        let skipped = answers.len();
-        answers.push(answer(204, ""));
-        let server = FakeServer::start(answers);
-        let clients = Clients {
-            custd: CustdClient::new(&server.base_url, "t"),
-            base_url: server.base_url.clone(),
-        };
-        (row.call)(&clients);
-        for _ in 0..skipped {
-            server.next();
-        }
-        let received = server.next();
+        let received = capture(&row);
         let method = row
             .method
             .unwrap_or_else(|| row.id.split(' ').nth(1).unwrap());
@@ -313,6 +319,53 @@ fn every_row_sends_its_operation_method_and_path() {
             row.id
         );
     }
+}
+
+/// What is wrong with the body a row sent, one entry per field.
+fn body_mistakes(fields: &[Value], body: &str) -> Vec<String> {
+    let sent = if body.is_empty() {
+        Map::new()
+    } else {
+        match serde_json::from_str(body) {
+            Ok(Value::Object(sent)) => sent,
+            _ => return vec!["the body is not a JSON object".to_owned()],
+        }
+    };
+    let known: BTreeSet<&str> = fields
+        .iter()
+        .map(|field| field["name"].as_str().unwrap())
+        .collect();
+    let missing = fields
+        .iter()
+        .filter(|field| field["required"].as_bool().unwrap())
+        .map(|field| field["name"].as_str().unwrap())
+        .filter(|name| !sent.contains_key(*name))
+        .map(|name| format!("required body field `{name}` is not sent"));
+    let unknown = sent
+        .keys()
+        .filter(|name| !known.contains(name.as_str()))
+        .map(|name| format!("body field `{name}` is not in the API description"));
+    missing.chain(unknown).collect()
+}
+
+/// Each row's call sends every body field its operation requires and none it does not
+/// know.
+#[test]
+fn every_row_sends_the_body_its_operation_describes() {
+    let snapshot = read_json(&api_dir().join("operations.json"));
+    let operations = snapshot["operations"].as_array().unwrap();
+    let mut failures = Vec::new();
+    for row in rows() {
+        let operation = operations.iter().find(|o| o["id"] == row.id).unwrap();
+        let Some(fields) = operation["body"].as_array().filter(|f| !f.is_empty()) else {
+            continue;
+        };
+        let mistakes = body_mistakes(fields, &capture(&row).body);
+        if !mistakes.is_empty() {
+            failures.push(format!("{}\n    {}", row.id, mistakes.join("\n    ")));
+        }
+    }
+    assert!(failures.is_empty(), "\n{}", failures.join("\n"));
 }
 
 /// Declared query parameters a row cannot send together with the others, with the reason.
@@ -355,6 +408,46 @@ fn every_row_sends_each_declared_query_parameter() {
         }
     }
     assert!(failures.is_empty(), "\n{}", failures.join("\n"));
+}
+
+/// Whether the described operation reads the company platform staff act for from `companySlug`.
+fn describes_acting_company(description: &Value, id: &str) -> bool {
+    let (method, path) = id.trim_start_matches("billing ").split_once(' ').unwrap();
+    let operation = &description["paths"][path][method.to_lowercase()];
+    assert!(
+        operation.is_object(),
+        "{id} is not in the billing description"
+    );
+    let parameters = operation["parameters"].as_array().into_iter().flatten();
+    parameters.into_iter().any(|p| p["name"] == "companySlug")
+}
+
+/// Billing calls name the acting company in `companySlug` exactly where Custd reads it. Purchase
+/// handoffs and capacity offers act for no other company.
+#[test]
+fn every_billing_row_names_the_acting_company() {
+    let billing: Vec<Row> = rows()
+        .into_iter()
+        .filter(|row| row.id.starts_with("billing "))
+        .collect();
+    assert!(!billing.is_empty());
+    let description = read_json(&api_dir().join("openapi/billing.json"));
+    for row in billing {
+        let server = FakeServer::start(vec![answer(204, "")]);
+        (row.call)(&Clients {
+            custd: CustdClient::new(&server.base_url, "t").with_acting_company("acme"),
+            base_url: server.base_url.clone(),
+        });
+        let received = server.next();
+        assert_eq!(
+            query_names(&received.target).contains("companySlug"),
+            describes_acting_company(&description, row.id),
+            "{} sent {}",
+            row.id,
+            received.target
+        );
+        assert_eq!(received.header("x-custd-effective-company"), None);
+    }
 }
 
 #[test]

@@ -9,6 +9,3 @@ export const APP_REALTIME_STATES = {
 };
 /** Default timeout for `publishAppRealtimeChanges` so publishing never blocks an app write. */
 export const APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_MS = 2000;
-export function appRealtimePath(slug) {
-    return `/app-realtime/${encodeURIComponent(slug)}`;
-}

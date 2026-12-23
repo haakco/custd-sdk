@@ -1,5 +1,6 @@
 //! Rows for the surface conformance test, one file per SDK module.
 
+mod account_help;
 mod admin_actions;
 mod admin_apps;
 mod admin_sites;
@@ -12,9 +13,11 @@ mod app_notifications;
 mod app_processing;
 mod app_profile;
 mod audit_accounting;
+mod auth_project_client_releases;
 mod auth_project_directories;
 mod auth_project_domains;
 mod auth_project_releases;
+mod auth_project_roles;
 mod auth_projects;
 mod auth_takeover;
 mod campaign_email;
@@ -32,6 +35,7 @@ mod machine_access;
 mod measurement_predictions;
 mod measurement_projects;
 mod measurement_reads;
+mod mobile_error_capture;
 mod notifications;
 mod oauth_clients;
 mod offboarding;
@@ -45,6 +49,7 @@ mod retention;
 mod schema_registry;
 mod site_ai_owner;
 mod site_analytics;
+mod site_domain_moves;
 mod site_domains;
 mod site_findings;
 mod site_insights_admin;
@@ -58,6 +63,7 @@ mod storage_usage;
 mod storefront;
 mod subject_exports;
 mod system_operations;
+mod telemetry;
 mod tenant_manifest;
 mod tenant_storage;
 mod tenants;
@@ -93,7 +99,7 @@ pub fn audit_query() -> AuditEventQuery {
         outcome: text("o-1"),
         correlation_id: text("c-1"),
         environment_id: text("e-1"),
-        changes_only: true,
+        changes_only: Some(true),
         limit: Some(7),
         cursor: text("n-1"),
     }
@@ -102,8 +108,41 @@ pub fn audit_query() -> AuditEventQuery {
 /// Decodes an example and encodes it again: every field the example sets must survive, so a
 /// misspelt optional field fails here instead of silently decoding as `None`.
 pub fn round_trip<T: DeserializeOwned + Serialize>(value: &Value) -> Result<(), serde_json::Error> {
+    encodes_as::<T>(value, value)
+}
+
+/// [`round_trip`] for an answer whose object at `pointer` may leave out the fields in `defaults`:
+/// they must come back with those values.
+pub fn round_trip_filling<T: DeserializeOwned + Serialize>(
+    value: &Value,
+    pointer: &str,
+    defaults: Value,
+) -> Result<(), serde_json::Error> {
+    let mut filled = value.clone();
+    let object = filled.pointer_mut(pointer).unwrap();
+    let sent = std::mem::replace(object, defaults);
+    let Value::Object(sent) = sent else {
+        panic!("{pointer} is not an object");
+    };
+    object.as_object_mut().unwrap().extend(sent);
+    encodes_as::<T>(value, &filled)
+}
+
+/// Accepts only `{}`, the whole answer of an action that returns nothing.
+pub fn empty_object(value: &Value) -> Result<(), serde_json::Error> {
+    if value.as_object().is_some_and(serde_json::Map::is_empty) {
+        Ok(())
+    } else {
+        Err(serde_json::Error::custom(format!("{value} is not empty")))
+    }
+}
+
+fn encodes_as<T: DeserializeOwned + Serialize>(
+    value: &Value,
+    expected: &Value,
+) -> Result<(), serde_json::Error> {
     let encoded = serde_json::to_value(T::deserialize(value)?)?;
-    if set_fields(value) == set_fields(&encoded) {
+    if set_fields(expected) == set_fields(&encoded) {
         Ok(())
     } else {
         Err(serde_json::Error::custom(format!(
@@ -137,6 +176,7 @@ fn is_unset(value: &Value) -> bool {
 pub fn site_rows() -> Vec<Row> {
     let mut rows = Vec::new();
     rows.extend(site_domains::rows());
+    rows.extend(site_domain_moves::rows());
     rows.extend(site_findings::rows());
     rows.extend(site_monitors::rows());
     rows.extend(site_pages::rows());
@@ -153,6 +193,8 @@ pub fn admin_rows() -> Vec<Row> {
     let mut rows = Vec::new();
     rows.extend(admin_apps::rows());
     rows.extend(auth_projects::rows());
+    rows.extend(auth_project_roles::rows());
+    rows.extend(auth_project_client_releases::rows());
     rows.extend(auth_project_domains::rows());
     rows.extend(app_profile::rows());
     rows.extend(app_hosting::rows());
@@ -186,6 +228,7 @@ pub fn measurement_and_reporting_rows() -> Vec<Row> {
     rows.extend(analytics_events::rows());
     rows.extend(measurement_reads::rows());
     rows.extend(analytics_reads::rows());
+    rows.extend(telemetry::rows());
     rows
 }
 
@@ -193,6 +236,7 @@ pub fn measurement_and_reporting_rows() -> Vec<Row> {
 pub fn platform_admin_rows() -> Vec<Row> {
     let mut rows = Vec::new();
     rows.extend(tenants::rows());
+    rows.extend(account_help::rows());
     rows.extend(admin_users::rows());
     rows.extend(company_roles::rows());
     rows.extend(oauth_clients::rows());
@@ -223,5 +267,6 @@ pub fn platform_admin_rows() -> Vec<Row> {
 pub fn ingest_rows() -> Vec<Row> {
     let mut rows = schema_registry::rows();
     rows.extend(ingest::rows());
+    rows.extend(mobile_error_capture::rows());
     rows
 }

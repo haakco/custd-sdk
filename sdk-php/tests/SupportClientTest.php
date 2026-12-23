@@ -183,7 +183,9 @@ final class SupportClientTest extends TestCase
 
         self::assertCount(1, $support->listDesks()->items);
         self::assertSame($ids['deskUuid'], $support->createDesk(new CreateDeskRequest('Support', true, 1095, 14, 7, 24, 'General', 'Acme Support'))->desk->deskUuid);
-        self::assertCount(1, $support->listQueue(new ListQueueQuery(view: 'waiting', query: 'backups'))->items);
+        $inbox = $support->listQueue(new ListQueueQuery(view: 'waiting', query: 'backups'));
+        self::assertCount(1, $inbox->items);
+        self::assertSame('rate_limited', $inbox->heldReasons[0]->reason);
         self::assertCount(1, $support->getDeskSettings($ids['deskUuid'])->environmentNoticeStaff);
         self::assertSame(
             $ids['deskUuid'],
@@ -196,7 +198,10 @@ final class SupportClientTest extends TestCase
                 ),
             )->desk->deskUuid,
         );
-        self::assertSame(1, $support->getDeskStatus($ids['deskUuid'])->failedDeliveryCount);
+        $status = $support->getDeskStatus($ids['deskUuid']);
+        self::assertSame(1, $status->failedDeliveryCount);
+        self::assertSame(25, $status->usageToday->emailsSent);
+        self::assertSame(5000, $status->fairUseCaps->maxEmailsPerDay);
         self::assertCount(1, $support->listMailboxes($ids['deskUuid'])->items);
         self::assertSame($ids['mailboxUuid'], $support->createMailbox($ids['deskUuid'], new CreateMailboxRequest('Billing', 'Acme Billing', 'billing.example.com', 'all_repliers'))->mailboxUuid);
         self::assertSame($ids['mailboxUuid'], $support->updateMailbox($ids['deskUuid'], $ids['mailboxUuid'], new UpdateMailboxRequest(name: 'General Support', senderName: 'Acme Support Team'))->mailboxUuid);
@@ -385,7 +390,7 @@ final class SupportClientTest extends TestCase
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode(['items' => [['requester' => $fixture['anonymiseRequesterResponse'], 'ticketCount' => 4]]])],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($fixture['anonymiseRequesterResponse'])],
             ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($fixture['eraseAccountResponse'])],
-            ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($staff['exportResponse'])],
+            ['status' => 200, 'headers' => ['content-type' => 'application/zip'], 'body' => 'PKzip'],
             ['status' => 201, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($msgWithAtt)],
         ];
         /** @var list<array{method: string, url: string, body: mixed, headers: array<string, string>}> $calls */
@@ -432,7 +437,11 @@ final class SupportClientTest extends TestCase
         self::assertSame(4, $found->items[0]->ticketCount);
         self::assertSame('Deleted user', $support->anonymiseStaffRequester($d, $ids['requesterId'])->name);
         self::assertSame(1, $support->eraseStaffAccount($d, $ids['accountId'])->erasedTickets);
-        self::assertSame('ready', $support->getExport($d, $ids['exportUuid'], true)->status);
+        $sink = self::sink();
+        $download = $support->downloadExport($d, $ids['exportUuid'], $sink);
+        rewind($sink);
+        self::assertSame('PKzip', stream_get_contents($sink));
+        self::assertSame(5, $download->byteSize);
 
         $msg = $support->environment($e)->addMessage(
             $t,
@@ -478,6 +487,25 @@ final class SupportClientTest extends TestCase
         self::assertSame('DELETE', $calls[17]['method']);
         self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/accounts/{$ids['accountId']}", $calls[17]['url']);
         self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/exports/{$ids['exportUuid']}?download=true", $calls[18]['url']);
+    }
+
+    public function testListsAndChangesWhoGetsTicketEmails(): void
+    {
+        $body = self::encode(self::loadFixture()['staff']['ticketEmailStaffResponse']);
+        $sent = [];
+        $transport = static function (string $method, string $url, mixed $payload) use (&$sent, $body): array {
+            $sent[] = [$method, $url, $payload];
+
+            return ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => $body];
+        };
+        $support = (new CustdClient(self::BASE, 'staff-token', ['admin_http_client' => $transport]))->support();
+
+        $list = $support->listTicketEmailStaff();
+        self::assertSame('priya@example.com', $list->items[0]->email);
+        self::assertFalse($list->items[0]->enabled);
+        self::assertTrue($support->setTicketEmailStaff('user-1', false)->everyoneTurnedOff);
+        self::assertSame(['GET', self::BASE . '/api/v1/support/ticket-emails/staff'], array_slice($sent[0], 0, 2));
+        self::assertSame(['PUT', self::BASE . '/api/v1/support/ticket-emails/staff/user-1', '{"enabled":false}'], $sent[1]);
     }
 
     public function testSf14OptionalFieldsDecodeAndDefaultSafely(): void
@@ -588,5 +616,34 @@ final class SupportClientTest extends TestCase
     private static function encode(mixed $value): string
     {
         return json_encode($value, JSON_THROW_ON_ERROR);
+    }
+
+    public function testAnExportThatIsNotReadyIsReportedAsASupportRefusal(): void
+    {
+        $transport = static fn (): array => [
+            'status' => 409,
+            'headers' => ['content-type' => 'application/problem+json'],
+            'body' => '{"type":"about:blank","title":"Conflict","status":409,"detail":"The export is not ready.","code":"export_not_ready"}',
+        ];
+        $support = (new CustdClient(self::BASE, 'staff-token', ['admin_http_client' => $transport]))->support();
+        $sink = self::sink();
+        try {
+            $support->downloadExport('desk-1', 'export-1', $sink);
+            self::fail('expected the download to be refused');
+        } catch (SupportException $refusal) {
+            self::assertSame(409, $refusal->status);
+            self::assertSame('export_not_ready', $refusal->problemCode);
+            self::assertFalse($refusal->unavailable);
+        }
+        self::assertSame(0, ftell($sink));
+    }
+
+    /** @return resource */
+    private static function sink()
+    {
+        $sink = fopen('php://memory', 'w+b');
+        self::assertIsResource($sink);
+
+        return $sink;
     }
 }

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Support;
 
+use HaakCo\Custd\Admin\AdminProblemException;
 use HaakCo\Custd\Admin\ApiHttp;
+use HaakCo\Custd\Admin\StreamedDownload;
 use HaakCo\Custd\Fields;
 use HaakCo\Custd\Problem;
 
@@ -26,7 +28,7 @@ final class SupportHttp
     /**
      * @param array<string, string|int|float|bool|list<string>|null> $query
      * @param array<string, mixed>|null $body
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function object(
         string $method,
@@ -49,7 +51,7 @@ final class SupportHttp
     /**
      * @param array<string, string|int|float|bool|list<string>|null> $query
      * @param array<string, mixed>|null $body
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function none(
         string $method,
@@ -67,7 +69,7 @@ final class SupportHttp
     }
 
     /**
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function rawObject(
         string $method,
@@ -82,7 +84,7 @@ final class SupportHttp
     }
 
     /**
-     * @param array<string, string> $headers
+     * @param array<string, string|null> $headers
      */
     public function rawBytes(string $method, string $path, array $headers = []): string
     {
@@ -90,7 +92,58 @@ final class SupportHttp
     }
 
     /**
-     * @param array<string, string> $headers
+     * Stream a file answer into `$sink`, reporting a refusal or a broken download as a SupportException.
+     *
+     * @param resource $sink A writable stream.
+     */
+    public function download(string $path, mixed $sink): StreamedDownload
+    {
+        try {
+            return $this->http->download($path, $sink);
+        } catch (AdminProblemException $e) {
+            throw new SupportException(
+                status: $e->status,
+                problemCode: $e->problem->code !== '' ? $e->problem->code : 'request_failed',
+                detail: $e->problem->detail !== '' ? $e->problem->detail : $e->problem->title,
+                unavailable: $e->status >= 500 || $e->problem->code === SupportException::CODE_UNAVAILABLE,
+                problem: $e->problem,
+                previous: $e,
+            );
+        } catch (\RuntimeException $e) {
+            throw self::unavailable($e);
+        }
+    }
+
+    /** Download a file with no limit on how long the whole transfer takes, and return its bytes. */
+    public function downloadBytes(string $path): string
+    {
+        $sink = fopen('php://temp', 'w+b');
+        if ($sink === false) {
+            throw new \RuntimeException('custd support: could not open a temporary download file');
+        }
+        try {
+            $this->download($path, $sink);
+            rewind($sink);
+
+            return (string) stream_get_contents($sink);
+        } finally {
+            fclose($sink);
+        }
+    }
+
+    private static function unavailable(\Throwable $cause): SupportException
+    {
+        return new SupportException(
+            status: null,
+            problemCode: SupportException::CODE_UNAVAILABLE,
+            detail: $cause->getMessage() !== '' ? $cause->getMessage() : 'support service unavailable',
+            unavailable: true,
+            previous: $cause,
+        );
+    }
+
+    /**
+     * @param array<string, string|null> $headers
      * @return array{status:int, body:string, headers:array<string, string>}
      */
     private function exchangeChecked(
@@ -100,19 +153,14 @@ final class SupportHttp
         ?string $idempotencyKey,
         array $headers,
     ): array {
+        $headers = ApiHttp::given($headers);
         if ($idempotencyKey !== null && trim($idempotencyKey) !== '') {
             $headers['Idempotency-Key'] = trim($idempotencyKey);
         }
         try {
             $resp = $this->http->exchange($method, $target, $body, $headers);
         } catch (\Throwable $e) {
-            throw new SupportException(
-                status: null,
-                problemCode: SupportException::CODE_UNAVAILABLE,
-                detail: $e->getMessage() !== '' ? $e->getMessage() : 'support service unavailable',
-                unavailable: true,
-                previous: $e,
-            );
+            throw self::unavailable($e);
         }
 
         if ($resp['status'] >= 200 && $resp['status'] < 300) {

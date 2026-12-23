@@ -8,7 +8,7 @@ var appHostingSurfaceEnv = AppHostingEnvironment{CompanySlug: "acme", ProjectEnv
 
 var appHostingSurfaceRows = []surfaceRow{
 	{id: "app-delivery PUT /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/declaration", path: appHostingSurfacePath + "/declaration", call: func(e *surfaceEnv) error {
-		_, err := e.client.AppHosting.Declare(context.Background(), appHostingSurfaceEnv, &AppHostingDeclaration{Server: AppHostingServer{RepositorySelectionUUID: "sel-1", Runtime: "node", RunCommand: []string{"./server"}, HealthPath: "/health", Port: 8080}})
+		_, err := e.client.AppHosting.Declare(context.Background(), appHostingSurfaceEnv, AppHostingDeclaration{Server: AppHostingServer{RepositorySelectionUUID: "sel-1", Runtime: "node", RunCommand: []string{"./server"}, HealthPath: "/health", Port: 8080}})
 		return err
 	}},
 	{id: "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/deploys", path: appHostingSurfacePath + "/deploys", call: func(e *surfaceEnv) error {
@@ -36,7 +36,7 @@ var appHostingSurfaceRows = []surfaceRow{
 		return err
 	}},
 	{id: "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/github/callback", path: appHostingSurfacePath + "/github/callback", call: func(e *surfaceEnv) error {
-		_, err := e.client.AppHosting.CompleteGitHub(context.Background(), appHostingSurfaceEnv, AppHostingGitHubCallbackRequest{State: "s", Code: "c", InstallationID: 7})
+		_, err := e.client.AppHosting.CompleteGitHub(context.Background(), appHostingSurfaceEnv, AppHostingGitHubCallbackRequest{State: "s", Code: "c", InstallationID: new(int64(7))})
 		return err
 	}},
 	{id: "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/github/repository", path: appHostingSurfacePath + "/github/repository", call: func(e *surfaceEnv) error {
@@ -63,18 +63,18 @@ var appHostingSurfaceRows = []surfaceRow{
 		return e.client.AppHosting.SetSecret(context.Background(), appHostingSurfaceEnv, "API_KEY", "value")
 	}},
 	{id: "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/server-credential", path: appHostingSurfacePath + "/server-credential", call: func(e *surfaceEnv) error {
-		return e.client.AppHosting.GiveServerCredential(context.Background(), appHostingSurfaceEnv)
+		return e.client.AppHosting.GiveServerCredential(context.Background(), appHostingSurfaceEnv, "")
 	}},
 	{id: "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environment-limit", path: "/api/v1/app-hosting/companies/acme/environment-limit", call: func(e *surfaceEnv) error {
 		_, err := e.client.AppHosting.EnvironmentLimit(context.Background(), "acme")
 		return err
 	}},
 	{id: "app-delivery PUT /api/v1/app-hosting/companies/{companySlug}/environment-limit", path: "/api/v1/app-hosting/companies/acme/environment-limit", call: func(e *surfaceEnv) error {
-		_, err := e.client.AppHosting.SetEnvironmentLimit(context.Background(), "acme", AppHostingEnvironmentLimitRequest{Limit: 3})
+		_, err := e.client.AppHosting.SetEnvironmentLimit(context.Background(), "acme", AppHostingEnvironmentLimitRequest{Limit: new(int64(3))})
 		return err
 	}},
 	{id: "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-exports", path: appHostingSurfacePath + "/database-exports", call: func(e *surfaceEnv) error {
-		_, err := e.client.AppHosting.RequestDatabaseExport(context.Background(), appHostingSurfaceEnv)
+		_, err := e.client.AppHosting.RequestDatabaseExport(context.Background(), appHostingSurfaceEnv, AppHostingDatabaseExportRequest{})
 		return err
 	}},
 	{id: "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-exports", path: appHostingSurfacePath + "/database-exports", call: func(e *surfaceEnv) error {
@@ -146,4 +146,84 @@ var appHostingSurfaceRows = []surfaceRow{
 		})
 		return err
 	}},
+	{
+		id:   "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-backup-sources",
+		path: appHostingSurfacePath + "/database-backup-sources",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.AppHosting.DatabaseBackupSources(context.Background(), appHostingSurfaceEnv)
+			return err
+		},
+	},
+	{
+		id:   "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-backup-sources/refresh",
+		path: appHostingSurfacePath + "/database-backup-sources/refresh",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.AppHosting.RefreshDatabaseBackupSources(context.Background(), appHostingSurfaceEnv)
+			return err
+		},
+	},
+	{
+		id:   "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases",
+		path: appHostingSurfacePath + "/org-databases",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.AppHosting.ListOrgDatabases(context.Background(), appHostingSurfaceEnv)
+			return err
+		},
+	},
+	{
+		id:   "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases",
+		path: appHostingSurfacePath + "/org-databases",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.AppHosting.EnsureOrgDatabase(context.Background(), appHostingSurfaceEnv, "o1")
+			return err
+		},
+	},
+	{
+		id:   "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}",
+		path: appHostingSurfacePath + "/org-databases/o1",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.AppHosting.OrgDatabase(context.Background(), appHostingSurfaceEnv, "o1")
+			return err
+		},
+	},
+	{
+		id:   "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrate",
+		path: appHostingSurfacePath + "/org-databases/migrate",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.AppHosting.StartOrgDatabaseFleetMigration(context.Background(), appHostingSurfaceEnv, "v1")
+			return err
+		},
+	},
+	{
+		id:   "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}",
+		path: appHostingSurfacePath + "/org-databases/migrations/m1",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.AppHosting.OrgDatabaseFleetMigration(context.Background(), appHostingSurfaceEnv, "m1")
+			return err
+		},
+	},
+	{
+		id:   "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}/retry",
+		path: appHostingSurfacePath + "/org-databases/migrations/m1/retry",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.AppHosting.RetryOrgDatabaseFleetMigration(context.Background(), appHostingSurfaceEnv, "m1")
+			return err
+		},
+	},
+	{
+		id:   "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}/restore",
+		path: appHostingSurfacePath + "/org-databases/o1/restore",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.AppHosting.RestoreOrgDatabase(context.Background(), appHostingSurfaceEnv, "o1", AppHostingOrgDatabaseRestoreRequest{Confirm: true})
+			return err
+		},
+	},
+	{
+		id:   "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}/retire",
+		path: appHostingSurfacePath + "/org-databases/o1/retire",
+		call: func(e *surfaceEnv) error {
+			_, err := e.client.AppHosting.RetireOrgDatabase(context.Background(), appHostingSurfaceEnv, "o1", AppHostingOrgDatabaseRetireRequest{Confirm: true})
+			return err
+		},
+	},
 }

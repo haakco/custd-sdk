@@ -98,6 +98,8 @@ fn org_database_and_fleet_migration_routes_match_wire_contract() {
         )
         .unwrap();
     assert_eq!(restored.status, "queued");
+    assert_eq!(restored.phase, "queued");
+    assert_eq!(restored.completed_at, None);
 
     let retired = client
         .retire_app_hosting_org_database(

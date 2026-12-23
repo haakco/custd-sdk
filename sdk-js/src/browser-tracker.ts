@@ -1,7 +1,8 @@
 import { startWebVitals, type WebVitalsCollector } from "./browser-web-vitals.js";
+import { getSiteConfigLists } from "./handwritten-lists.js";
+import type { EventEnvelope } from "./index.js";
 import {
   applyEnvironmentLabel,
-  type EventEnvelope,
   LocalStorageQueueStorage,
   MemoryQueueStorage,
   normalizeRetryOptions,
@@ -12,10 +13,9 @@ import {
   validateBrowserEvent,
   withRetry,
 } from "./index.js";
-import { emptySiteConfigNullLists } from "./response-lists.js";
+import { fillLists } from "./request.js";
 import { isLocalHostname } from "./secure-url.js";
-
-export type BrowserIdentityMode = "cookieless" | "extended";
+import type { BrowserIdentityMode, BrowserSiteConfig } from "./site-config-types.js";
 export type BrowserConsentState = "granted" | "denied";
 
 /** The page context the tracker derives before any provider runs. */
@@ -120,16 +120,6 @@ export type BrowserTracker = {
   setConsent: (state: BrowserConsentState) => void;
   flush: () => Promise<void>;
   close: () => void;
-};
-
-export type BrowserSiteConfig = {
-  siteUuid?: string;
-  /** The environment the Site's events default to. */
-  environment?: string;
-  identityMode?: BrowserIdentityMode;
-  allowedOrigins?: string[];
-  /** The page-view schema version the Site's tenant accepts; absent when it has none. */
-  pageViewSchemaVersion?: string;
 };
 
 const defaultSchemaVersion = "1.0.0";
@@ -622,7 +612,7 @@ export async function fetchBrowserSiteConfig(
   if (!response.ok) {
     throw new Error(`custd: site config request failed with status ${response.status}`);
   }
-  return emptySiteConfigNullLists("GET", path, (await response.json()) as BrowserSiteConfig);
+  return fillLists((await response.json()) as BrowserSiteConfig, getSiteConfigLists);
 }
 
 function browserContext(page: BrowserPageContext): EventEnvelope["context"] {
@@ -1001,6 +991,15 @@ function randomUUID(): string {
   );
 }
 
+/**
+ * The Site configuration's page-view version, or undefined when it is absent or
+ * malformed, so an unexpected configuration falls back to the default rather
+ * than stopping the tracker.
+ */
+export function siteConfigSchemaVersion(value: unknown): string | undefined {
+  return typeof value === "string" && schemaVersionPattern.test(value) ? value : undefined;
+}
+
 declare global {
   interface Window {
     custd: {
@@ -1009,13 +1008,4 @@ declare global {
       setConsent: (state: BrowserConsentState) => void;
     };
   }
-}
-
-/**
- * The Site configuration's page-view version, or undefined when it is absent or
- * malformed, so an unexpected configuration falls back to the default rather
- * than stopping the tracker.
- */
-export function siteConfigSchemaVersion(value: unknown): string | undefined {
-  return typeof value === "string" && schemaVersionPattern.test(value) ? value : undefined;
 }

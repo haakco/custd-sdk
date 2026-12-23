@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { APP_REASON_CODES, APP_STATUSES, type AppCreation, type AppSummary } from "./admin-apps";
+import {
+  APP_STATUSES,
+  type AppCreation,
+  type AppSummary,
+  type EnvironmentServerCredential,
+} from "./admin-auth-project-calls";
 import { CustdClient } from "./index";
+import { APP_REASON_CODES } from "./index.js";
 
 const appsUrl = "http://localhost:8080/api/v1/admin/apps";
 const owningUserUuid = "01957abc-0000-7000-8000-0000000000aa";
@@ -87,6 +93,31 @@ describe("apps", () => {
       await testCase.call(apps);
       expect(sent(fetchImpl).line).toBe(testCase.line);
     }
+  });
+
+  it("creates a server credential with the chosen services and reads what it may reach", async () => {
+    const credential: EnvironmentServerCredential = {
+      clientId: "app-server-1",
+      clientSecret: "shown-once",
+      app: "done-when",
+      environmentId: "e1",
+      scope: "support.write",
+      scopes: ["support.write"],
+      services: ["support"],
+    };
+    const { apps, fetchImpl } = clientAnswering(credential, 201);
+
+    const created = await apps.createAppServerCredential(
+      "done-when",
+      { services: ["support"], allowSupportErase: true },
+      { owningUserUuid },
+    );
+
+    const request = sent(fetchImpl);
+    expect(created).toEqual(credential);
+    expect(request.line).toBe(`POST ${appsUrl}/done-when/server-credentials`);
+    expect(JSON.parse(String(request.body))).toEqual({ services: ["support"], allowSupportErase: true });
+    expect(request.headers["X-Custd-Owning-User-UUID"]).toBe(owningUserUuid);
   });
 });
 

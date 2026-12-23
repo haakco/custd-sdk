@@ -6,27 +6,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"time"
 )
-
-// PrivateUptimeFailure is why a private uptime check failed.
-type PrivateUptimeFailure string
-
-const (
-	PrivateUptimeFailureDNS        PrivateUptimeFailure = "dns"
-	PrivateUptimeFailureConnection PrivateUptimeFailure = "connection"
-	PrivateUptimeFailureTLS        PrivateUptimeFailure = "tls"
-	PrivateUptimeFailureTimeout    PrivateUptimeFailure = "timeout"
-)
-
-// PrivateUptimeReport is an observation from a probe inside the monitored network.
-type PrivateUptimeReport struct {
-	ReportUUID string               `json:"reportUuid"`
-	ObservedAt time.Time            `json:"observedAt"`
-	StatusCode int                  `json:"statusCode,omitempty"`
-	ResponseMs int                  `json:"responseMs"`
-	Failure    PrivateUptimeFailure `json:"failure,omitempty"`
-}
 
 // PrivateUptimeDestination holds the API origin and the monitor's report path and write token.
 type PrivateUptimeDestination struct {
@@ -54,11 +34,6 @@ func SubmitPrivateUptime(ctx context.Context, destination PrivateUptimeDestinati
 	return nil
 }
 
-// PrivateUptimeWork is the pending check for the configured monitor, if any.
-type PrivateUptimeWork struct {
-	RequestedAt *time.Time `json:"requestedAt,omitempty"`
-}
-
 // GetPrivateUptimeWork reads pending check work using the monitor credential.
 func GetPrivateUptimeWork(ctx context.Context, destination PrivateUptimeDestination) (PrivateUptimeWork, error) {
 	var work PrivateUptimeWork
@@ -77,7 +52,7 @@ func GetPrivateUptimeWork(ctx context.Context, destination PrivateUptimeDestinat
 	if len(body) > 1024 {
 		return work, fmt.Errorf("custd: uptime work exceeds 1024 bytes")
 	}
-	if err := json.Unmarshal(body, &work); err != nil {
+	if err := unmarshalResponse(body, &work); err != nil {
 		return work, fmt.Errorf("custd: decode uptime work: %w", err)
 	}
 	return work, nil

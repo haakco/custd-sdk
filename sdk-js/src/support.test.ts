@@ -266,7 +266,10 @@ describe("SupportClient and SupportEnvironmentClient", () => {
       (await client.support.updateDeskSettings(fixture.ids.deskUuid, fixture.staff.updateDeskSettingsRequest)).desk
         .deskUuid,
     ).toBe(fixture.ids.deskUuid);
-    expect((await client.support.getDeskStatus(fixture.ids.deskUuid)).failedDeliveryCount).toBe(1);
+    const status = await client.support.getDeskStatus(fixture.ids.deskUuid);
+    expect(status.failedDeliveryCount).toBe(1);
+    expect(status.usageToday.emailsSent).toBe(25);
+    expect(status.fairUseCaps.maxEmailsPerDay).toBe(5000);
     expect((await client.support.listMailboxes(fixture.ids.deskUuid)).items).toHaveLength(1);
     expect((await client.support.createMailbox(fixture.ids.deskUuid, fixture.staff.createMailboxRequest)).name).toBe(
       "General",
@@ -506,7 +509,7 @@ describe("SupportClient and SupportEnvironmentClient", () => {
       .mockResolvedValueOnce(jsonResponse(fixture.anonymiseRequesterResponse))
       .mockResolvedValueOnce(jsonResponse(fixture.eraseAccountResponse))
       .mockResolvedValueOnce(new Response(fileBytes, { status: 200, headers: { "content-type": "text/plain" } }))
-      .mockResolvedValueOnce(jsonResponse(fixture.staff.exportResponse))
+      .mockResolvedValueOnce(new Response("PKzip", { status: 200, headers: { "content-type": "application/zip" } }))
       .mockResolvedValueOnce(
         jsonResponse({
           items: [
@@ -571,7 +574,9 @@ describe("SupportClient and SupportEnvironmentClient", () => {
     const downloaded = await client.support.downloadAttachmentByToken("tok-123");
     expect(new TextDecoder().decode(downloaded)).toBe("log-bytes");
 
-    await client.support.getExport(d, fixture.ids.exportUuid, { download: true });
+    const archive = await client.support.downloadExport(d, fixture.ids.exportUuid);
+    expect(archive.contentType).toBe("application/zip");
+    expect(await new Response(archive.body).text()).toBe("PKzip");
 
     const msgs = await client.support.environment(fixture.ids.environmentUuid).listMessages(t, fixture.ids.accountId);
     expect(msgs.items[0].attachments).toEqual([sampleAttachment]);
@@ -653,6 +658,29 @@ describe("SupportClient and SupportEnvironmentClient", () => {
       method: "GET",
       url: `http://localhost:8080/api/v1/support/desks/${d}/exports/${fixture.ids.exportUuid}?download=true`,
     });
+  });
+
+  it("lists who gets ticket emails and changes one person", async () => {
+    const answer = {
+      items: [{ userUuid: "user-1", name: "Priya Shah", email: "priya@example.com", enabled: false }],
+      everyoneTurnedOff: true,
+    };
+    const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse(answer));
+    const client = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "staff-token",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect(await client.support.listTicketEmailStaff()).toEqual(answer);
+    expect((await client.support.setTicketEmailStaff("user-1", false)).everyoneTurnedOff).toBe(true);
+    expect(() => client.support.setTicketEmailStaff(" ", false)).toThrow("userUuid is required");
+
+    const sent = fetchImpl.mock.calls.map(([url, init]) => [init.method, new URL(String(url)).pathname, init.body]);
+    expect(sent).toEqual([
+      ["GET", "/api/v1/support/ticket-emails/staff", undefined],
+      ["PUT", "/api/v1/support/ticket-emails/staff/user-1", JSON.stringify({ enabled: false })],
+    ]);
   });
 
   it("replaces app and environment server credentials and types optional SF14 support fields", async () => {

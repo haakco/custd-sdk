@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { type AppModelRun, modelRunSummaryCsv } from "./app-models";
+import { modelRunSummaryCsv } from "./app-models";
+import type { AppModelRun } from "./measurement-uncertainty-model-runs";
 
 const run: AppModelRun = {
   runUuid: "r1",

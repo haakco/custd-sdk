@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { ErrorIssueAdminClient } from "./admin-error-issues.js";
+import { ErrorIssueAdminClient } from "./admin-error-issue-calls.js";
 
 const sampleSiteWire = {
   siteUuid: "site-1",
@@ -19,6 +19,18 @@ const sampleSiteWire = {
   allowedOrigins: null,
   allowedEnvironments: null,
 };
+
+type Fake = (...sent: unknown[]) => unknown;
+
+/** A client whose requests reach the fakes without the arguments a call leaves out. */
+function issueClient(request: Fake, respond: Fake = vi.fn()): ErrorIssueAdminClient {
+  const sent = (...args: unknown[]) =>
+    args.filter((arg, place) => arg !== undefined || args.slice(place).some((later) => later !== undefined));
+  return new ErrorIssueAdminClient(
+    async (...args) => request(...sent(...args)) as never,
+    async (...args) => respond(...sent(...args)) as never,
+  );
+}
 
 describe("ErrorIssueAdminClient", () => {
   it("sends appEnvironmentId filter and decodes optional app fields with defaults", async () => {
@@ -69,7 +81,7 @@ describe("ErrorIssueAdminClient", () => {
         },
       ],
     });
-    const client = new ErrorIssueAdminClient(request);
+    const client = issueClient(request);
     const resp = await client.list({ appEnvironmentId: "env-123" });
     expect(request).toHaveBeenCalledWith("GET", "/error-issues?appEnvironmentId=env-123");
     expect(resp.issues[0]).toMatchObject({
@@ -78,10 +90,10 @@ describe("ErrorIssueAdminClient", () => {
       environmentName: "production",
       affectedUsers: 42,
     });
-    expect(resp.issues[1].appEnvironmentId).toBeUndefined();
-    expect(resp.issues[1].appName).toBeUndefined();
-    expect(resp.issues[1].environmentName).toBeUndefined();
-    expect(resp.issues[1].affectedUsers).toBe(0);
+    expect(resp.issues[1].appEnvironmentId).toBeNull();
+    expect(resp.issues[1].appName).toBeNull();
+    expect(resp.issues[1].environmentName).toBeNull();
+    expect(resp.issues[1].affectedUsers).toBeNull();
     expect(resp.issues[1].environments).toEqual([]);
   });
 
@@ -92,9 +104,7 @@ describe("ErrorIssueAdminClient", () => {
       .mockResolvedValueOnce({
         suggestions: [{ siteUuid: "site-1", siteName: "Meridian", environment: "production", candidates: null }],
       })
-      .mockResolvedValueOnce(sampleSiteWire);
-    const adminRequest = vi
-      .fn()
+      .mockResolvedValueOnce(sampleSiteWire)
       .mockResolvedValueOnce({ site: sampleSiteWire, created: true, writeKey: "site_pk_new" })
       .mockResolvedValueOnce({ writeKey: "site_pk_rot" })
       .mockResolvedValueOnce({ ...sampleSiteWire, enabled: false })
@@ -105,7 +115,7 @@ describe("ErrorIssueAdminClient", () => {
       })
       .mockResolvedValueOnce({ updatedCount: 3 });
 
-    const client = new ErrorIssueAdminClient(request, adminRequest);
+    const client = issueClient(request);
 
     const linked = await client.setSiteAppEnvironment("site-1", "env-123", "acme");
     expect(request).toHaveBeenNthCalledWith(1, "PUT", "/sites/site-1/app-environment?companySlug=acme", {
@@ -135,44 +145,50 @@ describe("ErrorIssueAdminClient", () => {
     expect(siteCapture.allowedOrigins).toEqual([]);
 
     const ensured = await client.ensureEnvironmentServerErrorSite("env-123", "acme");
-    expect(adminRequest).toHaveBeenNthCalledWith(1, "POST", "/environments/env-123/server-error-site?companySlug=acme");
+    expect(request).toHaveBeenNthCalledWith(
+      4,
+      "POST",
+      "/admin/environments/env-123/server-error-site?companySlug=acme",
+    );
     expect(ensured.created).toBe(true);
     expect(ensured.writeKey).toBe("site_pk_new");
     expect(ensured.site.allowedEnvironments).toEqual([]);
 
     const rotated = await client.rotateEnvironmentServerErrorSiteKey("env-123", "acme");
-    expect(adminRequest).toHaveBeenNthCalledWith(
-      2,
+    expect(request).toHaveBeenNthCalledWith(
+      5,
       "POST",
-      "/environments/env-123/server-error-site/rotate-key?companySlug=acme",
+      "/admin/environments/env-123/server-error-site/rotate-key?companySlug=acme",
     );
     expect(rotated.writeKey).toBe("site_pk_rot");
 
     const toggled = await client.setEnvironmentServerErrorSiteEnabled("env-123", false, "acme");
-    expect(adminRequest).toHaveBeenNthCalledWith(
-      3,
+    expect(request).toHaveBeenNthCalledWith(
+      6,
       "PUT",
-      "/environments/env-123/server-error-site/enabled?companySlug=acme",
+      "/admin/environments/env-123/server-error-site/enabled?companySlug=acme",
       { enabled: false },
     );
     expect(toggled.enabled).toBe(false);
 
     const emptyRecipients = await client.getEnvironmentAlertRecipients("env-123", "acme");
-    expect(adminRequest).toHaveBeenNthCalledWith(4, "GET", "/environments/env-123/alert-recipients?companySlug=acme");
+    expect(request).toHaveBeenNthCalledWith(7, "GET", "/admin/environments/env-123/alert-recipients?companySlug=acme");
     expect(emptyRecipients.recipients).toEqual([]);
 
     const updatedRecipients = await client.setEnvironmentAlertRecipients("env-123", ["u-1"], "acme");
-    expect(adminRequest).toHaveBeenNthCalledWith(5, "PUT", "/environments/env-123/alert-recipients?companySlug=acme", {
+    expect(request).toHaveBeenNthCalledWith(8, "PUT", "/admin/environments/env-123/alert-recipients?companySlug=acme", {
       memberUuids: ["u-1"],
     });
     expect(updatedRecipients.recipients).toEqual([{ userUuid: "u-1", name: "Ada", email: "ada@example.test" }]);
 
     const envCapture = await client.setEnvironmentErrorMessageCapture("env-123", true, "acme");
-    expect(adminRequest).toHaveBeenNthCalledWith(
-      6,
+    expect(request).toHaveBeenNthCalledWith(
+      9,
       "PUT",
-      "/environments/env-123/error-message-capture?companySlug=acme",
-      { enabled: true },
+      "/admin/environments/env-123/error-message-capture?companySlug=acme",
+      {
+        enabled: true,
+      },
     );
     expect(envCapture.updatedCount).toBe(3);
   });
@@ -204,7 +220,7 @@ describe("ErrorIssueAdminClient", () => {
 
     const request = vi
       .fn()
-      .mockResolvedValueOnce({ sourceMaps: null })
+      .mockResolvedValueOnce({ sourceMaps: null, truncated: false })
       .mockResolvedValueOnce(mapSummary)
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce({ deletedCount: 2 })
@@ -212,9 +228,9 @@ describe("ErrorIssueAdminClient", () => {
       .mockResolvedValueOnce({ exports: null })
       .mockResolvedValueOnce(exportRecord)
       .mockResolvedValueOnce(exportRecord);
-    const download = vi.fn().mockResolvedValueOnce(csvBytes);
+    const download = vi.fn().mockResolvedValueOnce(new Response(csvBytes));
 
-    const client = new ErrorIssueAdminClient(request, undefined, download);
+    const client = issueClient(request, download);
 
     const maps = await client.listErrorSourceMaps({
       companySlug: "acme",
@@ -226,7 +242,7 @@ describe("ErrorIssueAdminClient", () => {
       "GET",
       "/error-sourcemaps?companySlug=acme&siteUuid=site-1&releaseName=1.2.3",
     );
-    expect(maps.sourceMaps).toEqual([]);
+    expect(maps).toEqual({ sourceMaps: [], truncated: false });
 
     const uploaded = await client.uploadErrorSourceMap(
       { siteUuid: "site-1", releaseName: "1.2.3", artifactPath: "dist/app.js.map", content: "{}" },
@@ -282,11 +298,8 @@ describe("ErrorIssueAdminClient", () => {
     expect(fetchedExport.status).toBe("completed");
 
     const downloaded = await client.downloadErrorIssueExport("exp-1", "acme");
-    expect(download).toHaveBeenCalledWith("/error-issues/exports/exp-1/download?companySlug=acme", undefined);
+    expect(download).toHaveBeenCalledWith("GET", "/error-issues/exports/exp-1/download?companySlug=acme");
     expect(new TextDecoder().decode(downloaded)).toBe("uuid,title\niss-1,Boom\n");
-
-    const withoutDownload = new ErrorIssueAdminClient(request);
-    expect(() => withoutDownload.downloadErrorIssueExport("exp-1")).toThrow(/binary download/i);
   });
 
   it("manages site mobile error keys and mobile error intake kill-switch", async () => {
@@ -315,7 +328,7 @@ describe("ErrorIssueAdminClient", () => {
       .mockResolvedValueOnce(undefined)
       .mockResolvedValueOnce({ mobileErrorIntakeEnabled: false });
 
-    const client = new ErrorIssueAdminClient(request);
+    const client = issueClient(request);
 
     const emptyList = await client.listSiteMobileErrorKeys("site-1", "acme");
     expect(request).toHaveBeenNthCalledWith(1, "GET", "/sites/site-1/mobile-error-keys?companySlug=acme");
@@ -353,9 +366,15 @@ describe("ErrorIssueAdminClient", () => {
     );
     expect(rotatedCustom.key.keyUuid).toBe("key-1");
 
-    expect(() => client.rotateSiteMobileErrorKey("site-1", "key-1", { overlapHours: -1 })).toThrow(/0 and 168/u);
-    expect(() => client.rotateSiteMobileErrorKey("site-1", "key-1", { overlapHours: 169 })).toThrow(/0 and 168/u);
-    expect(() => client.rotateSiteMobileErrorKey("site-1", "key-1", { overlapHours: 1.5 })).toThrow(/0 and 168/u);
+    await expect(client.rotateSiteMobileErrorKey("site-1", "key-1", { overlapHours: -1 })).rejects.toThrow(
+      /0 and 168/u,
+    );
+    await expect(client.rotateSiteMobileErrorKey("site-1", "key-1", { overlapHours: 169 })).rejects.toThrow(
+      /0 and 168/u,
+    );
+    await expect(client.rotateSiteMobileErrorKey("site-1", "key-1", { overlapHours: 1.5 })).rejects.toThrow(
+      /0 and 168/u,
+    );
 
     const disabled = await client.setSiteMobileErrorKeyEnabled("site-1", "key-1", false, "acme");
     expect(request).toHaveBeenNthCalledWith(

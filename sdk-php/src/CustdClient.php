@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.179.0";
+    public const VERSION = "3.187.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -98,9 +98,10 @@ final class CustdClient
      *       and the raw content type) as that fourth argument; a callback that
      *       declares only three parameters cannot observe the parser binding.
      *     - `acting_company_slug`: string|null The company a system
-     *       administrator's ingest-api cleanup jobs act for. It is sent as
-     *       `X-Custd-Effective-Company` on the cleanup-job list, read, proof and
-     *       cancel calls only; unset, the credential's own company applies.
+     *       administrator's billing calls and ingest-api cleanup jobs act for.
+     *       {@see storefronts()} sends it as the `companySlug` query, and the
+     *       cleanup-job calls send it as `X-Custd-Effective-Company`; unset,
+     *       the credential's own company applies.
      *     - `admin_http_client`: callable|null Custom admin HTTP transport.
      *       When provided, it receives
      *       `(string $method, string $url, array|string|null $body, string $token, array<string, string> $headers)`
@@ -424,7 +425,12 @@ final class CustdClient
 
     public function storefronts(): Storefront\Client
     {
-        return new Storefront\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+        return new Storefront\Client(
+            $this->baseUrl,
+            fn (): string => $this->authToken(),
+            $this->adminHttpClient,
+            $this->actingCompanySlug,
+        );
     }
 
     public function appHosting(): AppHosting\Client
@@ -449,8 +455,8 @@ final class CustdClient
 
     /**
      * Operate the tenant's stored events on ingest-api. The `acting_company_slug` option is sent
-     * as X-Custd-Effective-Company on the cleanup-job list, read, proof and cancel calls only,
-     * where ingest-api reads a system administrator's tenant; no other call carries it.
+     * as X-Custd-Effective-Company on the cleanup-job calls only,
+     * where ingest-api reads a system administrator's tenant; no other ingest call carries it.
      */
     public function ingestOperations(): Ingest\OperationsClient
     {
@@ -494,6 +500,12 @@ final class CustdClient
     public function support(): Support\Client
     {
         return new Support\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    /** The signed-in company's own help tickets with Custd (/api/v1/account/help/tickets). */
+    public function accountHelp(): Support\AccountHelpClient
+    {
+        return new Support\AccountHelpClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
     /** Client-server Support Desk client keyed to one project environment UUID. */
@@ -691,7 +703,7 @@ final class CustdClient
             }
 
             return RawIngest\RawIngestResult::fromPayload(
-                json_decode($result["body"], false, flags: JSON_THROW_ON_ERROR)
+                Fields::jsonObject(json_decode($result["body"], false, flags: JSON_THROW_ON_ERROR), "raw ingest response")
             );
         } catch (\UnexpectedValueException | \JsonException $error) {
             // The 202 arrived but its body cannot be read, so acceptance is unknown.

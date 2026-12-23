@@ -10,7 +10,7 @@ use custd_sdk::{
     MeasurementSignalSourceCreateRequest, MeasurementSignalSourceListResponse,
 };
 
-use super::{body, round_trip};
+use super::{body, empty_object, round_trip};
 use crate::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
@@ -96,7 +96,7 @@ pub fn rows() -> Vec<Row> {
             },
             round_trip::<MeasurementDurationEvaluationResponse>,
         ),
-        bodiless(
+        row(
             "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/pause",
             "/api/v1/admin/measurement/predictions/definitions/d-1/pause?companySlug=acme",
             |c| {
@@ -106,6 +106,7 @@ pub fn rows() -> Vec<Row> {
                     Some("acme"),
                 ))
             },
+            empty_object,
         ),
         row(
             "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/publish",
@@ -114,14 +115,14 @@ pub fn rows() -> Vec<Row> {
                 drop(c.custd.publish_prediction_definition(
                     "d-1",
                     &body::<MeasurementPredictionVersionPublishRequest>(
-                        r#"{"created_by":"x","definition":"x"}"#,
+                        r#"{"created_by":"x","definition":{"horizon":1}}"#,
                     ),
                     Some("acme"),
                 ))
             },
             round_trip::<MeasurementPredictionVersion>,
         ),
-        bodiless(
+        row(
             "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/resume",
             "/api/v1/admin/measurement/predictions/definitions/d-1/resume?companySlug=acme",
             |c| {
@@ -131,8 +132,9 @@ pub fn rows() -> Vec<Row> {
                     Some("acme"),
                 ))
             },
+            empty_object,
         ),
-        bodiless(
+        row(
             "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/run-now",
             "/api/v1/admin/measurement/predictions/definitions/d-1/run-now?companySlug=acme",
             |c| {
@@ -142,6 +144,7 @@ pub fn rows() -> Vec<Row> {
                     Some("acme"),
                 ))
             },
+            empty_object,
         ),
         row(
             "admin-api GET /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/evaluations",
@@ -198,7 +201,7 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/admin/measurement/predictions/sources",
             "/api/v1/admin/measurement/predictions/sources?companySlug=acme",
             |c| {
-                drop(c.custd.create_prediction_source(&body::<MeasurementSignalSourceCreateRequest>(r#"{"configuration":"x","display_name":"x","source_key":"x","source_mode":"x"}"#), Some("acme")))
+                drop(c.custd.create_prediction_source(&body::<MeasurementSignalSourceCreateRequest>(r#"{"configuration":{"producer_code":"x"},"display_name":"x","source_key":"x","source_mode":"x"}"#), Some("acme")))
             },
             round_trip::<MeasurementSignalSource>,
         ),
@@ -208,10 +211,11 @@ pub fn rows() -> Vec<Row> {
             |c| drop(c.custd.get_prediction_source("s-1", Some("acme"))),
             round_trip::<MeasurementSignalSource>,
         ),
-        bodiless(
+        row(
             "admin-api POST /api/v1/admin/measurement/predictions/sources/{sourceUuid}/activate",
             "/api/v1/admin/measurement/predictions/sources/s-1/activate?companySlug=acme",
             |c| drop(c.custd.activate_prediction_source("s-1", Some("acme"))),
+            empty_object,
         ),
         bodiless(
             "admin-api POST /api/v1/admin/measurement/predictions/sources/{sourceUuid}/archive",

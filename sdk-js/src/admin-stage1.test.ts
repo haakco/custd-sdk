@@ -654,7 +654,6 @@ describe("admin oauth updateScopes + admin schema audit/validate/dryRun/enable",
     const client = newClient(fetchMock);
 
     const updated = await client.admin.oauthClients.updateScopes("custd-acme", {
-      profile: "standard",
       scopes: ["events.write", "events.read"],
     });
     // OAuthClient shape is deliberately write-key-free; assert it stays that way.
@@ -682,7 +681,7 @@ describe("admin oauth updateScopes + admin schema audit/validate/dryRun/enable",
     });
     expect(dryRun.passed).toBe(3);
 
-    const audit = await client.admin.schemas.audit();
+    const audit = await client.admin.schemas.audit("acme");
     expect(audit.schemas[0]?.version).toBe("1.0.0");
     expect(audit.schemas[0]?.issueCodes).toEqual([]);
     expect(audit.summary.compatible).toBe(1);

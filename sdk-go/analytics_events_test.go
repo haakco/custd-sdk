@@ -34,7 +34,7 @@ func TestAnalyticsQueryUsesTheTenantRoute(t *testing.T) {
 	response, err := client.Analytics.Query(context.Background(), AnalyticsEventQueryRequest{
 		Date:      "2026-09-14",
 		EventType: "page_view",
-		Limit:     50,
+		Limit:     new(int64(50)),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -103,8 +103,8 @@ func TestAnalyticsQueryRangeUsesTheRangeRoute(t *testing.T) {
 		From:      "2026-09-14",
 		To:        "2026-09-15",
 		EventType: "page_view",
-		Limit:     10000,
-		Source:    AnalyticsRangeSourceAuto,
+		Limit:     new(int64(10000)),
+		Source:    AnalyticsSourceAuto,
 		GroupBy:   AnalyticsRangeGroupByDay,
 	})
 	if err != nil {
@@ -118,7 +118,7 @@ func TestAnalyticsQueryRangeUsesTheRangeRoute(t *testing.T) {
 	if len(response.Buckets) != 2 || response.Buckets[0].Date != "2026-09-14" || !response.Buckets[0].Complete {
 		t.Fatalf("buckets = %+v", response.Buckets)
 	}
-	if response.Buckets[0].Source != AnalyticsSourceDuckDB || response.Buckets[0].ParquetURICount != 2 {
+	if response.Buckets[0].Source != AnalyticsResultSourceDuckDB || *response.Buckets[0].ParquetURICount != 2 {
 		t.Fatalf("bucket source = %+v", response.Buckets[0])
 	}
 	if response.Count != 3 || response.Timing.QueryDurationMs != 9 {
@@ -276,7 +276,7 @@ func TestAnalyticsQueryRangeAcceptsEmptySource(t *testing.T) {
 	if _, err := client.Analytics.QueryRange(context.Background(), AnalyticsEventRangeQueryRequest{
 		From:   "2026-09-14",
 		To:     "2026-09-15",
-		Source: AnalyticsRangeQuerySource(""),
+		Source: AnalyticsQuerySource(""),
 	}); err != nil {
 		t.Fatalf("empty source should be accepted: %v", err)
 	}
@@ -286,7 +286,7 @@ func TestAnalyticsQueryRangeAcceptsEmptySource(t *testing.T) {
 }
 
 func TestAnalyticsQueryRangeRejectsRetiredSourcesBeforeSending(t *testing.T) {
-	for _, source := range []AnalyticsRangeQuerySource{"postgres", "rollup", "materialized"} {
+	for _, source := range []AnalyticsQuerySource{"postgres", "rollup", "materialized"} {
 		t.Run(string(source), func(t *testing.T) {
 			doer := newCaptureDoer(http.StatusOK, analyticsRangeQueryResponseFixture)
 			client := newAdminTestClient(t, doer, "http://localhost:8080")

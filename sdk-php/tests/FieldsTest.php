@@ -21,4 +21,15 @@ final class FieldsTest extends TestCase
         $this->expectExceptionMessage('custd: response field missing is required');
         Fields::objects($payload, 'missing');
     }
+
+    public function testAMapOfListsRefusesAValueThatIsNoList(): void
+    {
+        $payload = (object) ['good' => (object) ['country' => ['ZA', 1]], 'bad' => (object) ['country' => 'ZA']];
+
+        self::assertSame(['country' => ['ZA', 1]], Fields::listMap($payload, 'good'));
+        self::assertNull(Fields::optionalListMap($payload, 'missing'));
+
+        $this->expectException(\UnexpectedValueException::class);
+        Fields::listMap($payload, 'bad');
+    }
 }

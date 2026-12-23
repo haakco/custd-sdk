@@ -1,4 +1,4 @@
-import { dto, type RowArea } from "./surface-conformance.test-helper.js";
+import type { RowArea } from "./surface-conformance.test-helper.js";
 
 const orgId = "org-1";
 const envId = "env-1";
@@ -160,7 +160,15 @@ export const wave2Rows: RowArea = {
     {
       id: "notification-api POST /v1/app-notifications/{slug}/templates",
       params: { slug },
-      call: (c) => c.custd.appNotifications.createAppNotificationTemplate(slug, dto()),
+      call: (c) =>
+        c.custd.appNotifications.createAppNotificationTemplate(slug, {
+          bodyTemplate: "example",
+          channel: "example",
+          declaredVariables: ["example"],
+          htmlTemplate: "example",
+          subjectTemplate: "example",
+          templateKey: "example",
+        }),
     },
     {
       id: "notification-api GET /v1/app-notifications/{slug}/templates",
@@ -181,12 +189,22 @@ export const wave2Rows: RowArea = {
     {
       id: "notification-api POST /v1/app-notifications/{slug}/preview",
       params: { slug },
-      call: (c) => c.custd.appNotifications.previewAppNotificationTemplate(slug, dto()),
+      call: (c) =>
+        c.custd.appNotifications.previewAppNotificationTemplate(slug, {
+          templateKey: "example",
+          variables: {},
+          version: 1,
+        }),
     },
     {
       id: "notification-api POST /v1/app-notifications/{slug}/templates/{templateKey}/preview",
       params: { slug, templateKey },
-      call: (c) => c.custd.appNotifications.previewAppNotificationTemplateByKey(slug, templateKey, dto()),
+      call: (c) =>
+        c.custd.appNotifications.previewAppNotificationTemplateByKey(slug, templateKey, {
+          templateKey: "example",
+          variables: {},
+          version: 1,
+        }),
     },
     {
       id: "notification-api GET /v1/app-notifications/{slug}/sms-provider",
@@ -196,12 +214,31 @@ export const wave2Rows: RowArea = {
     {
       id: "notification-api PUT /v1/app-notifications/{slug}/sms-provider",
       params: { slug },
-      call: (c) => c.custd.appNotifications.upsertAppSmsProvider(slug, dto()),
+      call: (c) =>
+        c.custd.appNotifications.upsertAppSmsProvider(slug, {
+          apiBaseUrl: "example",
+          dailyCap: 1,
+          enabled: true,
+          providerSlug: "example",
+          rateLimitPerMinute: 1,
+          rotateCallback: true,
+          secretId: "example",
+          senderId: "example",
+        }),
     },
     {
       id: "notification-api POST /v1/app-notifications/{slug}/send",
       params: { slug },
-      call: (c) => c.custd.appNotifications.sendAppNotification(slug, dto()),
+      call: (c) =>
+        c.custd.appNotifications.sendAppNotification(slug, {
+          recipientEmail: "example",
+          recipientPhone: "example",
+          scheduledAt: "2026-11-20T06:00:00Z",
+          sourceKey: "example",
+          templateKey: "example",
+          variables: {},
+          version: 1,
+        }),
     },
     {
       id: "notification-api POST /v1/app-notifications/{slug}/cancel",
@@ -267,7 +304,15 @@ export const wave2Rows: RowArea = {
     {
       id: "processing-api POST /api/v1/app-processing/{slug}/jobs",
       params: { slug },
-      call: (c) => c.custd.admin.authProjects.createAppProcessingJob(slug, dto()),
+      call: (c) =>
+        c.custd.admin.authProjects.createAppProcessingJob(slug, {
+          fileId: "example",
+          mode: "auto",
+          modelKey: "example",
+          organisationId: "example",
+          pipelineVersion: "example",
+          promptVersion: "example",
+        }),
     },
     {
       id: "processing-api GET /api/v1/app-processing/{slug}/jobs",
@@ -289,7 +334,15 @@ export const wave2Rows: RowArea = {
     {
       id: "processing-api POST /api/v1/app-processing/{slug}/candidates/merge",
       params: { slug },
-      call: (c) => c.custd.admin.authProjects.mergeAppProcessingCandidates(slug, dto()),
+      call: (c) =>
+        c.custd.admin.authProjects.mergeAppProcessingCandidates(slug, {
+          descriptionCandidateId: "example",
+          descriptionOverride: "example",
+          organisationId: "example",
+          sourceResultUuids: ["example"],
+          textCandidateId: "example",
+          textOverride: "example",
+        }),
     },
     {
       id: "processing-api GET /api/v1/app-processing/{slug}/config",
@@ -299,7 +352,14 @@ export const wave2Rows: RowArea = {
     {
       id: "processing-api PUT /api/v1/app-processing/{slug}/config",
       params: { slug },
-      call: (c) => c.custd.admin.authProjects.updateAppProcessingConfig(slug, dto()),
+      call: (c) =>
+        c.custd.admin.authProjects.updateAppProcessingConfig(slug, {
+          categories: [{ label: "example", slug: "example" }],
+          monthlyCapMicrosUsd: 1,
+          preferredModel: "example",
+          preferredProvider: "example",
+          visionOptedIn: true,
+        }),
     },
     {
       id: "processing-api GET /api/v1/app-processing/{slug}/usage",

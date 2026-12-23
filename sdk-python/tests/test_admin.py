@@ -2,11 +2,25 @@ import io
 import pathlib
 import sys
 import unittest
+from typing import NotRequired, get_origin, get_type_hints
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from custd import CustdClient
-from custd.client import AdminStream
+from custd import (
+    AdminSiteCreateRequest,
+    AdminSiteUpdate,
+    AuthProjectOrganisationUpdateRequest,
+    CustdClient,
+    EnvironmentPolicyUpdateRequest,
+    ProducerReservationCreateRequest,
+)
+from custd.admin_predictions import (
+    PredictionDefinitionCreateRequest,
+    PredictionDefinitionUpdateRequest,
+    PredictionSignalSourceCreateRequest,
+    PredictionVersionPublishRequest,
+)
+from custd.transport import AdminStream
 
 
 class CapturingAdminTransport:
@@ -258,6 +272,23 @@ class AdminClientTest(unittest.TestCase):
         self.assertEqual("Bearer admin-token", transport.calls[0]["headers"]["Authorization"])
         self.assertEqual({"slug": "acme", "companyName": "Acme Inc"}, transport.calls[0]["payload"])
 
+    def test_request_types_require_the_fields_the_server_refuses_to_go_without(self):
+        self.assertIs(bool, get_type_hints(EnvironmentPolicyUpdateRequest)["autoCreateEnvironments"])
+        self.assertIs(bool, get_type_hints(AuthProjectOrganisationUpdateRequest)["mfaRequired"])
+        for request, required in (
+            (PredictionDefinitionCreateRequest, {"definition_key", "display_name"}),
+            (PredictionDefinitionUpdateRequest, {"definition_key", "revision"}),
+            (PredictionVersionPublishRequest, {"definition"}),
+            (PredictionSignalSourceCreateRequest, {"source_key", "source_mode", "configuration"}),
+            (ProducerReservationCreateRequest, {"producerSlug", "ttlSeconds"}),
+            (AdminSiteCreateRequest, {"companySlug", "name", "environment", "ingestTarget"}),
+            (AdminSiteUpdate, {"allowedEnvironments", "environment", "identityMode"}),
+        ):
+            with self.subTest(request.__name__):
+                hints = get_type_hints(request, include_extras=True)
+                optional = {name for name, hint in hints.items() if get_origin(hint) is NotRequired}
+                self.assertEqual(required, request.__required_keys__ - optional)
+
     def test_prediction_admin_keeps_company_scope_and_list_envelopes(self):
         transport = CapturingAdminTransport(
             [
@@ -322,7 +353,8 @@ class AdminClientTest(unittest.TestCase):
                 "clientId": "custd-acme",
                 "companySlug": "acme",
                 "scopes": ["events.write"],
-            }
+            },
+            {"idempotency_key": "019a0000-0000-7000-8000-000000000001"},
         )
         clients = client.admin.oauth_clients.list()
 
@@ -350,10 +382,11 @@ class AdminClientTest(unittest.TestCase):
                 "scopes": [],
                 "roles": ["tenant_analyst"],
                 "permissions": ["events.read"],
-            }
+            },
+            {"idempotency_key": "019a0000-0000-7000-8000-000000000001"},
         )
         updated = client.admin.oauth_clients.set_roles(
-            "acme-reader", {"roles": ["tenant_analyst"], "permissions": ["events.read"], "capabilities": None}
+            "acme-reader", {"roles": ["tenant_analyst"], "permissions": ["events.read"]}
         )
         client.admin.oauth_clients.set_roles("acme-reader", {"roles": ["tenant_analyst"], "capabilities": []})
 

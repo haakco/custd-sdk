@@ -1,8 +1,11 @@
 use custd_sdk::{
     AppAuditEventBatch, AppCreateRequest, AppCreation, AppDeployCredential,
-    AppDeployCredentialList, AppListResponse, AppOverview, AppPrincipalAuthorityDecision,
-    AppPrincipalAuthorityRequest, AppServerCredential, AppServerCredentialList, AppSignInRequest,
-    AppSummary, AppUsageBatch, AppWriteResult, EnvironmentServerCredential,
+    AppDeployCredentialList, AppListResponse, AppNativeSignInRequest, AppOverview,
+    AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppServerCredentialScopeAudit,
+    AppSignInRequest, AppSummary, AppUsageBatch, AppWriteResult,
+    CreateEnvironmentServerCredentialRequest, EnvironmentServerCredential,
+    EnvironmentServerCredentialList, EnvironmentServerCredentialSummary, HostedAppRemovalResult,
+    UpdateEnvironmentServerCredentialRequest,
 };
 
 use super::{body, round_trip};
@@ -101,13 +104,20 @@ pub fn rows() -> Vec<Row> {
             "admin-api GET /api/v1/admin/apps/{slug}/server-credentials",
             "/api/v1/admin/apps/s-1/server-credentials",
             |c| drop(c.custd.list_app_server_credentials("s-1")),
-            round_trip::<AppServerCredentialList>,
+            round_trip::<EnvironmentServerCredentialList>,
         ),
         row(
             "admin-api POST /api/v1/admin/apps/{slug}/server-credentials",
             "/api/v1/admin/apps/s-1/server-credentials",
-            |c| drop(c.custd.create_app_server_credential("s-1")),
-            round_trip::<AppServerCredential>,
+            |c| {
+                drop(c.custd.create_app_server_credential(
+                    "s-1",
+                    &body::<CreateEnvironmentServerCredentialRequest>(
+                        r#"{"services":["support"]}"#,
+                    ),
+                ))
+            },
+            round_trip::<EnvironmentServerCredential>,
         ),
         row(
             "admin-api POST /api/v1/admin/apps/{slug}/server-credentials/{clientId}/replace",
@@ -169,6 +179,82 @@ pub fn rows() -> Vec<Row> {
                 ))
             },
             round_trip::<AppPrincipalAuthorityDecision>,
+        ),
+        row(
+            "admin-api DELETE /api/v1/admin/apps/{slug}/hosting",
+            "/api/v1/admin/apps/s-1/hosting",
+            |c| drop(c.custd.remove_hosted_app_only("s-1")),
+            round_trip::<HostedAppRemovalResult>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/apps/{slug}/native-sign-in",
+            "/api/v1/admin/apps/s-1/native-sign-in",
+            |c| {
+                drop(c.custd.set_app_native_sign_in(
+                    "s-1",
+                    &body::<AppNativeSignInRequest>(r#"{"enabled":false,"expectedRevision":1}"#),
+                    "key-0001",
+                ))
+            },
+            round_trip::<AppSummary>,
+        ),
+        row(
+            "admin-api PATCH /api/v1/admin/apps/{slug}/server-credentials/{clientId}",
+            "/api/v1/admin/apps/s-1/server-credentials/c-1",
+            |c| {
+                drop(c.custd.update_app_server_credential(
+                    "s-1",
+                    "c-1",
+                    &body::<UpdateEnvironmentServerCredentialRequest>(
+                        r#"{"services":["support"]}"#,
+                    ),
+                ))
+            },
+            round_trip::<EnvironmentServerCredentialSummary>,
+        ),
+        row(
+            "admin-api GET /api/v1/admin/platform/app-server-credentials/scope-audit",
+            "/api/v1/admin/platform/app-server-credentials/scope-audit",
+            |c| drop(c.custd.audit_app_server_credential_scopes()),
+            round_trip::<AppServerCredentialScopeAudit>,
+        ),
+        row(
+            "admin-api GET /api/v1/admin/environments/{environmentId}/server-credentials",
+            "/api/v1/admin/environments/env-1/server-credentials",
+            |c| drop(c.custd.list_environment_server_credentials("env-1")),
+            round_trip::<EnvironmentServerCredentialList>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/environments/{environmentId}/server-credentials",
+            "/api/v1/admin/environments/env-1/server-credentials",
+            |c| {
+                drop(c.custd.create_environment_server_credential(
+                    "env-1",
+                    &body::<CreateEnvironmentServerCredentialRequest>(
+                        r#"{"services":["support"]}"#,
+                    ),
+                ))
+            },
+            round_trip::<EnvironmentServerCredential>,
+        ),
+        row(
+            "admin-api PATCH /api/v1/admin/environments/{environmentId}/server-credentials/{clientId}",
+            "/api/v1/admin/environments/env-1/server-credentials/c-1",
+            |c| {
+                drop(c.custd.update_environment_server_credential(
+                    "env-1",
+                    "c-1",
+                    &body::<UpdateEnvironmentServerCredentialRequest>(
+                        r#"{"services":["support"]}"#,
+                    ),
+                ))
+            },
+            round_trip::<EnvironmentServerCredentialSummary>,
+        ),
+        bodiless(
+            "admin-api DELETE /api/v1/admin/environments/{environmentId}/server-credentials/{clientId}",
+            "/api/v1/admin/environments/env-1/server-credentials/c-1",
+            |c| drop(c.custd.delete_environment_server_credential("env-1", "c-1")),
         ),
     ]
 }

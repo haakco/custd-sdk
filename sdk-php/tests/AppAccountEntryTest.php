@@ -35,7 +35,7 @@ final class AppAccountEntryTest extends TestCase
             self::assertSame([self::ACTION, $ticket], [$entry->actionUrl, $entry->ticket]);
             self::assertStringNotContainsString($ticket, print_r($entry, true));
             self::assertSame(
-                [['method' => 'POST', 'url' => self::ACTION . '/ticket', 'body' => $body, 'token' => 'app-token', 'headers' => ['Content-Type' => 'application/json']]],
+                [['method' => 'POST', 'url' => self::ACTION . '/ticket', 'body' => json_encode($body, JSON_THROW_ON_ERROR), 'token' => 'app-token', 'headers' => ['Content-Type' => 'application/json']]],
                 $this->calls,
             );
         }

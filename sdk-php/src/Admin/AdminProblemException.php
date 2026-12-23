@@ -14,14 +14,14 @@ use HaakCo\Custd\Problem;
  */
 final class AdminProblemException extends \RuntimeException
 {
-    /** The ID to quote in a support request: the answer's X-Request-Id, else the problem's requestId or traceId. */
+    /** The ID to quote in a support request: the answer's X-Request-Id, else the problem's traceId. */
     public readonly string $requestId;
 
     public function __construct(
         public readonly int $status,
         public readonly Problem $problem,
     ) {
-        $this->requestId = MetadataRecorder::refusalRequestId($problem->requestId, $problem->traceId);
+        $this->requestId = MetadataRecorder::refusalRequestId($problem->traceId);
         parent::__construct("custd: " . $problem->message(), $status);
     }
 }

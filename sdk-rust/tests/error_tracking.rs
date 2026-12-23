@@ -7,7 +7,7 @@ use std::thread;
 use std::time::Duration;
 
 use custd_sdk::{
-    CustdClient, Error, ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode,
+    CustdClient, Error, ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode, ErrorIssueEvent,
     ErrorIssueExportFormat, ErrorIssueExportRequest, ErrorIssueExportStatus, ErrorIssueListQuery,
     ErrorIssueListResponse, ErrorMessageCaptureRequest, ErrorSourceMapUploadRequest,
     MobileErrorIntakeRequest, MobileErrorKeyCreateRequest, MobileErrorKeyEnabledRequest,
@@ -165,10 +165,9 @@ fn message_excluded_by_default_and_scrubbed_when_opted_in() {
     ));
     opt_in.capture_error(&event).unwrap();
     let second = server.next();
-    let msg = envelope_payload(&second.body)["message"]
-        .as_str()
-        .unwrap()
-        .to_owned();
+    let payload = envelope_payload(&second.body);
+    let msg = payload["message"].as_str().unwrap().to_owned();
+    assert_eq!(payload["exception"]["values"][0]["value"], msg.as_str());
     assert!(msg.contains("[email]"), "{msg}");
     assert!(msg.contains("[redacted]"), "{msg}");
     assert!(msg.contains("[number]"), "{msg}");
@@ -180,6 +179,47 @@ fn message_excluded_by_default_and_scrubbed_when_opted_in() {
     assert!(!msg.contains("12345678"), "{msg}");
 
     assert_eq!(scrub_error_message(&"é".repeat(2000)).chars().count(), 1024);
+}
+
+fn redaction_fixture() -> Value {
+    serde_json::from_str(include_str!(
+        "../../contract-fixtures/error-message-redaction.json"
+    ))
+    .unwrap()
+}
+
+#[test]
+fn scrubs_the_shared_examples_and_keeps_diagnostic_text() {
+    let fixture = redaction_fixture();
+    for example in fixture["redacted"].as_array().unwrap() {
+        let expected = example["expected"].as_str().unwrap();
+        assert_eq!(
+            scrub_error_message(example["input"].as_str().unwrap()),
+            expected
+        );
+        assert_eq!(scrub_error_message(expected), expected);
+    }
+    for example in fixture["secrets"].as_array().unwrap() {
+        let scrubbed = scrub_error_message(example["input"].as_str().unwrap());
+        assert!(
+            !scrubbed.contains(example["absent"].as_str().unwrap()),
+            "{scrubbed}"
+        );
+    }
+    for text in fixture["unchanged"].as_array().unwrap() {
+        let text = text.as_str().unwrap();
+        assert_eq!(scrub_error_message(text), text);
+    }
+}
+
+#[test]
+fn scrubbing_stays_fast_on_hostile_messages() {
+    let started = std::time::Instant::now();
+    for seed in redaction_fixture()["hostileSeeds"].as_array().unwrap() {
+        let hostile = format!("start {}", seed.as_str().unwrap().repeat(100_000));
+        assert!(scrub_error_message(&hostile).starts_with("start"));
+    }
+    assert!(started.elapsed() < Duration::from_secs(10));
 }
 
 #[test]
@@ -220,7 +260,7 @@ fn user_key_hash_validates_and_maps_to_user_id() {
 }
 
 #[test]
-fn list_error_issues_query_sends_app_environment_id_and_decodes_app_fields() {
+fn list_error_issues_sends_app_environment_id_and_decodes_app_fields() {
     let body = r#"{
         "issues": [
             {
@@ -292,7 +332,7 @@ fn list_error_issues_query_sends_app_environment_id_and_decodes_app_fields() {
         ..Default::default()
     };
 
-    let listed: ErrorIssueListResponse = client.list_error_issues_query(&query, None).unwrap();
+    let listed: ErrorIssueListResponse = client.list_error_issues(&query, None).unwrap();
     let req = server.next();
     assert_eq!(req.method, "GET");
     assert_eq!(req.target, "/api/v1/error-issues?appEnvironmentId=env-123");
@@ -362,14 +402,19 @@ fn f4_error_tracking_routes_encode_and_decode() {
         answer(200, site_json),
         answer(
             200,
-            &format!(r#"{{"created":true,"site":{site_json},"writeKey":"site_pk_new"}}"#),
+            &format!(
+                r#"{{"created":true,"site":{site_json},"writeKey":"site_pk_new","synced":true}}"#
+            ),
         ),
-        answer(200, r#"{"writeKey":"site_pk_rotated"}"#),
+        answer(200, r#"{"writeKey":"site_pk_rotated","synced":false}"#),
         answer(200, site_json),
         answer(200, alert_dest_json),
         answer(200, alert_dest_json),
         answer(200, r#"{"updatedCount":2}"#),
-        answer(200, &format!(r#"{{"sourceMaps":[{source_map_json}]}}"#)),
+        answer(
+            200,
+            &format!(r#"{{"sourceMaps":[{source_map_json}],"truncated":true}}"#),
+        ),
         answer(200, source_map_json),
         support::Answer {
             status: 204,
@@ -461,6 +506,7 @@ fn f4_error_tracking_routes_encode_and_decode() {
         .rotate_environment_server_error_site_key("env-1", Some("acme"))
         .unwrap();
     assert_eq!(rotated.write_key, "site_pk_rotated");
+    assert!(!rotated.synced);
     let req = server.next();
     assert_eq!(req.method, "POST");
     assert_eq!(
@@ -740,7 +786,7 @@ fn mobile_error_keys_and_server_credential_replace_routes() {
         .create_site_mobile_error_key(
             "site-1",
             &MobileErrorKeyCreateRequest {
-                name: "iOS App".to_owned(),
+                name: Some("iOS App".to_owned()),
             },
             Some("acme"),
         )
@@ -760,7 +806,12 @@ fn mobile_error_keys_and_server_credential_replace_routes() {
     );
 
     let rotated_default = client
-        .rotate_site_mobile_error_key("site-1", "mk-1", None, Some("acme"))
+        .rotate_site_mobile_error_key(
+            "site-1",
+            "mk-1",
+            &MobileErrorKeyRotateRequest::default(),
+            Some("acme"),
+        )
         .unwrap();
     assert_eq!(rotated_default.mobile_key, "site_mk_plaintext_2");
     assert_eq!(rotated_default.previous_key.key_uuid, "mk-0");
@@ -774,15 +825,15 @@ fn mobile_error_keys_and_server_credential_replace_routes() {
         req.target,
         "/api/v1/sites/site-1/mobile-error-keys/mk-1/rotate?companySlug=acme"
     );
-    assert!(req.body.is_empty());
+    assert_eq!(req.body, "{}");
 
     let rotated_zero = client
         .rotate_site_mobile_error_key(
             "site-1",
             "mk-1",
-            Some(&MobileErrorKeyRotateRequest {
+            &MobileErrorKeyRotateRequest {
                 overlap_hours: Some(0),
-            }),
+            },
             None,
         )
         .unwrap();
@@ -871,4 +922,14 @@ fn mobile_error_keys_and_server_credential_replace_routes() {
         req.target,
         "/api/v1/admin/environments/env-1/server-credentials/srv-old/replace"
     );
+}
+
+#[test]
+fn an_issue_event_keeps_the_values_of_its_contexts() {
+    let mut event = serde_json::to_value(ErrorIssueEvent::default()).unwrap();
+    event["contexts"] = json!({"os": {"name": "iOS", "version": "19.1"}});
+
+    let read: ErrorIssueEvent = serde_json::from_value(event).unwrap();
+
+    assert_eq!(read.contexts["os"]["name"], "iOS");
 }

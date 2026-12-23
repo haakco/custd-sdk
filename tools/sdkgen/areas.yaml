@@ -1,0 +1,702 @@
+# Every operation the SDKs must cover, grouped for all five languages. README.md explains the keys.
+
+# Required operations Custd does not describe. Each stays handwritten in every SDK.
+undescribed:
+  ANY /api/v1/errors/api/{project}/envelope/: The Sentry envelope, which error capture sends.
+
+# Fields that hold a secret or a link that works like one. Every generated type hides them from debug output and logs.
+secrets:
+  admin-api:DeployCredential: [clientSecret]
+  admin-api:PurchaseHandoffCredential: [clientSecret]
+  admin-api:ServerCredential: [clientSecret]
+  admin-api:SocialProvider: [clientSecret]
+  admin-api:InvitationIssued: [inviteUrl]
+  admin-api:PrincipalImportRow: [passwordHash]
+  admin-api:EmailRelayWriteRequest: [password]
+  admin-api:NotificationWebhookCreateRequest: [endpoint]
+  admin-api:NotificationWebhookSecret: [signingSecret]
+  admin-api:OAuthClientCreateResponse: [clientSecret]
+  admin-api:OAuthClientSecretResponse: [clientSecret]
+  admin-api:AppHostingGitHubCallbackRequest: [code, state]
+  admin-api:AppHostingGitHubConnect: [installUrl, authorizeUrl]
+  admin-api:AppHostingSecretValue: [value]
+  admin-api:AppHostingDatabaseExportDownload: [url]
+  admin-api:CRMConnectorRequest: [credential]
+  admin-api:HostingConnectionSetRequest: [token]
+  admin-api:MobileErrorKeyCreateResponse: [mobileKey]
+  admin-api:MobileErrorKeyRotateResponse: [mobileKey]
+  admin-api:ServerErrorSite: [writeKey]
+  admin-api:ServerErrorSiteKeyResponse: [writeKey]
+  admin-api:SiteCreateResponse: [writeKey]
+  admin-api:SiteWriteKeyResponse: [writeKey]
+  admin-api:ProducerProvisionResponse: [clientSecret]
+  admin-api:ProducerSecretRotationResponse: [clientSecret]
+  admin-api:SearchConnectionRequest: [apiKey]
+  admin-api:SiteAIKeyRequest: [apiKey]
+  admin-api:SiteAIOwnerHandoffResponse: [code]
+  admin-api:SiteAIOwnerRedeemRequest: [code]
+  admin-api:SiteHeartbeatCredential: [token]
+  admin-api:PrivateUptimeCredential: [token]
+  admin-api:SiteReportShareCreated: [token]
+  admin-api:SiteStatusSubscriptionToken: [token]
+  billing:ConfigureRequest: [checkoutSecretKey, paymentsReadToken]
+  billing:PartnerInvitation: [code]
+  billing:AcceptPartnerInvitation: [code]
+  files-api:GrantResponse: [grantToken, downloadUrl]
+  files-api:IssuedCredentialResponse: [secretAccessKey]
+  ingest-api:CollectorBatch: [writeKey]
+  notification-api:AppSMSProviderView: [callbackToken]
+  project-secrets:PutSecretRequest: [value]
+
+# An operation belongs to the area with the longest matching path. `title` documents the client class.
+areas:
+  # admin-api: accounts, companies and access
+  account_help:
+    service: admin-api
+    title: Support tickets a signed-in user opens and answers.
+    paths: [/api/v1/account/help]
+  app_profile:
+    service: admin-api
+    title: The signed-in application user's own profile and photo.
+    paths: [/api/v1/app/profile]
+  tenants:
+    service: admin-api
+    title: "Companies: create, read, finalise and limit them."
+    paths: [/api/v1/admin/tenants]
+  tenant_manifest:
+    service: admin-api
+    title: Applies a declared company setup and reports whether it is ready.
+    paths: [/api/v1/admin/tenant-manifest]
+  client_setup:
+    service: admin-api
+    title: The first setup of a new client.
+    paths: [/api/v1/admin/bootstrap]
+  users:
+    service: admin-api
+    title: User accounts, their memberships and lifecycle.
+    paths:
+      - /api/v1/admin/users
+      - /api/v1/admin/user-roles
+  superusers:
+    service: admin-api
+    title: Platform superusers.
+    paths: [/api/v1/admin/superusers]
+  company_roles:
+    service: admin-api
+    title: Roles a company defines, and their permissions.
+    paths: [/api/v1/admin/company-roles]
+  machine_access:
+    service: admin-api
+    title: What machine clients may reach.
+    paths: [/api/v1/admin/machine-access]
+  impersonation:
+    service: admin-api
+    title: Support sessions that act as another user.
+    paths: [/api/v1/admin/impersonation-sessions]
+  oauth_clients:
+    service: admin-api
+    title: >-
+      OAuth clients. A client secret is returned only on create and rotate: store it and never log it.
+    paths: [/api/v1/admin/oauth-clients]
+  oauth_client_admissions:
+    service: admin-api
+    title: Reviews and approves OAuth clients that registered themselves.
+    paths: [/api/v1/admin/oauth-client-admissions]
+  producers:
+    service: admin-api
+    title: >-
+      Event producers and their credentials. A client secret is returned only on create and rotate: store it and
+      never log it.
+    paths: [/api/v1/producer-provisioning]
+  audit:
+    service: admin-api
+    title: The audit log, and the audit events of reporting packs.
+    paths:
+      - /api/v1/admin/audit
+      - /api/v1/admin/reporting-packs/audit-events
+  managed_audit:
+    service: admin-api
+    title: Provisions managed audit logging.
+    paths: [/api/v1/managed-audit]
+  # admin-api: applications and their sign-in
+  apps:
+    service: admin-api
+    title: >-
+      Applications, their sign-in and credentials. A client secret is returned only on create and replace: store it
+      and never log it.
+    paths:
+      - /api/v1/admin/apps
+      - /api/v1/admin/platform/app-server-credentials
+  environment_server_credentials:
+    service: admin-api
+    title: >-
+      Server credentials of a project environment. A client secret is returned only on create and replace: store it
+      and never log it.
+    paths: ["/api/v1/admin/environments/{environmentId}/server-credentials"]
+  environment_policy:
+    service: admin-api
+    title: What each kind of environment allows.
+    paths: [/api/v1/admin/environment-policy]
+  auth_projects:
+    service: admin-api
+    title: Sign-in projects and their environments.
+    paths: [/api/v1/admin/auth-projects]
+  auth_project_domains:
+    service: admin-api
+    title: Sign-in domains of an auth project environment.
+    paths: ["/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain"]
+  auth_project_releases:
+    service: admin-api
+    title: Application and client releases of an auth project environment.
+    paths:
+      - /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/releases
+      - /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/client-releases
+  auth_project_roles:
+    service: admin-api
+    title: Roles, permissions and organisations of an auth project environment.
+    paths:
+      - /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/roles
+      - /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/permissions
+      - /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/memberships
+      - /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/organisations
+  auth_project_principals:
+    service: admin-api
+    title: "People in an auth project environment: invitations, access, sessions and erasure."
+    paths:
+      - /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals
+      - /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/invitations
+      - /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories/{directoryId}
+  auth_directories:
+    service: admin-api
+    title: The user directories behind an auth project environment.
+    paths: ["/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/directories"]
+  auth_domain_monitoring:
+    service: admin-api
+    title: What the sign-in domain monitor checks.
+    paths: [/api/v1/auth-domain-monitoring]
+  company_domains:
+    service: admin-api
+    title: Domains a company owns or has asked for.
+    paths: [/api/v1/domains]
+  domain_releases:
+    service: admin-api
+    title: Who holds a domain, and its release.
+    paths:
+      - /api/v1/admin/domain-holders
+      - /api/v1/admin/domain-releases
+  protected_domains:
+    service: admin-api
+    title: Domains nobody may claim, and the exceptions.
+    paths:
+      - /api/v1/admin/protected-domains
+      - /api/v1/admin/protected-domain-exceptions
+  protected_domain_sync:
+    service: admin-api
+    title: Keeps a client's own list of protected domains in step with Custd.
+    paths: [/api/v1/protected-domains]
+  # admin-api: application hosting
+  app_hosting:
+    service: admin-api
+    title: "Hosted application environments: deploys, domains, logs, schedules and secrets."
+    paths: [/api/v1/app-hosting]
+  app_hosting_databases:
+    service: admin-api
+    title: Backups, exports and restores of a hosted environment, and its database for each organisation.
+    paths:
+      - /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/bucket
+      - /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-backup-sources
+      - /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-exports
+      - /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-restores
+      - /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases
+  # admin-api: data spaces, data rules and privacy
+  data_spaces:
+    service: admin-api
+    title: Data spaces and their erasure.
+    paths: [/api/v1/data-spaces]
+  producer_reservations:
+    service: admin-api
+    title: Producer names reserved in a data space.
+    paths: ["/api/v1/data-spaces/{slug}/producer-reservations"]
+  data_labels:
+    service: admin-api
+    title: Data labels, their values and where they apply.
+    paths:
+      - /api/v1/admin/data-labels
+      - /api/v1/admin/data-label-values
+      - /api/v1/admin/data-label-assignments
+      - /api/v1/admin/event-schemas/{schemaUuid}/field-data-labels
+      - /api/v1/admin/event-types/{slug}/data-label-defaults
+  data_scopes:
+    service: admin-api
+    title: Data scopes, their resources and grants.
+    paths:
+      - /api/v1/admin/data-scopes
+      - /api/v1/admin/data-scope-grants
+  event_types:
+    service: admin-api
+    title: Event types and categories.
+    paths:
+      - /api/v1/admin/event-types
+      - /api/v1/admin/event-categories
+  schema_admin:
+    service: admin-api
+    title: Checks, registers and enables event schemas for a company.
+    paths: [/api/v1/admin/schema]
+  privacy:
+    service: admin-api
+    title: Privacy rules, consent and identifiers.
+    paths: [/api/v1/admin/privacy]
+  privacy_erasures:
+    service: admin-api
+    title: Erasure requests.
+    paths: [/api/v1/admin/privacy/erasures]
+  subject_exports:
+    service: admin-api
+    title: Exports of everything held about one person.
+    paths: [/api/v1/admin/subject-exports]
+  offboarding:
+    service: admin-api
+    title: "A company's offboarding: schedule, export, execute and receipt."
+    paths: [/api/v1/admin/offboarding]
+  retention:
+    service: admin-api
+    title: Retention policies and their runs.
+    paths: [/api/v1/admin/retention]
+  tenant_storage:
+    service: admin-api
+    title: Storage locations a company may use.
+    paths: [/api/v1/tenant-storage-locations]
+  storage_alerts:
+    service: admin-api
+    title: Alerts on stored data.
+    paths: [/api/v1/admin/storage/alerts]
+  usage:
+    service: admin-api
+    title: Metered usage and stored data.
+    paths:
+      - /api/v1/admin/usage
+      - /api/v1/admin/storage-usage
+  # admin-api: platform operation
+  system:
+    service: admin-api
+    title: System status, jobs, scheduled tasks and directory erasure approval.
+    paths:
+      - /api/v1/admin/system
+      - /api/v1/admin/jobs
+      - /api/v1/admin/scheduled-tasks
+      - /api/v1/admin/scheduled-task-runs
+      - /api/v1/admin/auth-directory-stores
+  rls:
+    service: admin-api
+    title: Row-level security state and repair.
+    paths: [/api/v1/admin/rls]
+  ingest_claims:
+    service: admin-api
+    title: Raw objects waiting to be processed.
+    paths: [/api/v1/admin/ingest/claims]
+  sdk_usage:
+    service: admin-api
+    title: Which SDK versions call Custd, and which are deprecated.
+    paths: [/api/v1/admin/sdk-usage]
+  data_cleanup:
+    service: admin-api
+    title: Data clean-up jobs, integrity checks and reprocessing.
+    paths:
+      - /api/v1/admin/cleanup
+      - /api/v1/admin/integrity
+      - /api/v1/cleanup
+      - /api/v1/reprocess
+  site_access_logs:
+    service: admin-api
+    title: Replays site access logs.
+    paths: [/api/v1/admin/access-log-hours]
+  # admin-api: errors and notifications
+  error_capture:
+    service: admin-api
+    title: Error capture for environments and Sites, and the mobile error keys.
+    paths:
+      - /api/v1/admin/environments/{environmentId}/server-error-site
+      - /api/v1/admin/environments/{environmentId}/error-message-capture
+      - /api/v1/sites/{siteUuid}/error-message-capture
+      - /api/v1/sites/{siteUuid}/mobile-error-intake
+      - /api/v1/sites/{siteUuid}/mobile-error-keys
+  error_issues:
+    service: admin-api
+    title: Error issues.
+    paths: [/api/v1/error-issues]
+  error_issue_exports:
+    service: admin-api
+    title: Exports of error issues.
+    paths: [/api/v1/error-issues/exports]
+  error_releases:
+    service: admin-api
+    title: Source maps and commits of a release.
+    paths:
+      - /api/v1/error-sourcemaps
+      - /api/v1/releases
+  notification_webhooks:
+    service: admin-api
+    title: >-
+      Notification webhooks and their deliveries. A signing secret is returned only on create and rotate: store it
+      and never log it.
+    paths:
+      - /api/v1/admin/notification-webhooks
+      - /api/v1/admin/notification-deliveries
+  notification_destinations:
+    service: admin-api
+    title: Who hears about each kind of event.
+    paths: [/api/v1/notification-destinations]
+  alert_recipients:
+    service: admin-api
+    title: Who receives the alerts of a project environment.
+    paths: ["/api/v1/admin/environments/{environmentId}/alert-recipients"]
+  email_relay:
+    service: admin-api
+    title: The mail relay a company sends through.
+    paths: [/api/v1/admin/email-relay]
+  # admin-api: campaign email
+  campaign_email:
+    service: admin-api
+    title: Campaign email revisions, runs and sending permission.
+    paths:
+      - /api/v1/admin/campaign-email-permissions
+      - /api/v1/admin/campaign-email-revisions
+      - /api/v1/admin/campaign-email-runs
+  data_space_campaign_email:
+    service: admin-api
+    title: Campaign email a data space writes and sends itself.
+    paths:
+      - /api/v1/data-spaces/{slug}/campaign-email-drafts
+      - /api/v1/data-spaces/{slug}/campaign-email-revisions
+      - /api/v1/campaign-email/sending-connections
+  campaign_email_contacts:
+    service: admin-api
+    title: Campaign contacts, audience lists and signup forms.
+    paths:
+      - /api/v1/campaign-email/contacts
+      - /api/v1/campaign-email/audience-lists
+      - /api/v1/campaign-email/signup-forms
+      - /api/v1/campaign-email/address-checks
+  campaign_email_journeys:
+    service: admin-api
+    title: Campaign journeys and newsletters.
+    paths:
+      - /api/v1/campaign-email/journeys
+      - /api/v1/campaign-email/newsletters
+  campaign_email_crm:
+    service: admin-api
+    title: CRM connectors and lead scoring.
+    paths:
+      - /api/v1/campaign-email/crm-connectors
+      - /api/v1/campaign-email/lead-scoring
+  campaign_email_delivery:
+    service: admin-api
+    title: How campaign email is tracked, received and archived.
+    paths:
+      - /api/v1/campaign-email/tracking-settings
+      - /api/v1/campaign-email/tracking-metrics
+      - /api/v1/campaign-email/inbound-domains
+      - /api/v1/campaign-email/inbound-messages
+      - /api/v1/campaign-email/archives
+  # admin-api: sites and Site Insights
+  sites:
+    service: admin-api
+    title: Analytics Sites and their write keys.
+    paths: [/api/v1/admin/sites]
+  site_app_links:
+    service: admin-api
+    title: Links a Site to its application environment.
+    paths:
+      - /api/v1/sites/app-link-suggestions
+      - /api/v1/sites/{siteUuid}/app-environment
+  site_config:
+    service: admin-api
+    title: What a Site's own tracker reads at start.
+    paths: ["/api/v1/sites/{siteUuid}/config"]
+  site_domains:
+    service: admin-api
+    title: "Domains in Site Insights: ownership, settings and project context."
+    paths: [/api/v1/site-domains]
+  site_ai:
+    service: admin-api
+    title: AI settings, keys and use in Site Insights.
+    paths:
+      - /api/v1/site-domains/ai-settings
+      - /api/v1/site-domains/ai-usage
+      - /api/v1/site-domains/ai-owner-handoffs
+      - /api/v1/site-domains/{domainUuid}/ai-visibility
+  site_ai_owner:
+    service: admin-api
+    title: A site owner's own AI settings, opened with a single-use link.
+    paths: [/api/v1/site-ai-owner]
+  site_insights:
+    service: admin-api
+    title: "Site Insights across the platform: background tasks and AI use."
+    paths: [/api/v1/admin/site-insights]
+  site_alerts:
+    service: admin-api
+    title: Where Site Insights sends its alerts.
+    paths:
+      - /api/v1/site-domains/alert-destination
+      - /api/v1/site-domains/alert-destinations
+  site_analytics:
+    service: admin-api
+    title: Visitor analytics, traffic and campaign links of a site.
+    paths:
+      - /api/v1/site-domains/{domainUuid}/analytics
+      - /api/v1/site-domains/{domainUuid}/browser-collector
+      - /api/v1/site-domains/{domainUuid}/campaign-links
+      - /api/v1/site-domains/{domainUuid}/traffic
+  site_checks:
+    service: admin-api
+    title: Audits, page checks and findings of a site.
+    paths:
+      - /api/v1/site-domains/{domainUuid}/checks
+      - /api/v1/site-domains/{domainUuid}/audit
+      - /api/v1/site-domains/{domainUuid}/audit-delta
+      - /api/v1/site-domains/{domainUuid}/audit-pages
+      - /api/v1/site-domains/{domainUuid}/page-check
+      - /api/v1/site-domains/{domainUuid}/page-facts
+      - /api/v1/site-domains/{domainUuid}/page-rechecks
+      - /api/v1/site-domains/{domainUuid}/page-wording
+      - /api/v1/site-domains/{domainUuid}/wording-compare
+      - /api/v1/site-domains/{domainUuid}/robots-test
+      - /api/v1/site-domains/{domainUuid}/findings
+      - /api/v1/site-domains/{domainUuid}/finding-dismissals
+      - /api/v1/site-domains/{domainUuid}/external-findings
+      - /api/v1/site-domains/{domainUuid}/lighthouse
+      - /api/v1/site-domains/{domainUuid}/next-actions
+  site_dns:
+    service: admin-api
+    title: DNS checks and domain moves of a site.
+    paths:
+      - /api/v1/site-domains/{domainUuid}/dns-check
+      - /api/v1/site-domains/{domainUuid}/dns-expectations
+      - /api/v1/site-domains/{domainUuid}/dns-history
+      - /api/v1/site-domains/{domainUuid}/moves
+      - /api/v1/site-domains/{domainUuid}/registration-history
+  site_mail:
+    service: admin-api
+    title: Mail checks, DMARC reports and mail reputation of a site.
+    paths:
+      - /api/v1/site-domains/{domainUuid}/mail-check
+      - /api/v1/site-domains/{domainUuid}/mail-complaints
+      - /api/v1/site-domains/{domainUuid}/mail-postmaster
+      - /api/v1/site-domains/{domainUuid}/mail-senders
+      - /api/v1/site-domains/{domainUuid}/dmarc-reports
+  site_monitoring:
+    service: admin-api
+    title: >-
+      Uptime, incidents, heartbeats and maintenance of a site. A monitor token is returned only when it is issued:
+      store it and never log it.
+    paths:
+      - /api/v1/site-domains/{domainUuid}/uptime-check
+      - /api/v1/site-domains/{domainUuid}/uptime-history
+      - /api/v1/site-domains/{domainUuid}/incidents
+      - /api/v1/site-domains/{domainUuid}/heartbeats
+      - /api/v1/site-domains/{domainUuid}/maintenance
+      - /api/v1/site-domains/{domainUuid}/private-uptime
+      - /api/v1/site-domains/{domainUuid}/probes
+  site_status_page:
+    service: admin-api
+    title: The public status page of a site.
+    paths: ["/api/v1/site-domains/{domainUuid}/status-page"]
+  site_reports:
+    service: admin-api
+    title: Reports, saved reports, exports and shared links of a site.
+    paths:
+      - /api/v1/site-domains/{domainUuid}/report
+      - /api/v1/site-domains/{domainUuid}/report-shares
+      - /api/v1/site-domains/{domainUuid}/saved-reports
+      - /api/v1/site-domains/{domainUuid}/export
+  site_search:
+    service: admin-api
+    title: Search performance, rankings and inspections of a site.
+    paths:
+      - /api/v1/site-domains/{domainUuid}/search
+      - /api/v1/site-domains/{domainUuid}/search-value
+      - /api/v1/site-domains/{domainUuid}/page-search-queries
+      - /api/v1/site-domains/{domainUuid}/rankings
+      - /api/v1/site-domains/{domainUuid}/indexnow
+      - /api/v1/site-domains/search-account
+  site_market_search:
+    service: admin-api
+    title: Keywords, trends, links and pages beyond your own sites.
+    paths:
+      - /api/v1/site-domains/search-pool
+      - /api/v1/site-domains/content-gap
+      - /api/v1/site-domains/keyword-clusters
+      - /api/v1/site-domains/keyword-lists
+      - /api/v1/site-domains/topic-trends
+      - /api/v1/site-domains/regional-trends
+      - /api/v1/site-domains/referring-domains
+      - /api/v1/site-domains/web-domains
+      - /api/v1/site-domains/web-pages
+  site_monitor_reports:
+    service: admin-api
+    title: What a heartbeat job or a private uptime runner reports.
+    paths:
+      - /api/v1/site-heartbeat-reports
+      - /api/v1/site-private-uptime-reports
+  app_discovery:
+    service: admin-api
+    title: What an application host tells its clients.
+    paths: [/api/v1/app-hosts]
+  public_status_pages:
+    service: admin-api
+    title: Status pages anyone may read and subscribe to.
+    paths: [/api/v1/public-status-pages]
+  shared_site_reports:
+    service: admin-api
+    title: Site reports anyone with the link may read.
+    paths: [/api/v1/shared-site-reports]
+  # admin-api: measurement and reporting setup
+  accounting_evidence:
+    service: admin-api
+    title: Accounting evidence.
+    paths: [/api/v1/admin/accounting]
+  measurement_projects:
+    service: admin-api
+    title: Measurement projects, their estimates, decisions and observations.
+    paths: [/api/v1/admin/measurement/projects]
+  prediction_admin:
+    service: admin-api
+    title: Prediction definitions and signal sources.
+    paths: [/api/v1/admin/measurement/predictions]
+  uncertainty_models:
+    service: admin-api
+    title: Uncertainty models and their versions.
+    paths: [/api/v1/admin/uncertainty-models]
+  reporting_packs:
+    service: admin-api
+    title: "Reporting packs: drafts, publishing and generations."
+    paths: [/api/v1/admin/reporting-packs]
+  time_plans:
+    service: admin-api
+    title: Time plans and their runs.
+    paths: [/api/v1/admin/time-plans]
+  workflow_timings:
+    service: admin-api
+    title: Workflow timings.
+    paths: [/api/v1/admin/workflow-timings]
+  # Every other service
+  analytics:
+    service: analytics-api
+    title: Analytics queries.
+    paths: [/api/v1/analytics]
+  measurement_overview:
+    service: analytics-api
+    title: What is measured, at a glance.
+    paths: [/api/v1/measurement/overview]
+  measurement_predictions:
+    service: analytics-api
+    title: Published predictions and their results.
+    paths: [/api/v1/measurement/predictions]
+  measurement_project_runs:
+    service: analytics-api
+    title: Forecast and simulation runs of a measurement project.
+    paths: [/api/v1/measurement/projects]
+  uncertainty_model_runs:
+    service: analytics-api
+    title: Runs of an uncertainty model.
+    paths: [/api/v1/measurement/uncertainty-models]
+  reporting:
+    service: analytics-api
+    title: Dashboards, report queries, outputs, exports and prepared data.
+    paths:
+      - /api/v1/reporting
+      - /api/v1/processing
+  time_plan_exports:
+    service: analytics-api
+    title: Exports of a completed time plan run.
+    paths: [/api/v1/reporting/exports/completed-run]
+  telemetry:
+    service: analytics-api
+    title: Traces, logs and service health.
+    paths: [/api/v1/telemetry]
+  merchant:
+    service: billing
+    title: The payment account a company sells through, and its accounting export.
+    paths:
+      - /api/v1/billing/merchant
+      - /api/v1/billing/accounting-export
+  partners:
+    service: billing
+    title: "Selling partners: invitations, terms, fees and payouts."
+    paths:
+      - /api/v1/billing/partners
+      - /api/v1/billing/storefronts/{storefront}/partners
+      - /api/v1/billing/storefronts/{storefront}/offers
+  storefront_admin:
+    service: billing
+    title: Storefronts, their settings and purchase handoffs.
+    paths: [/api/v1/billing/storefronts]
+  storefront:
+    service: billing
+    title: Offers, carts, quotes and purchases in a storefront.
+    paths: [/api/v1/storefronts]
+  storefront_usage:
+    service: billing
+    title: Usage tariffs and enrolments in a storefront.
+    paths:
+      - /api/v1/storefronts/{storefront}/usage-enrollments
+      - /api/v1/storefronts/{storefront}/usage-tariffs
+  files:
+    service: files-api
+    title: "Private files and their download grants. A grant token opens the file: never log it."
+    paths: [/api/v1/files]
+  file_buckets:
+    service: files-api
+    title: >-
+      Object storage buckets of an environment. A secret key is returned only on create: store it and never log it.
+    paths: [/api/v1/files/environments]
+  ingest:
+    service: ingest-api
+    title: Sends events and raw logs.
+    paths:
+      - /api/v1/events
+      - /api/v1/raw
+  collector:
+    service: ingest-api
+    title: Sends events with a Site write key.
+    paths: [/api/v1/collect]
+  parser_preview:
+    service: ingest-api
+    title: Tries a raw log parser on sample lines.
+    paths: [/api/v1/parser-preview]
+  ingest_operations:
+    service: ingest-api
+    title: Ingest diagnostics, monitoring and clean-up.
+    paths:
+      - /api/v1/diagnostics
+      - /api/v1/monitoring
+      - /api/v1/system
+      - /api/v1/cleanup
+  account:
+    service: ingest-api
+    title: Who the current credential belongs to.
+    paths: [/api/v1/account]
+  mobile_errors:
+    service: ingest-api
+    title: Error reports from mobile applications.
+    paths: [/api/v1/errors/mobile]
+  app_notifications:
+    service: notification-api
+    title: Notifications an application sends, their templates and text message provider.
+    paths: [/v1/app-notifications]
+  app_processing:
+    service: processing-api
+    title: Processing jobs of an application.
+    paths: [/api/v1/app-processing]
+  project_secrets:
+    service: project-secrets
+    title: Secrets of a project environment and what uses them. A value is never returned.
+    paths: [/api/v1/project-secrets]
+  schemas:
+    service: schema-registry
+    title: Event schemas.
+    paths: [/api/v1/schemas]
+  parsers:
+    service: schema-registry
+    title: Raw log parsers.
+    paths: [/api/v1/parsers]

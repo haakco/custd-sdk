@@ -1,15 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import {
-  type BucketObjectVersionPage,
-  type CreateEnvironmentBucketRequest,
-  type CreateFileDownloadGrantRequest,
-  type FileDownloadGrantResponse,
-  type FileUsageRecord,
-  MAX_IDEMPOTENCY_LOOKUP_KEYS,
-  type RestoreBucketObjectRequest,
-  type SetFileQuotaRequest,
-} from "./app-files";
+import type {
+  BucketObjectVersionPage,
+  CreateEnvironmentBucketRequest,
+  CreateFileDownloadGrantRequest,
+  FileDownloadGrantResponse,
+  FileUsageRecord,
+  RestoreBucketObjectRequest,
+  SetFileQuotaRequest,
+} from "./app-files-calls";
+import { MAX_IDEMPOTENCY_LOOKUP_KEYS } from "./app-files-checks";
 import { CustdClient } from "./index";
 
 type AppFilesFixture = {
@@ -140,10 +140,10 @@ describe("AppFilesClient", () => {
     expect(Array.from(exported)).toEqual(Array.from(archiveBytes));
   });
 
-  it("rejects lookupIdempotencyKeys over 500 keys", () => {
+  it("rejects lookupIdempotencyKeys over 500 keys", async () => {
     const client = newClient(vi.fn());
     const tooMany = Array.from({ length: MAX_IDEMPOTENCY_LOOKUP_KEYS + 1 }, (_, i) => `k-${i}`);
-    expect(() => client.files.lookupIdempotencyKeys("org-1", tooMany)).toThrow(/500/);
+    await expect(client.files.lookupIdempotencyKeys("org-1", tooMany)).rejects.toThrow(/500/);
   });
 
   it("bulkImportFiles chunks lookup at 500, skips existing and duplicates, bounds concurrency, and reports failures", async () => {

@@ -1,3 +1,4 @@
+import { type CurrentAppProfile, CurrentAppProfileCalls } from "./app-account-calls.js";
 export type CreateAppAccountEntryOptions = {
     /** The trusted issuer that authenticated this application session. */
     issuer: string;
@@ -33,43 +34,6 @@ export declare class AppAccountEntryError extends Error {
     readonly status: number;
     constructor(status: number);
 }
-export type CurrentAppProfileField = {
-    fieldKey: string;
-    value?: string;
-    present: boolean;
-    /** Remains true after an explicit clear so apps do not import the old value again. */
-    initialized: boolean;
-    required: boolean;
-    editableBy: string;
-    editable: boolean;
-};
-/**
- * A postal address on the profile API. `country` is ISO 3166-1 alpha-2. `formatted` is derived by Custd
- * on read and ignored on write; writing an address whose parts are all empty clears it.
- */
-export type ApplicationProfileAddress = {
-    streetAddress?: string;
-    locality?: string;
-    region?: string;
-    postalCode?: string;
-    country?: string;
-    formatted?: string;
-};
-export type CurrentAppProfile = {
-    fields: CurrentAppProfileField[];
-    address?: ApplicationProfileAddress;
-    /** False until Custd can verify a phone number; a stored number is the person's own claim. */
-    phoneNumberVerified: boolean;
-    managedPhoto?: boolean;
-};
-/** An empty `value` clears an optional field. A given `address` replaces the stored one. */
-export type CurrentAppProfileUpdate = {
-    values?: {
-        fieldKey: string;
-        value: string;
-    }[];
-    address?: ApplicationProfileAddress;
-};
 export type CurrentAppProfileClientConfig = {
     /** The Custd API base URL; a path prefix, such as a same-origin proxy's, is kept. */
     apiBaseUrl: string;
@@ -81,22 +45,15 @@ export declare class CurrentAppProfileError extends Error {
     readonly status: number;
     constructor(status: number);
 }
-export declare class CurrentAppProfileClient {
+export declare class CurrentAppProfileClient extends CurrentAppProfileCalls {
     private readonly config;
     private readonly baseUrl;
     private readonly fetch;
     constructor(config: CurrentAppProfileClientConfig);
-    read(): Promise<CurrentAppProfile>;
-    update(update: CurrentAppProfileUpdate): Promise<CurrentAppProfile>;
-    /** Fill only previously uninitialized fields and return the current profile. */
-    initialize(update: CurrentAppProfileUpdate): Promise<CurrentAppProfile>;
-    private writeFields;
     readPhoto(): Promise<Blob>;
     uploadPhoto(photo: Blob): Promise<CurrentAppProfile>;
     /** Fill a previously uninitialized photo and return the current profile. */
     initializePhoto(photo: Blob): Promise<CurrentAppProfile>;
     private writePhoto;
-    removePhoto(): Promise<CurrentAppProfile>;
-    private profile;
-    private request;
+    private send;
 }
