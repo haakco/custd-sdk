@@ -114,6 +114,23 @@ final class SupportHttp
         }
     }
 
+    /** Download a file with no limit on how long the whole transfer takes, and return its bytes. */
+    public function downloadBytes(string $path): string
+    {
+        $sink = fopen('php://temp', 'w+b');
+        if ($sink === false) {
+            throw new \RuntimeException('custd support: could not open a temporary download file');
+        }
+        try {
+            $this->download($path, $sink);
+            rewind($sink);
+
+            return (string) stream_get_contents($sink);
+        } finally {
+            fclose($sink);
+        }
+    }
+
     private static function unavailable(\Throwable $cause): SupportException
     {
         return new SupportException(

@@ -33,6 +33,10 @@ func TestSupportExportDownloadOutlivesTheRequestTimeout(t *testing.T) {
 	if err != nil || archive.String() != "partpartpartpart" || download.ByteSize != 16 {
 		t.Fatalf("DownloadExport = (%+v, %q, %v)", download, archive.String(), err)
 	}
+	account, err := client.Support.Environment("env-1").ExportAccount(context.Background(), "acc-1")
+	if err != nil || string(account) != "partpartpartpart" {
+		t.Fatalf("ExportAccount = (%q, %v)", account, err)
+	}
 }
 
 func TestSupportExportDownloadReportsARefusalAndACutOffFile(t *testing.T) {

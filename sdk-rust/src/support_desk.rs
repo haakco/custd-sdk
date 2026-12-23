@@ -1180,14 +1180,9 @@ impl SupportEnvironmentClient {
     pub fn export_account(&self, account_id: &str) -> SupportResult<Vec<u8>> {
         let acc = require_non_empty(account_id, "accountId")?;
         let path = self.env_path(&format!("/accounts/{}/export", support_path_value(acc)?))?;
-        let resp = support_exchange(
-            &self.client,
-            Method::Get,
-            &path,
-            &[("Accept", "application/zip")],
-            None,
-        )?;
-        Ok(resp.body)
+        let mut archive = Vec::new();
+        support_download(&self.client, &path, &mut archive)?;
+        Ok(archive)
     }
 
     pub fn erase_account(&self, account_id: &str) -> SupportResult<SupportErasureSummary> {
@@ -1550,16 +1545,7 @@ impl CustdClient {
         let base = desk_path(desk_uuid)?;
         let eid = require_non_empty(export_uuid, "exportUuid")?;
         let path = format!("{base}/exports/{}?download=true", support_path_value(eid)?);
-        let mut stream = self
-            .open_stream(&path)
-            .map_err(|err| support_unavailable(&err))?;
-        if !(200..300).contains(&stream.status) {
-            let refusal = stream
-                .buffered()
-                .map_err(|err| support_unavailable(&Error::Transport(err.message().to_owned())))?;
-            return Err(Box::new(build_support_error(&refusal)));
-        }
-        copy_download(&mut stream, sink).map_err(|err| support_unavailable(&err))
+        support_download(self, &path, sink)
     }
 
     pub fn list_support_desk_environments(
@@ -1959,6 +1945,20 @@ fn support_unavailable(err: &Error) -> Box<SupportError> {
         current_last_sequence: None,
         newer_messages: Vec::new(),
     })
+}
+
+/// Streams a support file into `sink` with no limit on how long the whole download takes.
+fn support_download(client: &CustdClient, path: &str, sink: &mut impl Write) -> SupportResult<u64> {
+    let mut stream = client
+        .open_stream(path)
+        .map_err(|err| support_unavailable(&err))?;
+    if !(200..300).contains(&stream.status) {
+        let refusal = stream
+            .buffered()
+            .map_err(|err| support_unavailable(&Error::Transport(err.message().to_owned())))?;
+        return Err(Box::new(build_support_error(&refusal)));
+    }
+    copy_download(&mut stream, sink).map_err(|err| support_unavailable(&err))
 }
 
 fn support_exchange(

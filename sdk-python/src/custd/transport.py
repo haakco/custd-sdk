@@ -211,7 +211,6 @@ def _send_admin(
                 and (
                     url.endswith("/api/v1/app/profile/photo")
                     or parsed_path.startswith(("/api/v1/files/downloads/", "/api/v1/support/downloads/"))
-                    or headers.get("Accept") == "application/zip"
                     or (parsed_path.startswith("/api/v1/files/organisations/") and parsed_path.endswith("/export"))
                 )
             )

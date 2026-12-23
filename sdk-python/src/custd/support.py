@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import uuid
 from collections.abc import Mapping
@@ -716,7 +717,7 @@ def support_actor_from_sign_in_token(token: str, expected_environment_uuid: str)
 class SupportEnvironmentClient:
     """Client-server Support Desk client scoped to a single project environment UUID."""
 
-    def __init__(self, admin: Caller, environment_uuid: str) -> None:
+    def __init__(self, admin: AdminClient, environment_uuid: str) -> None:
         self._admin = admin
         self._env_uuid = _require_id(environment_uuid, "environment_uuid")
 
@@ -872,20 +873,11 @@ class SupportEnvironmentClient:
             _support_json(self._admin, "POST", path, body=dict(request), options=options),
         )
 
-    def export_account(
-        self,
-        account_id: str,
-        *,
-        options: AdminRequestOptions | None = None,
-    ) -> bytes:
+    def export_account(self, account_id: str) -> bytes:
         path = self._path(f"/accounts/{segment(_require_id(account_id, 'account_id'))}/export")
-        raw = _support_exchange(self._admin, "GET", path, headers={"Accept": "application/zip"}, options=options)
-        body = raw.get("body")
-        if isinstance(body, bytes):
-            return body
-        if isinstance(body, str):
-            return body.encode("latin-1")
-        return b""
+        archive = io.BytesIO()
+        _support_download(self._admin, path, archive)
+        return archive.getvalue()
 
     def erase_account(
         self,
@@ -1415,26 +1407,7 @@ class SupportClient:
         On an error ``writer`` may hold part of the archive, which the caller must discard.
         """
         path = f"{_desk_path(desk_uuid)}/exports/{segment(_require_id(export_uuid, 'export_uuid'))}?download=true"
-        try:
-            stream = self._admin.stream(path)
-            if stream.status >= 400:
-                raise _build_support_error(stream.status, read_refusal(stream), stream.headers)
-            try:
-                written, _ = copy_stream(stream, writer)
-            finally:
-                stream.body.close()
-        except SupportError:
-            raise
-        except Exception as exc:
-            raise _support_unavailable(exc) from exc
-        declared = stream.headers.get("content-length", "").strip()
-        if declared.isdigit() and int(declared) != written:
-            raise _support_unavailable(ValueError("the export download ended early"))
-        return {
-            "contentType": stream.headers.get("content-type", ""),
-            "byteSize": written,
-            "requestId": stream.headers.get(REQUEST_ID_HEADER, ""),
-        }
+        return _support_download(self._admin, path, writer)
 
 
 def download_support_attachment_by_token(
@@ -1484,6 +1457,30 @@ def _support_unavailable(cause: Exception) -> SupportError:
         code=SUPPORT_CODE_UNAVAILABLE,
         detail=str(cause),
     )
+
+
+def _support_download(admin: AdminClient, path: str, writer: BinaryWriter) -> SupportExportDownload:
+    """Stream a support file into ``writer``, raising a refusal or a broken download as SupportError."""
+    try:
+        stream = admin.stream(path)
+        if stream.status >= 400:
+            raise _build_support_error(stream.status, read_refusal(stream), stream.headers)
+        try:
+            written, _ = copy_stream(stream, writer)
+        finally:
+            stream.body.close()
+    except SupportError:
+        raise
+    except Exception as exc:
+        raise _support_unavailable(exc) from exc
+    declared = stream.headers.get("content-length", "").strip()
+    if declared.isdigit() and int(declared) != written:
+        raise _support_unavailable(ValueError("the export download ended early"))
+    return {
+        "contentType": stream.headers.get("content-type", ""),
+        "byteSize": written,
+        "requestId": stream.headers.get(REQUEST_ID_HEADER, ""),
+    }
 
 
 def _support_exchange(

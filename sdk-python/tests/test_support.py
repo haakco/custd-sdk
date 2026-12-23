@@ -87,7 +87,6 @@ class SupportDeskTests(unittest.TestCase):
             {"status": 204, "body": ""},
             {"status": 201, "body": json.dumps(FIXTURE["uploadAttachmentResponse"])},
             {"status": 201, "body": json.dumps(FIXTURE["downloadLinkResponse"])},
-            {"status": 200, "body": zip_bytes},
             {"status": 200, "body": json.dumps(FIXTURE["eraseAccountResponse"])},
             {"status": 200, "body": json.dumps(FIXTURE["anonymiseRequesterResponse"])},
         ]
@@ -103,7 +102,12 @@ class SupportDeskTests(unittest.TestCase):
             recorded.append((method, url, body, dict(headers)))
             return responses.pop(0)
 
-        client = CustdClient(base_url="https://custd.example", token="support-token", admin_transport=transport)
+        client = CustdClient(
+            base_url="https://custd.example",
+            token="support-token",
+            admin_transport=transport,
+            admin_stream_transport=lambda *_: AdminStream(200, {}, io.BytesIO(zip_bytes)),
+        )
         env = client.support.environment(ids["environmentUuid"])
 
         opened = env.open_ticket(FIXTURE["openTicketRequest"], idempotency_key="idem-open-1")

@@ -477,9 +477,11 @@ func (c *SupportEnvironmentClient) ExportAccount(ctx context.Context, accountID 
 	if err != nil {
 		return nil, err
 	}
-	headers := c.client.headers(false)
-	headers["Accept"] = "application/zip"
-	return supportRawExchange(ctx, c.client, http.MethodGet, path, nil, headers)
+	var archive bytes.Buffer
+	if _, err := streamSupportDownload(ctx, c.client, path, &archive); err != nil {
+		return nil, err
+	}
+	return archive.Bytes(), nil
 }
 
 // EraseAccount erases an account's tickets, files, and stored inbound mail (requires support.erase).
