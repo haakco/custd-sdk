@@ -98,13 +98,14 @@ pub struct CleanupPlanItem {
 #[serde(rename_all = "camelCase")]
 pub struct CleanupJetStreamSelection {
     pub stream: String,
-    pub execution_status: String,
     #[serde(
         default,
         deserialize_with = "null_as_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
     pub consumers: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub execution_status: Option<String>,
 }
 
 /// Cleanup plan list response.

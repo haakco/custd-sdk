@@ -1588,6 +1588,7 @@ export type StorageLimit = {
 /** Storage measurement state. */
 export type StorageMeasurementState = {
   sourceWatermark: number;
+  /** final, or incomplete when some bytes are unknown or not measured yet. */
   completenessState: string;
   calculationVersion: number;
 };

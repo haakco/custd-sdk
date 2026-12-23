@@ -147,6 +147,7 @@ pub struct DataSpaceUsageRow {
     pub slug: String,
     pub company_name: String,
     pub enabled: bool,
+    /// When retained usage was last measured; 0001-01-01T00:00:00Z before the first time.
     pub measured_at: String,
     pub retained_logical_bytes: i64,
     pub retained_event_count: i64,
@@ -162,6 +163,7 @@ pub struct DataSpaceUsageSummary {
     pub parent_company_slug: String,
     pub retained_logical_bytes: i64,
     pub retained_event_count: i64,
+    /// When retained usage was last measured; 0001-01-01T00:00:00Z before the first time.
     pub measured_at: String,
     pub measurement_state: DataSpaceStorageMeasurementState,
     pub data_space_count: i64,

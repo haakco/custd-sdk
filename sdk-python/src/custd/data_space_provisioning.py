@@ -144,6 +144,7 @@ class DataSpaceUsageRow(TypedDict):
     slug: str
     companyName: str
     enabled: bool
+    # When retained usage was last measured; 0001-01-01T00:00:00Z before the first time.
     measuredAt: str
     retainedLogicalBytes: int
     retainedEventCount: int
@@ -157,6 +158,7 @@ class DataSpaceUsageSummary(TypedDict):
     parentCompanySlug: str
     retainedLogicalBytes: int
     retainedEventCount: int
+    # When retained usage was last measured; 0001-01-01T00:00:00Z before the first time.
     measuredAt: str
     measurementState: StorageMeasurementState
     dataSpaceCount: int

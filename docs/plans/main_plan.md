@@ -4,11 +4,6 @@ Central tracker for active implementation plans. Link every active plan here wit
 
 ## Active
 
-- [Generated SDK Clients](./2026-12-23_1300_generated-clients_plan.md). Generate types, routes and plain
-  calls for every language from Custd's API description. M1 (check requests), M2 (correct the
-  description) and M3 (webhooks trial) are approved; M3 is done locally with our own generator,
-  `tools/sdkgen`, and M4 follows.
-
 - [SDK API Parity Automation](./2026-11-26_0006_sdk-api-parity-automation_plan.md). Every public Custd
   operation gets the same typed call in all five SDKs, or a recorded exclusion. Machine checks on both
   sides catch the next gap: a surface manifest, generated route and response-shape tests, automatic
@@ -26,6 +21,8 @@ Central tracker for active implementation plans. Link every active plan here wit
 
 ## Archived (2026-11-26)
 
+- [Generated SDK Clients](../../archive/docs/plans/2026-12-24_0130_2026-12-23_1300_generated-clients_plan.md): complete. All five clients are
+  generated from Custd's API description, and one automatic pull request carries each API change.
 - [Review Fixes and Status-Page Parity](../../archive/docs/plans/2026-11-26_0006_2026-11-25_2300_review-fixes-and-status-page-parity_plan.md):
   released as `v3.65.0` and `v3.65.1`. It added status-page calls to every SDK and fixed the PHP decode
   drift (empty dimensions, the preview envelope, null lists), the JS and Python preview types, the Go

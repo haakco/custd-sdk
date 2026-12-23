@@ -233,7 +233,7 @@ pub struct TelemetrySavedQuery {
     pub query_uuid: String,
     pub query_name: String,
     pub signal_kind: String,
-    /// The filter as it was saved; the caller's own JSON.
+    /// The caller's own JSON as saved; empty when none was saved.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub filter: BTreeMap<String, Value>,
     pub created_at: String,

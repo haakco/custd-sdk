@@ -78,6 +78,7 @@ export type DataSpaceUsageRow = {
     slug: string;
     companyName: string;
     enabled: boolean;
+    /** When retained usage was last measured; 0001-01-01T00:00:00Z before the first time. */
     measuredAt: string;
     retainedLogicalBytes: number;
     retainedEventCount: number;
@@ -89,6 +90,7 @@ export type DataSpaceUsageSummary = {
     parentCompanySlug: string;
     retainedLogicalBytes: number;
     retainedEventCount: number;
+    /** When retained usage was last measured; 0001-01-01T00:00:00Z before the first time. */
     measuredAt: string;
     measurementState: StorageMeasurementState;
     dataSpaceCount: number;

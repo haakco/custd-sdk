@@ -18,7 +18,8 @@ describe("http-endpoint-timing", () => {
       const event = createHttpEndpointTimingEvent(tc.input);
       expect(event.eventTypeSlug).toBe(HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG);
       expect(event.schemaVersion).toBe(HTTP_ENDPOINT_TIMING_SCHEMA_VERSION);
-      expect(event.context.device?.type).toBe("server");
+      expect(event.context.device.type).toBe("server");
+      expect(event.companySlug).toBe("companySlug" in tc.input ? tc.input.companySlug : undefined);
       expect(event.payload).toEqual(tc.expectedPayload);
       validateEvent({
         ...event,

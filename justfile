@@ -90,6 +90,9 @@ test-release-mirrors:
 test-tag-on-merge:
   bash scripts/test-tag-version-on-merge.sh
 
+test-contract-sync:
+  bash scripts/test-merge-main-into-sync-branch.sh
+
 # Repository-isolated developer Infisical profile (Docker required).
 infisical-login:
     scripts/infisical-docker.sh login

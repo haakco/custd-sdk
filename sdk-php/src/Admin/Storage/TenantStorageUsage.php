@@ -15,6 +15,10 @@ use HaakCo\Custd\Provisioning\StorageMeasurementState;
  */
 final readonly class TenantStorageUsage
 {
+    /**
+     * @param string $measuredAt Older of the retained and attributed measurements; 0001-01-01T00:00:00Z until
+     *     both exist.
+     */
     public function __construct(
         public int $attributedStorageBytes,
         public string $companyName,

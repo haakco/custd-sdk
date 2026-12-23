@@ -115,8 +115,8 @@ class CleanupPlanJetStreamSelection(TypedDict):
     """Cleanup plan jet stream selection."""
 
     stream: str
-    executionStatus: str
     consumers: NotRequired[list[str]]
+    executionStatus: NotRequired[str]
 
 
 class CleanupPlanScope(TypedDict):

@@ -77,7 +77,7 @@ class TenantStorageUsage(TypedDict):
 
     companySlug: str
     companyName: str
-    measuredAt: str
+    limit: StorageLimit
     retainedLogicalBytes: int
     attributedStorageBytes: int
     retainedEventCount: int
@@ -86,8 +86,9 @@ class TenantStorageUsage(TypedDict):
     remainingBytes: int
     warning: bool
     warningState: str
+    # Older of the retained and attributed measurements; 0001-01-01T00:00:00Z until both exist.
+    measuredAt: str
     measurementState: StorageMeasurementState
-    limit: StorageLimit
     breakdown: NotRequired[StorageUsageBreakdown]
 
 
@@ -104,6 +105,7 @@ class StorageUsageSummary(TypedDict):
     remainingBytes: int
     warning: bool
     warningState: str
+    # Older of the retained and attributed measurements; 0001-01-01T00:00:00Z until both exist.
     measuredAt: str
     measurementState: StorageMeasurementState
     breakdown: NotRequired[StorageUsageBreakdown]

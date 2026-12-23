@@ -14,6 +14,8 @@ use HaakCo\Custd\Fields;
 final readonly class DataSpaceUsage
 {
     /**
+     * @param string $measuredAt When retained usage was last measured; 0001-01-01T00:00:00Z before the first
+     *     time.
      * @param list<DataSpaceUsageRow> $dataSpaces
      */
     public function __construct(

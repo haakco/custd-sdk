@@ -42,7 +42,7 @@ describe("validateEvent", () => {
     expect(() =>
       validateEvent({
         ...baseEvent,
-        context: { ...baseEvent.context, device: {} },
+        context: { ...baseEvent.context, device: { type: "" } },
       }),
     ).toThrow(/context.device.type/);
   });
@@ -59,10 +59,10 @@ describe("validateEvent", () => {
     expect(() => validateEvent(event)).toThrow(/context.device.type/);
   });
 
-  it("rejects the canonical missing-company-slug fixture", async () => {
-    const event = await loadFixture("invalid-missing-company-slug.json");
+  it("accepts the canonical fixture without a company slug", async () => {
+    const event = await loadFixture("valid-without-company-slug.json");
 
-    expect(() => validateEvent(event)).toThrow(/companySlug/);
+    expect(() => validateEvent(event)).not.toThrow();
   });
 
   it("accepts the canonical dogfood fixture", async () => {
@@ -113,7 +113,7 @@ describe("createDogfoodEvent", () => {
     });
 
     expect(event.companySlug).toBe("haakco");
-    expect(event.context.device?.type).toBe("server");
+    expect(event.context.device.type).toBe("server");
     expect(event.payload).toMatchObject({
       sourceSystem: "vorrent",
       sourceCompany: "haakco",
@@ -124,6 +124,17 @@ describe("createDogfoodEvent", () => {
       value: 7,
     });
     expect(event.payload.token).toBeUndefined();
+  });
+
+  it("leaves out a missing company slug", () => {
+    const event = createDogfoodEvent({
+      eventTypeSlug: "dogfood.producer.metric",
+      schemaVersion: "1.0.0",
+      sourceSystem: "vorrent",
+      sourceCompany: "haakco",
+      environment: "production",
+    });
+    expect(JSON.parse(JSON.stringify(event))).not.toHaveProperty("companySlug");
   });
 
   it("throws on dropped dogfood payload keys when strict mode is enabled", () => {

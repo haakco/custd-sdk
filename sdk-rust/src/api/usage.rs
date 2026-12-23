@@ -92,6 +92,7 @@ pub struct StorageUsageSummary {
     pub remaining_bytes: i64,
     pub warning: bool,
     pub warning_state: String,
+    /// Older of the retained and attributed measurements; 0001-01-01T00:00:00Z until both exist.
     pub measured_at: String,
     pub measurement_state: DataSpaceStorageMeasurementState,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -104,7 +105,7 @@ pub struct StorageUsageSummary {
 pub struct TenantStorageUsage {
     pub company_slug: String,
     pub company_name: String,
-    pub measured_at: String,
+    pub limit: StorageLimit,
     pub retained_logical_bytes: i64,
     pub attributed_storage_bytes: i64,
     pub retained_event_count: i64,
@@ -113,8 +114,9 @@ pub struct TenantStorageUsage {
     pub remaining_bytes: i64,
     pub warning: bool,
     pub warning_state: String,
+    /// Older of the retained and attributed measurements; 0001-01-01T00:00:00Z until both exist.
+    pub measured_at: String,
     pub measurement_state: DataSpaceStorageMeasurementState,
-    pub limit: StorageLimit,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub breakdown: Option<StorageUsageBreakdown>,
 }

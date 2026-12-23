@@ -268,7 +268,7 @@ class TelemetrySavedQuery(TypedDict):
     queryUuid: str
     queryName: str
     signalKind: str
-    # The filter as it was saved; the caller's own JSON.
+    # The caller's own JSON as saved; empty when none was saved.
     filter: dict[str, Any]
     createdAt: str
     updatedAt: str
