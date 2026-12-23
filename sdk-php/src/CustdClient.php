@@ -98,9 +98,11 @@ final class CustdClient
      *       and the raw content type) as that fourth argument; a callback that
      *       declares only three parameters cannot observe the parser binding.
      *     - `acting_company_slug`: string|null The company a system
-     *       administrator's ingest-api cleanup jobs act for. It is sent as
-     *       `X-Custd-Effective-Company` on the cleanup-job list, read, proof and
-     *       cancel calls only; unset, the credential's own company applies.
+     *       administrator's billing calls and ingest-api cleanup jobs act for.
+     *       {@see storefronts()} sends it as the `companySlug` query, and the
+     *       cleanup-job list, read, proof and cancel calls send it as
+     *       `X-Custd-Effective-Company`; unset, the credential's own company
+     *       applies.
      *     - `admin_http_client`: callable|null Custom admin HTTP transport.
      *       When provided, it receives
      *       `(string $method, string $url, array|string|null $body, string $token, array<string, string> $headers)`
@@ -424,7 +426,12 @@ final class CustdClient
 
     public function storefronts(): Storefront\Client
     {
-        return new Storefront\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+        return new Storefront\Client(
+            $this->baseUrl,
+            fn (): string => $this->authToken(),
+            $this->adminHttpClient,
+            $this->actingCompanySlug,
+        );
     }
 
     public function appHosting(): AppHosting\Client
@@ -450,7 +457,7 @@ final class CustdClient
     /**
      * Operate the tenant's stored events on ingest-api. The `acting_company_slug` option is sent
      * as X-Custd-Effective-Company on the cleanup-job list, read, proof and cancel calls only,
-     * where ingest-api reads a system administrator's tenant; no other call carries it.
+     * where ingest-api reads a system administrator's tenant; no other ingest call carries it.
      */
     public function ingestOperations(): Ingest\OperationsClient
     {

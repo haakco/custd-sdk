@@ -18,7 +18,9 @@ export type ReferralTermsVersion = {
   effectiveFrom: string;
   agreementDate: string;
   agreementReference: string;
-  recordedByUserUuid: string;
+  /** Exactly one of `recordedByUserUuid` and `recordedByClientId` names who recorded the terms. */
+  recordedByUserUuid?: string;
+  recordedByClientId?: string;
   share: string;
   months: number;
   holdDays: number;

@@ -87,9 +87,10 @@ let site = SiteCollector::new("https://api.custd.com", "<site_pk_ key>", "https:
 let receipt = site.collect_event(&EventEnvelope { /* … */ ..Default::default() })?;
 ```
 
-A system administrator acting for a client company on the ingest cleanup-job routes names it with
-`CustdClient::with_acting_company(slug)`; it is sent as `X-Custd-Effective-Company` on those calls
-only, and the server requires an active support grant for that company.
+A system administrator acting for a client company names it with
+`CustdClient::with_acting_company(slug)`. Billing calls send it as the `companySlug` query. The
+ingest cleanup-job calls send it as `X-Custd-Effective-Company`, and the server requires an active
+support grant for that company. Other calls never send it.
 
 Event batches check that every sent event has exactly one result and that `success` agrees with
 the results. Observation imports check that every row has a result and that every accepted row

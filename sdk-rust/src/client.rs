@@ -6,7 +6,9 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 
 use crate::error::{ApiError, Error, Problem};
-use crate::transport::{HttpRequest, HttpResponse, HttpStream, Method, Transport, UreqTransport};
+use crate::transport::{
+    HttpRequest, HttpResponse, HttpStream, Method, Transport, UreqTransport, percent_encode,
+};
 use crate::{Result, SDK_IDENTITY};
 
 /// The signed-in Custd API: measurement projects, observations, estimates and forecasts.
@@ -31,9 +33,10 @@ impl CustdClient {
         }
     }
 
-    /// Names the client company a system administrator acts for on the ingest cleanup-job routes,
-    /// which read the tenant only from `X-Custd-Effective-Company`. The server then requires an
-    /// active support grant for that company. Other calls never send it.
+    /// Names the client company a system administrator acts for. Billing calls send it as the
+    /// `companySlug` query. The ingest cleanup-job routes read the tenant only from
+    /// `X-Custd-Effective-Company`, and the server then requires an active support grant for that
+    /// company. Other calls never send it.
     pub fn with_acting_company(mut self, company_slug: impl Into<String>) -> Self {
         self.acting_company = Some(company_slug.into());
         self
@@ -55,6 +58,27 @@ impl CustdClient {
         body: Option<&impl Serialize>,
     ) -> Result<T> {
         self.call_with_headers(method, path, &[], body)
+    }
+
+    /// [`CustdClient::call`] on a billing route, for the acting company when one is set.
+    pub(crate) fn call_billing<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<&impl Serialize>,
+    ) -> Result<T> {
+        match self.acting_company.as_deref() {
+            Some(company) if !company.is_empty() => {
+                let separator = if path.contains('?') { '&' } else { '?' };
+                let company = percent_encode(company);
+                self.call(
+                    method,
+                    &format!("{path}{separator}companySlug={company}"),
+                    body,
+                )
+            }
+            _ => self.call(method, path, body),
+        }
     }
 
     /// [`CustdClient::call`] with extra request headers, such as [`IDEMPOTENCY_KEY`].

@@ -281,7 +281,7 @@ export class CustdClient {
         this.admin = new AdminNamespace((method, path, body, options) => this.adminRequest(method, path, body, options), (method, path, body, options) => this.apiRequest(method, path, body, options), (path, etag, options) => this.conditionalRequest(path, etag, options), (path, options) => this.verifiedDownload(path, "offboarding download", options), (path, options) => this.verifiedDownload(path, "subject export download", options), (path, options) => this.auditExportDownload(path, options), (method, path, body) => this.campaignContactCSVResponse(method, path, body), (path, options) => this.apiBinaryDownload(path, options));
         this.provisioning = new ProvisioningNamespace((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.reporting = new ReportingNamespace((method, path, body, options) => this.apiRequest(method, path, body, options), (path, options) => this.apiDownload(path, options));
-        this.storefronts = new StorefrontClient((method, path, body, options) => this.apiRequest(method, path, body, options));
+        this.storefronts = new StorefrontClient((method, path, body, options) => this.apiRequest(method, this.actingCompanyPath(path), body, options));
         this.schemas = new SchemaNamespace((method, path, body) => this.apiRequest(method, path, body));
         this.analytics = new AnalyticsEventClient((method, path, body, options) => this.apiRequest(method, path, body, options));
         this.appHosting = new AppHostingClient((method, path, body, options) => this.apiRequest(method, path, body, options));
@@ -620,7 +620,7 @@ export class CustdClient {
         return this.apiRequest(method, `/admin${this.actingCompanyPath(path)}`, body, options);
     }
     // actingCompanyPath names the configured acting company in the `companySlug` query
-    // the admin routes read, keeping a selector the call already set.
+    // the admin and billing routes read, keeping a selector the call already set.
     actingCompanyPath(path) {
         if (this.actingCompanySlug === "") {
             return path;
@@ -1686,6 +1686,10 @@ function mapAdminAuditEvent(event) {
         ...(network !== undefined ? { network } : {}),
         ...(event.domainHistory !== undefined ? { domainHistory: event.domainHistory } : {}),
         createdAt: event.createdAt,
+        ...(event.service !== undefined ? { service: event.service } : {}),
+        ...(event.method !== undefined ? { method: event.method } : {}),
+        ...(event.path !== undefined ? { path: event.path } : {}),
+        ...(event.permission !== undefined ? { permission: event.permission } : {}),
     };
 }
 function mapAdminReportingPackAuditEvent(event) {

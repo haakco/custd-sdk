@@ -69,6 +69,9 @@ export type UsageIssuedInvoice = {
   issuedAt: string;
   totals: StorefrontTotals;
   lines: StorefrontQuoteLine[];
+  /** Exactly one of `buyerUserUuid` and `buyerClientId` names who issued the invoice for the buyer. */
+  buyerUserUuid?: string;
+  buyerClientId?: string;
 };
 
 export type IssueUsageResult =
@@ -82,6 +85,9 @@ export type InvoiceNotice = {
   reason?: "invalid_document" | "payload_mismatch";
 };
 
+/** The authority under which a company was opted in to scheduled issuance. */
+export type UsageConsentBasis = "company_member" | "superadmin" | "platform_operator";
+
 export type UsageSchedule = {
   invoiceNotice?: InvoiceNotice;
   enrollmentUuid: string;
@@ -91,7 +97,15 @@ export type UsageSchedule = {
   nextAttemptAt?: string;
   completedAt?: string;
   invoiceUuid?: string;
-  reason?: "coverage_pending" | "billing_unavailable" | "contact_unavailable";
+  reason?: "coverage_pending" | "billing_unavailable" | "contact_unavailable" | "support_automation_off";
+  consentBasis?: UsageConsentBasis;
+  /** Exactly one of `consentedByUserUuid` and `consentedByClientId` names who opted the company in. */
+  consentedByUserUuid?: string;
+  consentedByClientId?: string;
 };
 
-export type UsageInvoiceOptIn = { invoiceOnlyAttested: boolean };
+export type UsageInvoiceOptIn = {
+  invoiceOnlyAttested: boolean;
+  /** Required from platform staff acting for a company, and refused from its own members. */
+  buyerEmail?: string;
+};

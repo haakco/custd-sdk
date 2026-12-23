@@ -419,7 +419,7 @@ export type ClientConfig = {
     fetch?: typeof fetch;
     defaultHeaders?: Record<string, string>;
     /**
-     * The client company a system administrator's requests target. Admin routes
+     * The client company a system administrator's requests target. Admin and billing routes
      * receive it as the `companySlug` query parameter unless the call names its own;
      * it never opens support context there. The ingest cleanup-job reads and cancel
      * name their tenant only through `X-Custd-Effective-Company`, so those calls send
@@ -994,6 +994,13 @@ export type AdminAuditEvent = {
     network?: AdminAuditNetworkDisclosure;
     domainHistory?: AdminAuditDomainHistory;
     createdAt: string;
+    /** The service that handled a request platform staff made for the company. */
+    service?: string;
+    method?: string;
+    /** The route pattern, without identifiers. */
+    path?: string;
+    /** The permission the action needs. */
+    permission?: string;
 };
 /** The domain state change an audit event recorded, from the resource's own history stream. */
 export type AdminAuditDomainHistory = {
@@ -1012,7 +1019,11 @@ export type AdminAuditDomainHistory = {
 export type AdminAuditListCursor = {
     cursor?: string;
 };
-export type AdminAuditOutcome = "attempted" | "success" | "failure" | "denied" | "pending" | "unknown";
+/**
+ * `viewed` is a read by platform staff, which has no separate outcome; `not_recorded` is an attempted
+ * change whose outcome was never recorded.
+ */
+export type AdminAuditOutcome = "attempted" | "success" | "failure" | "denied" | "pending" | "viewed" | "not_recorded" | "unknown";
 export type AdminAuditDisclosureState = "available" | "redacted" | "not_recorded";
 export type AdminAuditChange = {
     field: string;
