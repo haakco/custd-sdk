@@ -19,6 +19,7 @@ final class PurchaseHandoffClientTest extends TestCase
             'handoffUuid' => 'handoff-id',
             'checkoutPath' => '/store?handoffUuid=handoff-id&storefront=merchant%2Fshop',
             'expiresAt' => '2026-11-29T10:00:00Z',
+            'cancelled' => false,
         ];
         $calls = [];
         $client = new CustdClient('https://api.example.com', 'seller-token', [

@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
-use HaakCo\Custd\Admin\SiteDomain\SiteNextActions;
-use HaakCo\Custd\Admin\SiteDomain\SitePortfolioSummary;
-
 /**
  * SiteNextActionClient reads what to do next: one domain's status and most important actions, and
  * the portfolio of every domain, worst first. Custd ranks them once, in a fixed order that never
@@ -16,23 +13,9 @@ use HaakCo\Custd\Admin\SiteDomain\SitePortfolioSummary;
  */
 final class SiteNextActionClient
 {
-    public function __construct(private readonly SiteDomainHttp $http)
-    {
-    }
+    use SiteNextActionClientOperations;
 
-    /** Read the domain's status and its most important next actions. */
-    public function forDomain(string $domainUuid, ?string $companySlug = null): SiteNextActions
+    public function __construct(private readonly ApiHttp $http)
     {
-        return SiteNextActions::fromPayload(
-            $this->http->send('GET', SiteDomainHttp::item($domainUuid) . '/next-actions', [], $companySlug)
-        );
-    }
-
-    /** Read every domain's status, open findings and first action, worst first. */
-    public function portfolioSummary(?string $companySlug = null): SitePortfolioSummary
-    {
-        return SitePortfolioSummary::fromPayload(
-            $this->http->send('GET', SiteDomainHttp::COLLECTION . '/portfolio-summary', [], $companySlug)
-        );
     }
 }

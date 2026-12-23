@@ -143,7 +143,7 @@ class AuthProjectAdminClientTest(unittest.TestCase):
         self.assertEqual("GET", call["method"])
         self.assertEqual(
             "http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1"
-            "/principals?cursor=cursor-1&limit=50",
+            "/principals?limit=50&cursor=cursor-1",
             call["url"],
         )
         self.assertEqual(OWNING_USER, call["headers"][OWNING_USER_HEADER])
@@ -171,8 +171,8 @@ class AuthProjectAdminClientTest(unittest.TestCase):
         client.admin.auth_projects.list_principals("project-1", "environment-1", {"cursor": "   "})
 
         prefix = "http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1/principals"
-        self.assertEqual(prefix + "?cursor=%20cursor%2F2%3Fx%3D%2B%20", transport.calls[0]["url"])
-        self.assertEqual(prefix + "?cursor=%20%20%20", transport.calls[1]["url"])
+        self.assertEqual(prefix + "?cursor=+cursor%2F2%3Fx%3D%2B+", transport.calls[0]["url"])
+        self.assertEqual(prefix + "?cursor=+++", transport.calls[1]["url"])
 
     def test_adds_an_environment(self) -> None:
         client, transport = client_with({**SUMMARY, "environmentId": "env-2", "environmentSlug": "staging"})

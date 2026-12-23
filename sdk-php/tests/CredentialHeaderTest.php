@@ -31,7 +31,7 @@ final class CredentialHeaderTest extends TestCase
     {
         $calls = [];
         $ingest = self::client($calls, ['acting_company_slug' => 'acme'])->ingestOperations();
-        $job = new CleanupJobCreateRequest(approval: new CleanupApproval('ExpiresAt', 'Identity'), approvedS3Prefixes: [], mode: 'scoped', reason: 'test');
+        $job = new CleanupJobCreateRequest(approval: new CleanupApproval('2026-12-31T00:00:00Z'), approvedS3Prefixes: [], mode: 'scoped', reason: 'test');
 
         self::attempt(static fn () => $ingest->listCleanupJobs());
         self::attempt(static fn () => $ingest->getCleanupJob('job-1'));

@@ -6,6 +6,9 @@ namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\Parsers\ParserFraming;
+use HaakCo\Custd\Parsers\ParserFramingRequest;
+use HaakCo\Custd\Parsers\ParserPreviewDefinition;
+use HaakCo\Custd\Parsers\ParserPreviewFraming;
 use HaakCo\Custd\Parsers\ParserPreviewRequest;
 use PHPUnit\Framework\TestCase;
 
@@ -27,15 +30,17 @@ final class ParserFramingOutcomeTest extends TestCase
         );
 
         $result = $client->parsers()->preview(new ParserPreviewRequest(
-            code: "php",
-            name: "PHP",
-            parserType: "regex",
-            pattern: "^\\S+",
-            timestampFormat: "2006-01-02T15:04:05Z07:00",
-            fieldMapping: [],
             sample: "line",
             maxLines: 5,
-            framing: new ParserFraming("php-multiline"),
+            parser: new ParserPreviewDefinition(
+                code: "php",
+                name: "PHP",
+                parserType: "regex",
+                pattern: "^\\S+",
+                timestampFormat: "2006-01-02T15:04:05Z07:00",
+                fieldMapping: [],
+                framing: new ParserPreviewFraming("php-multiline"),
+            ),
         ));
 
         self::assertSame("complete", $result->results[0]->framing);
@@ -45,10 +50,10 @@ final class ParserFramingOutcomeTest extends TestCase
     public function testRejectsOutOfRangeFramingBounds(): void
     {
         $cases = [
-            "negative bytes" => fn () => new ParserFraming("docker-json", -1),
-            "bytes above ceiling" => fn () => new ParserFraming("docker-json", ParserFraming::MAX_RECORD_BYTES + 1),
-            "negative lines" => fn () => new ParserFraming("php-multiline", maxLines: -1),
-            "lines above ceiling" => fn () => new ParserFraming("php-multiline", maxLines: ParserFraming::MAX_LINES + 1),
+            "negative bytes" => fn () => new ParserFramingRequest("docker-json", -1),
+            "bytes above ceiling" => fn () => new ParserFramingRequest("docker-json", ParserFraming::MAX_RECORD_BYTES + 1),
+            "negative lines" => fn () => new ParserFramingRequest("php-multiline", maxLines: -1),
+            "lines above ceiling" => fn () => new ParserFramingRequest("php-multiline", maxLines: ParserFraming::MAX_LINES + 1),
         ];
         foreach ($cases as $name => $case) {
             try {

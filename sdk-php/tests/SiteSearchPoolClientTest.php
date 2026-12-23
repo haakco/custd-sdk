@@ -91,7 +91,7 @@ final class SiteSearchPoolClientTest extends TestCase
         self::assertNull($before->computedAt);
         self::assertSame([
             'GET ' . self::BASE . '/queries',
-            'GET ' . self::BASE . '/queries?limit=10&search=pricing',
+            'GET ' . self::BASE . '/queries?search=pricing&limit=10',
         ], array_column($calls, 'route'));
     }
 

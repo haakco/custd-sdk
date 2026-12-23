@@ -1,16 +1,16 @@
-// Reports a domain's own monitors send with only the write credential that create or rotate returned:
-// a scheduled job's heartbeat, and the private uptime probe's observations and pending work. They never
-// carry a Custd client credential.
-
+import type { RequestOptions } from "./request.js";
+import { secureOrLocalUrl } from "./secure-url.js";
 import type {
   PrivateUptimeReport,
   PrivateUptimeWork,
   SiteHeartbeatReceipt,
   SiteHeartbeatReport,
-} from "./admin-site-monitors.js";
-import type { RequestOptions } from "./index.js";
-import { secureOrLocalUrl } from "./secure-url.js";
+} from "./shared-types.js";
 import { SDK_IDENTITY } from "./version.js";
+
+// Reports a domain's own monitors send with only the write credential that create or rotate returned:
+// a scheduled job's heartbeat, and the private uptime probe's observations and pending work. They never
+// carry a Custd client credential.
 
 /** The API origin plus the monitor's reportPath and token from its one-time credential. */
 export type SiteMonitorDestination = {

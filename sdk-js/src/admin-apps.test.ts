@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AppServerCredential } from "./admin-app-writes";
-import { APP_REASON_CODES, APP_STATUSES, type AppCreation, type AppSummary } from "./admin-apps";
+
+import { APP_REASON_CODES } from "./admin-apps";
+import {
+  APP_STATUSES,
+  type AppCreation,
+  type AppSummary,
+  type EnvironmentServerCredential,
+} from "./admin-auth-project-calls";
 import { CustdClient } from "./index";
 
 const appsUrl = "http://localhost:8080/api/v1/admin/apps";
@@ -91,7 +97,7 @@ describe("apps", () => {
   });
 
   it("creates a server credential with the chosen services and reads what it may reach", async () => {
-    const credential: AppServerCredential = {
+    const credential: EnvironmentServerCredential = {
       clientId: "app-server-1",
       clientSecret: "shown-once",
       app: "done-when",

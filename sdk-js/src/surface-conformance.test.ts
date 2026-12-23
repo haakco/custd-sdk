@@ -1634,9 +1634,9 @@ const baselineRows: Row[] = [
   },
   {
     id: "admin-api POST /api/v1/admin/reporting-packs/setup-templates/{kind}/bind",
-    params: { kind: "kind-1" },
+    params: { kind: "log_observability" },
     call: (c) =>
-      c.custd.admin.reportingPacks.bindSetupTemplate("kind-1", {
+      c.custd.admin.reportingPacks.bindSetupTemplate("log_observability", {
         bindings: { eventType: "example", resourceField: "example", severityField: "example" },
       }),
   },
@@ -2168,13 +2168,13 @@ const baselineRows: Row[] = [
     id: "admin-api PUT /api/v1/site-domains/alert-destination",
     call: (c) =>
       c.custd.admin.siteDomains.setAlertDestination(
-        { siteUuid: "siteUuid-1", memberUuids: [] },
-        { companySlug: "acme" },
+        { memberUuids: [] },
+        { siteUuid: "siteUuid-1", companySlug: "acme" },
       ),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/project-context",
-    call: (c) => c.custd.admin.siteDomains.setProjectContext({ siteUuid: "siteUuid-1" }, { companySlug: "acme" }),
+    call: (c) => c.custd.admin.siteDomains.setProjectContext({}, { siteUuid: "siteUuid-1", companySlug: "acme" }),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/search-pool",
@@ -2189,7 +2189,7 @@ const baselineRows: Row[] = [
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/checks",
     params: { domainUuid: "domainUuid-1" },
-    call: (c) => c.custd.admin.siteDomains.setCheckMode("domainUuid-1", "paused", { companySlug: "acme" }, {}),
+    call: (c) => c.custd.admin.siteDomains.setCheckMode("domainUuid-1", "paused", {}, { companySlug: "acme" }),
   },
   {
     id: "admin-api PUT /api/v1/site-domains/{domainUuid}/indexnow",
@@ -2603,7 +2603,7 @@ const baselineRows: Row[] = [
     id: "analytics-api POST /api/v1/reporting/exports",
     call: (c) => c.custd.reporting.createExport({ dashboardKey: "executive", formats: ["csv"], parameters: {} }),
   },
-  { id: "analytics-api GET /api/v1/reporting/exports", call: (c) => c.custd.reporting.listExports() },
+  { id: "analytics-api GET /api/v1/reporting/exports", call: (c) => c.custd.reporting.listExports(5) },
   {
     id: "analytics-api GET /api/v1/reporting/exports/{exportID}",
     params: { exportID: uuid },
@@ -3032,12 +3032,12 @@ const baselineRows: Row[] = [
   {
     id: "admin-api POST /api/v1/admin/users/{userUuid}/disable",
     params: { userUuid: "userUuid-1" },
-    call: (c) => c.custd.admin.users.disable("userUuid-1", { reason: "left", globalUser: true }),
+    call: (c) => c.custd.admin.users.disable("userUuid-1", { reason: "left" }, { globalUser: true }),
   },
   {
     id: "admin-api POST /api/v1/admin/users/{userUuid}/enable",
     params: { userUuid: "userUuid-1" },
-    call: (c) => c.custd.admin.users.enable("userUuid-1", { roles: ["tenant_admin"], globalUser: true }),
+    call: (c) => c.custd.admin.users.enable("userUuid-1", { roles: ["tenant_admin"] }, { globalUser: true }),
   },
   {
     id: "admin-api POST /api/v1/admin/users/{userUuid}/erase",
@@ -3344,75 +3344,12 @@ describe("null list conformance", () => {
   });
 });
 
-type WireRecord = Record<string, unknown>;
-
-function maximalExample(id: string): WireRecord {
-  const operation = operations.get(id);
-  const examples = operation && example(operation);
-  if (!examples) throw new Error(`${id} needs an example`);
-  return examples.maximal as WireRecord;
-}
-
-async function decodeMaximal(id: string): Promise<unknown> {
-  const row = rows.find((candidate) => candidate.id === id);
-  if (!row) throw new Error(`${id} needs a route row`);
-  return row.call(newClients(() => json(maximalExample(id)), []));
-}
-
-const receiptOperations = [
-  "admin-api GET /api/v1/admin/offboarding/requests/{requestUuid}/receipt",
-  "admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/execute",
-  "admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/retry",
-];
-const previewOperation = "admin-api POST /api/v1/admin/offboarding/requests/{requestUuid}/preview";
-
-describe("field conformance", () => {
-  it.each(receiptOperations)("%s maps every receipt field the server sends", async (id) => {
-    const wire = maximalExample(id);
-    const perStore = wire.per_store as WireRecord[];
-    expect(perStore.length).toBeGreaterThan(0);
-    expect(await decodeMaximal(id)).toEqual({
-      companyId: wire.company_id,
-      requestedByKind: wire.requested_by_kind,
-      requestedAt: wire.requested_at,
-      completedAt: wire.completed_at,
-      finalState: wire.final_state,
-      perStore: perStore.map((store) => ({
-        store: store.store,
-        retentionClass: store.retention_class,
-        deletedCount: store.deleted_count,
-        retainedExceptionsCount: store.retained_exceptions_count,
-      })),
-      waiver: wire.waiver,
-      sha256: wire.sha256,
-    });
-  });
-
-  it("maps every offboarding preview field the server sends", async () => {
-    const { stores, ...wire } = maximalExample(previewOperation);
-    expect((stores as WireRecord[]).length).toBeGreaterThan(0);
-    expect(await decodeMaximal(previewOperation)).toEqual({
-      ...wire,
-      stores: (stores as WireRecord[]).map((store) => ({
-        store: store.store,
-        kind: store.kind,
-        retentionClass: store.retention_class,
-        estimatedCount: store.estimated_count,
-        sourceAuthority: store.source_authority,
-      })),
-    });
-  });
-});
-
 /** Every key path of a JSON value; a list contributes its first item's paths. */
 function keyPaths(value: unknown, prefix = ""): string[] {
   if (Array.isArray(value)) return value.length > 0 ? keyPaths(value[0], `${prefix}[]`) : [];
   if (typeof value !== "object" || value === null) return [];
   return Object.entries(value).flatMap(([key, child]) => [`${prefix}.${key}`, ...keyPaths(child, `${prefix}.${key}`)]);
 }
-
-// The SDK renames these snake_case responses to camelCase, proven field by field above.
-const renamedResponses = new Set([...receiptOperations, previewOperation]);
 
 describe("field retention", () => {
   // Response types are erased at runtime, so this proves the half a cast cannot: no decoder drops a
@@ -3422,7 +3359,7 @@ describe("field retention", () => {
     for (const row of rows) {
       const operation = operations.get(row.id);
       const body = operation && example(operation)?.maximal;
-      if (row.response || renamedResponses.has(row.id) || typeof body !== "object" || body === null) continue;
+      if (row.response || typeof body !== "object" || body === null) continue;
       let result = await row.call(newClients(() => json(body), []));
       if (typeof result === "object" && result !== null && "etag" in result && "data" in result) result = result.data;
       if (typeof result !== "object" || result === null) continue;

@@ -165,7 +165,7 @@ final class MobileErrorKeysAndCredentialReplaceTest extends TestCase
         self::assertSame('key-1', $created->key->keyUuid);
         self::assertSame('site-1', $created->key->siteUuid);
 
-        $rotatedDefault = $client->rotateMobileErrorKey('site-1', 'key-1', null, 'acme');
+        $rotatedDefault = $client->rotateMobileErrorKey('site-1', 'key-1', new MobileErrorKeyRotateRequest(), 'acme');
         self::assertSame('site_mk_plaintext_2', $rotatedDefault->mobileKey);
         self::assertSame('key-2', $rotatedDefault->key->keyUuid);
         self::assertSame('key-1', $rotatedDefault->previousKey->keyUuid);

@@ -30,7 +30,7 @@ final readonly class ProfileValuesRequest
             $body['values'] = array_map(static fn (ApplicationProfileValue $value): array => $value->toPayload(), $this->values);
         }
         if ($this->address !== null) {
-            $body['address'] = $this->address->serialise();
+            $body['address'] = (object) $this->address->serialise();
         }
 
         return $body;

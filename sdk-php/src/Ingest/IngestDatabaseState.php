@@ -11,7 +11,6 @@ final readonly class IngestDatabaseState
     public function __construct(
         public IngestDatabasePoolState $core,
         public IngestDatabasePoolState $raw,
-        public int $bytesPerEvent,
     ) {
     }
 
@@ -20,7 +19,6 @@ final readonly class IngestDatabaseState
         return new self(
             IngestDatabasePoolState::fromPayload(Fields::object($payload, 'core')),
             IngestDatabasePoolState::fromPayload(Fields::object($payload, 'raw')),
-            Fields::integer($payload, 'bytesPerEvent'),
         );
     }
 }

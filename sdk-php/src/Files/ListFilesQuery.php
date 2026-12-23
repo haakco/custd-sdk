@@ -13,14 +13,4 @@ final readonly class ListFilesQuery
         public ?int $offset = null,
     ) {
     }
-
-    /** @return array<string, string|int|null> */
-    public function toQuery(): array
-    {
-        return [
-            'profile' => $this->profile,
-            'limit' => $this->limit,
-            'offset' => $this->offset,
-        ];
-    }
 }

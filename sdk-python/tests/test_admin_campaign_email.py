@@ -147,6 +147,7 @@ class CampaignContactTest(unittest.TestCase):
             [(method, url, payload, headers["Authorization"]) for method, url, payload, headers in transport.calls],
         )
 
+
 class CampaignContactManagementTest(unittest.TestCase):
     def test_raw_csv_and_opaque_cursor_through_default_http_transport(self) -> None:
         csv = b'email,name\r\nexample@example.test,"Doe, Jane"\r\n'
@@ -190,8 +191,9 @@ class CampaignContactManagementTest(unittest.TestCase):
                 with self.assertRaises(CampaignContactCSVImportError) as caught:
                     contacts.import_contacts_csv("agency store/001", csv)
                 self.assertEqual("csv-refused", caught.exception.request_id)
-                self.assertEqual({"imported": 0, "refusals": [{"row": 2, "reason": "invalid field"}]},
-                                 caught.exception.result)
+                self.assertEqual(
+                    {"imported": 0, "refusals": [{"row": 2, "reason": "invalid field"}]}, caught.exception.result
+                )
                 page = contacts.export_contacts_csv("agency store/001", "page+/=")
                 self.assertEqual((csv, "next+/="), (page.content, page.next_after))
             finally:
@@ -412,7 +414,7 @@ class CampaignRelease6And7OperationsTest(unittest.TestCase):
         }
         transport.body = metrics
         self.assertEqual(
-            {**metrics, "byStep": []},
+            metrics,
             ce.get_tracking_metrics("acme", delivery_uuid="del-1", run_id="run-1", journey_id="j1"),
         )
 

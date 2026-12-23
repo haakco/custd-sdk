@@ -322,7 +322,7 @@ describe("OffboardingClient", () => {
     const preview = await client.admin.offboarding.preview(OFFBOARDING_REQUEST_UUID);
     expect(preview.previewInventoryDigest).not.toBe("");
     expect(preview.stores).toHaveLength(3);
-    expect(preview.stores[0]?.retentionClass).toBe("operational");
+    expect(preview.stores[0]?.retention_class).toBe("operational");
     expect(calls[1].url).toBe(
       "http://localhost:8080/api/v1/admin/offboarding/requests/ob_01J5K7N4Y8X9Z2B6V3D1M0Q7RJ/preview",
     );
@@ -341,18 +341,18 @@ describe("OffboardingClient", () => {
     expect(ack.state).toBe("requested");
 
     const exec = await client.admin.offboarding.execute(OFFBOARDING_REQUEST_UUID);
-    expect(exec.finalState).toBe("complete");
+    expect(exec.final_state).toBe("complete");
     expect(calls[5].body).toBeUndefined();
 
     const receipt = await client.admin.offboarding.receipt(OFFBOARDING_REQUEST_UUID);
-    expect(receipt.finalState).toBe("complete");
-    expect(receipt.requestedByKind).toBe("human");
+    expect(receipt.final_state).toBe("complete");
+    expect(receipt.requested_by_kind).toBe("human");
     expect(receipt.waiver).toEqual({ role: "client_owner", timestamp: "2026-07-31T09:04:00Z" });
     expect(receipt.sha256).not.toBe("");
-    expect(receipt.perStore).toHaveLength(3);
-    for (const row of receipt.perStore) {
+    expect(receipt.per_store).toHaveLength(3);
+    for (const row of receipt.per_store) {
       expect(row.store).not.toBe("");
-      expect(row.retentionClass).not.toBe("");
+      expect(row.retention_class).not.toBe("");
     }
   });
 
@@ -363,7 +363,7 @@ describe("OffboardingClient", () => {
 
     const receipt = await client.admin.offboarding.receipt(OFFBOARDING_REQUEST_UUID);
 
-    expect(receipt.requestedByKind).toBe("machine");
+    expect(receipt.requested_by_kind).toBe("machine");
   });
 
   it.each([

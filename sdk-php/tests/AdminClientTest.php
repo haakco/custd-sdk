@@ -23,7 +23,7 @@ use HaakCo\Custd\Admin\Site\SiteCreateRequest;
 use HaakCo\Custd\Admin\Site\SiteIngestTarget;
 use HaakCo\Custd\Admin\Tenant\TenantCreateRequest;
 use HaakCo\Custd\CustdClient;
-use HaakCo\Custd\Schemas\EventSchemaCheckRequest;
+use HaakCo\Custd\Schemas\DryRunSchemaRequest;
 use HaakCo\Custd\Schemas\EventSchemaRegisterRequest;
 use HaakCo\Custd\Admin\TimePlanClient;
 use HaakCo\Custd\Admin\TimePlan\AnnotationSchema;
@@ -114,8 +114,8 @@ final class AdminClientTest extends TestCase
         $this->assertSame("start_run", $history->transitions[0]->type);
         $this->assertSame("annotation-1", $annotation->uuid);
         $this->assertSame([
-            ["GET", "http://localhost:8080/api/v1/admin/time-plans?companySlug=acme&limit=25"],
-            ["GET", "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/history?companySlug=acme&limit=10"],
+            ["GET", "http://localhost:8080/api/v1/admin/time-plans?limit=25&companySlug=acme"],
+            ["GET", "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/history?limit=10&companySlug=acme"],
             ["POST", "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/annotations?companySlug=acme"],
             ["POST", "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/annotations/annotation-1/redact?companySlug=acme"],
         ], array_map(static fn (array $call): array => [$call[0], $call[1]], $calls));
@@ -158,9 +158,9 @@ final class AdminClientTest extends TestCase
 
     public function testTimePlanRequestDtosOmitUnsetOptionalTimestamps(): void
     {
-        $run = (new RunRequest("plan-1"))->toPayload();
-        $command = (new CommandRequest("command-1", "retry-1", 0, "start_run"))->toPayload();
-        $annotation = (new AnnotationInput("note", text: "hello"))->toPayload();
+        $run = (new RunRequest("plan-1"))->serialise();
+        $command = (new CommandRequest("command-1", "retry-1", 0, "start_run"))->serialise();
+        $annotation = (new AnnotationInput("note", text: "hello"))->serialise();
 
         $this->assertSame(["planUuid" => "plan-1"], $run);
         $this->assertArrayNotHasKey("clientOccurredAt", $command);
@@ -178,7 +178,7 @@ final class AdminClientTest extends TestCase
             1,
             "append_correction",
             supersedesTransitionUuid: "transition-1",
-        ))->toPayload();
+        ))->serialise();
 
         $this->assertSame("transition-1", $command["supersedesTransitionUuid"]);
         $this->assertArrayNotHasKey("supersedesTransitionId", $command);
@@ -196,19 +196,17 @@ final class AdminClientTest extends TestCase
 
         $this->assertSame([
             "horizonMs" => 60000,
-            "defaultStartsAt" => null,
-            "defaultEndsAt" => null,
             "redistributionMode" => "proportional_current",
             "autoAdvance" => false,
-            "annotationSchema" => ["allowedTypes" => ["note"], "fields" => ["text"]],
-            "thresholdCues" => [["remainingMs" => 5000, "severity" => "warning"]],
             "blocks" => [],
-        ], $definition->toPayload());
+            "annotationSchema" => ["allowedTypes" => ["note"], "fields" => ["text"]],
+            "thresholdCues" => [["severity" => "warning", "remainingMs" => 5000]],
+        ], json_decode((string) json_encode($definition->serialise()), true));
     }
 
     public function testTimePlanDefinitionReadsMissingModeAndAutoAdvanceAsTheirDefaults(): void
     {
-        $definition = Definition::fromPayload(["horizonMs" => 60000, "blocks" => []]);
+        $definition = Definition::fromPayload((object) ["horizonMs" => 60000, "blocks" => []]);
 
         $this->assertSame("proportional_current", $definition->redistributionMode);
         $this->assertFalse($definition->autoAdvance);
@@ -235,7 +233,7 @@ final class AdminClientTest extends TestCase
                 return [
                     "status" => 201,
                     "body" => '{"slug":"acme","companyName":"Acme Inc","enabled":true,"companyId":7,'
-                        . '"companyUuid":"c-1","purpose":"customer","autoCreateEnvironments":true}',
+                        . '"companyUuid":"c-1","purpose":"customer","autoCreateEnvironments":true,"owners":[]}',
                 ];
             },
         ]);
@@ -322,7 +320,7 @@ final class AdminClientTest extends TestCase
         $responses = [
             [
                 "status" => 201,
-                "body" => '{"siteUuid":"site-123","companySlug":"acme","name":"Docs","identityMode":"cookieless","allowedOrigins":["https://example.com"],"allowedEnvironments":["production"],"environment":"production","enabled":true,"rateLimitPerMinute":600,"retentionDays":365,"ingestTarget":{"scopeUuid":"11111111-1111-4111-8111-111111111111","resourceUuid":"22222222-2222-4222-8222-222222222222","scopeCode":"acme-store","resourceCode":"srv-01"},"writeKey":"site_pk_test"}',
+                "body" => '{"siteUuid":"site-123","companySlug":"acme","name":"Docs","identityMode":"cookieless","allowedOrigins":["https://example.com"],"allowedEnvironments":["production"],"environment":"production","enabled":true,"rateLimitPerMinute":600,"retentionDays":365,"ingestTarget":{"scopeUuid":"11111111-1111-4111-8111-111111111111","resourceUuid":"22222222-2222-4222-8222-222222222222","scopeCode":"acme-store","resourceCode":"srv-01"},"captureErrorMessages":false,"sendDefaultPii":false,"managedByCustd":false,"writeKey":"site_pk_test"}',
             ],
             ["status" => 200, "body" => '{"writeKey":"site_pk_next"}'],
         ];
@@ -373,6 +371,9 @@ final class AdminClientTest extends TestCase
                 "scopeCode" => "acme-store",
                 "resourceCode" => "srv-01",
             ],
+            "captureErrorMessages" => false,
+            "sendDefaultPii" => false,
+            "managedByCustd" => false,
             "writeKey" => "site_pk_should_not_leak",
         ];
         $responses = [
@@ -436,7 +437,7 @@ final class AdminClientTest extends TestCase
             "1.0.0",
             '{"type":"object"}',
         ))->enabled);
-        $check = $schemas->dryRun(new EventSchemaCheckRequest("courib.delivery.created", "1.1.0", '{"type":"object"}'));
+        $check = $schemas->dryRun(new DryRunSchemaRequest(slug: "courib.delivery.created", name: "Delivery created", version: "1.1.0", jsonSchema: '{"type":"object"}'));
         $this->assertSame("error", $check->issues[0]->severity);
         $this->assertSame([], $check->warnings);
         $this->assertSame(["type"], $check->exampleResults[0]->issueCodes);

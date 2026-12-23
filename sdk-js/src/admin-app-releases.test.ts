@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import type { AppReleaseCreateRequest } from "./admin-app-releases";
-import type { AuthProjectDesiredState, AuthProjectStatus } from "./admin-auth-projects";
+import type { AppReleaseCreateRequest, AuthProjectDesiredState, AuthProjectStatus } from "./admin-auth-project-calls";
 import { CustdClient } from "./index";
 
 const releasesUrl = "http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1/releases";
@@ -86,7 +85,7 @@ describe("app release operations", () => {
       options,
     );
     const { url, init } = sent(fetchImpl);
-    expect(url).toBe(`${releasesUrl}/r1/files?path=assets%2Fa%20b.js`);
+    expect(url).toBe(`${releasesUrl}/r1/files?path=assets%2Fa+b.js`);
     expect(init.method).toBe("POST");
     expect(header(init, "Content-Type")).toBe("application/octet-stream");
     expect(init.body).toEqual(bytes);
@@ -100,8 +99,8 @@ describe("hosting desired state", () => {
       identityMode: "isolated",
       registrationPolicy: "invite_only",
       loginPaused: false,
-      audiences: null,
-      profileFields: null,
+      audiences: [],
+      profileFields: [],
       hosting: {
         mode: "enabled",
         capabilities: ["tracking", "sign_in"],

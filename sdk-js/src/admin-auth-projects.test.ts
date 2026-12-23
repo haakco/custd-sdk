@@ -1,6 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AuthProjectDomainStatus } from "./admin-auth-project-domain";
-import type { ApplicationPrincipalExport, AuthProjectDesiredState } from "./admin-auth-projects";
+import type {
+  ApplicationPrincipalExport,
+  AuthProjectDesiredState,
+  AuthProjectDomainStatus,
+} from "./admin-auth-project-calls";
 import { CustdClient } from "./index";
 
 beforeEach(() => {
@@ -117,7 +120,7 @@ describe("principal lifecycle", () => {
             { name: "preferences", value: { nested: ["plain", null, false, 2] } },
           ],
         },
-        { providerIssuer: "directory-two", providerSubject: "subject-two", traitsStatus: "incomplete", traits: null },
+        { providerIssuer: "directory-two", providerSubject: "subject-two", traitsStatus: "incomplete", traits: [] },
       ],
       memberships: [],
       profileValues: [],
@@ -283,8 +286,8 @@ describe("admin auth projects", () => {
     await client.admin.authProjects.listPrincipals("project-1", "environment-1", { cursor: "   " });
 
     const base = "http://localhost:8080/api/v1/admin/auth-projects/project-1/environments/environment-1/principals";
-    expect(sentRequest(fetchImpl, 0).url).toBe(`${base}?cursor=%20cursor%2F2%3Fx%3D%2B%20`);
-    expect(sentRequest(fetchImpl, 1).url).toBe(`${base}?cursor=%20%20%20`);
+    expect(sentRequest(fetchImpl, 0).url).toBe(`${base}?cursor=+cursor%2F2%3Fx%3D%2B+`);
+    expect(sentRequest(fetchImpl, 1).url).toBe(`${base}?cursor=+++`);
   });
 
   it("adds an environment to a project", async () => {
@@ -505,7 +508,11 @@ describe("admin auth projects", () => {
   it("leaves out the realm fields an apply keeps and sends the empty values that clear them", async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ id: "op-1", revision: 7 }), { status: 200 }));
     const client = newClient(fetchImpl);
-    const keeping = { identityMode: "isolated", registrationPolicy: "invite_only", audiences: null } as const;
+    const keeping = {
+      identityMode: "isolated",
+      registrationPolicy: "invite_only",
+      audiences: [],
+    } satisfies AuthProjectDesiredState;
     const clearing = {
       ...keeping,
       brandAccent: "",
@@ -517,7 +524,7 @@ describe("admin auth projects", () => {
       accountReturnLabel: "",
       signInMethods: [],
       profileFields: [],
-    } as const satisfies AuthProjectDesiredState;
+    } satisfies AuthProjectDesiredState;
 
     for (const state of [keeping, { ...clearing, loginPaused: false }] satisfies AuthProjectDesiredState[]) {
       await client.admin.authProjects.applyEnvironmentDesiredState(

@@ -224,7 +224,7 @@ it("uses buyer authorization and preserves server-issued minor-unit strings", as
     expect.objectContaining({ method: "POST", body: undefined }),
   );
   await expect(client.storefronts.getPurchase("custd", "invoice")).rejects.toThrow("invalid storefront money");
-  await expect(client.storefronts.getPurchase("..", "invoice")).rejects.toThrow("invalid storefront path segment");
+  await expect(client.storefronts.getPurchase("..", "invoice")).rejects.toThrow("needs a valid storefront");
   expect(fetchImpl).toHaveBeenCalledTimes(3);
 });
 

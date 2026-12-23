@@ -4,7 +4,7 @@ from datetime import timedelta
 from typing import Any
 
 from custd import CustdClient
-from custd.analytics_events import MAX_ANALYTICS_LABEL_FILTERS
+from custd._checks import MAX_ANALYTICS_LABEL_FILTERS
 
 
 class FakeTransport:

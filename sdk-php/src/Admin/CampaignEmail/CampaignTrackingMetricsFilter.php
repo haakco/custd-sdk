@@ -12,14 +12,4 @@ final readonly class CampaignTrackingMetricsFilter
         public ?string $journeyId = null,
     ) {
     }
-
-    /** @return array<string, string|null> */
-    public function toQuery(): array
-    {
-        return [
-            'deliveryUuid' => $this->deliveryUuid,
-            'runId' => $this->runId,
-            'journeyId' => $this->journeyId,
-        ];
-    }
 }

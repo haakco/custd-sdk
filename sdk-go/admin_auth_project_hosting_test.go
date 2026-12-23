@@ -20,7 +20,7 @@ func TestAuthProjectDesiredStateSendsTheHostingSection(t *testing.T) {
 	desired := authProjectDesiredState()
 	desired.Hosting = &AuthProjectHosting{
 		Mode:         AuthProjectHostingEnabled,
-		Capabilities: []AuthProjectHostingCapability{AuthProjectHostingTracking, AuthProjectHostingSignIn},
+		Capabilities: []string{AuthProjectHostingTracking, AuthProjectHostingSignIn},
 		IngestTarget: &AuthProjectHostingIngestTarget{ScopeUUID: "scope-1", ResourceUUID: "resource-1"},
 	}
 	encoded, err := json.Marshal(desired)

@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin\WorkflowTiming;
 
-use HaakCo\Custd\Admin\TimePlan\Dto;
-use HaakCo\Custd\Admin\TimePlan\Payload;
-
 /**
  * Observation is one observed run/step fact an external system reports after its
  * own commit.
@@ -15,7 +12,7 @@ use HaakCo\Custd\Admin\TimePlan\Payload;
  * Every observation names the actor that produced it, because a fact nobody is
  * attributable to is not evidence.
  */
-final readonly class Observation implements Dto
+final readonly class Observation
 {
     /**
      * @param WorkflowFactKind::* $kind
@@ -172,31 +169,31 @@ final readonly class Observation implements Dto
         if (str_starts_with($this->kind, 'run_')) {
             $fact['run'] = ['state' => $this->state];
         } else {
-            $fact['step'] = Payload::withoutNulls([
+            $fact['step'] = array_filter([
                 'stepKey' => $this->stepKey,
                 'attempt' => $this->attempt,
                 'state' => $this->state,
                 'errorClass' => $this->errorClass === '' ? null : $this->errorClass,
-            ]);
+            ], static fn (mixed $value): bool => $value !== null);
         }
 
-        return Payload::withoutNulls([
+        return array_filter([
             'workflowKey' => $this->workflowKey,
             'externalRunId' => $this->externalRunId,
             'idempotencyKey' => $this->idempotencyKey,
             'supersedesFactUuid' => $this->supersedesFactUuid === '' ? null : $this->supersedesFactUuid,
             'provenance' => $this->provenancePayload(),
             'fact' => $fact,
-        ]);
+        ], static fn (mixed $value): bool => $value !== null);
     }
 
     /** @return array<string, string> */
     private function provenancePayload(): array
     {
-        return Payload::withoutNulls([
+        return array_filter([
             'actorKind' => $this->actorKind,
             'actorRef' => $this->actorRef,
             'collector' => $this->collector === '' ? null : $this->collector,
-        ]);
+        ], static fn (mixed $value): bool => $value !== null);
     }
 }

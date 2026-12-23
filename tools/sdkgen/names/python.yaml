@@ -1,0 +1,2129 @@
+# Python names: only what cannot be derived from the API description. README.md explains the sections; the keys below
+# are Python's own.
+#
+# Derived, so not listed: the method is snake_case(operationId), an inline enum is its owner and field, and arguments are
+# the path parameters, the required query, the body, `options` and then, by keyword only, the optional query.
+#
+# clients:    A client named `...Calls` is the base class of a handwritten one and is not exported.
+#             functions: module functions that need no sign-in, not a class. body: the name of the body argument.
+#             options: every method takes AdminRequestOptions. groups: a TypedDict argument for several parameters.
+# operations: args: the whole argument list when it differs. `*` starts the keyword-only ones, `a=b` is argument a for
+#             wire name b, a wire name of the body is that one field, `!` requires an argument the API leaves optional.
+#             group: the TypedDict argument of this call; fields: key to wire name.
+#             `?` lets the caller leave the body out. takes: the Python type of an argument the API reads as text.
+#             prepare: the function in _checks.py that checks the body, or the query of a call without one.
+#             answer: `known` drops the fields the type does not name, `strict` refuses a missing or mistyped one.
+#             check: the function in _checks.py that the answer passes through; check_sent also gives it the body.
+#             wrap: the type and field that hold a bare list.
+# types:      kind: dataclass, else a TypedDict; check: the function in _checks.py its __post_init__ calls.
+#             takes: the Python type of a field the API reads as a number.
+#             defaults: the server's own defaults of a dataclass's fields.
+#             constants: the prefix of a constant for each value; values: their names where the value gives none.
+
+clients:
+  account_help: {client: AccountHelpClient, file: account_help}
+  app_profile: {client: CurrentAppProfileCalls, file: app_profile_calls, body: update}
+  tenants: {client: TenantAdminClient, file: admin_tenants}
+  tenant_manifest: {client: TenantManifestAdminClient, file: admin_tenant_manifest}
+  client_setup: {client: ReportingCalls, file: reporting_calls}
+  users: {client: AdminUserAdminClient, file: admin_users, body: request, options: true}
+  superusers: {client: SuperuserAdminClient, file: admin_superusers}
+  company_roles: {client: CompanyRoleAdminClient, file: admin_company_roles}
+  machine_access: {client: MachineAccessAdminClient, file: admin_machine_access, body: request}
+  impersonation: {client: ImpersonationAdminClient, file: admin_access, body: request, options: true}
+  oauth_clients: {client: OAuthClientAdminClient, file: admin_oauth_clients, body: request}
+  oauth_client_admissions: {client: OAuthClientAdmissionAdminClient, file: admin_oauth_admissions, body: request, options: true}
+  producers: {client: ProducerProvisioningClient, file: producer_provisioning, body: request}
+  audit: {client: AuditCalls, file: admin_audit_calls}
+  managed_audit: {client: ManagedAuditAdminClient, file: admin_managed_audit}
+  apps: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true}
+  environment_server_credentials: {client: AuthProjectCalls, file: admin_auth_project_calls, body: request, options: true}
+  environment_policy: {client: EnvironmentPolicyAdminClient, file: admin_environment_policy}
+  auth_projects: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true}
+  auth_project_domains: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true}
+  auth_project_releases: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true}
+  auth_project_roles: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true}
+  auth_project_principals: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true, groups: {target: {type: ApplicationPrincipalTarget, fields: {projectId: projectId, environmentId: environmentId, directoryId: directoryId, providerSubject: providerSubject}}}}
+  auth_directories: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true}
+  auth_domain_monitoring: {client: AuthDomainMonitoringFunctions, file: auth_domain_monitoring, functions: true}
+  company_domains: {client: CompanyDomainTypes, file: admin_company_domain_types}
+  domain_releases: {client: DomainReleaseAdminClient, file: admin_domain_releases}
+  protected_domains: {client: ProtectedDomainAdminClient, file: admin_protected_domains}
+  protected_domain_sync: {client: ProtectedDomainSyncCalls, file: admin_protected_domain_sync_calls}
+  app_hosting: {client: AppHostingClient, file: app_hosting, body: request, groups: {env: {type: AppHostingEnvironment, fields: {companySlug: companySlug, projectEnvironmentUuid: projectEnvironmentUuid}}}}
+  app_hosting_databases: {client: AppHostingClient, file: app_hosting, body: request, groups: {env: {type: AppHostingEnvironment, fields: {companySlug: companySlug, projectEnvironmentUuid: projectEnvironmentUuid}}}}
+  data_spaces: {client: DataSpaceProvisioningClient, file: data_space_provisioning, body: data_space}
+  producer_reservations: {client: ProducerReservationsClient, file: producer_reservations, body: request}
+  data_labels: {client: DataLabelAdminClient, file: admin_data_labels}
+  data_scopes: {client: DataScopeAdminClient, file: admin_data_scopes}
+  event_types: {client: EventTypeAdminClient, file: admin_event_types}
+  schema_admin: {client: SchemaActionAdminClient, file: admin_schema_actions}
+  privacy: {client: PrivacyAdminClient, file: admin_privacy}
+  privacy_erasures: {client: PrivacyErasureClient, file: admin_privacy_erasures}
+  subject_exports: {client: SubjectExportCalls, file: admin_subject_export_calls}
+  offboarding: {client: OffboardingCalls, file: admin_offboarding_calls, options: true}
+  retention: {client: RetentionClient, file: admin_retention}
+  tenant_storage: {client: TenantStorageClient, file: admin_tenant_storage}
+  storage_alerts: {client: StorageAlertAdminClient, file: admin_storage_alerts}
+  usage: {client: UsageAdminClient, file: admin_usage}
+  system: {client: SystemAdminClient, file: admin_system}
+  rls: {client: RLSAdminClient, file: admin_rls}
+  ingest_claims: {client: IngestClaimAdminClient, file: admin_ingest_claims}
+  sdk_usage: {client: SDKUsageAdminClient, file: admin_sdk_usage}
+  data_cleanup: {client: IngestAdminClient, file: ingest_admin}
+  site_access_logs: {client: SiteDomainCalls, file: admin_site_domain_calls}
+  error_capture: {client: AdminCalls, file: admin_calls}
+  error_issues: {client: ErrorIssueAdminClient, file: admin_error_issues}
+  error_issue_exports: {client: AdminCalls, file: admin_calls}
+  error_releases: {client: AdminCalls, file: admin_calls}
+  notification_webhooks: {client: NotificationWebhookAdminClient, file: admin_notification_webhooks}
+  notification_destinations: {client: NotificationDestinationAdminClient, file: admin_notification_destinations}
+  alert_recipients: {client: AdminCalls, file: admin_calls}
+  email_relay: {client: EmailRelayAdminClient, file: admin_email_relay}
+  campaign_email: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
+  data_space_campaign_email: {client: DataSpaceProvisioningClient, file: data_space_provisioning, body: request}
+  campaign_email_contacts: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
+  campaign_email_journeys: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
+  campaign_email_crm: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
+  campaign_email_delivery: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
+  sites: {client: SiteAdminClient, file: admin_sites, body: site}
+  site_app_links: {client: AdminCalls, file: admin_calls}
+  site_config: {client: SiteAdminClient, file: admin_sites}
+  site_domains: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_ai: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_ai_owner: {client: SiteAIOwnerCalls, file: site_ai_owner_calls, body: request}
+  site_insights: {client: SiteDomainCalls, file: admin_site_domain_calls}
+  site_alerts: {client: SiteDomainCalls, file: admin_site_domain_calls}
+  site_analytics: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_checks: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_dns: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_mail: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_monitoring: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_status_page: {client: SiteDomainCalls, file: admin_site_domain_calls, body: draft}
+  site_reports: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_search: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_market_search: {client: SiteDomainCalls, file: admin_site_domain_calls, body: request}
+  site_monitor_reports: {client: SiteMonitorTypes, file: site_monitor_types}
+  app_discovery: {client: AppDiscoveryFunctions, file: app_discovery, functions: true}
+  public_status_pages: {client: PublicStatusPagesFunctions, file: public_status_pages, functions: true, body: request}
+  shared_site_reports: {client: SharedSiteReportsFunctions, file: shared_site_reports, functions: true}
+  accounting_evidence: {client: AccountingEvidenceAdminClient, file: admin_accounting_evidence}
+  measurement_projects: {client: MeasurementProjectAdminCalls, file: measurement_admin_calls}
+  prediction_admin: {client: PredictionAdminClient, file: admin_predictions}
+  uncertainty_models: {client: UncertaintyModelAdminClient, file: uncertainty_models}
+  reporting_packs: {client: ReportingPacksAdminClient, file: admin_reporting_packs, body: request}
+  time_plans: {client: TimePlanAdminClient, file: admin_timeplans}
+  workflow_timings: {client: WorkflowTimingAdminClient, file: admin_workflow_timings, body: declaration}
+  analytics: {client: AnalyticsEventClient, file: analytics_events, body: request}
+  measurement_overview: {client: MeasurementOverviewCalls, file: measurement_overview_calls}
+  measurement_predictions: {client: PredictionReadClient, file: measurement_predictions}
+  measurement_project_runs: {client: MeasurementProjectClient, file: measurement_projects}
+  uncertainty_model_runs: {client: UncertaintyModelClient, file: uncertainty_model_runs}
+  reporting: {client: ReportingCalls, file: reporting_calls, body: request}
+  time_plan_exports: {client: TimePlanAdminClient, file: admin_timeplans}
+  telemetry: {client: AnalyticsEventClient, file: analytics_events, body: request}
+  merchant: {client: StorefrontClient, file: storefront, body: request}
+  partners: {client: StorefrontClient, file: storefront, body: request}
+  storefront_admin: {client: StorefrontClient, file: storefront, body: request}
+  storefront: {client: StorefrontClient, file: storefront, body: request}
+  storefront_usage: {client: StorefrontClient, file: storefront, body: request}
+  files: {client: FilesCalls, file: app_files_calls, body: data, options: true}
+  file_buckets: {client: FilesCalls, file: app_files_calls, body: request, options: true}
+  ingest: {client: IngestTypes, file: ingest_types}
+  collector: {client: IngestTypes, file: ingest_types}
+  parser_preview: {client: ParserClient, file: parsers, body: request}
+  ingest_operations: {client: IngestAdminClient, file: ingest_admin}
+  account: {client: AdminCalls, file: admin_calls}
+  mobile_errors: {client: IngestTypes, file: ingest_types}
+  app_notifications: {client: AppNotificationsClient, file: app_notifications, body: request, options: true}
+  app_processing: {client: AuthProjectCalls, file: admin_auth_project_calls, body: request, options: true}
+  project_secrets: {client: ProjectSecretsClient, file: project_secrets, body: request}
+  schemas: {client: SchemaAdminClient, file: admin_schemas, body: request}
+  parsers: {client: ParserClient, file: parsers, body: request}
+
+operations:
+  listAccountHelpTickets: {method: list_tickets, args: [status, '*', limit, cursor]}
+  openAccountHelpTicket: {method: open_ticket, args: [body, options]}
+  getAccountHelpTicket: {method: get_ticket}
+  replyAccountHelpTicket: {method: reply_ticket, args: [ticket_uuid, body, options]}
+  markAccountHelpTicketRead: {method: mark_ticket_read}
+  resolveAccountHelpTicket: {method: resolve_ticket}
+  getCurrentAppProfile: {method: read}
+  updateCurrentAppProfile: {method: update}
+  initializeCurrentAppProfile: {method: initialize}
+  removeCurrentAppProfilePhoto: {method: remove_photo}
+  listTenants: {method: list}
+  createTenant: {method: create, args: [tenant=body]}
+  deleteTenant: {method: delete}
+  getTenant: {method: get}
+  finalizeTenant: {method: finalize, args: [slug, company_id]}
+  applyTenantManifest: {method: apply, args: [tenant_slug, body, options]}
+  getTenantManifestReadiness: {method: readiness}
+  listAdminUserRoles: {method: list_roles}
+  listAdminUsers: {method: list, group: {argument: query, type: AdminUserListQuery}, args: [query, options]}
+  createAdminUser: {method: create}
+  getAdminUser: {method: get, args: [user_uuid, '*', company_slug, include_ended, options]}
+  updateAdminUser: {method: update, args: [user_uuid, request=body, '*', company_slug, options]}
+  disableAdminUser: {method: disable}
+  enableAdminUser: {method: enable}
+  eraseAdminUser: {method: erase}
+  addAdminUserMembership: {method: add_membership}
+  resetAdminUserPassword: {method: reset_password, args: [user_uuid, '*', company_slug, options]}
+  restoreAdminUser: {method: restore, args: [user_uuid, company_slug, request=body, options]}
+  retryAdminUserWelcome: {method: retry_welcome, args: [user_uuid, '*', company_slug, options]}
+  softDeleteAdminUser: {method: soft_delete, args: [user_uuid, company_slug, request=body, options]}
+  listSuperusers: {method: list}
+  removeSuperuser: {method: remove}
+  grantSuperuser: {method: grant}
+  listCompanyRoles: {method: list}
+  createCompanyRole: {method: create}
+  deleteCompanyRole: {method: delete}
+  getCompanyRole: {method: get}
+  updateCompanyRole: {method: update}
+  getMachineAccess: {method: get, args: [company_slug]}
+  updateMachineAccess: {method: update, args: [request=body, company_slug]}
+  getMachineAccessOverride: {method: get_override}
+  updateMachineAccessOverride: {method: update_override}
+  getEffectiveMachineAccess: {method: get_effective}
+  listImpersonationSessions: {method: list}
+  startImpersonationSession: {method: start}
+  stopImpersonationSession: {method: stop, args: [session_uuid=impersonationSessionUuid, options]}
+  terminateImpersonationSession: {method: terminate, args: [session_uuid=impersonationSessionUuid, options]}
+  listOAuthClients: {method: list}
+  createOAuthClient: {method: create, args: [client=body, options]}
+  deleteOAuthClient: {method: delete}
+  getOAuthClient: {method: get}
+  replaceUnknownOAuthClientSecret: {method: replace_unknown_secret, args: [client_id, options]}
+  setOAuthClientRoles: {method: set_roles, args: [client_id, request=body, options]}
+  rotateOAuthClientSecret: {method: rotate_secret, args: [client_id, options]}
+  updateOAuthClientScopes: {method: update_scopes, args: [client_id, request=body, options]}
+  listOAuthClientAdmissions: {method: list, args: [company_slug, options]}
+  approveOAuthClientAdmission: {method: approve}
+  reviewOAuthClientAdmission: {method: review}
+  revokeOAuthClientAdmission: {method: revoke}
+  listProducers: {method: list, args: [company_slug]}
+  createProducer: {method: provision}
+  revokeProducer: {method: revoke}
+  getProducer: {method: get}
+  updateProducerEnvironment: {method: update_environment, args: [client_id, environment, '*', allowed_environments]}
+  rotateProducerSecret: {method: rotate_secret}
+  getProducerSigningKeys: {method: get_signing_keys}
+  setProducerSigningKeys: {method: set_signing_keys}
+  listAuditEvents: {method: list_events, group: {argument: options, type: AuditListOptions}, args: [options], answer: known, check: audit_events}
+  getAuditEvent: {method: get_event, group: {argument: options, type: AuditListOptions}, args: [event_id, options], answer: known, check: audit_event}
+  listReportingPackAuditEvents: {method: list_reporting_pack_events, args: [pack_key], answer: known}
+  provisionManagedAuditProducer: {method: provision_producer}
+  listApps: {args: [after, options]}
+  recordAppAuditEvents: {args: [slug, batch=body]}
+  checkAppPrincipalAuthority: {args: [slug, request=body]}
+  listAppPurchaseHandoffCredentials: {method: list_purchase_handoff_credentials}
+  createAppPurchaseHandoffCredential: {method: create_purchase_handoff_credential}
+  deleteAppPurchaseHandoffCredential: {method: delete_purchase_handoff_credential}
+  createAppServerCredential: {args: [slug, request=body, options]}
+  updateAppServerCredential: {args: [slug, client_id, request=body, options]}
+  recordAppUsage: {args: [slug, batch=body]}
+  getEnvironmentPolicy: {method: get}
+  updateEnvironmentPolicy: {method: update}
+  listAuthProjects: {method: list_projects, args: [after, options]}
+  createAuthProject: {method: create_project}
+  bindAuthProjectCompany: {method: bind_project_company}
+  deleteAuthProject: {method: delete_project}
+  createAuthProjectEnvironment: {method: create_environment}
+  upsertAuthProjectAccountWebhook: {args: [project_id, environment_id, request=body, options]}
+  listAuthProjectAppLinks: {method: list_environment_app_links}
+  applyAuthProject: {method: apply_environment_desired_state}
+  clearAuthProjectBrandFavicon: {method: clear_brand_favicon}
+  clearAuthProjectBrandLogo: {method: clear_brand_logo}
+  getAuthProjectCapability: {method: get_environment_capability}
+  reconcileAuthProjectClients: {method: reconcile_environment_clients}
+  deleteAuthProjectEnvironment: {method: delete_environment}
+  offboardAuthProjectEnvironment: {method: offboard_environment}
+  previewAuthProject: {method: preview_environment_desired_state}
+  getAuthProjectStatus: {method: get_environment_status}
+  getAuthProjectDomain: {method: get_environment_domain}
+  bindAuthProjectDomain: {method: bind_environment_domain}
+  admitAuthProjectDomain: {method: admit_environment_domain}
+  disableAuthProjectDomain: {method: disable_environment_domain}
+  clearAuthProjectDomainImageOverride: {method: clear_environment_domain_image_override}
+  setAuthProjectDomainImageOverride: {method: set_environment_domain_image_override}
+  mintAuthProjectDomain: {method: mint_environment_domain}
+  releaseAuthProjectDomain: {method: release_environment_domain}
+  retryAuthProjectDomain: {method: retry_environment_domain}
+  listAuthProjectClientReleases: {method: list_client_releases, args: [project_id, environment_id, limit, options]}
+  createAuthProjectClientRelease: {method: create_client_release}
+  verifyAuthProjectClientRelease: {method: verify_client_release}
+  withdrawAuthProjectClientRelease: {method: withdraw_client_release}
+  listAuthProjectAppReleases: {method: list_app_releases, args: [project_id, environment_id, limit, options]}
+  createAuthProjectAppRelease: {method: create_app_release}
+  promoteAuthProjectAppRelease: {method: promote_app_release}
+  verifyAuthProjectAppRelease: {method: verify_app_release}
+  setAuthProjectMembershipRoles: {method: set_membership_roles}
+  listAuthEnvironmentOrganisations: {method: list_environment_organisations}
+  updateAuthProjectOrganisation: {args: [project_id, environment_id, organisation_id, request=body, options]}
+  listAuthProjectPermissions: {method: list_permissions}
+  deleteAuthProjectPermission: {method: delete_permission}
+  upsertAuthProjectPermission: {method: upsert_permission}
+  listAuthProjectRoles: {method: list_roles, args: [project_id, environment_id, organisation_id, options]}
+  createAuthProjectRole: {method: create_role}
+  deleteAuthProjectRole: {method: delete_role}
+  updateAuthProjectRole: {method: update_role}
+  eraseApplicationPrincipal: {method: erase_principal, args: [target, body, options]}
+  exportApplicationPrincipal: {method: export_principal, args: [target, options]}
+  listApplicationPrincipalMemberships: {method: list_principal_memberships, args: [target, options]}
+  revokeApplicationPrincipalMembership: {method: revoke_principal_membership}
+  getApplicationPrincipalProfile: {method: get_principal_profile, args: [target, options]}
+  setApplicationPrincipalProfile: {method: set_principal_profile, args: [target, body, options]}
+  restoreApplicationPrincipal: {method: restore_principal, args: [target, options]}
+  listApplicationPrincipalSessions: {method: list_principal_sessions}
+  revokeApplicationPrincipalSession: {method: revoke_principal_session}
+  revokeApplicationPrincipalSessions: {method: revoke_principal_sessions}
+  suspendApplicationPrincipal: {method: suspend_principal, args: [target, options]}
+  listAuthInvitations: {method: list_invitations}
+  issueAuthProjectInvitation: {method: issue_invitation}
+  redeliverAuthProjectInvitation: {method: redeliver_invitation}
+  revokeAuthProjectInvitation: {method: revoke_invitation}
+  listApplicationPrincipals: {method: list_principals, group: {argument: query, type: ApplicationPrincipalListQuery}, args: [project_id, environment_id, query, options]}
+  importApplicationPrincipals: {args: [project_id, environment_id, request=body, options]}
+  listPrincipalAudiences: {args: [target, options]}
+  grantPrincipalAudience: {args: [target, body, options]}
+  revokePrincipalAudience: {args: [target, body, options]}
+  listAuthDirectories: {method: list_directories}
+  actOnAuthDirectory: {method: act_on_directory}
+  getAuthDomainMonitoringInventory: {method: read_auth_domain_monitoring_inventory, args: [monitoring_key=X-Custd-Auth-Domain-Monitoring-Key]}
+  listDomainHolders: {args: [name]}
+  listProtectedDomainExceptions: {method: list_exceptions}
+  createProtectedDomainException: {method: allow_exception}
+  deleteProtectedDomainException: {method: withdraw_exception, args: [exception_uuid=uuid, reason]}
+  listProtectedDomains: {method: list}
+  createProtectedDomain: {method: add}
+  listHeldProtectedDomains: {method: list_held_names}
+  deleteProtectedDomain: {method: remove, args: [protected_domain_uuid=uuid, reason]}
+  addProtectedDomain: {method: add}
+  removeProtectedDomain: {method: remove}
+  getAppHostingEnvironmentLimit: {method: environment_limit}
+  setAppHostingEnvironmentLimit: {method: set_environment_limit}
+  listAppHostingEnvironments: {method: list}
+  removeAppHosting: {method: remove, args: [env, confirm], prepare: no_blank_text}
+  getAppHostingDeclaration: {method: declaration, args: [env]}
+  declareAppHosting: {method: declare, args: [env, declaration=body]}
+  deployAppHosting: {method: deploy, args: [env]}
+  listAppHostingDomains: {method: domains, args: [env]}
+  addAppHostingDomain: {method: add_domain, args: [env, request=body]}
+  removeAppHostingDomain: {method: remove_domain, args: [env, domain_id]}
+  checkAppHostingDomain: {method: check_domain, args: [env, domain_id]}
+  makeAppHostingDomainMain: {method: make_domain_main, args: [env, domain_id]}
+  getAppHostingGitHub: {method: github, args: [env]}
+  completeAppHostingGitHub: {method: complete_github, args: [env, request=body]}
+  connectAppHostingGitHub: {method: connect_github, args: [env]}
+  getAppHostingRepository: {method: repository, args: [env]}
+  selectAppHostingRepository: {method: select_repository, args: [env, request=body]}
+  getAppHostingLogHistory: {method: log_history, group: {argument: query, type: AppHostingLogHistoryQuery}, args: [env, query]}
+  getAppHostingLogs: {method: logs, args: [env]}
+  getAppHostingResources: {method: resources, args: [env]}
+  listAppHostingSchedules: {method: schedules, args: [env]}
+  getAppHostingScheduleRunLog: {method: schedule_run_log, args: [env, run_name]}
+  pauseAppHostingSchedule: {method: pause_schedule, args: [env, key]}
+  resumeAppHostingSchedule: {method: resume_schedule, args: [env, key]}
+  runAppHostingScheduleNow: {method: run_schedule_now, args: [env, key]}
+  setAppHostingSecret: {method: set_secret, args: [env, name, value]}
+  giveAppHostingServerCredential: {method: give_server_credential, args: [env]}
+  getAppHostingStatus: {method: status, args: [env]}
+  restoreAppHostingBucketObject: {method: restore_bucket_object, args: [env, request=body], prepare: no_blank_text}
+  listAppHostingBucketVersions: {method: list_bucket_versions, group: {argument: query, type: AppHostingBucketVersionQuery}, args: [env, query], prepare: positive_limit}
+  listAppHostingDatabaseBackupSources: {method: database_backup_sources, args: [env]}
+  refreshAppHostingDatabaseBackupSources: {method: refresh_database_backup_sources, args: [env]}
+  listAppHostingDatabaseExports: {method: database_exports, args: [env]}
+  requestAppHostingDatabaseExport: {method: request_database_export, args: [env, source_id]}
+  downloadAppHostingDatabaseExport: {method: download_database_export, args: [env, export_id]}
+  requestAppHostingDatabaseRestore: {method: request_database_restore, args: [env, request=body], prepare: no_blank_text}
+  getAppHostingDatabaseRestore: {method: database_restore, args: [env, restore_id]}
+  listAppHostingOrgDatabases: {method: list_org_databases, args: [env]}
+  ensureAppHostingOrgDatabase: {method: ensure_org_database, args: [env, organisation_uuid], prepare: no_blank_text}
+  startAppHostingFleetMigration: {method: start_org_database_fleet_migration, args: [env, release_version]}
+  getAppHostingFleetMigration: {method: org_database_fleet_migration, args: [env, migration_uuid]}
+  retryAppHostingFleetMigration: {method: retry_org_database_fleet_migration, args: [env, migration_uuid]}
+  getAppHostingOrgDatabase: {method: org_database, args: [env, organisation_uuid]}
+  restoreAppHostingOrgDatabase: {method: restore_org_database, args: [env, organisation_uuid, request=body]}
+  retireAppHostingOrgDatabase: {method: retire_org_database, args: [env, organisation_uuid, request=body]}
+  listDataSpaces: {method: list, args: [parent_company_slug]}
+  createDataSpace: {method: create, args: [data_space=body, parent_company_slug]}
+  getDataSpaceUsage: {method: get_usage, args: [parent_company_slug]}
+  revokeDataSpace: {method: revoke, args: [slug, parent_company_slug]}
+  getDataSpaceErasure: {method: get_erasure, args: [slug, parent_company_slug]}
+  eraseDataSpace: {method: erase, args: [slug, parent_company_slug]}
+  getDataSpaceSigningStatus: {method: get_signing_status, args: [slug, parent_company_slug]}
+  adoptDataSpaceSite: {method: adopt_site, args: [slug, site_uuid, parent_company_slug]}
+  listProducerReservations: {method: list, args: [data_space_slug=slug, parent_company_slug]}
+  reserveProducerReservation: {method: reserve, args: [data_space_slug=slug, request=body, parent_company_slug]}
+  releaseProducerReservation: {method: release, args: [data_space_slug=slug, producer_slug, parent_company_slug]}
+  claimProducerReservation: {method: claim, args: [data_space_slug=slug, producer_slug, request=body, parent_company_slug]}
+  listDataLabelAssignments: {method: list_assignments}
+  removeSchemaFieldDataLabelAssignment: {method: remove_schema_field_assignment}
+  updateDataLabelValue: {method: update_value}
+  disableDataLabelValue: {method: disable_value}
+  listDataLabels: {method: list, args: [include_disabled, '*', company_slug]}
+  createDataLabel: {method: create}
+  getDataLabelCatalogue: {method: catalogue, args: [include_disabled, '*', company_slug]}
+  listDataLabelUsage: {method: list_usage}
+  getDataLabel: {method: get, args: [uuid=definitionUuid, include_disabled, '*', company_slug]}
+  updateDataLabel: {method: update, args: [uuid=definitionUuid, body, '*', company_slug]}
+  disableDataLabel: {method: disable, args: [uuid=definitionUuid, '*', company_slug]}
+  createDataLabelValue: {method: create_value}
+  setSchemaFieldDataLabelAssignment: {method: set_schema_field_assignment}
+  removeEventTypeDataLabelDefault: {method: remove_event_type_default}
+  setEventTypeDataLabelDefault: {method: set_event_type_default}
+  listDataScopeGrants: {method: list_grants, group: {argument: principal, type: DataScopeGrantFilter}, args: [principal]}
+  createDataScopeGrant: {method: create_grant, args: [grant=body, '*', company_slug], prepare: data_scope_grant}
+  revokeDataScopeGrant: {method: revoke_grant, args: [grant=body, '*', company_slug], prepare: data_scope_grant}
+  listDataScopes: {method: list_scopes, args: [include_disabled, '*', company_slug]}
+  createDataScope: {method: create_scope, prepare: new_data_scope}
+  getDataScope: {method: get_scope}
+  updateDataScope: {method: update_scope, prepare: data_scope_change}
+  disableDataScope: {method: disable_scope}
+  listDataScopeResources: {method: list_resources, args: [scope_uuid, include_disabled, '*', company_slug]}
+  createDataScopeResource: {method: create_resource, prepare: new_data_scope}
+  getDataScopeResource: {method: get_resource}
+  updateDataScopeResource: {method: update_resource, prepare: data_scope_change}
+  disableDataScopeResource: {method: disable_resource}
+  listEventCategories: {method: list_categories}
+  updateEventCategory: {method: update_category}
+  listEventTypes: {method: list}
+  updateEventType: {method: update}
+  auditSchemas: {method: audit, args: [tenant_slug]}
+  validateSchema: {method: validate}
+  dryRunSchema: {method: dry_run}
+  enableSchemaVersion: {method: enable_version}
+  registerSchemaVersion: {method: register}
+  listPrivacyConsents: {method: list_consent, args: [subject_id, '*', company_slug]}
+  recordPrivacyConsent: {method: record_consent}
+  revokePrivacyConsent: {method: delete_consent, args: [subject_id, purpose, '*', company_slug, source]}
+  listPrivacyIdentifierMappings: {method: list_identifier_mappings}
+  mapPrivacyIdentifier: {method: map_identifier}
+  getPrivacyRules: {method: get_rules}
+  replacePrivacyRules: {method: set_rules}
+  listPrivacyErasures: {method: list}
+  createPrivacyErasure: {method: create}
+  getPrivacyErasure: {method: get}
+  forcePrivacyErasure: {method: force}
+  listSubjectExports: {method: list}
+  createSubjectExport: {method: create}
+  getSubjectExport: {method: get}
+  cancelSubjectExport: {method: cancel}
+  forceSubjectExport: {method: force, args: [request_id, company_slug]}
+  requestOffboarding: {method: request}
+  acknowledgeOffboarding: {method: acknowledge}
+  executeOffboarding: {method: execute}
+  exportOffboarding: {method: export}
+  previewOffboarding: {method: preview}
+  getOffboardingReceipt: {method: receipt}
+  retryOffboarding: {method: retry}
+  listOffboardingSchedules: {method: list_schedules}
+  scheduleOffboarding: {method: schedule}
+  getOffboarding: {method: get_schedule}
+  cancelOffboarding: {method: cancel_schedule}
+  getOffboardingRequest: {method: get_request}
+  cancelOffboardingRequest: {method: cancel_request}
+  confirmOffboardingRequest: {method: confirm_request}
+  listRetentionPolicies: {method: list}
+  deleteRetentionPolicy: {method: delete}
+  getRetentionPolicy: {method: get}
+  upsertRetentionPolicy: {method: upsert}
+  applyRetentionRun: {method: apply}
+  previewRetentionRun: {method: preview}
+  listRetentionRuns: {method: list_runs}
+  listTenantStorageLocations: {method: list}
+  createTenantStorageLocation: {method: create, args: []}
+  revokeTenantStorageLocation: {method: revoke, args: [location_id=id]}
+  getTenantStorageLocation: {method: get, args: [location_id=id]}
+  listStorageAlertRules: {method: list_rules}
+  createStorageAlertRule: {method: create_rule}
+  listStorageAlertEvents: {method: list_events}
+  deleteStorageAlertRule: {method: delete_rule}
+  getCurrentTenantStorageUsage: {method: get_retained_usage}
+  listUsage: {group: {argument: query, type: UsageQuery, fields: {meterSlug: meter}}, args: [query, '*', company_slug], prepare: usage_window, answer: strict}
+  exportUsage: {group: {argument: query, type: UsageQuery, fields: {meterSlug: meter}}, args: [query, format, '*', company_slug], prepare: usage_window, answer: strict, takes: {format: 'Literal["json"]'}}
+  getCurrentTenantUsage: {method: get, group: {argument: query, type: UsageQuery, fields: {meterSlug: meter}}, args: [query, '*', company_slug], prepare: usage_window, answer: strict}
+  approveDirectoryStoreErase: {args: [ref, reason]}
+  runScheduledTaskNow: {method: run_scheduled_task}
+  getSystemStatus: {method: status}
+  createRLSPlan: {method: create_plan}
+  executeRLSPlan: {method: execute_plan, args: [plan_uuid, body, options]}
+  getRLSPlanProof: {method: get_plan_proof}
+  getRLSStatus: {method: status}
+  listIngestClaims: {method: list}
+  retryIngestClaim: {method: retry}
+  terminalIngestClaim: {method: mark_terminal}
+  listSDKUsage: {method: list}
+  clearSDKVersionDeprecation: {method: delete_deprecation}
+  markSDKVersionDeprecated: {method: put_deprecation}
+  runRetentionCleanup: {method: cleanup}
+  checkRawEventIntegrity: {method: check_integrity}
+  cancelCleanupJob: {args: [job_uuid=uuid]}
+  getCleanupJobProof: {args: [job_uuid=uuid]}
+  reprocessRejectedEvents: {method: reprocess}
+  replayAccessLogHour: {args: [hour_start], prepare: access_log_hour, takes: {hour_start: datetime | str}}
+  listErrorIssues: {method: list}
+  getErrorIssue: {method: get}
+  updateErrorIssueState: {method: set_state}
+  deleteErrorSourceMapsByRelease: {args: [site_uuid, release_name, '*', company_slug]}
+  getNotificationDelivery: {method: get_delivery}
+  replayNotificationDelivery: {method: replay_delivery}
+  listNotificationWebhooks: {method: list}
+  createNotificationWebhook: {method: create}
+  deleteNotificationWebhook: {method: delete}
+  updateNotificationWebhook: {method: set_enabled}
+  rotateNotificationWebhookSecret: {method: rotate_secret}
+  listNotificationRecipientMembers: {method: members}
+  getNotificationDestination: {method: get}
+  putNotificationDestination: {method: put}
+  deleteEmailRelay: {method: delete}
+  getEmailRelay: {method: get}
+  upsertEmailRelay: {method: put}
+  testSendEmailRelay: {method: test_send}
+  checkCampaignEmailPermission: {method: check_permission}
+  confirmCampaignEmailPermission: {method: confirm_permission}
+  withdrawCampaignEmailPermission: {method: withdraw_permission}
+  publishCampaignEmailRevision: {method: create_revision}
+  readCampaignEmailRevision: {method: get_revision}
+  previewCampaignEmailRevision: {method: preview_revision}
+  renderCampaignEmailRevision: {method: render_revision}
+  scheduleCampaignEmailRun: {method: start_run}
+  getCampaignEmailRun: {method: get_run}
+  cancelCampaignEmailRun: {method: cancel_run}
+  removeOwnedSendingConnection: {method: remove_sending_connection, args: [slug=companySlug, stream]}
+  setOwnedSendingConnection: {method: set_sending_connection, args: [slug=companySlug, stream, request=body]}
+  checkCampaignEmailAddresses: {method: check_email_addresses}
+  listCampaignEmailAudienceLists: {method: list_audience_lists}
+  createCampaignEmailAudienceList: {method: create_audience_list}
+  upsertCampaignEmailContactProfile: {method: upsert_contact_profile}
+  recordCampaignContactEvent: {method: record_contact_event}
+  listCampaignEmailContactFields: {method: list_contact_fields}
+  createCampaignEmailContactField: {method: create_contact_field}
+  getCampaignEmailContactProfile: {method: get_contact_profile}
+  listCampaignEmailAudienceSegments: {method: list_audience_segments}
+  createCampaignEmailAudienceSegment: {method: create_audience_segment}
+  getCampaignSignupForm: {method: get_signup_form}
+  setCampaignSignupForm: {method: set_signup_form}
+  listCampaignJourneys: {method: list_journeys}
+  createCampaignJourney: {method: create_journey}
+  saveCampaignJourney: {method: save_journey}
+  runCampaignJourney: {method: run_journey}
+  listCampaignNewsletters: {method: list_newsletters}
+  scheduleCampaignNewsletter: {method: schedule_newsletter}
+  cancelCampaignNewsletter: {method: cancel_newsletter}
+  listCampaignCRMConnectors: {method: list_crm_connectors}
+  createCampaignCRMConnector: {method: create_crm_connector}
+  updateCampaignCRMConnector: {method: update_crm_connector}
+  listCampaignCRMSyncDeliveries: {method: list_crm_sync_deliveries}
+  revokeCampaignCRMConnector: {method: revoke_crm_connector}
+  queueCampaignCRMSync: {method: queue_crm_sync}
+  listCampaignLeadScoreRules: {method: list_lead_score_rules}
+  createCampaignLeadScoreRule: {method: create_lead_score_rule}
+  deleteCampaignLeadScoreRule: {method: delete_lead_score_rule}
+  updateCampaignLeadScoreRule: {method: update_lead_score_rule}
+  listCampaignLeadScores: {method: list_lead_scores}
+  listCampaignMessageArchives: {method: list_message_archives}
+  eraseCampaignMessageArchives: {method: erase_message_archives}
+  getCampaignMessageArchive: {method: get_message_archive}
+  listCampaignInboundEmailDomains: {method: list_inbound_email_domains}
+  createCampaignInboundEmailDomain: {method: create_inbound_email_domain}
+  revokeCampaignInboundEmailDomain: {method: revoke_inbound_email_domain}
+  verifyCampaignInboundEmailDomain: {method: verify_inbound_email_domain}
+  eraseCampaignInboundEmailMessages: {method: erase_inbound_email_messages}
+  getCampaignTrackingMetrics: {method: get_tracking_metrics}
+  getCampaignTrackingSettings: {method: get_tracking_settings}
+  updateCampaignTrackingSettings: {method: update_tracking_settings}
+  listSites: {method: list, answer: known}
+  createSite: {method: create}
+  deleteSite: {method: delete}
+  getSite: {method: get, answer: known}
+  updateSite: {method: update, args: [site_uuid, body]}
+  rotateSiteWriteKey: {method: rotate_write_key}
+  getSiteConfig: {method: get_public_config}
+  listSiteDomains: {method: list, args: [site_uuid, '*', company_slug]}
+  createSiteDomain: {method: create}
+  getSitePortfolioSummary: {method: get_portfolio_summary}
+  getSiteProjectContext: {method: get_project_context, args: [site_uuid, '*', company_slug]}
+  setSiteProjectContext: {method: set_project_context, args: [request=body, site_uuid, '*', company_slug]}
+  deleteSiteDomain: {method: delete}
+  getSiteDomain: {method: get}
+  unattestSiteDomain: {method: unattest}
+  attestSiteDomain: {method: attest}
+  updateSiteDomainSettings: {method: update_settings, args: [domain_uuid, settings=body, '*', company_slug]}
+  verifySiteDomain: {method: verify}
+  createSiteAIOwnerHandoff: {method: create_ai_owner_handoff}
+  getSiteAISettings: {method: get_ai_settings}
+  setSiteAISettings: {method: set_ai_settings}
+  setSiteAIConsent: {method: set_ai_consent}
+  addSiteAIKey: {method: add_ai_key}
+  removeSiteAIKey: {method: remove_ai_key}
+  checkSiteAIKey: {method: check_ai_key}
+  getSiteAITenantUsage: {method: get_ai_usage}
+  getSiteAIVisibility: {method: get_ai_visibility, args: [domain_uuid, from_day=from, to_day=to, '*', company_slug]}
+  setSiteAIOwnerConsent: {method: set_consent, args: [session_binding=X-Custd-Site-AI-Session, request=body]}
+  addSiteAIOwnerKey: {method: add_key, args: [session_binding=X-Custd-Site-AI-Session, request=body]}
+  removeSiteAIOwnerKey: {method: remove_key, args: [session_binding=X-Custd-Site-AI-Session, key_uuid]}
+  checkSiteAIOwnerKey: {method: check_key, args: [session_binding=X-Custd-Site-AI-Session, key_uuid]}
+  getSiteAIOwnerSettings: {method: get_settings}
+  setSiteAIOwnerSettings: {method: set_settings, args: [session_binding=X-Custd-Site-AI-Session, request=body]}
+  getSiteAIPlatformUsage: {method: get_platform_ai_usage, args: [period]}
+  getSiteAlertDestination: {method: get_alert_destination, args: [site_uuid, '*', company_slug]}
+  setSiteAlertDestination: {method: set_alert_destination, args: [member_uuids, site_uuid, '*', company_slug]}
+  listSiteAlertDestinations: {method: list_alert_destinations}
+  getSiteAnalytics: {method: get_analytics}
+  disconnectSiteAnalytics: {method: disconnect_analytics}
+  connectSiteAnalytics: {method: connect_analytics, args: [domain_uuid, property_id, '*', company_slug]}
+  convergeSiteBrowserCollector: {method: set_browser_collector}
+  listSiteCampaignLinks: {method: list_campaign_links, args: [domain_uuid, include_archived=archived, '*', company_slug]}
+  createSiteCampaignLink: {method: create_campaign_link}
+  archiveSiteCampaignLink: {method: archive_campaign_link}
+  getSiteTraffic: {method: get_traffic, args: [domain_uuid, from_day=from, to_day=to, '*', company_slug]}
+  requestSiteAudit: {method: request_audit}
+  getSiteAuditDelta: {method: get_audit_delta}
+  listSiteAuditPages: {method: list_audit_pages, args: [domain_uuid, offset, limit, '*', company_slug]}
+  setSiteCheckMode: {method: set_check_mode, args: [domain_uuid, mode, '*', http_expectations, company_slug]}
+  syncSiteExternalFindings: {method: sync_external_findings}
+  listSiteFindingDismissals: {method: list_finding_dismissals}
+  dismissSiteFinding: {method: dismiss_finding}
+  restoreSiteFinding: {method: restore_finding}
+  listSiteFindings: {method: list_findings, args: [domain_uuid, state, '*', company_slug]}
+  getSiteFindingSearchImpact: {method: get_finding_search_impact, args: [domain_uuid, finding_uuid, days, '*', company_slug]}
+  getSiteLighthouseHistory: {method: get_lighthouse_history, args: [domain_uuid, days, url, '*', company_slug]}
+  getSiteLighthousePages: {method: get_lighthouse_pages}
+  setSiteLighthousePages: {method: set_lighthouse_pages, args: [domain_uuid, urls, '*', company_slug]}
+  getSiteNextActions: {method: get_next_actions}
+  checkSitePage: {method: check_page, args: [domain_uuid, url, html, '*', previous_url, phrase, scope, company_slug]}
+  getSitePageFacts: {method: get_page_facts, args: [domain_uuid, url, '*', company_slug]}
+  listSitePageRechecks: {method: list_page_rechecks, args: [domain_uuid, recheck_uuids=ids, '*', company_slug]}
+  requestSitePageRecheck: {method: request_page_recheck, args: [domain_uuid, url, '*', company_slug]}
+  getSitePageRecheck: {method: get_page_recheck}
+  compareSitePageWording: {method: compare_page_wording, args: [domain_uuid, first_url, second_url, '*', company_slug]}
+  testSiteRobots: {method: test_robots, args: [domain_uuid, url, user_agent, robots_txt, '*', company_slug]}
+  compareSiteWording: {method: compare_wording, args: [domain_uuid, first, second, '*', company_slug]}
+  getSiteDNSCheck: {method: get_dns_check}
+  requestSiteDNSCheck: {method: request_dns_check}
+  listSiteDNSExpectations: {method: list_dns_expectations}
+  setSiteDNSExpectations: {method: set_dns_expectations}
+  listSiteDNSHistory: {method: list_dns_history}
+  listSiteDomainMoves: {method: list_domain_moves}
+  getSiteRegistrationHistory: {method: get_registration_history}
+  listSiteDMARCReports: {method: get_dmarc_reports}
+  addSiteDMARCReport: {method: add_dmarc_report}
+  getSiteMailCheck: {method: get_mail_check}
+  requestSiteMailCheck: {method: request_mail_check}
+  listSiteMailComplaints: {method: get_mail_complaints}
+  addSiteMailComplaint: {method: add_mail_complaint}
+  getSiteMailPostmaster: {method: get_mail_postmaster}
+  addSiteMailPostmasterReading: {method: add_mail_postmaster_reading}
+  setSiteMailSenders: {method: set_mail_senders}
+  listSiteHeartbeats: {method: list_heartbeats}
+  createSiteHeartbeat: {method: create_heartbeat}
+  deleteSiteHeartbeat: {method: delete_heartbeat}
+  rotateSiteHeartbeat: {method: rotate_heartbeat}
+  listSiteIncidents: {method: list_incidents}
+  acknowledgeSiteIncident: {method: acknowledge_incident}
+  listSiteMaintenance: {method: list_maintenance}
+  scheduleSiteMaintenance: {method: schedule_maintenance}
+  cancelSiteMaintenance: {method: cancel_maintenance}
+  listSiteProbes: {method: list_probes}
+  setSiteProbes: {method: set_probes, args: [domain_uuid, probes, '*', company_slug]}
+  requestSiteUptimeCheck: {method: request_uptime_check}
+  getSiteUptimeHistory: {method: get_uptime_history, args: [domain_uuid, response_days, '*', company_slug]}
+  unpublishSiteStatusPage: {method: unpublish_status_page}
+  getSiteStatusPageSettings: {method: get_status_page_settings}
+  publishSiteStatusPage: {method: publish_status_page}
+  previewSiteStatusPage: {method: preview_status_page}
+  postSiteStatusPageUpdate: {method: post_status_page_update, args: [domain_uuid, request=body, '*', company_slug]}
+  exportSiteInsights: {method: export}
+  exportSiteSearchMetrics: {method: export_search_metrics, args: [domain_uuid, offset, limit, '*', company_slug]}
+  getSiteReport: {method: get_report}
+  listSiteReportShares: {method: list_report_shares}
+  createSiteReportShare: {method: create_report_share, args: [domain_uuid, expires_in_days, '*', report_uuid, company_slug]}
+  revokeSiteReportShare: {method: revoke_report_share}
+  listSavedSiteReports: {method: list_saved_reports}
+  saveSiteReport: {method: save_report}
+  deleteSavedSiteReport: {method: delete_saved_report}
+  getSavedSiteReport: {method: get_saved_report}
+  replaceSavedSiteReport: {method: replace_saved_report}
+  getSiteSearchAccount: {method: get_search_account}
+  disableSiteIndexNow: {method: disable_indexnow}
+  getSiteIndexNow: {method: get_indexnow}
+  enableSiteIndexNow: {method: enable_indexnow}
+  submitSiteIndexNow: {method: submit_indexnow, args: [domain_uuid, urls, '*', company_slug]}
+  verifySiteIndexNowKey: {method: verify_indexnow}
+  getSitePageSearchQueries: {method: get_page_search_queries, args: [domain_uuid, url, '*', company_slug]}
+  getSiteRankings: {method: get_rankings, args: [domain_uuid, days, '*', company_slug]}
+  trackSiteKeyword: {method: track_keyword}
+  untrackSiteKeyword: {method: untrack_keyword}
+  updateSiteTrackedKeyword: {method: update_tracked_keyword, args: [domain_uuid, keyword_uuid, '*', paused, notify_position, company_slug]}
+  getSiteSearchPerformance: {method: get_search_performance, args: [domain_uuid, days, '*', include_all_queries, company_slug]}
+  getSiteSearchValue: {method: get_search_value, args: [domain_uuid, goals=goal, days, '*', company_slug]}
+  listSiteSearchInspections: {method: list_search_inspections}
+  requestSiteSearchInspection: {method: request_search_inspection, args: [domain_uuid, url, '*', company_slug]}
+  requestSiteSearchSitemapInspections: {method: request_search_sitemap_inspections}
+  listSiteSearchRows: {method: list_search_rows, args: [domain_uuid, dimension, '*', provider, days, offset, limit, include_all_queries, company_slug]}
+  disconnectSiteSearch: {method: disconnect_search}
+  connectSiteSearch: {method: connect_search}
+  retrySiteSearchImport: {method: retry_search_import}
+  getSiteContentGap: {method: get_content_gap, args: [site_uuid, seed, '*', company_slug]}
+  getSiteKeywordClusters: {method: get_keyword_clusters, args: [name, site_uuid, '*', company_slug]}
+  deleteSiteKeywordList: {method: delete_keyword_list, args: [name, site_uuid, '*', company_slug]}
+  listSiteKeywordLists: {method: list_keyword_lists, args: [site_uuid, '*', company_slug]}
+  saveSiteKeywordList: {method: save_keyword_list, args: [request=body, site_uuid, '*', company_slug]}
+  getSiteReferringDomains: {method: get_referring_domains, args: [domain, site_uuid, '*', company_slug]}
+  getSiteRegionalTrends: {method: get_regional_trends, args: [site_uuid, '*', company_slug]}
+  getSiteSearchPool: {method: get_search_pool}
+  setSiteSearchPool: {method: set_search_pool, args: [joined, terms_version, '*', company_slug], prepare: search_pool_setting}
+  listSiteSearchPoolQueries: {method: list_search_pool_queries, args: [search, limit, '*', company_slug]}
+  getSiteTopicTrends: {method: get_topic_trends, args: [site_uuid, '*', company_slug]}
+  getSiteWebDomains: {method: get_web_domains, args: [site_uuid, '*', company_slug]}
+  listSiteWebPages: {method: list_web_pages, args: [domain, site_uuid, '*', after, limit, company_slug]}
+  getAppDiscovery: {method: read_app_discovery}
+  getPublicStatusPage: {method: read_public_status_page, args: [public_key=key]}
+  confirmStatusPageSubscription: {method: confirm_public_status_page_subscription, args: [public_key=key, token]}
+  subscribeToStatusPage: {method: subscribe_to_public_status_page, args: [public_key=key, request=body]}
+  unsubscribeFromStatusPage: {method: unsubscribe_from_public_status_page, args: [public_key=key, token]}
+  getSharedSiteReport: {method: read_shared_site_report}
+  listAccountingEvidence: {method: list}
+  createAccountingEvidence: {method: create}
+  listMeasurementProjects: {method: list}
+  createMeasurementProject: {method: create, args: [project=body, '*', company_slug]}
+  getMeasurementProject: {method: get}
+  updateMeasurementProject: {method: update}
+  createMeasurementCalibrationExercise: {method: create_calibration_exercise}
+  cancelMeasurementProject: {method: cancel}
+  completeMeasurementProject: {method: complete}
+  listMeasurementDecisionModels: {method: list_decisions}
+  createMeasurementDecisionModel: {method: create_decision_model}
+  archiveMeasurementDecisionModel: {method: delete_decision}
+  getMeasurementDecisionModel: {method: get_decision}
+  updateMeasurementDecisionModel: {method: update_decision}
+  listMeasurementEstimates: {method: list_estimates}
+  createMeasurementEstimate: {method: add_estimate}
+  getMeasurementImport: {method: get_import_run}
+  importMeasurementObservations: {method: submit_observations, check: measurement_results, check_sent: true}
+  createMeasurementRun: {method: add_run}
+  createMeasurementSeries: {method: add_series}
+  createMeasurementTarget: {method: add_target}
+  reopenMeasurementTarget: {method: reopen_target}
+  listPredictionDefinitions: {method: list_definitions, args: [company_slug!, page_size, page_token]}
+  createPredictionDefinition: {method: create_definition, args: [company_slug!, body]}
+  getPredictionDefinition: {method: get_definition, args: [company_slug!, definition_uuid]}
+  updatePredictionDefinition: {method: update_definition, args: [company_slug!, definition_uuid, body]}
+  activatePredictionVersion: {method: activate_version, args: [company_slug!, definition_uuid, body]}
+  archivePredictionDefinition: {method: archive_definition, args: [company_slug!, definition_uuid, 'body?']}
+  evaluateDurationHistory: {args: [company_slug!, definition_uuid, body]}
+  getPredictionEvaluation: {method: get_evaluation, args: [company_slug!, definition_uuid]}
+  listPredictionOutcomes: {method: list_outcomes, args: [company_slug!, definition_uuid, page_size]}
+  pausePredictionDefinition: {method: pause_definition, args: [company_slug!, definition_uuid, 'body?']}
+  publishPredictionDefinition: {method: publish_version, args: [company_slug!, definition_uuid, body]}
+  resumePredictionDefinition: {method: resume_definition, args: [company_slug!, definition_uuid, 'body?']}
+  runPredictionNow: {method: run_now, args: [company_slug!, definition_uuid, 'body?']}
+  listPredictionRuns: {method: list_runs, args: [company_slug!, definition_uuid, page_size]}
+  listPredictionThresholdEvents: {method: list_threshold_events, args: [company_slug!, definition_uuid, page_size]}
+  getPredictionVersion: {method: get_version, args: [company_slug!, definition_uuid, version_uuid]}
+  listPredictionSources: {method: list_signal_sources, args: [company_slug!, page_size, page_token]}
+  createPredictionSource: {method: create_signal_source, args: [company_slug!, body]}
+  getPredictionSource: {method: get_signal_source, args: [company_slug!, source_uuid]}
+  activatePredictionSource: {method: activate_signal_source, args: [company_slug!, source_uuid]}
+  archivePredictionSource: {method: archive_signal_source, args: [company_slug!, source_uuid]}
+  listUncertaintyModels: {method: list}
+  createUncertaintyModel: {method: create}
+  deleteUncertaintyModel: {method: delete}
+  getUncertaintyModel: {method: get}
+  copyUncertaintyModel: {method: copy}
+  listUncertaintyModelVersions: {method: list_versions}
+  createUncertaintyModelVersion: {method: create_version}
+  getUncertaintyModelVersion: {method: get_version}
+  listReportingPackDrafts: {method: list_drafts}
+  createReportingPackDraft: {method: create_draft}
+  getReportingPackDraft: {method: get_draft}
+  updateReportingPackDraft: {method: update_draft}
+  publishReportingPackDraft: {method: publish}
+  restartReportingPackDraft: {method: restart_draft}
+  listReportingPackGenerationValidity: {method: list_generation_validity}
+  getReportingPackGeneration: {method: get_generation}
+  rollbackReportingPackGeneration: {method: rollback_generation}
+  getReportingPackRollupProvenance: {method: get_rollup_provenance}
+  getReportingPackGenerationStatus: {method: get_generation_status}
+  previewReportingPack: {method: preview}
+  listReportingPackSetupTemplates: {method: list_setup_templates}
+  bindReportingPackSetupTemplate: {method: bind_setup_template}
+  validateReportingPack: {method: validate}
+  listTimePlans: {method: list, args: [company_slug!, limit]}
+  createTimePlan: {method: create, args: [company_slug!, body]}
+  getTimePlanDefinitionMathProof: {method: get_definition_math_proof, args: [company_slug!]}
+  replayTimePlanOutbox: {method: replay_outbox, args: [company_slug!, body]}
+  getTimePlanOperationalStatus: {method: get_operational_status, args: [company_slug!]}
+  getPublishedTimePlanVersion: {method: get_published_version, args: [company_slug!, plan_uuid, version_uuid]}
+  previewTimePlan: {method: preview, args: [company_slug!, definition=body]}
+  createTimePlanRun: {method: create_run, args: [company_slug!, body]}
+  getTimePlanRun: {method: get_run, args: [company_slug!, run_uuid]}
+  listTimePlanAnnotations: {method: list_annotations, args: [company_slug!, run_uuid, limit]}
+  createTimePlanAnnotation: {method: create_annotation, args: [company_slug!, run_uuid, body]}
+  correctTimePlanAnnotation: {method: correct_annotation, args: [company_slug!, run_uuid, annotation_uuid, body]}
+  redactTimePlanAnnotation: {method: redact_annotation, args: [company_slug!, run_uuid, annotation_uuid, request=body]}
+  executeTimePlanCommand: {method: execute, args: [company_slug!, run_uuid, body]}
+  listTimePlanDurationObservations: {method: list_duration_observations, args: [company_slug!, run_uuid]}
+  listTimePlanHistory: {method: history, args: [company_slug!, run_uuid, limit]}
+  listTimePlanPredictionSnapshots: {method: list_run_predictions, args: [company_slug!, run_uuid, '*', limit]}
+  deleteTimePlanRunProjection: {method: delete_run_projection, args: [company_slug!, run_uuid]}
+  repairTimePlanRun: {method: repair_run}
+  getTimePlanRunReport: {method: get_completed_duration_report, args: [company_slug!, run_uuid]}
+  getTimePlan: {method: get, args: [company_slug!, plan_uuid]}
+  reviseTimePlan: {method: revise, args: [company_slug!, plan_uuid, body]}
+  publishTimePlan: {method: publish, args: [company_slug!, plan_uuid, body]}
+  retireTimePlan: {method: retire, args: [company_slug!, plan_uuid]}
+  correctWorkflowTimingObservation: {method: correct_observation, args: [observation, '*', company_slug, options]}
+  listWorkflowTimingDefinitions: {method: list_definitions}
+  getWorkflowTimingDefinition: {method: get_definition}
+  reconcileWorkflowTimingDefinition: {method: reconcile_definition, args: [declaration=body, '*', company_slug, options]}
+  getWorkflowTimingDurationHistory: {method: get_duration_history}
+  getWorkflowTimingEvaluation: {method: get_evaluation}
+  appendWorkflowTimingObservation: {method: append_observation, args: [observation, '*', company_slug, options]}
+  appendWorkflowTimingObservations: {method: append_observations, args: [observations, '*', company_slug, options]}
+  listWorkflowTimingRuns: {method: list_runs}
+  getWorkflowTimingRun: {method: get_run}
+  getWorkflowTimingPrediction: {method: get_prediction}
+  rebuildWorkflowTimingRun: {method: rebuild_run, args: [run_uuid, '*', company_slug, options]}
+  getAnalyticsActiveNow: {method: active_now, args: [site_uuid=site]}
+  getAnalyticsDashboardSummary: {method: dashboard_summary}
+  queryAnalyticsEvents: {method: query, prepare: event_query}
+  queryAnalyticsEventRange: {method: query_range, prepare: event_range_query, answer: strict, check: event_rows}
+  getMeasurementOverview: {method: overview}
+  listMeasurementPredictionDefinitions: {method: list_definitions}
+  getMeasurementPredictionDefinition: {method: get_definition}
+  getMeasurementPredictionEvaluation: {method: get_latest_evaluation}
+  listMeasurementPredictionOutcomes: {method: list_outcomes}
+  listMeasurementPredictionRuns: {method: list_runs}
+  createMeasurementSimulationRun: {method: run_decision_simulation}
+  getMeasurementSimulationRun: {method: get_decision_simulation_run}
+  createMeasurementForecastRun: {method: run_forecast}
+  getMeasurementForecastRun: {method: get_forecast_run}
+  getMeasurementForecastStory: {method: get_forecast_story}
+  listUncertaintyModelRuns: {method: list_runs}
+  createUncertaintyModelRun: {method: create_run}
+  getUncertaintyModelRun: {method: get_run}
+  getPreparedDataReceipt: {method: receipt}
+  createDashboardDataGeneration: {method: generate_dashboard_data, args: [body]}
+  listReportingDashboards: {method: list_dashboards}
+  getReportingDashboard: {method: dashboard}
+  previewReportingDraft: {method: preview_draft, args: [body]}
+  listReportExports: {method: list_exports, args: [limit]}
+  createReportExport: {method: create_export}
+  getReportExport: {method: get_export}
+  cancelReportExport: {method: cancel_export, args: [export_id, reason]}
+  querySubjectInsight: {method: subject_insight, prepare: subject_insight_request, check: subject_insight}
+  listPreparedDataOutputs: {method: outputs}
+  getPreparedDataOutput: {method: output}
+  queryPreparedDataOutput: {method: query_output}
+  queryReporting: {method: query, check: rendered_widget}
+  getTelemetryDependencies: {args: ['*', from_time=from, to_time=to]}
+  countTelemetryEvents: {method: telemetry_event_count, args: [date, '*', event_type]}
+  exportBillingAccounting: {method: read_accounting_export, group: {argument: request, type: AccountingExportRequest}, args: [request]}
+  revokeMerchantAccount: {method: revoke_merchant}
+  getMerchantAccount: {method: get_merchant}
+  configureMerchantAccount: {method: configure_merchant}
+  testMerchantAccount: {method: verify_merchant}
+  listBillingPartners: {group: {argument: request, type: BillingPartnerPageRequest}, args: [request]}
+  createPartnerInvitation: {method: create_billing_partner_invitation}
+  acceptPartnerInvitation: {method: accept_billing_partner_invitation}
+  listReferralReviews: {group: {argument: request, type: PartnerReferralPageRequest}, args: [request]}
+  retryReferralReview: {args: [attribution_uuid=attribution]}
+  listPartnerSellers: {method: list_billing_partner_sellers, group: {argument: request, type: BillingPartnerPageRequest}, args: [request]}
+  getSellerSettlementPreference: {args: [seller_uuid=seller]}
+  recordSellerSettlementPreference: {method: record_partner_settlement_preference, args: [seller_uuid=seller, request=body]}
+  getSellerTaxDisclosure: {args: [seller_uuid=seller]}
+  recordSellerTaxDisclosure: {method: record_partner_tax_disclosure, args: [seller_uuid=seller, request=body]}
+  getPartnerFeeBalance: {group: {argument: request, type: PartnerFeeBalanceRequest}, args: [partner_uuid=partner, request]}
+  listPartnerPayouts: {group: {argument: request, type: PartnerPayoutPageRequest, fields: {partnerCompanyUuid: partner}}, args: [request]}
+  recordPartnerPayout: {args: [partner_uuid=partner, request=body], check: storefront_money}
+  listPartnerReferralTerms: {group: {argument: request, type: PartnerReferralPageRequest}, args: [partner_uuid=partner, request]}
+  publishPartnerReferralTerms: {args: [partner_uuid=partner, request=body]}
+  getPartnerSettlementPreference: {args: [partner_uuid=partner]}
+  getPartnerTaxDisclosure: {args: [partner_uuid=partner]}
+  listOfferPartnerTerms: {method: list_partner_product_terms, group: {argument: request, type: PartnerProductTermsPageRequest, fields: {offerUuid: offer}}, args: [request]}
+  publishOfferPartnerTerms: {method: publish_partner_product_terms, args: [storefront, offer_uuid=offer, request=body]}
+  getPartnerStatement: {group: {argument: request, type: StorefrontPartnerStatementRequest, fields: {partnerCompanyUuid: partner}}, args: [request]}
+  bindStorefront: {method: register_storefront}
+  disableStorefrontAnalyticsDestination: {method: disable_analytics_destination, args: [slug=storefront]}
+  getStorefrontAnalyticsDestination: {method: get_analytics_destination, args: [slug=storefront]}
+  selectStorefrontAnalyticsDestination: {method: select_analytics_destination, args: [slug=storefront, request=body]}
+  listSellerInvoices: {group: {argument: request, type: SellerInvoiceListRequest}, args: [request]}
+  getPurchaseHandoff: {args: [storefront, handoff_uuid=handoff], check: storefront_money}
+  cancelPurchaseHandoff: {args: [storefront, handoff_uuid=handoff], check: storefront_money}
+  getStorefrontReceiptTemplate: {method: get_receipt_template, args: [slug=storefront]}
+  selectStorefrontReceiptTemplate: {method: select_receipt_template, args: [slug=storefront, request=body]}
+  createStorefrontCart: {method: create_cart}
+  getStorefrontCart: {method: get_cart, args: [storefront, cart_uuid=cart]}
+  setStorefrontCartLine: {method: update_line, args: [storefront, cart_uuid=cart, offer_uuid=offer, request=body]}
+  createStorefrontQuote: {method: create_quote, args: [storefront, cart_uuid=cart], check: storefront_money}
+  issueInvoiceCreditNote: {method: issue_credit_note, args: [storefront, invoice_uuid=invoice, request=body], check: storefront_money}
+  requestInvoiceRefund: {method: request_refund, args: [storefront, invoice_uuid=invoice, request=body], check: storefront_money}
+  reconcileInvoiceRefund: {method: reconcile_refund, args: [storefront, invoice_uuid=invoice], check: storefront_money}
+  listStorefrontOffers: {method: list_offers}
+  publishStorefrontOffer: {method: publish_offer}
+  redeemPurchaseHandoff: {args: [storefront, handoff_uuid=handoff], check: storefront_money}
+  getStorefrontPurchase: {method: get_purchase, args: [storefront, invoice_uuid=invoice], check: storefront_money}
+  startStorefrontPayment: {method: start_payment, args: [storefront, invoice_uuid=invoice], check: storefront_money}
+  getInvoiceSetOffEligibility: {method: get_storefront_set_off_eligibility, args: [storefront, invoice_uuid=invoice]}
+  applyInvoiceSetOff: {method: apply_storefront_set_off, args: [storefront, invoice_uuid=invoice], check: storefront_money}
+  getStorefrontQuote: {method: get_quote, args: [storefront, quote_uuid=quote], check: storefront_money}
+  checkoutStorefrontQuote: {method: checkout, args: [storefront, quote_uuid=quote], check: storefront_money}
+  invoiceStorefrontQuote: {method: issue_storefront_invoice, args: [storefront, quote_uuid=quote], check: storefront_money}
+  listUsageEnrollments: {group: {argument: request, type: StorefrontUsagePageRequest}, args: [request]}
+  createUsageEnrollment: {method: enroll_usage}
+  issueUsageInvoice: {args: [storefront, enrollment_uuid=enrollment]}
+  cancelUsageSchedule: {args: [storefront, enrollment_uuid=enrollment]}
+  getUsageSchedule: {args: [storefront, enrollment_uuid=enrollment]}
+  scheduleUsageInvoice: {args: [storefront, enrollment_uuid=enrollment, request=body]}
+  listUsageTariffs: {group: {argument: request, type: StorefrontUsagePageRequest}, args: [request]}
+  getUsageTariff: {args: [storefront, revision_uuid=revision]}
+  downloadFileByGrant: {method: download_file, args: [grant_token, '*', organisation_id, environment_id]}
+  listOrganisationFiles: {method: list_files, args: [org_id, '*', profile, limit, offset, options]}
+  lookupOrganisationFileIdempotencyKeys: {method: lookup_idempotency_keys, args: [org_id, keys, options], prepare: idempotency_keys}
+  deleteOrganisationFile: {method: delete_file}
+  getOrganisationFile: {method: get_file}
+  createFileDownloadGrant: {method: create_download_grant, args: [org_id, file_id, request=body, options]}
+  setOrganisationFileQuota: {method: set_file_quota, args: [org_id, request=body, options]}
+  getOrganisationFileUsage: {method: get_file_usage}
+  listEnvironmentBuckets: {method: list_buckets}
+  createEnvironmentBucket: {method: create_bucket}
+  deleteEnvironmentBucket: {method: delete_bucket}
+  getEnvironmentBucket: {method: get_bucket}
+  listEnvironmentBucketCredentials: {method: list_bucket_credentials}
+  issueEnvironmentBucketCredential: {method: issue_bucket_credential}
+  revokeEnvironmentBucketCredential: {method: revoke_bucket_credential}
+  restoreEnvironmentBucketObject: {method: restore_bucket_object}
+  updateEnvironmentBucketVersioning: {method: update_bucket_versioning}
+  listEnvironmentBucketVersions: {method: list_bucket_versions, args: [env_id, bucket_id, '*', prefix, key_marker, version_id_marker, limit, options]}
+  previewParser: {method: preview, prepare: parser_framing}
+  getCleanupJob: {args: [job_uuid=uuid]}
+  listMonitoringAlerts: {method: monitoring_alerts, wrap: {type: IngestMonitoringAlertList, field: alerts}}
+  getMonitoringSummary: {method: monitoring_summary}
+  getSystemMonitoringSummary: {method: system_monitoring_summary}
+  getCurrentAccount: {method: get_account}
+  getAppNotificationDeliveryStatus: {method: get_app_notification_status}
+  getAppNotificationTemplate: {args: [slug, template_key, '*', version, options]}
+  listAppProcessingJobs: {args: [slug, organisation_id!, options, '*', limit, offset]}
+  getAppProcessingJob: {args: [slug, job_id, organisation_id!, options]}
+  getAppProcessingUsage: {args: [slug, '*', month, organisation_id, options]}
+  listProjectSecrets: {args: [project_id, env_id, '*', company_id, options]}
+  putProjectSecret: {args: [project_id, env_id, name, request=body, '*', company_id, options]}
+  deleteProjectSecret: {args: [project_id, env_id, secret_id, '*', company_id, options]}
+  createProjectSecretBinding: {args: [project_id, env_id, secret_id, request=body, '*', company_id, options]}
+  revokeProjectSecretBinding: {args: [project_id, env_id, secret_id, binding_id, '*', company_id, options]}
+  listEventSchemas: {method: list, wrap: {type: SchemaEventTypeList, field: eventTypes}}
+  registerEventSchema: {method: register}
+  dryRunEventSchema: {method: dry_run}
+  inferEventSchema: {method: infer}
+  validateEventSchema: {method: validate}
+  disableEventSchemaType: {method: disable_event_type}
+  listEventSchemaVersions: {method: list_versions, wrap: {type: SchemaVersionList, field: versions}}
+  getEventSchema: {method: get}
+  activateEventSchemaVersion: {method: activate}
+  disableEventSchemaVersion: {method: disable}
+  enableEventSchemaVersion: {method: enable}
+  listParsers: {method: list, wrap: {type: ParserListResponse, field: parsers}}
+  createParser: {method: create, prepare: parser_framing}
+  listParserPresets: {method: list_presets}
+  deleteParser: {method: delete, args: [parser_uuid=uuid]}
+  updateParser: {method: update, args: [parser_uuid=uuid, request=body], prepare: parser_framing}
+  createPurchaseHandoff: {check: storefront_money}
+  getTelemetryLogContext: {prepare: log_context}
+  rotateSiteMobileErrorKey: {args: [site_uuid, key_uuid, 'body=body?', '*', company_slug], prepare: key_overlap}
+
+types:
+  admin-api:AppHostingStorage: AppHostingStorageVolume
+  admin-api:AppHostingPackageBudget: AppHostingPackageSpec
+  billing:MerchantView: MerchantAccountResponse
+  billing:Account: MerchantAccount
+  billing:RevokeRequest: RevokeMerchant
+  billing:AnalyticsDestination: StorefrontAnalyticsDestination
+  billing:QuoteLine: StorefrontQuoteLine
+  billing:UnitPrice: StorefrontUnitPrice
+  billing:ServicePeriod: StorefrontServicePeriod
+  billing:Money: StorefrontMoney
+  billing:Tax: StorefrontTax
+  billing:Totals: StorefrontTotals
+  billing:PartnerPage: BillingPartnerPage
+  billing:RegisteredPartner: BillingPartner
+  billing:PartnerSellerPage: BillingPartnerSellerPage
+  billing:PartnerSeller: BillingPartnerSeller
+  billing:PartnerBalance: PartnerFeeBalance
+  billing:Balance: PartnerFeeBalanceCurrency
+  billing:Binding: StorefrontBinding
+  billing:ProductTermsPage: PartnerProductTermsPage
+  billing:ProductTermsVersion: PartnerProductTermsVersion
+  billing:Statement: StorefrontPartnerStatement
+  billing:StatementItem: StorefrontPartnerMovement
+  billing:StatementEarning: StorefrontPartnerEarning
+  billing:PurchaseHandoffView: StorefrontPurchaseHandoff
+  billing:ReceiptTemplateSelection: StorefrontReceiptTemplateSelection
+  billing:InvoiceSetOffEligibility: StorefrontSetOffEligibility
+  billing:TariffRevision: UsageTariffRevision
+  billing:Meter: UsageMeter
+  billing:Rate: UsageRate
+  billing:TaxRate: UsageTax
+  billing:MerchantTestResult: VerifyMerchantResult
+  billing:MerchantTestRequest: VerifyMerchant
+  billing:PartnerInvitation: BillingPartnerInvitation
+  billing:AcceptedPartnerInvitation: AcceptedBillingPartnerInvitation
+  billing:AcceptPartnerInvitation: AcceptBillingPartnerInvitationRequest
+  billing:RecordPartnerSettlementPreference: RecordPartnerSettlementPreferenceRequest
+  billing:RecordPartnerTaxDisclosure: RecordPartnerTaxDisclosureRequest
+  billing:RecordPartnerPayout: RecordPartnerPayoutRequest
+  billing:BindRequest: RegisterStorefront
+  billing:Offer: StorefrontOffer
+  billing:PriceRevision: StorefrontPriceRevision
+  billing:CapacityGrant: StorefrontCapacityGrant
+  billing:DataSpaceCapacity: StorefrontDataSpaceCapacity
+  billing:PublishCapacityOffer: PublishStorefrontCapacityOffer
+  billing:PublishProductTerms: PublishPartnerProductTermsRequest
+  billing:CreatePurchaseHandoffBody: CreateStorefrontPurchaseHandoff
+  billing:Refund: StorefrontRefund
+  billing:IssueCreditNoteRequest: StorefrontAdjustmentRequest
+  billing:RequestRefund: StorefrontAdjustmentRequest
+  billing:Quote: StorefrontQuote
+  billing:InvoiceSetOff: StorefrontSetOff
+  billing:InvoiceSetOffReversal: StorefrontSetOffReversal
+  billing:PurchaseView: StorefrontPurchase
+  billing:Receipt: StorefrontReceipt
+  billing:ReceiptDelivery: StorefrontReceiptDelivery
+  billing:CreditNote: StorefrontCreditNote
+  billing:CreditNoteView: StorefrontPurchaseCreditNote
+  billing:Certificate: UsageCertificate
+  billing:PricedLine: UsagePricedLine
+  billing:UsageScope: UsageInvoiceScope
+  billing:Period: UsagePeriod
+  billing:Source: UsageSource
+  billing:WindowEvidence: UsageWindowEvidence
+  billing:Enrollment: UsageEnrollment
+  billing:EnrollUsage: EnrollUsageRequest
+  billing:Invoice: UsageIssuedInvoice
+  billing:PublishUsageTariff: PublishUsageTariffRequest
+  billing:ConfigureRequest: ConfigureMerchant
+  billing:SelectAnalyticsDestination: SelectStorefrontAnalyticsDestination
+  billing:SelectReceiptTemplateRequest: SelectStorefrontReceiptTemplate
+  billing:CatalogueView: StorefrontCatalogue
+  billing:PublishOffer: StorefrontPublishOffer
+  billing:Cart: StorefrontCart
+  billing:CartLine: StorefrontCartLine
+  billing:SetQuantityRequest: StorefrontLineQuantity
+  billing:BillingContact: StorefrontBillingContact
+  admin-api:SiteAIOwnerSettingsResponse: SiteAIOwnerSettings
+  admin-api:SiteAIOwnerHandoffResponse: SiteAIOwnerHandoff
+  admin-api:EnvironmentOrganisationList: AuthProjectEnvironmentOrganisationList
+  admin-api:EnvironmentOrganisation: AuthProjectEnvironmentOrganisation
+  admin-api:Address: ApplicationProfileAddress
+  admin-api:MeasurementPredictionThresholdEventListResponse: PredictionThresholdEventListResponse
+  admin-api:MeasurementPredictionThresholdEvent: PredictionThresholdEvent
+  admin-api:MeasurementPredictionVersion: PredictionVersion
+  admin-api:Operation: AuthProjectOperation
+  admin-api:DirectoryRequest: AuthProjectDirectoryRequest
+  admin-api:ProfileValuesRequest: ApplicationProfileValuesRequest
+  admin-api:ProfileValue: ApplicationProfileValue
+  admin-api:InvitationIssued: AuthProjectInvitationIssued
+  admin-api:InvitationView: AuthProjectInvitation
+  admin-api:InvitationRedeliveryRequest: AuthProjectInvitationRedeliveryRequest
+  admin-api:InvitationRevocationRequest: AuthProjectInvitationRevocationRequest
+  admin-api:ClientSyncReport: AuthProjectClientSyncReport
+  admin-api:ClientRegistration: AuthProjectClientSyncRegistration
+  admin-api:ClientSyncRequest: AuthProjectClientSyncRequest
+  admin-api:ProducerSigningKeysResponse: ProducerSigningKeys
+  admin-api:Summary: SiteAuditSummary
+  admin-api:RegistrationExpiry: SiteRegistration
+  admin-api:Capability: AuthProjectCapability
+  admin-api:DirectoryStatus: AuthProjectDirectoryStatus
+  admin-api:DirectoryView: AuthProjectDirectoryView
+  admin-api:DirectoryCapacity: AuthProjectDirectoryCapacity
+  admin-api:InvitationListResponse: AuthProjectInvitationListResponse
+  admin-api:Status: AuthProjectStatus
+  admin-api:DesiredState: AuthProjectDesiredState
+  admin-api:AudienceBinding: AuthProjectAudienceBinding
+  admin-api:Hosting: AuthProjectHosting
+  admin-api:HostingIngestTarget: AuthProjectHostingIngestTarget
+  admin-api:NativeSignIn: AuthProjectNativeSignIn
+  admin-api:SocialSignIn: AuthProjectSocialSignIn
+  admin-api:SocialProvider: AuthProjectSocialProvider
+  admin-api:SocialSignInStatus: AuthProjectSocialSignInStatus
+  admin-api:SocialCallbackURL: AuthProjectSocialCallbackUrl
+  admin-api:SocialProviderStatus: AuthProjectSocialProviderStatus
+  admin-api:ProfileField: AuthProjectProfileField
+  admin-api:ClientSyncStatus: AuthProjectClientSync
+  admin-api:ClientRegistrationStatus: AuthProjectClientRegistration
+  admin-api:HostingStatus: AuthProjectHostingStatus
+  admin-api:HostedSignIn: AuthProjectHostedSignIn
+  admin-api:GrantListResponse: DataScopeGrantListResponse
+  admin-api:DataScopeGrantRequest: DataScopeGrant
+  admin-api:Grant: DataScopeGrant
+  admin-api:PrincipalRef: DataScopePrincipalRef
+  admin-api:GrantTarget: DataScopeGrantTarget
+  admin-api:DescriptiveLabelCatalogue: DataLabelCatalogue
+  admin-api:DescriptiveLabel: DescriptiveDataLabel
+  admin-api:Site: AdminSite
+  admin-api:SiteIngestTarget: AdminSiteIngestTarget
+  admin-api:SiteListResponse: AdminSiteListResponse
+  admin-api:MeasurementPredictionEvaluationSummary: PredictionEvaluationSummary
+  admin-api:MeasurementPredictionOutcomeListResponse: PredictionOutcomeListResponse
+  admin-api:MeasurementPredictionOutcomeSummary: PredictionOutcome
+  admin-api:MeasurementPredictionRunListResponse: PredictionRunListResponse
+  admin-api:MeasurementPredictionRunSummary: PredictionRun
+  admin-api:MeasurementPredictionDefinition: PredictionDefinition
+  admin-api:MeasurementPredictionDefinitionListResponse: PredictionDefinitionListResponse
+  admin-api:MeasurementSignalSource: PredictionSignalSource
+  admin-api:MeasurementSignalSourceListResponse: PredictionSignalSourceListResponse
+  admin-api:TenantOffboardingReceipt: OffboardingReceiptResponse
+  admin-api:TenantReceiptPerStore: OffboardingReceiptPerStore
+  admin-api:TenantReceiptWaiver: OffboardingWaiver
+  admin-api:OffboardingRequestResponse: OffboardingRequest
+  admin-api:PrivacyErasureResponse: PrivacyErasure
+  admin-api:Pack: PackDefinition
+  analytics-api:Pack: PackDefinition
+  admin-api:SetupBindingField: ReportingPackSetupBindingField
+  admin-api:RetentionPoliciesEnvelope: RetentionPolicyListResponse
+  admin-api:AnnotationListResponse: {kind: dataclass, name: TimePlanAnnotationListResponse}
+  admin-api:Annotation: {kind: dataclass, name: TimePlanAnnotation}
+  admin-api:TransitionHistoryResponse: {kind: dataclass, name: TimePlanHistoryResponse}
+  admin-api:TransitionView: {kind: dataclass, name: TimePlanTransition}
+  admin-api:CalculationReceipt: {kind: dataclass, name: TimePlanCalculationReceipt}
+  admin-api:Allocation: {kind: dataclass, name: TimePlanAllocation}
+  admin-api:AllocationChange: {kind: dataclass, name: TimePlanCalculationChange}
+  admin-api:RunView: {kind: dataclass, name: TimePlanRun}
+  admin-api:RunBlockView: {kind: dataclass, name: TimePlanRunBlock}
+  admin-api:Plan: {kind: dataclass, name: TimePlan}
+  admin-api:Definition: {kind: dataclass, defaults: {autoAdvance: false, redistributionMode: proportional_current}, check: time_plan_definition, name: TimePlanDefinition}
+  admin-api:AnnotationSchema: {kind: dataclass, check: annotation_schema, name: TimePlanAnnotationSchema}
+  admin-api:DefinitionBlock: {kind: dataclass, defaults: {durationMs: 0, numerator: 0, denominator: 0, weight: 0}, name: TimePlanDefinitionBlock}
+  admin-api:PlanListResponse: {kind: dataclass, name: TimePlanListResponse}
+  admin-api:Response: UsageReport
+  admin-api:Row: UsageRow
+  admin-api:Total: UsageTotal
+  admin-api:SubjectExportResponse: SubjectExport
+  admin-api:ErrorAlertRoute: SiteErrorAlertRoute
+  admin-api:DNSSnapshot: SiteDNSSnapshot
+  admin-api:DNSLookup: SiteDNSLookup
+  admin-api:DNSRecord: SiteDNSRecord
+  admin-api:DNSAnswer: SiteDNSAnswer
+  admin-api:DNSHealth: SiteDNSHealth
+  admin-api:DNSPeriod: SiteDNSPeriod
+  admin-api:MailSender: SiteMailSender
+  admin-api:MailSnapshot: SiteMailSnapshot
+  admin-api:MailSubject: SiteMailSubject
+  admin-api:SearchSitemapInspectionResult: SiteSearchSitemapInspections
+  admin-api:SearchAccount: SiteSearchAccount
+  admin-api:LighthouseScores: SiteLighthouseScores
+  admin-api:LighthouseMetrics: SiteLighthouseMetrics
+  admin-api:SearchSource: SiteSearchSource
+  admin-api:SearchTotals: SiteSearchTotals
+  admin-api:SearchDay: SiteSearchDay
+  admin-api:SearchRow: SiteSearchRow
+  admin-api:SavedSiteReportListResponse: SavedSiteReportList
+  admin-api:SearchInspectionList: SiteSearchInspectionList
+  admin-api:SearchInspection: SiteSearchInspection
+  admin-api:SearchInspectionSummary: SiteSearchInspectionSummary
+  admin-api:SearchRowPage: SiteSearchRowPage
+  admin-api:SearchUnavailable: SiteSearchUnavailable
+  admin-api:SearchPerformance: SiteSearchPerformance
+  admin-api:SearchConnection: SiteSearchConnection
+  admin-api:SearchMetricExportPage: SiteSearchMetricPage
+  admin-api:SearchMetricDay: SiteSearchMetricDay
+  admin-api:SiteFindingListResponse: SiteFindingList
+  admin-api:SiteIncidentListResponse: SiteIncidentList
+  admin-api:LighthouseHistory: SiteLighthouseHistory
+  admin-api:LighthouseRun: SiteLighthouseRun
+  admin-api:LighthouseDiagnostics: SiteLighthouseDiagnostics
+  admin-api:LighthouseOpportunity: SiteLighthouseOpportunity
+  admin-api:LighthouseOpportunityItem: SiteLighthouseOpportunityItem
+  admin-api:LighthouseLCPElement: SiteLighthouseLCPElement
+  admin-api:LighthousePageComparison: SiteLighthousePageComparison
+  admin-api:TrackedKeyword: SiteTrackedKeyword
+  admin-api:RankObservation: SiteRankObservation
+  admin-api:IndexNowState: SiteIndexNowState
+  admin-api:IndexNowSubmission: SiteIndexNowSubmission
+  admin-api:SearchImpactPeriod: SiteSearchImpactPeriod
+  admin-api:SearchImpactWindow: SiteSearchImpactWindow
+  admin-api:LighthousePages: SiteLighthousePages
+  admin-api:SiteProbeListResponse: SiteProbeList
+  admin-api:ProbeDetail: SiteProbeDetail
+  admin-api:DeliveryTimings: SiteProbeTimings
+  admin-api:DeliveryCache: SiteProbeCache
+  admin-api:SiteReportShareListResponse: SiteReportShareList
+  admin-api:SiteStatusPageSettings: SiteStatusSettings
+  admin-api:SiteStatusPagePreviewRequest: SiteStatusDraft
+  admin-api:SiteStatusPageSelection: SiteStatusSelection
+  admin-api:SiteStatusPagePublication: SiteStatusPublication
+  admin-api:SiteDomainListResponse: SiteDomainList
+  admin-api:MeasurementPredictionDefinitionUpdateRequest: PredictionDefinitionUpdateRequest
+  admin-api:TimePlanReviseBody: {kind: dataclass, name: TimePlanDraftRevisionRequest}
+  admin-api:AccessLogHourReplay: SiteAccessLogHourReplay
+  admin-api:CompanyBinding: AuthProjectCompanyBinding
+  admin-api:DesiredStateRequest: AuthProjectDesiredStateRequest
+  admin-api:AuthEnvironmentReleasedResources: AuthProjectEnvironmentReleasedResources
+  admin-api:InvitationIssueRequest: AuthProjectInvitationIssueRequest
+  admin-api:Preview: AuthProjectPreview
+  admin-api:Change: AuthProjectChange
+  admin-api:SiteWriteKeyResponse: AdminSiteWriteKey
+  admin-api:SiteCreateResponse: AdminSiteCreateResponse
+  admin-api:SiteCreateRequest: AdminSiteCreateRequest
+  admin-api:MeasurementPredictionActivateRequest: PredictionActivateRequest
+  admin-api:MeasurementPredictionPauseRequest: PredictionPauseRequest
+  admin-api:MeasurementPredictionVersionPublishRequest: PredictionVersionPublishRequest
+  admin-api:MeasurementPredictionRunNowRequest: PredictionRunNowRequest
+  admin-api:MeasurementPredictionDefinitionCreateRequest: PredictionDefinitionCreateRequest
+  admin-api:MeasurementSignalSourceCreateRequest: PredictionSignalSourceCreateRequest
+  admin-api:CancellationRequest: OffboardingCancelRequest
+  admin-api:TenantOffboardingPreviewItem: OffboardingPreviewStore
+  admin-api:TenantOffboardingExclusion: OffboardingPreviewExclusion
+  admin-api:OffboardingRequestBody: OffboardingRequestCreate
+  admin-api:ReportingPackValidateRequest: ReportingPackDraftCreateRequest
+  admin-api:TemporalTrust: RenderedMetricTrust
+  analytics-api:TemporalTrust: RenderedMetricTrust
+  admin-api:SourceRange: ReportingSourceRange
+  analytics-api:SourceRange: ReportingSourceRange
+  admin-api:ReconciliationResult: ReportingReconciliation
+  analytics-api:ReconciliationResult: ReportingReconciliation
+  admin-api:SourceDivergence: ReportingSourceDivergence
+  analytics-api:SourceDivergence: ReportingSourceDivergence
+  admin-api:SourceContribution: ReportingSourceContribution
+  analytics-api:SourceContribution: ReportingSourceContribution
+  admin-api:ReportingTrust: RenderedReportingTrust
+  analytics-api:ReportingTrust: RenderedReportingTrust
+  admin-api:NextActionHint: PreparedDataNextAction
+  admin-api:ReportingNextActionHint: PreparedDataNextAction
+  analytics-api:NextActionHint: PreparedDataNextAction
+  analytics-api:ReportingNextActionHint: PreparedDataNextAction
+  admin-api:EmailDeliveryRecipients: RenderedEmailDelivery
+  analytics-api:EmailDeliveryRecipients: RenderedEmailDelivery
+  admin-api:EmailDeliveryRecipient: RenderedEmailDeliveryRecipient
+  analytics-api:EmailDeliveryRecipient: RenderedEmailDeliveryRecipient
+  admin-api:SnapshotLabelMetadata: RenderedLabelMetadata
+  analytics-api:SnapshotLabelMetadata: RenderedLabelMetadata
+  admin-api:SnapshotLabelValue: RenderedLabelValue
+  analytics-api:SnapshotLabelValue: RenderedLabelValue
+  admin-api:QueryRequest: ReportingQueryRequest
+  analytics-api:QueryRequest: ReportingQueryRequest
+  admin-api:ReportingPackValidationResponse: ReportingPackValidateResponse
+  admin-api:RetentionRunPreview: RetentionRun
+  admin-api:AllocationResult: {kind: dataclass, name: TimePlanAllocationPreview}
+  admin-api:AnnotationInput: {kind: dataclass, name: TimePlanAnnotationInput}
+  admin-api:TimePlanAnnotationRedactBody: {kind: dataclass, name: TimePlanRedactionRequest}
+  admin-api:CommandResult: {kind: dataclass, name: TimePlanCommandResult}
+  admin-api:CommandRequest: {kind: dataclass, name: TimePlanCommandRequest}
+  admin-api:CorrectedCommand: {kind: dataclass, name: TimePlanCorrectedCommand}
+  admin-api:CreatedRun: {kind: dataclass, name: TimePlanCreatedRun}
+  admin-api:CreateRunInput: {kind: dataclass, name: TimePlanRunRequest}
+  admin-api:PublishedVersion: {kind: dataclass, name: TimePlanVersion}
+  admin-api:TimePlanRevisionBody: {kind: dataclass, name: TimePlanRevisionRequest}
+  admin-api:PlanDraftInput: {kind: dataclass, name: TimePlanDraftRequest}
+  admin-api:Finding: SitePageFinding
+  admin-api:TrackedKeywordRequest: SiteTrackKeywordRequest
+  admin-api:SearchConnectionRequest: SiteSearchConnectionRequest
+  analytics-api:ReceiptStatus: PreparedDataStatus
+  admin-api:Provenance: PreparedDataProvenance
+  analytics-api:Provenance: PreparedDataProvenance
+  admin-api:Warning: PreparedDataWarning
+  analytics-api:Warning: PreparedDataWarning
+  analytics-api:JobResponse: ReportExportJob
+  analytics-api:ArtifactResponse: ReportExportArtifact
+  analytics-api:ProgressCounter: ReportExportProgressCounter
+  analytics-api:JobListResponse: ReportExportListResponse
+  analytics-api:OutputStatus: PreparedDataOutputStatus
+  analytics-api:PreparedDataOutputListResponse: PreparedDataOutputList
+  analytics-api:AnalyticsRangeQueryResponse: AnalyticsEventRangeQueryResponse
+  analytics-api:RangeBucket: AnalyticsEventRangeBucket
+  analytics-api:SourceSummary: AnalyticsEventSourceSummary
+  analytics-api:TimingSummary: AnalyticsEventTiming
+  analytics-api:AnalyticsRangeQueryRequest: AnalyticsEventRangeQueryRequest
+  analytics-api:LabelFilter: AnalyticsLabelFilter
+  analytics-api:AnalyticsEventsQueryResponse: AnalyticsEventQueryResponse
+  analytics-api:AnalyticsEventsQueryRequest: AnalyticsEventQueryRequest
+  analytics-api:CreateRequest: ReportExportCreateRequest
+  analytics-api:ExportQueryParameters: ReportExportParameters
+  analytics-api:PreparedDataQueryEnvelope: PreparedDataOutputQueryResponse
+  schema-registry:DeleteResponse: ParserDeleteResponse
+  schema-registry:ParserPresetResponse: ParserPreset
+  schema-registry:ParserResponse: ParserDefinition
+  schema-registry:GeneratedFieldConfig: ParserGeneratedFieldConfig
+  ingest-api:Framing: ParserPreviewFraming
+  schema-registry:ParserRequest: ParserSaveRequest
+  admin-api:TenantStorageLocationListResponse: TenantStorageListResponse
+  admin-api:TenantStorageLocationView: TenantStorageLocation
+  schema-registry:EventTypeResponse: SchemaEventType
+  schema-registry:RegisterSchemaRequest: SchemaRegisterRequest
+  admin-api:BrowserCollector: SiteBrowserCollector
+  admin-api:BrowserCollectorRequest: SiteBrowserCollectorRequest
+  admin-api:SiteHeartbeatCreate: SiteHeartbeatCreateRequest
+  admin-api:CreatePrivateUptimeMonitor: PrivateUptimeCreateRequest
+  admin-api:AppItemEnvironmentLinkList: AuthProjectAppLinkList
+  admin-api:AppItemEnvironmentLink: AuthProjectAppLink
+  admin-api:BindAuthDomainRequest: AuthDomainBindRequest
+  admin-api:MintAuthDomainRequest: AuthDomainMintRequest
+  admin-api:AuthDomainImageOverrideSetRequest: AuthDomainImageOverrideRequest
+  admin-api:ReleaseList: AppReleaseList
+  admin-api:ReleaseSummary: AppReleaseSummary
+  admin-api:Release: AppRelease
+  admin-api:ReleaseManifest: AppReleaseManifest
+  admin-api:ReleaseFile: AppReleaseFile
+  admin-api:RoutingRules: AppReleaseRouting
+  admin-api:CacheRule: AppReleaseCacheRule
+  admin-api:HeaderRule: AppReleaseHeaderRule
+  admin-api:ResponseHeader: AppReleaseResponseHeader
+  admin-api:ShareableRoute: AppReleaseShareableRoute
+  admin-api:SiteCard: AppReleaseSiteCard
+  admin-api:SPAFallback: AppReleaseSPAFallback
+  admin-api:CreateReleaseRequest: AppReleaseCreateRequest
+  admin-api:UploadedFile: AppReleaseUploadedFile
+  admin-api:Promotion: AppReleasePromotion
+  admin-api:RealmBrandLogo: AuthProjectBrandLogo
+  ingest-api:PreviewResult: ParserPreviewResponse
+  ingest-api:PreviewRow: ParserPreviewRow
+  ingest-api:RawIngestResponse: RawIngestResult
+  admin-api:DiscoveryDocument: AppDiscoveryDocument
+  admin-api:DiscoverySignIn: AppDiscoverySignIn
+  admin-api:DiscoveryNativeSignIn: NativeSignInBlock
+  admin-api:CurrentApplicationProfile: CurrentAppProfile
+  admin-api:Field: CurrentAppProfileField
+  admin-api:DeployCredential: AppDeployCredential
+  admin-api:ServerCredentialCreateRequest: CreateEnvironmentServerCredentialRequest
+  admin-api:ServerCredential: EnvironmentServerCredential
+  admin-api:AppPrincipalAuthorityResponse: AppPrincipalAuthorityDecision
+  admin-api:WorkflowDefinitionList: WorkflowTimingDefinitionList
+  admin-api:WorkflowDefinition: WorkflowTimingDefinition
+  admin-api:WorkflowRevision: WorkflowTimingRevision
+  admin-api:DimensionDefinition: WorkflowTimingDimension
+  admin-api:StepDefinition: WorkflowTimingStep
+  admin-api:WorkflowDefinitionReconcileResult: WorkflowTimingReconcileResult
+  admin-api:WorkflowDeclaration: WorkflowTimingDeclaration
+  admin-api:StepDeclaration: WorkflowTimingStepDeclaration
+  admin-api:DurationHistoryResponse: WorkflowTimingDurationHistory
+  admin-api:OutcomeCounts: WorkflowTimingOutcomeCounts
+  admin-api:DurationHistoryEntry: WorkflowTimingDurationEntry
+  admin-api:ContributionEntry: WorkflowTimingContribution
+  admin-api:RunTimingSummary: WorkflowTimingRunTiming
+  admin-api:EvaluationResponse: WorkflowTimingEvaluation
+  admin-api:TimingObservationBatchResult: WorkflowTimingBatchResult
+  admin-api:TimingObservationResult: WorkflowTimingObservationResult
+  admin-api:RunListResponse: WorkflowTimingRunList
+  admin-api:RunSummary: WorkflowTimingRunSummary
+  admin-api:RunReadResponse: WorkflowTimingRun
+  admin-api:AttemptProjection: WorkflowTimingAttempt
+  admin-api:RunProjectionStatus: WorkflowTimingProjectionStatus
+  admin-api:RunPrediction: WorkflowTimingPrediction
+  admin-api:Expectation: WorkflowTimingExpectation
+  admin-api:RebuildResult: WorkflowTimingRebuildResult
+  admin-api:RunProjection: WorkflowTimingRunProjection
+  admin-api:TimingDurationProjection: WorkflowTimingDurationProjection
+  admin-api:RunDurationFact: WorkflowTimingRunDuration
+  admin-api:StepDurationFact: WorkflowTimingStepDuration
+  admin-api:ExcludedStepOutcome: WorkflowTimingExcludedStep
+  admin-api:PasswordResetResponse: AdminUserPasswordReset
+  admin-api:OAuthClientAdmissionListResponse: OAuthClientAdmissionList
+  admin-api:MeasurementDecisionModelListResponse: MeasurementDecisionModelList
+  admin-api:MeasurementDecisionModelResponse: MeasurementDecisionModel
+  admin-api:MeasurementImportRunResponse: MeasurementImportRun
+  admin-api:ModelList: UncertaintyModelList
+  admin-api:Model: UncertaintyModel
+  admin-api:ModelDetail: UncertaintyModelDetail
+  admin-api:QueuedRunFailure: UncertaintyQueuedRunFailure
+  admin-api:Version: UncertaintyVersion
+  admin-api:Quantity: UncertaintyQuantity
+  admin-api:Input: UncertaintyInput
+  admin-api:InputSource: UncertaintyInputSource
+  analytics-api:InputSource: UncertaintyInputSource
+  admin-api:VersionList: UncertaintyVersionList
+  admin-api:VersionSummary: UncertaintyVersionSummary
+  admin-api:MeasurementCalibrationExerciseResponse: MeasurementCalibrationExercise
+  admin-api:MeasurementCalibrationExerciseCreateRequest: MeasurementCalibrationExerciseCreate
+  admin-api:MeasurementDecisionModelCreateRequest: MeasurementDecisionModelCreate
+  admin-api:MeasurementDecisionChoiceRequest: MeasurementDecisionChoice
+  admin-api:MeasurementDecisionVariableRequest: MeasurementDecisionVariable
+  admin-api:CreateModelRequest: UncertaintyCreateModelRequest
+  admin-api:CopyModelRequest: UncertaintyCopyModelRequest
+  admin-api:CreateVersionRequest: UncertaintyCreateVersionRequest
+  analytics-api:CompiledPresentation: AppModelCompiledPresentation
+  analytics-api:PresentationLayer: AppModelPresentationLayer
+  analytics-api:PresentationPoint: AppModelPresentationPoint
+  analytics-api:PresentationReference: AppModelPresentationReference
+  analytics-api:PresentationSupportingTable: AppModelPresentationSupportingTable
+  analytics-api:PresentationTableColumn: AppModelPresentationTableColumn
+  analytics-api:PresentationSupportingTableRow: AppModelPresentationSupportingTableRow
+  analytics-api:PresentationTableRow: AppModelPresentationTableRow
+  analytics-api:RunList: UncertaintyRunList
+  analytics-api:RunSummary: UncertaintyRunSummary
+  analytics-api:RunDetail: UncertaintyRunDetail
+  analytics-api:BoundInput: UncertaintyBoundInput
+  analytics-api:Decision: UncertaintyDecision
+  analytics-api:Information: UncertaintyInformation
+  analytics-api:InputInformation: UncertaintyInputInformation
+  analytics-api:QuantityResult: UncertaintyQuantityResult
+  analytics-api:QuantityError: UncertaintyQuantityError
+  analytics-api:QuantitySummary: UncertaintyQuantitySummary
+  analytics-api:Histogram: UncertaintyHistogram
+  analytics-api:Percentiles: UncertaintyPercentiles
+  analytics-api:Sensitivity: UncertaintySensitivity
+  analytics-api:InputSensitivity: UncertaintyInputSensitivity
+  analytics-api:ScatterPoint: UncertaintyScatterPoint
+  analytics-api:RunRequest: UncertaintyRunRequest
+  analytics-api:MeasurementPredictionDefinitionList: PredictionDefinitionReadList
+  analytics-api:MeasurementPredictionDefinitionRow: PredictionDefinitionRead
+  analytics-api:MeasurementPredictionEvaluationRow: PredictionEvaluationRead
+  analytics-api:MeasurementPredictionOutcomeList: PredictionOutcomeReadList
+  analytics-api:MeasurementPredictionOutcomeRow: PredictionOutcomeRead
+  analytics-api:MeasurementPredictionRunList: PredictionRunReadList
+  analytics-api:MeasurementPredictionRunRow: PredictionRunRead
+  analytics-api:MeasurementSimulationRunResponse: MeasurementSimulationRun
+  admin-api:ReportingPackGenerationStatus: ReportingPackGenerationStatusResponse
+  admin-api:ReportingPackGenerationAcknowledgementStatus: ReportingPackGenerationAcknowledgement
+  admin-api:ReportingPackGenerationStatusGeneration: ReportingPackGenerationStatusDetail
+  admin-api:DefinitionMathProofResponse: TimePlanDefinitionMathProofResponse
+  admin-api:DefinitionMathAdjustmentResult: TimePlanDefinitionMathAdjustment
+  admin-api:DefinitionMathAllocationResult: TimePlanDefinitionMathAllocation
+  admin-api:DefinitionMathDefinitionResult: TimePlanDefinitionMathDefinition
+  admin-api:DefinitionMathProofSummary: TimePlanDefinitionMathProofSummary
+  admin-api:OperationalStatus: TimePlanOperationalStatus
+  admin-api:PublishedVersionDetails: TimePlanPublishedVersionDetails
+  admin-api:DurationObservationReadResponse: TimePlanDurationObservationReadResponse
+  admin-api:DurationObservationIdentity: TimePlanDurationObservationIdentity
+  admin-api:PredictionSnapshotList: TimePlanPredictionSnapshotList
+  admin-api:PredictionSnapshot: TimePlanPredictionSnapshot
+  admin-api:CompletedDurationReportAdjustmentInput: CompletedDurationReportAdjustment
+  analytics-api:CompletedDurationReportAdjustmentInput: CompletedDurationReportAdjustment
+  admin-api:CompletedDurationReportAnnotationInput: CompletedDurationReportAnnotation
+  analytics-api:CompletedDurationReportAnnotationInput: CompletedDurationReportAnnotation
+  admin-api:CompletedDurationReportBlockInput: CompletedDurationReportBlock
+  analytics-api:CompletedDurationReportBlockInput: CompletedDurationReportBlock
+  admin-api:OutboxReplayResponse: TimePlanOutboxReplayResponse
+  admin-api:OutboxReplayRequest: TimePlanOutboxReplayRequest
+  admin-api:ProjectionLossResponse: TimePlanProjectionLossResponse
+  admin-api:RunRepairResponse: TimePlanRunRepairResponse
+  admin-api:BootstrapStatus: PreparedDataBootstrapStatus
+  admin-api:ClientBootstrapSubmitRequest: PreparedDataBootstrapSubmitRequest
+  admin-api:ClientBootstrapProof: PreparedDataBootstrapProof
+  analytics-api:DashboardCatalogueResponse: ReportingDashboardCatalogueResponse
+  analytics-api:DashboardCatalogueEntry: ReportingDashboardCatalogueEntry
+  analytics-api:DashboardCatalogueTrust: ReportingDashboardCatalogueTrust
+  analytics-api:DashboardGenerationResponse: ReportingDashboardGenerationResponse
+  analytics-api:DatasetRowCount: ReportingDatasetRowCount
+  analytics-api:SnapshotDatasetSchema: ReportingSnapshotDatasetSchema
+  analytics-api:SnapshotColumn: ReportingSnapshotColumn
+  analytics-api:DashboardGenerationRequest: ReportingDashboardGenerationRequest
+  analytics-api:RequestedFilter: ReportingDashboardGenerationFilter
+  analytics-api:ActiveNowResponse: AnalyticsActiveNow
+  analytics-api:DashboardSummary: AnalyticsDashboardSummary
+  analytics-api:DashboardTenant: AnalyticsDashboardTenant
+  analytics-api:DashboardEvents: AnalyticsDashboardEvents
+  analytics-api:DashboardCoverage: AnalyticsDashboardCoverage
+  analytics-api:DashboardLoadedDay: AnalyticsDashboardLoadedDay
+  analytics-api:DashboardDogfood: AnalyticsDashboardDogfood
+  analytics-api:DashboardDogfoodSource: AnalyticsDashboardDogfoodSource
+  analytics-api:DashboardDogfoodMetric: AnalyticsDashboardDogfoodMetric
+  analytics-api:CountResponse: AnalyticsTelemetryEventCount
+  admin-api:PrivacyRulesResponse: PrivacyRules
+  admin-api:SchemaActionValidateResult: AdminSchemaValidateResult
+  admin-api:SchemaIssue: AdminSchemaIssue
+  admin-api:SchemaActionValidateRequest: AdminSchemaValidateRequest
+  admin-api:SchemaActionDryRunResult: AdminSchemaDryRunResult
+  admin-api:SchemaActionDryRunRequest: AdminSchemaDryRunRequest
+  admin-api:SchemaActionEnableRequest: AdminSchemaEnableRequest
+  admin-api:SchemaActionRegisterRequest: AdminSchemaRegister
+  schema-registry:SchemaStateResponse: EventSchemaStateResult
+  schema-registry:SchemaValidationResponse: EventSchemaCheckResult
+  schema-registry:ServiceValidationIssueResponse: EventSchemaIssue
+  schema-registry:ExampleValidationResponse: EventSchemaExampleResult
+  schema-registry:SchemaConflictResponse: EventSchemaConflict
+  schema-registry:ValidateSchemaRequest: EventSchemaCheckRequest
+  schema-registry:SchemaInferenceResponse: EventSchemaInferResult
+  schema-registry:InferSchemaRequest: EventSchemaInferRequest
+  ingest-api:DiagnosticsSnapshot: IngestDiagnosticsSnapshot
+  ingest-api:IngestSnapshot: IngestDiagnosticsIngestState
+  ingest-api:StatusCounts: IngestStatusCounts
+  ingest-api:BufferSnapshot: IngestBufferState
+  ingest-api:JetStreamInput: IngestJetStreamState
+  ingest-api:JetStreamStreamState: IngestJetStreamStreamState
+  ingest-api:JetStreamStreamCluster: IngestJetStreamCluster
+  ingest-api:JetStreamConsumerState: IngestJetStreamConsumerState
+  ingest-api:SegmentInput: IngestSegmentState
+  ingest-api:WorkerInput: IngestWorkerState
+  ingest-api:RollupSchedulerInput: IngestRollupSchedulerState
+  ingest-api:S3Input: IngestObjectStorageState
+  ingest-api:DatabaseState: IngestDatabaseState
+  ingest-api:DatabasePoolState: IngestDatabasePoolState
+  ingest-api:TopStatement: IngestTopStatement
+  ingest-api:WaitEvent: IngestWaitEvent
+  ingest-api:TableSize: IngestTableSize
+  ingest-api:ReportingInput: IngestReportingState
+  ingest-api:SilentDropsInput: IngestSilentDropState
+  ingest-api:PipelineStage: IngestPipelineStage
+  ingest-api:StageProgress: IngestStageProgress
+  ingest-api:AccountResponse: Account
+  admin-api:RetentionCleanupResponse: IngestCleanupResult
+  admin-api:IntegrityCheckResponse: IngestIntegrityResult
+  admin-api:ReprocessResponse: IngestReprocessResult
+  admin-api:ReprocessOutcome: IngestReprocessOutcome
+  admin-api:CleanupPlanListResponse: CleanupPlanList
+  ingest-api:CleanupJetStream: CleanupJetStreamSelection
+  admin-api:CleanupJobListResponse: CleanupJobList
+  admin-api:Approval: CleanupApproval
+  ingest-api:Approval: CleanupApproval
+  ingest-api:CleanupApproval: CleanupApprovalRequest
+  ingest-api:CleanupJobRequest: CleanupJobCreateRequest
+  ingest-api:IngestResponse: EventIngestReceipt
+  ingest-api:EventBatchResponse: SendEventsResponse
+  ingest-api:EventBatchResult: EventIngestResult
+  ingest-api:Problem: EventIngestProblem
+  admin-api:ListResponse: IngestClaimList
+  admin-api:Claim: IngestClaim
+  admin-api:OutboxStatus: JobOutboxStatus
+  admin-api:QueueCount: JobQueueCount
+  notification-api:DeliveryAttempt: NotificationDeliveryAttempt
+  admin-api:ScheduledTaskListViewResponse: ScheduledTaskListResponse
+  admin-api:ScheduledTaskRunSummary: ScheduledTaskRun
+  admin-api:DesiredStateDiagnostics: SystemDesiredStateDiagnostics
+  admin-api:OperationalSummary: SystemOperationalSummary
+  admin-api:OperationalBacklogSummary: SystemOperationalBacklogSummary
+  admin-api:OperationalStageSummary: SystemOperationalStageSummary
+  admin-api:ReadinessResponse: TenantManifestReadinessResponse
+  admin-api:OperationStatus: TenantManifestOperationStatus
+  admin-api:OperationPendingStatus: TenantManifestPendingOperation
+  admin-api:OperationRetryFailure: TenantManifestRetryFailure
+  admin-api:ResourceStatus: TenantManifestResourceStatus
+  admin-api:Event: ErrorIssueEvent
+  admin-api:Breadcrumb: ErrorIssueBreadcrumb
+  admin-api:Exception: ErrorIssueException
+  admin-api:Frame: ErrorIssueFrame
+  admin-api:RequestContext: ErrorIssueRequestContext
+  admin-api:Thread: ErrorIssueThread
+  admin-api:UserContext: ErrorIssueUserContext
+  admin-api:ErrorIssueExportRequest: ErrorIssueExportCreateRequest
+  admin-api:SourceMapListResponse: ErrorSourceMapListResponse
+  admin-api:SourceMapSummary: ErrorSourceMap
+  admin-api:UploadRequest: ErrorSourceMapUploadRequest
+  admin-api:SourceMapReleaseDeleteResponse: ErrorSourceMapsDeleteResponse
+  admin-api:ReleaseCommitSummary: ReleaseCommit
+  admin-api:SiteAppEnvironmentLinkRequest: SiteAppEnvironmentRequest
+  admin-api:AppLinkSuggestionsResponse: SiteAppLinkSuggestionsResponse
+  admin-api:AppLinkSuggestion: SiteAppLinkSuggestion
+  admin-api:AppLinkCandidate: SiteAppLinkCandidate
+  admin-api:ServerErrorSite: EnvironmentServerErrorSiteResponse
+  admin-api:ServerErrorSiteKeyResponse: EnvironmentServerErrorSiteWriteKey
+  admin-api:ServerErrorSiteEnabledRequest: EnvironmentServerErrorSiteEnabledRequest
+  admin-api:AppEnvironmentAlertDestination: EnvironmentAlertRecipientsResponse
+  admin-api:SiteAlertDestinationRequest: EnvironmentAlertRecipientsRequest
+  admin-api:AppErrorMessageCaptureResponse: EnvironmentErrorMessageCaptureResponse
+  admin-api:TenantDestination: NotificationDestination
+  admin-api:SiteConfigResponse: PublicSiteConfig
+  admin-api:SiteUpdateRequest: AdminSiteUpdate
+  admin-api:Permission: CampaignEmailPermission
+  admin-api:Recipient: CampaignEmailRecipient
+  admin-api:Confirmation: CampaignEmailConfirmation
+  admin-api:CampaignSegments: CampaignAudienceSegmentList
+  admin-api:CampaignSegment: CampaignAudienceSegment
+  admin-api:CampaignContactImportResult: CampaignContactCSVImport
+  admin-api:CampaignContactImportRefusal: CampaignContactCSVRefusal
+  admin-api:CampaignSegmentDraft: CampaignAudienceSegmentDraft
+  admin-api:CampaignContactFields: CampaignContactFieldList
+  admin-api:HostingConnectionSetRequest: SendingConnectionRequest
+  admin-api:CampaignSignupFormState: CampaignSignupForm
+  admin-api:CampaignAudienceListOutput: CampaignAudienceList
+  admin-api:CampaignAudienceListCreateBody: CampaignAudienceListCreateRequest
+  admin-api:CampaignSignupFormDesiredState: CampaignSignupFormRequest
+  admin-api:EmailAddressCheckResponse: CampaignEmailAddressCheckResponse
+  admin-api:EmailAddressCheckResult: CampaignEmailAddressCheckResult
+  admin-api:EmailAddressCheckRequest: CampaignEmailAddressCheckRequest
+  admin-api:InboundEmailDomainList: CampaignInboundEmailDomainList
+  admin-api:InboundEmailDomain: CampaignInboundEmailDomain
+  admin-api:Record: CompanyDomainRecord
+  admin-api:InboundEmailDomainCreateRequest: CampaignInboundEmailDomainCreateRequest
+  admin-api:InboundEmailEraseResponse: CampaignInboundEmailEraseResponse
+  admin-api:InboundEmailEraseRequest: CampaignInboundEmailEraseRequest
+  admin-api:NotificationMessageArchiveList: CampaignMessageArchiveList
+  admin-api:NotificationMessageArchiveItem: CampaignMessageArchiveItem
+  admin-api:NotificationMessageArchiveDetail: CampaignMessageArchiveDetail
+  admin-api:NotificationMessageArchiveEraseResponse: CampaignMessageArchiveEraseResponse
+  admin-api:NotificationMessageArchiveEraseRequest: CampaignMessageArchiveEraseRequest
+  admin-api:LeadScoreRuleList: CampaignLeadScoreRuleList
+  admin-api:LeadScoreRule: CampaignLeadScoreRule
+  admin-api:LeadScoreRuleRequest: CampaignLeadScoreRuleRequest
+  admin-api:ContactLeadScoreList: CampaignContactLeadScoreList
+  admin-api:ContactLeadScore: CampaignContactLeadScore
+  admin-api:CRMConnectorList: CampaignCRMConnectorList
+  admin-api:CRMConnector: CampaignCRMConnector
+  admin-api:CRMConnectorRequest: CampaignCRMConnectorRequest
+  admin-api:CRMSyncDelivery: CampaignCRMSyncDelivery
+  admin-api:CRMSyncRequest: CampaignCRMSyncRequest
+  admin-api:CRMSyncDeliveryList: CampaignCRMSyncDeliveryList
+  admin-api:TerminalRequest: IngestClaimTerminalRequest
+  admin-api:AuthDirectoryStoreEraseApproval: DirectoryStoreEraseApproval
+  admin-api:ApplyResponse: TenantManifestApplyResponse
+  admin-api:Manifest: TenantManifest
+  admin-api:EventTypeConfigDesired: TenantManifestEventType
+  admin-api:OAuthClientDesired: TenantManifestOAuthClient
+  admin-api:PrivacyDesired: TenantManifestPrivacy
+  admin-api:ReportingPackDesired: TenantManifestReportingPack
+  admin-api:RetentionDesired: TenantManifestRetention
+  admin-api:SchemaDesired: TenantManifestSchema
+  admin-api:TenantDestinationRequest: NotificationDestinationRequest
+  admin-api:CompanyRoleListResponse: CompanyRoleList
+  admin-api:CompanyRoleDeleteResponse: CompanyRoleDeleteResult
+  admin-api:ProtectedDomainCreateRequest: ProtectedDomainAddRequest
+  admin-api:HeldNameList: ProtectedDomainHeldNameList
+  admin-api:HeldName: ProtectedDomainHeldName
+  admin-api:ProtectedDomainExceptionCreateRequest: ProtectedDomainExceptionRequest
+  admin-api:Export: ProtectedDomainExport
+  admin-api:ExportedName: ProtectedDomainExportName
+  admin-api:PartnerCreateRequest: ProtectedDomainSyncAddRequest
+  admin-api:PartnerRemoveRequest: ProtectedDomainSyncRemoveRequest
+  admin-api:SuperuserListResponse: SuperuserList
+  files-api:ListFilesResponse: FileListResponse
+  files-api:GrantResponse: FileDownloadGrant
+  files-api:CreateGrantRequest: CreateFileDownloadGrantRequest
+  files-api:UsageRecord: FileUsageRecord
+  files-api:SetQuotaRequest: FileQuotaRequest
+  files-api:ListBucketsResponse: BucketListResponse
+  files-api:ObjectVersionPage: BucketObjectVersionPage
+  files-api:ObjectVersion: BucketObjectVersion
+  files-api:ObjectRestoreResult: BucketObjectRestoreResult
+  files-api:ListCredentialsResponse: BucketCredentialListResponse
+  files-api:CredentialSummary: BucketCredentialSummary
+  files-api:IssuedCredentialResponse: {kind: dataclass, name: IssuedBucketCredential}
+  notification-api:CreateAppTemplateRequest: CreateAppNotificationTemplateRequest
+  notification-api:ListAppTemplatesResponse: AppNotificationTemplateList
+  notification-api:RenderedAppTemplate: RenderedAppNotificationTemplate
+  notification-api:AppTemplatePreviewRequest: PreviewAppNotificationTemplateRequest
+  notification-api:AppNotificationSendRequest: SendAppNotificationRequest
+  notification-api:AppNotificationCancelRequest: CancelAppNotificationRequest
+  project-secrets:SecretMetadata: ProjectSecretMetadata
+  project-secrets:BindingMetadata: ProjectSecretBinding
+  project-secrets:PutSecretRequest: {kind: dataclass, name: PutProjectSecretRequest}
+  project-secrets:ListSecretsResponse: ProjectSecretListResponse
+  project-secrets:DeleteSecretResponse: DeleteProjectSecretResponse
+  project-secrets:CreateBindingRequest: CreateProjectSecretBindingRequest
+  project-secrets:RevokeBindingResponse: RevokeProjectSecretBindingResponse
+  processing-api:JobRecord: AppProcessingJob
+  processing-api:CreateJobRequest: AppProcessingCreateJobRequest
+  processing-api:ListJobsResponse: AppProcessingJobList
+  processing-api:StatusResponse: AppProcessingStatus
+  processing-api:MergeCandidatesRequest: AppProcessingMergeCandidatesRequest
+  processing-api:AppProcessingConfigResponse: AppProcessingConfig
+  processing-api:AppProcessingUsageResponse: AppProcessingUsage
+  admin-api:OrganisationPolicyUpdateRequest: AuthProjectOrganisationUpdateRequest
+  admin-api:EnvironmentAccountWebhook: AuthProjectAccountWebhook
+  admin-api:EnvironmentAccountWebhookUpsertRequest: AuthProjectAccountWebhookUpsertRequest
+  admin-api:HostedAppRemovalResult: HostedAppRemoval
+  admin-api:ServerCredentialSummary: EnvironmentServerCredentialSummary
+  admin-api:ServerCredentialUpdateRequest: UpdateEnvironmentServerCredentialRequest
+  admin-api:AppServerCredentialScopeAuditResponse: AppServerCredentialScopeAudit
+  admin-api:ServerCredentialList: EnvironmentServerCredentialList
+  admin-api:EnvironmentPermissionList: AuthProjectPermissionList
+  admin-api:EnvironmentPermission: AuthProjectPermission
+  admin-api:EnvironmentPermissionUpsertRequest: AuthProjectPermissionUpsertRequest
+  admin-api:EnvironmentRoleList: AuthProjectRoleList
+  admin-api:EnvironmentRole: AuthProjectRole
+  admin-api:EnvironmentRoleCreateRequest: AuthProjectRoleCreateRequest
+  admin-api:EnvironmentRoleUpdateRequest: AuthProjectRoleUpdateRequest
+  admin-api:MembershipRolesAssignment: AuthProjectMembershipRoles
+  admin-api:MembershipRolesSetRequest: AuthProjectMembershipRolesRequest
+  admin-api:RetentionHorizonResponse: ReleaseRetentionHorizon
+  admin-api:ListTicketsResponse: ListSupportTicketsResponse
+  admin-api:TicketSummary: SupportPublicTicketSummary
+  admin-api:OpenTicketResponse: OpenSupportTicketResponse
+  admin-api:OpenTicketRequest: OpenAccountHelpTicketRequest
+  admin-api:TicketLinkInput: AccountHelpTicketLinkInput
+  admin-api:TicketDetailResponse: AccountHelpTicketDetail
+  admin-api:Participant: SupportRequester
+  admin-api:TicketLink: AccountHelpTicketLink
+  admin-api:Message: AccountHelpMessage
+  admin-api:ReplyRequest: ReplyAccountHelpTicketRequest
+  admin-api:SetReadRequest: MarkAccountHelpTicketReadRequest
+  admin-api:RegistrationPeriod: SiteRegistrationPeriod
+  admin-api:DomainMoveList: SiteDomainMoveList
+  admin-api:DomainMove: SiteDomainMove
+  admin-api:DomainMoveStep: SiteDomainMoveStep
+  admin-api:DomainMoveWarning: SiteDomainMoveWarning
+  admin-api:DomainMoveDiffRecord: SiteDomainMoveDiffRecord
+  admin-api:StartDomainMoveRequest: StartSiteDomainMoveRequest
+  admin-api:ExtendDomainMoveRequest: ExtendSiteDomainMoveRequest
+  analytics-api:EnvelopeTraceDetail: TelemetryTraceResponse
+  analytics-api:TraceDetail: TelemetryTrace
+  analytics-api:TraceSummary: TelemetryTraceSummary
+  analytics-api:SpanRecord: TelemetrySpan
+  analytics-api:EnvelopeListTraceSummary: TelemetryTraceSearchResponse
+  analytics-api:TraceFilter: TelemetryTraceFilter
+  analytics-api:EnvelopeListLogEntry: TelemetryLogSearchResponse
+  analytics-api:LogEntry: TelemetryLogEntry
+  analytics-api:LogFilter: TelemetryLogFilter
+  analytics-api:ContextWindowRequest: {takes: {window: timedelta}, name: TelemetryLogContextRequest}
+  analytics-api:EnvelopeListServiceDependency: TelemetryDependenciesResponse
+  analytics-api:ServiceDependency: TelemetryServiceDependency
+  analytics-api:EnvelopeRuntimeHealth: TelemetryRuntimeHealthResponse
+  analytics-api:RuntimeHealth: TelemetryRuntimeHealth
+  analytics-api:IncidentContext: TelemetryIncidentContext
+  analytics-api:IncidentRequest: TelemetryIncidentRequest
+  analytics-api:EnvelopeListSavedQuery: TelemetrySavedQueryListResponse
+  analytics-api:SavedQuery: TelemetrySavedQuery
+  admin-api:AppHostingOrgDatabaseRestore: AppHostingScopedDatabaseRestore
+  ingest-api:MobileErrorIntakeResponse: MobileErrorIntakeReceipt
+  ingest-api:Frame: MobileErrorFrame
+  admin-api:AppHostingBucketVersioning: AppHostingBucketVersioningMode
+  admin-api:SiteHeartbeatReportOutcome: {constants: SITE_HEARTBEAT_OUTCOME, name: SiteHeartbeatOutcome}
+  admin-api:PrivateUptimeReportFailure: PrivateUptimeFailure
+  admin-api:SiteAISettingsAiMode: SiteAIMode
+  admin-api:SiteAISettingsRequestAiMode: SiteAIMode
+  admin-api:SiteAITenantUsageAiMode: SiteAIMode
+  admin-api:SiteNextActionsAiMode: SiteAIMode
+  admin-api:SiteAIKeyProvider: SiteAIProvider
+  admin-api:SiteAIKeyRequestProvider: SiteAIProvider
+  admin-api:SiteAISettingsAiProvider: SiteAIProvider
+  admin-api:SiteAISettingsRequestAiProvider: SiteAIProvider
+  admin-api:SiteAIKeyRefusalReason: SiteAIKeyRefusal
+  admin-api:SiteAISettingsKeyAttention: SiteAIKeyAttention
+  admin-api:ApplicationPrincipalIdentityExportTraitsStatus: ApplicationIdentityTraitsStatus
+  admin-api:ApplicationMembershipChoiceRole: ApplicationMembershipRole
+  admin-api:ApplicationPrincipalMembershipViewRole: ApplicationMembershipRole
+  admin-api:ApplicationProfileFieldEditableBy: AuthProjectProfileEditor
+  admin-api:ProfileFieldEditableBy: AuthProjectProfileEditor
+  admin-api:AuthProjectCreateRequestAudienceEntitlementMode: AuthProjectAudienceEntitlementMode
+  admin-api:AuthProjectEnvironmentCreateRequestAudienceEntitlementMode: AuthProjectAudienceEntitlementMode
+  admin-api:AuthProjectSummaryAudienceEntitlementMode: AuthProjectAudienceEntitlementMode
+  admin-api:PrincipalAudiencesAudienceEntitlementMode: AuthProjectAudienceEntitlementMode
+  admin-api:ClientRegistrationAction: AuthProjectClientSyncAction
+  admin-api:DataSpaceSigningStatusState: DataSpaceSigningState
+  admin-api:SigningProducerStatusState: SigningProducerState
+  admin-api:SiteDomainOwnershipVerifiedBy: SiteDomainVerifiedBy
+  admin-api:SiteDomainChecksMode: {constants: SITE_CHECK_MODE, name: SiteCheckMode}
+  admin-api:SiteNextActionsStatus: SiteUptimeStatus
+  admin-api:SitePortfolioDomainStatus: SiteUptimeStatus
+  admin-api:SiteReportUptimeStatus: SiteUptimeStatus
+  admin-api:SiteDomainCreateRequestWatch: SiteDomainWatch
+  admin-api:SiteDomainSettingsRequestWatch: SiteDomainWatch
+  admin-api:SiteDomainCreateRequestAddressKind: SiteDomainAddressKind
+  admin-api:SiteDomainSettingsRequestAddressKind: SiteDomainAddressKind
+  admin-api:AuditEventOutcome: AuditOutcome
+  admin-api:AuditNetworkDisclosureIpAddressState: AuditDisclosureState
+  admin-api:AuditNetworkDisclosureUserAgentState: AuditDisclosureState
+  admin-api:AuthProjectCreateRequestIdentityMode: AuthProjectIdentityMode
+  admin-api:AuthProjectEnvironmentCreateRequestIdentityMode: AuthProjectIdentityMode
+  admin-api:AuthProjectSummaryIdentityMode: AuthProjectIdentityMode
+  admin-api:CapabilityIdentityModes: AuthProjectIdentityMode
+  admin-api:DesiredStateIdentityMode: AuthProjectIdentityMode
+  admin-api:CapabilityRegistrationPolicies: AuthProjectRegistrationPolicy
+  admin-api:DesiredStateRegistrationPolicy: AuthProjectRegistrationPolicy
+  admin-api:DirectoryViewState: AuthProjectDirectoryState
+  admin-api:DesiredStateDisplayNameSource: AuthProjectDisplayNameSource
+  admin-api:DesiredStateBrandMode: AuthProjectBrandMode
+  admin-api:DesiredStateBrandPalette: AuthProjectBrandPalette
+  admin-api:DesiredStateApplicationSessionPolicy: AuthProjectApplicationSessionPolicy
+  admin-api:SocialCallbackURLProvider: AuthProjectSocialProviderName
+  admin-api:SocialProviderProvider: AuthProjectSocialProviderName
+  admin-api:SocialProviderStatusProvider: AuthProjectSocialProviderName
+  admin-api:SocialProviderStatusMode: AuthProjectSocialProviderMode
+  admin-api:SocialProviderStatusState: AuthProjectSocialProviderState
+  admin-api:PrincipalRefKind: DataScopePrincipalKind
+  admin-api:DataScopeGrantRequestAction: DataScopeAction
+  admin-api:GrantAction: DataScopeAction
+  admin-api:DataScopeResourceStatus: DataScopeStatus
+  admin-api:DataScopeResourceUpdateRequestStatus: DataScopeStatus
+  admin-api:DataScopeUpdateRequestStatus: DataScopeStatus
+  admin-api:SiteAIAnswerSampleProduct: SiteAIProduct
+  admin-api:SiteAIUsageRowSamplingProduct: SiteAIProduct
+  admin-api:SiteAIPlatformUsagePeriod: SiteAIUsagePeriod
+  admin-api:SiteConfigResponseIdentityMode: BrowserIdentityMode
+  admin-api:SiteCreateResponseIdentityMode: BrowserIdentityMode
+  admin-api:SiteIdentityMode: BrowserIdentityMode
+  admin-api:SiteUpdateRequestIdentityMode: BrowserIdentityMode
+  admin-api:MeasurementPredictionDefinitionCreateRequestProjectKind: PredictionProjectKind
+  admin-api:MeasurementPredictionDefinitionProjectKind: PredictionProjectKind
+  admin-api:OffboardingRequestResponseState: OffboardingState
+  admin-api:TenantOffboardingReceiptFinalState: OffboardingState
+  admin-api:NumericSelectorType: PackNumericSelectorType
+  admin-api:SelectorDefinitionType: PackSelectorType
+  analytics-api:NumericSelectorType: PackNumericSelectorType
+  analytics-api:SelectorDefinitionType: PackSelectorType
+  admin-api:NumericSelectorUnit: RenderedUnit
+  admin-api:RenderedMetricValueUnit: RenderedUnit
+  analytics-api:NumericSelectorUnit: RenderedUnit
+  analytics-api:RenderedMetricValueUnit: RenderedUnit
+  admin-api:PackMetricMeasurementKind: PackMeasurementKind
+  admin-api:SemanticSeriesMeasurementKind: PackMeasurementKind
+  analytics-api:PackMetricMeasurementKind: PackMeasurementKind
+  analytics-api:SemanticSeriesMeasurementKind: PackMeasurementKind
+  admin-api:AccountingEvidenceCreateRequestUnit: CanonicalUnit
+  admin-api:AccountingEvidenceUnit: CanonicalUnit
+  admin-api:PackMetricCanonicalUnit: CanonicalUnit
+  admin-api:ReconciliationResultUnit: CanonicalUnit
+  admin-api:SemanticSeriesAllowedSourceUnits: CanonicalUnit
+  admin-api:SemanticSeriesCanonicalUnit: CanonicalUnit
+  admin-api:SourceContributionUnit: CanonicalUnit
+  admin-api:SourceReconciliationCanonicalUnit: CanonicalUnit
+  admin-api:SteppedRateScheduleUsageUnit: CanonicalUnit
+  analytics-api:PackMetricCanonicalUnit: CanonicalUnit
+  analytics-api:ReconciliationResultUnit: CanonicalUnit
+  analytics-api:SemanticSeriesAllowedSourceUnits: CanonicalUnit
+  analytics-api:SemanticSeriesCanonicalUnit: CanonicalUnit
+  analytics-api:SourceContributionUnit: CanonicalUnit
+  analytics-api:SourceReconciliationCanonicalUnit: CanonicalUnit
+  analytics-api:SteppedRateScheduleUsageUnit: CanonicalUnit
+  admin-api:FilterDefinitionOperators: ReportingFilterOperator
+  analytics-api:FilterDefinitionOperators: ReportingFilterOperator
+  analytics-api:RequestedFilterOperator: ReportingFilterOperator
+  admin-api:PackTemplateSourceModes: PackTemplateSourceMode
+  analytics-api:PackTemplateSourceModes: PackTemplateSourceMode
+  admin-api:DashboardDefinitionExportFormats: ReportingExportFormat
+  admin-api:PackExportFormats: ReportingExportFormat
+  analytics-api:ArtifactResponseFallbackForFormat: ReportingExportFormat
+  analytics-api:ArtifactResponseFormat: ReportingExportFormat
+  analytics-api:CompletedRunExportRequestFormats: ReportingExportFormat
+  analytics-api:CreateRequestFormats: ReportingExportFormat
+  analytics-api:DashboardCatalogueEntryExportFormats: ReportingExportFormat
+  analytics-api:DashboardDefinitionExportFormats: ReportingExportFormat
+  analytics-api:JobResponseFormats: ReportingExportFormat
+  analytics-api:PackExportFormats: ReportingExportFormat
+  admin-api:WidgetDefinitionKind: WidgetKind
+  analytics-api:WidgetDefinitionKind: WidgetKind
+  admin-api:PresentationPresetSelectionPresetId: PresentationPresetId
+  analytics-api:PresentationPresetSelectionPresetId: PresentationPresetId
+  admin-api:PresentationPresetSelectionNonColorEncoding: PresentationNonColorEncoding
+  analytics-api:PresentationPresetSelectionNonColorEncoding: PresentationNonColorEncoding
+  admin-api:PresentationPresetSelectionSummaryTemplateId: PresentationSummaryTemplate
+  analytics-api:PresentationPresetSelectionSummaryTemplateId: PresentationSummaryTemplate
+  admin-api:DashboardInteractionRuleAction: ReportingDashboardInteraction
+  analytics-api:DashboardCatalogueEntryInteractions: ReportingDashboardInteraction
+  analytics-api:DashboardInteractionRuleAction: ReportingDashboardInteraction
+  admin-api:DashboardInteractionRuleComparisonPreset: ReportingComparison
+  admin-api:DashboardSharePolicyComparisonPresets: ReportingComparison
+  admin-api:QueryRequestComparison: ReportingComparison
+  analytics-api:DashboardInteractionRuleComparisonPreset: ReportingComparison
+  analytics-api:DashboardSharePolicyComparisonPresets: ReportingComparison
+  analytics-api:ExportQueryParametersComparison: ReportingComparison
+  analytics-api:QueryRequestComparison: ReportingComparison
+  admin-api:DashboardInteractionRuleResetBehavior: DashboardResetBehavior
+  analytics-api:DashboardInteractionRuleResetBehavior: DashboardResetBehavior
+  admin-api:DashboardSharePolicyRelativeRanges: DashboardRelativeRange
+  analytics-api:DashboardSharePolicyRelativeRanges: DashboardRelativeRange
+  admin-api:ReportSectionDefinitionLayout: ReportSectionLayout
+  analytics-api:ReportSectionDefinitionLayout: ReportSectionLayout
+  admin-api:NarrativeValueReferenceValue: NarrativeValueKind
+  analytics-api:NarrativeValueReferenceValue: NarrativeValueKind
+  admin-api:ExecutiveReportDefinitionRecipe: ExecutiveReportRecipe
+  analytics-api:ExecutiveReportDefinitionRecipe: ExecutiveReportRecipe
+  admin-api:ExecutiveComparisonResultBasis: ExecutiveComparisonBasis
+  admin-api:ExecutiveReportDefinitionComparisonBasis: ExecutiveComparisonBasis
+  analytics-api:ExecutiveReportDefinitionComparisonBasis: ExecutiveComparisonBasis
+  admin-api:ActivationRuleIdentity: PackRuleIdentity
+  admin-api:ActivityRuleIdentity: PackRuleIdentity
+  admin-api:TransitionRuleIdentity: PackRuleIdentity
+  analytics-api:ActivationRuleIdentity: PackRuleIdentity
+  analytics-api:ActivityRuleIdentity: PackRuleIdentity
+  analytics-api:TransitionRuleIdentity: PackRuleIdentity
+  admin-api:AssetHierarchyEdgeMode: AssetHierarchyMode
+  analytics-api:AssetHierarchyEdgeMode: AssetHierarchyMode
+  admin-api:SteppedRateScheduleBillingBoundary: BillingBoundary
+  analytics-api:SteppedRateScheduleBillingBoundary: BillingBoundary
+  admin-api:RoundingPolicyMode: RoundingMode
+  analytics-api:RoundingPolicyMode: RoundingMode
+  admin-api:RetentionPolicyScope: RetentionScope
+  admin-api:RetentionPolicyUpsertRequestScope: RetentionScope
+  admin-api:RetentionPolicyRetentionClass: RetentionClass
+  admin-api:RetentionPolicyUpsertRequestRetentionClass: RetentionClass
+  admin-api:TenantCreateRequestPurpose: TenantPurpose
+  admin-api:AnnotationInputType: TimePlanAnnotationType
+  admin-api:AnnotationSchemaAllowedTypes: TimePlanAnnotationType
+  admin-api:CalculationReceiptReason: TimePlanAdjustmentReason
+  admin-api:DefinitionMathAdjustmentResultReason: TimePlanAdjustmentReason
+  admin-api:CommandRequestStartPolicy: TimePlanStartPolicy
+  admin-api:CorrectedCommandStartPolicy: TimePlanStartPolicy
+  admin-api:RunViewStartPolicy: TimePlanStartPolicy
+  admin-api:AnnotationSchemaFields: TimePlanAnnotationField
+  admin-api:DefinitionBlockBasis: TimePlanAllocationBasis
+  admin-api:RowCompletenessState: UsageCompletenessState
+  admin-api:SubjectExportCreateRequestScope: {constants: SUBJECT_EXPORT_SCOPE, name: SubjectExportScope}
+  admin-api:SubjectExportResponseScope: {constants: SUBJECT_EXPORT_SCOPE}
+  admin-api:SubjectExportResponseState: SubjectExportStatus
+  admin-api:SiteMailCheckState: SiteDNSCheckState
+  admin-api:DNSLookupPurpose: SiteDNSPurpose
+  admin-api:DNSRecordRecordType: SiteDNSRecordType
+  admin-api:DNSLookupOutcome: SiteDNSOutcome
+  admin-api:DNSExpectationRecordType: SiteDNSExpectationRecordType
+  admin-api:DNSExpectationMatch: SiteDNSMatch
+  admin-api:SiteDNSExpectationMatch: SiteDNSMatch
+  admin-api:DNSPeriodRecordKind: SiteDNSRecordKind
+  admin-api:DNSPeriodState: SiteDNSAnswerState
+  admin-api:DMARCSourceDisposition: DMARCDisposition
+  admin-api:MailCheckKind: SiteMailCheckKind
+  admin-api:MailCheckResult: SiteMailCheckResult
+  admin-api:SiteMailComplaintRecordProvider: MailComplaintProvider
+  admin-api:SiteMailComplaintRequestProvider: MailComplaintProvider
+  admin-api:SitePostmasterSummaryStatus: SitePostmasterStatus
+  admin-api:SitePostmasterDayStatus: SitePostmasterReadingStatus
+  admin-api:SitePostmasterReadingRequestStatus: SitePostmasterReadingStatus
+  admin-api:SiteContentGapOwnCoverage: {constants: SITE_GAP_COVERAGE, name: SiteContentGapCoverage}
+  admin-api:SiteGapCompetitorInventoryState: SiteInventoryState
+  admin-api:SiteWebDomainInventoryState: SiteInventoryState
+  admin-api:SearchPoolBandDemandBand: {constants: SITE_SEARCH_POOL_DEMAND, name: SearchPoolDemandBand}
+  admin-api:SearchPoolQueryDemandBand: {constants: SITE_SEARCH_POOL_DEMAND, name: SearchPoolDemandBand}
+  admin-api:SiteKeywordDemandSetState: {constants: SITE_KEYWORD_DEMAND, name: SiteKeywordDemandState}
+  admin-api:FindingSeverity: SiteFindingSeverity
+  admin-api:SiteExternalFindingInputSeverity: SiteFindingSeverity
+  admin-api:SiteNextActionSeverity: SiteFindingSeverity
+  admin-api:SiteReferringDomainsRole: {constants: SITE_WEB_DOMAIN_ROLE, name: SiteWebDomainRole}
+  admin-api:SiteLinkSourceTotalSource: {constants: SITE_LINK_SOURCE, name: SiteLinkDataSource}
+  admin-api:SiteLinkSourceTotalStatus: {constants: SITE_LINK_SOURCE_STATUS, name: SiteLinkSourceStatus}
+  admin-api:SiteRegionalTrendMarketEmptyCause: SiteTrendEmptyCause
+  admin-api:SiteRegionalTrendsEmptyCause: SiteTrendEmptyCause
+  admin-api:SiteTechnicalTrendsEmptyCause: SiteTrendEmptyCause
+  admin-api:SiteTopicTrendsEmptyCause: SiteTrendEmptyCause
+  admin-api:SiteWebDomainTrancoBand: {constants: SITE_TRANCO, name: SiteTrancoBand}
+  admin-api:SiteWebDomainSitemapStatus: {constants: SITE_INVENTORY, name: SiteWebInventoryStatus}
+  admin-api:SiteWebDomainWaybackStatus: {constants: SITE_INVENTORY, name: SiteWebInventoryStatus}
+  admin-api:SiteTrafficCrawlerIdentity: {constants: SITE_CRAWLER_IDENTITY, name: SiteCrawlerIdentity}
+  admin-api:SiteAnalyticsConnectionProvider: {constants: SITE_ANALYTICS_PROVIDER, name: SiteAnalyticsProvider}
+  admin-api:SearchConnectionStatus: {constants: SITE_ANALYTICS_STATUS}
+  admin-api:SiteAnalyticsConnectionStatus: {constants: SITE_ANALYTICS_STATUS, name: SiteSearchConnectionStatus}
+  admin-api:SiteAuditDeltaRun: {constants: SITE_AUDIT_RUN, name: SiteAuditRun}
+  admin-api:SiteGeneratedFixFormat: {constants: SITE_GENERATED_FORMAT, name: SiteGeneratedFormat}
+  admin-api:SavedSiteReportRequestTemplate: {constants: SITE_REPORT_TEMPLATE, name: SiteReportTemplate}
+  admin-api:SavedSiteReportSummaryTemplate: {constants: SITE_REPORT_TEMPLATE, name: SiteReportTemplate}
+  admin-api:SavedSiteReportTemplate: {constants: SITE_REPORT_TEMPLATE, name: SiteReportTemplate}
+  admin-api:LighthousePageComparisonProfile: SiteLighthouseProfile
+  admin-api:LighthouseRunProfile: SiteLighthouseProfile
+  admin-api:SiteReportSpeedProfile: SiteLighthouseProfile
+  admin-api:SearchConnectionProvider: {constants: SITE_SEARCH_PROVIDER, name: SiteSearchProvider}
+  admin-api:SearchMetricDayProvider: {constants: SITE_SEARCH_PROVIDER, name: SiteSearchProvider}
+  admin-api:SearchRowPageProvider: {constants: SITE_SEARCH_PROVIDER, name: SiteSearchProvider}
+  admin-api:SearchRowProvider: {constants: SITE_SEARCH_PROVIDER, name: SiteSearchProvider}
+  admin-api:SearchSourceProvider: {constants: SITE_SEARCH_PROVIDER, name: SiteSearchProvider}
+  admin-api:SearchUnavailableProvider: {constants: SITE_SEARCH_PROVIDER, name: SiteSearchProvider}
+  admin-api:SiteFindingImpactSourceProvider: {constants: SITE_SEARCH_PROVIDER, name: SiteSearchProvider}
+  admin-api:SitePageQueryWindowProvider: {constants: SITE_SEARCH_PROVIDER, name: SiteSearchProvider}
+  admin-api:SiteSearchValuePageProvider: {constants: SITE_SEARCH_PROVIDER, name: SiteSearchProvider}
+  admin-api:SearchSourceGranularity: SiteSearchGranularity
+  admin-api:SiteFindingImpactSourceGranularity: SiteSearchGranularity
+  admin-api:SearchRowQueryKind: SiteSearchQueryKind
+  admin-api:SiteSearchValueGoalStatus: {constants: SITE_SEARCH_VALUE_GOALS, name: SiteSearchGoalStatus}
+  admin-api:SearchInspectionStatus: {constants: SITE_SEARCH_INSPECTION}
+  admin-api:SearchRowPageDimension: {constants: SITE_SEARCH_DIMENSION, name: SiteSearchDimension}
+  admin-api:SearchMetricDayDimension: {constants: SITE_SEARCH_METRIC_DIMENSION, name: SiteSearchMetricDimension}
+  admin-api:LighthouseRunOutcome: SiteLighthouseOutcome
+  admin-api:TrackedKeywordStatus: {constants: SITE_TRACKED_KEYWORD}
+  admin-api:RankObservationState: {constants: SITE_RANK_STATE}
+  admin-api:SiteRankingsPool: {constants: SITE_SEARCH_POOL, name: SearchPoolAccess}
+  admin-api:IndexNowSubmissionStatus: {constants: SITE_INDEXNOW, name: SiteIndexNowStatus}
+  admin-api:SiteFindingImpactSourceStatus: SiteSearchImpactPeriodStatus
+  admin-api:SitePageSearchQueriesState: {constants: SITE_PAGE_QUERIES, name: SitePageQueriesState}
+  admin-api:SiteTitleOptionTemplate: {constants: SITE_TITLE_TEMPLATE, name: SiteTitleTemplate}
+  admin-api:SiteLinkSourceWhere: {constants: SITE_LINK_SOURCE_IN, name: SiteLinkPlacement}
+  admin-api:SiteWordingObservationState: WordingObservationState
+  admin-api:SiteTrafficReferrerClassClass: {constants: SITE_REFERRER_CLASS, name: SiteReferrerClass}
+  admin-api:DataLabelDefinitionCreateRequestSensitivity: DataLabelSensitivity
+  admin-api:DataLabelDefinitionUpdateRequestSensitivity: DataLabelSensitivity
+  admin-api:DataLabelDefinitionCreateRequestPropagationPolicy: DataLabelPropagationPolicy
+  admin-api:DataLabelDefinitionUpdateRequestPropagationPolicy: DataLabelPropagationPolicy
+  admin-api:AccessLogHourReplayPreviousStatus: {constants: SITE_ACCESS_LOG_HOUR, name: SiteAccessLogHourStatus}
+  admin-api:RenderedMetricValueDataSufficiency: ReportingDataSufficiency
+  analytics-api:RenderedMetricValueDataSufficiency: ReportingDataSufficiency
+  admin-api:ReconciliationResultAvailability: ReportingSourceAvailability
+  admin-api:SourceContributionAvailability: ReportingSourceAvailability
+  analytics-api:ReconciliationResultAvailability: ReportingSourceAvailability
+  analytics-api:SourceContributionAvailability: ReportingSourceAvailability
+  admin-api:ExecutiveConfidenceStatus: ReportingTrustStatus
+  admin-api:ReportingTrustDataFreshness: ReportingDataFreshness
+  analytics-api:ReportingTrustDataFreshness: ReportingDataFreshness
+  admin-api:BootstrapStatusRetryability: ReportingRetryability
+  admin-api:ReportingTrustRetryability: ReportingRetryability
+  analytics-api:OutputStatusRetryability: ReportingRetryability
+  analytics-api:ReceiptStatusRetryability: ReportingRetryability
+  analytics-api:ReportingTrustRetryability: ReportingRetryability
+  admin-api:NextActionHintAction: PreparedDataNextActionKind
+  admin-api:ReportingNextActionHintAction: PreparedDataNextActionKind
+  analytics-api:NextActionHintAction: PreparedDataNextActionKind
+  analytics-api:ReportingNextActionHintAction: PreparedDataNextActionKind
+  admin-api:RenderedVisualResultKind: RenderedVisualKind
+  analytics-api:RenderedVisualResultKind: RenderedVisualKind
+  admin-api:EmailDeliveryRecipientOutcome: RenderedEmailDeliveryOutcome
+  analytics-api:EmailDeliveryRecipientOutcome: RenderedEmailDeliveryOutcome
+  admin-api:EmailDeliveryRecipientDeliveryRoute: RenderedEmailDeliveryRoute
+  analytics-api:EmailDeliveryRecipientDeliveryRoute: RenderedEmailDeliveryRoute
+  admin-api:CommandRequestType: TimePlanCommandType
+  admin-api:CorrectedCommandType: TimePlanCommandType
+  admin-api:FindingRule: {constants: SITE_RULE, values: {crawl.page-status: PAGE_STATUS, crawl.redirect-chain: REDIRECT_CHAIN, crawl.soft-404: SOFT_404, host.https-redirect: HTTPS_REDIRECT, host.canonical-host: CANONICAL_HOST, sitemap.url-not-ok: SITEMAP_URL_STATUS, sitemap.noindex-url: SITEMAP_NOINDEX, sitemap.lastmod-missing: SITEMAP_LASTMOD, description.missing: DESC_MISSING, description.length: DESC_LENGTH, description.duplicate: DESC_DUPLICATE, html.lang-missing: LANG_MISSING, og.missing: OPEN_GRAPH_MISSING, og.image-missing: OPEN_GRAPH_IMAGE_MISSING, og.image-unreachable: OPEN_GRAPH_IMAGE_UNREACHABLE, image.missing-dimensions: IMAGE_DIMENSIONS, http.no-compression: NO_COMPRESSION, cache.static-assets: STATIC_CACHE, ai.js-required: JS_REQUIRED, ai.answer-bot-blocked: ANSWER_BOT_BLOCKED, ai.training-bot-blocked: TRAINING_BLOCKED, ai.bot-refused: BOT_REFUSED, crawl.redirect-loop: REDIRECT_LOOP, crawl.orphan-page: ORPHAN_PAGE, crawl.deep-page: DEEP_PAGE, crawl.no-internal-links: NO_INTERNAL_LINKS, crawl.noindex-page: NOINDEX_PAGE, crawl.home-noindex: HOME_NOINDEX, robots.nofollow: NOFOLLOW_PAGE, canonical.points-elsewhere: CANONICAL_ELSEWHERE, heading.order-skip: HEADING_SKIP, content.thin: THIN_CONTENT, content.duplicate: DUPLICATE_CONTENT, content.near-duplicate: NEAR_DUPLICATE, hreflang.missing-self-reference: HREFLANG_MISSING_SELF, hreflang.missing-return-link: HREFLANG_MISSING_RETURN, http.slow-response: SLOW_RESPONSE, dns.unexpected-record: DNS_UNEXPECTED, lighthouse.desktop-score-drop: LIGHTHOUSE_DESKTOP_DROP, lighthouse.mobile-score-drop: LIGHTHOUSE_MOBILE_DROP, crawl.broken-fragment: BROKEN_FRAGMENT}, name: SiteFindingRule}
+  admin-api:SitePageCheckResponseCheckedRules: {constants: SITE_RULE, values: {crawl.page-status: PAGE_STATUS, crawl.redirect-chain: REDIRECT_CHAIN, crawl.soft-404: SOFT_404, host.https-redirect: HTTPS_REDIRECT, host.canonical-host: CANONICAL_HOST, sitemap.url-not-ok: SITEMAP_URL_STATUS, sitemap.noindex-url: SITEMAP_NOINDEX, sitemap.lastmod-missing: SITEMAP_LASTMOD, description.missing: DESC_MISSING, description.length: DESC_LENGTH, description.duplicate: DESC_DUPLICATE, html.lang-missing: LANG_MISSING, og.missing: OPEN_GRAPH_MISSING, og.image-missing: OPEN_GRAPH_IMAGE_MISSING, og.image-unreachable: OPEN_GRAPH_IMAGE_UNREACHABLE, image.missing-dimensions: IMAGE_DIMENSIONS, http.no-compression: NO_COMPRESSION, cache.static-assets: STATIC_CACHE, ai.js-required: JS_REQUIRED, ai.answer-bot-blocked: ANSWER_BOT_BLOCKED, ai.training-bot-blocked: TRAINING_BLOCKED, ai.bot-refused: BOT_REFUSED, crawl.redirect-loop: REDIRECT_LOOP, crawl.orphan-page: ORPHAN_PAGE, crawl.deep-page: DEEP_PAGE, crawl.no-internal-links: NO_INTERNAL_LINKS, crawl.noindex-page: NOINDEX_PAGE, crawl.home-noindex: HOME_NOINDEX, robots.nofollow: NOFOLLOW_PAGE, canonical.points-elsewhere: CANONICAL_ELSEWHERE, heading.order-skip: HEADING_SKIP, content.thin: THIN_CONTENT, content.duplicate: DUPLICATE_CONTENT, content.near-duplicate: NEAR_DUPLICATE, hreflang.missing-self-reference: HREFLANG_MISSING_SELF, hreflang.missing-return-link: HREFLANG_MISSING_RETURN, http.slow-response: SLOW_RESPONSE, dns.unexpected-record: DNS_UNEXPECTED, lighthouse.desktop-score-drop: LIGHTHOUSE_DESKTOP_DROP, lighthouse.mobile-score-drop: LIGHTHOUSE_MOBILE_DROP, crawl.broken-fragment: BROKEN_FRAGMENT}, name: SiteFindingRule}
+  admin-api:SitePageCheckResponseScope: {constants: SITE_PAGE_CHECK_SCOPE, name: SitePageCheckScope}
+  admin-api:SiteRobotsTestResponseSource: {constants: SITE_ROBOTS_SOURCE, name: SiteRobotsSource}
+  admin-api:SiteRobotsRuleDirective: SiteRobotsDirective
+  analytics-api:OutputStatusProcessingState: PreparedDataState
+  analytics-api:ReceiptStatusProcessingState: PreparedDataState
+  analytics-api:OutputStatusAvailability: PreparedDataAvailability
+  analytics-api:ReceiptStatusAvailability: PreparedDataAvailability
+  analytics-api:RangeBucketSource: AnalyticsAnswerSource
+  analytics-api:SourceSummaryName: AnalyticsAnswerSource
+  analytics-api:AnalyticsEventsQueryRequestSource: AnalyticsQuerySource
+  analytics-api:AnalyticsRangeQueryRequestSource: AnalyticsQuerySource
+  admin-api:BrowserCollectorMode: {constants: SITE_BROWSER_COLLECTOR}
+  admin-api:BrowserCollectorRequestMode: {constants: SITE_BROWSER_COLLECTOR, name: SiteBrowserCollectorMode}
+  admin-api:SiteFindingDismissalRequestScope: {constants: SITE_FINDING_DISMISSAL_SCOPE, name: SiteFindingDismissalScope}
+  admin-api:SiteHeartbeatMonitorStatus: SiteHeartbeatStatus
+  admin-api:PrivateUptimeMonitorStatus: PrivateUptimeStatus
+  admin-api:AppItemEnvironmentLinkKind: AppItemKind
+  admin-api:AppItemEnvironmentLinkRole: AppLinkRole
+  admin-api:AuthDomainImagesConvergence: AuthDomainImageConvergence
+  admin-api:AuthDomainImagesSource: AuthDomainImageSource
+  admin-api:ReleaseSummaryState: AppReleaseState
+  admin-api:CacheRuleMode: AppReleaseCacheMode
+  admin-api:HeaderRuleFraming: AppReleaseFramingMode
+  admin-api:AppSummaryStatus: AppStatus
+  admin-api:AppAuditEventOutcome: {constants: APP_AUDIT_OUTCOME, name: AppAuditOutcome}
+  admin-api:AppPrincipalAuthorityResponseReason: AppPrincipalAuthorityReason
+  admin-api:AppSignInRequestMode: {constants: APP_SIGN_IN_MODE, name: AppSignInMode}
+  admin-api:WorkflowDefinitionStatus: {constants: WORKFLOW_TIMING_DEFINITION}
+  admin-api:EvaluationResponseState: {constants: WORKFLOW_TIMING_STATE}
+  admin-api:ExpectationState: {constants: WORKFLOW_TIMING_STATE, name: WorkflowTimingEvaluationState}
+  admin-api:DurationForecastDefinitionMethod: DurationForecastMethod
+  admin-api:DurationForecastEvaluationMetricMethod: DurationForecastMethod
+  admin-api:RunPredictionState: {constants: WORKFLOW_TIMING_RUN, name: WorkflowTimingRunState}
+  admin-api:RunProjectionState: {constants: WORKFLOW_TIMING_RUN, name: WorkflowTimingRunState}
+  admin-api:RunReadResponseState: {constants: WORKFLOW_TIMING_RUN}
+  admin-api:RunSummaryState: {constants: WORKFLOW_TIMING_RUN, name: WorkflowTimingRunState}
+  admin-api:AttemptProjectionState: {constants: WORKFLOW_TIMING_STEP}
+  admin-api:AdminUserGlobalUserState: {constants: ADMIN_USER_GLOBAL_STATE, name: AdminUserGlobalState}
+  admin-api:InputDistribution: AppModelInputDistribution
+  admin-api:InputShape: AppModelInputShape
+  admin-api:InputSourceField: AppModelForecastField
+  analytics-api:InputSourceField: AppModelForecastField
+  admin-api:InputSourceKind: AppModelSourceKind
+  analytics-api:InputSourceKind: AppModelSourceKind
+  admin-api:QuantityKind: AppModelQuantityKind
+  admin-api:ProjectUpdateRequestForecastMethod: MeasurementForecastMethod
+  analytics-api:MeasurementForecastRunRequestMethod: MeasurementForecastMethod
+  analytics-api:PresentationLayerRole: AppModelPresentationRole
+  analytics-api:PresentationLayerYKind: AppModelPresentationAxis
+  analytics-api:RunDetailTrigger: AppModelRunTrigger
+  analytics-api:RunSummaryTrigger: AppModelRunTrigger
+  analytics-api:BoundInputState: AppModelBoundState
+  analytics-api:InformationRecommended: AppModelRecommendation
+  admin-api:CompletedDurationReportBlockInputOutcome: TimePlanBlockOutcome
+  analytics-api:CompletedDurationReportBlockInputOutcome: TimePlanBlockOutcome
+  admin-api:CompletedDurationReportBlockInputStatus: TimePlanBlockStatus
+  analytics-api:CompletedDurationReportBlockInputStatus: TimePlanBlockStatus
+  admin-api:CompletedDurationReportSummaryRunStatus: CompletedRunStatus
+  analytics-api:CompletedDurationReportSummaryRunStatus: CompletedRunStatus
+  admin-api:BootstrapStatusState: PreparedDataBootstrapState
+  analytics-api:DashboardGenerationResponseState: ReportingDashboardGenerationState
+  admin-api:PrivacyConsentRecordPurpose: PrivacyConsentPurpose
+  admin-api:PrivacyConsentRecordRequestPurpose: PrivacyConsentPurpose
+  admin-api:AccountingEvidenceCreateRequestKind: AccountingEvidenceKind
+  admin-api:AccountingEvidenceCreateRequestTargetKind: AccountingEvidenceKind
+  admin-api:AccountingEvidenceTargetKind: AccountingEvidenceKind
+  admin-api:OutboxStatusLastRetryReason: JobOutboxRetryReason
+  admin-api:StorageAlertEventChannel: StorageAlertChannel
+  admin-api:OperationalStageSummaryStatus: SystemHealthStatus
+  admin-api:OperationalSummaryStatus: SystemHealthStatus
+  admin-api:SystemStageStatusStatus: SystemHealthStatus
+  admin-api:OperationStatusState: TenantManifestOperationState
+  admin-api:ErrorIssueStateRequestState: ErrorIssueState
+  admin-api:ErrorIssueExportRequestFormat: ErrorIssueExportFormat
+  admin-api:TenantDestinationChannel: NotificationChannel
+  admin-api:TenantDestinationRequestChannel: NotificationChannel
+  admin-api:TenantDestinationEventSlug: NotificationEventSlug
+  admin-api:EmailAddressCheckResultStatus: CampaignEmailAddressCheckStatus
+  admin-api:EmailAddressCheckResultReason: CampaignEmailAddressCheckReason
+  admin-api:LeadScoreRuleRequestTriggerKind: CampaignLeadScoreTriggerKind
+  admin-api:LeadScoreRuleTriggerKind: CampaignLeadScoreTriggerKind
+  admin-api:RLSExecuteResponseOutcome: RLSExecuteOutcome
+  admin-api:ExportedNameSource: {constants: PROTECTED_DOMAIN_SOURCE, name: ProtectedDomainSource}
+  admin-api:HeldNameSurface: ProtectedDomainSurface
+  admin-api:CompanyDomainProvenBy: {constants: COMPANY_DOMAIN_PROOF_METHOD, name: CompanyDomainProofMethod}
+  admin-api:CompanyDomainCreateRequestScope: {constants: COMPANY_DOMAIN_SCOPE, name: CompanyDomainScope}
+  admin-api:TakeoverHoldingSurface: {constants: DOMAIN_HOLDING_SURFACE, name: DomainHoldingSurface}
+  admin-api:TakeoverHoldingState: {constants: DOMAIN_HOLDING_STATE, name: DomainHoldingState}
+  admin-api:TakeoverHoldingRefusal: {constants: TAKEOVER_REFUSAL, name: TakeoverRefusal}
+  admin-api:PrincipalImportRowResultStatus: PrincipalImportRowStatus
+  admin-api:ClientReleaseSummaryState: ClientReleaseState
+  admin-api:StartDomainMoveRequestDirection: SiteDomainMoveDirection
+  ingest-api:MobileErrorReportPlatform: MobileErrorPlatform
+  ingest-api:MobileErrorReportMode: MobileErrorMode
+  admin-api:ThresholdCue: {kind: dataclass, check: threshold_cue, name: TimePlanThresholdCue}
+  admin-api:TimingObservation: WorkflowTimingObservation
+  admin-api:FactPayload: WorkflowTimingFact
+  admin-api:RunFact: WorkflowTimingRunFact
+  admin-api:StepFact: WorkflowTimingStepFact
+  admin-api:FactProvenance: WorkflowTimingProvenance
+  schema-registry:EventSchemaResponse: SchemaVersion
+  ingest-api:Alert: IngestMonitoringAlert
+  admin-api:RequestedFilter: ReportingDashboardGenerationFilter
+  admin-api:RequestedFilterOperator: ReportingFilterOperator
+  notification-api:AppSMSProviderView: {kind: dataclass}
+  admin-api:ListAccountHelpTicketsStatus: AccountHelpTicketStatus
+  admin-api:ListAuditEventsScope: AuditScope
+  admin-api:ExportAuditEventsScope: AuditScope
+  admin-api:ExportAuditEventsFormat: AuditExportFormat
+  admin-api:GetAuditEventScope: AuditScope
+  admin-api:ActOnAuthDirectoryAction: AuthProjectDirectoryAction
+  admin-api:DownloadSubjectExportScope: SubjectExportDownloadScope
+  admin-api:ListUncertaintyModelsSource: UncertaintyModelSource
+  admin-api:RemoveOwnedSendingConnectionStream: SendingStream
+  admin-api:SetOwnedSendingConnectionStream: SendingStream
+  admin-api:ListErrorIssuesState: ErrorIssueStateFilter
+  admin-api:ListErrorIssuesSort: ErrorIssueSort
+  admin-api:ListSiteFindingsState: {constants: SITE_FINDING_STATE, name: SiteFindingState}
+  admin-api:AdminUserMembershipState: {constants: ADMIN_USER_MEMBERSHIP_STATE}
+  admin-api:CompanyDomainState: {constants: COMPANY_DOMAIN_STATE}
+  admin-api:DomainHoldingInUse: {constants: DOMAIN_HOLDING_IN_USE}
+  admin-api:DomainHoldingState: {constants: DOMAIN_HOLDING_STATE}
+  admin-api:DomainHoldingSurface: {constants: DOMAIN_HOLDING_SURFACE}
+  admin-api:ProtectedDomainSource: {constants: PROTECTED_DOMAIN_SOURCE}
+  admin-api:SiteAnalyticsUnavailableReport: {constants: SITE_ANALYTICS_UNAVAILABLE}
+  admin-api:SiteAuditPageIndexability: {constants: SITE_INDEXABILITY}
+  admin-api:SiteFindingImpactStatus: {constants: SITE_SEARCH_IMPACT}
+  admin-api:SiteFindingRule: {constants: SITE_RULE, values: {crawl.page-status: PAGE_STATUS, crawl.redirect-chain: REDIRECT_CHAIN, crawl.soft-404: SOFT_404, host.https-redirect: HTTPS_REDIRECT, host.canonical-host: CANONICAL_HOST, sitemap.url-not-ok: SITEMAP_URL_STATUS, sitemap.noindex-url: SITEMAP_NOINDEX, sitemap.lastmod-missing: SITEMAP_LASTMOD, description.missing: DESC_MISSING, description.length: DESC_LENGTH, description.duplicate: DESC_DUPLICATE, html.lang-missing: LANG_MISSING, og.missing: OPEN_GRAPH_MISSING, og.image-missing: OPEN_GRAPH_IMAGE_MISSING, og.image-unreachable: OPEN_GRAPH_IMAGE_UNREACHABLE, image.missing-dimensions: IMAGE_DIMENSIONS, http.no-compression: NO_COMPRESSION, cache.static-assets: STATIC_CACHE, ai.js-required: JS_REQUIRED, ai.answer-bot-blocked: ANSWER_BOT_BLOCKED, ai.training-bot-blocked: TRAINING_BLOCKED, ai.bot-refused: BOT_REFUSED, crawl.redirect-loop: REDIRECT_LOOP, crawl.orphan-page: ORPHAN_PAGE, crawl.deep-page: DEEP_PAGE, crawl.no-internal-links: NO_INTERNAL_LINKS, crawl.noindex-page: NOINDEX_PAGE, crawl.home-noindex: HOME_NOINDEX, robots.nofollow: NOFOLLOW_PAGE, canonical.points-elsewhere: CANONICAL_ELSEWHERE, heading.order-skip: HEADING_SKIP, content.thin: THIN_CONTENT, content.duplicate: DUPLICATE_CONTENT, content.near-duplicate: NEAR_DUPLICATE, hreflang.missing-self-reference: HREFLANG_MISSING_SELF, hreflang.missing-return-link: HREFLANG_MISSING_RETURN, http.slow-response: SLOW_RESPONSE, dns.unexpected-record: DNS_UNEXPECTED, lighthouse.desktop-score-drop: LIGHTHOUSE_DESKTOP_DROP, lighthouse.mobile-score-drop: LIGHTHOUSE_MOBILE_DROP, crawl.broken-fragment: BROKEN_FRAGMENT}}
+  admin-api:SitePageRecheckState: {constants: SITE_PAGE_RECHECK}
+  admin-api:SiteRankingsSource: {constants: SITE_RANKINGS_SOURCE}
+  admin-api:SiteRemedyKind: {constants: SITE_REMEDY_KIND}
+  admin-api:SiteReportTemplate: {constants: SITE_REPORT_TEMPLATE}
+  admin-api:SiteTopicTrendSource: {constants: SITE_TREND_SOURCE}
+  admin-api:SiteTopicTrendStatus: {constants: SITE_TREND}
+  admin-api:SiteTrafficDayCoverage: {constants: SITE_TRAFFIC_DAY}
+  admin-api:SiteWebDomainRole: {constants: SITE_WEB_DOMAIN_ROLE}
+  admin-api:FactPayloadKind: {constants: WORKFLOW_TIMING_FACT}
+
+handwritten:
+  reportSiteHeartbeat: monitor credential and stored report path; checks the receipt matches the report
+  reportPrivateUptime: monitor credential and stored report path, not a client of the API
+  getPrivateUptimeWork: monitor credential and stored report path, not a client of the API
+  redeemSiteAIOwnerHandoff: form post that answers 303 with a session cookie
+  exportAuditEvents: streams CSV or JSON into a writer
+  downloadOffboarding: streams into a writer and verifies length and checksum
+  downloadSubjectExport: streams into a writer and verifies length and checksum
+  setAuthProjectBrandLogo: builds a multipart form
+  setAuthProjectBrandFavicon: builds a multipart form
+  ingestEvent: fills in, validates, labels and retries the event
+  ingestRawLogs: text upload; an unclear answer raises RawAcceptanceUnknownError and is never retried
+  collectEvent: mints event IDs, validates and checks the receipt names the sent event
+  collectEventBatch: mints event IDs, validates and checks one result per sent event
+  importCampaignEmailContacts: CSV upload whose 422 answer is a typed list of refused rows
+  reportMobileError: 'error capture: allowlists fields, bounds concurrency and never raises'
+  ingestEventBatch: 'sent by the queue: batches, retries and checks one result per event'
+  initializeCurrentAppProfilePhoto: 'an upload: checks the content and sends bytes'
+  updateCurrentAppProfilePhoto: 'an upload: checks the content and sends bytes'
+  getCurrentAppProfilePhoto: 'a download: checks and returns bytes'
+  uploadAuthProjectAppReleaseFile: 'an upload: checks the content and sends bytes'
+  uploadAuthProjectClientReleaseFile: 'an upload: checks the content and sends bytes'
+  uploadOrganisationFile: 'an upload: checks the content and sends bytes'
+  replaceOrganisationFileContent: 'an upload: checks the content and sends bytes'
+  exportCampaignEmailContacts: returns CSV with the cursor from a header
+  downloadReportExport: 'a download: checks and returns bytes'
+  exportProtectedDomains: 'a conditional read: returns the ETag, or that nothing changed'
+  importMeasurementObservationsCSV: a CSV upload that checks one result came back per row
+  listCompanyDomains: waits for companySlug in the description
+  createCompanyDomain: waits for companySlug in the description
+  deleteCompanyDomain: waits for companySlug in the description
+  getCompanyDomain: waits for companySlug in the description
+  withdrawCompanyDomainApproval: waits for companySlug in the description
+  approveCompanyDomain: waits for companySlug in the description
+  checkCompanyDomain: waits for companySlug in the description
+  previewCompanyDomainTakeover: waits for companySlug in the description
+  takeOverCompanyDomain: waits for companySlug in the description
+  startSiteDomainMove: waits for companySlug in the description
+  getSiteDomainMove: waits for companySlug in the description
+  cancelSiteDomainMove: waits for companySlug in the description
+  extendSiteDomainMove: waits for companySlug in the description

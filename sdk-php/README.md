@@ -415,11 +415,11 @@ state and observation time when known, and omits a comparison for unread or unav
 (`/api/v1/schemas`). The credential names the tenant, so no slug is supplied:
 
 ```php
-use HaakCo\Custd\Schemas\EventSchemaCheckRequest;
+use HaakCo\Custd\Schemas\DryRunSchemaRequest;
 use HaakCo\Custd\Schemas\EventSchemaRegisterRequest;
 
-$check = $client->schemas()->dryRun(new EventSchemaCheckRequest(
-    "courib.delivery.created", "1.1.0", '{"type":"object"}',
+$check = $client->schemas()->dryRun(new DryRunSchemaRequest(
+    "courib.delivery.created", "1.1.0", "Delivery created", '{"type":"object"}',
 ));
 $client->schemas()->register(new EventSchemaRegisterRequest(
     "courib.delivery.created", "Delivery created", "1.1.0", '{"type":"object"}',
@@ -694,6 +694,7 @@ $creation = $client->adminAuthProjects()->createProject(
         name: "Hosting EU",
         environmentSlug: "production",
         identityMode: \HaakCo\Custd\Admin\AuthProject\AuthProjectIdentityMode::ISOLATED,
+        audienceEntitlementMode: \HaakCo\Custd\Admin\AuthProject\AuthProjectAudienceEntitlementMode::ORGANISATION_MEMBERSHIP,
     ),
     new \HaakCo\Custd\Admin\AuthProject\RequestOptions(
         owningUserUuid: $owningUserUuid,

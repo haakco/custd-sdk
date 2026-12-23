@@ -12,8 +12,8 @@ import urllib.parse
 from datetime import datetime
 from typing import TypedDict
 
-from ._wire import decode, public_request
-from .admin_site_monitoring import (
+from ._wire import PublicCaller, decode, send
+from .shared_types import (
     SITE_HEARTBEAT_OUTCOME_FAILED,
     SITE_HEARTBEAT_OUTCOME_SUCCEEDED,
     PrivateUptimeReport,
@@ -21,8 +21,17 @@ from .admin_site_monitoring import (
     SiteHeartbeatReceipt,
     SiteHeartbeatReport,
 )
-from .client import no_redirect_transport
-from .version import IDENTITY
+from .transport import no_redirect_transport
+
+__all__ = [
+    "PRIVATE_UPTIME_REPORT_PREFIX",
+    "SITE_HEARTBEAT_REPORT_PREFIX",
+    "SiteMonitorDestination",
+    "get_private_uptime_work",
+    "submit_private_uptime",
+    "submit_site_heartbeat",
+]
+
 
 SITE_HEARTBEAT_REPORT_PREFIX = "/api/v1/site-heartbeat-reports/"
 PRIVATE_UPTIME_REPORT_PREFIX = "/api/v1/site-private-uptime-reports/"
@@ -93,10 +102,8 @@ def _send(
         or len(destination["write_token"]) != _WRITE_TOKEN_LENGTH
     ):
         raise ValueError("custd: site monitor requires a report path and write credential")
-    headers = {"Authorization": "Bearer " + destination["write_token"], "X-Custd-Sdk": IDENTITY}
-    if body is not None:
-        headers["Content-Type"] = "application/json"
-    return public_request(base_url, method, report_path, body, headers, timeout, no_redirect_transport)
+    headers = {"Authorization": "Bearer " + destination["write_token"]}
+    return send(PublicCaller(base_url, timeout, no_redirect_transport), method, report_path, body=body, headers=headers)
 
 
 def _origin(base_url: str) -> str:

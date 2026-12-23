@@ -1,10 +1,10 @@
+import { type OpenAppAccountSettingsOptions, openAppAccountSettings } from "./app-account.js";
+
 // Browser sign-in for app users: OAuth 2.0 authorization code with PKCE (RFC 7636).
 //
 // The app is a public client, so no client secret is involved. Pending sign-in
 // state and the token set live in sessionStorage by default. Tokens are never
 // placed in error messages.
-
-import { type OpenAppAccountSettingsOptions, openAppAccountSettings } from "./app-account.js";
 
 /** Sign-in block of the hosted app discovery file `/.well-known/custd.json`. */
 export type CustdDiscoverySignIn = {

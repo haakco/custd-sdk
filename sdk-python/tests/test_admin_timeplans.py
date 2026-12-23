@@ -5,6 +5,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import CustdClient
+from custd._wire import decode, plain
 from custd.admin_timeplans import (
     TimePlanAnnotationInput,
     TimePlanAnnotationSchema,
@@ -13,7 +14,6 @@ from custd.admin_timeplans import (
     TimePlanRedactionRequest,
     TimePlanRunRequest,
     TimePlanThresholdCue,
-    _body,
 )
 
 
@@ -29,7 +29,7 @@ class Transport:
 
 class TimePlanAdminClientTest(unittest.TestCase):
     def test_correction_request_uses_transition_uuid(self):
-        payload = _body(
+        payload = plain(
             TimePlanCommandRequest(
                 "command-1", "correction-1", 1, "append_correction", supersedesTransitionUuid="transition-1"
             )
@@ -39,9 +39,9 @@ class TimePlanAdminClientTest(unittest.TestCase):
         self.assertNotIn("supersedesTransitionId", payload)
 
     def test_request_dtos_omit_unset_optional_timestamps(self):
-        run_payload = _body(TimePlanRunRequest(planUuid="plan-1"))
-        command_payload = _body(TimePlanCommandRequest("command-1", "retry-1", 0, "start_run"))
-        annotation_payload = _body(TimePlanAnnotationInput(type="note", text="hello"))
+        run_payload = plain(TimePlanRunRequest(planUuid="plan-1"))
+        command_payload = plain(TimePlanCommandRequest("command-1", "retry-1", 0, "start_run"))
+        annotation_payload = plain(TimePlanAnnotationInput(type="note", text="hello"))
 
         self.assertEqual({"planUuid": "plan-1"}, run_payload)
         self.assertNotIn("clientOccurredAt", command_payload)
@@ -70,18 +70,16 @@ class TimePlanAdminClientTest(unittest.TestCase):
         self.assertEqual(
             {
                 "horizonMs": 60000,
-                "redistributionMode": "proportional_current",
-                "autoAdvance": False,
                 "annotationSchema": {"allowedTypes": ["note"], "fields": ["text"]},
                 "thresholdCues": [{"remainingMs": 5000, "severity": "warning"}],
                 "blocks": [],
             },
-            _body(definition),
+            plain(definition),
         )
 
     def test_a_value_this_sdk_does_not_know_decodes_unchanged(self):
-        cue = TimePlanThresholdCue.from_payload({"remainingMs": 5000, "severity": "urgent"})
-        schema = TimePlanAnnotationSchema.from_payload({"allowedTypes": ["checklist"]})
+        cue = decode(TimePlanThresholdCue, {"remainingMs": 5000, "severity": "urgent"})
+        schema = decode(TimePlanAnnotationSchema, {"allowedTypes": ["checklist"]})
 
         self.assertEqual("urgent", cue.severity)
         self.assertEqual(["checklist"], schema.allowedTypes)
@@ -94,6 +92,7 @@ class TimePlanAdminClientTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             TimePlanDefinition(
                 horizonMs=60000,
+                blocks=[],
                 thresholdCues=[
                     TimePlanThresholdCue(remainingMs=5000, severity="warning"),
                     TimePlanThresholdCue(remainingMs=5000, severity="critical"),
@@ -102,11 +101,12 @@ class TimePlanAdminClientTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             TimePlanDefinition(
                 horizonMs=60000,
+                blocks=[],
                 thresholdCues=[TimePlanThresholdCue(remainingMs=value, severity="warning") for value in range(17)],
             )
 
     def test_definition_answer_without_mode_or_auto_advance_uses_the_server_defaults(self):
-        definition = TimePlanDefinition.from_payload({"horizonMs": 60000, "blocks": []})
+        definition = decode(TimePlanDefinition, {"horizonMs": 60000, "blocks": []})
 
         self.assertEqual("proportional_current", definition.redistributionMode)
         self.assertIs(False, definition.autoAdvance)

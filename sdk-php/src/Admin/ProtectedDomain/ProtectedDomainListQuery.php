@@ -14,10 +14,4 @@ final readonly class ProtectedDomainListQuery
         public ?int $offset = null,
     ) {
     }
-
-    /** @return array<string, string|int|null> */
-    public function query(): array
-    {
-        return ['search' => $this->search, 'source' => $this->source, 'limit' => $this->limit, 'offset' => $this->offset];
-    }
 }

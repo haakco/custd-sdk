@@ -4,59 +4,62 @@
 
 declare(strict_types=1);
 
-namespace HaakCo\Custd\Admin\{{ area.php_namespace }};
+namespace {{ scope.declared }};
 
-{% if model.values %}
-/**
- * {{ model.doc | comment(' * ') }}
- * A value Custd adds later still decodes as a plain string.
- */
-final class {{ model.name }}
-{
-{% for v in model.values %}
-    public const {{ v | upper }} = '{{ v }}';
-{% endfor %}
-}
-{% else %}
-{% if model.received %}
-use HaakCo\Custd\Fields;
+{% for name in scope.imports %}
+use {{ name }};
+{% if loop.last %}
 
 {% endif %}
+{% endfor %}
 /**
  * {{ model.doc | comment(' * ') }}
  */
-final readonly class {{ model.name }}
+final readonly class {{ scope.short }}
 {
-{% for f in php_fields if f.doc or f.type.kind in ('list', 'map', 'enum') %}
+{% for name in helpers %}
+    use {{ name }};
+{% if loop.last %}
+
+{% endif %}
+{% endfor %}
+{% for p in properties if p.argument.doc %}
 {% if loop.first %}
     /**
 {% endif %}
-     * @param {{ f.type | php_doc }}{{ '|null' if f is php_optional }} ${{ f.wire }}{{ ' ' + f.doc if f.doc }}
+     * @param {{ p.argument.doc | comment('     *     ') }}
 {% if loop.last %}
      */
 {% endif %}
 {% endfor %}
+{% if properties %}
     public function __construct(
-{% for f in php_fields %}
-{% if f.required %}
-        public {{ f | php_type }} ${{ f.wire }},
-{% elif f.type.kind in ('list', 'map') %}
-        public array ${{ f.wire }} = [],
-{% else %}
-        public {{ f | php_type }} ${{ f.wire }} = null,
-{% endif %}
+{% for p in properties %}
+        {{ p.argument.declared('public ') }},
 {% endfor %}
     ) {
+{% if check %}
+        $this->{{ check }}();
+{% endif %}
     }
+{% else %}
+    public function __construct()
+    {
+    }
+{% endif %}
 {% if model.received %}
 
     public static function fromPayload(\stdClass $payload): self
     {
+{% if properties %}
         return new self(
-{% for f in php_fields %}
-            {{ f | php_read }},
+{% for p in properties %}
+            {{ p.read }},
 {% endfor %}
         );
+{% else %}
+        return new self();
+{% endif %}
     }
 {% endif %}
 {% if model.sent %}
@@ -64,19 +67,39 @@ final readonly class {{ model.name }}
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        $body = [
-{% for f in php_fields if f.required %}
-            '{{ f.wire }}' => $this->{{ f.wire }},
+{% set optional = properties | selectattr('is_sent') | rejectattr('always') | list %}
+        {{ '$body =' if optional else 'return' }} [
+{% for p in properties if p.always and p.is_sent %}
+            '{{ p.field.wire }}' => {{ p.sent }},
 {% endfor %}
         ];
-{% for f in php_fields if not f.required %}
-        if ($this->{{ f.wire }} !== {{ '[]' if f.type.kind in ('list', 'map') else 'null' }}) {
-            $body['{{ f.wire }}'] = $this->{{ f.wire }};
+{% for p in optional %}
+        if ($this->{{ p.argument.name }} !== null{{ " && $this->" ~ p.argument.name ~ " !== ''" if p.omit_empty }}) {
+            $body['{{ p.field.wire }}'] = {{ p.sent }};
         }
-{% endfor %}
+{% if loop.last %}
 
         return $body;
+{% endif %}
+{% endfor %}
     }
 {% endif %}
-}
+{% for p in properties if p.argument.secret %}
+{% if loop.first %}
+
+    /**
+     * Keeps secrets out of var_dump() and print_r().
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return [
+{%- endif %}
+'{{ p.argument.name }}' => '<redacted>'{{ ', ' if not loop.last }}
+{%- if loop.last %}
+] + get_object_vars($this);
+    }
 {% endif %}
+{% endfor %}
+}

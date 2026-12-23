@@ -14,15 +14,4 @@ final readonly class BucketVersionQuery
         public ?int $limit = null,
     ) {
     }
-
-    /** @return array<string, string|int|null> */
-    public function toQuery(): array
-    {
-        return [
-            'prefix' => $this->prefix,
-            'keyMarker' => $this->keyMarker,
-            'versionIdMarker' => $this->versionIdMarker,
-            'limit' => $this->limit,
-        ];
-    }
 }

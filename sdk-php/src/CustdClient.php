@@ -697,7 +697,7 @@ final class CustdClient
             }
 
             return RawIngest\RawIngestResult::fromPayload(
-                json_decode($result["body"], false, flags: JSON_THROW_ON_ERROR)
+                Fields::jsonObject(json_decode($result["body"], false, flags: JSON_THROW_ON_ERROR), "raw ingest response")
             );
         } catch (\UnexpectedValueException | \JsonException $error) {
             // The 202 arrived but its body cannot be read, so acceptance is unknown.

@@ -287,12 +287,12 @@ describe("site insights search rows, inspections and project context", () => {
       `PUT ${base}/site-domains/project-context`,
     ]);
     expect(sent[2]?.body).toEqual(tools.searchInspectionRequest);
-    expect(sent[5]?.body).toEqual({ brandNames: [], competitorDomains: [], markets: [] });
+    expect(sent[5]?.body).toEqual({});
   });
 
   it("sends the full project context for a named Site", async () => {
     const { domains, calls } = newDomains(respond(200, tools.projectContext));
-    await domains.setProjectContext({ siteUuid, ...tools.projectContextRequest });
+    await domains.setProjectContext(tools.projectContextRequest, { siteUuid });
     expect(calls()[0]).toEqual({
       route: `PUT ${base}/site-domains/project-context?siteUuid=${siteUuid}`,
       body: tools.projectContextRequest,
@@ -324,17 +324,16 @@ describe("site insights search rows, inspections and project context", () => {
       respond(200, technical),
       respond(200, regional),
     );
-    expect((await domains.setProjectContext({ siteUuid, hackerNewsEnabled: true })).hackerNewsEnabled).toBe(true);
+    expect((await domains.setProjectContext({ hackerNewsEnabled: true }, { siteUuid })).hackerNewsEnabled).toBe(true);
     await domains.setProjectContext({ hackerNewsEnabled: false });
     expect(await domains.getRegionalTrends(siteUuid, { companySlug: "acme" })).toEqual(technical);
     expect((await domains.getRegionalTrends()).technical).toBeUndefined();
-    const emptyContext = { brandNames: [], competitorDomains: [], markets: [] };
     expect(calls()).toEqual([
       {
         route: `PUT ${base}/site-domains/project-context?siteUuid=${siteUuid}`,
-        body: { ...emptyContext, hackerNewsEnabled: true },
+        body: { hackerNewsEnabled: true },
       },
-      { route: `PUT ${base}/site-domains/project-context`, body: { ...emptyContext, hackerNewsEnabled: false } },
+      { route: `PUT ${base}/site-domains/project-context`, body: { hackerNewsEnabled: false } },
       { route: `GET ${base}/site-domains/regional-trends?siteUuid=${siteUuid}&companySlug=acme`, body: undefined },
       { route: `GET ${base}/site-domains/regional-trends`, body: undefined },
     ]);

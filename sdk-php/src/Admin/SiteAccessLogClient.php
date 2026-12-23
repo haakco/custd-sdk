@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Admin;
 
 use HaakCo\Custd\Admin\SiteDomain\AccessLogHourReplay;
+use HaakCo\Custd\Admin\SiteDomain\AccessLogHourReplayRequest;
 use HaakCo\Custd\Admin\SiteDomain\SiteAIVisibility;
 use HaakCo\Custd\Admin\SiteDomain\SiteTraffic;
+use HaakCo\Custd\Path;
 
 /**
  * SiteAccessLogClient reads a domain's traffic from its access logs and asks for an hour of logs
@@ -19,7 +21,7 @@ final class SiteAccessLogClient
     /** The problem code of the 400 returned unless hourStart starts a finished UTC hour of the last 28 days. */
     public const ACCESS_LOG_HOUR_INVALID_CODE = 'access_log_hour_invalid';
 
-    public function __construct(private readonly SiteDomainHttp $http)
+    public function __construct(private readonly ApiHttp $http)
     {
     }
 
@@ -51,22 +53,20 @@ final class SiteAccessLogClient
     {
         $utc = \DateTimeImmutable::createFromInterface($hourStart)->setTimezone(new \DateTimeZone('UTC'));
 
-        return AccessLogHourReplay::fromPayload($this->http->send(
+        return AccessLogHourReplay::fromPayload($this->http->object(
             'POST',
-            '/admin/access-log-hours/replay',
+            '/api/v1/admin/access-log-hours/replay',
             [],
-            null,
-            ['hourStart' => $utc->format('Y-m-d\TH:i:s\Z')]
+            (new AccessLogHourReplayRequest($utc->format('Y-m-d\TH:i:s\Z')))->serialise(),
         ));
     }
 
     private function read(string $domainUuid, string $route, ?string $from, ?string $to, ?string $companySlug): \stdClass
     {
-        return $this->http->send(
+        return $this->http->object(
             'GET',
-            SiteDomainHttp::item($domainUuid) . $route,
-            SiteDomainHttp::query(['from' => $from, 'to' => $to]),
-            $companySlug
+            '/api/v1/site-domains/' . Path::segment($domainUuid) . $route,
+            ['from' => $from, 'to' => $to, 'companySlug' => $companySlug],
         );
     }
 }

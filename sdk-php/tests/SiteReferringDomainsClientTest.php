@@ -70,7 +70,7 @@ final class SiteReferringDomainsClientTest extends TestCase
         self::assertNull($outside->authority->hosts);
         self::assertSame(SiteLinkSourceStatus::UNAVAILABLE, $outside->lost->status);
         self::assertSame([
-            'GET ' . self::BASE . '?domain=example.com&siteUuid=s-1',
+            'GET ' . self::BASE . '?siteUuid=s-1&domain=example.com',
             'GET ' . self::BASE . '?domain=rival.example&companySlug=acme',
             'GET ' . self::BASE . '?domain=shop.example.dev',
         ], array_column($calls, 'route'));

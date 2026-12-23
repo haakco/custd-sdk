@@ -11,33 +11,33 @@ function clientReplying(body: unknown): CustdClient {
 }
 
 describe("ingest operations decoding", () => {
-  it("maps capitalized cleanup approvals and null lists", async () => {
+  it("keeps the cleanup approval and empties a null list", async () => {
     const job = await clientReplying({
       jobUuid: "job-1",
       status: "queued",
       items: null,
-      approval: { Identity: "ops@example.com", ExpiresAt: "2026-11-27T00:00:00Z" },
+      approval: { identity: "ops@example.com", expiresAt: "2026-11-27T00:00:00Z" },
     }).ingestOperations.getCleanupJob("job-1");
     expect(job.items).toEqual([]);
     expect(job.approval).toEqual({ identity: "ops@example.com", expiresAt: "2026-11-27T00:00:00Z" });
   });
 
-  it("wraps the bare alert array and renames its type to severity", async () => {
+  it("wraps the bare alert array", async () => {
     const list = await clientReplying([
       { id: "all-ok", type: "info", title: "OK", message: "" },
     ]).ingestOperations.monitoringAlerts();
-    expect(list.alerts).toEqual([{ id: "all-ok", severity: "info", title: "OK", message: "" }]);
+    expect(list.alerts).toEqual([{ id: "all-ok", type: "info", title: "OK", message: "" }]);
   });
 
-  it("maps snake-case monitoring counters and the integrity orphan list", async () => {
+  it("keeps the monitoring counters and empties a null integrity list", async () => {
     const summary = await clientReplying({
       ingest_requests_total: 5,
       raw_storage_s3_total: 2,
     }).ingestOperations.monitoringSummary();
-    expect(summary.ingestRequestsTotal).toBe(5);
-    expect(summary.rawStorageS3Total).toBe(2);
+    expect(summary.ingest_requests_total).toBe(5);
+    expect(summary.raw_storage_s3_total).toBe(2);
     const integrity = await clientReplying({ checkedCount: 3, orphanedUUIDs: null }).ingestOperations.checkIntegrity();
-    expect(integrity).toEqual({ checkedCount: 3, orphanedUuids: [] });
+    expect(integrity).toEqual({ checkedCount: 3, orphanedUUIDs: [] });
   });
 });
 
@@ -47,7 +47,7 @@ describe("acting company", () => {
     jobUuid: "job-1",
     status: "queued",
     items: null,
-    approval: { Identity: "ops@example.com", ExpiresAt: "2026-11-27T00:00:00Z" },
+    approval: { identity: "ops@example.com", expiresAt: "2026-11-27T00:00:00Z" },
     jobs: null,
     grants: [],
   };

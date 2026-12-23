@@ -1,3 +1,4 @@
+import { type CurrentAppProfile, CurrentAppProfileCalls, type CurrentAppProfileField } from "./app-account-calls.js";
 import {
   optionalString,
   requireBoolean,
@@ -5,6 +6,7 @@ import {
   requireRecord,
   requireString,
 } from "./response-validation.js";
+import type { ApplicationProfileAddress } from "./shared-types.js";
 
 function appHttpsUrl(value: string): URL {
   const url = new URL(value);
@@ -127,44 +129,6 @@ export class AppAccountEntryError extends Error {
   }
 }
 
-export type CurrentAppProfileField = {
-  fieldKey: string;
-  value?: string;
-  present: boolean;
-  /** Remains true after an explicit clear so apps do not import the old value again. */
-  initialized: boolean;
-  required: boolean;
-  editableBy: string;
-  editable: boolean;
-};
-
-/**
- * A postal address on the profile API. `country` is ISO 3166-1 alpha-2. `formatted` is derived by Custd
- * on read and ignored on write; writing an address whose parts are all empty clears it.
- */
-export type ApplicationProfileAddress = {
-  streetAddress?: string;
-  locality?: string;
-  region?: string;
-  postalCode?: string;
-  country?: string;
-  formatted?: string;
-};
-
-export type CurrentAppProfile = {
-  fields: CurrentAppProfileField[];
-  address?: ApplicationProfileAddress;
-  /** False until Custd can verify a phone number; a stored number is the person's own claim. */
-  phoneNumberVerified: boolean;
-  managedPhoto?: boolean;
-};
-
-/** An empty `value` clears an optional field. A given `address` replaces the stored one. */
-export type CurrentAppProfileUpdate = {
-  values?: { fieldKey: string; value: string }[];
-  address?: ApplicationProfileAddress;
-};
-
 export type CurrentAppProfileClientConfig = {
   /** The Custd API base URL; a path prefix, such as a same-origin proxy's, is kept. */
   apiBaseUrl: string;
@@ -180,16 +144,22 @@ export class CurrentAppProfileError extends Error {
   }
 }
 
-const profilePath = "/api/v1/app/profile";
-const photoPath = `${profilePath}/photo`;
+const photoPath = "/app/profile/photo";
 const maxPhotoBytes = 256 * 1024;
-const profileContext = "current app profile";
 
-export class CurrentAppProfileClient {
+export class CurrentAppProfileClient extends CurrentAppProfileCalls {
   private readonly baseUrl: string;
   private readonly fetch: typeof globalThis.fetch;
 
   constructor(private readonly config: CurrentAppProfileClientConfig) {
+    super(async (method, path, body, options) => {
+      const response = await this.send(path, {
+        method,
+        ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
+        signal: options?.signal,
+      });
+      return decodeProfile(await response.json()) as never;
+    });
     const base = appHttpsUrl(config.apiBaseUrl);
     if (base.search || base.hash)
       throw new TypeError("custd: app profile API base URL must not carry a query or fragment");
@@ -197,29 +167,8 @@ export class CurrentAppProfileClient {
     this.fetch = config.fetch ?? globalThis.fetch.bind(globalThis);
   }
 
-  read(): Promise<CurrentAppProfile> {
-    return this.profile(profilePath, { method: "GET" });
-  }
-
-  update(update: CurrentAppProfileUpdate): Promise<CurrentAppProfile> {
-    return this.writeFields("PATCH", update);
-  }
-
-  /** Fill only previously uninitialized fields and return the current profile. */
-  initialize(update: CurrentAppProfileUpdate): Promise<CurrentAppProfile> {
-    return this.writeFields("POST", update);
-  }
-
-  private writeFields(method: "PATCH" | "POST", update: CurrentAppProfileUpdate): Promise<CurrentAppProfile> {
-    return this.profile(profilePath, {
-      method,
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(update),
-    });
-  }
-
   async readPhoto(): Promise<Blob> {
-    const response = await this.request(photoPath, { method: "GET" });
+    const response = await this.send(photoPath, { method: "GET" });
     const photo = await response.blob();
     validatePhoto(photo);
     return photo;
@@ -234,25 +183,17 @@ export class CurrentAppProfileClient {
     return this.writePhoto("POST", photo);
   }
 
-  private writePhoto(method: "PUT" | "POST", photo: Blob): Promise<CurrentAppProfile> {
+  private async writePhoto(method: "PUT" | "POST", photo: Blob): Promise<CurrentAppProfile> {
     validatePhoto(photo);
-    return this.profile(photoPath, { method, headers: { "Content-Type": photo.type }, body: photo });
-  }
-
-  removePhoto(): Promise<CurrentAppProfile> {
-    return this.profile(photoPath, { method: "DELETE" });
-  }
-
-  private async profile(path: string, init: RequestInit): Promise<CurrentAppProfile> {
-    const response = await this.request(path, init);
+    const response = await this.send(photoPath, { method, headers: { "Content-Type": photo.type }, body: photo });
     return decodeProfile(await response.json());
   }
 
-  private async request(path: string, init: RequestInit): Promise<Response> {
+  private async send(path: string, init: RequestInit): Promise<Response> {
     const response = await requestWithAppGrant(
       this.fetch,
       await this.config.accessToken(),
-      new URL(`${this.baseUrl}${path}`),
+      new URL(`${this.baseUrl}/api/v1${path}`),
       init,
     );
     if (!response.ok) throw new CurrentAppProfileError(response.status);
@@ -277,6 +218,8 @@ function validatePhoto(photo: Blob): void {
     throw new TypeError("custd: app profile photo must be PNG or WebP and at most 256 KiB");
   }
 }
+
+const profileContext = "current app profile";
 
 function decodeProfile(json: unknown): CurrentAppProfile {
   const record = requireRecord(json, profileContext);

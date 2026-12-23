@@ -19,9 +19,6 @@ final readonly class CleanupJobCreateRequest
         public array $approvedS3Prefixes,
         public CleanupApproval $approval,
         public ?string $tenantSlug = null,
-        public ?string $eventTypeSlug = null,
-        public ?string $startedAt = null,
-        public ?string $endedAt = null,
         public ?array $jetStream = null,
     ) {
     }
@@ -37,15 +34,6 @@ final readonly class CleanupJobCreateRequest
         ];
         if ($this->tenantSlug !== null) {
             $body['tenantSlug'] = $this->tenantSlug;
-        }
-        if ($this->eventTypeSlug !== null) {
-            $body['eventTypeSlug'] = $this->eventTypeSlug;
-        }
-        if ($this->startedAt !== null) {
-            $body['startedAt'] = $this->startedAt;
-        }
-        if ($this->endedAt !== null) {
-            $body['endedAt'] = $this->endedAt;
         }
         if ($this->jetStream !== null) {
             $body['jetStream'] = array_map(static fn (CleanupJetStreamSelection $item): array => $item->serialise(), $this->jetStream);

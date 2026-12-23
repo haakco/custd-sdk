@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import schemaAudit from "../../contract-fixtures/schema-audit.json";
-import type { ClientSetupManifest } from "./admin-client-setup.js";
+import type { ClientSetupManifest } from "./admin-client-setup-calls.js";
 import {
   CustdClient,
   CustdRequestError,
@@ -647,7 +647,7 @@ describe("CustdClient admin schema audit", () => {
       getToken: () => "admin-token",
       fetch: fetchImpl as unknown as typeof fetch,
     });
-    const refusal = client.admin.schemas.audit();
+    const refusal = client.admin.schemas.audit("acme");
     await expect(refusal).rejects.toBeInstanceOf(CustdRequestError);
     await expect(refusal).rejects.toMatchObject({ status: problem.status, code });
   });

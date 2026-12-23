@@ -23,8 +23,10 @@ final readonly class NotificationWebhookSecret
      * @param string $updatedAt When the subscription last changed.
      * @param string $uuid Subscription UUID.
      * @param string|null $appSlug App whose events are sent; needs eventTypes and kind webhook.
-     * @param string|null $environmentId Environment UUID whose events are sent; needs eventTypes and kind webhook.
-     * @param list<string> $eventTypes Event types to send; required with appSlug or environmentId, refused without.
+     * @param string|null $environmentId Environment UUID whose events are sent; needs eventTypes and kind
+     *     webhook.
+     * @param list<string> $eventTypes Event types to send; required with appSlug or environmentId, refused
+     *     without.
      */
     public function __construct(
         public string $createdAt,
@@ -32,7 +34,7 @@ final readonly class NotificationWebhookSecret
         public string $endpoint,
         public string $kind,
         public string $name,
-        public string $signingSecret,
+        #[\SensitiveParameter] public string $signingSecret,
         public string $updatedAt,
         public string $uuid,
         public ?string $appSlug = null,
@@ -56,5 +58,15 @@ final readonly class NotificationWebhookSecret
             Fields::optionalString($payload, 'environmentId'),
             Fields::optionalStrings($payload, 'eventTypes') ?? [],
         );
+    }
+
+    /**
+     * Keeps secrets out of var_dump() and print_r().
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return ['signingSecret' => '<redacted>'] + get_object_vars($this);
     }
 }

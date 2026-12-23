@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import type { ApplicationPrincipalTarget, AudienceGrantRequest, PrincipalAudiences } from "./index";
-import { CustdClient } from "./index";
+import {
+  type ApplicationPrincipalTarget,
+  type AudienceGrantRequest,
+  CustdClient,
+  type PrincipalAudiences,
+} from "./index";
 
 const target: ApplicationPrincipalTarget = {
   projectId: "project/1",

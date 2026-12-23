@@ -53,8 +53,8 @@ describe("CustdClient time-plan admin", () => {
     expect(history.transitions[0]?.type).toBe("start_run");
     expect(annotation.uuid).toBe("annotation-1");
     expect(fetchMock.mock.calls.map((call) => call[0])).toEqual([
-      "http://localhost:8080/api/v1/admin/time-plans?companySlug=acme&limit=25",
-      "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/history?companySlug=acme&limit=10",
+      "http://localhost:8080/api/v1/admin/time-plans?limit=25&companySlug=acme",
+      "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/history?limit=10&companySlug=acme",
       "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/annotations?companySlug=acme",
       "http://localhost:8080/api/v1/admin/time-plans/runs/run-1/annotations/annotation-1/redact?companySlug=acme",
     ]);

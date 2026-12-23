@@ -4,20 +4,12 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Reporting;
 
-use HaakCo\Custd\Admin\ReportingPack\ReportingPackPreviewRequest;
+use HaakCo\Custd\Admin\ReportingPack\ReportingDraftPreviewRequest;
 use HaakCo\Custd\Fields;
-use HaakCo\Custd\MetadataRecorder;
-use HaakCo\Custd\Problem;
-use HaakCo\Custd\Reporting\Data\DashboardDefinition;
-use HaakCo\Custd\Reporting\Data\JobResponse;
-use HaakCo\Custd\Reporting\Data\PreparedDataOutput;
-use HaakCo\Custd\Reporting\Data\PreparedDataOutputListResponse;
+use HaakCo\Custd\Path;
+use HaakCo\Custd\QueryHttp;
 use HaakCo\Custd\Reporting\Data\PreparedDataQueryEnvelope;
-use HaakCo\Custd\Reporting\Data\PreparedDataReceipt;
 use HaakCo\Custd\Reporting\Data\ReportingQueryDocument;
-use HaakCo\Custd\Reporting\Data\ReportExportCancelRequest;
-use HaakCo\Custd\Reporting\Data\ReportExportCreateRequest;
-use HaakCo\Custd\Reporting\Data\ReportExportList;
 use HaakCo\Custd\Reporting\Data\ReportingQueryRequest;
 use HaakCo\Custd\Reporting\Data\SubjectInsightRequest;
 use HaakCo\Custd\Reporting\Data\SubjectInsightResponse;
@@ -30,69 +22,15 @@ use HaakCo\Custd\Reporting\Data\SubjectInsightResponse;
  */
 final class Client
 {
+    use ClientOperations;
+
     private const MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024;
 
-    /** @var callable|null */
-    private $httpClient;
+    private readonly QueryHttp $http;
 
-    public function __construct(
-        private readonly string $baseUrl,
-        private readonly string $token,
-        ?callable $httpClient = null
-    ) {
-        $this->httpClient = $httpClient;
-    }
-
-    /**
-     * Get one dashboard definition.
-     */
-    public function dashboard(string $key): DashboardDefinition
+    public function __construct(string $baseUrl, #[\SensitiveParameter] string $token, ?callable $httpClient = null)
     {
-        return DashboardDefinition::fromPayload($this->object("GET", "/api/v1/reporting/dashboards/" . rawurlencode($key)));
-    }
-
-    /**
-     * Queue a report export of 1 to 8 formats.
-     */
-    public function createExport(ReportExportCreateRequest $request): JobResponse
-    {
-        if ($request->dashboardKey === "" || count($request->formats) < 1 || count($request->formats) > 8) {
-            throw new \InvalidArgumentException("custd: report export requires a dashboard key and 1 to 8 formats");
-        }
-
-        return JobResponse::fromPayload($this->object("POST", "/api/v1/reporting/exports", $request->serialise()));
-    }
-
-    /**
-     * List the tenant's report exports, newest first; the server accepts a limit of 1 to 100.
-     */
-    public function listExports(int $limit = 50): ReportExportList
-    {
-        if ($limit < 1 || $limit > 100) {
-            throw new \InvalidArgumentException("custd: report export limit must be between 1 and 100");
-        }
-
-        return ReportExportList::fromPayload($this->object("GET", "/api/v1/reporting/exports?limit={$limit}"));
-    }
-
-    /**
-     * Get one report export.
-     */
-    public function getExport(string $exportId): JobResponse
-    {
-        self::validateUuid($exportId, "exportId");
-
-        return JobResponse::fromPayload($this->object("GET", "/api/v1/reporting/exports/" . rawurlencode($exportId)));
-    }
-
-    /**
-     * Cancel a queued or running report export.
-     */
-    public function cancelExport(string $exportId, ReportExportCancelRequest $request = new ReportExportCancelRequest()): JobResponse
-    {
-        self::validateUuid($exportId, "exportId");
-
-        return JobResponse::fromPayload($this->object("POST", "/api/v1/reporting/exports/" . rawurlencode($exportId) . "/cancel", $request->serialise()));
+        $this->http = new QueryHttp($baseUrl, $token, $httpClient, 'reporting', RequestException::class);
     }
 
     /**
@@ -102,7 +40,7 @@ final class Client
     {
         self::validateUuid($exportId, "exportId");
         self::validateUuid($artifactId, "artifactId");
-        $response = $this->rawRequest("GET", "/api/v1/reporting/exports/" . rawurlencode($exportId) . "/artifacts/" . rawurlencode($artifactId));
+        $response = $this->http->bytes("GET", "/api/v1/reporting/exports/" . Path::segment($exportId) . "/artifacts/" . Path::segment($artifactId));
         if (strlen($response) > self::MAX_DOWNLOAD_BYTES) {
             throw new \RuntimeException("custd: report export download exceeds 64 MiB");
         }
@@ -115,16 +53,16 @@ final class Client
      */
     public function query(ReportingQueryRequest $request): RenderedWidgetData
     {
-        return self::renderedWidgetData($this->object("POST", "/api/v1/reporting/query", $request->serialise()));
+        return self::renderedWidgetData($this->http->object("POST", "/api/v1/reporting/query", [], $request->serialise()));
     }
 
     /**
      * Render one query against a pack definition that has not been published. The tenant must be
      * the credential's own unless the caller is a system administrator.
      */
-    public function previewDraft(ReportingPackPreviewRequest $request): RenderedWidgetData
+    public function previewDraft(ReportingDraftPreviewRequest $request): RenderedWidgetData
     {
-        return self::renderedWidgetData($this->object("POST", "/api/v1/reporting/draft-preview", $request->serialise()));
+        return self::renderedWidgetData($this->http->object("POST", "/api/v1/reporting/draft-preview", [], $request->serialise()));
     }
 
     /**
@@ -133,38 +71,10 @@ final class Client
     public function subjectInsight(SubjectInsightRequest $request): SubjectInsightResponse
     {
         self::validateSubjectInsightRequest($request);
-        $payload = $this->object("POST", "/api/v1/reporting/insights/subject", $request->serialise());
+        $payload = $this->http->object("POST", "/api/v1/reporting/insights/subject", [], $request->serialise());
         self::refuseUnsafeTrust(Fields::object($payload, "data"));
 
         return SubjectInsightResponse::fromPayload($payload);
-    }
-
-    /**
-     * Get a prepared-data processing receipt.
-     */
-    public function receipt(string $receiptUuid): PreparedDataReceipt
-    {
-        self::validateUuid($receiptUuid, "receiptUuid");
-
-        return PreparedDataReceipt::fromPayload($this->object("GET", "/api/v1/processing/" . rawurlencode($receiptUuid)));
-    }
-
-    /**
-     * List the tenant's prepared data outputs.
-     */
-    public function outputs(): PreparedDataOutputListResponse
-    {
-        return PreparedDataOutputListResponse::fromPayload($this->object("GET", "/api/v1/reporting/outputs"));
-    }
-
-    /**
-     * Get one prepared data output's status.
-     */
-    public function output(string $outputUuid): PreparedDataOutput
-    {
-        self::validateUuid($outputUuid, "outputUuid");
-
-        return PreparedDataOutput::fromPayload($this->object("GET", "/api/v1/reporting/outputs/" . rawurlencode($outputUuid)));
     }
 
     /**
@@ -175,7 +85,7 @@ final class Client
     {
         self::validateUuid($outputUuid, "outputUuid");
         $body = $request instanceof ReportingQueryDocument ? $request->json : $request->serialise();
-        $payload = $this->object("POST", "/api/v1/reporting/outputs/" . rawurlencode($outputUuid) . "/query", $body);
+        $payload = $this->http->object("POST", "/api/v1/reporting/outputs/" . Path::segment($outputUuid) . "/query", [], $body);
         self::refuseUnsafeTrust(Fields::object($payload, "data"));
 
         return PreparedDataQueryEnvelope::fromPayload($payload);
@@ -200,48 +110,6 @@ final class Client
         if (self::containsUnsafeTrustKey($data->trust ?? null)) {
             throw new \RuntimeException("custd: unsafe reporting trust diagnostics");
         }
-    }
-
-    /** @param array<string, mixed>|string|null $body A string is already-encoded JSON. */
-    private function object(string $method, string $path, array|string|null $body = null): \stdClass
-    {
-        $responseBody = $this->rawRequest($method, $path, $body === [] ? null : $body);
-
-        return Fields::jsonObject(
-            $responseBody === "" ? new \stdClass() : json_decode($responseBody, false, flags: JSON_THROW_ON_ERROR),
-            "reporting response",
-        );
-    }
-
-    /** @param array<string, mixed>|string|null $body */
-    private function rawRequest(string $method, string $path, array|string|null $body = null): string
-    {
-        if ($this->httpClient === null) {
-            throw new \RuntimeException("custd: reporting requires an admin_http_client transport");
-        }
-        $request = $this->httpClient;
-        try {
-            $response = $request($method, $this->baseUrl . $path, $body, $this->token);
-        } catch (RequestException $error) {
-            throw $error;
-        } catch (\Throwable $error) {
-            throw new RequestException("custd: reporting transport unavailable", null, "transport_unavailable", "bounded", null, $error);
-        }
-        MetadataRecorder::capture($response["headers"] ?? null);
-        $status = (int) ($response["status"] ?? 0);
-        if ($status >= 400) {
-            $decoded = json_decode((string) ($response["body"] ?? ""), true);
-            $problem = is_array($decoded) ? $decoded : [];
-            $retryability = in_array($problem["retryability"] ?? null, ["none", "bounded"], true)
-                ? $problem["retryability"]
-                : (($status === 429 || $status >= 500) ? "bounded" : "none");
-            $nextAction = is_array($problem["nextAction"] ?? null) ? $problem["nextAction"] : null;
-            $code = is_string($problem["code"] ?? null) ? $problem["code"] : null;
-            $detail = is_string($problem["detail"] ?? null) ? $problem["detail"] : "custd: reporting request failed with status {$status}";
-            throw new RequestException($detail, $status, $code, $retryability, $nextAction, null, Problem::fromArray($problem));
-        }
-        $responseBody = $response["body"] ?? "";
-        return $status === 204 ? "" : (string) $responseBody;
     }
 
     private static function containsUnsafeTrustKey(mixed $value): bool

@@ -31,7 +31,7 @@ final class RequestException extends \RuntimeException
     ) {
         $this->requestId = $status === null
             ? ''
-            : MetadataRecorder::refusalRequestId($problem->requestId ?? '', $problem->traceId ?? '');
+            : MetadataRecorder::refusalRequestId($problem->traceId ?? '');
         parent::__construct($message, 0, $previous);
     }
 

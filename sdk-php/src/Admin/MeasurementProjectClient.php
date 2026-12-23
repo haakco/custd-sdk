@@ -8,9 +8,6 @@ use HaakCo\Custd\Admin\Measurement\MeasurementObservationBulkRequest;
 use HaakCo\Custd\Admin\Measurement\MeasurementObservationBulkResponse;
 use HaakCo\Custd\Admin\Measurement\MeasurementObservationCSVImportRequest;
 use HaakCo\Custd\Admin\Measurement\MeasurementObservationRow;
-use HaakCo\Custd\Admin\Measurement\MeasurementProject;
-use HaakCo\Custd\Admin\Measurement\MeasurementProjectCreateRequest;
-use HaakCo\Custd\Admin\Measurement\MeasurementProjectListResponse;
 
 /**
  * MeasurementProjectClient creates, lists and reads a tenant's measurement projects and submits their
@@ -20,37 +17,8 @@ use HaakCo\Custd\Admin\Measurement\MeasurementProjectListResponse;
  */
 final class MeasurementProjectClient
 {
-    private readonly ApiHttp $http;
-
-    /** @param string|callable():string $token Bearer token, or a provider run per request. */
-    public function __construct(string $baseUrl, string|callable $token, ?callable $transport = null)
-    {
-        $this->http = new ApiHttp($baseUrl, $token, $transport);
-    }
-
-    /**
-     * Create a measurement project.
-     */
-    public function create(MeasurementProjectCreateRequest $request, ?string $companySlug = null): MeasurementProject
-    {
-        return MeasurementProject::fromPayload($this->http->object('POST', '/api/v1/admin/measurement/projects', ['companySlug' => $companySlug], $request->serialise()));
-    }
-
-    /**
-     * List measurement projects.
-     */
-    public function list(?string $companySlug = null): MeasurementProjectListResponse
-    {
-        return MeasurementProjectListResponse::fromPayload($this->http->object('GET', '/api/v1/admin/measurement/projects', ['companySlug' => $companySlug], null));
-    }
-
-    /**
-     * Get a measurement project.
-     */
-    public function get(string $projectUuid, ?string $companySlug = null): MeasurementProject
-    {
-        return MeasurementProject::fromPayload($this->http->object('GET', '/api/v1/admin/measurement/projects/' . rawurlencode($projectUuid), ['companySlug' => $companySlug], null));
-    }
+    use ApiClient;
+    use MeasurementProjectClientOperations;
 
     /**
      * Submit one observation.

@@ -51,27 +51,27 @@ export const ingestRows: RowArea = {
     {
       id: "ingest-api GET /api/v1/diagnostics/buffers",
       response: reply(snapshot),
-      call: (c) => c.custd.ingestOperations.diagnostics("buffers"),
+      call: (c) => c.custd.ingestOperations.getDiagnosticsBuffers(),
     },
     {
       id: "ingest-api GET /api/v1/diagnostics/database",
       response: reply(snapshot),
-      call: (c) => c.custd.ingestOperations.diagnostics("database"),
+      call: (c) => c.custd.ingestOperations.getDiagnosticsDatabase(),
     },
     {
       id: "ingest-api GET /api/v1/diagnostics/ingest",
       response: reply(snapshot),
-      call: (c) => c.custd.ingestOperations.diagnostics("ingest"),
+      call: (c) => c.custd.ingestOperations.getDiagnosticsIngest(),
     },
     {
       id: "ingest-api GET /api/v1/diagnostics/reporting",
       response: reply(snapshot),
-      call: (c) => c.custd.ingestOperations.diagnostics("reporting"),
+      call: (c) => c.custd.ingestOperations.getDiagnosticsReporting(),
     },
     {
       id: "ingest-api GET /api/v1/diagnostics/segments",
       response: reply(snapshot),
-      call: (c) => c.custd.ingestOperations.diagnostics("segments"),
+      call: (c) => c.custd.ingestOperations.getDiagnosticsSegments(),
     },
     {
       id: "ingest-api GET /api/v1/monitoring/alerts",

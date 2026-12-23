@@ -1,64 +1,9 @@
-// PrivacyErasureClient owns per-tenant subject erasure requests. Erasures
-// are forward-only. This client owns bounded polling and the single supported
-// force-recovery attempt so product integrations do not recreate that workflow.
-
-import type { RequestOptions } from "./index.js";
-
-// PrivacyErasureSelector identifies the subject: one value or a list of
-// values. The values are server-side identifiers; the SDK must not log them.
-export type PrivacyErasureSelector = {
-  type: string;
-  value?: string;
-  values?: string[];
-};
-
-// PrivacyErasure is the read model of one erasure request: its status plus
-// the rewrite, SLA and archive-propagation rollups.
-export type PrivacyErasure = {
-  requestUuid: string;
-  status: string;
-  selectorType: string;
-  selectorDisplay: string;
-  source?: string;
-  requestedBy?: string;
-  matchedEventCount: number;
-  redactedEventCount: number;
-  affectedSegmentCount: number;
-  rewriteCount?: number;
-  pendingRewriteCount?: number;
-  rewritingRewriteCount?: number;
-  rewrittenRewriteCount?: number;
-  recompactedRewriteCount?: number;
-  failedRewriteCount?: number;
-  oldestPendingRewriteAt?: string;
-  latestRecompactedAt?: string;
-  archiveRecompactedAt?: string;
-  s3PropagationLagSeconds?: number;
-  latestFailureReason?: string;
-  slaDeadlineAt?: string;
-  slaState?: string;
-  forceRequestedAt?: string;
-  createdAt?: string;
-  updatedAt?: string;
-};
-
-export type PrivacyErasureCreateRequest = {
-  companySlug: string;
-  selector: PrivacyErasureSelector;
-  reason: string;
-  redactionId: string;
-  forceNow?: boolean;
-};
-
-export type PrivacyErasureListResponse = {
-  requests: PrivacyErasure[];
-};
-
-export type PrivacyErasureState = {
-  request?: PrivacyErasure;
-  safe_next_action?: string;
-  safe_next_action_code?: string;
-};
+import {
+  type PrivacyErasure,
+  PrivacyErasureCalls,
+  type PrivacyErasureCreateRequest,
+} from "./admin-privacy-erasure-calls.js";
+import type { ApiRequester, RequestOptions } from "./request.js";
 
 export type PrivacyErasureWaitOptions = RequestOptions & {
   maxPolls?: number;
@@ -82,52 +27,15 @@ export class PrivacyErasureError extends Error {
   }
 }
 
-type AdminRequester = <T>(method: string, path: string, body?: unknown, options?: RequestOptions) => Promise<T>;
-
-export class PrivacyErasureClient {
-  constructor(private readonly request: AdminRequester) {}
-
-  create(body: PrivacyErasureCreateRequest, options?: RequestOptions): Promise<PrivacyErasure> {
-    return classifiedRequest(() => this.request("POST", "/privacy/erasures", body, options), "create_request_failed");
-  }
-
-  async list(companySlug: string, options?: RequestOptions): Promise<PrivacyErasureListResponse> {
-    const list = await classifiedRequest(
-      () =>
-        this.request<PrivacyErasureListResponse>(
-          "GET",
-          `/privacy/erasures?companySlug=${encodeURIComponent(companySlug)}`,
-          undefined,
-          options,
-        ),
-      "list_request_failed",
-    );
-    return { requests: list.requests ?? [] };
-  }
-
-  get(companySlug: string, requestUuid: string, options?: RequestOptions): Promise<PrivacyErasure> {
-    return classifiedRequest(
-      () =>
-        this.request(
-          "GET",
-          `/privacy/erasures/${encodeURIComponent(requestUuid)}?companySlug=${encodeURIComponent(companySlug)}`,
-          undefined,
-          options,
-        ),
-      "get_request_failed",
-    );
-  }
-
-  force(companySlug: string, requestUuid: string, options?: RequestOptions): Promise<PrivacyErasureState> {
-    return classifiedRequest(
-      () =>
-        this.request(
-          "POST",
-          `/privacy/erasures/${encodeURIComponent(requestUuid)}/force?companySlug=${encodeURIComponent(companySlug)}`,
-          undefined,
-          options,
-        ),
-      "force_request_failed",
+/**
+ * PrivacyErasureClient owns per-tenant subject erasure requests. Erasures
+ * are forward-only. This client owns bounded polling and the single supported
+ * force-recovery attempt so product integrations do not recreate that workflow.
+ */
+export class PrivacyErasureClient extends PrivacyErasureCalls {
+  constructor(request: ApiRequester) {
+    super((method, path, ...rest) =>
+      classifiedRequest(() => request(method, path, ...rest), `${attempted(method, path)}_request_failed`),
     );
   }
 
@@ -147,7 +55,7 @@ export class PrivacyErasureClient {
   ): Promise<PrivacyErasure> {
     const maxPolls = options.maxPolls ?? 60;
     const pollIntervalMs = options.pollIntervalMs ?? 1_000;
-    let current = options.initialRequest;
+    let current: PrivacyErasure | null | undefined = options.initialRequest;
     let forced = false;
     for (let poll = 0; poll < maxPolls; poll += 1) {
       if (!current || poll > 0 || options.initialRequest) {
@@ -176,6 +84,11 @@ export class PrivacyErasureClient {
       "Custd privacy erasure did not complete within the polling limit",
     );
   }
+}
+
+function attempted(method: string, path: string): string {
+  if (method === "POST") return path.includes("/force?") ? "force" : "create";
+  return path.includes("/erasures/") ? "get" : "list";
 }
 
 async function classifiedRequest<T>(request: () => Promise<T>, code: string): Promise<T> {

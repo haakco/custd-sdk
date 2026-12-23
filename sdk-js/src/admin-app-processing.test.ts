@@ -1,17 +1,16 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
-import {
-  type AppProcessingConfig,
-  type AppProcessingCreateJobRequest,
-  type AppProcessingJob,
-  type AppProcessingJobList,
-  type AppProcessingMergeCandidatesRequest,
-  type AppProcessingStatus,
-  type AppProcessingUsage,
-  PROCESSING_MERGE_STRATEGIES,
-  threeWayMerge,
-  type UpdateAppProcessingConfigRequest,
-} from "./admin-app-processing";
+import { PROCESSING_MERGE_STRATEGIES, threeWayMerge } from "./admin-app-processing";
+import type {
+  AppProcessingConfig,
+  AppProcessingCreateJobRequest,
+  AppProcessingJob,
+  AppProcessingJobList,
+  AppProcessingMergeCandidatesRequest,
+  AppProcessingStatus,
+  AppProcessingUsage,
+  UpdateAppProcessingConfigRequest,
+} from "./admin-auth-project-calls";
 import { CustdClient } from "./index";
 
 type AppProcessingFixture = {

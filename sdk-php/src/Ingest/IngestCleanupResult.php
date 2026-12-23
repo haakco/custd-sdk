@@ -7,13 +7,12 @@ namespace HaakCo\Custd\Ingest;
 use HaakCo\Custd\Fields;
 
 /**
- * IngestCleanupResult counts the expired raw, event and rejected rows a cleanup deleted.
+ * IngestCleanupResult counts the expired raw and rejected rows a cleanup deleted.
  */
 final readonly class IngestCleanupResult
 {
     public function __construct(
         public int $deletedRaw,
-        public int $deletedEvents,
         public int $deletedRejected,
     ) {
     }
@@ -22,7 +21,6 @@ final readonly class IngestCleanupResult
     {
         return new self(
             Fields::integer($payload, 'deletedRaw'),
-            Fields::integer($payload, 'deletedEvents'),
             Fields::integer($payload, 'deletedRejected'),
         );
     }

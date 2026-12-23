@@ -14,7 +14,8 @@ use HaakCo\Custd\Fields;
 final readonly class NotificationDeliveryStatus
 {
     /**
-     * @param NotificationHostingAcceptance|null $hostingAcceptance Hosting submission acceptance. Remote outcomes appear in the email delivery report.
+     * @param NotificationHostingAcceptance|null $hostingAcceptance Hosting submission acceptance. Remote
+     *     outcomes appear in the email delivery report.
      * @param list<NotificationDeliveryAttempt> $attempts
      */
     public function __construct(
@@ -61,7 +62,7 @@ final readonly class NotificationDeliveryStatus
             Fields::optionalString($payload, 'sentAt'),
             Fields::optionalString($payload, 'terminalAt'),
             isset($payload->hostingAcceptance) ? NotificationHostingAcceptance::fromPayload(Fields::object($payload, 'hostingAcceptance')) : null,
-            array_map(NotificationDeliveryAttempt::fromPayload(...), isset($payload->attempts) ? Fields::objects($payload, 'attempts') : []),
+            array_map(NotificationDeliveryAttempt::fromPayload(...), Fields::optionalObjects($payload, 'attempts') ?? []),
             Fields::optionalString($payload, 'bouncedAt'),
             Fields::optionalString($payload, 'cancelledAt'),
             Fields::optionalInteger($payload, 'lastProviderStatus'),

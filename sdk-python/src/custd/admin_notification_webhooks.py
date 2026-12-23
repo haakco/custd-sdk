@@ -2,33 +2,34 @@
 """Notification webhooks and their deliveries. A signing secret is returned only on create and rotate: store it
 and never log it."""
 
-from __future__ import annotations
+from typing import Annotated, Literal, NotRequired, TypedDict
 
-from typing import Literal, NotRequired, TypedDict
-
-from ._wire import decode, request
-from .client import AdminClient, quote_path
+from ._wire import (
+    SECRET,
+    Caller,
+    decode,
+    segment,
+    send,
+)
+from .shared_types import NotificationDeliveryAttempt
 
 # How a subscription is delivered: webhook posts signed JSON, slack posts to a Slack incoming webhook.
 NotificationWebhookKind = Literal["webhook", "slack"]
 
 
-class NotificationDeliveryAttempt(TypedDict):
-    """Notification delivery attempt."""
-
-    attemptNumber: int
-    outcome: str
-    durationMs: int
-    attemptedAt: str
-    errorClass: NotRequired[str]
-    providerStatus: NotRequired[int]
-
-
 class NotificationDeliveryReplayRequest(TypedDict):
     """Notification delivery replay request."""
 
-    # Why the delivery is replayed; recorded in the audit log.
+    # Why the delivery is replayed; recorded in the audit log. 1 to 255 characters.
     reason: str
+
+
+class NotificationHostingAcceptance(TypedDict):
+    """Notification hosting acceptance."""
+
+    messageId: str
+    acceptedAt: str
+    recipientIds: list[str]
 
 
 class NotificationDeliveryStatus(TypedDict):
@@ -59,14 +60,6 @@ class NotificationDeliveryStatus(TypedDict):
     terminalAt: NotRequired[str]
 
 
-class NotificationHostingAcceptance(TypedDict):
-    """Notification hosting acceptance."""
-
-    messageId: str
-    acceptedAt: str
-    recipientIds: list[str]
-
-
 class NotificationWebhookCreateRequest(TypedDict):
     """Adds a webhook subscription to a company."""
 
@@ -75,7 +68,7 @@ class NotificationWebhookCreateRequest(TypedDict):
     # Name shown to administrators, at most 120 bytes.
     name: str
     # HTTPS address to send to; for slack, the Slack incoming-webhook URL.
-    endpoint: str
+    endpoint: Annotated[str, SECRET]
     # Whether to send events from the start.
     enabled: bool
     # App whose events are sent; needs eventTypes and kind webhook.
@@ -93,40 +86,6 @@ class NotificationWebhookEnabledRequest(TypedDict):
 
     # True sends events; false stops them and keeps the subscription.
     enabled: bool
-
-
-class NotificationWebhookListResponse(TypedDict):
-    """The webhook subscriptions of a company."""
-
-    # The company's webhook subscriptions.
-    subscriptions: list[NotificationWebhookSubscription]
-
-
-class NotificationWebhookSecret(TypedDict):
-    """A webhook subscription with its new signing secret, which is not shown again."""
-
-    # Shown once; empty for a Slack subscription, whose URL is its secret.
-    signingSecret: str
-    # Subscription UUID.
-    uuid: str
-    # Name shown to administrators.
-    name: str
-    # How the subscription is delivered.
-    kind: NotificationWebhookKind
-    # HTTPS address events are sent to; only a hint of it for slack.
-    endpoint: str
-    # Whether events are sent.
-    enabled: bool
-    # When the subscription was created.
-    createdAt: str
-    # When the subscription last changed.
-    updatedAt: str
-    # App whose events are sent; needs eventTypes and kind webhook.
-    appSlug: NotRequired[str]
-    # Environment UUID whose events are sent; needs eventTypes and kind webhook.
-    environmentId: NotRequired[str]
-    # Event types to send; required with appSlug or environmentId, refused without.
-    eventTypes: NotRequired[list[str]]
 
 
 class NotificationWebhookSubscription(TypedDict):
@@ -154,71 +113,123 @@ class NotificationWebhookSubscription(TypedDict):
     eventTypes: NotRequired[list[str]]
 
 
+class NotificationWebhookListResponse(TypedDict):
+    """The webhook subscriptions of a company."""
+
+    # The company's webhook subscriptions.
+    subscriptions: list[NotificationWebhookSubscription]
+
+
+class NotificationWebhookSecret(TypedDict):
+    """A webhook subscription with its new signing secret, which is not shown again."""
+
+    # Shown once; empty for a Slack subscription, whose URL is its secret.
+    signingSecret: Annotated[str, SECRET]
+    # Subscription UUID.
+    uuid: str
+    # Name shown to administrators.
+    name: str
+    # How the subscription is delivered.
+    kind: NotificationWebhookKind
+    # HTTPS address events are sent to; only a hint of it for slack.
+    endpoint: str
+    # Whether events are sent.
+    enabled: bool
+    # When the subscription was created.
+    createdAt: str
+    # When the subscription last changed.
+    updatedAt: str
+    # App whose events are sent; needs eventTypes and kind webhook.
+    appSlug: NotRequired[str]
+    # Environment UUID whose events are sent; needs eventTypes and kind webhook.
+    environmentId: NotRequired[str]
+    # Event types to send; required with appSlug or environmentId, refused without.
+    eventTypes: NotRequired[list[str]]
+
+
 class NotificationWebhookAdminClient:
     """Notification webhooks and their deliveries. A signing secret is returned only on create and rotate: store
     it and never log it."""
 
-    def __init__(self, admin: AdminClient) -> None:
-        self._admin = admin
+    def __init__(self, api: Caller) -> None:
+        self._api = api
 
     def create(self, body: NotificationWebhookCreateRequest) -> NotificationWebhookSecret:
         """Create notification webhook."""
         return decode(
-            NotificationWebhookSecret,
-            request(self._admin, "POST", "/api/v1/admin/notification-webhooks", body=dict(body)),
+            NotificationWebhookSecret, send(self._api, "POST", "/api/v1/admin/notification-webhooks", body=body)
         )
 
     def list(self, *, company_slug: str | None = None) -> NotificationWebhookListResponse:
-        """List notification webhooks."""
+        """List notification webhooks.
+
+        ``company_slug``: Tenant override for system administrators.
+        """
         return decode(
             NotificationWebhookListResponse,
-            request(self._admin, "GET", "/api/v1/admin/notification-webhooks", query={"companySlug": company_slug}),
+            send(self._api, "GET", "/api/v1/admin/notification-webhooks", query={"companySlug": company_slug}),
         )
 
     def set_enabled(
         self, uuid: str, body: NotificationWebhookEnabledRequest, *, company_slug: str | None = None
     ) -> NotificationWebhookSubscription:
-        """Update notification webhook."""
+        """Update notification webhook.
+
+        ``uuid``: Notification webhook UUID.
+        ``company_slug``: Optional tenant override for system administrators.
+        """
         return decode(
             NotificationWebhookSubscription,
-            request(
-                self._admin,
+            send(
+                self._api,
                 "PATCH",
-                f"/api/v1/admin/notification-webhooks/{quote_path(uuid)}",
+                f"/api/v1/admin/notification-webhooks/{segment(uuid)}",
                 query={"companySlug": company_slug},
-                body=dict(body),
+                body=body,
             ),
         )
 
     def delete(self, uuid: str, *, company_slug: str | None = None) -> None:
-        """Delete notification webhook."""
-        request(
-            self._admin,
+        """Delete notification webhook.
+
+        ``uuid``: Notification webhook UUID.
+        ``company_slug``: Optional tenant override for system administrators.
+        """
+        send(
+            self._api,
             "DELETE",
-            f"/api/v1/admin/notification-webhooks/{quote_path(uuid)}",
+            f"/api/v1/admin/notification-webhooks/{segment(uuid)}",
             query={"companySlug": company_slug},
         )
 
     def rotate_secret(self, uuid: str, *, company_slug: str | None = None) -> NotificationWebhookSecret:
-        """Rotate notification webhook secret."""
+        """Rotate notification webhook secret.
+
+        ``uuid``: Notification webhook UUID.
+        ``company_slug``: Optional tenant override for system administrators.
+        """
         return decode(
             NotificationWebhookSecret,
-            request(
-                self._admin,
+            send(
+                self._api,
                 "POST",
-                f"/api/v1/admin/notification-webhooks/{quote_path(uuid)}/rotate-secret",
+                f"/api/v1/admin/notification-webhooks/{segment(uuid)}/rotate-secret",
                 query={"companySlug": company_slug},
             ),
         )
 
     def get_delivery(self, uuid: str, *, company_slug: str | None = None) -> NotificationDeliveryStatus:
-        """Get notification delivery."""
+        """Get notification delivery.
+
+        ``uuid``: Notification delivery UUID.
+        ``company_slug``: Tenant override for system administrators.
+        """
         return decode(
             NotificationDeliveryStatus,
-            request(
-                self._admin,
+            send(
+                self._api,
                 "GET",
-                f"/api/v1/admin/notification-deliveries/{quote_path(uuid)}",
+                f"/api/v1/admin/notification-deliveries/{segment(uuid)}",
                 query={"companySlug": company_slug},
             ),
         )
@@ -226,11 +237,15 @@ class NotificationWebhookAdminClient:
     def replay_delivery(
         self, uuid: str, body: NotificationDeliveryReplayRequest, *, company_slug: str | None = None
     ) -> None:
-        """Replay notification delivery."""
-        request(
-            self._admin,
+        """Replay notification delivery.
+
+        ``uuid``: Notification delivery UUID.
+        ``company_slug``: Tenant override for system administrators.
+        """
+        send(
+            self._api,
             "POST",
-            f"/api/v1/admin/notification-deliveries/{quote_path(uuid)}/replay",
+            f"/api/v1/admin/notification-deliveries/{segment(uuid)}/replay",
             query={"companySlug": company_slug},
-            body=dict(body),
+            body=body,
         )

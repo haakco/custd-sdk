@@ -10,7 +10,7 @@ from unittest import mock
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import CustdClient, RequestError
-from custd.client import AdminStream
+from custd.transport import AdminStream
 
 REQUEST_ID = "ob_01J5K7N4Y8X9Z2B6V3D1M0Q7RJ"
 

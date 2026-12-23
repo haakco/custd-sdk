@@ -41,15 +41,10 @@ UNSHOWN_FIELDS: dict[str, str] = {
     "TimePlanThresholdCue.remainingFractionBps": (
         "a cue carries remainingMs or remainingFractionBps, never both; the example shows remainingMs"
     ),
-    "AuthProjectHostingStatus.nativeSignIn": (
-        "the server sends it since native sign-in (Custd N1); the snapshot example predates that release"
-    ),
 }
 
 # Literal fields whose example value the SDK rightly does not admit. Keyed by "<DTO>.<field>".
-LITERAL_EXAMPLES: dict[str, str] = {
-    "SiteAITenantUsage.period": "the tenant read is always the current month; the shared enum also has day",
-}
+LITERAL_EXAMPLES: dict[str, str] = {}
 
 # Operations whose example is not the body the SDK method decodes. Each is reported to the owner.
 UNCHECKED_BODY: dict[str, str] = {

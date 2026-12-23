@@ -74,7 +74,3 @@ export type AppRealtimeStatus = {
   subscriptions: number;
   limits: AppRealtimeLimits;
 };
-
-export function appRealtimePath(slug: string): string {
-  return `/app-realtime/${encodeURIComponent(slug)}`;
-}

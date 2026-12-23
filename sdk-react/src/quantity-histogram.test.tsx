@@ -6,8 +6,9 @@ import { QuantityHistogram } from "./quantity-histogram.js";
 
 afterEach(cleanup);
 
+/** A result as the calculate route sends it, where a quantity without samples has null counts. */
 function result(min: number, max: number, counts: number[] | null): AppModelQuantityResult {
-  return {
+  const sent = {
     name: "revenue",
     summary: {
       mean: 12,
@@ -16,6 +17,7 @@ function result(min: number, max: number, counts: number[] | null): AppModelQuan
       histogram: { min, max, counts },
     },
   };
+  return JSON.parse(JSON.stringify(sent));
 }
 
 describe("QuantityHistogram", () => {

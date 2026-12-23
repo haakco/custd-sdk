@@ -18,7 +18,7 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import CustdClient, RequestError
-from custd.client import AdminStream
+from custd.transport import AdminStream
 
 REQUEST_UUID = "11111111-1111-4111-8111-111111111111"
 RECEIPT: dict[str, Any] = {
@@ -169,7 +169,7 @@ class OffboardingTest(unittest.TestCase):
         offboarding = client.admin.offboarding
         bundle = io.BytesIO()
 
-        created = offboarding.request_offboarding({"confirmation": "acme"}, {"idempotency_key": "offboarding-proof-1"})
+        created = offboarding.request({"confirmation": "acme"}, {"idempotency_key": "offboarding-proof-1"})
         downloaded = offboarding.download(REQUEST_UUID, bundle)
         receipt = offboarding.execute(REQUEST_UUID)
 

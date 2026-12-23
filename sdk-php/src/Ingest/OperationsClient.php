@@ -15,6 +15,8 @@ use HaakCo\Custd\Admin\ApiHttp;
  */
 final class OperationsClient
 {
+    use OperationsClientOperations;
+
     public const EFFECTIVE_COMPANY_HEADER = 'X-Custd-Effective-Company';
 
     private readonly ApiHttp $http;
@@ -43,14 +45,6 @@ final class OperationsClient
         $payload->alerts = $alerts ?? [];
 
         return IngestMonitoringAlertList::fromPayload($payload);
-    }
-
-    /**
-     * Read the authenticated caller's account document.
-     */
-    public function getAccount(): Account
-    {
-        return Account::fromPayload($this->http->object('GET', '/api/v1/account/me', [], null));
     }
 
     /**
@@ -118,7 +112,7 @@ final class OperationsClient
     }
 
     /**
-     * Delete the tenant's expired raw, event and rejected rows.
+     * Delete the tenant's expired raw and rejected rows.
      */
     public function cleanup(): IngestCleanupResult
     {

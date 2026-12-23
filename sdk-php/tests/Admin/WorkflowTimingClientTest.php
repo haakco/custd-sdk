@@ -339,7 +339,7 @@ final class WorkflowTimingClientTest extends TestCase
             'active and wait must account for the wall clock',
         );
         $this->assertSame(
-            '/api/v1/admin/workflow-timings/definitions/hosting.reconcile/duration-history?companySlug=acme&limit=50',
+            '/api/v1/admin/workflow-timings/definitions/hosting.reconcile/duration-history?limit=50&companySlug=acme',
             $this->path($calls[0]['url']),
         );
     }

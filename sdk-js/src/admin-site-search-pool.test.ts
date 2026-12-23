@@ -78,7 +78,7 @@ describe("site shared search pool", () => {
       `GET ${path}`,
       `PUT ${path}`,
       `PUT ${path}`,
-      `GET ${path}/queries?limit=10&search=pricing`,
+      `GET ${path}/queries?search=pricing&limit=10`,
       `GET ${path}/queries`,
     ]);
     expect(sent[1]?.body).toEqual(pool.joinRequest);

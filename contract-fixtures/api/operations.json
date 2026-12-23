@@ -5,10 +5,14 @@
       "admin-api.openapi.yaml": "417531b81aeb8a97a7e9d68f0bb6ff4d186c8267f4956f131be759db9546357e",
       "analytics-api.openapi.yaml": "4f3f916e8afe054ad004ca7b6babc977c3bc13a9c8adcfdfbfe785af2e993df4",
       "api-operations.json": "cb93f977d5f119c6e9efab67fb0b8036b8bee8e84aee44c2af12e0c7ae308007",
+      "billing.openapi.yaml": "c6c15ebfdf368d2f1d4d9a90505c59a1e1bd4724ea5b28254233d97b003f03fd",
       "files-api.openapi.yaml": "8c1a0371c365dbfa987395cde1e15bba0df04067f962db4b5be4a72c392ea28b",
+      "ingest-api.openapi.yaml": "b6eec68d0e12c58a57f637c8d85eee952109b19a7ac25dcdc6bd8efce2ca8500",
       "notification-api.openapi.yaml": "5551cf10e1946e28832ee1a70090bdfa4ce26977a299446842bdcbd264501595",
       "processing-api.openapi.yaml": "819f65a6ab1cfd6555a2119fb88d948960427c983d893ed5c9e924eb505e717b",
-      "project-secrets.openapi.yaml": "8892ef495ceb2d9a0df3bb3d4fbf4809192deb8e08216516e23acbcc2094042f"
+      "project-secrets.openapi.yaml": "8892ef495ceb2d9a0df3bb3d4fbf4809192deb8e08216516e23acbcc2094042f",
+      "schema-registry.openapi.yaml": "f02873b8f6a2e5479583ccda614c53f3bba6dced35a12c8deb14a46e85ba155b",
+      "support-api.openapi.yaml": "577a009f38d08d1ac70da3b05ed6a057f5eeafe7f1d901ceafbc2e906cafe3b9"
     }
   },
   "operations": [

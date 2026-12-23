@@ -14,14 +14,14 @@ sdk-version-identity:
 surface-check *args:
   python scripts/check-sdk-surface.py {{args}}
 
-# Refresh the operation snapshot and generated examples from what Custd publishes. Before a Custd
+# Refresh the operation snapshot, examples and API descriptions from what Custd publishes. Before a Custd
 # deploy, pass a checkout's packages/frontend/docs-site/static/openapi directory instead.
 sync-api-contract source="https://custd.com/docs/openapi":
   uv run --with pyyaml python scripts/sync-api-contract.py --source {{source}}
-  pnpm -C sdk-js run generate:response-lists
   just generate-clients
 
-# Write the generated SDK clients (tools/sdkgen/README.md). Pass --check to fail when they differ instead.
+# Write the generated SDK clients (tools/sdkgen/README.md). Pass --check to fail when they differ instead, or
+# --sdk <go|js|python|php|rust> for one SDK.
 generate-clients *args:
   bash tools/sdkgen/run.sh tools/sdkgen/generate.py {{args}}
 
