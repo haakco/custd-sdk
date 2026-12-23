@@ -69,7 +69,7 @@ This replaces the "not planned" entry for generation in the
   and how many public names change.
 - Delete the handwritten webhook client in the same change. There is no period with both.
 - **Proof:** the existing webhook tests and conformance rows pass, and regenerating leaves no diff.
-- **Status (2026-12-23): done, released in `v3.182.0`.** The trial chose our own small generator,
+- **Status (2026-12-23): done, released in `v3.183.0`.** The trial chose our own small generator,
   [tools/sdkgen](../../tools/sdkgen/README.md). OpenAPI Generator 7.28.0 was the nearest maintained tool. It
   needed our own templates and a preparation script as well, so it saved no code to own. The handwritten
   webhook clients are deleted. The hourly sync regenerates the clients on its pull request.
