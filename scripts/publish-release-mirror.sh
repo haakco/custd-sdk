@@ -13,7 +13,9 @@ prefix="$4"
 
 remote_git() {
   if [ -n "${GIT_AUTH_HEADER:-}" ]; then
-    git -c "http.https://github.com/.extraheader=$GIT_AUTH_HEADER" "$@"
+    # The environment keeps the header out of the process list, which `git -c` does not.
+    GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+      GIT_CONFIG_VALUE_0="$GIT_AUTH_HEADER" git "$@"
   else
     git "$@"
   fi

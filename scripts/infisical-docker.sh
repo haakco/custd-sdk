@@ -40,7 +40,9 @@ docker_args=(
 )
 
 if [[ -n "${INFISICAL_TOKEN:-}" ]]; then
-  docker_args+=(--env "INFISICAL_TOKEN=${INFISICAL_TOKEN}")
+  # Naming the variable makes Docker read its value here, which keeps the token out of argv.
+  export INFISICAL_TOKEN
+  docker_args+=(--env INFISICAL_TOKEN)
 fi
 
 if ! vault_error="$(docker "${docker_args[@]}" "${image}" vault set file --silent 2>&1 >/dev/null)"; then
