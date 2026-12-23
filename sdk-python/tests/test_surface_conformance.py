@@ -3224,7 +3224,8 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/admin/jobs/1/retry", lambda c: c.admin.system.retry_job(1)
     ),
     "admin-api POST /api/v1/admin/notification-deliveries/{uuid}/replay": RouteCase(
-        "/api/v1/admin/notification-deliveries/a1/replay", lambda c: c.admin.webhooks.replay_delivery("a1")
+        "/api/v1/admin/notification-deliveries/a1/replay",
+        lambda c: c.admin.webhooks.replay_delivery("a1", {"reason": "Fixed"}),
     ),
     "admin-api POST /api/v1/admin/notification-webhooks": RouteCase(
         "/api/v1/admin/notification-webhooks", lambda c: c.admin.webhooks.create({})

@@ -827,8 +827,11 @@ export declare class SiteDomainAdminClient {
     delete(domainUuid: string, options?: SiteDomainRequestOptions): Promise<void>;
     /** Updates how Custd watches this domain and whether it is canonical or temporary. */
     updateSettings(domainUuid: string, body: SiteDomainSettingsRequest, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
-    /** Chooses how a domain is checked. It works before verification, so a domain can be paused before its first check. */
-    setCheckMode(domainUuid: string, mode: SiteCheckMode, options?: SiteDomainRequestOptions): Promise<SiteDomain>;
+    /**
+     * Chooses how a domain is checked. It works before verification, so a domain can be paused before
+     * its first check. Omitted expectations keep the saved ones; an empty object clears them.
+     */
+    setCheckMode(domainUuid: string, mode: SiteCheckMode, options?: SiteDomainRequestOptions, httpExpectations?: SiteHTTPExpectations): Promise<SiteDomain>;
     /** Lists a domain's recent outages, newest first (at most twenty). */
     listIncidents(domainUuid: string, options?: SiteDomainRequestOptions): Promise<SiteIncidentList>;
     /** Reads a Site's alert recipients. A site-bound credential may omit siteUuid. */

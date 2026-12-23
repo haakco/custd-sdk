@@ -746,7 +746,8 @@ class AdminSiteCreateRequest(TypedDict):
     companySlug: str
     name: str
     environment: str
-    identityMode: str
+    # Defaults to cookieless.
+    identityMode: NotRequired[str]
     allowedOrigins: list[str]
     ingestTarget: AdminSiteIngestTarget
     allowedEnvironments: NotRequired[list[str]]
@@ -840,7 +841,7 @@ class MobileErrorKeyListResponse(TypedDict):
 
 
 class MobileErrorKeyCreateRequest(TypedDict):
-    name: str
+    name: NotRequired[str]
 
 
 class MobileErrorKeyCreateResponse(TypedDict):

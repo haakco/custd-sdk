@@ -575,15 +575,20 @@ pub struct CleanupJetStreamSelection {
 #[serde(rename_all = "camelCase")]
 pub struct CleanupPlanCreateRequest {
     pub mode: String,
-    pub reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
     pub dry_run: bool,
     pub execute: bool,
-    pub approved_by: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved_by: Option<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub approved_s3_prefixes: Vec<String>,
-    pub event_type_slug: String,
-    pub started_at: String,
-    pub ended_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_type_slug: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ended_at: Option<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub jet_stream: Vec<CleanupJetStreamSelection>,
 }

@@ -6,9 +6,11 @@ mod support;
 use std::time::Duration;
 
 use custd_sdk::{
-    AppDeployCredential, ClientReleaseFileTarget, CreateEnvironmentServerCredentialRequest,
-    CustdClient, EnvironmentServerCredential, MobileErrorFrame, MobileErrorMode,
-    MobileErrorPlatform, MobileErrorReport, OpenAccountHelpTicketRequest,
+    AppDeployCredential, AppHostingDatabaseExportRequest, AppHostingEnvironment,
+    CampaignRunScheduleRequest, CleanupPlanCreateRequest, ClientReleaseFileTarget,
+    CreateEnvironmentServerCredentialRequest, CustdClient, EnvironmentServerCredential,
+    MobileErrorFrame, MobileErrorMode, MobileErrorPlatform, MobileErrorReport,
+    NotificationWebhookCreateRequest, OAuthClientCreateRequest, OpenAccountHelpTicketRequest,
     TelemetryLogContextRequest, TelemetryLogFilter, TelemetryTraceFilter, capture_mobile_error,
 };
 use serde_json::{Value, json};
@@ -206,4 +208,70 @@ fn mobile_error_uses_the_mobile_key_and_no_bearer_token() {
             "environment": "production"
         })
     );
+}
+
+#[test]
+fn database_export_names_a_backup_only_when_given_one() {
+    let export = r#"{"id":"exp-1","status":"pending","format":"pg_dump_custom","restoreTool":"pg_restore","downloadable":false}"#;
+    let server = FakeServer::start(vec![answer(202, export), answer(202, export)]);
+    let client = CustdClient::new(&server.base_url, "tok");
+    let env = AppHostingEnvironment {
+        company_slug: "acme".to_owned(),
+        project_environment_uuid: "env-1".to_owned(),
+    };
+
+    client
+        .request_app_hosting_database_export(
+            &env,
+            &AppHostingDatabaseExportRequest {
+                source_id: Some("backup-1".to_owned()),
+            },
+        )
+        .unwrap();
+    assert_eq!(sent(&server.next()), json!({"sourceId": "backup-1"}));
+
+    client
+        .request_app_hosting_database_export(&env, &AppHostingDatabaseExportRequest::default())
+        .unwrap();
+    assert_eq!(server.next().body, "");
+}
+
+#[test]
+fn optional_request_fields_use_the_contract_names_and_stay_out_when_unset() {
+    let set = |value: &str| Some(value.to_owned());
+    let run = serde_json::to_value(CampaignRunScheduleRequest {
+        audience_segment_id: set("seg-1"),
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(run["audienceSegmentId"], "seg-1");
+
+    let webhook = serde_json::to_value(NotificationWebhookCreateRequest {
+        app_slug: set("billing"),
+        environment_id: set("env-1"),
+        event_types: vec!["app.deployed".to_owned()],
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(webhook["appSlug"], "billing");
+    assert_eq!(webhook["environmentId"], "env-1");
+    assert_eq!(webhook["eventTypes"], json!(["app.deployed"]));
+
+    let oauth = serde_json::to_value(OAuthClientCreateRequest {
+        display_name: set("Nightly export"),
+        ..Default::default()
+    })
+    .unwrap();
+    assert_eq!(oauth["displayName"], "Nightly export");
+
+    let plan = serde_json::to_value(CleanupPlanCreateRequest::default()).unwrap();
+    for name in [
+        "reason",
+        "approvedBy",
+        "eventTypeSlug",
+        "startedAt",
+        "endedAt",
+    ] {
+        assert!(plan.get(name).is_none(), "{name}");
+    }
 }

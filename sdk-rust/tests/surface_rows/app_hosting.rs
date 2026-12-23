@@ -2,16 +2,16 @@ use custd_sdk::{
     AppHostingBackupSourceList, AppHostingBucketObjectRestore,
     AppHostingBucketObjectRestoreRequest, AppHostingBucketObjectVersionPage,
     AppHostingBucketVersionQuery, AppHostingDatabaseExport, AppHostingDatabaseExportDownload,
-    AppHostingDatabaseExportList, AppHostingDatabaseRestore, AppHostingDatabaseRestoreRequest,
-    AppHostingDeclaration, AppHostingDeclarationResponse, AppHostingDomain, AppHostingDomainList,
-    AppHostingDomainRequest, AppHostingEnvironment, AppHostingEnvironmentLimit,
-    AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList, AppHostingGitHubCallback,
-    AppHostingGitHubCallbackRequest, AppHostingGitHubConnect, AppHostingGitHubConnection,
-    AppHostingGitHubRepositoryRequest, AppHostingGitHubRepositorySelection, AppHostingLogHistory,
-    AppHostingLogHistoryQuery, AppHostingLogs, AppHostingOrgDatabaseRestoreRequest,
-    AppHostingOrgDatabaseRetireRequest, AppHostingResourceStatus, AppHostingScheduleJobs,
-    AppHostingScheduleRunAccepted, AppHostingScheduleRunLog, AppHostingSelectedRepository,
-    AppHostingStatus,
+    AppHostingDatabaseExportList, AppHostingDatabaseExportRequest, AppHostingDatabaseRestore,
+    AppHostingDatabaseRestoreRequest, AppHostingDeclaration, AppHostingDeclarationResponse,
+    AppHostingDomain, AppHostingDomainList, AppHostingDomainRequest, AppHostingEnvironment,
+    AppHostingEnvironmentLimit, AppHostingEnvironmentLimitRequest, AppHostingEnvironmentList,
+    AppHostingGitHubCallback, AppHostingGitHubCallbackRequest, AppHostingGitHubConnect,
+    AppHostingGitHubConnection, AppHostingGitHubRepositoryRequest,
+    AppHostingGitHubRepositorySelection, AppHostingLogHistory, AppHostingLogHistoryQuery,
+    AppHostingLogs, AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest,
+    AppHostingResourceStatus, AppHostingScheduleJobs, AppHostingScheduleRunAccepted,
+    AppHostingScheduleRunLog, AppHostingSelectedRepository, AppHostingStatus,
 };
 
 use super::round_trip;
@@ -179,7 +179,10 @@ fn limit_export_rows() -> Vec<Row> {
             "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-exports",
             "/api/v1/app-hosting/companies/acme/environments/env-1/database-exports",
             |c| {
-                let _ = c.custd.request_app_hosting_database_export(&env());
+                let _ = c.custd.request_app_hosting_database_export(
+                    &env(),
+                    &AppHostingDatabaseExportRequest::default(),
+                );
             },
             round_trip::<AppHostingDatabaseExport>,
         ),

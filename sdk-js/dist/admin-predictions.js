@@ -26,11 +26,11 @@ export class PredictionAdminClient {
     pauseDefinition(companySlug, definitionUuid, body = {}, options) {
         return this.request("POST", resourcePath(`/definitions/${definitionUuid}/pause`, companySlug), body, options);
     }
-    resumeDefinition(companySlug, definitionUuid, options) {
-        return this.request("POST", resourcePath(`/definitions/${definitionUuid}/resume`, companySlug), undefined, options);
+    resumeDefinition(companySlug, definitionUuid, options, body) {
+        return this.request("POST", resourcePath(`/definitions/${definitionUuid}/resume`, companySlug), body, options);
     }
-    archiveDefinition(companySlug, definitionUuid, options) {
-        return this.request("POST", resourcePath(`/definitions/${definitionUuid}/archive`, companySlug), undefined, options);
+    archiveDefinition(companySlug, definitionUuid, options, body) {
+        return this.request("POST", resourcePath(`/definitions/${definitionUuid}/archive`, companySlug), body, options);
     }
     runNow(companySlug, definitionUuid, body = {}, options) {
         return this.request("POST", resourcePath(`/definitions/${definitionUuid}/run-now`, companySlug), body, options);

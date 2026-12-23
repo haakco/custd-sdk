@@ -497,6 +497,15 @@ pub struct AppHostingPoolBudget {
     pub storage_limit_mib: i64,
 }
 
+/// Selects what to export; the default is the live database.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingDatabaseExportRequest {
+    /// The `id` of one [`AppHostingBackupSource`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_id: Option<String>,
+}
+
 /// One export of the app's database: a dump the owner downloads before `expires_at`. `id` is
 /// what a download names.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -1083,15 +1092,16 @@ impl CustdClient {
         )
     }
 
-    /// Ask for an export of the app's live database, as the owner does before removal.
+    /// Ask for an export of the app's live database, or of the retained backup `request` names.
     pub fn request_app_hosting_database_export(
         &self,
         env: &AppHostingEnvironment,
+        request: &AppHostingDatabaseExportRequest,
     ) -> Result<AppHostingDatabaseExport> {
         self.call(
             Method::Post,
             &app_hosting_path(env, "/database-exports")?,
-            NO_BODY,
+            request.source_id.is_some().then_some(request),
         )
     }
 

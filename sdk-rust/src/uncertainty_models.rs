@@ -155,8 +155,6 @@ pub struct UncertaintyModelRunDetail {
     pub model_uuid: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub quantities: Vec<AppModelQuantityResult>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub queued_run_failure: Option<UncertaintyModelQueuedRunFailure>,
     pub run_uuid: String,
     pub sample_count: i64,
     pub seed: i64,

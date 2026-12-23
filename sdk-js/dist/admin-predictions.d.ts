@@ -249,8 +249,8 @@ export declare class PredictionAdminClient {
     publishVersion(companySlug: string, definitionUuid: string, body: PredictionVersionPublishRequest, options?: RequestOptions): Promise<PredictionVersion>;
     activateVersion(companySlug: string, definitionUuid: string, body: PredictionActivateRequest, options?: RequestOptions): Promise<PredictionVersion>;
     pauseDefinition(companySlug: string, definitionUuid: string, body?: PredictionPauseRequest, options?: RequestOptions): Promise<void>;
-    resumeDefinition(companySlug: string, definitionUuid: string, options?: RequestOptions): Promise<void>;
-    archiveDefinition(companySlug: string, definitionUuid: string, options?: RequestOptions): Promise<void>;
+    resumeDefinition(companySlug: string, definitionUuid: string, options?: RequestOptions, body?: PredictionPauseRequest): Promise<void>;
+    archiveDefinition(companySlug: string, definitionUuid: string, options?: RequestOptions, body?: PredictionPauseRequest): Promise<void>;
     runNow(companySlug: string, definitionUuid: string, body?: PredictionRunNowRequest, options?: RequestOptions): Promise<void>;
     listRuns(companySlug: string, definitionUuid: string, pageSize?: number, options?: RequestOptions): Promise<PredictionRunListResponse>;
     listOutcomes(companySlug: string, definitionUuid: string, pageSize?: number, options?: RequestOptions): Promise<PredictionOutcomeListResponse>;

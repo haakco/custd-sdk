@@ -875,6 +875,8 @@ class SiteDomainAdminClient:
             payload = {"siteUuid": request["siteUuid"], **payload}
         if request.get("watch"):
             payload["watch"] = request["watch"]
+        if request.get("addressKind"):
+            payload["addressKind"] = request["addressKind"]
         return cast(SiteDomain, self._request("POST", SITE_DOMAINS_PATH, {}, company_slug, payload))
 
     def list(self, site_uuid: str | None = None, *, company_slug: str | None = None) -> SiteDomainList:
@@ -935,10 +937,23 @@ class SiteDomainAdminClient:
         """Remove a domain and its findings."""
         self._request("DELETE", _domain_path(domain_uuid), {}, company_slug)
 
-    def set_check_mode(self, domain_uuid: str, mode: SiteCheckMode, *, company_slug: str | None = None) -> SiteDomain:
-        """Choose how a domain is checked. Works before verification, so a domain can start paused."""
+    def set_check_mode(
+        self,
+        domain_uuid: str,
+        mode: SiteCheckMode,
+        *,
+        http_expectations: SiteHTTPExpectations | None = None,
+        company_slug: str | None = None,
+    ) -> SiteDomain:
+        """Choose how a domain is checked. Works before verification, so a domain can start paused.
+
+        Leaving out ``http_expectations`` keeps the current ones; an empty dict clears them.
+        """
         path = _domain_path(domain_uuid) + "/checks"
-        return cast(SiteDomain, self._request("PUT", path, {}, company_slug, {"mode": mode}))
+        body: dict[str, Any] = {"mode": mode}
+        if http_expectations is not None:
+            body["httpExpectations"] = dict(http_expectations)
+        return cast(SiteDomain, self._request("PUT", path, {}, company_slug, body))
 
     def list_incidents(self, domain_uuid: str, *, company_slug: str | None = None) -> SiteIncidentList:
         """Return a domain's recent outages, newest first (at most twenty)."""

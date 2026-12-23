@@ -149,10 +149,13 @@ export type CampaignEmailRunScheduleRequest = {
     /** The caller-chosen run UUID, so a retried schedule is the same run. */
     id: string;
     campaign: CampaignEmailSelection;
-    recipients: string[];
+    /** One to 25 addresses. Required unless `audienceSegmentId` supplies them. */
+    recipients?: string[];
     scheduledAt: string;
     audienceDigest?: string;
     audienceListId?: string;
+    /** A saved segment, which selects its own contacts: leave out the recipients, list and digest. */
+    audienceSegmentId?: string;
 };
 export type CampaignEmailRunRecipientStatus = {
     position: number;

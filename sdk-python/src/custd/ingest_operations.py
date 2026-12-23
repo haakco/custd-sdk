@@ -390,15 +390,15 @@ class CleanupPlanList(TypedDict):
 
 class CleanupPlanCreateRequest(TypedDict):
     mode: str
-    reason: str
+    reason: NotRequired[str]
     dryRun: bool
     execute: bool
-    approvedBy: str
+    approvedBy: NotRequired[str]
     approvedS3Prefixes: list[str]
-    eventTypeSlug: str
-    startedAt: str
-    endedAt: str
-    jetStream: list[CleanupJetStreamSelection]
+    eventTypeSlug: NotRequired[str]
+    startedAt: NotRequired[str]
+    endedAt: NotRequired[str]
+    jetStream: NotRequired[list[CleanupJetStreamSelection]]
 
 
 class CleanupApproval(TypedDict):

@@ -265,6 +265,25 @@ class ProvisioningClientTest(unittest.TestCase):
             [(call["method"], call["url"]) for call in transport.calls],
         )
 
+    def test_allowed_environments_are_kept_unless_given_and_an_empty_list_clears_them(self) -> None:
+        transport = CapturingProvisioningTransport([{"status": 200, "body": {}} for _ in range(3)])
+        producers = CustdClient(
+            base_url="http://localhost:8080", token="broker-token", admin_transport=transport
+        ).provisioning.producers
+
+        producers.update_environment("c1", "staging")
+        producers.update_environment("c1", "staging", allowed_environments=["staging"])
+        producers.update_environment("c1", "staging", allowed_environments=[])
+
+        self.assertEqual(
+            [
+                {"environment": "staging"},
+                {"environment": "staging", "allowedEnvironments": ["staging"]},
+                {"environment": "staging", "allowedEnvironments": []},
+            ],
+            [call["payload"] for call in transport.calls],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

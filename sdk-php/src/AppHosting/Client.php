@@ -98,10 +98,19 @@ final class Client
         return EnvironmentLimit::fromPayload($this->http->object('PUT', self::limitPath($companySlug), [], $request->serialise()));
     }
 
-    /** Ask for an export of the app's live database, as the owner does before removal. */
-    public function requestDatabaseExport(Environment $environment): DatabaseExport
+    /**
+     * Ask for an export of the app's live database, as the owner does before removal, or of one backup capture when
+     * $sourceId names a source from databaseBackupSources().
+     */
+    public function requestDatabaseExport(Environment $environment, ?string $sourceId = null): DatabaseExport
     {
-        return DatabaseExport::fromPayload($this->http->object('POST', $environment->path().'/database-exports'));
+        $source = $sourceId === null ? null : trim($sourceId);
+        if ($source === '') {
+            throw new \InvalidArgumentException('custd: app hosting export needs a backup source id, or none for the live database');
+        }
+        $body = $source === null ? null : (new DatabaseExportRequest($source))->serialise();
+
+        return DatabaseExport::fromPayload($this->http->object('POST', $environment->path().'/database-exports', [], $body));
     }
 
     /** List the app's database exports, without links. */

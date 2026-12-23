@@ -13,6 +13,7 @@ const PROJECT: &str = r#"{"$schema":"x","projectUuid":"p-1","projectCode":"launc
 
 fn project_create() -> MeasurementProjectCreate {
     MeasurementProjectCreate {
+        company_slug: None,
         project_code: "launch".to_owned(),
         name: "Launch".to_owned(),
         kind: "deadline_forecast".to_owned(),

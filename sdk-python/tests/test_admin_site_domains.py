@@ -134,6 +134,13 @@ class SiteDomainRoutesTest(unittest.TestCase):
             ],
         )
 
+    def test_address_kind_is_sent_when_claiming_a_domain(self) -> None:
+        domains, transport = site_domains(201, FIXTURES["domain"])
+
+        domains.create({"host": "preview.example.com", "addressKind": "temporary"})
+
+        self.assertEqual(transport.calls, [("POST", BASE, {"host": "preview.example.com", "addressKind": "temporary"})])
+
     def test_watch_is_sent_and_returned(self) -> None:
         domains, transport = site_domains(201, {**FIXTURES["domain"], "watch": "records"})
 
@@ -168,6 +175,22 @@ class SiteDomainRoutesTest(unittest.TestCase):
                 ("DELETE", f"{BASE}/{DOMAIN}", None),
             ],
             transport.calls,
+        )
+
+    def test_check_mode_keeps_http_expectations_unless_given_and_an_empty_one_clears_them(self) -> None:
+        domains, transport = site_domains(200, FIXTURES["domain"])
+
+        domains.set_check_mode(DOMAIN, "uptime")
+        domains.set_check_mode(DOMAIN, "uptime", http_expectations={"path": "/health", "statusCode": 200})
+        domains.set_check_mode(DOMAIN, "uptime", http_expectations={})
+
+        self.assertEqual(
+            [
+                {"mode": "uptime"},
+                {"mode": "uptime", "httpExpectations": {"path": "/health", "statusCode": 200}},
+                {"mode": "uptime", "httpExpectations": {}},
+            ],
+            [call[2] for call in transport.calls],
         )
 
     def test_reads_send_optional_filters_only_when_given(self) -> None:

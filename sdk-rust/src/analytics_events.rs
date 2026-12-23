@@ -31,7 +31,9 @@ pub struct AnalyticsEventsQueryRequest {
     pub service: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub severity: Option<String>,
-    pub source: AnalyticsEventsQueryRequestSource,
+    /// Auto when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<AnalyticsEventsQueryRequestSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_client: Option<String>,
 }
@@ -102,7 +104,9 @@ pub struct AnalyticsRangeQueryRequest {
     pub service: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub severity: Option<String>,
-    pub source: AnalyticsEventsQueryRequestSource,
+    /// Auto when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<AnalyticsEventsQueryRequestSource>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_client: Option<String>,
     pub to: String,

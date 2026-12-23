@@ -170,10 +170,19 @@ class EmailRelayTestSendResult(TypedDict):
     sender: EmailRelayEffectiveSender
 
 
+class NotificationDeliveryReplayRequest(TypedDict):
+    """``reason`` is recorded in the audit log: 1 to 255 characters."""
+
+    reason: str
+
+
 class NotificationWebhookCreateRequest(TypedDict):
+    appSlug: NotRequired[str]
     companySlug: str
     enabled: bool
     endpoint: str
+    environmentId: NotRequired[str]
+    eventTypes: NotRequired[list[str]]
     # Defaults to webhook.
     kind: NotRequired[NotificationWebhookKind]
     name: str
@@ -289,10 +298,12 @@ class NotificationWebhookAdminClient:
             ),
         )
 
-    def replay_delivery(self, uuid: str, *, company_slug: str | None = None) -> None:
+    def replay_delivery(
+        self, uuid: str, body: NotificationDeliveryReplayRequest, *, company_slug: str | None = None
+    ) -> None:
         """Replay notification delivery."""
         path = f"/api/v1/admin/notification-deliveries/{quote_path(uuid)}/replay"
-        request(self._admin, "POST", path, query={"companySlug": company_slug})
+        request(self._admin, "POST", path, query={"companySlug": company_slug}, body=dict(body))
 
     def create(self, body: NotificationWebhookCreateRequest) -> NotificationWebhookSecret:
         """Create notification webhook."""

@@ -166,11 +166,14 @@ class CampaignRenderRequest(TypedDict):
 
 
 class CampaignRunScheduleRequest(TypedDict):
+    """Set ``audienceSegmentId`` alone, or 1 to 25 ``recipients`` with their ``audienceDigest``."""
+
     audienceDigest: NotRequired[str]
     audienceListId: NotRequired[str]
+    audienceSegmentId: NotRequired[str]
     campaign: CampaignTestSelection
     id: str
-    recipients: list[str]
+    recipients: NotRequired[list[str]]
     scheduledAt: str
 
 

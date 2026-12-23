@@ -259,8 +259,6 @@ export type AppModelRun = {
     sensitivity?: AppModelSensitivity;
     information?: AppModelInformation;
     boundInputs: AppModelBoundInput[] | null;
-    /** On the latest-run read only: a queued run failed after this run was made. */
-    queuedRunFailure?: AppModelQueuedRunFailure;
 };
 /**
  * One row per quantity of a run: mean, spread and percentiles, or the reason it failed. Units come

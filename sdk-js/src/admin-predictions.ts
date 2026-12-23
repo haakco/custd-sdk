@@ -332,20 +332,30 @@ export class PredictionAdminClient {
     return this.request<void>("POST", resourcePath(`/definitions/${definitionUuid}/pause`, companySlug), body, options);
   }
 
-  resumeDefinition(companySlug: string, definitionUuid: string, options?: RequestOptions) {
+  resumeDefinition(
+    companySlug: string,
+    definitionUuid: string,
+    options?: RequestOptions,
+    body?: PredictionPauseRequest,
+  ) {
     return this.request<void>(
       "POST",
       resourcePath(`/definitions/${definitionUuid}/resume`, companySlug),
-      undefined,
+      body,
       options,
     );
   }
 
-  archiveDefinition(companySlug: string, definitionUuid: string, options?: RequestOptions) {
+  archiveDefinition(
+    companySlug: string,
+    definitionUuid: string,
+    options?: RequestOptions,
+    body?: PredictionPauseRequest,
+  ) {
     return this.request<void>(
       "POST",
       resourcePath(`/definitions/${definitionUuid}/archive`, companySlug),
-      undefined,
+      body,
       options,
     );
   }

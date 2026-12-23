@@ -83,6 +83,7 @@ const fn after(prelude: fn() -> Vec<Answer>, row: Row) -> Row {
 
 fn project_create() -> MeasurementProjectCreate {
     MeasurementProjectCreate {
+        company_slug: None,
         project_code: "launch".to_owned(),
         name: "Launch".to_owned(),
         kind: "deadline_forecast".to_owned(),

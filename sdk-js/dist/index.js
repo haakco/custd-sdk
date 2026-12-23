@@ -1380,11 +1380,12 @@ class ProvisioningProducerNamespace {
      * Sets the environment recorded for this producer. It is the authenticated
      * default for events that do not declare their own, not a per-environment
      * credential: one producer is expected to carry every environment unless an
-     * operator deliberately restricts it.
+     * operator deliberately restricts it. Omit `allowedEnvironments` to keep the
+     * current restriction; an empty list clears it.
      */
-    async updateEnvironment(clientId, environment) {
+    async updateEnvironment(clientId, environment, allowedEnvironments) {
         const path = `/producer-provisioning/${encodeURIComponent(clientId)}/environment`;
-        return publicProducer(await this.request("PATCH", path, { environment }));
+        return publicProducer(await this.request("PATCH", path, { environment, allowedEnvironments }));
     }
     /** Replaces the public keys a producer minted with the hosting-email-delivery template signs with. */
     async setSigningKeys(clientId, update) {

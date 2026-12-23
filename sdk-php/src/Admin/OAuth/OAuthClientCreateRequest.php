@@ -25,6 +25,7 @@ final readonly class OAuthClientCreateRequest
         public ?string $siteUuid = null,
         public array $roles = [],
         public array $permissions = [],
+        public ?string $displayName = null,
     ) {
     }
 
@@ -51,6 +52,9 @@ final readonly class OAuthClientCreateRequest
         }
         if ($this->permissions !== []) {
             $body['permissions'] = $this->permissions;
+        }
+        if ($this->displayName !== null) {
+            $body['displayName'] = $this->displayName;
         }
 
         return $body;

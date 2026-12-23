@@ -11,6 +11,27 @@ use PHPUnit\Framework\TestCase;
 /** Database exports read sourceLabel, capturedAt, and restorable, and decode older responses without them. */
 final class AppHostingDatabaseExportTest extends TestCase
 {
+    public function testAnExportNamesItsBackupSourceOrSendsNoBody(): void
+    {
+        $bodies = [];
+        $transport = static function (string $method, string $url, mixed $body) use (&$bodies): array {
+            $bodies[] = $body;
+
+            return ['status' => 201, 'body' => '{"id":"exp-1","status":"preparing","format":"pg_dump_custom","restoreTool":"pg_restore","downloadable":false}', 'headers' => []];
+        };
+        $hosting = (new CustdClient('http://localhost:8080', 'token', ['admin_http_client' => $transport]))->appHosting();
+        $env = new Environment('acme', 'env-1');
+
+        $hosting->requestDatabaseExport($env);
+        $hosting->requestDatabaseExport($env, 'source-1');
+
+        self::assertSame([null, ['sourceId' => 'source-1']], $bodies);
+
+        // A blank id must not fall through to an export of the live database.
+        $this->expectException(\InvalidArgumentException::class);
+        $hosting->requestDatabaseExport($env, ' ');
+    }
+
     public function testDatabaseExportsReadOptionalFieldsAndLegacyPayloads(): void
     {
         $body = '{"exports":['

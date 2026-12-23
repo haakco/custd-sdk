@@ -295,7 +295,7 @@ export type CleanupJetStreamSelection = {
 /** A dry-run or executable generated-data cleanup plan for the credential's tenant. */
 export type CleanupPlanCreateRequest = {
     mode: CleanupMode;
-    reason: string;
+    reason?: string;
     dryRun?: boolean;
     execute?: boolean;
     approvedBy?: string;

@@ -200,7 +200,8 @@ export type MobileErrorKeyListResponse = {
     mobileErrorIntakeEnabled: boolean;
 };
 export type MobileErrorKeyCreateRequest = {
-    name: string;
+    /** A label for the mobile app or platform. */
+    name?: string;
 };
 export type MobileErrorKeyCreateResponse = {
     key: MobileErrorKey;
@@ -235,7 +236,6 @@ export type ErrorIssueExport = {
     completedAt?: string;
     errorMessage?: string;
     expiresAt?: string;
-    objectKey?: string;
 };
 export type ErrorIssueExportListResponse = {
     exports: ErrorIssueExport[];
