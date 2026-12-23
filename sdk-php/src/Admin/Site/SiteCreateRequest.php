@@ -9,17 +9,18 @@ final readonly class SiteCreateRequest
     /**
      * @param list<string> $allowedOrigins
      * @param list<string>|null $allowedEnvironments
+     * @param string|null $identityMode cookieless (the default) or extended
      */
     public function __construct(
         public array $allowedOrigins,
         public string $companySlug,
         public string $environment,
-        public string $identityMode,
         public SiteIngestTarget $ingestTarget,
         public string $name,
         public ?array $allowedEnvironments = null,
         public ?int $rateLimitPerMinute = null,
         public ?int $retentionDays = null,
+        public ?string $identityMode = null,
     ) {
     }
 
@@ -30,7 +31,6 @@ final readonly class SiteCreateRequest
             'allowedOrigins' => $this->allowedOrigins,
             'companySlug' => $this->companySlug,
             'environment' => $this->environment,
-            'identityMode' => $this->identityMode,
             'ingestTarget' => $this->ingestTarget->serialise(),
             'name' => $this->name,
         ];
@@ -42,6 +42,9 @@ final readonly class SiteCreateRequest
         }
         if ($this->retentionDays !== null) {
             $body['retentionDays'] = $this->retentionDays;
+        }
+        if ($this->identityMode !== null) {
+            $body['identityMode'] = $this->identityMode;
         }
 
         return $body;

@@ -9,7 +9,14 @@ type AdminRequester = <T>(method: string, path: string, body?: unknown, options?
 
 export type NotificationWebhookKind = "webhook" | "slack";
 
-export type NotificationWebhookSubscription = {
+/** Narrows a subscription to one app or environment and a set of event types. */
+export type NotificationWebhookScope = {
+  appSlug?: string;
+  environmentId?: string;
+  eventTypes?: string[];
+};
+
+export type NotificationWebhookSubscription = NotificationWebhookScope & {
   uuid: string;
   name: string;
   kind: NotificationWebhookKind;
@@ -24,7 +31,7 @@ export type NotificationWebhookSecret = NotificationWebhookSubscription & { sign
 
 export type NotificationWebhookListResponse = { subscriptions: NotificationWebhookSubscription[] };
 
-export type NotificationWebhookCreateRequest = {
+export type NotificationWebhookCreateRequest = NotificationWebhookScope & {
   companySlug: string;
   name: string;
   endpoint: string;

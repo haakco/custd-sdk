@@ -9,15 +9,19 @@ use HaakCo\Custd\Admin\EmailRelay\CampaignTestSelection;
 final readonly class CampaignRunScheduleRequest
 {
     /**
+     * $audienceSegmentId selects its own audience list and contacts, so it replaces $recipients, $audienceListId
+     * and $audienceDigest.
+     *
      * @param list<string> $recipients
      */
     public function __construct(
         public CampaignTestSelection $campaign,
         public string $id,
-        public array $recipients,
         public string $scheduledAt,
         public ?string $audienceDigest = null,
         public ?string $audienceListId = null,
+        public array $recipients = [],
+        public ?string $audienceSegmentId = null,
     ) {
     }
 
@@ -27,7 +31,6 @@ final readonly class CampaignRunScheduleRequest
         $body = [
             'campaign' => $this->campaign->serialise(),
             'id' => $this->id,
-            'recipients' => $this->recipients,
             'scheduledAt' => $this->scheduledAt,
         ];
         if ($this->audienceDigest !== null) {
@@ -35,6 +38,12 @@ final readonly class CampaignRunScheduleRequest
         }
         if ($this->audienceListId !== null) {
             $body['audienceListId'] = $this->audienceListId;
+        }
+        if ($this->recipients !== []) {
+            $body['recipients'] = $this->recipients;
+        }
+        if ($this->audienceSegmentId !== null) {
+            $body['audienceSegmentId'] = $this->audienceSegmentId;
         }
 
         return $body;

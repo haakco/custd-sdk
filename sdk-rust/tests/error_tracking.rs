@@ -746,7 +746,7 @@ fn mobile_error_keys_and_server_credential_replace_routes() {
         .create_site_mobile_error_key(
             "site-1",
             &MobileErrorKeyCreateRequest {
-                name: "iOS App".to_owned(),
+                name: Some("iOS App".to_owned()),
             },
             Some("acme"),
         )

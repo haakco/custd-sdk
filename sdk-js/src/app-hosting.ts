@@ -430,16 +430,21 @@ export type AppHostingResourceStatus = { databases: AppHostingDatabaseStatus[]; 
 /** The Custd GitHub App install URL to open in a browser, and when it expires. */
 export type AppHostingGitHubConnect = { expiresAt: string; installUrl: string };
 
-/** What GitHub's redirect gave the callback page. */
-export type AppHostingGitHubCallbackRequest = { state: string; code: string; installationId: number };
+/** What GitHub's redirect gave the callback page. Without an installation id, every one the installer can see is connected. */
+export type AppHostingGitHubCallbackRequest = { state: string; code: string; installationId?: number };
 
 export type AppHostingGitHubRepository = { fullName: string; defaultBranch: string; id: number; private: boolean };
 
-/** The verified installation and the repositories the company may select. */
-export type AppHostingGitHubCallback = {
+/** One verified installation and the repositories the company may select from it. */
+export type AppHostingGitHubCallbackInstallation = {
   accountLogin: string;
   repositories: AppHostingGitHubRepository[];
   installationId: number;
+};
+
+/** The first verified installation, and all of them: several can come back when the request named none. */
+export type AppHostingGitHubCallback = AppHostingGitHubCallbackInstallation & {
+  installations?: AppHostingGitHubCallbackInstallation[];
 };
 
 export type AppHostingGitHubRepositoryRequest = { installationId: number; repositoryId: number };
@@ -595,9 +600,21 @@ export class AppHostingClient {
     return this.request("PUT", appHostingLimitPath(companySlug), input, options);
   }
 
-  /** Asks for an export of the app's live database, as the owner does before removal. */
-  requestDatabaseExport(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingDatabaseExport> {
-    return this.request("POST", `${appHostingPath(env)}/database-exports`, undefined, options);
+  /**
+   * Asks for an export of the app's live database, as the owner does before removal. Name a backup
+   * source's id to export that backup instead.
+   */
+  requestDatabaseExport(
+    env: AppHostingEnvironment,
+    options?: RequestOptions,
+    sourceId?: string,
+  ): Promise<AppHostingDatabaseExport> {
+    return this.request(
+      "POST",
+      `${appHostingPath(env)}/database-exports`,
+      sourceId ? { sourceId } : undefined,
+      options,
+    );
   }
 
   /** The app's database exports, without links. */

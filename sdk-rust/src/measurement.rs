@@ -28,6 +28,9 @@ where
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MeasurementProjectCreate {
+    /// Refused unless it names the tenant the call acts for.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub company_slug: Option<String>,
     pub project_code: String,
     pub name: String,
     /// For example `deadline_forecast` or `runway_forecast`.

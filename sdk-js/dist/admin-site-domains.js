@@ -283,9 +283,12 @@ export class SiteDomainAdminClient {
     updateSettings(domainUuid, body, options) {
         return this.send("PUT", `${domainPath(domainUuid)}/settings`, {}, body, options);
     }
-    /** Chooses how a domain is checked. It works before verification, so a domain can be paused before its first check. */
-    setCheckMode(domainUuid, mode, options) {
-        return this.send("PUT", `${domainPath(domainUuid)}/checks`, {}, { mode }, options);
+    /**
+     * Chooses how a domain is checked. It works before verification, so a domain can be paused before
+     * its first check. Omitted expectations keep the saved ones; an empty object clears them.
+     */
+    setCheckMode(domainUuid, mode, options, httpExpectations) {
+        return this.send("PUT", `${domainPath(domainUuid)}/checks`, {}, { mode, httpExpectations }, options);
     }
     /** Lists a domain's recent outages, newest first (at most twenty). */
     listIncidents(domainUuid, options) {

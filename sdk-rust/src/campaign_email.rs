@@ -208,6 +208,10 @@ pub struct CampaignRunScheduleRequest {
     pub audience_digest: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audience_list_id: Option<String>,
+    /// A saved segment selects its own list and contacts, so leave `audience_digest`,
+    /// `audience_list_id` and `recipients` unset with it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audience_segment_id: Option<String>,
     pub campaign: CampaignTestSelection,
     pub id: String,
     #[serde(default, deserialize_with = "null_as_empty")]

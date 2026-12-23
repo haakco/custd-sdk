@@ -745,9 +745,15 @@ class AppHostingClient:
         """Change the company's limit. Only a Custd platform operator may."""
         return self._send(AppHostingEnvironmentLimit, "PUT", _limit_path(company_slug), dict(request))
 
-    def request_database_export(self, env: AppHostingEnvironment) -> AppHostingDatabaseExport:
-        """Ask for an export of the app's live database, as the owner does before removal."""
-        return self._call(AppHostingDatabaseExport, "POST", env, "/database-exports")
+    def request_database_export(
+        self, env: AppHostingEnvironment, source_id: str | None = None
+    ) -> AppHostingDatabaseExport:
+        """Ask for an export of the app's live database, as the owner does before removal.
+
+        ``source_id`` names one of ``database_backup_sources`` to export instead.
+        """
+        body: dict[str, object] | None = {"sourceId": source_id} if source_id else None
+        return self._call(AppHostingDatabaseExport, "POST", env, "/database-exports", body)
 
     def database_exports(self, env: AppHostingEnvironment) -> AppHostingDatabaseExportList:
         """The app's database exports, without links."""

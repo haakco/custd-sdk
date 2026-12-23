@@ -15,15 +15,15 @@ final readonly class CleanupPlanCreateRequest
      */
     public function __construct(
         public string $mode,
-        public string $reason,
         public bool $dryRun,
         public bool $execute,
-        public string $approvedBy,
         public array $approvedS3Prefixes,
-        public string $eventTypeSlug,
-        public string $startedAt,
-        public string $endedAt,
-        public array $jetStream,
+        public ?string $reason = null,
+        public ?string $approvedBy = null,
+        public ?string $eventTypeSlug = null,
+        public ?string $startedAt = null,
+        public ?string $endedAt = null,
+        public array $jetStream = [],
     ) {
     }
 
@@ -32,16 +32,28 @@ final readonly class CleanupPlanCreateRequest
     {
         $body = [
             'mode' => $this->mode,
-            'reason' => $this->reason,
             'dryRun' => $this->dryRun,
             'execute' => $this->execute,
-            'approvedBy' => $this->approvedBy,
             'approvedS3Prefixes' => $this->approvedS3Prefixes,
-            'eventTypeSlug' => $this->eventTypeSlug,
-            'startedAt' => $this->startedAt,
-            'endedAt' => $this->endedAt,
-            'jetStream' => array_map(static fn (CleanupJetStreamSelection $item): array => $item->serialise(), $this->jetStream),
         ];
+        if ($this->reason !== null) {
+            $body['reason'] = $this->reason;
+        }
+        if ($this->approvedBy !== null) {
+            $body['approvedBy'] = $this->approvedBy;
+        }
+        if ($this->eventTypeSlug !== null) {
+            $body['eventTypeSlug'] = $this->eventTypeSlug;
+        }
+        if ($this->startedAt !== null) {
+            $body['startedAt'] = $this->startedAt;
+        }
+        if ($this->endedAt !== null) {
+            $body['endedAt'] = $this->endedAt;
+        }
+        if ($this->jetStream !== []) {
+            $body['jetStream'] = array_map(static fn (CleanupJetStreamSelection $item): array => $item->serialise(), $this->jetStream);
+        }
 
         return $body;
     }

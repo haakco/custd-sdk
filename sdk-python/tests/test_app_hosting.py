@@ -43,6 +43,19 @@ class AppHostingRemovalTest(unittest.TestCase):
         self.assertEqual(status["removal"]["reference"], "ref-1")
         self.assertEqual(status["removal"].get("dataRecoverableUntil"), "2027-01-01T00:00:00Z")
 
+    def test_a_database_export_names_a_backup_source_only_when_given(self) -> None:
+        payloads: list[Any] = []
+
+        def transport(method: str, url: str, payload: Any, headers: Any, timeout: Any) -> dict[str, Any]:
+            payloads.append(payload)
+            return {"status": 201, "body": "{}"}
+
+        hosting = CustdClient(base_url="http://localhost:8080", token="t", admin_transport=transport).app_hosting
+        hosting.request_database_export(ENV)
+        hosting.request_database_export(ENV, "source-1")
+
+        self.assertEqual([None, {"sourceId": "source-1"}], payloads)
+
     def test_log_history_database_restore_and_schedules(self) -> None:
         sent: list[tuple[str, str, Any]] = []
 

@@ -11,7 +11,14 @@ from __future__ import annotations
 from typing import Literal, NotRequired, TypedDict, cast
 
 from ._wire import decode, request
-from .client import AdminClient, RenderedMetricValue, RenderedWidgetData, ReportingTrustStatus, quote_path
+from .client import (
+    AdminClient,
+    RenderedMetricValue,
+    RenderedWidgetData,
+    ReportingQueryRequest,
+    ReportingTrustStatus,
+    quote_path,
+)
 from .reporting_types import CanonicalUnit, RenderedUnit, ReportingComparison, ReportingExportFormat
 
 AssetHierarchyMode = Literal["inclusive", "exclusive", "informational"]
@@ -553,17 +560,10 @@ class ReportingPackValidateResponse(TypedDict):
     valid: bool
 
 
-class QueryHint(TypedDict, total=False):
-    template: str
-    metrics: list[str]
-    dimensions: list[str]
-    rangeDays: int
-
-
 class ReportingPackPreviewRequest(TypedDict):
     definition: PackDefinition
     tenantSlug: str
-    query: QueryHint
+    query: ReportingQueryRequest
 
 
 class ExecutiveComparisonResult(TypedDict):

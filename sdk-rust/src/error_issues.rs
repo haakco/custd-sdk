@@ -587,8 +587,6 @@ pub struct ErrorIssueExport {
     pub expires_at: Option<String>,
     pub format: ErrorIssueExportFormat,
     pub issue_count: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub object_key: Option<String>,
     pub status: ErrorIssueExportStatus,
     pub uuid: String,
 }
@@ -627,7 +625,9 @@ pub struct MobileErrorKeyListResponse {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MobileErrorKeyCreateRequest {
-    pub name: String,
+    /// A label such as `iOS Prod`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

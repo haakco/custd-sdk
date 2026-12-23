@@ -615,6 +615,8 @@ export type StorageLimitUpdateRequest = StorageLimit;
 export type AdminOAuthClientCreate = {
     clientId: string;
     companySlug: string;
+    /** The name people see, at most 120 characters. */
+    displayName?: string;
     /**
      * Custd derives the least-privilege scope set from `purposeProfile` and sets
      * the matching client profile, so a caller states its intent rather than the
@@ -639,6 +641,7 @@ export type AdminOAuthClientCreate = {
 export type AdminOAuthClient = {
     clientId: string;
     companySlug: string;
+    displayName?: string;
     scopes: string[];
     environment?: string;
     profile?: string;
@@ -665,6 +668,7 @@ export type AdminOAuthClientLoginSetup = {
 export type AdminOAuthClientCreateResponse = {
     clientId: string;
     companySlug: string;
+    displayName?: string;
     scopes: string[];
     profile: string;
     purposeProfile?: string;
@@ -695,7 +699,8 @@ export type AdminSiteIngestTarget = {
 export type AdminSiteCreate = {
     companySlug: string;
     name: string;
-    identityMode: "cookieless" | "extended";
+    /** Omitted, cookieless. */
+    identityMode?: "cookieless" | "extended";
     allowedOrigins: string[];
     /** The environment events default to when they do not declare one. */
     environment?: string;
@@ -2250,9 +2255,10 @@ declare class ProvisioningProducerNamespace {
      * Sets the environment recorded for this producer. It is the authenticated
      * default for events that do not declare their own, not a per-environment
      * credential: one producer is expected to carry every environment unless an
-     * operator deliberately restricts it.
+     * operator deliberately restricts it. Omit `allowedEnvironments` to keep the
+     * current restriction; an empty list clears it.
      */
-    updateEnvironment(clientId: string, environment: string): Promise<ProducerProvisionPublicClient>;
+    updateEnvironment(clientId: string, environment: string, allowedEnvironments?: string[]): Promise<ProducerProvisionPublicClient>;
     /** Replaces the public keys a producer minted with the hosting-email-delivery template signs with. */
     setSigningKeys(clientId: string, update: ProducerSigningKeysUpdate): Promise<ProducerSigningKeys>;
     /** Reads the public keys, and their fingerprints, a signing producer's events are verified with. */

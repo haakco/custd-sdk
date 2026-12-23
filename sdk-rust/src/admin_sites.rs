@@ -72,7 +72,9 @@ pub struct SiteCreateRequest {
     pub allowed_origins: Vec<String>,
     pub company_slug: String,
     pub environment: String,
-    pub identity_mode: String,
+    /// `cookieless` when unset.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub identity_mode: Option<String>,
     pub ingest_target: SiteIngestTarget,
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -11,7 +11,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
@@ -2369,15 +2369,22 @@ class ProducerProvisioningClient:
         path = f"/producer-provisioning/{quote_path(client_id)}/rotate-secret"
         return _decode_dto(ProducerSecretRotationResponse, self._provisioning.request("POST", path))
 
-    def update_environment(self, client_id: str, environment: str) -> ProducerProvisionPublicClient:
+    def update_environment(
+        self, client_id: str, environment: str, *, allowed_environments: Sequence[str] | None = None
+    ) -> ProducerProvisionPublicClient:
         """Set the environment recorded for this producer.
 
         It is the authenticated default for events that do not declare their
         own, not a per-environment credential: one producer is expected to carry
-        every environment unless an operator deliberately restricts it.
+        every environment unless an operator deliberately restricts it with
+        ``allowed_environments``. Leaving that out keeps the current
+        restriction; an empty list clears it.
         """
         path = f"/producer-provisioning/{quote_path(client_id)}/environment"
-        response = self._provisioning.request("PATCH", path, {"environment": environment})
+        body: dict[str, Any] = {"environment": environment}
+        if allowed_environments is not None:
+            body["allowedEnvironments"] = list(allowed_environments)
+        response = self._provisioning.request("PATCH", path, body)
         return _decode_dto(ProducerProvisionPublicClient, response)
 
     def set_signing_keys(self, client_id: str, request: ProducerSigningKeysUpdateRequest) -> ProducerSigningKeys:
@@ -2529,6 +2536,7 @@ def _tenant_company_path(slug: str, action: str, company_id: int) -> str:
 class OAuthClientCreateRequest(TypedDict):
     clientId: str
     companySlug: str
+    displayName: NotRequired[str]
     profile: str
     scopes: list[str]
     environment: NotRequired[str]

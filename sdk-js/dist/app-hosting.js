@@ -114,9 +114,12 @@ export class AppHostingClient {
     setEnvironmentLimit(companySlug, input, options) {
         return this.request("PUT", appHostingLimitPath(companySlug), input, options);
     }
-    /** Asks for an export of the app's live database, as the owner does before removal. */
-    requestDatabaseExport(env, options) {
-        return this.request("POST", `${appHostingPath(env)}/database-exports`, undefined, options);
+    /**
+     * Asks for an export of the app's live database, as the owner does before removal. Name a backup
+     * source's id to export that backup instead.
+     */
+    requestDatabaseExport(env, options, sourceId) {
+        return this.request("POST", `${appHostingPath(env)}/database-exports`, sourceId ? { sourceId } : undefined, options);
     }
     /** The app's database exports, without links. */
     databaseExports(env, options) {

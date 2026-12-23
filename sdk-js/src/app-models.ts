@@ -270,8 +270,6 @@ export type AppModelRun = {
   sensitivity?: AppModelSensitivity;
   information?: AppModelInformation;
   boundInputs: AppModelBoundInput[] | null;
-  /** On the latest-run read only: a queued run failed after this run was made. */
-  queuedRunFailure?: AppModelQueuedRunFailure;
 };
 
 // ---- Summary CSV ----

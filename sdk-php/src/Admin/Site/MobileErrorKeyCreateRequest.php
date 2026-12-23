@@ -8,13 +8,13 @@ namespace HaakCo\Custd\Admin\Site;
 final readonly class MobileErrorKeyCreateRequest
 {
     public function __construct(
-        public string $name,
+        public ?string $name = null,
     ) {
     }
 
-    /** @return array{name: string} */
+    /** @return array<string, mixed> */
     public function serialise(): array
     {
-        return ['name' => $this->name];
+        return $this->name === null ? [] : ['name' => $this->name];
     }
 }

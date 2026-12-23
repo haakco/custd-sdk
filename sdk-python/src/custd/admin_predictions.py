@@ -221,11 +221,19 @@ class PredictionAdminClient:
             "POST", self._resource(f"/definitions/{definition_uuid}/pause", company_slug), dict(body or {})
         )
 
-    def resume_definition(self, company_slug: str, definition_uuid: str) -> None:
-        self._admin.request("POST", self._resource(f"/definitions/{definition_uuid}/resume", company_slug))
+    def resume_definition(
+        self, company_slug: str, definition_uuid: str, body: PredictionPauseRequest | None = None
+    ) -> None:
+        self._admin.request(
+            "POST", self._resource(f"/definitions/{definition_uuid}/resume", company_slug), dict(body or {})
+        )
 
-    def archive_definition(self, company_slug: str, definition_uuid: str) -> None:
-        self._admin.request("POST", self._resource(f"/definitions/{definition_uuid}/archive", company_slug))
+    def archive_definition(
+        self, company_slug: str, definition_uuid: str, body: PredictionPauseRequest | None = None
+    ) -> None:
+        self._admin.request(
+            "POST", self._resource(f"/definitions/{definition_uuid}/archive", company_slug), dict(body or {})
+        )
 
     def run_now(self, company_slug: str, definition_uuid: str, body: PredictionRunNowRequest | None = None) -> None:
         self._admin.request(
