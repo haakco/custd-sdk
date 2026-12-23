@@ -1,6 +1,6 @@
 [package]
 name = "custd-sdk"
-version = "3.181.0"
+version = "3.182.0"
 edition = "2024"
 description = "Typed, blocking Custd API client: the Admin, Analytics, ingest and schema-registry routes, app item links and device-code login."
 license = "MIT"
@@ -26,3 +26,4 @@ tokio = { version = "1", features = ["macros", "net", "rt", "sync", "time"], opt
 tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"], optional = true }
 ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }
 url = "2.5.9"
+regex = { version = "1.13.2", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }

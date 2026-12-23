@@ -117,7 +117,9 @@ final class ErrorCaptureTest extends TestCase
     public static function unsafeRelayEvents(): array
     {
         return [
-            'unknown field' => [['message' => 'private']],
+            'unknown field' => [['details' => 'private']],
+            'message of a wrong type' => [['message' => ['private']]],
+            'message over 1024 characters' => [['message' => str_repeat('é', 1025)]],
             'absolute path' => [['frames' => [['filename' => '/srv/app/secret.js', 'lineno' => 1]]]],
             'unknown frame field' => [['frames' => [['filename' => 'a.js', 'lineno' => 1, 'context' => 'x']]]],
             'wrong type' => [['exceptionType' => ['TypeError']]],
@@ -227,6 +229,91 @@ final class ErrorCaptureTest extends TestCase
         self::assertSame(CaptureOutcome::Accepted, $optInClient->captureException(new CaptureRequest(new \RuntimeException(str_repeat('a', 1500))))->outcome);
         $longEvent = json_decode(explode("\n", $lastBody)[2], true, flags: JSON_THROW_ON_ERROR);
         self::assertSame(1024, strlen($longEvent['exception']['values'][0]['value']));
+    }
+
+    public function test_relayed_message_is_scrubbed_again_and_sent_only_when_opted_in(): void
+    {
+        $fixture = self::fixture('error-capture-relay.json');
+        $relayed = CaptureEvent::fromArray([...$fixture, 'message' => 'no route to alice@example.test']);
+
+        $dropped = self::sentEvent(static fn (Client $client) => $client->captureEvent($relayed), includeErrorMessage: false);
+        self::assertArrayNotHasKey('message', $dropped);
+        self::assertArrayNotHasKey('value', $dropped['exception']['values'][0]);
+
+        $sent = self::sentEvent(static fn (Client $client) => $client->captureEvent($relayed));
+        self::assertSame('no route to [email]', $sent['message']);
+        self::assertSame('no route to [email]', $sent['exception']['values'][0]['value']);
+
+        foreach ([$fixture, [...$fixture, 'message' => '']] as $withoutText) {
+            $event = self::sentEvent(static fn (Client $client) => $client->captureEvent(CaptureEvent::fromArray($withoutText)));
+            self::assertArrayNotHasKey('message', $event);
+            self::assertArrayNotHasKey('value', $event['exception']['values'][0]);
+        }
+        self::assertSame(str_repeat('é', 1024), CaptureEvent::fromArray([...$fixture, 'message' => str_repeat('é', 1024)])->message);
+    }
+
+    public function test_messages_redact_the_shared_examples_and_keep_diagnostic_text(): void
+    {
+        $fixture = self::fixture('error-message-redaction.json');
+        foreach ($fixture['redacted'] as ['input' => $input, 'expected' => $expected]) {
+            self::assertSame($expected, self::scrubbed($input));
+            self::assertSame($expected, self::scrubbed($expected));
+        }
+        foreach ($fixture['secrets'] as ['input' => $input, 'absent' => $absent]) {
+            self::assertStringNotContainsString($absent, self::scrubbed($input));
+        }
+        foreach ($fixture['unchanged'] as $input) {
+            self::assertSame($input, self::scrubbed($input));
+        }
+    }
+
+    public function test_scrubbing_stays_fast_on_hostile_messages(): void
+    {
+        $cpuSeconds = static fn (): float => ((array) getrusage())['ru_utime.tv_sec'] + ((array) getrusage())['ru_utime.tv_usec'] / 1_000_000;
+        $started = $cpuSeconds();
+        foreach (self::fixture('error-message-redaction.json')['hostileSeeds'] as $seed) {
+            self::assertStringStartsWith('start', self::scrubbed('start '.str_repeat($seed, 4096)));
+        }
+        self::assertLessThan(2.0, $cpuSeconds() - $started);
+    }
+
+    public function test_a_cut_through_a_multi_byte_character_or_invalid_bytes_never_loses_the_report(): void
+    {
+        self::assertSame('a'.str_repeat('é', 511), self::scrubbed('a'.str_repeat('é', 1000)));
+        self::assertSame(str_repeat('é', 512), self::scrubbed(str_repeat('é', 3000)));
+        self::assertSame('a'.str_repeat('😀', 255), self::scrubbed('a'.str_repeat('😀', 2000)));
+        self::assertSame("bad byte \u{FFFD} here", self::scrubbed("bad byte \xE9 here"));
+    }
+
+    /** @return array<string, mixed> */
+    private static function fixture(string $name): array
+    {
+        return json_decode((string) file_get_contents(__DIR__.'/../../contract-fixtures/'.$name), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * @param callable(Client): \HaakCo\Custd\ErrorTracking\CaptureResult $capture
+     * @return array<string, mixed>
+     */
+    private static function sentEvent(callable $capture, bool $includeErrorMessage = true): array
+    {
+        $body = '';
+        $client = new Client(
+            new Config('https://errors.example.test', 'site_pk_'.str_repeat('a', 48), 'test', includeErrorMessage: $includeErrorMessage),
+            static function (DeliveryRequest $request) use (&$body): int {
+                $body = $request->body;
+
+                return 202;
+            },
+        );
+        self::assertSame(CaptureOutcome::Accepted, $capture($client)->outcome);
+
+        return json_decode(explode("\n", $body)[2], true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    private static function scrubbed(string $message): string
+    {
+        return self::sentEvent(static fn (Client $client) => $client->captureException(new CaptureRequest(new \RuntimeException($message))))['message'];
     }
 
     public function test_hash_user_key_and_user_key_hash_validation(): void

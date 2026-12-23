@@ -942,7 +942,7 @@ $errors = new \HaakCo\Custd\ErrorTracking\Client(
 $result = $errors->captureException(new \HaakCo\Custd\ErrorTracking\CaptureRequest($error));
 ```
 
-Only exception types, bounded code filenames/line numbers, release/environment and an optional application ULID are
+By default, only exception types, bounded code filenames/line numbers, release/environment and an optional application ULID are
 sent. Messages, absolute paths, query strings, request/response bodies, users, cookies, arguments and source content
 are excluded before transport. Capture never throws: the result distinguishes accepted, rejected, unavailable and
 limited. Each client captures at most 20 errors; JavaScript allows at most four concurrent sends. Payloads are capped
@@ -964,6 +964,15 @@ refuses an unknown field or an unsafe value, reports the relay's own environment
 ```php
 $result = $errors->captureEvent(\HaakCo\Custd\ErrorTracking\CaptureEvent::fromArray($request->json()->all()));
 ```
+
+To see why an error happened, opt in to scrubbed messages in both places: pass `includeErrorMessage: true` to
+`createErrorCaptureEvent` in the app, and turn on the relay client's include-message option (`includeErrorMessage`,
+Go `IncludeErrorMessage`, Python `include_error_message`, Rust `with_include_error_message`). Upgrade the relay first:
+an older JavaScript or PHP relay refuses an event with a `message`. The relay scrubs the message again, and drops it
+when its own option is off. Scrubbing removes emails, known key formats, `Authorization` and other named secrets, URL
+query strings, decimal coordinate pairs, phone numbers written with spaces or dashes and runs of eight or more digits,
+and keeps at most 1024 characters (1024 bytes in PHP). **It cannot recognize names or street addresses**, so do not
+put them in error messages.
 
 A Laravel application sets `CUSTD_ERROR_WRITE_KEY` and adds one line to `bootstrap/app.php`; see the
 [Laravel package](laravel-package/README.md#error-tracking).
