@@ -9,7 +9,10 @@ use HaakCo\Custd\Fields;
 /** Cursor-paginated company-wide staff Inbox queue response. */
 final readonly class ListQueueResponse
 {
-    /** @param list<StaffQueueItem> $items */
+    /**
+     * @param list<StaffQueueItem> $items
+     * @param list<HeldReason> $heldReasons
+     */
     public function __construct(
         public array $items,
         public int $totalCount,
@@ -17,6 +20,7 @@ final readonly class ListQueueResponse
         public int $heldCount = 0,
         public ?string $heldSourceUuid = null,
         public ?string $heldDeskUuid = null,
+        public array $heldReasons = [],
     ) {
     }
 
@@ -29,6 +33,7 @@ final readonly class ListQueueResponse
             Fields::optionalInteger($payload, 'heldCount') ?? 0,
             Fields::optionalString($payload, 'heldSourceUuid'),
             Fields::optionalString($payload, 'heldDeskUuid'),
+            array_map(HeldReason::fromPayload(...), Fields::optionalObjects($payload, 'heldReasons') ?? []),
         );
     }
 }

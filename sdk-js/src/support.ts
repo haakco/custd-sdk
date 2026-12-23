@@ -4,6 +4,7 @@ import type {
   SupportPublicTicketSummary,
   SupportRequester,
 } from "./account-help.js";
+import { type CustdDownloadStream, responseDownloadStream } from "./download-stream.js";
 import type { ProblemDetails } from "./index.js";
 import type { RequestOptions } from "./request.js";
 
@@ -153,6 +154,12 @@ export type SupportErasureSummary = {
   invalidatedExports: number;
 };
 
+/** Held emails that share one reason, such as `rate_limited` or `daily_cap`. */
+export type SupportHeldReason = {
+  reason: string;
+  count: number;
+};
+
 export type SupportDesk = {
   deskUuid: string;
   name: string;
@@ -162,6 +169,7 @@ export type SupportDesk = {
   autoCloseDays: number;
   reminderHours: number | null;
   heldCount?: number;
+  heldReasons?: SupportHeldReason[] | null;
   createdAt: string;
   updatedAt: string;
 };
@@ -295,10 +303,30 @@ export type UpdateSupportDeskSettingsInput = {
   environmentNoticeStaff?: SupportEnvironmentNoticeStaff[];
 };
 
+/** Today's use (UTC day) of the desk's busiest environment for each counter. */
+export type SupportDeskUsage = {
+  day: string;
+  ticketsOpened: number;
+  messagesCount: number;
+  emailsSent: number;
+  attachmentBytes: number;
+};
+
+/** Daily limits of one environment on a desk. */
+export type SupportFairUseCaps = {
+  maxTicketsPerDay: number;
+  maxMessagesPerDay: number;
+  maxEmailsPerDay: number;
+  maxAttachmentBytesPerDay: number;
+};
+
 export type SupportDeskStatus = {
   oldestWaitingEmailAt?: string;
   failedDeliveryCount: number;
   lastInboundReplyAt?: string;
+  usageToday: SupportDeskUsage;
+  fairUseCaps: SupportFairUseCaps;
+  betaFreeTier: boolean;
 };
 
 export type SupportTicketEmailStaffMember = {
@@ -391,6 +419,7 @@ export type ListSupportQueueResponse = {
   heldCount?: number;
   heldSourceUuid?: string;
   heldDeskUuid?: string;
+  heldReasons?: SupportHeldReason[] | null;
 };
 
 export type OpenSupportStaffTicketRequest = {
@@ -1240,24 +1269,24 @@ export class SupportClient {
     return supportJson<SupportExport>(this.send, "POST", `${deskPath(deskUuid)}/exports`, undefined, options);
   }
 
-  getExport(
-    deskUuid: string,
-    exportUuid: string,
-    options?: RequestOptions & { download?: boolean },
-  ): Promise<SupportExport> {
-    const qs = buildQuery({ download: options?.download ? "true" : undefined });
-    return supportJson<SupportExport>(
-      this.send,
-      "GET",
-      `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}${qs}`,
-      undefined,
-      options,
-    );
+  getExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<SupportExport> {
+    return supportJson<SupportExport>(this.send, "GET", exportPath(deskUuid, exportUuid), undefined, options);
+  }
+
+  /** Streams the zip archive of a ready desk export. Reading the body to its end checks it arrived whole. */
+  async downloadExport(deskUuid: string, exportUuid: string, options?: RequestOptions): Promise<CustdDownloadStream> {
+    const path = `${exportPath(deskUuid, exportUuid)}?download=true`;
+    const response = await supportExchange(this.send, "GET", path, undefined, options, { Accept: "application/zip" });
+    return responseDownloadStream(response, "support export download");
   }
 }
 
 function deskPath(deskUuid: string): string {
   return `/support/desks/${encodeURIComponent(requireId(deskUuid, "deskUuid"))}`;
+}
+
+function exportPath(deskUuid: string, exportUuid: string): string {
+  return `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}`;
 }
 
 function requireId(value: string, label: string): string {

@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import base64
+import io
 import json
 import uuid
 from collections.abc import Mapping
-from typing import Any, NotRequired, TypedDict, cast
+from typing import TYPE_CHECKING, Any, NotRequired, TypedDict, cast
 
 from ._wire import AdminRequestOptions, Caller, QueryValue, query_string, segment
 from ._wire import decode as _wire_decode
@@ -17,8 +18,19 @@ from .account_help import (
     SupportRequester,
 )
 from .errors import RequestError
-from .transport import AdminTransport, assert_secure_or_local_http, default_admin_transport
+from .transport import (
+    REQUEST_ID_HEADER,
+    AdminTransport,
+    BinaryWriter,
+    assert_secure_or_local_http,
+    copy_stream,
+    default_admin_transport,
+    read_refusal,
+)
 from .version import IDENTITY
+
+if TYPE_CHECKING:
+    from .client import AdminClient
 
 __all__ = [
     "AddSupportMailboxSourceRequest",
@@ -67,12 +79,16 @@ __all__ = [
     "SupportDeskEnvironment",
     "SupportDeskSettings",
     "SupportDeskStatus",
+    "SupportDeskUsage",
+    "SupportFairUseCaps",
+    "SupportHeldReason",
     "SupportDownloadLink",
     "SupportEnvironmentClient",
     "SupportEnvironmentNoticeStaff",
     "SupportErasureSummary",
     "SupportError",
     "SupportExport",
+    "SupportExportDownload",
     "SupportExportCounts",
     "SupportExportManifest",
     "SupportMailbox",
@@ -227,6 +243,13 @@ class SupportErasureSummary(TypedDict):
     environmentUuid: NotRequired[str]
 
 
+class SupportHeldReason(TypedDict):
+    """Held emails that share one reason, such as ``rate_limited`` or ``daily_cap``."""
+
+    reason: str
+    count: int
+
+
 class SupportDesk(TypedDict):
     deskUuid: str
     name: str
@@ -238,6 +261,7 @@ class SupportDesk(TypedDict):
     createdAt: str
     updatedAt: str
     heldCount: NotRequired[int]
+    heldReasons: NotRequired[list[SupportHeldReason] | None]
 
 
 class ListSupportDesksResponse(TypedDict):
@@ -309,8 +333,30 @@ class UpdateSupportDeskSettingsInput(TypedDict, total=False):
     environmentNoticeStaff: list[SupportEnvironmentNoticeStaff]
 
 
+class SupportDeskUsage(TypedDict):
+    """Today's use (UTC day) of the desk's busiest environment for each counter."""
+
+    day: str
+    ticketsOpened: int
+    messagesCount: int
+    emailsSent: int
+    attachmentBytes: int
+
+
+class SupportFairUseCaps(TypedDict):
+    """Daily limits of one environment on a desk."""
+
+    maxTicketsPerDay: int
+    maxMessagesPerDay: int
+    maxEmailsPerDay: int
+    maxAttachmentBytesPerDay: int
+
+
 class SupportDeskStatus(TypedDict):
     failedDeliveryCount: int
+    usageToday: SupportDeskUsage
+    fairUseCaps: SupportFairUseCaps
+    betaFreeTier: bool
     oldestWaitingEmailAt: NotRequired[str]
     lastInboundReplyAt: NotRequired[str]
 
@@ -452,6 +498,7 @@ class ListSupportQueueResponse(TypedDict):
     heldCount: NotRequired[int]
     heldSourceUuid: NotRequired[str]
     heldDeskUuid: NotRequired[str]
+    heldReasons: NotRequired[list[SupportHeldReason] | None]
 
 
 class OpenSupportStaffTicketRequest(TypedDict):
@@ -581,6 +628,14 @@ class SupportExport(TypedDict):
     error: NotRequired[str]
 
 
+class SupportExportDownload(TypedDict):
+    """An export written to the caller's writer; ``requestId`` is "" when the server sent none."""
+
+    contentType: str
+    byteSize: int
+    requestId: str
+
+
 class SupportError(RequestError):
     """Typed error raised by Support Desk SDK operations."""
 
@@ -662,7 +717,7 @@ def support_actor_from_sign_in_token(token: str, expected_environment_uuid: str)
 class SupportEnvironmentClient:
     """Client-server Support Desk client scoped to a single project environment UUID."""
 
-    def __init__(self, admin: Caller, environment_uuid: str) -> None:
+    def __init__(self, admin: AdminClient, environment_uuid: str) -> None:
         self._admin = admin
         self._env_uuid = _require_id(environment_uuid, "environment_uuid")
 
@@ -818,20 +873,11 @@ class SupportEnvironmentClient:
             _support_json(self._admin, "POST", path, body=dict(request), options=options),
         )
 
-    def export_account(
-        self,
-        account_id: str,
-        *,
-        options: AdminRequestOptions | None = None,
-    ) -> bytes:
+    def export_account(self, account_id: str) -> bytes:
         path = self._path(f"/accounts/{segment(_require_id(account_id, 'account_id'))}/export")
-        raw = _support_exchange(self._admin, "GET", path, headers={"Accept": "application/zip"}, options=options)
-        body = raw.get("body")
-        if isinstance(body, bytes):
-            return body
-        if isinstance(body, str):
-            return body.encode("latin-1")
-        return b""
+        archive = io.BytesIO()
+        _support_download(self._admin, path, archive)
+        return archive.getvalue()
 
     def erase_account(
         self,
@@ -861,7 +907,7 @@ class SupportEnvironmentClient:
 class SupportClient:
     """Staff and administrator Support Desk client, plus environment-scoped factory."""
 
-    def __init__(self, admin: Caller) -> None:
+    def __init__(self, admin: AdminClient) -> None:
         self._admin = admin
 
     def environment(self, environment_uuid: str) -> SupportEnvironmentClient:
@@ -1355,22 +1401,13 @@ class SupportClient:
             _support_json(self._admin, "GET", path, options=options),
         )
 
-    def download_export(self, desk_uuid: str, export_uuid: str, *, options: AdminRequestOptions | None = None) -> bytes:
-        path = f"{_desk_path(desk_uuid)}/exports/{segment(_require_id(export_uuid, 'export_uuid'))}"
-        raw = _support_exchange(
-            self._admin,
-            "GET",
-            path,
-            query={"download": True},
-            headers={"Accept": "application/zip"},
-            options=options,
-        )
-        body = raw.get("body")
-        if isinstance(body, bytes):
-            return body
-        if isinstance(body, str):
-            return body.encode("latin-1")
-        return b""
+    def download_export(self, desk_uuid: str, export_uuid: str, writer: BinaryWriter) -> SupportExportDownload:
+        """Stream the zip archive of a ready desk export into ``writer`` as it arrives.
+
+        On an error ``writer`` may hold part of the archive, which the caller must discard.
+        """
+        path = f"{_desk_path(desk_uuid)}/exports/{segment(_require_id(export_uuid, 'export_uuid'))}?download=true"
+        return _support_download(self._admin, path, writer)
 
 
 def download_support_attachment_by_token(
@@ -1390,12 +1427,7 @@ def download_support_attachment_by_token(
     except Exception as exc:
         if isinstance(exc, SupportError):
             raise
-        raise SupportError(
-            f"custd support: request failed: {exc}",
-            status=None,
-            code=SUPPORT_CODE_UNAVAILABLE,
-            detail=str(exc),
-        ) from exc
+        raise _support_unavailable(exc) from exc
     status = int(result["status"])
     if status >= 400:
         raise _build_support_error(status, result.get("body"), result.get("headers"))
@@ -1416,6 +1448,39 @@ def _require_id(value: str, label: str) -> str:
 
 def _desk_path(desk_uuid: str) -> str:
     return f"/api/v1/support/desks/{segment(_require_id(desk_uuid, 'desk_uuid'))}"
+
+
+def _support_unavailable(cause: Exception) -> SupportError:
+    return SupportError(
+        f"custd support: request failed: {cause}",
+        status=None,
+        code=SUPPORT_CODE_UNAVAILABLE,
+        detail=str(cause),
+    )
+
+
+def _support_download(admin: AdminClient, path: str, writer: BinaryWriter) -> SupportExportDownload:
+    """Stream a support file into ``writer``, raising a refusal or a broken download as SupportError."""
+    try:
+        stream = admin.stream(path)
+        if stream.status >= 400:
+            raise _build_support_error(stream.status, read_refusal(stream), stream.headers)
+        try:
+            written, _ = copy_stream(stream, writer)
+        finally:
+            stream.body.close()
+    except SupportError:
+        raise
+    except Exception as exc:
+        raise _support_unavailable(exc) from exc
+    declared = stream.headers.get("content-length", "").strip()
+    if declared.isdigit() and int(declared) != written:
+        raise _support_unavailable(ValueError("the export download ended early"))
+    return {
+        "contentType": stream.headers.get("content-type", ""),
+        "byteSize": written,
+        "requestId": stream.headers.get(REQUEST_ID_HEADER, ""),
+    }
 
 
 def _support_exchange(
@@ -1443,12 +1508,7 @@ def _support_exchange(
     except Exception as exc:
         if isinstance(exc, SupportError):
             raise
-        raise SupportError(
-            f"custd support: request failed: {exc}",
-            status=None,
-            code=SUPPORT_CODE_UNAVAILABLE,
-            detail=str(exc),
-        ) from exc
+        raise _support_unavailable(exc) from exc
     status = int(result["status"])
     if status >= 400:
         raise _build_support_error(status, result.get("body"), result.get("headers"))

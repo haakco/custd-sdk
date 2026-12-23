@@ -123,6 +123,14 @@ class VerifiedDownload(TypedDict):
     requestId: str
 
 
+def read_refusal(stream: AdminStream) -> str:
+    """Read an error answer's body, bounded, and close it."""
+    try:
+        return stream.body.read(STREAM_ERROR_BODY_LIMIT).decode("utf-8", errors="replace")
+    finally:
+        stream.body.close()
+
+
 def write_verified_download(stream: AdminStream, writer: BinaryWriter, operation: str) -> VerifiedDownload:
     """Copy a file download into ``writer``, hashing it as it copies, and close its body.
 
@@ -202,7 +210,7 @@ def _send_admin(
                 method == "GET"
                 and (
                     url.endswith("/api/v1/app/profile/photo")
-                    or parsed_path.startswith("/api/v1/files/downloads/")
+                    or parsed_path.startswith(("/api/v1/files/downloads/", "/api/v1/support/downloads/"))
                     or (parsed_path.startswith("/api/v1/files/organisations/") and parsed_path.endswith("/export"))
                 )
             )

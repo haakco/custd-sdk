@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import http.server
+import io
 import json
 import pathlib
 import sys
+import threading
 import unittest
 from typing import Any
 
@@ -15,12 +18,58 @@ from custd import (
     is_support_unavailable_error,
     support_actor_from_sign_in_token,
 )
+from custd.transport import AdminStream
 
 FIXTURE = json.loads(
     (pathlib.Path(__file__).resolve().parents[2] / "contract-fixtures" / "support-desk.json").read_text(
         encoding="utf-8"
     )
 )
+
+
+BINARY = b"PK\x03\x04\xff\xfe\x00\x81"
+
+
+class _SupportFiles(http.server.BaseHTTPRequestHandler):
+    def do_GET(self) -> None:
+        body, status, length = BINARY, 200, len(BINARY)
+        if "/exports/pending" in self.path:
+            body = b'{"title":"Conflict","status":409,"detail":"Not ready.","code":"export_not_ready"}'
+            status, length = 409, len(body)
+        elif "/exports/short" in self.path:
+            length += 10
+        self.send_response(status)
+        self.send_header("Content-Length", str(length))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *_: object) -> None:
+        return None
+
+
+class SupportFileDownloadTests(unittest.TestCase):
+    """Binary answers through the real transports, which a fake transport cannot prove."""
+
+    def setUp(self) -> None:
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _SupportFiles)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.base = f"http://127.0.0.1:{server.server_port}"
+        self.support = CustdClient(base_url=self.base, token="staff-token").support
+
+    def test_binary_files_arrive_unchanged(self) -> None:
+        archive = io.BytesIO()
+        self.assertEqual(self.support.download_export("d1", "e1", archive)["byteSize"], len(BINARY))
+        self.assertEqual(archive.getvalue(), BINARY)
+        self.assertEqual(self.support.environment("env-1").export_account("acc-1"), BINARY)
+        self.assertEqual(download_support_attachment_by_token(self.base, "tok-1"), BINARY)
+
+    def test_a_refused_or_cut_off_export_is_a_support_error(self) -> None:
+        for export, code in (("pending", "export_not_ready"), ("short", "unavailable")):
+            with self.subTest(export), self.assertRaises(SupportError) as caught:
+                self.support.download_export("d1", export, io.BytesIO())
+            self.assertEqual(caught.exception.code, code)
 
 
 class SupportDeskTests(unittest.TestCase):
@@ -38,7 +87,6 @@ class SupportDeskTests(unittest.TestCase):
             {"status": 204, "body": ""},
             {"status": 201, "body": json.dumps(FIXTURE["uploadAttachmentResponse"])},
             {"status": 201, "body": json.dumps(FIXTURE["downloadLinkResponse"])},
-            {"status": 200, "body": zip_bytes},
             {"status": 200, "body": json.dumps(FIXTURE["eraseAccountResponse"])},
             {"status": 200, "body": json.dumps(FIXTURE["anonymiseRequesterResponse"])},
         ]
@@ -54,7 +102,12 @@ class SupportDeskTests(unittest.TestCase):
             recorded.append((method, url, body, dict(headers)))
             return responses.pop(0)
 
-        client = CustdClient(base_url="https://custd.example", token="support-token", admin_transport=transport)
+        client = CustdClient(
+            base_url="https://custd.example",
+            token="support-token",
+            admin_transport=transport,
+            admin_stream_transport=lambda *_: AdminStream(200, {}, io.BytesIO(zip_bytes)),
+        )
         env = client.support.environment(ids["environmentUuid"])
 
         opened = env.open_ticket(FIXTURE["openTicketRequest"], idempotency_key="idem-open-1")
@@ -161,7 +214,10 @@ class SupportDeskTests(unittest.TestCase):
             ],
             ids["deskUuid"],
         )
-        self.assertEqual(client.support.get_desk_status(ids["deskUuid"])["failedDeliveryCount"], 1)
+        status = client.support.get_desk_status(ids["deskUuid"])
+        self.assertEqual(status["failedDeliveryCount"], 1)
+        self.assertEqual(status["usageToday"]["emailsSent"], 25)
+        self.assertEqual(status["fairUseCaps"]["maxEmailsPerDay"], 5000)
         self.assertEqual(len(client.support.list_mailboxes(ids["deskUuid"])["items"]), 1)
         self.assertEqual(
             client.support.create_mailbox(ids["deskUuid"], staff["createMailboxRequest"])["mailboxUuid"],
@@ -374,7 +430,6 @@ class SupportDeskTests(unittest.TestCase):
             },
             {"status": 200, "body": json.dumps(FIXTURE["anonymiseRequesterResponse"])},
             {"status": 200, "body": json.dumps(FIXTURE["eraseAccountResponse"])},
-            {"status": 200, "body": b"PK\x03\x04desk-export"},
             {"status": 201, "body": json.dumps(msg_with_att)},
         ]
 
@@ -385,7 +440,17 @@ class SupportDeskTests(unittest.TestCase):
             recorded.append((method, url, body, dict(headers)))
             return responses.pop(0)
 
-        client = CustdClient(base_url="https://custd.example", token="staff-token", admin_transport=transport)
+        def stream(method: str, url: str, headers: dict[str, str], timeout: float) -> AdminStream:
+            del timeout
+            recorded.append((method, url, None, dict(headers)))
+            return AdminStream(200, {"content-type": "application/zip"}, io.BytesIO(b"PK\x03\x04desk-export"))
+
+        client = CustdClient(
+            base_url="https://custd.example",
+            token="staff-token",
+            admin_transport=transport,
+            admin_stream_transport=stream,
+        )
         d = ids["deskUuid"]
         e = ids["environmentUuid"]
         m = ids["mailboxUuid"]
@@ -423,7 +488,9 @@ class SupportDeskTests(unittest.TestCase):
         self.assertEqual(client.support.search_requesters(d, email="ada@example.com")["items"][0]["ticketCount"], 2)
         self.assertEqual(client.support.anonymise_staff_requester(d, "req-1")["name"], "Deleted user")
         self.assertEqual(client.support.erase_staff_account(d, "acc-uuid-1")["erasedTickets"], 1)
-        self.assertEqual(client.support.download_export(d, ids["exportUuid"]), b"PK\x03\x04desk-export")
+        archive = io.BytesIO()
+        self.assertEqual(client.support.download_export(d, ids["exportUuid"], archive)["byteSize"], 15)
+        self.assertEqual(archive.getvalue(), b"PK\x03\x04desk-export")
         added = client.support.environment(e).add_message(
             t, FIXTURE["addMessageRequest"], idempotency_key="idem-sf7"
         )

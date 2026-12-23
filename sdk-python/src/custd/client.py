@@ -83,7 +83,6 @@ from .reporting import ReportingClient
 from .storefront import StorefrontClient
 from .support import SupportClient
 from .transport import (
-    STREAM_ERROR_BODY_LIMIT,
     AdminStream,
     AdminStreamTransport,
     AdminTransport,
@@ -91,6 +90,7 @@ from .transport import (
     assert_secure_or_local_http,
     default_admin_stream_transport,
     default_admin_transport,
+    read_refusal,
     record_request_id,
     recording_admin_transport,
     recording_stream_transport,
@@ -1152,19 +1152,19 @@ class AdminClient(AdminCalls):
 
         An error answer is read (bounded), closed and raised as the request error.
         """
-        stream = self._stream_transport(
+        stream = self.stream(path)
+        if stream.status < 400:
+            return stream
+        raise problem_request_error(stream.status, read_refusal(stream), "download")
+
+    def stream(self, path: str) -> AdminStream:
+        """GET ``path`` and return its answer unread, whatever its status; the caller closes its body."""
+        return self._stream_transport(
             "GET",
             self._client.base_url.removesuffix("/api/v1") + with_acting_company(self._client.acting_company_slug, path),
             self._client._headers(),
             self._client.timeout,
         )
-        if stream.status < 400:
-            return stream
-        try:
-            body = stream.body.read(STREAM_ERROR_BODY_LIMIT).decode("utf-8", errors="replace")
-        finally:
-            stream.body.close()
-        raise problem_request_error(stream.status, body, "download")
 
     def download_error_issue_export(self, export_uuid: str, *, company_slug: str | None = None) -> bytes:
         """Download a completed error issue export archive."""

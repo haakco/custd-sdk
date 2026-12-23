@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::fmt;
+use std::io::Write;
 
 use base64::Engine as _;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
@@ -13,6 +14,7 @@ use serde_json::Value;
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY};
 use crate::transport::{HttpResponse, Method};
+use crate::uploads::copy_download;
 use crate::wire::null_as_empty;
 use crate::{
     Error, ListSupportTicketsResponse, OpenSupportTicketResponse, Problem,
@@ -259,6 +261,14 @@ pub struct SupportErasureSummary {
 
 // --- Staff / Desk Support DTOs ---
 
+/// Held emails that share one reason, such as `rate_limited` or `daily_cap`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportHeldReason {
+    pub reason: String,
+    pub count: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SupportDesk {
@@ -272,6 +282,8 @@ pub struct SupportDesk {
     pub reminder_hours: Option<i64>,
     #[serde(default)]
     pub held_count: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub held_reasons: Vec<SupportHeldReason>,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -388,6 +400,27 @@ pub struct UpdateSupportDeskSettingsInput {
     pub environment_notice_staff: Vec<SupportEnvironmentNoticeStaff>,
 }
 
+/// Today's use (UTC day) of the desk's busiest environment for each counter.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportDeskUsage {
+    pub day: String,
+    pub tickets_opened: i64,
+    pub messages_count: i64,
+    pub emails_sent: i64,
+    pub attachment_bytes: i64,
+}
+
+/// Daily limits of one environment on a desk.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportFairUseCaps {
+    pub max_tickets_per_day: i64,
+    pub max_messages_per_day: i64,
+    pub max_emails_per_day: i64,
+    pub max_attachment_bytes_per_day: i64,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SupportDeskStatus {
@@ -396,6 +429,9 @@ pub struct SupportDeskStatus {
     pub failed_delivery_count: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_inbound_reply_at: Option<String>,
+    pub usage_today: SupportDeskUsage,
+    pub fair_use_caps: SupportFairUseCaps,
+    pub beta_free_tier: bool,
 }
 
 /// One person who can get ticket emails and whether they do.
@@ -643,6 +679,8 @@ pub struct ListSupportQueueResponse {
     pub held_source_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub held_desk_uuid: Option<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub held_reasons: Vec<SupportHeldReason>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1142,14 +1180,9 @@ impl SupportEnvironmentClient {
     pub fn export_account(&self, account_id: &str) -> SupportResult<Vec<u8>> {
         let acc = require_non_empty(account_id, "accountId")?;
         let path = self.env_path(&format!("/accounts/{}/export", support_path_value(acc)?))?;
-        let resp = support_exchange(
-            &self.client,
-            Method::Get,
-            &path,
-            &[("Accept", "application/zip")],
-            None,
-        )?;
-        Ok(resp.body)
+        let mut archive = Vec::new();
+        support_download(&self.client, &path, &mut archive)?;
+        Ok(archive)
     }
 
     pub fn erase_account(&self, account_id: &str) -> SupportResult<SupportErasureSummary> {
@@ -1500,23 +1533,19 @@ impl CustdClient {
         )
     }
 
-    /// Download a ready Support Desk export archive as raw ZIP bytes.
+    /// Download a ready Support Desk export archive, streaming the ZIP into `sink`, and return how
+    /// many bytes were written. The download takes as long as bytes keep arriving. On an error
+    /// `sink` may hold part of the archive, which the caller must discard.
     pub fn download_support_export(
         &self,
         desk_uuid: &str,
         export_uuid: &str,
-    ) -> SupportResult<Vec<u8>> {
+        sink: &mut impl Write,
+    ) -> SupportResult<u64> {
         let base = desk_path(desk_uuid)?;
         let eid = require_non_empty(export_uuid, "exportUuid")?;
         let path = format!("{base}/exports/{}?download=true", support_path_value(eid)?);
-        let resp = support_exchange(
-            self,
-            Method::Get,
-            &path,
-            &[("Accept", "application/zip")],
-            None,
-        )?;
-        Ok(resp.body)
+        support_download(self, &path, sink)
     }
 
     pub fn list_support_desk_environments(
@@ -1905,6 +1934,33 @@ fn support_void(
     Ok(())
 }
 
+fn support_unavailable(err: &Error) -> Box<SupportError> {
+    Box::new(SupportError {
+        status: None,
+        code: SUPPORT_CODE_UNAVAILABLE.to_owned(),
+        detail: err.to_string(),
+        trace_id: None,
+        retry_after_seconds: None,
+        problem: None,
+        current_last_sequence: None,
+        newer_messages: Vec::new(),
+    })
+}
+
+/// Streams a support file into `sink` with no limit on how long the whole download takes.
+fn support_download(client: &CustdClient, path: &str, sink: &mut impl Write) -> SupportResult<u64> {
+    let mut stream = client
+        .open_stream(path)
+        .map_err(|err| support_unavailable(&err))?;
+    if !(200..300).contains(&stream.status) {
+        let refusal = stream
+            .buffered()
+            .map_err(|err| support_unavailable(&Error::Transport(err.message().to_owned())))?;
+        return Err(Box::new(build_support_error(&refusal)));
+    }
+    copy_download(&mut stream, sink).map_err(|err| support_unavailable(&err))
+}
+
 fn support_exchange(
     client: &CustdClient,
     method: Method,
@@ -1914,18 +1970,7 @@ fn support_exchange(
 ) -> SupportResult<HttpResponse> {
     let resp = client
         .exchange_bytes(method, path, extra, content)
-        .map_err(|err| {
-            Box::new(SupportError {
-                status: None,
-                code: SUPPORT_CODE_UNAVAILABLE.to_owned(),
-                detail: err.to_string(),
-                trace_id: None,
-                retry_after_seconds: None,
-                problem: None,
-                current_last_sequence: None,
-                newer_messages: Vec::new(),
-            })
-        })?;
+        .map_err(|err| support_unavailable(&err))?;
     if (200..300).contains(&resp.status) {
         return Ok(resp);
     }

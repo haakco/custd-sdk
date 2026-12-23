@@ -238,13 +238,10 @@ fn support_staff_operations_and_env_server_credentials() {
             .desk_uuid,
         desk_uuid
     );
-    assert_eq!(
-        client
-            .get_support_desk_status(desk_uuid)
-            .unwrap()
-            .failed_delivery_count,
-        1
-    );
+    let status = client.get_support_desk_status(desk_uuid).unwrap();
+    assert_eq!(status.failed_delivery_count, 1);
+    assert_eq!(status.usage_today.emails_sent, 25);
+    assert_eq!(status.fair_use_caps.max_emails_per_day, 5000);
     assert_eq!(
         client
             .list_support_mailboxes(desk_uuid)
@@ -826,10 +823,11 @@ fn support_sf8_routes_and_sf7_public_message_attachments() {
     assert_eq!(req.method, "GET");
     assert_eq!(req.target, "/api/v1/support/downloads/tok-123");
 
-    let export_zip = client
-        .download_support_export(desk_uuid, export_uuid)
+    let mut export_zip = Vec::new();
+    let written = client
+        .download_support_export(desk_uuid, export_uuid, &mut export_zip)
         .unwrap();
-    assert_eq!(export_zip, b"zip-raw");
+    assert_eq!((written, export_zip.as_slice()), (7, b"zip-raw".as_slice()));
     let req = server.next();
     assert_eq!(req.method, "GET");
     assert_eq!(

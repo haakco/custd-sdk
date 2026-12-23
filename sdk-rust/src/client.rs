@@ -138,9 +138,8 @@ impl CustdClient {
             .map_err(|error| Error::Transport(error.message().to_owned()))
     }
 
-    /// Sends a bodiless GET and returns a success answer with its body unread. Any other answer
-    /// is read whole and becomes [`Error::Api`], so a problem body never reaches a download.
-    pub(crate) fn stream_get(&self, path: &str) -> Result<HttpStream> {
+    /// Sends a bodiless GET and returns the answer, whatever its status, with its body unread.
+    pub(crate) fn open_stream(&self, path: &str) -> Result<HttpStream> {
         let headers = vec![("Authorization", format!("Bearer {}", self.access_token))];
         let request = json_request(
             Method::Get,
@@ -148,15 +147,27 @@ impl CustdClient {
             headers,
             None::<&()>,
         )?;
-        let transport_error =
-            |error: crate::transport::TransportError| Error::Transport(error.message().to_owned());
-        let stream = self.transport.stream(&request).map_err(transport_error)?;
+        let stream = self
+            .transport
+            .stream(&request)
+            .map_err(|error| Error::Transport(error.message().to_owned()))?;
         record_request_id(stream.header(REQUEST_ID_HEADER));
+        Ok(stream)
+    }
+
+    /// Sends a bodiless GET and returns a success answer with its body unread. Any other answer
+    /// is read whole and becomes [`Error::Api`], so a problem body never reaches a download.
+    pub(crate) fn stream_get(&self, path: &str) -> Result<HttpStream> {
+        let stream = self.open_stream(path)?;
         let status = stream.status;
         if (200..300).contains(&status) {
             return Ok(stream);
         }
-        checked(stream.buffered().map_err(transport_error)?)?;
+        checked(
+            stream
+                .buffered()
+                .map_err(|error| Error::Transport(error.message().to_owned()))?,
+        )?;
         Err(Error::InvalidResponse(format!(
             "a download answered HTTP {status}"
         )))
