@@ -946,9 +946,9 @@ pub use support_desk::{
     SupportMailbox, SupportMailboxSource, SupportPublicMessage, SupportPublicTicketDetail,
     SupportPublicTicketSummary, SupportRequester, SupportRequesterSummary, SupportResult,
     SupportSourceTestResponse, SupportStaffDraft, SupportStaffMessage, SupportStaffQueueItem,
-    SupportStaffTicket, SupportStaffTicketDetail, SupportStaffTicketEvent, SupportTicketLink,
-    UpdateEnvironmentServerCredentialRequest, UpdateSupportDeskSettingsInput,
-    UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
+    SupportStaffTicket, SupportStaffTicketDetail, SupportStaffTicketEvent, SupportTicketEmailStaff,
+    SupportTicketEmailStaffMember, SupportTicketLink, UpdateEnvironmentServerCredentialRequest,
+    UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
 };
 pub use system_operations::{
     BootstrapStatus, BootstrapStatusRetryability, BootstrapStatusState, ClientBootstrapProof,

@@ -480,6 +480,25 @@ final class SupportClientTest extends TestCase
         self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/exports/{$ids['exportUuid']}?download=true", $calls[18]['url']);
     }
 
+    public function testListsAndChangesWhoGetsTicketEmails(): void
+    {
+        $body = self::encode(self::loadFixture()['staff']['ticketEmailStaffResponse']);
+        $sent = [];
+        $transport = static function (string $method, string $url, mixed $payload) use (&$sent, $body): array {
+            $sent[] = [$method, $url, $payload];
+
+            return ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => $body];
+        };
+        $support = (new CustdClient(self::BASE, 'staff-token', ['admin_http_client' => $transport]))->support();
+
+        $list = $support->listTicketEmailStaff();
+        self::assertSame('priya@example.com', $list->items[0]->email);
+        self::assertFalse($list->items[0]->enabled);
+        self::assertTrue($support->setTicketEmailStaff('user-1', false)->everyoneTurnedOff);
+        self::assertSame(['GET', self::BASE . '/api/v1/support/ticket-emails/staff'], array_slice($sent[0], 0, 2));
+        self::assertSame(['PUT', self::BASE . '/api/v1/support/ticket-emails/staff/user-1', '{"enabled":false}'], $sent[1]);
+    }
+
     public function testSf14OptionalFieldsDecodeAndDefaultSafely(): void
     {
         $desk = \HaakCo\Custd\Support\Desk::fromPayload((object) [

@@ -67,6 +67,23 @@ final class Client
         return DeskStatus::fromPayload($this->http->object('GET', self::deskPath($deskUuid) . '/status'));
     }
 
+    /** Lists who can get emails about new and unassigned tickets, and whether each person does. */
+    public function listTicketEmailStaff(): TicketEmailStaff
+    {
+        return TicketEmailStaff::fromPayload($this->http->object('GET', '/api/v1/support/ticket-emails/staff'));
+    }
+
+    /** Turns emails about new and unassigned tickets on or off for one person. */
+    public function setTicketEmailStaff(string $userUuid, bool $enabled): TicketEmailStaff
+    {
+        return TicketEmailStaff::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/support/ticket-emails/staff/' . rawurlencode(self::requireId($userUuid, 'userUuid')),
+            [],
+            ['enabled' => $enabled],
+        ));
+    }
+
     public function listMailboxes(string $deskUuid): ListMailboxesResponse
     {
         return ListMailboxesResponse::fromPayload($this->http->object('GET', self::deskPath($deskUuid) . '/mailboxes'));
