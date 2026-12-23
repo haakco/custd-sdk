@@ -13,6 +13,21 @@ final class Client
 
     private const MAX_CONCURRENT = 4;
 
+    /** Applied in order. The query, location and phone patterns are the same in every SDK. */
+    private const SCRUB_PATTERNS = [
+        '/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/' => '[email]',
+        '/\b((?:proxy-)?authorization\\\\?["\']?\s*[:=]>?\s*)(?:"[^"]*"|\'[^\']*\'|\\\\?["\']?(?:(?:bearer|basic|digest|negotiate|token|apikey)\s+)?[^\s"\',;&)\\\\]+)/i' => '$1[redacted]',
+        '/\b(bearer)\s+[^\s"\',;]+/i' => '$1 [redacted]',
+        '/\b(?:site_pk_|sk_live_|sk_test_|pk_live_|pk_test_|custd_|gh[pousr]_|AKIA)[A-Za-z0-9_-]{8,}/' => '[redacted]',
+        '/\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|cookie|set-cookie|client[_-]?secret|private[_-]?key|dsn|credential)\s*([=:])\s*(?:"[^"]*"|\'[^\']*\'|[^\s,;&)]+)/i' => '$1$2[redacted]',
+        '/([A-Za-z][A-Za-z0-9+.-]{1,30}:\/\/[^\s?"\'<>`]*)\?[^\s"\'<>`]+/' => '$1?[query]',
+        '/([A-Za-z0-9_\/.~%-])\?[A-Za-z0-9_.%~\[\]-]+=[^\s"\'<>`]*/' => '$1?[query]',
+        '/(^|[^A-Za-z0-9_.])(?:[-+]?[0-9]{1,3}\.[0-9]{4,}(?:\s{0,3},\s{0,3}|\s{1,3})[-+]?[0-9]{1,3}\.[0-9]{2,}|[-+]?[0-9]{1,3}\.[0-9]{2,}(?:\s{0,3},\s{0,3}|\s{1,3})[-+]?[0-9]{1,3}\.[0-9]{4,})\b/' => '$1[location]',
+        '/(^|[^A-Za-z0-9_.+-])(?:\+[1-9][0-9]{0,2}[ -]?\([0-9]{1,4}\)[ -]?[0-9]{2,4}(?:[ -][0-9]{2,7}){1,4}|\+[1-9][0-9]{0,2}\)?[ -](?:[0-9]{1,4}(?:[ -][0-9]{2,4}){2,4}|[0-9]{2,4}[ -][0-9]{4,9}|[0-9]{7,12})|\+[2-9][0-9]{3,6}(?:(?:[ -][0-9]{3,4}){2}|[ -][0-9]{5,9})|\+1[2-9][0-9]{2}[ -][0-9]{3}[ -][0-9]{4})\b/' => '$1[phone]',
+        '/(^|[^A-Za-z0-9_.+-])(?:\(?0[0-9]{1,4}\)?[ -][0-9]{3,4}[ -][0-9]{3,4}|\(?0[0-9]{2,4}\)?[ -][0-9]{6,9}|0[1-9](?:[ -][0-9]{2}){4}|(?:\([0-9]{3}\) ?|[0-9]{3}[ -])[0-9]{3}[ -][0-9]{4})\b/' => '$1[phone]',
+        '/\d{8,}/' => '[number]',
+    ];
+
     private float $tokens = self::MAX_CAPTURES;
 
     private int $concurrent = 0;
@@ -167,6 +182,7 @@ final class Client
     /**
      * Relay one event an application formatted with the JavaScript SDK's createErrorCaptureEvent.
      * The environment and Site key are this client's own; its release replaces the event's when set.
+     * Its message is scrubbed again, and dropped unless Config::includeErrorMessage is on.
      */
     public function captureEvent(CaptureEvent $event): CaptureResult
     {
@@ -185,8 +201,14 @@ final class Client
             $event->frames,
         );
         $exception = ['type' => $event->exceptionType, 'mechanism' => ['handled' => $event->mode === CaptureMode::Handled], 'stacktrace' => ['frames' => $frames]];
+        $extraFields = [];
+        $scrubbed = $this->config->includeErrorMessage ? self::scrubErrorMessage($event->message ?? '') : '';
+        if ($scrubbed !== '') {
+            $exception['value'] = $scrubbed;
+            $extraFields['message'] = $scrubbed;
+        }
 
-        return $this->deliver($event->platform, $this->config->release ?? $event->release, $event->correlationId, [$exception], $event->eventId, [], $event->userKeyHash);
+        return $this->deliver($event->platform, $this->config->release ?? $event->release, $event->correlationId, [$exception], $event->eventId, $extraFields, $event->userKeyHash);
     }
 
     /**
@@ -228,7 +250,7 @@ final class Client
                 $event['tags'] = $tags;
             }
             $body = json_encode(['event_id' => $id, 'dsn' => $this->config->dsn], JSON_THROW_ON_ERROR)
-                ."\n{\"type\":\"event\"}\n".json_encode($event, JSON_THROW_ON_ERROR);
+                ."\n{\"type\":\"event\"}\n".json_encode($event, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
             if (strlen($body) > 16_384) {
                 return new CaptureResult(CaptureOutcome::Limited);
             }
@@ -253,14 +275,24 @@ final class Client
         if ($raw === '') {
             return '';
         }
-        $scrubbed = substr($raw, 0, 4096);
-        $scrubbed = preg_replace('/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/', '[email]', $scrubbed) ?? $scrubbed;
-        $scrubbed = preg_replace('/\b(bearer)\s+[A-Za-z0-9._~+\/=-]+/i', '$1 [redacted]', $scrubbed) ?? $scrubbed;
-        $scrubbed = preg_replace('/\b(?:site_pk_|sk_live_|sk_test_|pk_live_|pk_test_|custd_|gh[pousr]_|AKIA)[A-Za-z0-9_-]{8,}/', '[redacted]', $scrubbed) ?? $scrubbed;
-        $scrubbed = preg_replace('/\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|authorization|cookie|set-cookie|client[_-]?secret|private[_-]?key|dsn|credential)\s*([=:])\s*(?:"[^"]*"|\'[^\']*\'|[^\s,;&)]+)/i', '$1$2[redacted]', $scrubbed) ?? $scrubbed;
-        $scrubbed = preg_replace('/\d{8,}/', '[number]', $scrubbed) ?? $scrubbed;
+        // A failed pattern yields no message rather than an unscrubbed one.
+        $scrubbed = preg_replace(array_keys(self::SCRUB_PATTERNS), array_values(self::SCRUB_PATTERNS), self::cut($raw, 4096)) ?? '';
 
-        return substr(trim($scrubbed), 0, 1024);
+        return self::cut(trim($scrubbed), 1024);
+    }
+
+    /** Cut to at most $bytes bytes without splitting a multi-byte UTF-8 character. */
+    private static function cut(string $text, int $bytes): string
+    {
+        if (strlen($text) <= $bytes) {
+            return $text;
+        }
+        $end = $bytes;
+        while ($end > $bytes - 3 && (ord($text[$end]) & 0xC0) === 0x80) {
+            $end--;
+        }
+
+        return substr($text, 0, $end);
     }
 
     /** @return list<array{type:string,value?:string,mechanism:array{handled:bool},stacktrace:array{frames:list<array{filename:string,lineno:int,function?:string}>}}> */

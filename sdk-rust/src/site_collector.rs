@@ -2,9 +2,10 @@
 //! error capture (`/api/v1/errors/api/{project}/envelope/`). No bearer token is involved.
 
 use std::fmt;
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
+use regex::Regex;
 use ring::digest;
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
@@ -28,6 +29,7 @@ const ERROR_CAPTURE_MAX_CAPTURES: f64 = 20.0;
 const ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE: u32 = 20;
 const ERROR_CAPTURE_MAX_CONCURRENT: usize = 4;
 const ERROR_CAPTURE_MAX_MESSAGE_LENGTH: usize = 1024;
+const SCRUB_MAX_INPUT_LENGTH: usize = 4096;
 
 type Clock = Arc<dyn Fn() -> Duration + Send + Sync>;
 
@@ -142,14 +144,20 @@ pub fn hash_user_key(user_key: &str) -> String {
     sum.as_ref().iter().map(|b| format!("{b:02x}")).collect()
 }
 
-/// Scrub secrets, emails and long digit sequences from an error message and cap at 1024 chars.
+/// Scrub secrets and common personal data from an error message and cap at 1024 chars. Names and
+/// street addresses are not recognized.
 pub fn scrub_error_message(message: &str) -> String {
-    let s = redact_site_keys(message);
-    let s = redact_bearer_tokens(&s);
+    let s: String = message.chars().take(SCRUB_MAX_INPUT_LENGTH).collect();
+    let s = redact(&s, &AUTHORIZATION_PATTERNS);
+    let s = redact_site_keys(&s);
     let s = redact_prefixed_and_kv_secrets(&s);
     let s = redact_emails(&s);
+    let s = redact(&s, &PRIVATE_DATA_PATTERNS);
     let s = redact_long_digits(&s);
-    s.chars().take(ERROR_CAPTURE_MAX_MESSAGE_LENGTH).collect()
+    s.trim()
+        .chars()
+        .take(ERROR_CAPTURE_MAX_MESSAGE_LENGTH)
+        .collect()
 }
 
 /// A Site's write key and one of its allowed origins.
@@ -328,9 +336,11 @@ impl SiteCollector {
         }
         if self.include_error_message
             && let Some(message) = event.message.as_deref()
-            && !message.is_empty()
+            && let scrubbed = scrub_error_message(message)
+            && !scrubbed.is_empty()
         {
-            body["message"] = json!(scrub_error_message(message));
+            body["message"] = json!(scrubbed);
+            body["exception"]["values"][0]["value"] = json!(scrubbed);
         }
         if let Some(hash) = &event.user_key_hash {
             body["user"] = json!({"id": hash});
@@ -363,10 +373,6 @@ fn is_key_char(b: u8) -> bool {
     b.is_ascii_alphanumeric() || b == b'_' || b == b'-'
 }
 
-fn is_bearer_char(b: u8) -> bool {
-    b.is_ascii_alphanumeric() || matches!(b, b'.' | b'_' | b'~' | b'+' | b'/' | b'=' | b'-')
-}
-
 fn is_word_boundary_before(bytes: &[u8], idx: usize) -> bool {
     idx == 0 || !(bytes[idx - 1].is_ascii_alphanumeric() || bytes[idx - 1] == b'_')
 }
@@ -394,34 +400,60 @@ fn redact_site_keys(input: &str) -> String {
     out
 }
 
-fn redact_bearer_tokens(input: &str) -> String {
-    let bytes = input.as_bytes();
-    let mut out = String::with_capacity(input.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        if bytes[i..].len() >= 7
-            && bytes[i..i + 6].eq_ignore_ascii_case(b"bearer")
-            && bytes[i + 6].is_ascii_whitespace()
-        {
-            let mut j = i + 6;
-            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
-                j += 1;
-            }
-            let token_start = j;
-            while j < bytes.len() && is_bearer_char(bytes[j]) {
-                j += 1;
-            }
-            if j > token_start {
-                out.push_str("[redacted]");
-                i = j;
-                continue;
-            }
-        }
-        let ch = input[i..].chars().next().unwrap_or('\0');
-        out.push(ch);
-        i += ch.len_utf8();
-    }
-    out
+/// Applied before the other secret rules. The patterns here and below are the same in every SDK.
+static AUTHORIZATION_PATTERNS: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
+    compile(&[
+        (
+            r#"(?i)(?-u:\b)((?:proxy-)?authorization\\?["']?\s*[:=]>?\s*)(?:"[^"]*"|'[^']*'|\\?["']?(?:(?:bearer|basic|digest|negotiate|token|apikey)\s+)?[^\s"',;&)\\]+)"#,
+            "${1}[redacted]",
+        ),
+        (r#"(?i)bearer\s+[^\s"',;]+"#, "[redacted]"),
+    ])
+});
+/// Applied after the secret and email rules.
+static PRIVATE_DATA_PATTERNS: LazyLock<Vec<(Regex, &str)>> = LazyLock::new(|| {
+    compile(&[
+        (
+            r#"([A-Za-z][A-Za-z0-9+.-]{1,30}://[^\s?"'<>`]*)\?[^\s"'<>`]+"#,
+            "${1}?[query]",
+        ),
+        (
+            r#"([A-Za-z0-9_/.~%-])\?[A-Za-z0-9_.%~\[\]-]+=[^\s"'<>`]*"#,
+            "${1}?[query]",
+        ),
+        (
+            r#"(^|[^A-Za-z0-9_.])(?:[-+]?[0-9]{1,3}\.[0-9]{4,}(?:\s{0,3},\s{0,3}|\s{1,3})[-+]?[0-9]{1,3}\.[0-9]{2,}|[-+]?[0-9]{1,3}\.[0-9]{2,}(?:\s{0,3},\s{0,3}|\s{1,3})[-+]?[0-9]{1,3}\.[0-9]{4,})(?-u:\b)"#,
+            "${1}[location]",
+        ),
+        (
+            r#"(^|[^A-Za-z0-9_.+-])(?:\+[1-9][0-9]{0,2}[ -]?\([0-9]{1,4}\)[ -]?[0-9]{2,4}(?:[ -][0-9]{2,7}){1,4}|\+[1-9][0-9]{0,2}\)?[ -](?:[0-9]{1,4}(?:[ -][0-9]{2,4}){2,4}|[0-9]{2,4}[ -][0-9]{4,9}|[0-9]{7,12})|\+[2-9][0-9]{3,6}(?:(?:[ -][0-9]{3,4}){2}|[ -][0-9]{5,9})|\+1[2-9][0-9]{2}[ -][0-9]{3}[ -][0-9]{4})(?-u:\b)"#,
+            "${1}[phone]",
+        ),
+        (
+            r#"(^|[^A-Za-z0-9_.+-])(?:\(?0[0-9]{1,4}\)?[ -][0-9]{3,4}[ -][0-9]{3,4}|\(?0[0-9]{2,4}\)?[ -][0-9]{6,9}|0[1-9](?:[ -][0-9]{2}){4}|(?:\([0-9]{3}\) ?|[0-9]{3}[ -])[0-9]{3}[ -][0-9]{4})(?-u:\b)"#,
+            "${1}[phone]",
+        ),
+    ])
+});
+
+fn compile(patterns: &[(&str, &'static str)]) -> Vec<(Regex, &'static str)> {
+    patterns
+        .iter()
+        .map(|(pattern, marker)| {
+            (
+                Regex::new(pattern).expect("a valid redaction pattern"),
+                *marker,
+            )
+        })
+        .collect()
+}
+
+fn redact(input: &str, patterns: &[(Regex, &str)]) -> String {
+    patterns
+        .iter()
+        .fold(input.to_owned(), |text, (pattern, marker)| {
+            pattern.replace_all(&text, *marker).into_owned()
+        })
 }
 
 fn match_kv_secret_end(bytes: &[u8], start: usize) -> Option<usize> {
