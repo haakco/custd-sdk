@@ -4,11 +4,12 @@
 use custd_sdk::{
     AuthDomainMonitoringInventory, AuthProjectAppUploadedFile, AuthProjectBrandLogo,
     CurrentApplicationProfile, HostedAppDiscovery, ImageFile, ReportExportDownload,
-    SiteConfigResponse, SiteHeartbeatReport, SiteHeartbeatReportOutcome, SiteMonitorDestination,
-    SitePrivateUptimeReport, SiteReport, SiteStatusSubscriptionRequest,
-    SiteStatusSubscriptionToken, confirm_status_page_subscription, get_private_uptime_work,
-    get_site_config, read_app_host_discovery, read_auth_domain_monitoring_inventory,
-    read_public_status_page, read_shared_site_report, submit_private_uptime, submit_site_heartbeat,
+    SiteConfigResponse, SiteHeartbeatReceipt, SiteHeartbeatReport, SiteHeartbeatReportOutcome,
+    SiteMonitorDestination, SitePrivateUptimeReport, SitePrivateUptimeWork, SiteReport,
+    SiteStatusPage, SiteStatusSubscriptionRequest, SiteStatusSubscriptionToken,
+    confirm_status_page_subscription, get_private_uptime_work, get_site_config,
+    read_app_host_discovery, read_auth_domain_monitoring_inventory, read_public_status_page,
+    read_shared_site_report, submit_private_uptime, submit_site_heartbeat,
     subscribe_to_status_page, unsubscribe_from_status_page,
 };
 
@@ -32,10 +33,11 @@ fn token() -> SiteStatusSubscriptionToken {
 /// The public status page and its subscription routes, and the site monitor reports.
 fn status_page_and_monitor_rows() -> Vec<Row> {
     vec![
-        bodiless(
+        row(
             "admin-api GET /api/v1/public-status-pages/{key}",
             "/api/v1/public-status-pages/k-1",
             |c| drop(read_public_status_page(&c.base_url, "k-1")),
+            shape::<SiteStatusPage>,
         ),
         bodiless(
             "admin-api POST /api/v1/public-status-pages/{key}/subscribe",
@@ -63,7 +65,7 @@ fn status_page_and_monitor_rows() -> Vec<Row> {
             "/api/v1/public-status-pages/k-1/unsubscribe",
             |c| drop(unsubscribe_from_status_page(&c.base_url, "k-1", &token())),
         ),
-        bodiless(
+        row(
             "admin-api POST /api/v1/site-heartbeat-reports/{companySlug}/{monitorUuid}",
             "/api/v1/site-heartbeat-reports/acme/m-1",
             |c| {
@@ -76,6 +78,7 @@ fn status_page_and_monitor_rows() -> Vec<Row> {
                     &report,
                 ))
             },
+            round_trip::<SiteHeartbeatReceipt>,
         ),
         bodiless(
             "admin-api POST /api/v1/site-private-uptime-reports/{companySlug}/{monitorUuid}",
@@ -92,7 +95,7 @@ fn status_page_and_monitor_rows() -> Vec<Row> {
                 drop(submit_private_uptime(&destination, &report))
             },
         ),
-        bodiless(
+        row(
             "admin-api GET /api/v1/site-private-uptime-reports/{companySlug}/{monitorUuid}",
             "/api/v1/site-private-uptime-reports/acme/m-1",
             |c| {
@@ -101,6 +104,7 @@ fn status_page_and_monitor_rows() -> Vec<Row> {
                     "site-private-uptime-reports",
                 )))
             },
+            round_trip::<SitePrivateUptimeWork>,
         ),
     ]
 }

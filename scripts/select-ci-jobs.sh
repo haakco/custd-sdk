@@ -3,14 +3,14 @@
 #
 # Usage: select-ci-jobs.sh [<base-sha> <head-sha>]
 #
-# Prints `<job>=true|false` for go, js, python, php and rust, and appends the same lines to
+# Prints `<job>=true|false` for go, js, python, php, rust and sdkgen (the generated clients check), and appends the same lines to
 # $GITHUB_OUTPUT when it is set. The `workflows` job (lint, docs, identity and surface checks) is cheap
 # and always runs, so it is not listed. Without a range (a dispatch, the nightly run) or when the
 # diff cannot be read, every job runs. A path no rule names runs every job: an unknown input is
 # never assumed harmless.
 set -euo pipefail
 
-JOBS=(go js python php rust)
+JOBS=(go js python php rust sdkgen)
 declare -A selected=()
 for job in "${JOBS[@]}"; do selected[$job]=false; done
 select_all() { for job in "${JOBS[@]}"; do selected[$job]=true; done; }
@@ -29,12 +29,16 @@ is_version_file() {
 classify() {
   local file="$1"
   is_version_file "$file" && selected[php]=true
+  # Every SDK holds generated clients, so a hand edit to one must meet the check.
+  [[ "$file" == sdk-* && "$file" != sdk-react/* ]] && selected[sdkgen]=true
   case "$file" in
     sdk-go/*) selected[go]=true ;;
     sdk-js/* | sdk-react/*) selected[js]=true ;;
     sdk-python/*) selected[python]=true ;;
     sdk-php/* | laravel-package/* | wordpress-plugin/* | composer.json | composer.lock | phpunit.xml) selected[php]=true ;;
     sdk-rust/*) selected[rust]=true ;;
+    # What the generator writes is under sdk-*/, which selects those SDKs.
+    tools/sdkgen/*) selected[sdkgen]=true ;;
     # Read by the workflows job alone, which always runs.
     docs/* | archive/* | *.md | LICENSE | .gitignore | .github/actionlint.yaml) ;;
     # Shared inputs (contract fixtures, examples, VERSION, workflows, scripts, toolchain) and anything unnamed.

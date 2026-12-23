@@ -74,8 +74,6 @@ class OAuthClientAdmissionMutationResponse(TypedDict):
 
 
 class OAuthClientUpdateScopesRequest(TypedDict):
-    companySlug: str
-    profile: str
     scopes: list[str]
 
 

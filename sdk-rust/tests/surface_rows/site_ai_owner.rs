@@ -2,8 +2,8 @@
 
 use custd_sdk::{
     SiteAIConsentAction, SiteAIConsentRequest, SiteAIKeyRequest, SiteAIMode,
-    SiteAIOwnerHandoffRequest, SiteAIOwnerHandoffResponse, SiteAIOwnerSession, SiteAIProvider,
-    SiteAISettingsRequest, redeem_site_ai_owner_handoff,
+    SiteAIOwnerHandoffRequest, SiteAIOwnerHandoffResponse, SiteAIOwnerSession, SiteAIOwnerSettings,
+    SiteAIProvider, SiteAISettings, SiteAISettingsRequest, redeem_site_ai_owner_handoff,
 };
 
 use super::round_trip;
@@ -60,15 +60,16 @@ pub fn rows() -> Vec<Row> {
         ),
         after(
             || vec![redeemed()],
-            bodiless(
+            row(
                 "admin-api GET /api/v1/site-ai-owner/settings",
                 "/api/v1/site-ai-owner/settings",
                 |c| drop(session(c).get_settings()),
+                round_trip::<SiteAIOwnerSettings>,
             ),
         ),
         after(
             || vec![redeemed(), answer(200, SETTINGS)],
-            bodiless(
+            row(
                 "admin-api PUT /api/v1/site-ai-owner/settings",
                 "/api/v1/site-ai-owner/settings",
                 |c| {
@@ -79,11 +80,12 @@ pub fn rows() -> Vec<Row> {
                     };
                     drop(session(c).set_settings(&request))
                 },
+                round_trip::<SiteAISettings>,
             ),
         ),
         after(
             || vec![redeemed(), answer(200, SETTINGS)],
-            bodiless(
+            row(
                 "admin-api POST /api/v1/site-ai-owner/keys",
                 "/api/v1/site-ai-owner/keys",
                 |c| {
@@ -95,27 +97,30 @@ pub fn rows() -> Vec<Row> {
                     };
                     drop(session(c).add_key(&request))
                 },
+                round_trip::<SiteAISettings>,
             ),
         ),
         after(
             || vec![redeemed(), answer(200, SETTINGS)],
-            bodiless(
+            row(
                 "admin-api DELETE /api/v1/site-ai-owner/keys/{keyUuid}",
                 "/api/v1/site-ai-owner/keys/k-1",
                 |c| drop(session(c).remove_key("k-1")),
+                round_trip::<SiteAISettings>,
             ),
         ),
         after(
             || vec![redeemed(), answer(200, SETTINGS)],
-            bodiless(
+            row(
                 "admin-api POST /api/v1/site-ai-owner/keys/{keyUuid}/check",
                 "/api/v1/site-ai-owner/keys/k-1/check",
                 |c| drop(session(c).check_key("k-1")),
+                round_trip::<SiteAISettings>,
             ),
         ),
         after(
             || vec![redeemed(), answer(200, SETTINGS)],
-            bodiless(
+            row(
                 "admin-api PUT /api/v1/site-ai-owner/consent",
                 "/api/v1/site-ai-owner/consent",
                 |c| {
@@ -125,6 +130,7 @@ pub fn rows() -> Vec<Row> {
                     };
                     drop(session(c).set_consent(&request))
                 },
+                round_trip::<SiteAISettings>,
             ),
         ),
     ]

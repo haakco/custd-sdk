@@ -3,7 +3,9 @@
 
 Writes contract-fixtures/api/operations.json (every public operation, its declared query
 parameters and JSON body fields, and whether the SDKs must cover it) and contract-fixtures/api/examples/<operationId>.json (a minimal and a maximal success
-response generated from the OpenAPI schema, for the SDK decode tests).
+response generated from the OpenAPI schema, for the SDK decode tests). Also writes
+contract-fixtures/api/generated-clients.openapi.json: the part of the admin-api description that
+tools/sdkgen generates SDK clients from, for the paths its names.yaml lists.
 
 The source is Custd's published docs directory: https://custd.com/docs/openapi, or a Custd
 checkout's packages/frontend/docs-site/static/openapi before it is deployed.
@@ -21,10 +23,16 @@ import hashlib
 import json
 import re
 import shutil
+import sys
 import urllib.request
 from pathlib import Path
 
 import yaml
+
+ROOT = Path(__file__).resolve().parent.parent
+SDKGEN = ROOT / "tools" / "sdkgen"
+sys.path.insert(0, str(SDKGEN))
+from description import trim
 
 SERVICES = (
     "admin-api",
@@ -52,7 +60,6 @@ OPENAPI: dict[str, tuple[str, ...]] = {
 OPERATIONS = "api-operations.json"
 INFRASTRUCTURE = re.compile(r"^/(debug|internal|metrics|health|healthz|readyz|ready)(/|$)")
 METHODS = ("get", "post", "put", "patch", "delete")
-ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "contract-fixtures" / "api"
 
 
@@ -199,6 +206,13 @@ def body_fields(operation: dict, schemas: dict) -> list[dict]:
             for name in schema.get("properties") or {} if name != "$schema"]
 
 
+def generated_clients_description(document: bytes) -> str:
+    """The operations tools/sdkgen generates, with the schemas they use."""
+    areas = yaml.safe_load((SDKGEN / "names.yaml").read_text(encoding="utf-8"))["areas"]
+    paths = [path for area in areas.values() for path in area["paths"]]
+    return json.dumps(trim(yaml.safe_load(document.decode("utf-8")), paths), indent=2) + "\n"
+
+
 def success_schema(operation: dict) -> dict | None:
     for status, response in sorted(operation.get("responses", {}).items()):
         if status.startswith("2"):
@@ -279,6 +293,8 @@ def main() -> None:
         "operations": entries,
     }
     (OUT / "operations.json").write_text(json.dumps(snapshot, indent=2) + "\n", encoding="utf-8")
+    (OUT / "generated-clients.openapi.json").write_text(
+        generated_clients_description(inputs["admin-api.openapi.yaml"]), encoding="utf-8")
     required = sum(e["sdk"] == "required" for e in entries)
     print(f"{len(entries)} operations, {required} required, {len(entries) - required} excluded")
     for row in kept:

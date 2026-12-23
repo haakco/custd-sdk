@@ -79,12 +79,9 @@ pub struct ProducerProvisionResponse {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProducerEnvironmentUpdateRequest {
-    #[serde(
-        default,
-        deserialize_with = "null_as_empty",
-        skip_serializing_if = "Vec::is_empty"
-    )]
-    pub allowed_environments: Vec<String>,
+    /// Replaces the restriction: empty allows every environment, unset leaves it unchanged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub allowed_environments: Option<Vec<String>>,
     pub environment: String,
 }
 

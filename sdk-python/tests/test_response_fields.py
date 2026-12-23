@@ -2,11 +2,12 @@
 
 For each route case whose operation has an example, the public method's declared return type is
 resolved and walked alongside the maximal example, which carries every field the server sends. A
-key the server sends that the DTO lacks fails, and so does a DTO field the server never sends, or a
-Literal that does not admit the value the server sends. An untyped value (``Any``, ``object`` or
-``dict[str, Any]``) over a structured object fails unless it is a genuinely free-form map named in
-FREE_FORM. The walk fails closed: a row whose method or
-return type cannot be resolved, or whose shape does not line up, is reported, never skipped.
+method that returns nothing must have an empty example. A key the server sends that the DTO lacks
+fails, and so does a DTO field the server never sends, or a Literal that does not admit the value
+the server sends. An untyped value (``Any``, ``object`` or ``dict[str, Any]``) over a structured
+object fails unless it is a genuinely free-form map named in FREE_FORM. The walk fails closed: a row
+whose method or return type cannot be resolved, or whose shape does not line up, is reported, never
+skipped.
 """
 
 import dataclasses
@@ -42,9 +43,6 @@ UNSHOWN_FIELDS: dict[str, str] = {
     ),
     "AuthProjectHostingStatus.nativeSignIn": (
         "the server sends it since native sign-in (Custd N1); the snapshot example predates that release"
-    ),
-    "AppHostingDeclaration.storage": (
-        "the server sends managed storage volumes in 1B-b; the snapshot example predates that release"
     ),
 }
 
@@ -257,10 +255,14 @@ class ResponseFieldConformanceTest(unittest.TestCase):
         for operation_id, operation in example_rows().items():
             with self.subTest(operation_id):
                 hint = response_hint(called_method(surface.ROUTES[operation_id]))
+                maximal = load_example(operation)["maximal"]
+                if hint is type(None):
+                    self.assertEqual({}, maximal, "the method drops an answer that carries fields")
+                    continue
                 typed = (is_structured(hint) or typing.get_origin(hint) is not None) and not is_untyped(hint)
                 self.assertTrue(typed, f"untyped return {hint!r}")
                 walk = FieldWalk()
-                walk.walk(hint, load_example(operation)["maximal"], ROOT)
+                walk.walk(hint, maximal, ROOT)
                 self.assertEqual([], walk.drifts)
                 used |= walk.exemptions_used
         self.assertEqual(set(FREE_FORM) | set(UNSHOWN_FIELDS) | set(LITERAL_EXAMPLES), used, "an exemption is stale")

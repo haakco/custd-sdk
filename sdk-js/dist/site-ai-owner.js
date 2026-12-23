@@ -2,6 +2,7 @@
 // admin.siteDomains.createAIOwnerHandoff. Redeeming runs on the broker's hub server: it sends the
 // hub origin and reads the session cookie, which a browser page cannot do. The session then carries
 // its own cookie and write binding and never sends a Custd client credential or an acting company.
+import { emptyApiNullLists } from "./response-lists.js";
 import { secureOrLocalUrl } from "./secure-url.js";
 import { SDK_IDENTITY } from "./version.js";
 const siteAIOwnerPath = "/api/v1/site-ai-owner";
@@ -51,6 +52,7 @@ export class SiteAIOwnerSession {
         return this.send(method, path, body, options);
     }
     async send(method, path, body, options) {
+        const requestPath = `${siteAIOwnerPath}${path}`;
         const headers = {
             Cookie: `${siteAIOwnerCookie}=${this.handle}`,
             "X-Custd-Sdk": SDK_IDENTITY,
@@ -61,7 +63,7 @@ export class SiteAIOwnerSession {
             headers.Origin = this.origin;
             headers[siteAIOwnerBindingHeader] = this.binding;
         }
-        const response = await this.transport.fetch(`${this.origin}${siteAIOwnerPath}${path}`, {
+        const response = await this.transport.fetch(`${this.origin}${requestPath}`, {
             method,
             headers,
             body: body === undefined ? undefined : JSON.stringify(body),
@@ -69,7 +71,7 @@ export class SiteAIOwnerSession {
         });
         if (!response.ok)
             throw await this.transport.failure(response);
-        return (await response.json());
+        return emptyApiNullLists(method, requestPath, (await response.json()));
     }
 }
 /** Opens an owner session from a handoff. hubOrigin is the broker's registered hub origin. */

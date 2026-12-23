@@ -206,7 +206,8 @@ pub struct SchemaActionRegisterRequest {
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SchemaActionEnableRequest {
-    pub enabled_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled_at: Option<String>,
     pub event_type_slug: String,
     pub tenant_slug: String,
     pub version: String,

@@ -13,7 +13,7 @@ use crate::Result;
 use crate::api_path::{NO_BODY, api_path};
 use crate::client::CustdClient;
 use crate::measurement::null_as_empty;
-use crate::notifications::NotificationDeliveryAttempt;
+use crate::notification_webhooks::NotificationDeliveryAttempt;
 use crate::transport::{Method, percent_encode};
 
 /// Request creating an immutable app notification template version.

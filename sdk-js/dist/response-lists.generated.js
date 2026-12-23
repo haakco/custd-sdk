@@ -1,6 +1,7 @@
 /** List fields of the Custd API responses CustdClient decodes. */
 export const API_RESPONSE_LISTS = {
     "DELETE /api/v1/admin/superusers/{userUuid}": ["superusers"],
+    "DELETE /api/v1/site-ai-owner/keys/{keyUuid}": ["keys"],
     "DELETE /api/v1/site-domains/{domainUuid}/attestation": [
         "checks.registration.nameservers",
         "checks.registration.statuses",
@@ -533,6 +534,7 @@ export const API_RESPONSE_LISTS = {
         "declaration.server.secrets",
         "declaration.server.sourceExclude",
         "declaration.server.systemPackages",
+        "declaration.storage",
     ],
     "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/domains": [
         "domains",
@@ -550,6 +552,10 @@ export const API_RESPONSE_LISTS = {
         "entries",
         "entries[].lines",
     ],
+    "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases": [
+        "orgDatabases",
+    ],
+    "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}": ["targets"],
     "GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/resources": [
         "buckets",
         "databases",
@@ -560,6 +566,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/app-processing/{slug}/config": ["categories"],
     "GET /api/v1/app-processing/{slug}/jobs": ["jobs", "jobs[].resultArtifactFileIds"],
     "GET /api/v1/app-processing/{slug}/jobs/{jobId}": ["resultArtifactFileIds"],
+    "GET /api/v1/auth-domain-monitoring/inventory": ["hosts", "pausedHosts", "retiredHosts"],
     "GET /api/v1/campaign-email/archives/{companySlug}": ["items"],
     "GET /api/v1/campaign-email/audience-lists/{companySlug}": ["lists"],
     "GET /api/v1/campaign-email/contacts/{companySlug}/fields": ["fields"],
@@ -650,6 +657,7 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/producer-provisioning/{clientId}/signing-keys": ["keyFingerprints", "publicKeys"],
     "GET /api/v1/project-secrets/projects/{projectId}/environments/{envId}/secrets": ["secrets", "secrets[].bindings"],
     "GET /api/v1/protected-domains/export": ["names"],
+    "GET /api/v1/public-status-pages/{key}": ["components", "updates"],
     "GET /api/v1/releases/retention-horizon": ["releases"],
     "GET /api/v1/reporting/dashboards": ["dashboards", "dashboards[].exportFormats", "dashboards[].interactions"],
     "GET /api/v1/reporting/dashboards/{key}": [
@@ -679,6 +687,18 @@ export const API_RESPONSE_LISTS = {
     "GET /api/v1/reporting/exports/{exportID}": ["artifacts", "artifacts[].warnings", "formats", "progressCounters"],
     "GET /api/v1/reporting/outputs": ["outputs", "outputs[].warnings"],
     "GET /api/v1/reporting/outputs/{outputUuid}": ["warnings"],
+    "GET /api/v1/shared-site-reports/{token}": [
+        "audit.findings",
+        "nextActions",
+        "search.sources",
+        "search.sources[].daily",
+        "search.strikingDistance",
+        "search.topPages",
+        "search.topQueries",
+        "speed",
+        "uptime.days",
+    ],
+    "GET /api/v1/site-ai-owner/settings": ["settings.keys"],
     "GET /api/v1/site-domains": [
         "domains",
         "domains[].checks.registration.nameservers",
@@ -1508,6 +1528,10 @@ export const API_RESPONSE_LISTS = {
         "installations[].repositories",
         "repositories",
     ],
+    "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrate": [
+        "targets",
+    ],
+    "POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}/retry": ["targets"],
     "POST /api/v1/app-processing/{slug}/candidates/merge": ["resultArtifactFileIds"],
     "POST /api/v1/app-processing/{slug}/jobs": ["resultArtifactFileIds"],
     "POST /api/v1/campaign-email/address-checks/{companySlug}": ["results"],
@@ -1518,6 +1542,7 @@ export const API_RESPONSE_LISTS = {
     "POST /api/v1/domains/{domainUuid}/take-over": ["holdings"],
     "POST /api/v1/error-issues/{issueUuid}/state": ["environments"],
     "POST /api/v1/files/organisations/{orgId}/files/lookup-idempotency": ["matches"],
+    "POST /api/v1/managed-audit/provision": ["allowedEnvironments", "scopes"],
     "POST /api/v1/measurement/projects/{projectUuid}/decisions/{decisionUuid}/simulation-runs": ["variables", "warnings"],
     "POST /api/v1/measurement/projects/{projectUuid}/forecast-runs": [
         "counter.detail.arrivalHistogram.bins",
@@ -1744,6 +1769,8 @@ export const API_RESPONSE_LISTS = {
         "visual.quantiles[].value.trust.warnings",
         "warnings",
     ],
+    "POST /api/v1/site-ai-owner/keys": ["keys"],
+    "POST /api/v1/site-ai-owner/keys/{keyUuid}/check": ["keys"],
     "POST /api/v1/site-domains": ["checks.registration.nameservers", "checks.registration.statuses"],
     "POST /api/v1/site-domains/{domainUuid}/attestation": [
         "checks.registration.nameservers",
@@ -1985,6 +2012,7 @@ export const API_RESPONSE_LISTS = {
         "declaration.server.secrets",
         "declaration.server.sourceExclude",
         "declaration.server.systemPackages",
+        "declaration.storage",
     ],
     "PUT /api/v1/app-processing/{slug}/config": ["categories"],
     "PUT /api/v1/campaign-email/journeys/{companySlug}/{journeyId}": ["definition.steps", "emails"],
@@ -1992,6 +2020,8 @@ export const API_RESPONSE_LISTS = {
     "PUT /api/v1/notification-destinations/{eventSlug}": ["recipients"],
     "PUT /api/v1/producer-provisioning/{clientId}/signing-keys": ["keyFingerprints", "publicKeys"],
     "PUT /api/v1/project-secrets/projects/{projectId}/environments/{envId}/secrets/{name}": ["bindings"],
+    "PUT /api/v1/site-ai-owner/consent": ["keys"],
+    "PUT /api/v1/site-ai-owner/settings": ["keys"],
     "PUT /api/v1/site-domains/{domainUuid}/checks": ["checks.registration.nameservers", "checks.registration.statuses"],
     "PUT /api/v1/site-domains/{domainUuid}/dns-expectations": [
         "expectations",

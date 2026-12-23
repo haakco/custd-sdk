@@ -21,9 +21,9 @@ use HaakCo\Custd\Fields;
  * realm branding, `hosting` when the Hosting platform's application label is
  * the source of truth and Custd only mirrors it, so a Custd editor must not
  * overwrite it. Both are null when the caller does not know the field, which
- * leaves the stored value alone. A status always reports the source and reports
- * an unnamed realm as `""`, which this class reads as a null name: applied again,
- * the reported source alone clears the name that is already clear.
+ * leaves the stored value alone. A status may leave
+ * either field out or report it as `""`, which this class reads as null: applied
+ * again, a reported source alone clears the name that is already clear.
  *
  * The remaining sections: `brandAccent` is the realm's `#rrggbb`
  * sign-in accent, `signInMethods` narrows the sign-in methods it offers, `applicationSessionPolicy` is
@@ -187,7 +187,7 @@ final readonly class DesiredState
             $audiences === null ? null : array_map(AudienceBinding::fromPayload(...), $audiences),
             $profileFields === null ? null : array_map(ProfileField::fromPayload(...), $profileFields),
             self::unsetWhenEmpty(Fields::optionalString($payload, "displayName")),
-            Fields::optionalString($payload, "displayNameSource"),
+            self::unsetWhenEmpty(Fields::optionalString($payload, "displayNameSource")),
             false,
             Fields::optionalString($payload, "brandAccent"),
             Fields::optionalStrings($payload, "signInMethods"),
@@ -203,7 +203,7 @@ final readonly class DesiredState
         );
     }
 
-    /** Custd reports an unset name as `""`; null is this class's unknown name. */
+    /** Custd can report an unset name or source as `""`; null is this class's unknown value. */
     private static function unsetWhenEmpty(?string $value): ?string
     {
         return $value === "" ? null : $value;

@@ -22,6 +22,7 @@ pub struct TimePlanListResponse {
 #[serde(rename_all = "camelCase")]
 pub struct TimePlan {
     pub definition: TimePlanDefinition,
+    #[serde(default)]
     pub description: String,
     pub draft_revision: i64,
     pub name: String,
@@ -36,6 +37,7 @@ pub struct TimePlan {
 pub struct TimePlanDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub annotation_schema: Option<TimePlanAnnotationSchema>,
+    #[serde(default)]
     pub auto_advance: bool,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub blocks: Vec<TimePlanDefinitionBlock>,
@@ -44,6 +46,8 @@ pub struct TimePlanDefinition {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_starts_at: Option<String>,
     pub horizon_ms: i64,
+    /// `proportional_current`, also when an answer leaves it out.
+    #[serde(default = "proportional_current")]
     pub redistribution_mode: String,
     #[serde(
         default,
@@ -51,6 +55,10 @@ pub struct TimePlanDefinition {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub threshold_cues: Vec<TimePlanThresholdCue>,
+}
+
+fn proportional_current() -> String {
+    "proportional_current".to_owned()
 }
 
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]

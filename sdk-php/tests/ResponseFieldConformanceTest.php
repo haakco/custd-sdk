@@ -31,7 +31,6 @@ final class ResponseFieldConformanceTest extends TestCase
         'ThresholdCue.remainingFractionBps' => 'a cue carries remainingMs or remainingFractionBps (a oneOf); the example shows remainingMs',
         'ProtectedDomainExport.etag' => 'the server sends it as the ETag response header, so no body example can show it',
         'HostingStatus.nativeSignIn' => 'the server sends it since native sign-in (Custd N1); the snapshot example predates that release',
-        'Declaration.storage' => 'the server sends managed storage volumes in 1B-b; the snapshot example predates that release',
     ];
 
     /** Operations whose example is not the body the SDK method decodes. */
@@ -159,7 +158,11 @@ final class FieldWalk
     public function walkReturn(\ReflectionMethod $method, mixed $value): void
     {
         $where = $method->getDeclaringClass()->getShortName() . '::' . $method->getName();
-        $type = TypeNode::fromReflection($method->getReturnType(), self::returnDoc($method), $method->getDeclaringClass());
+        $returned = $method->getReturnType();
+        if ($returned instanceof \ReflectionNamedType && $returned->getName() === 'void' && $value instanceof \stdClass && get_object_vars($value) === []) {
+            return;
+        }
+        $type = TypeNode::fromReflection($returned, self::returnDoc($method), $method->getDeclaringClass());
         if ($type->kind !== TypeNode::DTO) {
             $this->drifts[] = "\$: {$where} returns {$type->describe()}, not a response DTO";
 

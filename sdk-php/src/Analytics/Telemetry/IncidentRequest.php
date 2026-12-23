@@ -23,25 +23,25 @@ final readonly class IncidentRequest
     {
         $body = [];
         if ($this->traceId !== null) {
-            $body['TraceID'] = $this->traceId;
+            $body['traceId'] = $this->traceId;
         }
         if ($this->issueUuid !== null) {
-            $body['IssueUUID'] = $this->issueUuid;
+            $body['issueUuid'] = $this->issueUuid;
         }
         if ($this->siteUuid !== null) {
-            $body['SiteUUID'] = $this->siteUuid;
+            $body['siteUuid'] = $this->siteUuid;
         }
         if ($this->service !== null) {
-            $body['Service'] = $this->service;
+            $body['service'] = $this->service;
         }
         if ($this->route !== null) {
-            $body['Route'] = $this->route;
+            $body['route'] = $this->route;
         }
         if ($this->from !== null) {
-            $body['From'] = $this->from;
+            $body['from'] = $this->from;
         }
         if ($this->to !== null) {
-            $body['To'] = $this->to;
+            $body['to'] = $this->to;
         }
 
         return $body;

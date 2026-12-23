@@ -45,8 +45,9 @@ This replaces the "not planned" entry for generation in the
 - `scripts/sync-api-contract.py` records each operation's request fields and which are required.
 - Each SDK's route conformance test also checks the body it already captures: every required field is
   present and no field is unknown.
-- A known error in the API description is listed once, in one shared file with its reason. M2 empties it.
 - **Proof:** removing the reason from Python's `replay_delivery` fails exactly one row.
+- **Status (2026-12-23): done.** It found 55 fields across 16 operations that the description had wrong, and
+  calls that could never work, such as managed audit provisioning in Python and PHP.
 
 ### M2. Correct the API description (Custd)
 
@@ -55,7 +56,8 @@ This replaces the "not planned" entry for generation in the
 - Fix each other error above at the Go type or route that owns it, and give every required operation an
   `operationId` and a schema.
 - `just api-docs-check` fails when a public client operation has no operation ID or no schema.
-- **Proof:** the exceptions file from M1 is empty and deleted.
+- **Proof:** every SDK's request check passes with no exceptions.
+- **Status (2026-12-23): done** in haakco/custd#429. `just api-docs-check` holds it.
 
 ### M3. Webhooks trial in all five languages (SDK repo)
 
@@ -67,6 +69,13 @@ This replaces the "not planned" entry for generation in the
   and how many public names change.
 - Delete the handwritten webhook client in the same change. There is no period with both.
 - **Proof:** the existing webhook tests and conformance rows pass, and regenerating leaves no diff.
+- **Status (2026-12-23): done, released in `v3.182.0`.** The trial chose our own small generator,
+  [tools/sdkgen](../../tools/sdkgen/README.md). OpenAPI Generator 7.28.0 was the nearest maintained tool. It
+  needed our own templates and a preparation script as well, so it saved no code to own. The handwritten
+  webhook clients are deleted. The hourly sync regenerates the clients on its pull request.
+- **For M4:** the reader accepts 601 of the 747 operations in the admin-api description. The rest mostly
+  need `Idempotency-Key` headers, list size limits, untyped fields, or a named enum. The templates also need
+  number and required query parameters (63 of the 601) and request bodies that hold other objects.
 
 ### M4. Move the remaining areas (SDK repo)
 

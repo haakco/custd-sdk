@@ -67,6 +67,15 @@ final class Payload
     }
 
     /** @param array<string, mixed> $payload */
+    public static function optionalBoolean(array $payload, string $key): ?bool
+    {
+        if (!array_key_exists($key, $payload) || $payload[$key] === null) {
+            return null;
+        }
+        return self::boolean($payload, $key);
+    }
+
+    /** @param array<string, mixed> $payload */
     public static function optionalString(array $payload, string $key): ?string
     {
         if (!array_key_exists($key, $payload) || $payload[$key] === null) {

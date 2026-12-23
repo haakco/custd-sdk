@@ -140,11 +140,7 @@ impl CustdClient {
     }
 
     /// Get a tenant's bounded retention policies.
-    pub fn get_retention_policy(
-        &self,
-        tenant_slug: &str,
-        request: &RetentionPolicyUpsertRequest,
-    ) -> Result<RetentionPoliciesEnvelope> {
+    pub fn get_retention_policy(&self, tenant_slug: &str) -> Result<RetentionPoliciesEnvelope> {
         let path = api_path(
             format!(
                 "/api/v1/admin/retention/policies/{}",
@@ -153,7 +149,7 @@ impl CustdClient {
             &[],
             None,
         );
-        self.call(Method::Get, &path, Some(request))
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Create or replace a tenant's bounded retention policy.
@@ -174,11 +170,7 @@ impl CustdClient {
     }
 
     /// Delete a tenant's bounded retention policy.
-    pub fn delete_retention_policy(
-        &self,
-        tenant_slug: &str,
-        request: &RetentionPolicyUpsertRequest,
-    ) -> Result<()> {
+    pub fn delete_retention_policy(&self, tenant_slug: &str) -> Result<()> {
         let path = api_path(
             format!(
                 "/api/v1/admin/retention/policies/{}",
@@ -187,6 +179,6 @@ impl CustdClient {
             &[],
             None,
         );
-        self.call(Method::Delete, &path, Some(request))
+        self.call(Method::Delete, &path, NO_BODY)
     }
 }

@@ -14,12 +14,12 @@ namespace HaakCo\Custd\Analytics;
  */
 final readonly class AnalyticsEventsQueryRequest
 {
-    /** Sources the single-day query may select. The range contract is narrower. */
-    public const SOURCES = ["auto", "postgres", "duckdb", "rollup", "materialized"];
+    /** Sources a day or range query may select. A response may name others; see AnalyticsQuerySource. */
+    public const SOURCES = [AnalyticsQuerySource::AUTO, AnalyticsQuerySource::DUCKDB];
 
     /**
      * @param list<array{key: string, value: string}> $labelFilters
-     * @param AnalyticsQuerySource::*|null $source
+     * @param AnalyticsQuerySource::AUTO|AnalyticsQuerySource::DUCKDB|null $source
      */
     public function __construct(
         public string $date,

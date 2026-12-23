@@ -240,6 +240,15 @@ class AnalyticsEventClientTest(unittest.TestCase):
 
         self.assertEqual({"date": "2026-09-14"}, transport.calls[0][2])
 
+    def test_rejects_answer_only_sources_before_sending(self) -> None:
+        for source in ("postgres", "rollup", "materialized"):
+            with self.subTest(source=source):
+                transport = FakeTransport(RESPONSE)
+                client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+                with self.assertRaises(ValueError):
+                    client.analytics.query({"date": "2026-09-14", "source": source})
+                self.assertEqual([], transport.calls)
+
     def test_rejects_invalid_requests_before_sending(self) -> None:
         too_many = [{"key": "k", "value": "v"} for _ in range(MAX_ANALYTICS_LABEL_FILTERS + 1)]
         cases: list[dict[str, Any]] = [
@@ -326,17 +335,26 @@ class AnalyticsLogDimensionFilterTest(unittest.TestCase):
 
         client.analytics.get_telemetry_log_context(
             {
-                "ServiceName": "api",
-                "TraceID": "",
-                "Anchor": "2026-11-01T00:00:00Z",
-                "Window": timedelta(seconds=90),
-                "Limit": 10,
+                "serviceName": "api",
+                "traceId": "",
+                "anchor": "2026-11-01T00:00:00Z",
+                "window": timedelta(seconds=90),
+                "limit": 10,
             }
         )
 
         body = transport.calls[0][2]
         assert body is not None
-        self.assertEqual(90_000_000_000, body["Window"])
+        self.assertEqual(
+            {
+                "serviceName": "api",
+                "traceId": "",
+                "anchor": "2026-11-01T00:00:00Z",
+                "window": 90_000_000_000,
+                "limit": 10,
+            },
+            body,
+        )
 
 
 if __name__ == "__main__":

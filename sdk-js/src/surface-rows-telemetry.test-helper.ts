@@ -8,7 +8,17 @@ export const telemetryRows: RowArea = {
   rows: [
     {
       id: `analytics-api POST ${root}/traces/search`,
-      call: (c) => c.custd.analytics.searchTelemetryTraces({ serviceName: "api", errorsOnly: true }),
+      call: (c) =>
+        c.custd.analytics.searchTelemetryTraces({
+          serviceName: "api",
+          httpRoute: "/cases",
+          minDurationMs: 100,
+          errorsOnly: true,
+          from,
+          to,
+          limit: 10,
+          cursor: "cursor-1",
+        }),
     },
     {
       id: `analytics-api GET ${root}/traces/{traceId}`,
@@ -17,11 +27,29 @@ export const telemetryRows: RowArea = {
     },
     {
       id: `analytics-api POST ${root}/logs/search`,
-      call: (c) => c.custd.analytics.searchTelemetryLogs({ serviceName: "api", contains: "timeout" }),
+      call: (c) =>
+        c.custd.analytics.searchTelemetryLogs({
+          serviceName: "api",
+          severity: "ERROR",
+          traceId: "trace-1",
+          route: "/cases",
+          contains: "timeout",
+          from,
+          to,
+          limit: 10,
+          cursor: "cursor-1",
+        }),
     },
     {
       id: `analytics-api POST ${root}/logs/context`,
-      call: (c) => c.custd.analytics.getTelemetryLogContext({ traceId: "trace-1", anchor: from }),
+      call: (c) =>
+        c.custd.analytics.getTelemetryLogContext({
+          serviceName: "api",
+          traceId: "trace-1",
+          anchor: from,
+          window: 60_000_000_000,
+          limit: 10,
+        }),
     },
     {
       id: `analytics-api GET ${root}/dependencies`,
@@ -35,7 +63,16 @@ export const telemetryRows: RowArea = {
     },
     {
       id: `analytics-api POST ${root}/incidents`,
-      call: (c) => c.custd.analytics.getTelemetryIncidentContext({ traceId: "trace-1" }),
+      call: (c) =>
+        c.custd.analytics.getTelemetryIncidentContext({
+          traceId: "trace-1",
+          issueUuid: "issue-1",
+          siteUuid: "site-1",
+          service: "api",
+          route: "/cases",
+          from,
+          to,
+        }),
     },
     {
       id: `analytics-api GET ${root}/saved-queries`,
@@ -45,6 +82,7 @@ export const telemetryRows: RowArea = {
       id: `analytics-api POST ${root}/saved-queries`,
       call: (c) =>
         c.custd.analytics.upsertTelemetrySavedQuery({
+          queryUuid: "query-1",
           queryName: "Slow cases",
           signalKind: "traces",
           filter: { serviceName: "api" },

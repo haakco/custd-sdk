@@ -34,16 +34,18 @@ expect() {
   fi
 }
 
-ALL="go js python php rust"
-expect "Go source runs Go only" "go" sdk-go/client.go
-expect "JS and React run JS only" "js" sdk-js/src/client.ts sdk-react/src/hooks.ts
-expect "Python source runs Python only" "python" sdk-python/src/custd/client.py
+ALL="go js python php rust sdkgen"
+expect "Go source runs Go and the generated clients check" "go sdkgen" sdk-go/client.go
+expect "JS and React run JS and the generated clients check" "js sdkgen" sdk-js/src/client.ts sdk-react/src/hooks.ts
+expect "Python source runs Python and the generated clients check" "python sdkgen" sdk-python/src/custd/client.py
 expect "Laravel package runs the PHP family" "php" laravel-package/src/Provider.php
 expect "WordPress plugin runs the PHP family" "php" wordpress-plugin/includes/hook.php
 expect "Root Composer manifest runs the PHP family" "php" composer.json
-expect "Rust source runs Rust only" "rust" sdk-rust/src/lib.rs
-expect "A version file also runs the version sync test" "js php" sdk-js/package.json
-expect "The Rust manifest also runs the version sync test" "php rust" sdk-rust/Cargo.toml
+expect "React source runs JS only" "js" sdk-react/src/hooks.ts
+expect "The client generator runs its own check" "sdkgen" tools/sdkgen/generate.py tools/sdkgen/README.md
+expect "Rust source runs Rust and the generated clients check" "rust sdkgen" sdk-rust/src/lib.rs
+expect "A version file also runs the version sync test" "js php sdkgen" sdk-js/package.json
+expect "The Rust manifest also runs the version sync test" "php rust sdkgen" sdk-rust/Cargo.toml
 expect "Docs run no SDK job" "" docs/guide.md README.md archive/old.md
 expect "Contract fixtures run everything" "$ALL" contract-fixtures/api/operations.json
 expect "VERSION runs everything" "$ALL" VERSION
@@ -51,7 +53,7 @@ expect "A workflow runs everything" "$ALL" .github/workflows/ci.yml
 expect "A script runs everything" "$ALL" scripts/check.sh
 expect "Examples run everything" "$ALL" examples/node/send.ts
 expect "An unnamed path runs everything" "$ALL" new-dir/file.txt
-expect "Two SDKs run both" "go python" sdk-go/a.go sdk-python/b.py
+expect "Two SDKs run both" "go python sdkgen" sdk-go/a.go sdk-python/b.py
 
 got="$(bash "$ROOT/scripts/select-ci-jobs.sh" 2>/dev/null | awk -F= '$2 == "true" {print $1}' | paste -sd' ' -)"
 if [[ "$got" == "$ALL" ]]; then printf '  ok    no range runs everything\n'; else

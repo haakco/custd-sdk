@@ -226,7 +226,10 @@ class AppHostingScopedDatabaseRestore(TypedDict):
     uuid: str
     databaseUuid: str
     status: str
-    recoveryTargetTime: NotRequired[str]
+    phase: str
+    requestedAt: str
+    failureReason: str | None
+    completedAt: str | None
 
 
 class AppHostingOrgDatabaseRetireRequest(TypedDict):

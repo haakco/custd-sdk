@@ -8,7 +8,7 @@ namespace HaakCo\Custd\Admin\AuthProject;
 final readonly class OrganisationPolicyUpdateRequest
 {
     public function __construct(
-        public ?bool $mfaRequired,
+        public bool $mfaRequired,
     ) {
     }
 

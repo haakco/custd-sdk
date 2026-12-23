@@ -1,8 +1,7 @@
 """Trace, log and service-health reads over a tenant's telemetry (on ``client.analytics``).
 
-The request members keep the names the service reads, which start with a capital letter. The
-contract requires every member: send an empty string, zero or false for a filter you do not want,
-and ``TELEMETRY_DEFAULT_TIME`` for a time the service should choose. Times are RFC 3339.
+Set every request member: an empty string, zero or false for a filter you do not want, and
+``TELEMETRY_DEFAULT_TIME`` for a time the service should choose. Times are RFC 3339.
 """
 
 from __future__ import annotations
@@ -10,51 +9,49 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any, NotRequired, TypedDict
 
-# The service reads this as "no time given": To becomes now, and From 24 hours before To.
+# The service reads this as "no time given": ``to`` becomes now, and ``from`` 24 hours before ``to``.
 TELEMETRY_DEFAULT_TIME = "0001-01-01T00:00:00Z"
 
 
-class TelemetryTraceFilter(TypedDict):
-    ServiceName: str
-    HTTPRoute: str
-    MinDurationMS: int
-    ErrorsOnly: bool
-    From: str
-    To: str
-    Limit: int
-    Cursor: str
+# ``from`` is a Python keyword, so these members need the functional form.
+_TelemetryWindow = TypedDict("_TelemetryWindow", {"from": str, "to": str})
 
 
-class TelemetryLogFilter(TypedDict):
-    ServiceName: str
-    Severity: str
-    TraceID: str
-    Route: str
-    Contains: str
-    From: str
-    To: str
-    Limit: int
-    Cursor: str
+class TelemetryTraceFilter(_TelemetryWindow):
+    serviceName: str
+    httpRoute: str
+    minDurationMs: int
+    errorsOnly: bool
+    limit: int
+    cursor: str
+
+
+class TelemetryLogFilter(_TelemetryWindow):
+    serviceName: str
+    severity: str
+    traceId: str
+    route: str
+    contains: str
+    limit: int
+    cursor: str
 
 
 class TelemetryLogContextRequest(TypedDict):
-    """``Window`` is the time on each side of ``Anchor``; zero means two minutes."""
+    """``window`` is the time on each side of ``anchor``; zero means two minutes."""
 
-    ServiceName: str
-    TraceID: str
-    Anchor: str
-    Window: timedelta
-    Limit: int
+    serviceName: str
+    traceId: str
+    anchor: str
+    window: timedelta
+    limit: int
 
 
-class TelemetryIncidentRequest(TypedDict):
-    TraceID: str
-    IssueUUID: str
-    SiteUUID: str
-    Service: str
-    Route: str
-    From: str
-    To: str
+class TelemetryIncidentRequest(_TelemetryWindow):
+    traceId: str
+    issueUuid: str
+    siteUuid: str
+    service: str
+    route: str
 
 
 class TelemetryTraceSummary(TypedDict):

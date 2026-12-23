@@ -13,7 +13,10 @@ final readonly class ScopedDatabaseRestore
         public string $uuid,
         public string $databaseUuid,
         public string $status,
-        public ?string $recoveryTargetTime = null,
+        public string $phase,
+        public string $requestedAt,
+        public ?string $failureReason = null,
+        public ?string $completedAt = null,
     ) {
     }
 
@@ -23,7 +26,10 @@ final readonly class ScopedDatabaseRestore
             Fields::string($payload, 'uuid'),
             Fields::string($payload, 'databaseUuid'),
             Fields::string($payload, 'status'),
-            Fields::optionalString($payload, 'recoveryTargetTime'),
+            Fields::string($payload, 'phase'),
+            Fields::string($payload, 'requestedAt'),
+            Fields::optionalString($payload, 'failureReason'),
+            Fields::optionalString($payload, 'completedAt'),
         );
     }
 }

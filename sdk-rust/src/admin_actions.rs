@@ -202,13 +202,6 @@ pub struct ScheduledTaskDetailResponse {
     pub runs: Vec<ScheduledTaskRunSummary>,
 }
 
-/// Why a delivery is replayed; the server records it with the replay.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct NotificationDeliveryReplayRequest {
-    pub reason: String,
-}
-
 /// A forced erasure and the safe next step when it could not finish.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct PrivacyErasureForceResponse {
@@ -324,24 +317,6 @@ impl CustdClient {
             percent_encode(run_uuid)
         );
         self.call(Method::Post, &path, NO_BODY)
-    }
-
-    /// Send one notification delivery again.
-    pub fn replay_notification_delivery(
-        &self,
-        uuid: &str,
-        request: &NotificationDeliveryReplayRequest,
-        company_slug: Option<&str>,
-    ) -> Result<()> {
-        let path = api_path(
-            format!(
-                "/api/v1/admin/notification-deliveries/{}/replay",
-                percent_encode(uuid)
-            ),
-            &[],
-            company_slug,
-        );
-        self.call(Method::Post, &path, Some(request))
     }
 
     /// Force a pending privacy erasure to run now.

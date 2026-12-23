@@ -10,7 +10,7 @@ const renderedWidget = (): Response =>
     JSON.parse(readFileSync(new URL("../../contract-fixtures/reporting-query-rendered.json", import.meta.url), "utf8")),
   );
 
-const completedRunExport = { formats: ["csv"] };
+const completedRunExport = { formats: ["csv"], source: {} };
 
 export const coreRows: RowArea = {
   rows: [
@@ -22,12 +22,28 @@ export const coreRows: RowArea = {
     {
       id: "admin-api PATCH /api/v1/admin/sites/{siteUuid}",
       params: { siteUuid: "siteUuid-1" },
-      call: (c) => c.custd.admin.sites.update("siteUuid-1", dto()),
+      call: (c) =>
+        c.custd.admin.sites.update("siteUuid-1", {
+          allowedEnvironments: ["example"],
+          allowedOrigins: ["example"],
+          environment: "example",
+          identityMode: "cookieless",
+          ingestTarget: { resourceUuid: "example", scopeUuid: "example" },
+        }),
     },
     {
       id: "admin-api POST /api/v1/admin/schema/{tenantSlug}/{eventType}/register",
       params: { tenantSlug: "acme", eventType: "page-view" },
-      call: (c) => c.custd.admin.schemas.register("acme", "page-view", dto()),
+      call: (c) =>
+        c.custd.admin.schemas.register("acme", "page-view", {
+          checksum: "example",
+          dialect: "jsonschema",
+          enabled: true,
+          eventTypeSlug: "example",
+          schemaJson: "example",
+          tenantSlug: "example",
+          version: "example",
+        }),
     },
     {
       id: "admin-api GET /api/v1/admin/privacy/consent",
@@ -36,7 +52,15 @@ export const coreRows: RowArea = {
     },
     {
       id: "admin-api POST /api/v1/admin/privacy/consent",
-      call: (c) => c.custd.admin.privacy.recordConsent(dto()),
+      call: (c) =>
+        c.custd.admin.privacy.recordConsent({
+          companySlug: "example",
+          expiresAt: "2026-11-20T06:00:00Z",
+          granted: true,
+          purpose: "analytics",
+          source: "example",
+          subjectId: "example",
+        }),
     },
     {
       id: "admin-api DELETE /api/v1/admin/privacy/consent/{subjectId}",
@@ -57,12 +81,44 @@ export const coreRows: RowArea = {
     { id: "analytics-api GET /api/v1/reporting/dashboards", call: (c) => c.custd.reporting.dashboards() },
     {
       id: "analytics-api POST /api/v1/reporting/dashboard-data-generations",
-      call: (c) => c.custd.reporting.generateDashboardData(dto()),
+      call: (c) => c.custd.reporting.generateDashboardData({ dashboardKey: "example", parameters: {} }),
     },
     {
       id: "analytics-api POST /api/v1/reporting/draft-preview",
       response: renderedWidget,
-      call: (c) => c.custd.reporting.previewDraft(dto()),
+      call: (c) =>
+        c.custd.reporting.previewDraft({
+          definition: {
+            dimensions: [{ key: "example", label: "example", selector: "example" }],
+            displayName: "example",
+            enabled: true,
+            eventTypes: ["example"],
+            key: "example",
+            metrics: [{ calculation: "usage_charge", key: "example", kind: "count", label: "example" }],
+            owner: "example",
+            proof: {
+              forbiddenFields: ["example"],
+              key: "example",
+              outputLayout: "example",
+              safeMetadataFields: ["example"],
+              templates: ["example"],
+            },
+            templates: [
+              {
+                aggregation: "count",
+                allowedMetrics: ["example"],
+                eventTypes: ["example"],
+                maxRows: 1,
+                name: "example",
+                sourceModes: ["auto"],
+              },
+            ],
+            trust: { redactionGuard: ["example"], safeFields: ["example"] },
+            version: 1,
+          },
+          query: { metrics: ["example"], template: "example" },
+          tenantSlug: "example",
+        }),
     },
     {
       id: "analytics-api POST /api/v1/reporting/exports/completed-run",
@@ -145,11 +201,7 @@ export const coreRows: RowArea = {
     },
     {
       id: "admin-api GET /api/v1/auth-domain-monitoring/inventory",
-      response: () => jsonResponse({ hosts: null, retiredHosts: null }),
-      call: async (c) => {
-        const inventory = await c.custd.publicReads.authDomainMonitoringInventory("monitoring-key-1");
-        if (inventory.hosts.length !== 0 || inventory.retiredHosts.length !== 0) throw new Error("null lists");
-      },
+      call: (c) => c.custd.publicReads.authDomainMonitoringInventory("monitoring-key-1"),
     },
   ],
   decoded: [

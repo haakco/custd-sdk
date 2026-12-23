@@ -45,7 +45,7 @@ export type TimePlanDefinition = {
     thresholdCues?: TimePlanThresholdCue[];
     blocks: TimePlanDefinitionBlock[];
 };
-/** A stored plan's definition: the server always reports the redistribution mode and auto-advance it applied. */
+/** A stored plan's definition, with the defaults filled in for whatever the server left out. */
 export type TimePlanStoredDefinition = TimePlanDefinition & {
     redistributionMode: string;
     autoAdvance: boolean;

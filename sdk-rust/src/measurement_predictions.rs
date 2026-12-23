@@ -3,6 +3,7 @@
 //!
 //! Request and response shapes follow the admin-api OpenAPI document.
 
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -64,6 +65,8 @@ pub struct MeasurementPredictionDefinition {
     pub is_paused: bool,
     #[serde(rename = "project_kind")]
     pub project_kind: MeasurementPredictionDefinitionProjectKind,
+    /// The value an update must send back.
+    pub revision: i64,
     #[serde(rename = "schedule_kind")]
     pub schedule_kind: String,
     pub status: String,
@@ -716,7 +719,8 @@ impl CustdClient {
             &[],
             company_slug,
         );
-        self.call(Method::Post, &path, Some(request))
+        let IgnoredAny = self.call(Method::Post, &path, Some(request))?;
+        Ok(())
     }
 
     /// Compile and publish a candidate version (immutable).
@@ -752,7 +756,8 @@ impl CustdClient {
             &[],
             company_slug,
         );
-        self.call(Method::Post, &path, Some(request))
+        let IgnoredAny = self.call(Method::Post, &path, Some(request))?;
+        Ok(())
     }
 
     /// Enqueue a forced evaluation through the scheduler.
@@ -770,7 +775,8 @@ impl CustdClient {
             &[],
             company_slug,
         );
-        self.call(Method::Post, &path, Some(request))
+        let IgnoredAny = self.call(Method::Post, &path, Some(request))?;
+        Ok(())
     }
 
     /// Get the latest bounded evaluation summary.
@@ -926,7 +932,8 @@ impl CustdClient {
             &[],
             company_slug,
         );
-        self.call(Method::Post, &path, NO_BODY)
+        let IgnoredAny = self.call(Method::Post, &path, NO_BODY)?;
+        Ok(())
     }
 
     /// Archive a tenant-scoped signal source while retaining its history.

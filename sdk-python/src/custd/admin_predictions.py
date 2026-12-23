@@ -16,18 +16,18 @@ PredictionProjectKind = Literal[
 ]
 
 
-class PredictionDefinitionCreateRequest(TypedDict, total=False):
+class PredictionDefinitionCreateRequest(TypedDict):
     definition_key: str
     display_name: str
-    description: str
-    project_kind: PredictionProjectKind
+    description: NotRequired[str]
+    project_kind: NotRequired[PredictionProjectKind]
 
 
-class PredictionDefinitionUpdateRequest(TypedDict, total=False):
+class PredictionDefinitionUpdateRequest(TypedDict):
     definition_key: str
-    display_name: str
-    description: str
     revision: int
+    display_name: NotRequired[str]
+    description: NotRequired[str]
 
 
 class PredictionVersionPublishRequest(TypedDict):
@@ -35,13 +35,13 @@ class PredictionVersionPublishRequest(TypedDict):
     created_by: str
 
 
-class PredictionSignalSourceCreateRequest(TypedDict, total=False):
+class PredictionSignalSourceCreateRequest(TypedDict):
     source_key: str
     source_mode: str
     display_name: str
-    description: str
     configuration: dict[str, Any]
-    poll_interval_seconds: int
+    description: NotRequired[str]
+    poll_interval_seconds: NotRequired[int]
 
 
 class PredictionActivateRequest(TypedDict):
@@ -67,6 +67,8 @@ class PredictionDefinition(TypedDict):
     is_paused: bool
     created_at: str
     updated_at: str
+    # The value an update must send back.
+    revision: int
     description: NotRequired[str]
     active_version_uuid: NotRequired[str]
     candidate_version_uuid: NotRequired[str]

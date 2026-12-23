@@ -22,6 +22,10 @@ pub struct AuthDomainMonitoringInventory {
     /// appearing here was lost, not retired.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub retired_hosts: Vec<String>,
+    /// Hosts that served before and are paused on purpose. They are not probed, and their absence
+    /// from `hosts` is not a loss.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub paused_hosts: Vec<String>,
 }
 
 /// Asks a published status page to email its updates to one address.

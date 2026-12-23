@@ -301,7 +301,10 @@ fn images_travel_as_raw_bytes_and_a_multipart_logo() {
 #[test]
 fn public_routes_send_no_bearer_and_the_monitoring_key() {
     let server = FakeServer::start(vec![
-        answer(200, r#"{"hosts":["a.example"],"retiredHosts":null}"#),
+        answer(
+            200,
+            r#"{"hosts":["a.example"],"retiredHosts":null,"pausedHosts":["b.example"]}"#,
+        ),
         answer(204, ""),
     ]);
 
@@ -310,6 +313,7 @@ fn public_routes_send_no_bearer_and_the_monitoring_key() {
 
     assert_eq!(inventory.hosts, vec!["a.example"]);
     assert!(inventory.retired_hosts.is_empty());
+    assert_eq!(inventory.paused_hosts, vec!["b.example"]);
     let monitoring = server.next();
     assert_eq!(
         monitoring.header("x-custd-auth-domain-monitoring-key"),

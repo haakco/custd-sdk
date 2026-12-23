@@ -1,0 +1,37 @@
+name: Set up the SDK client generator
+description: Installs the generator's runner and the formatters tools/sdkgen passes its output through.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6
+      with:
+        python-version: "3.15.3"
+    # tools/sdkgen/run.sh pins the Python packages, Ruff included.
+    - name: Install uv
+      shell: bash
+      run: python3 -m pip install --quiet uv==0.13.7
+    - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+      with:
+        go-version-file: sdk-go/go.mod
+        cache: false
+    # Keep the toolchain in step with the rust pin in mise.toml.
+    - name: Install rustfmt
+      shell: bash
+      env:
+        RUSTUP_UPDATE_ROOT: https://static.rust-lang.org/rustup
+      run: |
+        curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+          | sh -s -- -y --profile minimal --default-toolchain 1.100.1 --component rustfmt
+        echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+    - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      with:
+        node-version: 26.15.0
+        package-manager-cache: false
+    - name: Install the JS SDK's tools
+      shell: bash
+      run: |
+        version="$(node -p "require('./package.json').packageManager.split('@')[1]")"
+        npm install --global --prefix "$RUNNER_TEMP/pnpm" "pnpm@$version"
+        echo "$RUNNER_TEMP/pnpm/bin" >> "$GITHUB_PATH"
+        "$RUNNER_TEMP/pnpm/bin/pnpm" -C sdk-js install --frozen-lockfile

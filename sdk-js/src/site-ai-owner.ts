@@ -11,6 +11,7 @@ import type {
   SiteAISettingsRequest,
 } from "./admin-site-ai.js";
 import type { RequestOptions } from "./index.js";
+import { emptyApiNullLists } from "./response-lists.js";
 import { secureOrLocalUrl } from "./secure-url.js";
 import { SDK_IDENTITY } from "./version.js";
 
@@ -83,6 +84,7 @@ export class SiteAIOwnerSession {
   }
 
   private async send<T>(method: string, path: string, body: unknown, options?: RequestOptions): Promise<T> {
+    const requestPath = `${siteAIOwnerPath}${path}`;
     const headers: Record<string, string> = {
       Cookie: `${siteAIOwnerCookie}=${this.handle}`,
       "X-Custd-Sdk": SDK_IDENTITY,
@@ -92,14 +94,14 @@ export class SiteAIOwnerSession {
       headers.Origin = this.origin;
       headers[siteAIOwnerBindingHeader] = this.binding;
     }
-    const response = await this.transport.fetch(`${this.origin}${siteAIOwnerPath}${path}`, {
+    const response = await this.transport.fetch(`${this.origin}${requestPath}`, {
       method,
       headers,
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: options?.signal,
     });
     if (!response.ok) throw await this.transport.failure(response);
-    return (await response.json()) as T;
+    return emptyApiNullLists(method, requestPath, (await response.json()) as T);
   }
 }
 

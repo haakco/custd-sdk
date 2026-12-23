@@ -43,6 +43,7 @@ export type AppDiscoveryDocument = {
  */
 export type AuthDomainMonitoringInventory = {
     hosts: string[];
+    pausedHosts: string[];
     retiredHosts: string[];
 };
 /** Issues a GET with no client credential, adding only the headers given. */

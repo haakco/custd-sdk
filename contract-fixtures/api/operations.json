@@ -2,8 +2,8 @@
   "source": {
     "apiReviewedAt": "2026-12-17",
     "sha256": {
-      "admin-api.openapi.yaml": "6599feeedb463e1b91fab2b5ed267d277a2b708a413b9936ee27ad147e15d67d",
-      "analytics-api.openapi.yaml": "310ab80a9905bed05c1c26729c3873b39378afc96b22de47a1ba4911f5c50d55",
+      "admin-api.openapi.yaml": "417531b81aeb8a97a7e9d68f0bb6ff4d186c8267f4956f131be759db9546357e",
+      "analytics-api.openapi.yaml": "4f3f916e8afe054ad004ca7b6babc977c3bc13a9c8adcfdfbfe785af2e993df4",
       "api-operations.json": "cb93f977d5f119c6e9efab67fb0b8036b8bee8e84aee44c2af12e0c7ae308007",
       "files-api.openapi.yaml": "8c1a0371c365dbfa987395cde1e15bba0df04067f962db4b5be4a72c392ea28b",
       "notification-api.openapi.yaml": "5551cf10e1946e28832ee1a70090bdfa4ce26977a299446842bdcbd264501595",
@@ -285,7 +285,13 @@
       "method": "DELETE",
       "path": "/api/v1/admin/notification-webhooks/{uuid}",
       "sdk": "required",
-      "operationId": "deleteNotificationWebhook"
+      "operationId": "deleteNotificationWebhook",
+      "query": [
+        {
+          "name": "companySlug",
+          "required": false
+        }
+      ]
     },
     {
       "id": "admin-api DELETE /api/v1/admin/oauth-clients/{clientId}",
@@ -352,45 +358,7 @@
       "method": "DELETE",
       "path": "/api/v1/admin/retention/policies/{tenantSlug}",
       "sdk": "required",
-      "operationId": "deleteRetentionPolicy",
-      "body": [
-        {
-          "name": "effectiveAt",
-          "required": false
-        },
-        {
-          "name": "expiresAt",
-          "required": false
-        },
-        {
-          "name": "legalHold",
-          "required": true
-        },
-        {
-          "name": "legalHoldReference",
-          "required": false
-        },
-        {
-          "name": "legalHoldUntil",
-          "required": false
-        },
-        {
-          "name": "maxAgeSeconds",
-          "required": true
-        },
-        {
-          "name": "precedence",
-          "required": true
-        },
-        {
-          "name": "retentionClass",
-          "required": true
-        },
-        {
-          "name": "scope",
-          "required": true
-        }
-      ]
+      "operationId": "deleteRetentionPolicy"
     },
     {
       "id": "admin-api DELETE /api/v1/admin/sdk-usage/deprecations/{sdk}/{versionScope}",
@@ -569,7 +537,9 @@
       "service": "admin-api",
       "method": "DELETE",
       "path": "/api/v1/site-ai-owner/keys/{keyUuid}",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "removeSiteAIOwnerKey",
+      "example": "examples/removeSiteAIOwnerKey.json"
     },
     {
       "id": "admin-api DELETE /api/v1/site-domains/ai-settings/keys/{keyUuid}",
@@ -2293,44 +2263,6 @@
       "path": "/api/v1/admin/retention/policies/{tenantSlug}",
       "sdk": "required",
       "operationId": "getRetentionPolicy",
-      "body": [
-        {
-          "name": "effectiveAt",
-          "required": false
-        },
-        {
-          "name": "expiresAt",
-          "required": false
-        },
-        {
-          "name": "legalHold",
-          "required": true
-        },
-        {
-          "name": "legalHoldReference",
-          "required": false
-        },
-        {
-          "name": "legalHoldUntil",
-          "required": false
-        },
-        {
-          "name": "maxAgeSeconds",
-          "required": true
-        },
-        {
-          "name": "precedence",
-          "required": true
-        },
-        {
-          "name": "retentionClass",
-          "required": true
-        },
-        {
-          "name": "scope",
-          "required": true
-        }
-      ],
       "example": "examples/getRetentionPolicy.json"
     },
     {
@@ -3167,7 +3099,9 @@
       "service": "admin-api",
       "method": "GET",
       "path": "/api/v1/auth-domain-monitoring/inventory",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "getAuthDomainMonitoringInventory",
+      "example": "examples/getAuthDomainMonitoringInventory.json"
     },
     {
       "id": "admin-api GET /api/v1/data-spaces",
@@ -3470,7 +3404,9 @@
       "service": "admin-api",
       "method": "GET",
       "path": "/api/v1/public-status-pages/{key}",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "getPublicStatusPage",
+      "example": "examples/getPublicStatusPage.json"
     },
     {
       "id": "admin-api GET /api/v1/releases/retention-horizon",
@@ -3492,14 +3428,18 @@
       "service": "admin-api",
       "method": "GET",
       "path": "/api/v1/shared-site-reports/{token}",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "getSharedSiteReport",
+      "example": "examples/getSharedSiteReport.json"
     },
     {
       "id": "admin-api GET /api/v1/site-ai-owner/settings",
       "service": "admin-api",
       "method": "GET",
       "path": "/api/v1/site-ai-owner/settings",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "getSiteAIOwnerSettings",
+      "example": "examples/getSiteAIOwnerSettings.json"
     },
     {
       "id": "admin-api GET /api/v1/site-domains",
@@ -4667,7 +4607,9 @@
       "service": "admin-api",
       "method": "GET",
       "path": "/api/v1/site-private-uptime-reports/{companySlug}/{monitorUuid}",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "getPrivateUptimeWork",
+      "example": "examples/getPrivateUptimeWork.json"
     },
     {
       "id": "admin-api GET /api/v1/sites/app-link-suggestions",
@@ -4880,7 +4822,7 @@
       "body": [
         {
           "name": "description",
-          "required": true
+          "required": false
         },
         {
           "name": "displayName",
@@ -4909,7 +4851,7 @@
         },
         {
           "name": "description",
-          "required": true
+          "required": false
         },
         {
           "name": "displayName",
@@ -4917,7 +4859,7 @@
         },
         {
           "name": "intendedUse",
-          "required": true
+          "required": false
         },
         {
           "name": "propagationPolicy",
@@ -4929,7 +4871,7 @@
         },
         {
           "name": "synonyms",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/updateDataLabel.json"
@@ -5034,11 +4976,11 @@
       "body": [
         {
           "name": "isAudit",
-          "required": true
+          "required": false
         },
         {
           "name": "retentionDays",
-          "required": true
+          "required": false
         },
         {
           "name": "rollupDimensions",
@@ -5056,7 +4998,7 @@
       "body": [
         {
           "name": "retentionDays",
-          "required": true
+          "required": false
         },
         {
           "name": "rollupDimensions",
@@ -5205,14 +5147,6 @@
       "operationId": "updateOAuthClientScopes",
       "body": [
         {
-          "name": "companySlug",
-          "required": true
-        },
-        {
-          "name": "profile",
-          "required": true
-        },
-        {
           "name": "scopes",
           "required": true
         }
@@ -5229,11 +5163,11 @@
       "body": [
         {
           "name": "allowedEnvironments",
-          "required": false
+          "required": true
         },
         {
           "name": "allowedOrigins",
-          "required": true
+          "required": false
         },
         {
           "name": "environment",
@@ -5270,7 +5204,7 @@
         },
         {
           "name": "description",
-          "required": true
+          "required": false
         },
         {
           "name": "expectedRevision",
@@ -5507,7 +5441,7 @@
         },
         {
           "name": "enabled",
-          "required": true
+          "required": false
         },
         {
           "name": "expectedRevision",
@@ -5585,7 +5519,7 @@
         },
         {
           "name": "services",
-          "required": false
+          "required": true
         }
       ],
       "example": "examples/createAppServerCredential.json"
@@ -6036,7 +5970,7 @@
         },
         {
           "name": "organisationId",
-          "required": true
+          "required": false
         },
         {
           "name": "poolId",
@@ -6188,7 +6122,7 @@
         },
         {
           "name": "routing",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/createAuthProjectAppRelease.json"
@@ -6244,7 +6178,7 @@
         },
         {
           "name": "permissions",
-          "required": true
+          "required": false
         },
         {
           "name": "slug",
@@ -6543,7 +6477,7 @@
         },
         {
           "name": "description",
-          "required": true
+          "required": false
         },
         {
           "name": "displayName",
@@ -6551,7 +6485,7 @@
         },
         {
           "name": "intendedUse",
-          "required": true
+          "required": false
         },
         {
           "name": "key",
@@ -6567,7 +6501,7 @@
         },
         {
           "name": "synonyms",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/createDataLabel.json"
@@ -6602,7 +6536,7 @@
       "body": [
         {
           "name": "description",
-          "required": true
+          "required": false
         },
         {
           "name": "displayName",
@@ -6810,7 +6744,7 @@
         },
         {
           "name": "services",
-          "required": false
+          "required": true
         }
       ],
       "example": "examples/createEnvironmentServerCredential.json"
@@ -7069,7 +7003,8 @@
           "name": "reason",
           "required": false
         }
-      ]
+      ],
+      "example": "examples/pausePredictionDefinition.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/publish",
@@ -7087,7 +7022,7 @@
       "body": [
         {
           "name": "created_by",
-          "required": true
+          "required": false
         },
         {
           "name": "definition",
@@ -7114,7 +7049,8 @@
           "name": "reason",
           "required": false
         }
-      ]
+      ],
+      "example": "examples/resumePredictionDefinition.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/measurement/predictions/definitions/{definitionUuid}/run-now",
@@ -7134,7 +7070,8 @@
           "name": "worker_id",
           "required": false
         }
-      ]
+      ],
+      "example": "examples/runPredictionNow.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/measurement/predictions/sources",
@@ -7160,7 +7097,7 @@
         },
         {
           "name": "display_name",
-          "required": true
+          "required": false
         },
         {
           "name": "poll_interval_seconds",
@@ -7189,7 +7126,8 @@
           "name": "companySlug",
           "required": false
         }
-      ]
+      ],
+      "example": "examples/activatePredictionSource.json"
     },
     {
       "id": "admin-api POST /api/v1/admin/measurement/predictions/sources/{sourceUuid}/archive",
@@ -7278,7 +7216,7 @@
         },
         {
           "name": "lowerBound",
-          "required": true
+          "required": false
         },
         {
           "name": "metadata",
@@ -7298,7 +7236,7 @@
         },
         {
           "name": "upperBound",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/createMeasurementCalibrationExercise.json"
@@ -7433,7 +7371,7 @@
       "body": [
         {
           "name": "rows",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/importMeasurementObservations.json"
@@ -7561,7 +7499,7 @@
         },
         {
           "name": "targetValue",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/createMeasurementTarget.json"
@@ -7754,7 +7692,7 @@
         },
         {
           "name": "profile",
-          "required": true
+          "required": false
         },
         {
           "name": "purposeProfile",
@@ -7766,7 +7704,7 @@
         },
         {
           "name": "scopes",
-          "required": true
+          "required": false
         },
         {
           "name": "siteUuid",
@@ -7824,20 +7762,6 @@
       "path": "/api/v1/admin/offboarding/requests/{requestUuid}/execute",
       "sdk": "required",
       "operationId": "executeOffboarding",
-      "body": [
-        {
-          "name": "waiver_reason",
-          "required": false
-        },
-        {
-          "name": "waiver_role",
-          "required": false
-        },
-        {
-          "name": "waiver_timestamp",
-          "required": false
-        }
-      ],
       "example": "examples/executeOffboarding.json"
     },
     {
@@ -7955,7 +7879,7 @@
         },
         {
           "name": "granted",
-          "required": true
+          "required": false
         },
         {
           "name": "purpose",
@@ -7986,7 +7910,7 @@
         },
         {
           "name": "forceNow",
-          "required": true
+          "required": false
         },
         {
           "name": "reason",
@@ -7994,7 +7918,7 @@
         },
         {
           "name": "redactionId",
-          "required": true
+          "required": false
         },
         {
           "name": "selector",
@@ -8150,7 +8074,7 @@
       "body": [
         {
           "name": "bindings",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/bindReportingPackSetupTemplate.json"
@@ -8261,7 +8185,7 @@
       "body": [
         {
           "name": "force",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/runScheduledTaskNow.json"
@@ -8311,7 +8235,7 @@
         },
         {
           "name": "samples",
-          "required": true
+          "required": false
         },
         {
           "name": "schemaJson",
@@ -8334,7 +8258,7 @@
       "body": [
         {
           "name": "enabledAt",
-          "required": true
+          "required": false
         },
         {
           "name": "eventTypeSlug",
@@ -8368,7 +8292,7 @@
         },
         {
           "name": "enabled",
-          "required": true
+          "required": false
         },
         {
           "name": "eventTypeSlug",
@@ -8402,7 +8326,7 @@
         },
         {
           "name": "allowedOrigins",
-          "required": true
+          "required": false
         },
         {
           "name": "companySlug",
@@ -8454,7 +8378,7 @@
       "body": [
         {
           "name": "enabled",
-          "required": true
+          "required": false
         },
         {
           "name": "metric",
@@ -8587,7 +8511,7 @@
         },
         {
           "name": "description",
-          "required": true
+          "required": false
         },
         {
           "name": "name",
@@ -8641,7 +8565,7 @@
         },
         {
           "name": "autoAdvance",
-          "required": true
+          "required": false
         },
         {
           "name": "blocks",
@@ -8661,7 +8585,7 @@
         },
         {
           "name": "redistributionMode",
-          "required": true
+          "required": false
         },
         {
           "name": "thresholdCues",
@@ -9611,7 +9535,38 @@
       "method": "POST",
       "path": "/api/v1/managed-audit/provision",
       "sdk": "required",
-      "operationId": "provisionManagedAuditProducer"
+      "operationId": "provisionManagedAuditProducer",
+      "body": [
+        {
+          "name": "allowedEnvironments",
+          "required": false
+        },
+        {
+          "name": "companySlug",
+          "required": true
+        },
+        {
+          "name": "displayName",
+          "required": false
+        },
+        {
+          "name": "environment",
+          "required": false
+        },
+        {
+          "name": "producerSlug",
+          "required": true
+        },
+        {
+          "name": "scopeTemplate",
+          "required": false
+        },
+        {
+          "name": "scopes",
+          "required": false
+        }
+      ],
+      "example": "examples/provisionManagedAuditProducer.json"
     },
     {
       "id": "admin-api POST /api/v1/producer-provisioning",
@@ -9689,21 +9644,42 @@
       "service": "admin-api",
       "method": "POST",
       "path": "/api/v1/public-status-pages/{key}/confirm-subscription",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "confirmStatusPageSubscription",
+      "body": [
+        {
+          "name": "token",
+          "required": true
+        }
+      ]
     },
     {
       "id": "admin-api POST /api/v1/public-status-pages/{key}/subscribe",
       "service": "admin-api",
       "method": "POST",
       "path": "/api/v1/public-status-pages/{key}/subscribe",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "subscribeToStatusPage",
+      "body": [
+        {
+          "name": "email",
+          "required": true
+        }
+      ]
     },
     {
       "id": "admin-api POST /api/v1/public-status-pages/{key}/unsubscribe",
       "service": "admin-api",
       "method": "POST",
       "path": "/api/v1/public-status-pages/{key}/unsubscribe",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "unsubscribeFromStatusPage",
+      "body": [
+        {
+          "name": "token",
+          "required": true
+        }
+      ]
     },
     {
       "id": "admin-api POST /api/v1/releases/commits",
@@ -9743,21 +9719,44 @@
       "service": "admin-api",
       "method": "POST",
       "path": "/api/v1/site-ai-owner/keys",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "addSiteAIOwnerKey",
+      "body": [
+        {
+          "name": "activeFrom",
+          "required": false
+        },
+        {
+          "name": "activeUntil",
+          "required": false
+        },
+        {
+          "name": "apiKey",
+          "required": true
+        },
+        {
+          "name": "provider",
+          "required": true
+        }
+      ],
+      "example": "examples/addSiteAIOwnerKey.json"
     },
     {
       "id": "admin-api POST /api/v1/site-ai-owner/keys/{keyUuid}/check",
       "service": "admin-api",
       "method": "POST",
       "path": "/api/v1/site-ai-owner/keys/{keyUuid}/check",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "checkSiteAIOwnerKey",
+      "example": "examples/checkSiteAIOwnerKey.json"
     },
     {
       "id": "admin-api POST /api/v1/site-ai-owner/redeem",
       "service": "admin-api",
       "method": "POST",
       "path": "/api/v1/site-ai-owner/redeem",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "redeemSiteAIOwnerHandoff"
     },
     {
       "id": "admin-api POST /api/v1/site-domains",
@@ -10660,14 +10659,49 @@
       "service": "admin-api",
       "method": "POST",
       "path": "/api/v1/site-heartbeat-reports/{companySlug}/{monitorUuid}",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "reportSiteHeartbeat",
+      "body": [
+        {
+          "name": "outcome",
+          "required": true
+        },
+        {
+          "name": "scheduledFor",
+          "required": true
+        }
+      ],
+      "example": "examples/reportSiteHeartbeat.json"
     },
     {
       "id": "admin-api POST /api/v1/site-private-uptime-reports/{companySlug}/{monitorUuid}",
       "service": "admin-api",
       "method": "POST",
       "path": "/api/v1/site-private-uptime-reports/{companySlug}/{monitorUuid}",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "reportPrivateUptime",
+      "body": [
+        {
+          "name": "failure",
+          "required": false
+        },
+        {
+          "name": "observedAt",
+          "required": true
+        },
+        {
+          "name": "reportUuid",
+          "required": true
+        },
+        {
+          "name": "responseMs",
+          "required": true
+        },
+        {
+          "name": "statusCode",
+          "required": false
+        }
+      ]
     },
     {
       "id": "admin-api POST /api/v1/sites/{siteUuid}/mobile-error-keys",
@@ -11074,7 +11108,7 @@
       "body": [
         {
           "name": "lastReadSequence",
-          "required": true
+          "required": false
         }
       ]
     },
@@ -11088,7 +11122,7 @@
       "body": [
         {
           "name": "enabled",
-          "required": true
+          "required": false
         },
         {
           "name": "endpointUrl",
@@ -11168,7 +11202,7 @@
       "body": [
         {
           "name": "description",
-          "required": true
+          "required": false
         },
         {
           "name": "name",
@@ -11195,7 +11229,7 @@
         },
         {
           "name": "permissions",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/updateAuthProjectRole.json"
@@ -11243,7 +11277,7 @@
       "body": [
         {
           "name": "enabled",
-          "required": true
+          "required": false
         },
         {
           "name": "fromAddress",
@@ -11251,7 +11285,7 @@
         },
         {
           "name": "fromDisplayName",
-          "required": true
+          "required": false
         },
         {
           "name": "host",
@@ -11292,7 +11326,7 @@
       "body": [
         {
           "name": "memberUuids",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setEnvironmentAlertRecipients.json"
@@ -11313,7 +11347,7 @@
       "body": [
         {
           "name": "enabled",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setEnvironmentErrorMessageCapture.json"
@@ -11334,7 +11368,7 @@
       "body": [
         {
           "name": "enabled",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setEnvironmentServerErrorSiteEnabled.json"
@@ -11460,7 +11494,7 @@
       "body": [
         {
           "name": "applyMode",
-          "required": true
+          "required": false
         },
         {
           "name": "companySlug",
@@ -11468,11 +11502,11 @@
         },
         {
           "name": "enabled",
-          "required": true
+          "required": false
         },
         {
           "name": "rules",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/replacePrivacyRules.json"
@@ -11514,7 +11548,7 @@
         },
         {
           "name": "legalHold",
-          "required": true
+          "required": false
         },
         {
           "name": "legalHoldReference",
@@ -11530,7 +11564,7 @@
         },
         {
           "name": "precedence",
-          "required": true
+          "required": false
         },
         {
           "name": "retentionClass",
@@ -11553,11 +11587,11 @@
       "body": [
         {
           "name": "note",
-          "required": true
+          "required": false
         },
         {
           "name": "recommendedVersion",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/markSDKVersionDeprecated.json"
@@ -11616,15 +11650,15 @@
       "body": [
         {
           "name": "enabled",
-          "required": true
+          "required": false
         },
         {
           "name": "maxActiveDataSpaces",
-          "required": true
+          "required": false
         },
         {
           "name": "maxActiveProducersPerDataSpace",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/updateDataSpaceEntitlement.json"
@@ -11639,15 +11673,15 @@
       "body": [
         {
           "name": "hardLimitEnabled",
-          "required": true
+          "required": false
         },
         {
           "name": "includedStorageBytes",
-          "required": true
+          "required": false
         },
         {
           "name": "purchasedStorageBytes",
-          "required": true
+          "required": false
         },
         {
           "name": "warnPercent",
@@ -11755,7 +11789,7 @@
         },
         {
           "name": "enabled",
-          "required": true
+          "required": false
         },
         {
           "name": "memberUuids",
@@ -11784,14 +11818,42 @@
       "service": "admin-api",
       "method": "PUT",
       "path": "/api/v1/site-ai-owner/consent",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "setSiteAIOwnerConsent",
+      "body": [
+        {
+          "name": "action",
+          "required": true
+        },
+        {
+          "name": "termsVersion",
+          "required": false
+        }
+      ],
+      "example": "examples/setSiteAIOwnerConsent.json"
     },
     {
       "id": "admin-api PUT /api/v1/site-ai-owner/settings",
       "service": "admin-api",
       "method": "PUT",
       "path": "/api/v1/site-ai-owner/settings",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "setSiteAIOwnerSettings",
+      "body": [
+        {
+          "name": "aiMode",
+          "required": true
+        },
+        {
+          "name": "aiProvider",
+          "required": false
+        },
+        {
+          "name": "monthlyCapUsdMicros",
+          "required": false
+        }
+      ],
+      "example": "examples/setSiteAIOwnerSettings.json"
     },
     {
       "id": "admin-api PUT /api/v1/site-domains/ai-settings",
@@ -11811,7 +11873,7 @@
         },
         {
           "name": "monthlyCapUsdMicros",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteAISettings.json"
@@ -11855,7 +11917,7 @@
       "body": [
         {
           "name": "memberUuids",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteAlertDestination.json"
@@ -11917,11 +11979,11 @@
       "body": [
         {
           "name": "brandNames",
-          "required": true
+          "required": false
         },
         {
           "name": "competitorDomains",
-          "required": true
+          "required": false
         },
         {
           "name": "hackerNewsEnabled",
@@ -11929,7 +11991,7 @@
         },
         {
           "name": "markets",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteProjectContext.json"
@@ -12040,7 +12102,7 @@
       "body": [
         {
           "name": "expectations",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteDNSExpectations.json"
@@ -12101,7 +12163,7 @@
       "body": [
         {
           "name": "urls",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteLighthousePages.json"
@@ -12122,7 +12184,7 @@
       "body": [
         {
           "name": "senders",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteMailSenders.json"
@@ -12143,7 +12205,7 @@
       "body": [
         {
           "name": "probes",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteProbes.json"
@@ -12168,7 +12230,7 @@
         },
         {
           "name": "paused",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/updateSiteTrackedKeyword.json"
@@ -12293,7 +12355,7 @@
       "body": [
         {
           "name": "environmentId",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteAppEnvironment.json"
@@ -12314,7 +12376,7 @@
       "body": [
         {
           "name": "enabled",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteErrorMessageCapture.json"
@@ -12335,7 +12397,7 @@
       "body": [
         {
           "name": "enabled",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteMobileErrorIntakeEnabled.json"
@@ -12356,7 +12418,7 @@
       "body": [
         {
           "name": "enabled",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setSiteMobileErrorKeyEnabled.json"
@@ -12686,6 +12748,16 @@
       "path": "/api/v1/telemetry/dependencies",
       "sdk": "required",
       "operationId": "getTelemetryDependencies",
+      "query": [
+        {
+          "name": "from",
+          "required": false
+        },
+        {
+          "name": "to",
+          "required": false
+        }
+      ],
       "example": "examples/getTelemetryDependencies.json"
     },
     {
@@ -12714,6 +12786,20 @@
       "path": "/api/v1/telemetry/health",
       "sdk": "required",
       "operationId": "getTelemetryRuntimeHealth",
+      "query": [
+        {
+          "name": "service",
+          "required": false
+        },
+        {
+          "name": "route",
+          "required": false
+        },
+        {
+          "name": "windowHours",
+          "required": false
+        }
+      ],
       "example": "examples/getTelemetryRuntimeHealth.json"
     },
     {
@@ -12748,7 +12834,7 @@
         },
         {
           "name": "eventType",
-          "required": true
+          "required": false
         },
         {
           "name": "labelFilters",
@@ -12756,7 +12842,7 @@
         },
         {
           "name": "limit",
-          "required": true
+          "required": false
         },
         {
           "name": "resource",
@@ -12791,7 +12877,7 @@
       "body": [
         {
           "name": "eventType",
-          "required": true
+          "required": false
         },
         {
           "name": "from",
@@ -12799,7 +12885,7 @@
         },
         {
           "name": "groupBy",
-          "required": true
+          "required": false
         },
         {
           "name": "labelFilters",
@@ -12807,7 +12893,7 @@
         },
         {
           "name": "limit",
-          "required": true
+          "required": false
         },
         {
           "name": "resource",
@@ -13178,32 +13264,32 @@
       "operationId": "getTelemetryIncidentContext",
       "body": [
         {
-          "name": "From",
-          "required": true
+          "name": "from",
+          "required": false
         },
         {
-          "name": "IssueUUID",
-          "required": true
+          "name": "issueUuid",
+          "required": false
         },
         {
-          "name": "Route",
-          "required": true
+          "name": "route",
+          "required": false
         },
         {
-          "name": "Service",
-          "required": true
+          "name": "service",
+          "required": false
         },
         {
-          "name": "SiteUUID",
-          "required": true
+          "name": "siteUuid",
+          "required": false
         },
         {
-          "name": "To",
-          "required": true
+          "name": "to",
+          "required": false
         },
         {
-          "name": "TraceID",
-          "required": true
+          "name": "traceId",
+          "required": false
         }
       ],
       "example": "examples/getTelemetryIncidentContext.json"
@@ -13217,24 +13303,24 @@
       "operationId": "getTelemetryLogContext",
       "body": [
         {
-          "name": "Anchor",
-          "required": true
+          "name": "anchor",
+          "required": false
         },
         {
-          "name": "Limit",
-          "required": true
+          "name": "limit",
+          "required": false
         },
         {
-          "name": "ServiceName",
-          "required": true
+          "name": "serviceName",
+          "required": false
         },
         {
-          "name": "TraceID",
-          "required": true
+          "name": "traceId",
+          "required": false
         },
         {
-          "name": "Window",
-          "required": true
+          "name": "window",
+          "required": false
         }
       ],
       "example": "examples/getTelemetryLogContext.json"
@@ -13248,40 +13334,40 @@
       "operationId": "searchTelemetryLogs",
       "body": [
         {
-          "name": "Contains",
-          "required": true
+          "name": "contains",
+          "required": false
         },
         {
-          "name": "Cursor",
-          "required": true
+          "name": "cursor",
+          "required": false
         },
         {
-          "name": "From",
-          "required": true
+          "name": "from",
+          "required": false
         },
         {
-          "name": "Limit",
-          "required": true
+          "name": "limit",
+          "required": false
         },
         {
-          "name": "Route",
-          "required": true
+          "name": "route",
+          "required": false
         },
         {
-          "name": "ServiceName",
-          "required": true
+          "name": "serviceName",
+          "required": false
         },
         {
-          "name": "Severity",
-          "required": true
+          "name": "severity",
+          "required": false
         },
         {
-          "name": "To",
-          "required": true
+          "name": "to",
+          "required": false
         },
         {
-          "name": "TraceID",
-          "required": true
+          "name": "traceId",
+          "required": false
         }
       ],
       "example": "examples/searchTelemetryLogs.json"
@@ -13296,11 +13382,11 @@
       "body": [
         {
           "name": "createdAt",
-          "required": true
+          "required": false
         },
         {
           "name": "filter",
-          "required": true
+          "required": false
         },
         {
           "name": "queryName",
@@ -13308,7 +13394,7 @@
         },
         {
           "name": "queryUuid",
-          "required": true
+          "required": false
         },
         {
           "name": "signalKind",
@@ -13316,7 +13402,7 @@
         },
         {
           "name": "updatedAt",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/upsertTelemetrySavedQuery.json"
@@ -13330,36 +13416,36 @@
       "operationId": "searchTelemetryTraces",
       "body": [
         {
-          "name": "Cursor",
-          "required": true
+          "name": "cursor",
+          "required": false
         },
         {
-          "name": "ErrorsOnly",
-          "required": true
+          "name": "errorsOnly",
+          "required": false
         },
         {
-          "name": "From",
-          "required": true
+          "name": "from",
+          "required": false
         },
         {
-          "name": "HTTPRoute",
-          "required": true
+          "name": "httpRoute",
+          "required": false
         },
         {
-          "name": "Limit",
-          "required": true
+          "name": "limit",
+          "required": false
         },
         {
-          "name": "MinDurationMS",
-          "required": true
+          "name": "minDurationMs",
+          "required": false
         },
         {
-          "name": "ServiceName",
-          "required": true
+          "name": "serviceName",
+          "required": false
         },
         {
-          "name": "To",
-          "required": true
+          "name": "to",
+          "required": false
         }
       ],
       "example": "examples/searchTelemetryTraces.json"
@@ -13540,21 +13626,27 @@
       "service": "app-delivery",
       "method": "GET",
       "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "listAppHostingOrgDatabases",
+      "example": "examples/listAppHostingOrgDatabases.json"
     },
     {
       "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}",
       "service": "app-delivery",
       "method": "GET",
       "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "getAppHostingFleetMigration",
+      "example": "examples/getAppHostingFleetMigration.json"
     },
     {
       "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}",
       "service": "app-delivery",
       "method": "GET",
       "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "getAppHostingOrgDatabase",
+      "example": "examples/getAppHostingOrgDatabase.json"
     },
     {
       "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/resources",
@@ -13801,35 +13893,77 @@
       "service": "app-delivery",
       "method": "POST",
       "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "ensureAppHostingOrgDatabase",
+      "body": [
+        {
+          "name": "organisationUuid",
+          "required": true
+        }
+      ],
+      "example": "examples/ensureAppHostingOrgDatabase.json"
     },
     {
       "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrate",
       "service": "app-delivery",
       "method": "POST",
       "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrate",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "startAppHostingFleetMigration",
+      "body": [
+        {
+          "name": "releaseVersion",
+          "required": false
+        }
+      ],
+      "example": "examples/startAppHostingFleetMigration.json"
     },
     {
       "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}/retry",
       "service": "app-delivery",
       "method": "POST",
       "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/migrations/{migrationUuid}/retry",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "retryAppHostingFleetMigration",
+      "example": "examples/retryAppHostingFleetMigration.json"
     },
     {
       "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}/restore",
       "service": "app-delivery",
       "method": "POST",
       "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}/restore",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "restoreAppHostingOrgDatabase",
+      "body": [
+        {
+          "name": "confirm",
+          "required": true
+        },
+        {
+          "name": "recoveryTargetTime",
+          "required": false
+        }
+      ],
+      "example": "examples/restoreAppHostingOrgDatabase.json"
     },
     {
       "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}/retire",
       "service": "app-delivery",
       "method": "POST",
       "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/org-databases/{organisationUuid}/retire",
-      "sdk": "required"
+      "sdk": "required",
+      "operationId": "retireAppHostingOrgDatabase",
+      "body": [
+        {
+          "name": "confirm",
+          "required": true
+        },
+        {
+          "name": "retainDays",
+          "required": false
+        }
+      ],
+      "example": "examples/retireAppHostingOrgDatabase.json"
     },
     {
       "id": "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/schedules/{key}/pause",
@@ -13914,7 +14048,7 @@
       "body": [
         {
           "name": "limit",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/setAppHostingEnvironmentLimit.json"
@@ -13938,6 +14072,10 @@
         {
           "name": "server",
           "required": true
+        },
+        {
+          "name": "storage",
+          "required": false
         }
       ],
       "example": "examples/declareAppHosting.json"
@@ -15445,7 +15583,8 @@
           "name": "name",
           "required": true
         }
-      ]
+      ],
+      "example": "examples/createCampaignEmailAudienceList.json"
     },
     {
       "id": "notification-api POST /api/v1/campaign-email/contacts/{companySlug}/events",
@@ -15927,7 +16066,7 @@
         },
         {
           "name": "values",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/upsertCampaignEmailContactProfile.json"
@@ -16107,7 +16246,7 @@
       "body": [
         {
           "name": "archiveEnabled",
-          "required": true
+          "required": false
         },
         {
           "name": "archiveRetentionDays",
@@ -16115,19 +16254,19 @@
         },
         {
           "name": "brandedBaseUrl",
-          "required": true
+          "required": false
         },
         {
           "name": "clickTrackingEnabled",
-          "required": true
+          "required": false
         },
         {
           "name": "openTrackingEnabled",
-          "required": true
+          "required": false
         },
         {
           "name": "trackingEnabled",
-          "required": true
+          "required": false
         }
       ],
       "example": "examples/updateCampaignTrackingSettings.json"

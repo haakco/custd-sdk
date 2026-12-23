@@ -10,7 +10,7 @@ final readonly class MeasurementSignalSourceCreateRequest
         public string $displayName,
         public string $sourceKey,
         public string $sourceMode,
-        public mixed $configuration = null,
+        public mixed $configuration,
         public ?string $description = null,
         public ?int $pollIntervalSeconds = null,
     ) {
@@ -23,10 +23,8 @@ final readonly class MeasurementSignalSourceCreateRequest
             'display_name' => $this->displayName,
             'source_key' => $this->sourceKey,
             'source_mode' => $this->sourceMode,
+            'configuration' => $this->configuration,
         ];
-        if ($this->configuration !== null) {
-            $body['configuration'] = $this->configuration;
-        }
         if ($this->description !== null) {
             $body['description'] = $this->description;
         }

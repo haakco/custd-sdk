@@ -10,8 +10,6 @@ final readonly class OAuthClientUpdateScopesRequest
      * @param list<string> $scopes
      */
     public function __construct(
-        public string $companySlug,
-        public string $profile,
         public array $scopes,
     ) {
     }
@@ -19,12 +17,6 @@ final readonly class OAuthClientUpdateScopesRequest
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        $body = [
-            'companySlug' => $this->companySlug,
-            'profile' => $this->profile,
-            'scopes' => $this->scopes,
-        ];
-
-        return $body;
+        return ['scopes' => $this->scopes];
     }
 }

@@ -6,7 +6,7 @@ namespace HaakCo\Custd\Analytics;
 
 /**
  * AnalyticsQuerySource names the values of AnalyticsEventsQueryRequest.source, AnalyticsRangeQueryRequest.source,
- * RangeBucket.source, SourceSummary.name.
+ * RangeBucket.source, SourceSummary.name. A request may name only AUTO or DUCKDB; the others appear in responses.
  * A value Custd adds later still decodes as a plain string.
  */
 final class AnalyticsQuerySource

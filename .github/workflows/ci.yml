@@ -42,6 +42,7 @@ jobs:
       python: ${{ steps.select.outputs.python }}
       php: ${{ steps.select.outputs.php }}
       rust: ${{ steps.select.outputs.rust }}
+      sdkgen: ${{ steps.select.outputs.sdkgen }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
@@ -368,6 +369,25 @@ jobs:
       - name: Test Rust SDK
         run: cd sdk-rust && cargo test
 
+  # The clients tools/sdkgen writes must equal what it writes from the committed API description.
+  sdkgen:
+    needs: [changes]
+    if: needs.changes.outputs.sdkgen == 'true'
+    runs-on: haakco-build
+    container:
+      image: ghcr.io/haakco/actions-runner:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user root
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: ./.github/actions/setup-sdkgen
+      - name: Test the generator
+        run: bash tools/sdkgen/run.sh -m unittest discover -s tools/sdkgen
+      - name: Check the generated clients are current
+        run: bash tools/sdkgen/run.sh tools/sdkgen/generate.py --check
+
   workflows:
     runs-on: haakco-build
     container:
@@ -426,7 +446,7 @@ jobs:
   ci-gate:
     name: CI gate
     if: always()
-    needs: [changes, go, js, python, php, php-analysis, php-laravel, php-wordpress, rust, workflows]
+    needs: [changes, go, js, python, php, php-analysis, php-laravel, php-wordpress, rust, sdkgen, workflows]
     runs-on: haakco-build
     timeout-minutes: 5
     container:

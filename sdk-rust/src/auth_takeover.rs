@@ -89,7 +89,7 @@ pub struct PrincipalImportResponse {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct UpdateAuthProjectOrganisationRequest {
-    pub mfa_required: Option<bool>,
+    pub mfa_required: bool,
 }
 
 /// Account-change webhook configuration for an auth project environment.

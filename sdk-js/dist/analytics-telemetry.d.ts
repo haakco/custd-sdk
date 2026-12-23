@@ -127,8 +127,8 @@ export type TelemetryLogContextRequest = {
     serviceName?: string;
     traceId?: string;
     anchor?: string;
-    /** How far to look on each side of the anchor, in whole nanoseconds. */
-    windowNanoseconds?: number;
+    /** How far to look on each side of the anchor, in whole nanoseconds. Omitted means two minutes. */
+    window?: number;
     limit?: number;
 };
 /** Any one of these anchors an incident. `from` and `to` are RFC 3339 times. */
@@ -146,51 +146,10 @@ export type TelemetryDependenciesQuery = {
     from?: string;
     to?: string;
 };
-/** The service or route to check. `windowHours` is 1 to 720 and defaults to 24. */
+/** The service or route to check. `windowHours` is 1 to 720; any other value means 24. */
 export type TelemetryRuntimeHealthQuery = {
     service?: string;
     route?: string;
     windowHours?: number;
 };
-export type TelemetryTraceFilterWire = {
-    ServiceName?: string;
-    HTTPRoute?: string;
-    MinDurationMS?: number;
-    ErrorsOnly?: boolean;
-    From?: string;
-    To?: string;
-    Limit?: number;
-    Cursor?: string;
-};
-export type TelemetryLogFilterWire = {
-    ServiceName?: string;
-    Severity?: string;
-    TraceID?: string;
-    Route?: string;
-    Contains?: string;
-    From?: string;
-    To?: string;
-    Limit?: number;
-    Cursor?: string;
-};
-export type TelemetryLogContextWire = {
-    ServiceName?: string;
-    TraceID?: string;
-    Anchor?: string;
-    Window?: number;
-    Limit?: number;
-};
-export type TelemetryIncidentWire = {
-    TraceID?: string;
-    IssueUUID?: string;
-    SiteUUID?: string;
-    Service?: string;
-    Route?: string;
-    From?: string;
-    To?: string;
-};
-export declare function traceFilterWire(request: TelemetryTraceSearchRequest): TelemetryTraceFilterWire;
-export declare function logFilterWire(request: TelemetryLogSearchRequest): TelemetryLogFilterWire;
-export declare function logContextWire(request: TelemetryLogContextRequest): TelemetryLogContextWire;
-export declare function incidentWire(request: TelemetryIncidentContextRequest): TelemetryIncidentWire;
 export declare function telemetryPath(path: string, query: TelemetryDependenciesQuery | TelemetryRuntimeHealthQuery): string;
