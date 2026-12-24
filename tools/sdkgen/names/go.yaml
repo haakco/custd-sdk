@@ -249,6 +249,7 @@ operations:
   listAuthProjects: {method: ListProjects}
   bindAuthProjectCompany: {method: BindProjectCompany}
   deleteAuthProject: {method: DeleteProject}
+  previewAuthProjectDeletion: {method: PreviewProjectDeletion}
   createAuthProjectEnvironment: {method: CreateEnvironment}
   listAuthProjectAppLinks: {method: ListAppLinks}
   applyAuthProject: {method: ApplyEnvironmentDesiredState}
@@ -257,6 +258,8 @@ operations:
   getAuthProjectCapability: {method: GetEnvironmentCapability}
   reconcileAuthProjectClients: {method: ReconcileEnvironmentClients}
   deleteAuthProjectEnvironment: {method: DeleteEnvironment}
+  previewAuthProjectEnvironmentDeletion: {method: PreviewEnvironmentDeletion}
+  deleteAuthProjectLinkedSite: {method: DeleteEnvironmentLinkedSite}
   offboardAuthProjectEnvironment: {method: OffboardEnvironment}
   previewAuthProject: {method: PreviewEnvironmentDesiredState}
   getAuthProjectStatus: {method: GetEnvironmentStatus}
@@ -1153,6 +1156,7 @@ types:
   admin-api:AuthDomainImageOverrideStatusComponent: AuthDomainImageComponent
   admin-api:AuthDomainImagesConvergence: {name: AuthProjectDomainConvergence, prefix: AuthProjectDomain}
   admin-api:AuthDomainImagesSource: AuthProjectDomainImageSource
+  admin-api:AuthEnvironmentDeletionPreview: AuthProjectEnvironmentDeletionPreview
   admin-api:AuthEnvironmentReleasedResources: AuthProjectEnvironmentReleasedResources
   admin-api:AuthProjectCreateRequestAudienceEntitlementMode: AuthProjectAudienceEntitlementMode
   admin-api:AuthProjectCreateRequestIdentityMode: {name: AuthProjectIdentityMode, prefix: AuthProjectIdentity}

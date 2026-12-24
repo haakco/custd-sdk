@@ -61,6 +61,15 @@ final class AuthProjectClient
     /** An environment still has a login address, so it and its project cannot be deleted. Remove the address first. */
     public const LOGIN_ADDRESS_HELD_CODE = "login_address_held";
 
+    /** A named site is not one the client linked to what is being deleted. Read the deletion preview again. */
+    public const LINKED_SITE_CHANGED_CODE = "linked_site_changed";
+
+    /** Cleanup of an owned provider client is still observed for the environment. Offboard the environment to finish it. */
+    public const ENVIRONMENT_HOLDS_DIRECTORY_STORE_CODE = "environment_holds_directory_store";
+
+    /** Cleanup of an owned provider client is still observed for one of the project's environments. Offboard that environment to finish it. */
+    public const PROJECT_HOLDS_DIRECTORY_STORE_CODE = "project_holds_directory_store";
+
     /** An operator hold. Admission never clears it. */
     public const AUTH_DOMAIN_PAUSED_CODE = "auth_domain_paused";
 

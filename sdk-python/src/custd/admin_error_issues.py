@@ -11,6 +11,9 @@ from ._wire import (
 )
 from .shared_types import ErrorIssueState
 
+# Error source commit from.
+ErrorSourceCommitFrom = Literal["event", "release"]
+
 # Exception capture mechanism.
 ErrorIssueExceptionCaptureMechanism = Literal["window_error", "unhandled_rejection", "browser_callback", "react_error"]
 
@@ -151,6 +154,15 @@ class ErrorIssueEvent(TypedDict):
     user: NotRequired[ErrorIssueUserContext]
 
 
+class ErrorSource(TypedDict):
+    """Error source."""
+
+    commit: NotRequired[str]
+    commitFrom: NotRequired[ErrorSourceCommitFrom]
+    reason: NotRequired[str]
+    repository: NotRequired[str]
+
+
 class ErrorIssueDetail(TypedDict):
     """Error issue detail."""
 
@@ -158,6 +170,7 @@ class ErrorIssueDetail(TypedDict):
     issue: ErrorIssue
     latestEventUuid: str
     latestEvent: ErrorIssueEvent
+    source: ErrorSource
     symbolicationStatus: NotRequired[str]
 
 

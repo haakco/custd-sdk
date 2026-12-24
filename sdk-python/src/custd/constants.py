@@ -77,6 +77,9 @@ __all__ = [
     "INVALID_LOG_HISTORY_RANGE_CODE",
     "INVALID_SCHEDULE_KEY_CODE",
     "INVALID_SCHEDULE_RUN_CODE",
+    "LINKED_SITE_CHANGED_CODE",
+    "ENVIRONMENT_HOLDS_DIRECTORY_STORE_CODE",
+    "PROJECT_HOLDS_DIRECTORY_STORE_CODE",
     "LOGIN_ADDRESS_HELD_CODE",
     "LOG_HISTORY_RANGE_TOO_LONG_CODE",
     "LOG_HISTORY_TOO_OLD_CODE",
@@ -461,6 +464,16 @@ AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE = "auth_domain_set_up_too_often"
 ``RequestError.retry_at`` says when it is possible again."""
 LOGIN_ADDRESS_HELD_CODE = "login_address_held"
 """An environment still has a login address, so it and its project cannot be deleted. Remove the address first."""
+LINKED_SITE_CHANGED_CODE = "linked_site_changed"
+"""A named site is not one the client linked to what is being deleted. Read the deletion preview again."""
+ENVIRONMENT_HOLDS_DIRECTORY_STORE_CODE = "environment_holds_directory_store"
+"""Cleanup of an owned provider client is still observed for the environment.
+
+Offboard the environment to finish it."""
+PROJECT_HOLDS_DIRECTORY_STORE_CODE = "project_holds_directory_store"
+"""Cleanup of an owned provider client is still observed for one of the project's environments.
+
+Offboard that environment to finish it."""
 AUTH_DOMAIN_PAUSED_CODE = "auth_domain_paused"
 """An operator hold. Admission never clears it."""
 AUTH_DOMAIN_RETIRING_CODE = "auth_domain_retiring"

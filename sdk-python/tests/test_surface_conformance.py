@@ -1555,6 +1555,19 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/admin/auth-projects/{projectId}/company-binding": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/company-binding", lambda c: c.admin.auth_projects.bind_project_company(U)
     ),
+    "admin-api GET /api/v1/admin/auth-projects/{projectId}/deletion-preview": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/deletion-preview",
+        lambda c: c.admin.auth_projects.preview_project_deletion(U),
+    ),
+    "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/deletion-preview": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/deletion-preview",
+        lambda c: c.admin.auth_projects.preview_environment_deletion(U, U),
+    ),
+    "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}"
+    "/linked-sites/{siteUuid}": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/linked-sites/{U}",
+        lambda c: c.admin.auth_projects.delete_environment_linked_site(U, U, U),
+    ),
     "admin-api POST /api/v1/admin/auth-projects/{projectId}/delete": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/delete",
         lambda c: c.admin.auth_projects.delete_project(U, {"confirmSlug": "demo"}),

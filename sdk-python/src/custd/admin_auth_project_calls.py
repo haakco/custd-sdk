@@ -615,6 +615,15 @@ class AudienceGrantRequest(TypedDict):
     organisationId: str
 
 
+class AuthDeletionSite(TypedDict):
+    """Auth deletion site."""
+
+    siteUuid: str
+    name: str
+    environmentId: str
+    errorIssues: int
+
+
 class AuthDomainImageSet(TypedDict):
     """Auth domain image set."""
 
@@ -713,6 +722,33 @@ class AuthEnvironmentClientCleanup(TypedDict):
     errorCategory: NotRequired[str]
 
 
+class AuthProjectEnvironmentReleasedResources(TypedDict):
+    """Auth environment released resources."""
+
+    directories: int
+    organisations: int
+    memberships: int
+    invitations: int
+    audienceBindings: int
+    operations: int
+    profileValues: int
+
+
+class AuthProjectEnvironmentDeletionPreview(TypedDict):
+    """Auth environment deletion preview."""
+
+    projectId: str
+    environmentId: str
+    slug: str
+    name: str
+    releases: int
+    released: AuthProjectEnvironmentReleasedResources
+    managedSites: list[AuthDeletionSite]
+    linkedSites: list[AuthDeletionSite]
+    canDeleteLinkedSites: bool
+    refusal: NotRequired[str]
+
+
 class AuthEnvironmentHostingRemoval(TypedDict):
     """Auth environment hosting removal."""
 
@@ -743,18 +779,6 @@ class AuthEnvironmentHostingWithdrawal(TypedDict):
     alertRules: int
     alertDeliveries: int
     errorCategory: NotRequired[str]
-
-
-class AuthProjectEnvironmentReleasedResources(TypedDict):
-    """Auth environment released resources."""
-
-    directories: int
-    organisations: int
-    memberships: int
-    invitations: int
-    audienceBindings: int
-    operations: int
-    profileValues: int
 
 
 class AuthEnvironmentRetainedResources(TypedDict):
@@ -831,6 +855,22 @@ class AuthProjectDeletion(TypedDict):
     name: str
     released: AuthProjectReleasedResources
     hosting: list[AuthProjectHostingRemoval]
+    deletedLinkedSites: list[AuthDeletionSite]
+    activeSites: list[AuthDeletionSite]
+
+
+class AuthProjectDeletionPreview(TypedDict):
+    """Auth project deletion preview."""
+
+    projectId: str
+    slug: str
+    name: str
+    releases: int
+    released: AuthProjectReleasedResources
+    managedSites: list[AuthDeletionSite]
+    linkedSites: list[AuthDeletionSite]
+    canDeleteLinkedSites: bool
+    refusal: NotRequired[str]
 
 
 class AuthProjectDeletionRequest(TypedDict):
@@ -838,6 +878,8 @@ class AuthProjectDeletionRequest(TypedDict):
 
     # 1 to 64 characters.
     confirmSlug: str
+    # At most 100 items.
+    deleteLinkedSiteUuids: NotRequired[list[str]]
 
 
 class AuthProjectEnvironmentCreateRequest(TypedDict):
@@ -861,6 +903,8 @@ class AuthProjectEnvironmentDeletion(TypedDict):
     name: str
     released: AuthProjectEnvironmentReleasedResources
     hosting: AuthEnvironmentHostingRemoval
+    deletedLinkedSites: list[AuthDeletionSite]
+    activeSites: list[AuthDeletionSite]
 
 
 class AuthProjectEnvironmentDeletionRequest(TypedDict):
@@ -868,6 +912,8 @@ class AuthProjectEnvironmentDeletionRequest(TypedDict):
 
     # 1 to 64 characters.
     confirmSlug: str
+    # At most 100 items.
+    deleteLinkedSiteUuids: NotRequired[list[str]]
 
 
 class AuthProjectEnvironmentOffboardRequest(TypedDict):
@@ -2341,6 +2387,17 @@ class AuthProjectCalls:
             ),
         )
 
+    def preview_project_deletion(
+        self, project_id: str, options: AdminRequestOptions | None = None
+    ) -> AuthProjectDeletionPreview:
+        """Show what deleting a project would remove and what stays active."""
+        return decode(
+            AuthProjectDeletionPreview,
+            send(
+                self._api, "GET", f"/api/v1/admin/auth-projects/{segment(project_id)}/deletion-preview", options=options
+            ),
+        )
+
     def create_environment(
         self, project_id: str, body: AuthProjectEnvironmentCreateRequest, options: AdminRequestOptions | None = None
     ) -> AuthProjectSummary:
@@ -2492,6 +2549,34 @@ class AuthProjectCalls:
                 "POST",
                 f"/api/v1/admin/auth-projects/{segment(project_id)}/environments/{segment(environment_id)}/delete",
                 body=body,
+                options=options,
+            ),
+        )
+
+    def preview_environment_deletion(
+        self, project_id: str, environment_id: str, options: AdminRequestOptions | None = None
+    ) -> AuthProjectEnvironmentDeletionPreview:
+        """Show what deleting an environment would remove and what stays active."""
+        return decode(
+            AuthProjectEnvironmentDeletionPreview,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/admin/auth-projects/{segment(project_id)}/environments/{segment(environment_id)}/deletion-preview",
+                options=options,
+            ),
+        )
+
+    def delete_environment_linked_site(
+        self, project_id: str, environment_id: str, site_uuid: str, options: AdminRequestOptions | None = None
+    ) -> AuthDeletionSite:
+        """Delete one linked site and keep its environment."""
+        return decode(
+            AuthDeletionSite,
+            send(
+                self._api,
+                "DELETE",
+                f"/api/v1/admin/auth-projects/{segment(project_id)}/environments/{segment(environment_id)}/linked-sites/{segment(site_uuid)}",
                 options=options,
             ),
         )

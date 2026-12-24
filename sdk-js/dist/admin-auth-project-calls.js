@@ -135,11 +135,14 @@ const environmentServerCredentialListLists = ["credentials", "credentials[].scop
 const environmentServerCredentialSummaryLists = ["scopes", "services"];
 const appServerCredentialScopeAuditLists = ["problems", "problems[].scopes"];
 const authProjectListResponseLists = ["projects", "emptyProjects"];
-const authProjectDeletionLists = ["hosting"];
+const authProjectDeletionLists = ["hosting", "deletedLinkedSites", "activeSites"];
+const authProjectDeletionPreviewLists = ["managedSites", "linkedSites"];
 const environmentAccountWebhookLists = ["eventTypes"];
 const authProjectAppLinkListLists = ["links"];
 const authProjectCapabilityLists = ["identityModes", "registrationPolicies", "profileFieldKeys"];
 const authProjectClientSyncReportLists = ["clients"];
+const authProjectEnvironmentDeletionLists = ["deletedLinkedSites", "activeSites"];
+const authProjectEnvironmentDeletionPreviewLists = ["managedSites", "linkedSites"];
 const authProjectPreviewLists = ["changes", "sideEffects"];
 const authProjectStatusLists = [
     "desired.audiences",
@@ -414,6 +417,10 @@ export class AuthProjectCalls {
     async deleteProject(projectId, body, options) {
         return fillLists(await this.request("POST", apiPath("/admin/auth-projects/{projectId}/delete", { projectId }), body, options), authProjectDeletionLists);
     }
+    /** Show what deleting a project would remove and what stays active. */
+    async previewProjectDeletion(projectId, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/auth-projects/{projectId}/deletion-preview", { projectId }), undefined, options), authProjectDeletionPreviewLists);
+    }
     /** Add a further environment to an existing project. */
     async createEnvironment(projectId, body, options) {
         return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments", { projectId }), body, options);
@@ -470,7 +477,22 @@ export class AuthProjectCalls {
     }
     /** Delete one environment without touching its siblings. */
     async deleteEnvironment(projectId, environmentId, body, options) {
-        return this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/delete", { projectId, environmentId }), body, options);
+        return fillLists(await this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/delete", { projectId, environmentId }), body, options), authProjectEnvironmentDeletionLists);
+    }
+    /** Show what deleting an environment would remove and what stays active. */
+    async previewEnvironmentDeletion(projectId, environmentId, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/deletion-preview", {
+            projectId,
+            environmentId,
+        }), undefined, options), authProjectEnvironmentDeletionPreviewLists);
+    }
+    /** Delete one linked site and keep its environment. */
+    async deleteEnvironmentLinkedSite(projectId, environmentId, siteUuid, options) {
+        return this.request("DELETE", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/linked-sites/{siteUuid}", {
+            projectId,
+            environmentId,
+            siteUuid,
+        }), undefined, options);
     }
     /** Withdraw one environment's authority while retaining its data. */
     async offboardEnvironment(projectId, environmentId, body, options) {

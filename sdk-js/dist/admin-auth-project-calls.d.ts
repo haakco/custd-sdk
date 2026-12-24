@@ -415,6 +415,13 @@ export type AudienceGrantRequest = {
     audience: string;
     organisationId: string;
 };
+/** Auth deletion site. */
+export type AuthDeletionSite = {
+    siteUuid: string;
+    name: string;
+    environmentId: string;
+    errorIssues: number;
+};
 /** Auth domain binding. */
 export type AuthProjectDomainBinding = {
     environmentId: string;
@@ -590,6 +597,19 @@ export type AuthEnvironmentClientCleanup = {
     clientsRemoved: number;
     errorCategory?: string;
 };
+/** Auth environment deletion preview. */
+export type AuthProjectEnvironmentDeletionPreview = {
+    projectId: string;
+    environmentId: string;
+    slug: string;
+    name: string;
+    releases: number;
+    released: AuthProjectEnvironmentReleasedResources;
+    managedSites: AuthDeletionSite[];
+    linkedSites: AuthDeletionSite[];
+    canDeleteLinkedSites: boolean;
+    refusal?: string;
+};
 /** Auth environment hosting removal. */
 export type AuthEnvironmentHostingRemoval = {
     releases: number;
@@ -666,11 +686,27 @@ export type AuthProjectDeletion = {
     name: string;
     released: AuthProjectReleasedResources;
     hosting: AuthProjectHostingRemoval[];
+    deletedLinkedSites: AuthDeletionSite[];
+    activeSites: AuthDeletionSite[];
+};
+/** Auth project deletion preview. */
+export type AuthProjectDeletionPreview = {
+    projectId: string;
+    slug: string;
+    name: string;
+    releases: number;
+    released: AuthProjectReleasedResources;
+    managedSites: AuthDeletionSite[];
+    linkedSites: AuthDeletionSite[];
+    canDeleteLinkedSites: boolean;
+    refusal?: string;
 };
 /** Auth project deletion request. */
 export type AuthProjectDeletionRequest = {
     /** 1 to 64 characters. */
     confirmSlug: string;
+    /** At most 100 items. */
+    deleteLinkedSiteUuids?: string[];
 };
 /** Auth project environment create request. */
 export type AuthProjectEnvironmentCreateRequest = {
@@ -690,11 +726,15 @@ export type AuthProjectEnvironmentDeletion = {
     name: string;
     released: AuthProjectEnvironmentReleasedResources;
     hosting: AuthEnvironmentHostingRemoval;
+    deletedLinkedSites: AuthDeletionSite[];
+    activeSites: AuthDeletionSite[];
 };
 /** Auth project environment deletion request. */
 export type AuthProjectEnvironmentDeletionRequest = {
     /** 1 to 64 characters. */
     confirmSlug: string;
+    /** At most 100 items. */
+    deleteLinkedSiteUuids?: string[];
 };
 /** Auth project environment offboard request. */
 export type AuthProjectEnvironmentOffboardRequest = {
@@ -1788,6 +1828,8 @@ export declare class AuthProjectCalls {
     bindProjectCompany(projectId: string, options?: RequestOptions): Promise<AuthProjectCompanyBinding>;
     /** Delete a project and everything scoped to it. */
     deleteProject(projectId: string, body: AuthProjectDeletionRequest, options?: RequestOptions): Promise<AuthProjectDeletion>;
+    /** Show what deleting a project would remove and what stays active. */
+    previewProjectDeletion(projectId: string, options?: RequestOptions): Promise<AuthProjectDeletionPreview>;
     /** Add a further environment to an existing project. */
     createEnvironment(projectId: string, body: AuthProjectEnvironmentCreateRequest, options?: RequestOptions): Promise<AuthProjectSummary>;
     /** Read the environment's account-change webhook config. */
@@ -1808,6 +1850,10 @@ export declare class AuthProjectCalls {
     reconcileEnvironmentClients(projectId: string, environmentId: string, body: AuthProjectClientSyncRequest, options?: RequestOptions): Promise<AuthProjectClientSyncReport>;
     /** Delete one environment without touching its siblings. */
     deleteEnvironment(projectId: string, environmentId: string, body: AuthProjectEnvironmentDeletionRequest, options?: RequestOptions): Promise<AuthProjectEnvironmentDeletion>;
+    /** Show what deleting an environment would remove and what stays active. */
+    previewEnvironmentDeletion(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectEnvironmentDeletionPreview>;
+    /** Delete one linked site and keep its environment. */
+    deleteEnvironmentLinkedSite(projectId: string, environmentId: string, siteUuid: string, options?: RequestOptions): Promise<AuthDeletionSite>;
     /** Withdraw one environment's authority while retaining its data. */
     offboardEnvironment(projectId: string, environmentId: string, body: AuthProjectEnvironmentOffboardRequest, options?: RequestOptions): Promise<AuthProjectEnvironmentOffboarding>;
     /** Preview an auth configuration change. */

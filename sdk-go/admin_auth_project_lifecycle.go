@@ -14,3 +14,15 @@ const AuthProjectEnvironmentDeletingCode = "environment_deleting"
 // AuthProjectLoginAddressHeldCode is the 409 an environment or project delete carries while an environment
 // still has a login address. Nothing was deleted; remove the address first.
 const AuthProjectLoginAddressHeldCode = "login_address_held"
+
+// AuthProjectLinkedSiteChangedCode is the 409 a delete carries when a named Site is not one the client
+// linked to what is being deleted. Read the deletion preview again.
+const AuthProjectLinkedSiteChangedCode = "linked_site_changed"
+
+// AuthProjectEnvironmentHoldsDirectoryStoreCode is the 409 an environment delete carries while the cleanup
+// of an owned provider client is still observed. Offboard the environment to finish it.
+const AuthProjectEnvironmentHoldsDirectoryStoreCode = "environment_holds_directory_store"
+
+// AuthProjectHoldsDirectoryStoreCode is the 409 a project delete carries while the cleanup of an owned
+// provider client is still observed for one of its environments. Offboard that environment to finish it.
+const AuthProjectHoldsDirectoryStoreCode = "project_holds_directory_store"

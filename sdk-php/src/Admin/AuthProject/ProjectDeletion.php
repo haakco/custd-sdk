@@ -15,6 +15,8 @@ final readonly class ProjectDeletion
 {
     /**
      * @param list<ProjectHostingRemoval> $hosting
+     * @param list<DeletionSite> $activeSites
+     * @param list<DeletionSite> $deletedLinkedSites
      */
     public function __construct(
         public ReleasedResources $released,
@@ -22,6 +24,8 @@ final readonly class ProjectDeletion
         public string $slug,
         public string $name,
         public array $hosting,
+        public array $activeSites = [],
+        public array $deletedLinkedSites = [],
     ) {
     }
 
@@ -33,6 +37,8 @@ final readonly class ProjectDeletion
             Fields::string($payload, 'slug'),
             Fields::string($payload, 'name'),
             array_map(ProjectHostingRemoval::fromPayload(...), Fields::objects($payload, 'hosting')),
+            array_map(DeletionSite::fromPayload(...), Fields::optionalObjects($payload, 'activeSites') ?? []),
+            array_map(DeletionSite::fromPayload(...), Fields::optionalObjects($payload, 'deletedLinkedSites') ?? []),
         );
     }
 }

@@ -238,10 +238,13 @@ operations:
   createAuthProject: {method: createProject}
   bindAuthProjectCompany: {method: bindProjectCompany}
   deleteAuthProject: {method: deleteProject}
+  previewAuthProjectDeletion: {method: previewProjectDeletion}
   createAuthProjectEnvironment: {method: createEnvironment}
   applyAuthProject: {method: applyEnvironmentDesiredState}
   reconcileAuthProjectClients: {method: reconcileEnvironmentClients}
   deleteAuthProjectEnvironment: {method: deleteEnvironment}
+  previewAuthProjectEnvironmentDeletion: {method: previewEnvironmentDeletion}
+  deleteAuthProjectLinkedSite: {method: deleteEnvironmentLinkedSite}
   offboardAuthProjectEnvironment: {method: offboardEnvironment}
   previewAuthProject: {method: previewEnvironmentDesiredState}
   clearAuthProjectDomainImageOverride: {method: clearEnvironmentAuthDomainImageOverride}
@@ -1063,6 +1066,7 @@ types:
   admin-api:AuthDomainSetupStepState: {name: AuthDomainSetupStepState, const: AUTH_DOMAIN_SETUP_STEP_STATES}
   admin-api:AuthDomainSetupUsers: {name: AuthDomainSetupUsers, const: AUTH_DOMAIN_SETUP_USERS}
   admin-api:LoginAddressStatus: {name: LoginAddressStatus, const: LOGIN_ADDRESS_STATUSES}
+  admin-api:AuthEnvironmentDeletionPreview: AuthProjectEnvironmentDeletionPreview
   admin-api:AuthEnvironmentReleasedResources: AuthProjectEnvironmentReleasedResources
   admin-api:AuthProjectCreateRequestAudienceEntitlementMode: AuthProjectAudienceEntitlementMode
   admin-api:AuthProjectCreateRequestIdentityMode: AuthProjectIdentityMode

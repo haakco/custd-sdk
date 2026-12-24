@@ -753,6 +753,12 @@
     "replayed",
     "runtimeReady"
   ],
+  "Admin\\AuthProject\\DeletionSite": [
+    "environmentId",
+    "errorIssues",
+    "name",
+    "siteUuid"
+  ],
   "Admin\\AuthProject\\DesiredState": [
     "identityMode",
     "registrationPolicy",
@@ -846,10 +852,25 @@
     "projectSlug",
     "environmentId",
     "slug",
-    "name"
+    "name",
+    "activeSites",
+    "deletedLinkedSites"
+  ],
+  "Admin\\AuthProject\\EnvironmentDeletionPreview": [
+    "canDeleteLinkedSites",
+    "environmentId",
+    "linkedSites",
+    "managedSites",
+    "name",
+    "projectId",
+    "released",
+    "releases",
+    "slug",
+    "refusal"
   ],
   "Admin\\AuthProject\\EnvironmentDeletionRequest": [
-    "confirmSlug"
+    "confirmSlug",
+    "deleteLinkedSiteUuids"
   ],
   "Admin\\AuthProject\\EnvironmentOffboardRequest": [
     "confirmSlug"
@@ -1125,10 +1146,24 @@
     "projectId",
     "slug",
     "name",
-    "hosting"
+    "hosting",
+    "activeSites",
+    "deletedLinkedSites"
+  ],
+  "Admin\\AuthProject\\ProjectDeletionPreview": [
+    "canDeleteLinkedSites",
+    "linkedSites",
+    "managedSites",
+    "name",
+    "projectId",
+    "released",
+    "releases",
+    "slug",
+    "refusal"
   ],
   "Admin\\AuthProject\\ProjectDeletionRequest": [
-    "confirmSlug"
+    "confirmSlug",
+    "deleteLinkedSiteUuids"
   ],
   "Admin\\AuthProject\\ProjectHostingRemoval": [
     "environmentId",
@@ -2163,6 +2198,7 @@
     "latestEvent",
     "latestEventUuid",
     "companyName",
+    "source",
     "symbolicationStatus"
   ],
   "Admin\\ErrorIssue\\ErrorIssueExport": [
@@ -2215,6 +2251,12 @@
   ],
   "Admin\\ErrorIssue\\ErrorIssueStateRequest": [
     "state"
+  ],
+  "Admin\\ErrorIssue\\ErrorSource": [
+    "commit",
+    "commitFrom",
+    "reason",
+    "repository"
   ],
   "Admin\\ErrorIssue\\Event": [
     "exceptions",

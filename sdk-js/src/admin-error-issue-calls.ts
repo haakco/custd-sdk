@@ -82,6 +82,7 @@ export type ErrorIssueDetail = {
   issue: ErrorIssue;
   latestEventUuid: string;
   latestEvent: ErrorIssueEvent;
+  source: ErrorSource;
   symbolicationStatus?: string;
 };
 
@@ -151,6 +152,17 @@ export type ErrorIssueListResponse = {
   issues: ErrorIssue[];
   nextCursor?: string;
 };
+
+/** Error source. */
+export type ErrorSource = {
+  commit?: string;
+  commitFrom?: ErrorSourceCommitFrom;
+  reason?: string;
+  repository?: string;
+};
+
+/** Error source commit from. */
+export type ErrorSourceCommitFrom = "event" | "release";
 
 /** Event. */
 export type ErrorIssueEvent = {

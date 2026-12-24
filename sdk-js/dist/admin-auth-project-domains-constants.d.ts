@@ -4,8 +4,6 @@ export declare const AUTH_PROJECT_DOMAIN_PROBLEM_CODES: {
     readonly limitReached: "auth_domain_limit_reached";
     /** A name, or the company's names together, was removed and set up again too often this week. `retryAt` on the problem says when it is possible again. */
     readonly setUpTooOften: "auth_domain_set_up_too_often";
-    /** An environment still has a login address, so it and its project cannot be deleted. Remove the address first. */
-    readonly loginAddressHeld: "login_address_held";
     /** An operator hold. Admission never clears it. */
     readonly paused: "auth_domain_paused";
     /** The realm is being retired, so it accepts no further change. */

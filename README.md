@@ -596,8 +596,24 @@ company holds as many login addresses as it may. Do not retry it. Its counts are
 `retryAt` says when it is possible again (Go `Problem.RetryAt`, PHP `$error->problem->retryAt`, Python
 `error.retry_at`, Rust `api.retry_at()`).
 
-Deleting an environment or project answers 409 `login_address_held` while it still has a login address. Remove the
-address first.
+Before a delete, `previewEnvironmentDeletion` and `previewProjectDeletion` report what it would remove, which linked
+sites stay active, and in `refusal` why it would be refused now. They change nothing. Sites the client linked itself
+survive a delete with their error reports, unless `deleteLinkedSiteUuids` names them. The receipt lists both in
+`deletedLinkedSites` and `activeSites`. `deleteEnvironmentLinkedSite` deletes one linked site and keeps the environment.
+
+Go and Python use the same names in their own case. Rust uses the operation's name: `preview_auth_project_deletion`,
+`preview_auth_project_environment_deletion` and `delete_auth_project_linked_site`. Name the owning user as in the other
+calls: in the request options, or in Rust with `with_owning_user`.
+
+| Refusal | Meaning |
+| --- | --- |
+| `login_address_held` | An environment still has a login address. Remove it first. |
+| `linked_site_changed` | A named site is not one the client linked here. Read the preview again. |
+| `environment_holds_directory_store` | Cleanup of a provider client is not finished. Offboard the environment. |
+| `project_holds_directory_store` | The same, for one of the project's environments. |
+
+The names are `AuthProject…Code` in Go, `AUTH_PROJECT_DELETION_PROBLEM_CODES` in JavaScript, `…_CODE` in Python and Rust,
+and `AuthProjectClient::…_CODE` in PHP.
 
 `getLoginAddressLimit(slug)` reads a company's limit, how many addresses it holds and which environments
 hold them. `updateLoginAddressLimit(slug, {limit})` changes it and needs platform authority. Both are on
