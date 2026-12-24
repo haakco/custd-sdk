@@ -4,6 +4,21 @@ export interface ErrorCaptureConfig {
     writeKey: string;
     environment: string;
     release?: string;
+    /**
+     * The 7 to 40 hex character commit this application was built from. It is sent with captureException, never with
+     * relayed events. A malformed value is ignored.
+     */
+    commit?: string;
+    /**
+     * The local folder that code file names are made relative to. Files outside it, and browser URLs, keep their base
+     * name.
+     */
+    repoRoot?: string;
+    /**
+     * Where repoRoot lies in the repository, such as "services/api", when it is not the repository's own root. A
+     * malformed value is ignored.
+     */
+    repoPath?: string;
     /** Opt-in scrubbed exception messages (default false). */
     includeErrorMessage?: boolean;
     fetch?: typeof fetch;

@@ -594,7 +594,8 @@
     "slotRef",
     "lifecycle",
     "intentRevision",
-    "images"
+    "images",
+    "setup"
   ],
   "Admin\\AuthProject\\AuthDomainImageOverrideRequest": [
     "component",
@@ -625,6 +626,21 @@
     "convergence",
     "source",
     "override"
+  ],
+  "Admin\\AuthProject\\AuthDomainSetup": [
+    "slow",
+    "startedAt",
+    "state",
+    "steps",
+    "finishedAt",
+    "users"
+  ],
+  "Admin\\AuthProject\\AuthDomainSetupStep": [
+    "name",
+    "state",
+    "finishedAt",
+    "reason",
+    "startedAt"
   ],
   "Admin\\AuthProject\\BindAuthDomainRequest": [
     "host"
@@ -756,7 +772,8 @@
     "brandSupportUrl",
     "brandPrivacyUrl",
     "accountReturnUrl",
-    "accountReturnLabel"
+    "accountReturnLabel",
+    "repository"
   ],
   "Admin\\AuthProject\\DesiredStateRequest": [
     "desiredState",
@@ -1117,6 +1134,9 @@
     "environmentId",
     "slug",
     "removed"
+  ],
+  "Admin\\AuthProject\\ReleaseAuthDomainRequest": [
+    "createdAt"
   ],
   "Admin\\AuthProject\\ReleasedResources": [
     "environments",
@@ -6602,6 +6622,24 @@
     "maxActiveDataSpaces",
     "maxActiveProducersPerDataSpace"
   ],
+  "Admin\\Tenant\\LoginAddress": [
+    "environmentId",
+    "environmentName",
+    "host",
+    "projectId",
+    "projectName",
+    "status"
+  ],
+  "Admin\\Tenant\\LoginAddressLimit": [
+    "addresses",
+    "companySlug",
+    "isDefault",
+    "limit",
+    "used"
+  ],
+  "Admin\\Tenant\\LoginAddressLimitUpdateRequest": [
+    "limit"
+  ],
   "Admin\\Tenant\\StorageLimit": [
     "hardLimitEnabled",
     "includedStorageBytes",
@@ -8120,7 +8158,8 @@
     "logs",
     "health",
     "dependencies",
-    "nextCalls"
+    "nextCalls",
+    "sourceNotes"
   ],
   "Analytics\\Telemetry\\IncidentRequest": [
     "traceId",
@@ -8221,6 +8260,11 @@
     "hasMore",
     "source",
     "cursor"
+  ],
+  "Analytics\\Telemetry\\SourceNote": [
+    "reason",
+    "source",
+    "state"
   ],
   "Analytics\\Telemetry\\SpanRecord": [
     "spanId",

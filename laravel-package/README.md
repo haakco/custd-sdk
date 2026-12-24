@@ -106,6 +106,8 @@ origins), keep its write key in your secret manager, and set:
 ```dotenv
 CUSTD_ERROR_WRITE_KEY=site_pk_...
 CUSTD_ERROR_RELEASE=my-app@1.4.0   # optional
+CUSTD_ERROR_COMMIT=0a1b2c3d4e5f    # optional: the commit this build was made from
+CUSTD_ERROR_REPO_PATH=api          # optional: the application's folder, when it is not the repository's root
 # CUSTD_ERROR_ENVIRONMENT defaults to APP_ENV
 ```
 
@@ -121,6 +123,8 @@ use HaakCo\LaravelCustd\ErrorReporter;
 ```
 
 Laravel still logs every exception as before, and exceptions it does not report (validation, 404 and
-so on) are not sent. Only the exception class and code file names with line numbers leave the
-application: no message, request, user or path. One request or one queued job sends at most 20
+so on) are not sent. Only the exception class, the commit, and code file paths with line numbers leave
+the application: no message, request or user. Paths are relative to `custd.errors.repo_root`, which is
+`base_path()`, so the server's own folders are never sent. If you published `config/custd.php` before
+3.190.0, add its new `errors` keys. One request or one queued job sends at most 20
 errors, each with a two-second limit and no retry. Without a write key, error tracking is off.

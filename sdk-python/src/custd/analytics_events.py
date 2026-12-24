@@ -22,6 +22,12 @@ AnalyticsAnswerSource = Literal["auto", "postgres", "duckdb", "rollup", "materia
 # Saved query request signal kind.
 SavedQueryRequestSignalKind = Literal["traces", "logs", "incidents"]
 
+# Source note source.
+TelemetrySourceNoteSource = Literal["issue", "trace", "logs", "health", "dependencies"]
+
+# A failed source is not evidence of no data.
+TelemetrySourceNoteState = Literal["failed", "not_found", "skipped", "site_unverified"]
+
 
 class AnalyticsActiveNow(TypedDict):
     """Active now response."""
@@ -388,6 +394,15 @@ class TelemetryTraceResponse(TypedDict):
     cursor: NotRequired[str]
 
 
+class TelemetrySourceNote(TypedDict):
+    """Source note."""
+
+    source: TelemetrySourceNoteSource
+    # A failed source is not evidence of no data.
+    state: TelemetrySourceNoteState
+    reason: str
+
+
 class TelemetryIncidentContext(TypedDict):
     """Incident context."""
 
@@ -396,6 +411,8 @@ class TelemetryIncidentContext(TypedDict):
     health: NotRequired[TelemetryRuntimeHealth]
     logs: NotRequired[list[TelemetryLogEntry]]
     nextCalls: NotRequired[list[str]]
+    # Sources that are missing or need a caution, and why.
+    sourceNotes: NotRequired[list[TelemetrySourceNote]]
     trace: NotRequired[TelemetryTrace]
 
 
@@ -405,11 +422,13 @@ TelemetryIncidentRequest = TypedDict(
     {
         # Start of the window; omitted means 24 hours before to.
         "from": NotRequired[str],
+        # Error issue; its trace, site and last-seen time narrow every source.
         "issueUuid": NotRequired[str],
         "route": NotRequired[str],
         "service": NotRequired[str],
+        # Site; records of another site are never returned.
         "siteUuid": NotRequired[str],
-        # End of the window; omitted means now.
+        # End of the window; omitted means now, or one hour after the trace or issue.
         "to": NotRequired[str],
         "traceId": NotRequired[str],
     },

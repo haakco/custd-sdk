@@ -13,6 +13,10 @@ final class Client
 
     private const MAX_CONCURRENT = 4;
 
+    private const MAX_ENVELOPE_BYTES = 16_384;
+
+    private const MAX_FRAMES_WHEN_LARGE = 8;
+
     /** Applied in order. The query, location and phone patterns are the same in every SDK. */
     private const SCRUB_PATTERNS = [
         '/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/' => '[email]',
@@ -58,9 +62,11 @@ final class Client
         bool $includeErrorMessage = false,
         ?callable $transport = null,
         ?array $env = null,
+        ?string $commit = null,
+        ?string $repoPath = null,
     ): self {
         return new self(
-            Config::fromEnv($baseUrl, $writeKey, $environment, $release, $repoRoot, $refillPerMinute, $clock, $includeErrorMessage, $env),
+            Config::fromEnv($baseUrl, $writeKey, $environment, $release, $repoRoot, $refillPerMinute, $clock, $includeErrorMessage, $env, $commit, $repoPath),
             $transport,
         );
     }
@@ -105,7 +111,7 @@ final class Client
         if (! self::validOptionalUserKeyHash($request->userKeyHash)) {
             return new CaptureResult(CaptureOutcome::Rejected);
         }
-        $extraFields = [];
+        $extraFields = $this->config->commit !== null ? ['tags' => ['commit' => $this->config->commit]] : [];
         if ($this->config->includeErrorMessage) {
             $scrubbed = self::scrubErrorMessage($request->error->getMessage());
             if ($scrubbed !== '') {
@@ -117,7 +123,7 @@ final class Client
             'php',
             $this->config->release,
             $request->correlationId,
-            self::exceptions($request, $this->config->repoRoot, $this->config->includeErrorMessage),
+            $this->exceptions($request),
             null,
             $extraFields,
             $request->userKeyHash,
@@ -249,9 +255,12 @@ final class Client
             if ($tags !== []) {
                 $event['tags'] = $tags;
             }
-            $body = json_encode(['event_id' => $id, 'dsn' => $this->config->dsn], JSON_THROW_ON_ERROR)
-                ."\n{\"type\":\"event\"}\n".json_encode($event, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
-            if (strlen($body) > 16_384) {
+            $body = $this->envelope($id, $event);
+            if (strlen($body) > self::MAX_ENVELOPE_BYTES) {
+                $event['exception']['values'] = self::newestFrames($exceptions);
+                $body = $this->envelope($id, $event);
+            }
+            if (strlen($body) > self::MAX_ENVELOPE_BYTES) {
                 return new CaptureResult(CaptureOutcome::Limited);
             }
             $delivery = new DeliveryRequest($this->config->origin.'/api/v1/errors/api/1/envelope/', $body);
@@ -263,6 +272,29 @@ final class Client
         } finally {
             $this->concurrent--;
         }
+    }
+
+    /** @param array<string, mixed> $event */
+    private function envelope(string $id, array $event): string
+    {
+        return json_encode(['event_id' => $id, 'dsn' => $this->config->dsn], JSON_THROW_ON_ERROR)
+            ."\n{\"type\":\"event\"}\n".json_encode($event, JSON_THROW_ON_ERROR | JSON_INVALID_UTF8_SUBSTITUTE);
+    }
+
+    /**
+     * Four chained exceptions with long paths can exceed the envelope limit. The newest frames, which are last, identify
+     * the error, so the older ones go first.
+     *
+     * @param list<array<string, mixed>> $exceptions
+     * @return list<array<string, mixed>>
+     */
+    private static function newestFrames(array $exceptions): array
+    {
+        foreach ($exceptions as &$exception) {
+            $exception['stacktrace']['frames'] = array_slice($exception['stacktrace']['frames'], -self::MAX_FRAMES_WHEN_LARGE);
+        }
+
+        return $exceptions;
     }
 
     private static function validOptionalUserKeyHash(?string $userKeyHash): bool
@@ -295,38 +327,23 @@ final class Client
         return substr($text, 0, $end);
     }
 
-    /** @return list<array{type:string,value?:string,mechanism:array{handled:bool},stacktrace:array{frames:list<array{filename:string,lineno:int,function?:string}>}}> */
-    private static function exceptions(CaptureRequest $request, ?string $repoRoot, bool $includeErrorMessage = false): array
+    /** @return list<array{type:string,value?:string,mechanism:array{handled:bool},stacktrace:array{frames:list<array{filename:string,lineno:int}>}}> */
+    private function exceptions(CaptureRequest $request): array
     {
-        $normalizedRoot = $repoRoot !== null ? rtrim(str_replace('\\', '/', trim($repoRoot)), '/') : '';
         $exceptions = [];
         for ($error = $request->error; $error !== null && count($exceptions) < 4; $error = $error->getPrevious()) {
             $type = get_class($error);
             $type = preg_match('/^[A-Za-z_\\\\][A-Za-z0-9_\\\\]{0,255}$/D', $type) === 1 ? $type : 'Error';
             $frames = [];
-            $locations = [['file' => $error->getFile(), 'line' => $error->getLine(), 'function' => null], ...array_slice($error->getTrace(), 0, 23)];
+            $locations = [['file' => $error->getFile(), 'line' => $error->getLine()], ...array_slice($error->getTrace(), 0, 23)];
             foreach ($locations as $location) {
-                $cleanPath = str_replace('\\', '/', preg_replace('/[?#].*$/', '', $location['file'] ?? '') ?? '');
-                $filename = rawurldecode(basename($cleanPath));
-                if ($normalizedRoot !== '' && str_starts_with($cleanPath, $normalizedRoot.'/')) {
-                    $filename = rawurldecode(substr($cleanPath, strlen($normalizedRoot) + 1));
-                }
-                if (
-                    strlen($filename) <= 256
-                    && ! str_starts_with($filename, '/')
-                    && ! str_contains($filename, '..')
-                    && preg_match('/^(?:[A-Za-z0-9_.+\[\]-]+\/)*[A-Za-z0-9_.+\[\]-]{1,128}\.php$/D', $filename) === 1
-                ) {
-                    $frame = ['filename' => $filename, 'lineno' => max(0, min((int) ($location['line'] ?? 0), 1_000_000))];
-                    $fn = $normalizedRoot !== '' && isset($location['function']) ? ($location['class'] ?? '').($location['type'] ?? '').$location['function'] : null;
-                    if (is_string($fn) && preg_match('/^[A-Za-z0-9_\\\\:>-]{1,200}$/D', $fn) === 1) {
-                        $frame['function'] = $fn;
-                    }
-                    $frames[] = $frame;
+                $filename = $this->framePath($location['file'] ?? '');
+                if ($filename !== null) {
+                    $frames[] = ['filename' => $filename, 'lineno' => max(0, min((int) ($location['line'] ?? 0), 1_000_000))];
                 }
             }
             $entry = ['type' => $type, 'mechanism' => ['handled' => $request->mode === CaptureMode::Handled], 'stacktrace' => ['frames' => array_reverse($frames)]];
-            if ($includeErrorMessage) {
+            if ($this->config->includeErrorMessage) {
                 $scrubbed = self::scrubErrorMessage($error->getMessage());
                 if ($scrubbed !== '') {
                     $entry['value'] = $scrubbed;
@@ -336,6 +353,31 @@ final class Client
         }
 
         return array_reverse($exceptions);
+    }
+
+    /** The file's path in the repository, else its base name; null when even that is unsafe to send. */
+    private function framePath(string $file): ?string
+    {
+        $path = str_replace('\\', '/', preg_replace('/[?#].*$/', '', $file) ?? '');
+        $name = rawurldecode(basename($path));
+        if (! self::isSafeFramePath($name)) {
+            return null;
+        }
+        $root = rtrim(str_replace('\\', '/', trim($this->config->repoRoot ?? '')), '/');
+        if ($root === '' || ! str_starts_with($path, $root.'/')) {
+            return $name;
+        }
+        $prefix = $this->config->repoPath !== null ? $this->config->repoPath.'/' : '';
+        $repositoryPath = $prefix.rawurldecode(substr($path, strlen($root) + 1));
+
+        return self::isSafeFramePath($repositoryPath) ? $repositoryPath : $name;
+    }
+
+    private static function isSafeFramePath(string $path): bool
+    {
+        return strlen($path) <= 256
+            && ! str_contains($path, '..')
+            && preg_match('/^(?:[A-Za-z0-9_.+\[\]-]+\/)*[A-Za-z0-9_.+\[\]-]{1,128}\.php$/D', $path) === 1;
     }
 
     private static function send(DeliveryRequest $request): int

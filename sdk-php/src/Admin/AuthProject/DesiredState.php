@@ -39,6 +39,8 @@ final readonly class DesiredState
      *     keeps it, and an empty string clears it.
      * @param string|null $brandPrivacyUrl A privacy page at a verified HTTPS application origin. Omitted or null
      *     keeps it, and an empty string clears it.
+     * @param string|null $repository The app's source repository as owner/name, with more segments for hosts
+     *     that nest groups. Omitted or null keeps the stored repository; "" clears it.
      */
     public function __construct(
         public string $identityMode,
@@ -60,6 +62,7 @@ final readonly class DesiredState
         public ?string $brandPrivacyUrl = null,
         public ?string $accountReturnUrl = null,
         public ?string $accountReturnLabel = null,
+        public ?string $repository = null,
     ) {
         $this->assertValid();
     }
@@ -86,6 +89,7 @@ final readonly class DesiredState
             Fields::optionalString($payload, 'brandPrivacyUrl'),
             Fields::optionalString($payload, 'accountReturnUrl'),
             Fields::optionalString($payload, 'accountReturnLabel'),
+            Fields::optionalString($payload, 'repository'),
         );
     }
 
@@ -144,6 +148,9 @@ final readonly class DesiredState
         }
         if ($this->accountReturnLabel !== null) {
             $body['accountReturnLabel'] = $this->accountReturnLabel;
+        }
+        if ($this->repository !== null) {
+            $body['repository'] = $this->repository;
         }
 
         return $body;
