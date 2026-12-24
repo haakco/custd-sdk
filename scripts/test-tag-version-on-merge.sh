@@ -159,6 +159,17 @@ main_run completed success
 release
 check "tags once the run on main passes" test "$(origin_tag v1.3.0)" = "${MERGE}"
 
+echo "The run on main starts the tagger from its own last job, so it can still be finishing"
+merge between-again
+pr_run 16 success
+merge stale-again 1.3.1 "$(git rev-parse HEAD~1)"
+pr_run 17 success
+main_run completed success
+mv "${FIX}/main-${MERGE}.json" "${FIX}/main-${MERGE}.json.later"
+main_run in_progress ""
+release
+check "waits for it and tags" test "$(origin_tag v1.3.1)" = "${MERGE}"
+
 echo "A merge after the bump keeps VERSION: the bump's proven merge below main's head is tagged"
 merge bump-again 1.4.0
 pr_run 10 success
@@ -174,7 +185,7 @@ pr_run 12 failure
 release
 check "refuses" test "${STATUS}" -eq 1
 check "names the failed run" says "#12's CI run is completed/failure"
-check "tags nothing" test "$(tag_count)" = 5
+check "tags nothing" test "$(tag_count)" = 6
 merge fix
 pr_run 13 success
 release
@@ -186,7 +197,7 @@ pr_run 14 success
 touch "${FIX}/fail"
 release
 check "refuses" test "${STATUS}" -eq 1
-check "tags nothing" test "$(tag_count)" = 6
+check "tags nothing" test "$(tag_count)" = 7
 rm -f "${FIX}/fail"
 
 echo

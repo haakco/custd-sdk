@@ -3,14 +3,11 @@ name: Tag on merge
 # A merge that raises VERSION releases itself: scripts/tag-version-on-merge.sh tags `v<VERSION>` on the newest
 # proven merge carrying it and dispatches release-mirrors.yml on the tag (a tag pushed with GITHUB_TOKEN starts
 # no workflow). A merge that leaves VERSION alone releases nothing. A merge no pull request run tested waits for
-# CI on main, which the script starts; that run's end wakes this workflow again. Tagging by hand stays the
-# fallback (AGENTS.md).
+# CI on main, which the script starts; the last job of that run starts this workflow again. A workflow_run
+# trigger would not: GitHub sends none for a run GITHUB_TOKEN started. Tagging by hand stays the fallback
+# (AGENTS.md).
 on:
   push:
-    branches: [main]
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
     branches: [main]
   workflow_dispatch:
 

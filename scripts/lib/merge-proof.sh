@@ -14,15 +14,8 @@
 ## commit_proof <sha>: print the run that proves <sha>, whatever its result. A passing run on main wins, then a
 ## passing pull request run on the same tree, then whichever exists. Return 3 when only a run on main can prove it.
 commit_proof() {
-  local sha="$1" runs main_run pr_run status=0
-  runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=$sha&branch=main&per_page=100")" || {
-    printf 'GitHub could not list the CI runs of %s.\n' "$sha" >&2
-    return 1
-  }
-  main_run="$(jq -c --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" '[.workflow_runs[]?
-    | select(.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo)
-    | select(.event == "workflow_dispatch" or .event == "schedule")]
-    | sort_by(.conclusion == "success", .created_at, .run_attempt) | last // empty' <<<"$runs")" || main_run=""
+  local sha="$1" main_run pr_run status=0
+  main_run="$(main_ci_run "$sha")" || return 1
   if [[ -n "$main_run" && "$(jq -r .conclusion <<<"$main_run")" == success ]]; then
     printf '%s\n' "$main_run"
     return 0
@@ -38,6 +31,26 @@ commit_proof() {
   fi
   [[ "$status" -ne 0 ]] || printf '%s\n' "$pr_run"
   return "$status"
+}
+
+## main_ci_run <sha>: print the CI run on main for <sha>, or nothing. A passing run wins, then the newest. That
+## run's own last job starts the tagger, so one still finishing is waited for.
+main_ci_run() {
+  local sha="$1" wait="${MERGE_PROOF_WAIT_SECONDS:-180}" waited=0 runs run
+  while :; do
+    runs="$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?head_sha=$sha&branch=main&per_page=100")" || {
+      printf 'GitHub could not list the CI runs of %s.\n' "$sha" >&2
+      return 1
+    }
+    run="$(jq -c --arg repo "$GITHUB_REPOSITORY" --arg sha "$sha" '[.workflow_runs[]?
+      | select(.head_sha == $sha and .head_branch == "main" and .head_repository.full_name == $repo)
+      | select(.event == "workflow_dispatch" or .event == "schedule")]
+      | sort_by(.conclusion == "success", .created_at, .run_attempt) | last // empty' <<<"$runs")" || run=""
+    [[ -n "$run" && "$(jq -r .status <<<"$run")" != completed && "$waited" -lt "$wait" ]] || break
+    sleep 10
+    waited=$((waited + 10))
+  done
+  printf '%s\n' "$run"
 }
 
 ## merge_ci_run <sha>: print the newest CI run of the pull request merged as <sha>, whatever its result, with
