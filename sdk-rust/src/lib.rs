@@ -78,6 +78,7 @@ mod site_monitor_reports;
 mod site_status_page;
 mod storefront;
 mod support_desk;
+mod support_sorting;
 mod transport;
 mod uploads;
 mod wire;
@@ -235,10 +236,14 @@ pub use support_desk::{
     ListSupportRequestersResponse, ListSupportStaffResponse, ListSupportTicketsOptions,
     MarkSupportTicketReadRequest, MoveSupportTicketMailboxRequest, OpenHeldSupportMailResponse,
     OpenSupportStaffTicketRequest, OpenSupportTicketRequest, ReplySupportStaffTicketRequest,
-    ResolveSupportTicketRequest, SUPPORT_CODE_FILE_TOO_LARGE, SUPPORT_CODE_FILE_TYPE_REFUSED,
-    SUPPORT_CODE_KEY_REUSED, SUPPORT_CODE_NOT_ENABLED, SUPPORT_CODE_NOT_FOUND,
-    SUPPORT_CODE_TICKET_CHANGED, SUPPORT_CODE_TICKET_CLOSED, SUPPORT_CODE_TOO_MANY_MESSAGES,
-    SUPPORT_CODE_TOO_MANY_OPEN_TICKETS, SUPPORT_CODE_UNAVAILABLE, SaveSupportDraftRequest,
+    ResolveSupportTicketRequest, SUPPORT_CODE_DIFFERENT_CUSTOMER, SUPPORT_CODE_FILE_TOO_LARGE,
+    SUPPORT_CODE_FILE_TYPE_REFUSED, SUPPORT_CODE_FILES_TOO_LARGE,
+    SUPPORT_CODE_HOLDS_MERGED_TICKETS, SUPPORT_CODE_KEY_REUSED, SUPPORT_CODE_NOT_ENABLED,
+    SUPPORT_CODE_NOT_FOUND, SUPPORT_CODE_REPLY_ALREADY_SENT, SUPPORT_CODE_SAVED_REPLY_TITLE_TAKEN,
+    SUPPORT_CODE_TAG_NAME_TAKEN, SUPPORT_CODE_TICKET_CHANGED, SUPPORT_CODE_TICKET_CLOSED,
+    SUPPORT_CODE_TICKET_MERGED, SUPPORT_CODE_TICKET_NOT_WAITING, SUPPORT_CODE_TOO_MANY_MESSAGES,
+    SUPPORT_CODE_TOO_MANY_OPEN_TICKETS, SUPPORT_CODE_TOO_MANY_SAVED_REPLIES,
+    SUPPORT_CODE_TOO_MANY_TAGS, SUPPORT_CODE_UNAVAILABLE, SaveSupportDraftRequest,
     ScheduleSupportStaffReplyRequest, SendSupportSourceTestRequest, SupportAccount,
     SupportActiveWriter, SupportActor, SupportActorUser, SupportAttachment, SupportDelivery,
     SupportDesk, SupportDeskEnvironment, SupportDeskSettings, SupportDeskStatus, SupportDeskUsage,
@@ -252,6 +257,12 @@ pub use support_desk::{
     SupportStaffTicket, SupportStaffTicketDetail, SupportStaffTicketEvent, SupportTicketEmailStaff,
     SupportTicketEmailStaffMember, SupportTicketLink, SupportTicketViewer,
     UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
+};
+pub use support_sorting::{
+    ChangeSupportTicketTagsRequest, ListSupportSavedRepliesResponse, ListSupportTagsResponse,
+    MergeSupportTicketRequest, RenameSupportTagRequest, SetSupportTicketPriorityRequest,
+    SnoozeSupportTicketRequest, SupportDeskTag, SupportSavedReply, SupportSavedReplyRequest,
+    SupportTag, SupportTicketRef, SupportTicketTagsResponse,
 };
 pub use uploads::{
     AuditEventExport, ClientReleaseFileTarget, ImageFile, OffboardingDownload,

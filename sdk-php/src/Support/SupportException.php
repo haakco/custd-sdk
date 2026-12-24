@@ -21,6 +21,16 @@ final class SupportException extends \RuntimeException
     public const CODE_KEY_REUSED = 'key_reused';
     public const CODE_FILE_TYPE_REFUSED = 'file_type_refused';
     public const CODE_FILE_TOO_LARGE = 'file_too_large';
+    public const CODE_REPLY_ALREADY_SENT = 'reply_already_sent';
+    public const CODE_FILES_TOO_LARGE = 'files_too_large';
+    public const CODE_TAG_NAME_TAKEN = 'tag_name_taken';
+    public const CODE_TOO_MANY_TAGS = 'too_many_tags';
+    public const CODE_SAVED_REPLY_TITLE_TAKEN = 'saved_reply_title_taken';
+    public const CODE_TOO_MANY_SAVED_REPLIES = 'too_many_saved_replies';
+    public const CODE_TICKET_NOT_WAITING = 'ticket_not_waiting';
+    public const CODE_TICKET_MERGED = 'ticket_merged';
+    public const CODE_DIFFERENT_CUSTOMER = 'different_customer';
+    public const CODE_HOLDS_MERGED_TICKETS = 'holds_merged_tickets';
     public const CODE_UNAVAILABLE = 'unavailable';
 
     /** @param list<StaffMessage> $newerMessages */

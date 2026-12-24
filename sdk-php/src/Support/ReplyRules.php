@@ -15,6 +15,7 @@ final readonly class ReplyRules
         public int $maxFiles,
         public int $maxFileBytes,
         public bool $stayAfterSend,
+        public int $maxTotalFileBytes = 0,
     ) {
     }
 
@@ -26,6 +27,7 @@ final readonly class ReplyRules
             Fields::integer($payload, 'maxFiles'),
             Fields::integer($payload, 'maxFileBytes'),
             Fields::boolean($payload, 'stayAfterSend'),
+            Fields::optionalInteger($payload, 'maxTotalFileBytes') ?? 0,
         );
     }
 }

@@ -19,6 +19,7 @@ final readonly class StaffTicketDetail
      * @param list<Delivery> $deliveries
      * @param list<Attachment> $attachments
      * @param list<TicketViewer> $viewers
+     * @param list<TicketRef> $mergedFrom Tickets merged into this one.
      */
     public function __construct(
         public StaffTicket $ticket,
@@ -33,6 +34,7 @@ final readonly class StaffTicketDetail
         public int $unreadCount,
         public array $viewers = [],
         public ?ReplyRules $replyRules = null,
+        public array $mergedFrom = [],
     ) {
     }
 
@@ -51,6 +53,7 @@ final readonly class StaffTicketDetail
             Fields::integer($payload, 'unreadCount'),
             array_map(TicketViewer::fromPayload(...), Fields::optionalObjects($payload, 'viewers') ?? []),
             isset($payload->replyRules) ? ReplyRules::fromPayload(Fields::object($payload, 'replyRules')) : null,
+            array_map(TicketRef::fromPayload(...), Fields::optionalObjects($payload, 'mergedFrom') ?? []),
         );
     }
 }

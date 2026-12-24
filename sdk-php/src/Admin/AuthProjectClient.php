@@ -41,6 +41,12 @@ final class AuthProjectClient
      */
 
     /**
+     * An older Custd answered this when it had no free slot. Custd now accepts the address and it waits for a
+     * slot, so a current Custd never sends this code.
+     */
+    public const AUTH_DOMAIN_CAPACITY_EXHAUSTED_CODE = "auth_domain_capacity_exhausted";
+
+    /**
      * The company holds as many login addresses as it may; `$error->problem->used` and `->limit` hold the
      * counts. Retrying does not help until an address is released or the limit is raised.
      */

@@ -4,6 +4,9 @@ package custd
 // branches on the parsed problem instead of the detail text: errors.As(err, &requestErr) then
 // requestErr.Problem.Code. A code this SDK does not name is still readable the same way.
 const (
+	// AuthProjectDomainCapacityExhaustedCode is the 409 an older Custd answered when it had no free slot.
+	// Custd now accepts the address and it waits for a slot, so a current Custd never sends this code.
+	AuthProjectDomainCapacityExhaustedCode = "auth_domain_capacity_exhausted"
 	// AuthProjectDomainLimitReachedCode is the 409 a bind or mint carries when the company holds as many
 	// login addresses as it may. Problem.Used and Problem.Limit hold the counts. Retrying does not help
 	// until an address is released or the limit is raised.
