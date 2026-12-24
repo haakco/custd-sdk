@@ -80,6 +80,9 @@ pub enum LoginAddressStatus {
     Disabled,
     #[serde(rename = "releasing")]
     Releasing,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl LoginAddressStatus {
@@ -94,6 +97,7 @@ impl LoginAddressStatus {
             Self::DnsRemoved => "dns-removed",
             Self::Disabled => "disabled",
             Self::Releasing => "releasing",
+            Self::Unknown => "unknown",
         }
     }
 }

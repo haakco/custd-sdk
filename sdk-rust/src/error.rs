@@ -47,6 +47,23 @@ impl ApiError {
     pub fn machine_access(&self) -> Option<&MachineAccessBlock> {
         self.problem.as_ref()?.machine_access.as_ref()
     }
+
+    /// How many are in use, when a counted limit refused the call, as
+    /// [`crate::AUTH_DOMAIN_LIMIT_REACHED_CODE`] does.
+    pub fn used(&self) -> Option<i64> {
+        self.problem.as_ref()?.used
+    }
+
+    /// How many are allowed, when a counted limit refused the call.
+    pub fn limit(&self) -> Option<i64> {
+        self.problem.as_ref()?.limit
+    }
+
+    /// The RFC 3339 time the same call is possible again, on a refusal that ends by itself, as
+    /// [`crate::AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE`] does.
+    pub fn retry_at(&self) -> Option<&str> {
+        self.problem.as_ref()?.retry_at.as_deref()
+    }
 }
 
 impl fmt::Display for Error {

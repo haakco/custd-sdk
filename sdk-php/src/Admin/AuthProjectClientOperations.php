@@ -29,6 +29,7 @@ use HaakCo\Custd\Admin\AuthProject\ClientSyncRequest;
 use HaakCo\Custd\Admin\AuthProject\CompanyBinding;
 use HaakCo\Custd\Admin\AuthProject\CreateRequest;
 use HaakCo\Custd\Admin\AuthProject\Creation;
+use HaakCo\Custd\Admin\AuthProject\DeletionSite;
 use HaakCo\Custd\Admin\AuthProject\DesiredStateRequest;
 use HaakCo\Custd\Admin\AuthProject\DirectoryRequest;
 use HaakCo\Custd\Admin\AuthProject\DirectoryStatus;
@@ -36,6 +37,7 @@ use HaakCo\Custd\Admin\AuthProject\EnvironmentAccountWebhook;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentAccountWebhookUpsertRequest;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentCreateRequest;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentDeletion;
+use HaakCo\Custd\Admin\AuthProject\EnvironmentDeletionPreview;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentDeletionRequest;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentOffboardRequest;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentOffboarding;
@@ -67,6 +69,7 @@ use HaakCo\Custd\Admin\AuthProject\PrincipalAudiences;
 use HaakCo\Custd\Admin\AuthProject\PrincipalImportRequest;
 use HaakCo\Custd\Admin\AuthProject\PrincipalImportResponse;
 use HaakCo\Custd\Admin\AuthProject\ProjectDeletion;
+use HaakCo\Custd\Admin\AuthProject\ProjectDeletionPreview;
 use HaakCo\Custd\Admin\AuthProject\ProjectDeletionRequest;
 use HaakCo\Custd\Admin\AuthProject\ReleaseAuthDomainRequest;
 use HaakCo\Custd\Admin\AuthProject\RequestOptions;
@@ -136,6 +139,18 @@ trait AuthProjectClientOperations
             'POST',
             '/api/v1/admin/auth-projects/' . Path::segment($projectId) . '/delete',
             body: $body->serialise(),
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * Show what deleting a project would remove and what stays active.
+     */
+    public function previewProjectDeletion(string $projectId, ?RequestOptions $options = null): ProjectDeletionPreview
+    {
+        return ProjectDeletionPreview::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/auth-projects/' . Path::segment($projectId) . '/deletion-preview',
             headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
         ));
     }
@@ -297,6 +312,37 @@ trait AuthProjectClientOperations
             'POST',
             '/api/v1/admin/auth-projects/' . Path::segment($projectId) . '/environments/' . Path::segment($environmentId) . '/delete',
             body: $body->serialise(),
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * Show what deleting an environment would remove and what stays active.
+     */
+    public function previewEnvironmentDeletion(
+        string $projectId,
+        string $environmentId,
+        ?RequestOptions $options = null,
+    ): EnvironmentDeletionPreview {
+        return EnvironmentDeletionPreview::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/auth-projects/' . Path::segment($projectId) . '/environments/' . Path::segment($environmentId) . '/deletion-preview',
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * Delete one linked site and keep its environment.
+     */
+    public function deleteEnvironmentLinkedSite(
+        string $projectId,
+        string $environmentId,
+        string $siteUuid,
+        ?RequestOptions $options = null,
+    ): DeletionSite {
+        return DeletionSite::fromPayload($this->http->object(
+            'DELETE',
+            '/api/v1/admin/auth-projects/' . Path::segment($projectId) . '/environments/' . Path::segment($environmentId) . '/linked-sites/' . Path::segment($siteUuid),
             headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
         ));
     }

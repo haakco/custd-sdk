@@ -51,6 +51,11 @@ update_json_version("sdk-js/package.json")
 update_json_version("sdk-react/package.json")
 update_json_version("sdk-php/composer.json")
 replace_once("sdk-python/pyproject.toml", r'^version = "[0-9]+\.[0-9]+\.[0-9]+"$', f'version = "{version}"')
+replace_once(
+    "sdk-python/uv.lock",
+    r'^name = "custd-sdk"\nversion = "[0-9]+\.[0-9]+\.[0-9]+"$',
+    f'name = "custd-sdk"\nversion = "{version}"',
+)
 # The Rust crate's X-Custd-Sdk identity is read from this version at compile time.
 replace_once("sdk-rust/Cargo.toml", r'^version = "[0-9]+\.[0-9]+\.[0-9]+"$', f'version = "{version}"')
 replace_once("wordpress-plugin/custd.php", r'^ \* Version: [0-9]+\.[0-9]+\.[0-9]+$', f" * Version: {version}")

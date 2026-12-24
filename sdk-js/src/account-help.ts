@@ -97,10 +97,10 @@ export type SupportPublicTicketSummary = {
   statusSlug: string;
   subject: string;
   accountId: string;
-  openedAt: string;
-  lastMessageAt: string;
   lastSequence: number;
   unreadCount: number;
+  openedAt: string;
+  lastMessageAt: string;
   /** The ticket this one was merged into. Later messages go there. */
   mergedIntoTicketUuid?: string;
   resolvedAt?: string;

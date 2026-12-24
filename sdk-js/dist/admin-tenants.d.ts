@@ -35,7 +35,18 @@ export type LoginAddressLimitUpdateRequest = {
     limit: number;
 };
 /** Login address status. */
-export type LoginAddressStatus = "pending" | "setting-up" | "setup-failed" | "active" | "proof-withdrawn" | "dns-removed" | "disabled" | "releasing";
+export declare const LOGIN_ADDRESS_STATUSES: {
+    readonly pending: "pending";
+    readonly settingUp: "setting-up";
+    readonly setupFailed: "setup-failed";
+    readonly active: "active";
+    readonly proofWithdrawn: "proof-withdrawn";
+    readonly dnsRemoved: "dns-removed";
+    readonly disabled: "disabled";
+    readonly releasing: "releasing";
+};
+/** Login address status. */
+export type LoginAddressStatus = (typeof LOGIN_ADDRESS_STATUSES)[keyof typeof LOGIN_ADDRESS_STATUSES];
 /** Storage limit update request. */
 export type StorageLimitUpdateRequest = {
     warnPercent: number;

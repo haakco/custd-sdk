@@ -235,6 +235,9 @@ pub enum AuthDomainSetupState {
     Ready,
     #[serde(rename = "failed")]
     Failed,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainSetupState {
@@ -244,6 +247,7 @@ impl AuthDomainSetupState {
             Self::InProgress => "in_progress",
             Self::Ready => "ready",
             Self::Failed => "failed",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -273,6 +277,9 @@ pub enum AuthDomainSetupStepName {
     Address,
     #[serde(rename = "login_page")]
     LoginPage,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainSetupStepName {
@@ -283,6 +290,7 @@ impl AuthDomainSetupStepName {
             Self::Service => "service",
             Self::Address => "address",
             Self::LoginPage => "login_page",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -306,6 +314,9 @@ pub enum AuthDomainSetupStepReason {
     PreviousServiceRestoring,
     #[serde(rename = "previous_service_erasing")]
     PreviousServiceErasing,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainSetupStepReason {
@@ -320,6 +331,7 @@ impl AuthDomainSetupStepReason {
             Self::LoginPageUnreachable => "login_page_unreachable",
             Self::PreviousServiceRestoring => "previous_service_restoring",
             Self::PreviousServiceErasing => "previous_service_erasing",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -335,6 +347,9 @@ pub enum AuthDomainSetupStepState {
     Done,
     #[serde(rename = "failed")]
     Failed,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainSetupStepState {
@@ -345,6 +360,7 @@ impl AuthDomainSetupStepState {
             Self::InProgress => "in_progress",
             Self::Done => "done",
             Self::Failed => "failed",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -356,6 +372,9 @@ pub enum AuthDomainSetupUsers {
     Restored,
     #[serde(rename = "empty")]
     Empty,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
 }
 
 impl AuthDomainSetupUsers {
@@ -364,6 +383,7 @@ impl AuthDomainSetupUsers {
         match self {
             Self::Restored => "restored",
             Self::Empty => "empty",
+            Self::Unknown => "unknown",
         }
     }
 }

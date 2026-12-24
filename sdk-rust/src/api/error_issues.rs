@@ -78,6 +78,7 @@ pub struct ErrorIssueDetail {
     pub issue: ErrorIssue,
     pub latest_event_uuid: String,
     pub latest_event: ErrorIssueEvent,
+    pub source: ErrorSource,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub symbolication_status: Option<String>,
 }
@@ -97,6 +98,39 @@ pub struct ErrorIssueListResponse {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ErrorIssueStateRequest {
     pub state: ErrorIssueState,
+}
+
+/// Error source.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ErrorSource {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit_from: Option<ErrorSourceCommitFrom>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repository: Option<String>,
+}
+
+/// Error source commit from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ErrorSourceCommitFrom {
+    #[serde(rename = "event")]
+    Event,
+    #[serde(rename = "release")]
+    Release,
+}
+
+impl ErrorSourceCommitFrom {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Event => "event",
+            Self::Release => "release",
+        }
+    }
 }
 
 /// Event.

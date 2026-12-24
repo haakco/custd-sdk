@@ -53,6 +53,8 @@ mod app_models;
 mod app_processing;
 mod app_realtime;
 mod app_story;
+mod auth_domains;
+mod auth_project_deletion;
 mod auth_takeover;
 mod browser_login;
 mod campaign_email;
@@ -169,6 +171,18 @@ pub use app_realtime::{
     AppRealtimeChange, AppRealtimeGrant, AppRealtimeGrantRequest, AppRealtimeLimits,
     AppRealtimePublishBatch, AppRealtimePublishResult, AppRealtimeState, AppRealtimeStatus,
     AppRealtimeWindowCounts,
+};
+pub use auth_domains::{
+    AUTH_DOMAIN_BUSY_CODE, AUTH_DOMAIN_CONFLICT_CODE, AUTH_DOMAIN_IMAGE_OVERRIDE_ACTIVE_CODE,
+    AUTH_DOMAIN_IMAGE_OVERRIDE_INVALID_CODE, AUTH_DOMAIN_IMAGE_OVERRIDE_NOT_FOUND_CODE,
+    AUTH_DOMAIN_IMAGE_OVERRIDE_SPENT_CODE, AUTH_DOMAIN_LIMIT_REACHED_CODE,
+    AUTH_DOMAIN_NOT_BOUND_CODE, AUTH_DOMAIN_PAUSED_CODE, AUTH_DOMAIN_RETIRED_CODE,
+    AUTH_DOMAIN_RETIRING_CODE, AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE,
+    AUTH_DOMAIN_SLOT_UNINSTALLED_CODE, AUTH_DOMAIN_UNAVAILABLE_CODE, AUTH_DOMAIN_UNVERIFIED_CODE,
+};
+pub use auth_project_deletion::{
+    ENVIRONMENT_HOLDS_DIRECTORY_STORE_CODE, LINKED_SITE_CHANGED_CODE, LOGIN_ADDRESS_HELD_CODE,
+    PROJECT_HOLDS_DIRECTORY_STORE_CODE,
 };
 pub use auth_takeover::parse_principal_import_csv;
 pub use campaign_email::{

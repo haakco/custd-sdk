@@ -29,7 +29,21 @@ __all__ = [
     "APP_AUDIT_REPLAY_CHANGED_CODE",
     "APP_SERVER_CREDENTIAL_LIMIT_CODE",
     "APP_USAGE_METER_LIMIT_CODE",
-    "AdminUserRoleSlug",
+    "AUTH_DOMAIN_BUSY_CODE",
+    "AUTH_DOMAIN_CONFLICT_CODE",
+    "AUTH_DOMAIN_IMAGE_OVERRIDE_ACTIVE_CODE",
+    "AUTH_DOMAIN_IMAGE_OVERRIDE_INVALID_CODE",
+    "AUTH_DOMAIN_IMAGE_OVERRIDE_NOT_FOUND_CODE",
+    "AUTH_DOMAIN_IMAGE_OVERRIDE_SPENT_CODE",
+    "AUTH_DOMAIN_LIMIT_REACHED_CODE",
+    "AUTH_DOMAIN_NOT_BOUND_CODE",
+    "AUTH_DOMAIN_PAUSED_CODE",
+    "AUTH_DOMAIN_RETIRED_CODE",
+    "AUTH_DOMAIN_RETIRING_CODE",
+    "AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE",
+    "AUTH_DOMAIN_SLOT_UNINSTALLED_CODE",
+    "AUTH_DOMAIN_UNAVAILABLE_CODE",
+    "AUTH_DOMAIN_UNVERIFIED_CODE",
     "BUCKET_NOT_DECLARED_CODE",
     "BUCKET_OBJECT_NOT_FOUND_CODE",
     "BUCKET_OPERATION_REFUSED_CODE",
@@ -63,6 +77,10 @@ __all__ = [
     "INVALID_LOG_HISTORY_RANGE_CODE",
     "INVALID_SCHEDULE_KEY_CODE",
     "INVALID_SCHEDULE_RUN_CODE",
+    "LINKED_SITE_CHANGED_CODE",
+    "ENVIRONMENT_HOLDS_DIRECTORY_STORE_CODE",
+    "PROJECT_HOLDS_DIRECTORY_STORE_CODE",
+    "LOGIN_ADDRESS_HELD_CODE",
     "LOG_HISTORY_RANGE_TOO_LONG_CODE",
     "LOG_HISTORY_TOO_OLD_CODE",
     "NOT_PER_ORGANISATION_DATABASE_CODE",
@@ -171,12 +189,13 @@ __all__ = [
     "SITE_TRACKED_KEYWORD_INVALID_CODE",
     "SITE_TRACKED_KEYWORD_LIMIT_CODE",
     "SITE_TRACKED_KEYWORD_NOT_FOUND_CODE",
+    "SITE_TRAFFIC_OTHER_KEY",
     "SITE_WEB_PAGE_SOURCE_SITEMAP",
     "SITE_WEB_PAGE_SOURCE_WAYBACK",
     "TELEMETRY_DEFAULT_TIME",
     "USAGE_DEFAULT_LIMIT",
     "USAGE_MAX_LIMIT",
-    "SITE_TRAFFIC_OTHER_KEY",
+    "AdminUserRoleSlug",
 ]
 
 
@@ -431,6 +450,56 @@ ADMIN_USER_ROLE_TENANT_OWNER: AdminUserRoleSlug = "tenant_owner"
 ADMIN_USER_ROLE_TENANT_ADMIN: AdminUserRoleSlug = "tenant_admin"
 ADMIN_USER_ROLE_TENANT_INGEST_MANAGER: AdminUserRoleSlug = "tenant_ingest_manager"
 ADMIN_USER_ROLE_TENANT_ANALYST: AdminUserRoleSlug = "tenant_analyst"
+
+# Sign-in domains
+# Problem codes the sign-in domain calls answer with.
+AUTH_DOMAIN_LIMIT_REACHED_CODE = "auth_domain_limit_reached"
+"""The company holds as many login addresses as it may.
+
+``used`` and ``limit`` on the error hold the counts. Final until an address is released or the limit is raised.
+"""
+AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE = "auth_domain_set_up_too_often"
+"""A name, or the company's names together, was removed and set up again too often this week.
+
+``RequestError.retry_at`` says when it is possible again."""
+LOGIN_ADDRESS_HELD_CODE = "login_address_held"
+"""An environment still has a login address, so it and its project cannot be deleted. Remove the address first."""
+LINKED_SITE_CHANGED_CODE = "linked_site_changed"
+"""A named site is not one the client linked to what is being deleted. Read the deletion preview again."""
+ENVIRONMENT_HOLDS_DIRECTORY_STORE_CODE = "environment_holds_directory_store"
+"""Cleanup of an owned provider client is still observed for the environment.
+
+Offboard the environment to finish it."""
+PROJECT_HOLDS_DIRECTORY_STORE_CODE = "project_holds_directory_store"
+"""Cleanup of an owned provider client is still observed for one of the project's environments.
+
+Offboard that environment to finish it."""
+AUTH_DOMAIN_PAUSED_CODE = "auth_domain_paused"
+"""An operator hold. Admission never clears it."""
+AUTH_DOMAIN_RETIRING_CODE = "auth_domain_retiring"
+"""The realm is being retired, so it accepts no further change."""
+AUTH_DOMAIN_RETIRED_CODE = "auth_domain_retired"
+"""The address was removed. Bind or mint one to turn sign-in on again."""
+AUTH_DOMAIN_SLOT_UNINSTALLED_CODE = "auth_domain_slot_uninstalled"
+"""The stored claim names a realm slot this deployment no longer installs; it is not moved."""
+AUTH_DOMAIN_NOT_BOUND_CODE = "auth_domain_not_bound"
+"""The environment holds no address."""
+AUTH_DOMAIN_CONFLICT_CODE = "auth_domain_conflict"
+"""The address conflicts with another binding, or the stored claim disagrees with it."""
+AUTH_DOMAIN_BUSY_CODE = "auth_domain_busy"
+"""Reconciliation is already running; read the domain again once it finishes."""
+AUTH_DOMAIN_UNVERIFIED_CODE = "auth_domain_unverified"
+"""No proven company domain covers the host; the problem names the one to prove first."""
+AUTH_DOMAIN_UNAVAILABLE_CODE = "auth_domain_unavailable"
+"""This deployment cannot provision sign-in domains at all."""
+AUTH_DOMAIN_IMAGE_OVERRIDE_ACTIVE_CODE = "auth_domain_image_override_active"
+"""The realm already holds an incident image override; clear it first."""
+AUTH_DOMAIN_IMAGE_OVERRIDE_SPENT_CODE = "auth_domain_image_override_spent"
+"""The realm must serve a forward release before another image override."""
+AUTH_DOMAIN_IMAGE_OVERRIDE_NOT_FOUND_CODE = "auth_domain_image_override_not_found"
+"""The realm holds no image override to clear."""
+AUTH_DOMAIN_IMAGE_OVERRIDE_INVALID_CODE = "auth_domain_image_override_invalid"
+"""An override that does not name one component, one exact image and an expiry within 24 hours."""
 
 # App hosting
 # Problem codes app hosting answers with, beyond the generic ones.
