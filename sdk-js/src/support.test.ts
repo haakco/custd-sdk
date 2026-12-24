@@ -80,6 +80,10 @@ type SupportDeskFixture = {
     staffDraft: Record<string, unknown>;
     retryDeliveryResponse: Record<string, unknown>;
     exportResponse: Record<string, unknown>;
+    staffMembersResponse: Record<string, unknown>;
+    queueSummaryResponse: Record<string, unknown>;
+    queueLiveGrantResponse: Record<string, unknown>;
+    scheduledReplyResponse: Record<string, unknown>;
   };
   environmentServerCredentials: {
     listResponse: Record<string, unknown>;
@@ -658,6 +662,45 @@ describe("SupportClient and SupportEnvironmentClient", () => {
       method: "GET",
       url: `http://localhost:8080/api/v1/support/desks/${d}/exports/${fixture.ids.exportUuid}?download=true`,
     });
+  });
+
+  it("works an Inbox: staff, counts, live grant, reopen, and a reply taken back", async () => {
+    const ticketPath = "/api/v1/support/desks/desk-1/staff/tickets/ticket-1";
+    const answers: Record<string, unknown> = {
+      "/api/v1/support/staff": fixture.staff.staffMembersResponse,
+      "/api/v1/support/queue/summary": fixture.staff.queueSummaryResponse,
+      "/api/v1/support/queue/live-grant": fixture.staff.queueLiveGrantResponse,
+      [`${ticketPath}/reopen`]: { ticketUuid: "ticket-1" },
+      [`${ticketPath}/scheduled-replies`]: fixture.staff.scheduledReplyResponse,
+      [`${ticketPath}/scheduled-replies/scheduled-1`]: fixture.staff.scheduledReplyResponse,
+    };
+    const fetchImpl = vi
+      .fn()
+      .mockImplementation(async (url: string | URL) => jsonResponse(answers[new URL(String(url)).pathname]));
+    const { support } = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "staff-token",
+      fetch: fetchImpl as unknown as typeof fetch,
+    });
+
+    expect((await support.listStaff()).items[0]?.isYou).toBe(true);
+    expect((await support.getQueueSummary()).unread).toBe(3);
+    expect((await support.createQueueLiveGrant()).channel).toBe("inbox");
+    expect((await support.reopenStaffTicket("desk-1", "ticket-1")).ticketUuid).toBe("ticket-1");
+    const request = { text: "All fixed.", resolve: true };
+    const held = await support.scheduleStaffReply("desk-1", "ticket-1", request, { idempotencyKey: "idem-1" });
+    expect((await support.cancelScheduledReply("desk-1", "ticket-1", held.scheduledReplyUuid)).text).toBe("All fixed.");
+    expect(() => support.cancelScheduledReply("desk-1", "ticket-1", " ")).toThrow("scheduledReplyUuid is required");
+
+    const sent = fetchImpl.mock.calls.map(([url, init]) => [init.method, new URL(String(url)).pathname, init.body]);
+    expect(sent).toEqual([
+      ["GET", "/api/v1/support/staff", undefined],
+      ["GET", "/api/v1/support/queue/summary", undefined],
+      ["POST", "/api/v1/support/queue/live-grant", undefined],
+      ["POST", `${ticketPath}/reopen`, undefined],
+      ["POST", `${ticketPath}/scheduled-replies`, JSON.stringify(request)],
+      ["DELETE", `${ticketPath}/scheduled-replies/scheduled-1`, undefined],
+    ]);
   });
 
   it("lists who gets ticket emails and changes one person", async () => {
