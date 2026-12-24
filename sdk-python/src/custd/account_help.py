@@ -23,10 +23,12 @@ class SupportPublicTicketSummary(TypedDict):
     statusSlug: str
     subject: str
     accountId: str
-    openedAt: str
-    lastMessageAt: str
     lastSequence: int
     unreadCount: int
+    openedAt: str
+    lastMessageAt: str
+    # The ticket this one was merged into. Later messages go there.
+    mergedIntoTicketUuid: NotRequired[str]
     resolvedAt: NotRequired[str]
 
 

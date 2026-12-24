@@ -13,6 +13,7 @@ use serde_json::Value;
 
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::{CustdClient, IDEMPOTENCY_KEY};
+use crate::support_sorting::{SupportTag, SupportTicketRef};
 use crate::transport::{HttpResponse, Method};
 use crate::uploads::copy_download;
 use crate::wire::null_as_empty;
@@ -30,6 +31,16 @@ pub const SUPPORT_CODE_TOO_MANY_MESSAGES: &str = "too_many_messages";
 pub const SUPPORT_CODE_KEY_REUSED: &str = "key_reused";
 pub const SUPPORT_CODE_FILE_TYPE_REFUSED: &str = "file_type_refused";
 pub const SUPPORT_CODE_FILE_TOO_LARGE: &str = "file_too_large";
+pub const SUPPORT_CODE_REPLY_ALREADY_SENT: &str = "reply_already_sent";
+pub const SUPPORT_CODE_FILES_TOO_LARGE: &str = "files_too_large";
+pub const SUPPORT_CODE_TAG_NAME_TAKEN: &str = "tag_name_taken";
+pub const SUPPORT_CODE_TOO_MANY_TAGS: &str = "too_many_tags";
+pub const SUPPORT_CODE_SAVED_REPLY_TITLE_TAKEN: &str = "saved_reply_title_taken";
+pub const SUPPORT_CODE_TOO_MANY_SAVED_REPLIES: &str = "too_many_saved_replies";
+pub const SUPPORT_CODE_TICKET_NOT_WAITING: &str = "ticket_not_waiting";
+pub const SUPPORT_CODE_TICKET_MERGED: &str = "ticket_merged";
+pub const SUPPORT_CODE_DIFFERENT_CUSTOMER: &str = "different_customer";
+pub const SUPPORT_CODE_HOLDS_MERGED_TICKETS: &str = "holds_merged_tickets";
 pub const SUPPORT_CODE_UNAVAILABLE: &str = "unavailable";
 
 /// Typed error returned by Support Desk SDK operations.
@@ -502,6 +513,10 @@ pub struct ListSupportQueueOptions {
     pub source: Option<String>,
     pub query: Option<String>,
     pub error_uuid: Option<String>,
+    /// A tag's name, matched without case.
+    pub tag: Option<String>,
+    /// A ticket UUID. Lists only the tickets it can be merged into.
+    pub merge_for: Option<String>,
     pub limit: Option<i64>,
     pub cursor: Option<String>,
 }
@@ -652,6 +667,18 @@ pub struct SupportStaffTicket {
     pub subject: String,
     #[serde(default)]
     pub has_failed_delivery: bool,
+    /// `normal` or `urgent`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub priority: Option<String>,
+    /// A past time means the ticket came back by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub snoozed_until: Option<String>,
+    /// Filled in the queue and in a ticket's detail, not by calls that change a ticket.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub tags: Vec<SupportTag>,
+    /// The ticket that was kept when this one was merged.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merged_into: Option<SupportTicketRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -798,6 +825,9 @@ pub struct SupportStaffTicketDetail {
     pub viewers: Vec<SupportTicketViewer>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reply_rules: Option<SupportReplyRules>,
+    /// Tickets merged into this one.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub merged_from: Vec<SupportTicketRef>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -830,6 +860,9 @@ pub struct SupportReplyRules {
     pub max_text_chars: i64,
     pub max_files: i64,
     pub max_file_bytes: i64,
+    /// Size limit for all the files on one reply together.
+    #[serde(default)]
+    pub max_total_file_bytes: i64,
     /// True for chat, where the customer may answer at once.
     pub stay_after_send: bool,
 }
@@ -857,6 +890,9 @@ pub struct SupportQueueSummary {
     pub waiting: i64,
     pub mine: i64,
     pub unassigned: i64,
+    /// Tickets out of sight until a time. They are in no other count.
+    #[serde(default)]
+    pub snoozed: i64,
     /// Tickets waiting on support that are the caller's or nobody's and hold something unread.
     pub unread: i64,
 }
@@ -1332,6 +1368,8 @@ impl CustdClient {
                 ("source", options.source.clone()),
                 ("q", options.query.clone()),
                 ("errorUuid", options.error_uuid.clone()),
+                ("tag", options.tag.clone()),
+                ("mergeFor", options.merge_for.clone()),
                 ("limit", options.limit.map(|v| v.to_string())),
                 ("cursor", options.cursor.clone()),
             ],
@@ -2029,7 +2067,7 @@ impl CustdClient {
     // --- Environment Server Credentials (P0d) ---
 }
 
-fn desk_path(desk_uuid: &str) -> SupportResult<String> {
+pub(crate) fn desk_path(desk_uuid: &str) -> SupportResult<String> {
     let trimmed = require_non_empty(desk_uuid, "deskUuid")?;
     Ok(format!(
         "/api/v1/support/desks/{}",
@@ -2037,7 +2075,7 @@ fn desk_path(desk_uuid: &str) -> SupportResult<String> {
     ))
 }
 
-fn require_non_empty<'a>(value: &'a str, label: &str) -> SupportResult<&'a str> {
+pub(crate) fn require_non_empty<'a>(value: &'a str, label: &str) -> SupportResult<&'a str> {
     let trimmed = value.trim();
     if trimmed.is_empty() {
         return Err(invalid_support_input(&format!("{label} is required")));
@@ -2046,7 +2084,7 @@ fn require_non_empty<'a>(value: &'a str, label: &str) -> SupportResult<&'a str> 
 }
 
 /// One escaped path value, with a refused one as a support error.
-fn support_path_value(value: &str) -> SupportResult<String> {
+pub(crate) fn support_path_value(value: &str) -> SupportResult<String> {
     path_value(value).map_err(|error| match error {
         Error::InvalidInput(message) => invalid_support_input(&message),
         other => invalid_support_input(&other.to_string()),
@@ -2066,7 +2104,7 @@ fn invalid_support_input(msg: &str) -> Box<SupportError> {
     })
 }
 
-fn support_json<T: DeserializeOwned>(
+pub(crate) fn support_json<T: DeserializeOwned>(
     client: &CustdClient,
     method: Method,
     path: &str,
@@ -2088,7 +2126,7 @@ fn support_json<T: DeserializeOwned>(
     decode_support_json(&resp.body)
 }
 
-fn support_void(
+pub(crate) fn support_void(
     client: &CustdClient,
     method: Method,
     path: &str,

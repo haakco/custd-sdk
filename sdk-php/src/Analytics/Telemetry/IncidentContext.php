@@ -17,6 +17,7 @@ final readonly class IncidentContext
      * @param list<LogEntry> $logs
      * @param list<ServiceDependency> $dependencies
      * @param list<string> $nextCalls
+     * @param list<SourceNote> $sourceNotes Sources that are missing or need a caution, and why.
      */
     public function __construct(
         public string $anchor,
@@ -25,6 +26,7 @@ final readonly class IncidentContext
         public ?RuntimeHealth $health = null,
         public array $dependencies = [],
         public array $nextCalls = [],
+        public array $sourceNotes = [],
     ) {
     }
 
@@ -37,6 +39,7 @@ final readonly class IncidentContext
             isset($payload->health) ? RuntimeHealth::fromPayload(Fields::object($payload, 'health')) : null,
             array_map(ServiceDependency::fromPayload(...), Fields::optionalObjects($payload, 'dependencies') ?? []),
             Fields::optionalStrings($payload, 'nextCalls') ?? [],
+            array_map(SourceNote::fromPayload(...), Fields::optionalObjects($payload, 'sourceNotes') ?? []),
         );
     }
 }

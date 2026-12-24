@@ -13,6 +13,7 @@ use HaakCo\Custd\Support\AddMailboxSourceRequest;
 use HaakCo\Custd\Support\AddMessageRequest;
 use HaakCo\Custd\Support\AddStaffNoteRequest;
 use HaakCo\Custd\Support\AssignTicketRequest;
+use HaakCo\Custd\Support\ChangeTicketTagsRequest;
 use HaakCo\Custd\Support\ConnectEnvironmentRequest;
 use HaakCo\Custd\Support\CreateDeskRequest;
 use HaakCo\Custd\Support\CreateDownloadLinkRequest;
@@ -23,14 +24,19 @@ use HaakCo\Custd\Support\LinkTicketAccountRequest;
 use HaakCo\Custd\Support\ListQueueQuery;
 use HaakCo\Custd\Support\ListTicketsQuery;
 use HaakCo\Custd\Support\MarkReadRequest;
+use HaakCo\Custd\Support\MergeTicketRequest;
 use HaakCo\Custd\Support\MoveTicketMailboxRequest;
 use HaakCo\Custd\Support\OpenStaffTicketRequest;
 use HaakCo\Custd\Support\OpenTicketRequest;
+use HaakCo\Custd\Support\RenameTagRequest;
 use HaakCo\Custd\Support\ReplyStaffTicketRequest;
 use HaakCo\Custd\Support\ResolveTicketRequest;
 use HaakCo\Custd\Support\SaveDraftRequest;
+use HaakCo\Custd\Support\SavedReplyRequest;
 use HaakCo\Custd\Support\ScheduleStaffReplyRequest;
 use HaakCo\Custd\Support\SendSourceTestRequest;
+use HaakCo\Custd\Support\SetTicketPriorityRequest;
+use HaakCo\Custd\Support\SnoozeTicketRequest;
 use HaakCo\Custd\Support\SupportActor;
 use HaakCo\Custd\Support\SupportException;
 use HaakCo\Custd\Support\TicketLink;
@@ -531,6 +537,46 @@ final class SupportClientTest extends TestCase
             array_map(static fn (array $call): array => array_slice($call, 0, 2), $sent),
         );
         self::assertSame('{"text":"All fixed.","resolve":true}', $sent[4][2]);
+    }
+
+    public function testSortsTickets(): void
+    {
+        $calls = self::loadFixture()['staff']['sortingCalls'];
+        $sent = [];
+        $transport = static function (string $method, string $url, mixed $payload) use (&$sent, $calls): array {
+            $answer = $calls[count($sent)]['answer'] ?? null;
+            $call = ['method' => $method, 'path' => substr($url, strlen(self::BASE . '/api/v1/support'))];
+            $sent[] = is_string($payload) ? [...$call, 'body' => json_decode($payload, true, 512, JSON_THROW_ON_ERROR)] : $call;
+
+            return $answer === null
+                ? ['status' => 204, 'headers' => [], 'body' => '']
+                : ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($answer)];
+        };
+        $support = (new CustdClient(self::BASE, 'staff-token', ['admin_http_client' => $transport]))->support();
+        $text = new SavedReplyRequest('Password reset', 'Hi {name}, use the reset link.');
+
+        self::assertSame(7, $support->listTags('desk-1')->tags[0]->ticketCount);
+        self::assertSame('Billing', $support->renameTag('desk-1', 'tag-1', new RenameTagRequest('Billing'))->name);
+        $support->deleteTag('desk-1', 'tag-1');
+        $change = new ChangeTicketTagsRequest(['Billing'], ['Old']);
+        self::assertSame('tag-1', $support->changeTicketTags('desk-1', 'ticket-1', $change)->tags[0]->tagUuid);
+        self::assertSame('Password reset', $support->listSavedReplies('desk-1')->savedReplies[0]->title);
+        self::assertSame('reply-1', $support->createSavedReply('desk-1', $text)->savedReplyUuid);
+        self::assertSame($text->text, $support->updateSavedReply('desk-1', 'reply-1', $text)->text);
+        $support->deleteSavedReply('desk-1', 'reply-1');
+        self::assertSame('urgent', $support->setTicketPriority('desk-1', 'ticket-1', new SetTicketPriorityRequest('urgent'))->priority);
+        $until = new SnoozeTicketRequest('2026-12-21T09:00:00Z');
+        self::assertNotNull($support->snoozeTicket('desk-1', 'ticket-1', $until)->snoozedUntil);
+        $support->wakeTicket('desk-1', 'ticket-1');
+        self::assertSame(1043, $support->mergeTicket('desk-1', 'ticket-1', new MergeTicketRequest('ticket-2'))->mergedInto?->number);
+        self::assertNull($support->unmergeTicket('desk-1', 'ticket-1')->mergedInto);
+
+        $expected = array_map(static function (array $call): array {
+            unset($call['answer']);
+
+            return $call;
+        }, $calls);
+        self::assertSame($expected, $sent);
     }
 
     public function testListsAndChangesWhoGetsTicketEmails(): void

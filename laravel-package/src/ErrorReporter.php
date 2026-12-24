@@ -38,8 +38,11 @@ final class ErrorReporter
         });
     }
 
-    /** @param array<string, mixed> $config The `custd` configuration. */
-    public static function fromConfig(array $config): self
+    /**
+     * @param array<string, mixed> $config The `custd` configuration.
+     * @param null|callable(\HaakCo\Custd\ErrorTracking\DeliveryRequest):int $transport
+     */
+    public static function fromConfig(array $config, ?callable $transport = null): self
     {
         $errors = is_array($config["errors"] ?? null) ? $config["errors"] : [];
         $release = (string) ($errors["release"] ?? "");
@@ -49,7 +52,10 @@ final class ErrorReporter
                 (string) ($errors["write_key"] ?? ""),
                 (string) ($errors["environment"] ?? ""),
                 $release !== "" ? $release : null,
-            ));
+                repoRoot: (string) ($errors["repo_root"] ?? ""),
+                commit: (string) ($errors["commit"] ?? ""),
+                repoPath: (string) ($errors["repo_path"] ?? ""),
+            ), $transport);
         } catch (\InvalidArgumentException) {
             // Missing or malformed configuration means error tracking is off.
             return new self(null);

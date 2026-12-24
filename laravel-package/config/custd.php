@@ -30,5 +30,11 @@ return [
         "write_key" => env("CUSTD_ERROR_WRITE_KEY", ""),
         "environment" => env("CUSTD_ERROR_ENVIRONMENT", env("APP_ENV", "production")),
         "release" => env("CUSTD_ERROR_RELEASE"),
+        // The commit this build was made from, 7 to 40 hex characters.
+        "commit" => env("CUSTD_ERROR_COMMIT"),
+        // Code file names are sent relative to repo_root. Set repo_path to the application's folder in the
+        // repository, such as "api", when it is not the repository's own root.
+        "repo_root" => base_path(),
+        "repo_path" => env("CUSTD_ERROR_REPO_PATH"),
     ],
 ];

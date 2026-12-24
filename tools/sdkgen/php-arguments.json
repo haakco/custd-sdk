@@ -772,7 +772,8 @@
     "brandSupportUrl",
     "brandPrivacyUrl",
     "accountReturnUrl",
-    "accountReturnLabel"
+    "accountReturnLabel",
+    "repository"
   ],
   "Admin\\AuthProject\\DesiredStateRequest": [
     "desiredState",
@@ -2162,6 +2163,7 @@
     "latestEvent",
     "latestEventUuid",
     "companyName",
+    "source",
     "symbolicationStatus"
   ],
   "Admin\\ErrorIssue\\ErrorIssueExport": [
@@ -2214,6 +2216,12 @@
   ],
   "Admin\\ErrorIssue\\ErrorIssueStateRequest": [
     "state"
+  ],
+  "Admin\\ErrorIssue\\ErrorSource": [
+    "commit",
+    "commitFrom",
+    "reason",
+    "repository"
   ],
   "Admin\\ErrorIssue\\Event": [
     "exceptions",
@@ -8157,7 +8165,8 @@
     "logs",
     "health",
     "dependencies",
-    "nextCalls"
+    "nextCalls",
+    "sourceNotes"
   ],
   "Analytics\\Telemetry\\IncidentRequest": [
     "traceId",
@@ -8258,6 +8267,11 @@
     "hasMore",
     "source",
     "cursor"
+  ],
+  "Analytics\\Telemetry\\SourceNote": [
+    "reason",
+    "source",
+    "state"
   ],
   "Analytics\\Telemetry\\SpanRecord": [
     "spanId",
@@ -11149,7 +11163,8 @@
     "lastMessageAt",
     "lastSequence",
     "unreadCount",
-    "resolvedAt"
+    "resolvedAt",
+    "mergedIntoTicketUuid"
   ],
   "Support\\ReplyHelpTicketRequest": [
     "text"

@@ -85,6 +85,82 @@ describe("native error capture", () => {
     ]);
   });
 
+  const commit = "0a1b".repeat(10);
+
+  it("sends the repository path and commit of an error raised in this process", async () => {
+    const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 202 }));
+    const error = new Error("private");
+    error.stack = [
+      "Error: private",
+      "    at work (/workspace/app/src/orders/work.ts:12:4)",
+      "    at load (file:///workspace/app/src/load%20er/load.mjs:3:1)",
+      "    at main (file:///workspace/app/dist/main.js:5:2)",
+      "    at dep (/workspace/app/node_modules/@scope/dep/index.js:6:2)",
+      "    at outside (/workspace/app-two/src/other.js:7:2)",
+      "    at page (https://shop.example.test/workspace/app/assets/page.js:8:2)",
+    ].join("\n");
+    const client = new ErrorCaptureClient({
+      ...config,
+      fetch: send,
+      commit,
+      repoRoot: "/workspace/app/",
+      repoPath: "apps/api",
+    });
+    await client.captureException({ error, correlationId: "01ARZ3NDEKTSV4RRFFQ69G5FAV" });
+    const event = sentEvent(send, 0);
+    expect(event.tags).toEqual({ correlation_id: "01ARZ3NDEKTSV4RRFFQ69G5FAV", commit });
+    expect(event.exception.values[0].stacktrace.frames).toEqual([
+      { filename: "page.js", lineno: 8, colno: 2 },
+      { filename: "other.js", lineno: 7, colno: 2 },
+      { filename: "index.js", lineno: 6, colno: 2 },
+      { filename: "apps/api/dist/main.js", lineno: 5, colno: 2 },
+      { filename: "load.mjs", lineno: 3, colno: 1 },
+      { filename: "apps/api/src/orders/work.ts", lineno: 12, colno: 4 },
+    ]);
+  });
+
+  it("finds a Windows repository root in plain and file URL locations", async () => {
+    const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 202 }));
+    const error = new Error("private");
+    error.stack =
+      "Error: private\n    at work (C:\\work\\app\\src\\work.ts:12:4)\n    at main (file:///C:/work/app/main.js:5:2)";
+    await new ErrorCaptureClient({ ...config, fetch: send, repoRoot: "C:\\work\\app" }).captureException({ error });
+    expect(sentEvent(send, 0).exception.values[0].stacktrace.frames).toEqual([
+      { filename: "main.js", lineno: 5, colno: 2 },
+      { filename: "src/work.ts", lineno: 12, colno: 4 },
+    ]);
+  });
+
+  it.each(["../api", "/api", "api//v1", "my api"])(
+    "ignores a malformed commit and repository path %s",
+    async (repoPath) => {
+      const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 202 }));
+      const error = new Error("private");
+      error.stack = "Error: private\n    at work (/workspace/app/src/work.ts:12:4)";
+      const client = new ErrorCaptureClient({
+        ...config,
+        fetch: send,
+        commit: "main",
+        repoRoot: "/workspace/app",
+        repoPath,
+      });
+      expect((await client.captureException({ error })).outcome).toBe("accepted");
+      const event = sentEvent(send, 0);
+      expect(event.tags).toBeUndefined();
+      expect(event.exception.values[0].stacktrace.frames[0].filename).toBe("src/work.ts");
+    },
+  );
+
+  it("never gives a relayed event the relay's commit or repository path", async () => {
+    const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 202 }));
+    const event = readFixture("error-capture-relay.json");
+    await new ErrorCaptureClient({ ...config, fetch: send, commit, repoRoot: "/", repoPath: "api" }).captureEvent(
+      event,
+    );
+    expect(sentEvent(send, 0).tags).toBeUndefined();
+    expect(sentEvent(send, 0).exception.values[0].stacktrace.frames).toEqual(event.frames);
+  });
+
   it("chains the native handler despite capture failure and restores only its own handler", async () => {
     const original = vi.fn();
     let handler: (error: unknown, fatal?: boolean) => void = original;

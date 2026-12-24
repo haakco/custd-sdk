@@ -534,7 +534,7 @@ const (
 	AuthProjectDomainDNSRemoved     AuthProjectDomainStatus = "dns-removed"
 	AuthProjectDomainDisabled       AuthProjectDomainStatus = "disabled"
 	AuthProjectDomainReleasing      AuthProjectDomainStatus = "releasing"
-	AuthProjectDomainRetired        AuthProjectDomainStatus = "retired"
+	AuthProjectDomainStatusRetired  AuthProjectDomainStatus = "retired"
 )
 
 type AuthDomainImageOverrideSetRequest struct {
@@ -1094,6 +1094,9 @@ type AuthProjectDesiredState struct {
 	// The profile-field policy, replaced in full when sent. Omitted or null keeps the stored policy; [] clears
 	// it.
 	ProfileFields []AuthProjectProfileField `json:"profileFields,omitzero"`
+	// The app's source repository as owner/name, with more segments for hosts that nest groups. Omitted or null
+	// keeps the stored repository; "" clears it.
+	Repository *string `json:"repository,omitempty"`
 	// Narrows the sign-in methods the realm offers. Omitted or null keeps the stored set; [] clears it, so the
 	// realm offers every method its credential store can complete.
 	SignInMethods       []string                 `json:"signInMethods,omitzero"`

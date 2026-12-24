@@ -24,6 +24,12 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           fetch-depth: 1
+      # The code upload type-checks the Go SDK; without Go its links are matched by name only.
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        with:
+          go-version-file: sdk-go/go.mod
+          cache: true
+          cache-dependency-path: sdk-go/go.sum
       - name: Publish
         shell: bash
         env:
@@ -44,5 +50,7 @@ jobs:
               --data-urlencode 'scope=knowledge.read knowledge.write' | \
             jq -er '.access_token | select(type == "string" and length > 0)')"
           unset b64 CUSTD_KNOWLEDGE_CLIENT_ID CUSTD_KNOWLEDGE_CLIENT_SECRET; export CUSTD_KNOWLEDGE_TOKEN
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
           custdctl knowledge publish --api-url "$CUSTD_KNOWLEDGE_API_URL" --collection custd-sdk --kind docs --root docs --root archive/docs/plans --json
-          custdctl knowledge code index --api-url "$CUSTD_KNOWLEDGE_API_URL" --collection custd-sdk-code --root . --exclude node_modules/ --exclude vendor/ --exclude dist/ --exclude build/
+          # The wait is short because the job ends after 10 minutes; the server goes on loading by itself.
+          custdctl knowledge code upload --api-url "$CUSTD_KNOWLEDGE_API_URL" --collection custd-sdk-code --root . --wait 1m --exclude node_modules/ --exclude vendor/ --exclude dist/ --exclude build/

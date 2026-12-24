@@ -48225,6 +48225,13 @@
             ],
             "type": "string"
           },
+          "repository": {
+            "description": "The app's source repository as owner/name, with more segments for hosts that nest groups. Omitted or null keeps the stored repository; \"\" clears it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "signInMethods": {
             "description": "Narrows the sign-in methods the realm offers. Omitted or null keeps the stored set; [] clears it, so the realm offers every method its credential store can complete.",
             "items": {
@@ -50509,6 +50516,9 @@
           "latestEventUuid": {
             "type": "string"
           },
+          "source": {
+            "$ref": "#/components/schemas/ErrorSource"
+          },
           "symbolicationStatus": {
             "type": "string"
           }
@@ -50517,7 +50527,8 @@
           "companyName",
           "issue",
           "latestEventUuid",
-          "latestEvent"
+          "latestEvent",
+          "source"
         ],
         "type": "object"
       },
@@ -50770,6 +50781,28 @@
           "enabled": {
             "description": "Omitted means false.",
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "ErrorSource": {
+        "additionalProperties": false,
+        "properties": {
+          "commit": {
+            "type": "string"
+          },
+          "commitFrom": {
+            "enum": [
+              "event",
+              "release"
+            ],
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "repository": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -77709,6 +77742,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "mergedIntoTicketUuid": {
+            "description": "The ticket this one was merged into. Later messages go there.",
+            "type": "string"
+          },
           "number": {
             "format": "int64",
             "type": "integer"
@@ -77741,10 +77778,10 @@
           "statusSlug",
           "subject",
           "accountId",
-          "openedAt",
-          "lastMessageAt",
           "lastSequence",
-          "unreadCount"
+          "unreadCount",
+          "openedAt",
+          "lastMessageAt"
         ],
         "type": "object"
       },

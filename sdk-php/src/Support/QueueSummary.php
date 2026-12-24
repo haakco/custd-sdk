@@ -14,6 +14,7 @@ final readonly class QueueSummary
         public int $mine,
         public int $unassigned,
         public int $unread,
+        public int $snoozed = 0,
     ) {
     }
 
@@ -24,6 +25,7 @@ final readonly class QueueSummary
             Fields::integer($payload, 'mine'),
             Fields::integer($payload, 'unassigned'),
             Fields::integer($payload, 'unread'),
+            Fields::optionalInteger($payload, 'snoozed') ?? 0,
         );
     }
 }

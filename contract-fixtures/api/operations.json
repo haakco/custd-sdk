@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-17",
     "sha256": {
-      "admin-api.openapi.yaml": "0145b9a5dc0cbb1e18f62099bd1665393a0985e4329cd32a929fd7726497b02d",
-      "analytics-api.openapi.yaml": "642430e749b91af6a287ac0b24ddc04ad1dbaa7720cdf7cbb9ee09dc8964210c",
-      "api-operations.json": "cbbbafbedcb4424e9cc6dbec9c8240de615abeb34938fc7df2d7fc06b650c283",
+      "admin-api.openapi.yaml": "20568b8936f5b262cc5e0f12a216535b2333e0609844d1492c932f5ac5232b12",
+      "analytics-api.openapi.yaml": "cb10d7ac00eb71e7f5be722fbfa558c51260e45d1a7febf2b6dc45376438d1b1",
+      "api-operations.json": "21d78da560709a7a5f82548866032f5d4bb5163f8f876c4292429badf3caba87",
       "billing.openapi.yaml": "7f8e0cebd5a410d18159daa90fa6dabf70b606a7ff58a50ba1677f17aaccc132",
       "files-api.openapi.yaml": "443b322977bf441bcdef074457b60c3bab629bb6c043291250bbdbf2b697717b",
       "ingest-api.openapi.yaml": "060c8d3706f5f5fdc2edeace0026306aaf8ca939ef1ac4be6feab1e69dba3528",
@@ -12,7 +12,7 @@
       "processing-api.openapi.yaml": "476f6403be0cc0fdef12c32c5343959828dcdcd42cf87cd7d4571e229d39d995",
       "project-secrets.openapi.yaml": "dfdeb6ac0bfc5a439945fc7f76a34d9390a63600b49981cd5de778abfd30927e",
       "schema-registry.openapi.yaml": "3a7d028dd9ee0be937143497254f7539c8795bb28854a2359a1123871fe7a8f5",
-      "support-api.openapi.yaml": "59387a34a31497e3520a2084b015b9d29a66924237fc0bcb35b562e37aa0b118"
+      "support-api.openapi.yaml": "bf4d3eac4ddd454afbc7d5a9d6b945014bf49cddb6d2dd0ddd35653340e41106"
     }
   },
   "operations": [
@@ -799,6 +799,22 @@
       "path": "/api/v1/tenant-storage-locations/{id}",
       "sdk": "required",
       "operationId": "revokeTenantStorageLocation"
+    },
+    {
+      "id": "admin-api GET /.well-known/oauth-protected-resource/mcp",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/.well-known/oauth-protected-resource/mcp",
+      "sdk": "excluded",
+      "reason": "OAuth discovery protocol"
+    },
+    {
+      "id": "admin-api GET /.well-known/oauth-protected-resource/mcp/tenant",
+      "service": "admin-api",
+      "method": "GET",
+      "path": "/.well-known/oauth-protected-resource/mcp/tenant",
+      "sdk": "excluded",
+      "reason": "OAuth discovery protocol"
     },
     {
       "id": "admin-api GET /admin/identities/{id}",
@@ -11088,6 +11104,14 @@
       "service": "admin-api",
       "method": "POST",
       "path": "/internal/company-domains/cover",
+      "sdk": "excluded",
+      "reason": "infrastructure, debug or private internal transport"
+    },
+    {
+      "id": "admin-api POST /internal/error-releases/in-use",
+      "service": "admin-api",
+      "method": "POST",
+      "path": "/internal/error-releases/in-use",
       "sdk": "excluded",
       "reason": "infrastructure, debug or private internal transport"
     },

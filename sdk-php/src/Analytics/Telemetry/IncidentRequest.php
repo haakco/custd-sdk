@@ -12,8 +12,10 @@ namespace HaakCo\Custd\Analytics\Telemetry;
 final readonly class IncidentRequest
 {
     /**
+     * @param string|null $issueUuid Error issue; its trace, site and last-seen time narrow every source.
+     * @param string|null $siteUuid Site; records of another site are never returned.
      * @param string|null $from Start of the window; omitted means 24 hours before to.
-     * @param string|null $to End of the window; omitted means now.
+     * @param string|null $to End of the window; omitted means now, or one hour after the trace or issue.
      */
     public function __construct(
         public ?string $traceId = null,

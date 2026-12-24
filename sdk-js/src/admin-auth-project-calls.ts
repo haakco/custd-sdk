@@ -1043,6 +1043,11 @@ export type AuthProjectDesiredState = {
    */
   profileFields?: AuthProjectProfileField[];
   /**
+   * The app's source repository as owner/name, with more segments for hosts that nest groups. Omitted or null
+   * keeps the stored repository; "" clears it.
+   */
+  repository?: string | null;
+  /**
    * Narrows the sign-in methods the realm offers. Omitted or null keeps the stored set; [] clears it, so the
    * realm offers every method its credential store can complete.
    */
