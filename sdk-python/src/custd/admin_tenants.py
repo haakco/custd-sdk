@@ -12,7 +12,9 @@ from ._wire import (
 from .shared_types import DataSpaceEntitlementState, StorageLimit
 
 # Login address status.
-LoginAddressStatus = Literal["pending", "active", "proof-withdrawn", "dns-removed", "disabled", "releasing"]
+LoginAddressStatus = Literal[
+    "pending", "setting-up", "setup-failed", "active", "proof-withdrawn", "dns-removed", "disabled", "releasing"
+]
 
 # Tenant create request purpose.
 TenantPurpose = Literal["customer", "generated_proof"]

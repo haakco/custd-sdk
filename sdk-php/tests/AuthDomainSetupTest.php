@@ -11,6 +11,7 @@ use HaakCo\Custd\Admin\AuthProject\AuthDomainSetupStep;
 use HaakCo\Custd\Admin\AuthProject\AuthDomainSetupStepName;
 use HaakCo\Custd\Admin\AuthProject\AuthDomainSetupStepReason;
 use HaakCo\Custd\Admin\AuthProject\AuthDomainSetupStepState;
+use HaakCo\Custd\Admin\AuthProject\AuthDomainSetupUsers;
 use HaakCo\Custd\Admin\AuthProject\AuthProjectDomainStatus;
 use HaakCo\Custd\Admin\AuthProject\MintAuthDomainRequest;
 use HaakCo\Custd\Admin\AuthProjectClient;
@@ -56,6 +57,16 @@ final class AuthDomainSetupTest extends TestCase
         self::assertSame(AuthDomainSetupState::FAILED, $failed?->state);
         self::assertSame(AuthDomainSetupStepState::FAILED, $failed->steps[2]->state);
         self::assertSame(AuthDomainSetupStepReason::DNS_RECORD_MISSING, $failed->steps[2]->reason);
+    }
+
+    public function testSetupTellsWhetherPeopleWereRestored(): void
+    {
+        $again = self::read('setUpAgain')->setup;
+        self::assertSame(AuthDomainSetupUsers::RESTORED, $again?->users);
+        self::assertSame(AuthDomainSetupStepReason::PREVIOUS_SERVICE_RESTORING, $again->steps[0]->reason);
+        self::assertSame(AuthDomainSetupUsers::EMPTY, self::read('ready')->setup?->users);
+        self::assertNull(self::read('waitingForSlot')->setup?->users);
+        self::assertSame(AuthProjectDomainStatus::RETIRED, self::read('removed')->status);
     }
 
     public function testAddressWithoutSetupAndValuesANewerCustdAdds(): void

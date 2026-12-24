@@ -534,6 +534,7 @@ const (
 	AuthProjectDomainDNSRemoved     AuthProjectDomainStatus = "dns-removed"
 	AuthProjectDomainDisabled       AuthProjectDomainStatus = "disabled"
 	AuthProjectDomainReleasing      AuthProjectDomainStatus = "releasing"
+	AuthProjectDomainStatusRetired  AuthProjectDomainStatus = "retired"
 )
 
 type AuthDomainImageOverrideSetRequest struct {
@@ -612,6 +613,7 @@ type AuthDomainSetup struct {
 	StartedAt  time.Time             `json:"startedAt"`
 	Steps      []AuthDomainSetupStep `json:"steps"`
 	FinishedAt *time.Time            `json:"finishedAt,omitempty"`
+	Users      AuthDomainSetupUsers  `json:"users,omitempty"`
 }
 
 type AuthDomainSetupState string
@@ -642,12 +644,14 @@ const (
 type AuthDomainSetupStepReason string
 
 const (
-	AuthDomainSetupStepReasonCapacityUnavailable  AuthDomainSetupStepReason = "capacity_unavailable"
-	AuthDomainSetupStepReasonDirectoryUnavailable AuthDomainSetupStepReason = "directory_unavailable"
-	AuthDomainSetupStepReasonServiceUnavailable   AuthDomainSetupStepReason = "service_unavailable"
-	AuthDomainSetupStepReasonDNSRecordMissing     AuthDomainSetupStepReason = "dns_record_missing"
-	AuthDomainSetupStepReasonCertificatePending   AuthDomainSetupStepReason = "certificate_pending"
-	AuthDomainSetupStepReasonLoginPageUnreachable AuthDomainSetupStepReason = "login_page_unreachable"
+	AuthDomainSetupStepReasonCapacityUnavailable      AuthDomainSetupStepReason = "capacity_unavailable"
+	AuthDomainSetupStepReasonDirectoryUnavailable     AuthDomainSetupStepReason = "directory_unavailable"
+	AuthDomainSetupStepReasonServiceUnavailable       AuthDomainSetupStepReason = "service_unavailable"
+	AuthDomainSetupStepReasonDNSRecordMissing         AuthDomainSetupStepReason = "dns_record_missing"
+	AuthDomainSetupStepReasonCertificatePending       AuthDomainSetupStepReason = "certificate_pending"
+	AuthDomainSetupStepReasonLoginPageUnreachable     AuthDomainSetupStepReason = "login_page_unreachable"
+	AuthDomainSetupStepReasonPreviousServiceRestoring AuthDomainSetupStepReason = "previous_service_restoring"
+	AuthDomainSetupStepReasonPreviousServiceErasing   AuthDomainSetupStepReason = "previous_service_erasing"
 )
 
 type AuthDomainSetupStepState string
@@ -657,6 +661,13 @@ const (
 	AuthDomainSetupStepStateInProgress AuthDomainSetupStepState = "in_progress"
 	AuthDomainSetupStepStateDone       AuthDomainSetupStepState = "done"
 	AuthDomainSetupStepStateFailed     AuthDomainSetupStepState = "failed"
+)
+
+type AuthDomainSetupUsers string
+
+const (
+	AuthDomainSetupUsersRestored AuthDomainSetupUsers = "restored"
+	AuthDomainSetupUsersEmpty    AuthDomainSetupUsers = "empty"
 )
 
 type AuthEmptyProject struct {

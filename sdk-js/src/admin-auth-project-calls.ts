@@ -520,6 +520,7 @@ export const AUTH_PROJECT_DOMAIN_STATUSES = {
   dnsRemoved: "dns-removed",
   disabled: "disabled",
   releasing: "releasing",
+  retired: "retired",
 } as const;
 /** Auth domain binding status. */
 export type AuthProjectDomainStatus = (typeof AUTH_PROJECT_DOMAIN_STATUSES)[keyof typeof AUTH_PROJECT_DOMAIN_STATUSES];
@@ -603,6 +604,7 @@ export type AuthProjectDomainSetup = {
   startedAt: string;
   steps: AuthProjectDomainSetupStep[];
   finishedAt?: string;
+  users?: AuthProjectDomainSetupUsers;
 };
 
 /** Auth domain setup state. */
@@ -643,6 +645,8 @@ export const AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS = {
   dnsRecordMissing: "dns_record_missing",
   certificatePending: "certificate_pending",
   loginPageUnreachable: "login_page_unreachable",
+  previousServiceRestoring: "previous_service_restoring",
+  previousServiceErasing: "previous_service_erasing",
 } as const;
 /** Auth domain setup step reason. */
 export type AuthProjectDomainSetupStepReason =
@@ -658,6 +662,15 @@ export const AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES = {
 /** Auth domain setup step state. */
 export type AuthProjectDomainSetupStepState =
   (typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES];
+
+/** Auth domain setup users. */
+export const AUTH_PROJECT_DOMAIN_SETUP_USERS = {
+  restored: "restored",
+  empty: "empty",
+} as const;
+/** Auth domain setup users. */
+export type AuthProjectDomainSetupUsers =
+  (typeof AUTH_PROJECT_DOMAIN_SETUP_USERS)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_USERS];
 
 /** Auth empty project. */
 export type AuthEmptyProject = {

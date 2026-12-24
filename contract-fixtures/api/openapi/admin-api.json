@@ -40782,7 +40782,8 @@
               "proof-withdrawn",
               "dns-removed",
               "disabled",
-              "releasing"
+              "releasing",
+              "retired"
             ],
             "type": "string"
           }
@@ -41005,6 +41006,13 @@
               "$ref": "#/components/schemas/AuthDomainSetupStep"
             },
             "type": "array"
+          },
+          "users": {
+            "enum": [
+              "restored",
+              "empty"
+            ],
+            "type": "string"
           }
         },
         "required": [
@@ -41038,7 +41046,9 @@
               "service_unavailable",
               "dns_record_missing",
               "certificate_pending",
-              "login_page_unreachable"
+              "login_page_unreachable",
+              "previous_service_restoring",
+              "previous_service_erasing"
             ],
             "type": "string"
           },
@@ -53678,6 +53688,8 @@
           "status": {
             "enum": [
               "pending",
+              "setting-up",
+              "setup-failed",
               "active",
               "proof-withdrawn",
               "dns-removed",

@@ -63,6 +63,7 @@ export const AUTH_PROJECT_DOMAIN_STATUSES = {
     dnsRemoved: "dns-removed",
     disabled: "disabled",
     releasing: "releasing",
+    retired: "retired",
 };
 /** Auth domain image override set request component. */
 export const AUTH_PROJECT_DOMAIN_IMAGE_COMPONENTS = {
@@ -104,6 +105,8 @@ export const AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS = {
     dnsRecordMissing: "dns_record_missing",
     certificatePending: "certificate_pending",
     loginPageUnreachable: "login_page_unreachable",
+    previousServiceRestoring: "previous_service_restoring",
+    previousServiceErasing: "previous_service_erasing",
 };
 /** Auth domain setup step state. */
 export const AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES = {
@@ -111,6 +114,11 @@ export const AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES = {
     inProgress: "in_progress",
     done: "done",
     failed: "failed",
+};
+/** Auth domain setup users. */
+export const AUTH_PROJECT_DOMAIN_SETUP_USERS = {
+    restored: "restored",
+    empty: "empty",
 };
 /** Create job request mode. */
 export const APP_PROCESSING_MODES = {

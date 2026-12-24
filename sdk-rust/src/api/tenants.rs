@@ -66,6 +66,10 @@ pub struct LoginAddressLimitUpdateRequest {
 pub enum LoginAddressStatus {
     #[serde(rename = "pending")]
     Pending,
+    #[serde(rename = "setting-up")]
+    SettingUp,
+    #[serde(rename = "setup-failed")]
+    SetupFailed,
     #[serde(rename = "active")]
     Active,
     #[serde(rename = "proof-withdrawn")]
@@ -86,6 +90,8 @@ impl LoginAddressStatus {
     pub fn as_str(self) -> &'static str {
         match self {
             Self::Pending => "pending",
+            Self::SettingUp => "setting-up",
+            Self::SetupFailed => "setup-failed",
             Self::Active => "active",
             Self::ProofWithdrawn => "proof-withdrawn",
             Self::DnsRemoved => "dns-removed",

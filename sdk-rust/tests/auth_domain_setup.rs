@@ -5,7 +5,7 @@ mod support;
 use custd_sdk::{
     AUTH_DOMAIN_LIMIT_REACHED_CODE, ApiError, AuthDomainBinding, AuthDomainBindingStatus,
     AuthDomainMintRequest, AuthDomainSetupState, AuthDomainSetupStepName,
-    AuthDomainSetupStepReason, AuthDomainSetupStepState, CustdClient, Error,
+    AuthDomainSetupStepReason, AuthDomainSetupStepState, AuthDomainSetupUsers, CustdClient, Error,
     LoginAddressLimitUpdateRequest, LoginAddressStatus,
 };
 use support::{FakeServer, answer};
@@ -86,11 +86,26 @@ fn setup_ends_as_ready_or_as_failed_with_a_reason() {
 }
 
 #[test]
+fn setup_tells_whether_people_were_restored() {
+    let again = read("setUpAgain").setup.unwrap();
+    assert_eq!(again.users, Some(AuthDomainSetupUsers::Restored));
+    assert_eq!(
+        again.steps[0].reason,
+        Some(AuthDomainSetupStepReason::PreviousServiceRestoring)
+    );
+    let ready = read("ready").setup.unwrap();
+    assert_eq!(ready.users, Some(AuthDomainSetupUsers::Empty));
+    assert_eq!(read("waitingForSlot").setup.unwrap().users, None);
+    assert_eq!(read("removed").status, AuthDomainBindingStatus::Retired);
+}
+
+#[test]
 fn address_without_setup_and_values_a_newer_custd_adds() {
     assert_eq!(read("withoutSetup").setup, None);
 
     let later = read("addedLater").setup.unwrap();
     assert_eq!(later.state, AuthDomainSetupState::Unknown);
+    assert_eq!(later.users, Some(AuthDomainSetupUsers::Unknown));
     assert_eq!(later.steps[0].name, AuthDomainSetupStepName::Unknown);
     assert_eq!(later.steps[0].state, AuthDomainSetupStepState::Unknown);
     assert_eq!(

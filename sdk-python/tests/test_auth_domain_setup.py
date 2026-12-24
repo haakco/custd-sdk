@@ -46,6 +46,14 @@ class AuthDomainSetupTest(unittest.TestCase):
         self.assertEqual("failed", failed["state"])
         self.assertEqual(("failed", "dns_record_missing"), (failed["steps"][2]["state"], failed["steps"][2]["reason"]))
 
+    def test_setup_tells_whether_people_were_restored(self) -> None:
+        again = read("setUpAgain")["setup"]
+        self.assertEqual("restored", again["users"])
+        self.assertEqual("previous_service_restoring", again["steps"][0]["reason"])
+        self.assertEqual("empty", read("ready")["setup"]["users"])
+        self.assertNotIn("users", read("waitingForSlot")["setup"])
+        self.assertEqual("retired", read("removed")["status"])
+
     def test_address_without_setup_and_values_a_newer_custd_adds(self) -> None:
         self.assertNotIn("setup", read("withoutSetup"))
         self.assertEqual("added-later", read("addedLater")["setup"]["steps"][0]["state"])

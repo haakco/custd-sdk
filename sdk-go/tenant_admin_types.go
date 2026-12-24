@@ -40,6 +40,8 @@ type LoginAddressStatus string
 
 const (
 	LoginAddressStatusPending        LoginAddressStatus = "pending"
+	LoginAddressStatusSettingUp      LoginAddressStatus = "setting-up"
+	LoginAddressStatusSetupFailed    LoginAddressStatus = "setup-failed"
 	LoginAddressStatusActive         LoginAddressStatus = "active"
 	LoginAddressStatusProofWithdrawn LoginAddressStatus = "proof-withdrawn"
 	LoginAddressStatusDNSRemoved     LoginAddressStatus = "dns-removed"

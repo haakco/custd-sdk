@@ -8,12 +8,17 @@ const (
 	// login addresses as it may. Problem.Used and Problem.Limit hold the counts. Retrying does not help
 	// until an address is released or the limit is raised.
 	AuthProjectDomainLimitReachedCode = "auth_domain_limit_reached"
+	// AuthProjectDomainSetUpTooOftenCode is the 409 a bind or mint carries when a name, or the company's
+	// names together, was removed and set up again too often this week. The detail says when it is
+	// possible again.
+	AuthProjectDomainSetUpTooOftenCode = "auth_domain_set_up_too_often"
 	// AuthProjectDomainPausedCode is the 409 an admit or bind carries for a realm the operator
 	// paused. Admission never clears the hold.
 	AuthProjectDomainPausedCode = "auth_domain_paused"
 	// AuthProjectDomainRetiringCode is the 409 a mutation carries while the realm is being retired.
 	AuthProjectDomainRetiringCode = "auth_domain_retiring"
-	// AuthProjectDomainRetiredCode is the terminal 409: a retired realm never binds or admits again.
+	// AuthProjectDomainRetiredCode is the 409 for an environment whose address was removed. Bind or mint
+	// one to turn sign-in on again.
 	AuthProjectDomainRetiredCode = "auth_domain_retired"
 	// AuthProjectDomainSlotUninstalledCode is the 409 an admit carries when the stored claim names
 	// a realm slot this deployment no longer installs. The claim is not silently moved.

@@ -18,4 +18,6 @@ final class AuthDomainSetupStepReason
     public const DNS_RECORD_MISSING = 'dns_record_missing';
     public const CERTIFICATE_PENDING = 'certificate_pending';
     public const LOGIN_PAGE_UNREACHABLE = 'login_page_unreachable';
+    public const PREVIOUS_SERVICE_RESTORING = 'previous_service_restoring';
+    public const PREVIOUS_SERVICE_ERASING = 'previous_service_erasing';
 }

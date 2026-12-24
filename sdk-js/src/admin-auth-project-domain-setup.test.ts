@@ -6,6 +6,8 @@ import {
   AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES,
   AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS,
   AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES,
+  AUTH_PROJECT_DOMAIN_SETUP_USERS,
+  AUTH_PROJECT_DOMAIN_STATUSES,
   type AuthProjectDomainBinding,
   CustdClient,
   CustdRequestError,
@@ -53,6 +55,15 @@ describe("sign-in domain setup", () => {
     const step = failed?.steps.find((one) => one.state === AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES.failed);
     expect(step?.name).toBe(AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES.address);
     expect(step?.reason).toBe(AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS.dnsRecordMissing);
+  });
+
+  it("tells whether people were restored when sign-in is turned on again", async () => {
+    const again = (await read("setUpAgain")).setup;
+    expect(again?.users).toBe(AUTH_PROJECT_DOMAIN_SETUP_USERS.restored);
+    expect(again?.steps[0]?.reason).toBe(AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS.previousServiceRestoring);
+    expect((await read("ready")).setup?.users).toBe(AUTH_PROJECT_DOMAIN_SETUP_USERS.empty);
+    expect((await read("waitingForSlot")).setup?.users).toBeUndefined();
+    expect((await read("removed")).status).toBe(AUTH_PROJECT_DOMAIN_STATUSES.retired);
   });
 
   it("reads an address without setup, and values a newer Custd adds", async () => {

@@ -13,6 +13,8 @@ namespace HaakCo\Custd\Admin\Tenant;
 final class LoginAddressStatus
 {
     public const PENDING = 'pending';
+    public const SETTING_UP = 'setting-up';
+    public const SETUP_FAILED = 'setup-failed';
     public const ACTIVE = 'active';
     public const PROOF_WITHDRAWN = 'proof-withdrawn';
     public const DNS_REMOVED = 'dns-removed';

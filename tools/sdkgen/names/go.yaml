@@ -1148,7 +1148,8 @@ types:
   admin-api:AuthDirectoryStoreEraseApproval: DirectoryStoreEraseApproval
   admin-api:AuthDirectoryStoreEraseApprovalRequest: directoryStoreEraseApprovalRequest
   admin-api:AuthDomainBindingLifecycle: {name: AuthProjectDomainLifecycle, prefix: AuthProjectDomain}
-  admin-api:AuthDomainBindingStatus: {name: AuthProjectDomainStatus, prefix: AuthProjectDomain}
+  # The lifecycle already has AuthProjectDomainRetired.
+  admin-api:AuthDomainBindingStatus: {name: AuthProjectDomainStatus, prefix: AuthProjectDomain, values: {retired: StatusRetired}}
   admin-api:AuthDomainImageOverrideSetRequestComponent: AuthDomainImageComponent
   admin-api:AuthDomainImageOverrideStatusComponent: AuthDomainImageComponent
   admin-api:AuthDomainImagesConvergence: {name: AuthProjectDomainConvergence, prefix: AuthProjectDomain}

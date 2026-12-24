@@ -16,6 +16,7 @@ final readonly class AuthDomainSetup
     /**
      * @param AuthDomainSetupState::* $state
      * @param list<AuthDomainSetupStep> $steps
+     * @param AuthDomainSetupUsers::*|null $users
      */
     public function __construct(
         public bool $slow,
@@ -23,6 +24,7 @@ final readonly class AuthDomainSetup
         public string $state,
         public array $steps,
         public ?string $finishedAt = null,
+        public ?string $users = null,
     ) {
     }
 
@@ -34,6 +36,7 @@ final readonly class AuthDomainSetup
             Fields::string($payload, 'state'),
             array_map(AuthDomainSetupStep::fromPayload(...), Fields::objects($payload, 'steps')),
             Fields::optionalString($payload, 'finishedAt'),
+            Fields::optionalString($payload, 'users'),
         );
     }
 }

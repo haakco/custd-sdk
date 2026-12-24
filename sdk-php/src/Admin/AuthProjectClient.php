@@ -46,13 +46,19 @@ final class AuthProjectClient
      */
     public const AUTH_DOMAIN_LIMIT_REACHED_CODE = "auth_domain_limit_reached";
 
+    /**
+     * A name, or the company's names together, was removed and set up again too often this week. The detail
+     * says when it is possible again.
+     */
+    public const AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE = "auth_domain_set_up_too_often";
+
     /** An operator hold. Admission never clears it. */
     public const AUTH_DOMAIN_PAUSED_CODE = "auth_domain_paused";
 
     /** The realm is being retired, so it accepts no further mutation. */
     public const AUTH_DOMAIN_RETIRING_CODE = "auth_domain_retiring";
 
-    /** Terminal: a retired realm never binds or admits again. */
+    /** The address was removed. Bind or mint one to turn sign-in on again. */
     public const AUTH_DOMAIN_RETIRED_CODE = "auth_domain_retired";
 
     /** The stored claim names a realm slot this deployment no longer installs; it is not moved. */

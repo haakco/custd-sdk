@@ -2,11 +2,13 @@
 export const AUTH_PROJECT_DOMAIN_PROBLEM_CODES = {
     /** The company holds as many login addresses as it may; `used` and `limit` on the problem hold the counts. Final until an address is released or the limit is raised. */
     limitReached: "auth_domain_limit_reached",
+    /** A name, or the company's names together, was removed and set up again too often this week. The detail says when it is possible again. */
+    setUpTooOften: "auth_domain_set_up_too_often",
     /** An operator hold. Admission never clears it. */
     paused: "auth_domain_paused",
     /** The realm is being retired, so it accepts no further change. */
     retiring: "auth_domain_retiring",
-    /** A retired realm never binds or admits again. */
+    /** The address was removed. Bind or mint one to turn sign-in on again. */
     retired: "auth_domain_retired",
     /** The stored claim names a realm slot this deployment no longer installs; it is not moved. */
     slotUninstalled: "auth_domain_slot_uninstalled",

@@ -67,12 +67,30 @@ func TestAuthDomainSetupEnds(t *testing.T) {
 	}
 }
 
+// TestAuthDomainSetUpAgain proves a returning environment tells whether people were restored, and that a
+// removed address reads as retired.
+func TestAuthDomainSetUpAgain(t *testing.T) {
+	again := readSetupBinding(t, "setUpAgain").Setup
+	if again.Users != AuthDomainSetupUsersRestored || again.Steps[0].Reason != AuthDomainSetupStepReasonPreviousServiceRestoring {
+		t.Fatalf("setup = %+v", again)
+	}
+	if users := readSetupBinding(t, "ready").Setup.Users; users != AuthDomainSetupUsersEmpty {
+		t.Fatalf("users = %q", users)
+	}
+	if users := readSetupBinding(t, "waitingForSlot").Setup.Users; users != "" {
+		t.Fatalf("first address users = %q", users)
+	}
+	if removed := readSetupBinding(t, "removed"); removed.Status != AuthProjectDomainStatusRetired || removed.Setup != nil {
+		t.Fatalf("removed = %+v", removed)
+	}
+}
+
 func TestAuthDomainWithoutSetupAndWithLaterValues(t *testing.T) {
 	if setup := readSetupBinding(t, "withoutSetup").Setup; setup != nil {
 		t.Fatalf("setup = %+v, want nil", setup)
 	}
 	later := readSetupBinding(t, "addedLater").Setup
-	if later.State != "added-later" || later.Steps[0].Name != "added-later" || later.Steps[0].Reason != "added-later" {
+	if later.State != "added-later" || later.Users != "added-later" || later.Steps[0].Name != "added-later" || later.Steps[0].Reason != "added-later" {
 		t.Fatalf("setup = %+v", later)
 	}
 }

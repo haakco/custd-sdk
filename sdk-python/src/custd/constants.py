@@ -40,6 +40,7 @@ __all__ = [
     "AUTH_DOMAIN_PAUSED_CODE",
     "AUTH_DOMAIN_RETIRED_CODE",
     "AUTH_DOMAIN_RETIRING_CODE",
+    "AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE",
     "AUTH_DOMAIN_SLOT_UNINSTALLED_CODE",
     "AUTH_DOMAIN_UNAVAILABLE_CODE",
     "AUTH_DOMAIN_UNVERIFIED_CODE",
@@ -453,12 +454,16 @@ AUTH_DOMAIN_LIMIT_REACHED_CODE = "auth_domain_limit_reached"
 
 ``used`` and ``limit`` on the error hold the counts. Final until an address is released or the limit is raised.
 """
+AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE = "auth_domain_set_up_too_often"
+"""A name, or the company's names together, was removed and set up again too often this week.
+
+The detail says when it is possible again."""
 AUTH_DOMAIN_PAUSED_CODE = "auth_domain_paused"
 """An operator hold. Admission never clears it."""
 AUTH_DOMAIN_RETIRING_CODE = "auth_domain_retiring"
 """The realm is being retired, so it accepts no further change."""
 AUTH_DOMAIN_RETIRED_CODE = "auth_domain_retired"
-"""A retired realm never binds or admits again."""
+"""The address was removed. Bind or mint one to turn sign-in on again."""
 AUTH_DOMAIN_SLOT_UNINSTALLED_CODE = "auth_domain_slot_uninstalled"
 """The stored claim names a realm slot this deployment no longer installs; it is not moved."""
 AUTH_DOMAIN_NOT_BOUND_CODE = "auth_domain_not_bound"

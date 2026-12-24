@@ -37,6 +37,8 @@ export type LoginAddressLimitUpdateRequest = {
 /** Login address status. */
 export declare const LOGIN_ADDRESS_STATUSES: {
     readonly pending: "pending";
+    readonly settingUp: "setting-up";
+    readonly setupFailed: "setup-failed";
     readonly active: "active";
     readonly proofWithdrawn: "proof-withdrawn";
     readonly dnsRemoved: "dns-removed";

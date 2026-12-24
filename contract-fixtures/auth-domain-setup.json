@@ -84,7 +84,8 @@
           "startedAt": "2026-12-24T09:00:20Z",
           "finishedAt": "2026-12-24T09:00:24Z"
         }
-      ]
+      ],
+      "users": "empty"
     }
   },
   "failed": {
@@ -176,7 +177,64 @@
           "state": "added-later",
           "reason": "added-later"
         }
-      ]
+      ],
+      "users": "added-later"
     }
+  },
+  "setUpAgain": {
+    "environmentId": "environment-1",
+    "host": "acme-app.auth.custd.com",
+    "issuer": "https://acme-app.auth.custd.com/",
+    "status": "pending",
+    "lifecycle": "unclaimed",
+    "intentRevision": 1,
+    "images": {
+      "expected": {},
+      "running": {},
+      "convergence": "unobserved",
+      "source": "release-default"
+    },
+    "createdAt": "2026-12-24T09:00:00Z",
+    "setup": {
+      "state": "in_progress",
+      "slow": true,
+      "startedAt": "2026-12-24T09:00:00Z",
+      "steps": [
+        {
+          "name": "directory",
+          "state": "in_progress",
+          "reason": "previous_service_restoring",
+          "startedAt": "2026-12-24T09:00:01Z"
+        },
+        {
+          "name": "service",
+          "state": "waiting"
+        },
+        {
+          "name": "address",
+          "state": "waiting"
+        },
+        {
+          "name": "login_page",
+          "state": "waiting"
+        }
+      ],
+      "users": "restored"
+    }
+  },
+  "removed": {
+    "environmentId": "environment-1",
+    "host": "acme-app.auth.custd.com",
+    "issuer": "https://acme-app.auth.custd.com/",
+    "status": "retired",
+    "lifecycle": "retired",
+    "intentRevision": 1,
+    "images": {
+      "expected": {},
+      "running": {},
+      "convergence": "unobserved",
+      "source": "release-default"
+    },
+    "createdAt": "2026-12-24T09:00:00Z"
   }
 }

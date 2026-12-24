@@ -80,6 +80,8 @@ pub enum AuthDomainBindingStatus {
     Disabled,
     #[serde(rename = "releasing")]
     Releasing,
+    #[serde(rename = "retired")]
+    Retired,
     /// A value this SDK version does not know: a newer Custd added it.
     #[serde(other, rename = "unknown")]
     Unknown,
@@ -95,6 +97,7 @@ impl AuthDomainBindingStatus {
             Self::DnsRemoved => "dns-removed",
             Self::Disabled => "disabled",
             Self::Releasing => "releasing",
+            Self::Retired => "retired",
             Self::Unknown => "unknown",
         }
     }
@@ -219,6 +222,8 @@ pub struct AuthDomainSetup {
     pub steps: Vec<AuthDomainSetupStep>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub finished_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub users: Option<AuthDomainSetupUsers>,
 }
 
 /// Auth domain setup state.
@@ -305,6 +310,10 @@ pub enum AuthDomainSetupStepReason {
     CertificatePending,
     #[serde(rename = "login_page_unreachable")]
     LoginPageUnreachable,
+    #[serde(rename = "previous_service_restoring")]
+    PreviousServiceRestoring,
+    #[serde(rename = "previous_service_erasing")]
+    PreviousServiceErasing,
     /// A value this SDK version does not know: a newer Custd added it.
     #[serde(other, rename = "unknown")]
     Unknown,
@@ -320,6 +329,8 @@ impl AuthDomainSetupStepReason {
             Self::DnsRecordMissing => "dns_record_missing",
             Self::CertificatePending => "certificate_pending",
             Self::LoginPageUnreachable => "login_page_unreachable",
+            Self::PreviousServiceRestoring => "previous_service_restoring",
+            Self::PreviousServiceErasing => "previous_service_erasing",
             Self::Unknown => "unknown",
         }
     }
@@ -349,6 +360,29 @@ impl AuthDomainSetupStepState {
             Self::InProgress => "in_progress",
             Self::Done => "done",
             Self::Failed => "failed",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// Auth domain setup users.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthDomainSetupUsers {
+    #[serde(rename = "restored")]
+    Restored,
+    #[serde(rename = "empty")]
+    Empty,
+    /// A value this SDK version does not know: a newer Custd added it.
+    #[serde(other, rename = "unknown")]
+    Unknown,
+}
+
+impl AuthDomainSetupUsers {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Restored => "restored",
+            Self::Empty => "empty",
             Self::Unknown => "unknown",
         }
     }

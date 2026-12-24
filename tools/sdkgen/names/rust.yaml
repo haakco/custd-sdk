@@ -415,6 +415,7 @@ types:
   admin-api:AuthDomainSetupStepName: {unknown: true}
   admin-api:AuthDomainSetupStepReason: {unknown: true}
   admin-api:AuthDomainSetupStepState: {unknown: true}
+  admin-api:AuthDomainSetupUsers: {unknown: true}
   admin-api:LoginAddressStatus: {unknown: true}
   admin-api:AuthProjectEnvironmentCreateRequestAudienceEntitlementMode: AuthProjectCreateRequestAudienceEntitlementMode
   admin-api:AuthProjectEnvironmentCreateRequestIdentityMode: AuthProjectCreateRequestIdentityMode

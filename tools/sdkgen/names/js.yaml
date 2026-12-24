@@ -1063,6 +1063,7 @@ types:
   admin-api:AuthDomainSetupStepName: {name: AuthProjectDomainSetupStepName, const: AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES}
   admin-api:AuthDomainSetupStepReason: {name: AuthProjectDomainSetupStepReason, const: AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS}
   admin-api:AuthDomainSetupStepState: {name: AuthProjectDomainSetupStepState, const: AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES}
+  admin-api:AuthDomainSetupUsers: {name: AuthProjectDomainSetupUsers, const: AUTH_PROJECT_DOMAIN_SETUP_USERS}
   admin-api:LoginAddressStatus: {name: LoginAddressStatus, const: LOGIN_ADDRESS_STATUSES}
   admin-api:AuthEnvironmentReleasedResources: AuthProjectEnvironmentReleasedResources
   admin-api:AuthProjectCreateRequestAudienceEntitlementMode: AuthProjectAudienceEntitlementMode

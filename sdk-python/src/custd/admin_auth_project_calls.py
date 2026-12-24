@@ -65,7 +65,9 @@ AuthProjectProfileEditor = Literal["user", "provider", "administrator"]
 AuthDomainBindingLifecycle = Literal["unclaimed", "admitted", "paused", "retiring", "retired"]
 
 # Auth domain binding status.
-AuthDomainBindingStatus = Literal["pending", "active", "proof-withdrawn", "dns-removed", "disabled", "releasing"]
+AuthDomainBindingStatus = Literal[
+    "pending", "active", "proof-withdrawn", "dns-removed", "disabled", "releasing", "retired"
+]
 
 # Auth domain image override set request component.
 AuthDomainImageOverrideComponent = Literal["gateway", "hydra"]
@@ -93,10 +95,15 @@ AuthDomainSetupStepReason = Literal[
     "dns_record_missing",
     "certificate_pending",
     "login_page_unreachable",
+    "previous_service_restoring",
+    "previous_service_erasing",
 ]
 
 # Auth domain setup step state.
 AuthDomainSetupStepState = Literal["waiting", "in_progress", "done", "failed"]
+
+# Auth domain setup users.
+AuthDomainSetupUsers = Literal["restored", "empty"]
 
 # Auth project create request audience entitlement mode.
 AuthProjectAudienceEntitlementMode = Literal["organisation_membership", "explicit_grants"]
@@ -659,6 +666,7 @@ class AuthDomainSetup(TypedDict):
     startedAt: str
     steps: list[AuthDomainSetupStep]
     finishedAt: NotRequired[str]
+    users: NotRequired[AuthDomainSetupUsers]
 
 
 class AuthDomainBinding(TypedDict):

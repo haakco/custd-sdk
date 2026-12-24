@@ -567,6 +567,10 @@ or `failed`), whether it is `slow`, and four steps in order: `directory`, `servi
 set up before steps were recorded, and for one that is paused or being released. A step, state or reason
 Custd adds later still decodes: as `Unknown` in Rust, and as the plain value elsewhere.
 
+After an address is removed, people cannot sign in and the binding reads as `retired`. Bind or mint an address
+within 3 days and their accounts come back; after that they are erased, and people sign up or are invited again.
+`setup.users` tells which happened: `restored` or `empty`. It is absent for an environment's first address.
+
 Refusals carry stable problem codes, so a caller branches on the code rather than the detail text:
 `AuthProjectDomain…Code` in Go, `AUTH_PROJECT_DOMAIN_PROBLEM_CODES` in JavaScript, `AUTH_DOMAIN_…_CODE` in
 Python and Rust, and `AuthProjectClient::AUTH_DOMAIN_…_CODE` in PHP. `auth_domain_limit_reached` means the
@@ -579,6 +583,9 @@ company holds as many login addresses as it may. Do not retry it. Its counts are
 | Python | `error.used` | `error.limit` |
 | PHP | `$error->problem->used` | `$error->problem->limit` |
 | Rust | `api.used()` | `api.limit()` |
+
+`auth_domain_set_up_too_often` means an address was removed and set up again too often this week. The detail
+text says when it is possible again; there is no field for the time.
 
 `getLoginAddressLimit(slug)` reads a company's limit, how many addresses it holds and which environments
 hold them. `updateLoginAddressLimit(slug, {limit})` changes it and needs platform authority. Both are on

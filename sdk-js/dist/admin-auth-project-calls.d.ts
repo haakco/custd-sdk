@@ -449,6 +449,7 @@ export declare const AUTH_PROJECT_DOMAIN_STATUSES: {
     readonly dnsRemoved: "dns-removed";
     readonly disabled: "disabled";
     readonly releasing: "releasing";
+    readonly retired: "retired";
 };
 /** Auth domain binding status. */
 export type AuthProjectDomainStatus = (typeof AUTH_PROJECT_DOMAIN_STATUSES)[keyof typeof AUTH_PROJECT_DOMAIN_STATUSES];
@@ -520,6 +521,7 @@ export type AuthProjectDomainSetup = {
     startedAt: string;
     steps: AuthProjectDomainSetupStep[];
     finishedAt?: string;
+    users?: AuthProjectDomainSetupUsers;
 };
 /** Auth domain setup state. */
 export declare const AUTH_PROJECT_DOMAIN_SETUP_STATES: {
@@ -554,6 +556,8 @@ export declare const AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS: {
     readonly dnsRecordMissing: "dns_record_missing";
     readonly certificatePending: "certificate_pending";
     readonly loginPageUnreachable: "login_page_unreachable";
+    readonly previousServiceRestoring: "previous_service_restoring";
+    readonly previousServiceErasing: "previous_service_erasing";
 };
 /** Auth domain setup step reason. */
 export type AuthProjectDomainSetupStepReason = (typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS];
@@ -566,6 +570,13 @@ export declare const AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES: {
 };
 /** Auth domain setup step state. */
 export type AuthProjectDomainSetupStepState = (typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES];
+/** Auth domain setup users. */
+export declare const AUTH_PROJECT_DOMAIN_SETUP_USERS: {
+    readonly restored: "restored";
+    readonly empty: "empty";
+};
+/** Auth domain setup users. */
+export type AuthProjectDomainSetupUsers = (typeof AUTH_PROJECT_DOMAIN_SETUP_USERS)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_USERS];
 /** Auth empty project. */
 export type AuthEmptyProject = {
     companyUuid: string | null;
