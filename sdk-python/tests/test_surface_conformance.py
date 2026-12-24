@@ -2430,7 +2430,7 @@ ROUTES: dict[str, RouteCase] = {
     ),
     "admin-api PUT /api/v1/admin/tenants/{slug}/login-address-limit": RouteCase(
         "/api/v1/admin/tenants/acme/login-address-limit",
-        lambda c: c.admin.tenants.update_login_address_limit("acme", {"limit": 12}),
+        lambda c: c.admin.tenants.update_login_address_limit("acme", {"limit": 3}),
     ),
     "admin-api PUT /api/v1/admin/tenants/{slug}/storage-limit": RouteCase(
         "/api/v1/admin/tenants/acme/storage-limit",

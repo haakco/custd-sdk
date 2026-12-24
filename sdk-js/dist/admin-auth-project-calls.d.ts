@@ -428,7 +428,7 @@ export type AuthProjectDomainBinding = {
     certificateExpiresAt?: string;
     dnsTarget?: string;
     observedAt?: string;
-    setup?: AuthProjectDomainSetup;
+    setup?: AuthDomainSetup;
     slotRef?: string;
 };
 /** Auth domain binding lifecycle. */
@@ -515,41 +515,41 @@ export declare const AUTH_PROJECT_DOMAIN_IMAGE_SOURCES: {
 /** Auth domain images source. */
 export type AuthProjectDomainImageSource = (typeof AUTH_PROJECT_DOMAIN_IMAGE_SOURCES)[keyof typeof AUTH_PROJECT_DOMAIN_IMAGE_SOURCES];
 /** Auth domain setup. */
-export type AuthProjectDomainSetup = {
-    state: AuthProjectDomainSetupState;
+export type AuthDomainSetup = {
+    state: AuthDomainSetupState;
     slow: boolean;
     startedAt: string;
-    steps: AuthProjectDomainSetupStep[];
+    steps: AuthDomainSetupStep[];
     finishedAt?: string;
-    users?: AuthProjectDomainSetupUsers;
+    users?: AuthDomainSetupUsers;
 };
 /** Auth domain setup state. */
-export declare const AUTH_PROJECT_DOMAIN_SETUP_STATES: {
+export declare const AUTH_DOMAIN_SETUP_STATES: {
     readonly inProgress: "in_progress";
     readonly ready: "ready";
     readonly failed: "failed";
 };
 /** Auth domain setup state. */
-export type AuthProjectDomainSetupState = (typeof AUTH_PROJECT_DOMAIN_SETUP_STATES)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STATES];
+export type AuthDomainSetupState = (typeof AUTH_DOMAIN_SETUP_STATES)[keyof typeof AUTH_DOMAIN_SETUP_STATES];
 /** Auth domain setup step. */
-export type AuthProjectDomainSetupStep = {
-    name: AuthProjectDomainSetupStepName;
-    state: AuthProjectDomainSetupStepState;
+export type AuthDomainSetupStep = {
+    name: AuthDomainSetupStepName;
+    state: AuthDomainSetupStepState;
     finishedAt?: string;
-    reason?: AuthProjectDomainSetupStepReason;
+    reason?: AuthDomainSetupStepReason;
     startedAt?: string;
 };
 /** Auth domain setup step name. */
-export declare const AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES: {
+export declare const AUTH_DOMAIN_SETUP_STEP_NAMES: {
     readonly directory: "directory";
     readonly service: "service";
     readonly address: "address";
     readonly loginPage: "login_page";
 };
 /** Auth domain setup step name. */
-export type AuthProjectDomainSetupStepName = (typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES];
+export type AuthDomainSetupStepName = (typeof AUTH_DOMAIN_SETUP_STEP_NAMES)[keyof typeof AUTH_DOMAIN_SETUP_STEP_NAMES];
 /** Auth domain setup step reason. */
-export declare const AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS: {
+export declare const AUTH_DOMAIN_SETUP_STEP_REASONS: {
     readonly capacityUnavailable: "capacity_unavailable";
     readonly directoryUnavailable: "directory_unavailable";
     readonly serviceUnavailable: "service_unavailable";
@@ -560,23 +560,23 @@ export declare const AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS: {
     readonly previousServiceErasing: "previous_service_erasing";
 };
 /** Auth domain setup step reason. */
-export type AuthProjectDomainSetupStepReason = (typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS];
+export type AuthDomainSetupStepReason = (typeof AUTH_DOMAIN_SETUP_STEP_REASONS)[keyof typeof AUTH_DOMAIN_SETUP_STEP_REASONS];
 /** Auth domain setup step state. */
-export declare const AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES: {
+export declare const AUTH_DOMAIN_SETUP_STEP_STATES: {
     readonly waiting: "waiting";
     readonly inProgress: "in_progress";
     readonly done: "done";
     readonly failed: "failed";
 };
 /** Auth domain setup step state. */
-export type AuthProjectDomainSetupStepState = (typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES];
+export type AuthDomainSetupStepState = (typeof AUTH_DOMAIN_SETUP_STEP_STATES)[keyof typeof AUTH_DOMAIN_SETUP_STEP_STATES];
 /** Auth domain setup users. */
-export declare const AUTH_PROJECT_DOMAIN_SETUP_USERS: {
+export declare const AUTH_DOMAIN_SETUP_USERS: {
     readonly restored: "restored";
     readonly empty: "empty";
 };
 /** Auth domain setup users. */
-export type AuthProjectDomainSetupUsers = (typeof AUTH_PROJECT_DOMAIN_SETUP_USERS)[keyof typeof AUTH_PROJECT_DOMAIN_SETUP_USERS];
+export type AuthDomainSetupUsers = (typeof AUTH_DOMAIN_SETUP_USERS)[keyof typeof AUTH_DOMAIN_SETUP_USERS];
 /** Auth empty project. */
 export type AuthEmptyProject = {
     companyUuid: string | null;
@@ -935,6 +935,11 @@ export type AuthProjectDesiredState = {
      * it.
      */
     profileFields?: AuthProjectProfileField[];
+    /**
+     * The app's source repository as owner/name, with more segments for hosts that nest groups. Omitted or null
+     * keeps the stored repository; "" clears it.
+     */
+    repository?: string | null;
     /**
      * Narrows the sign-in methods the realm offers. Omitted or null keeps the stored set; [] clears it, so the
      * realm offers every method its credential store can complete.

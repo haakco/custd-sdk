@@ -42,7 +42,7 @@ func TestEnvironmentAuthDomainLifecycle(t *testing.T) {
 			return c.DisableEnvironmentAuthDomain(ctx, projectID, environmentID, options)
 		}},
 		{http.MethodPost, "/release", AuthProjectDomainReleasing, func(c *AuthProjectAdminClient) (*AuthDomainBinding, error) {
-			return c.ReleaseEnvironmentAuthDomain(ctx, projectID, environmentID, ReleaseAuthDomainRequest{}, options)
+			return c.ReleaseEnvironmentAuthDomain(ctx, projectID, environmentID, options)
 		}},
 	} {
 		t.Run(check.method+check.suffix, func(t *testing.T) {
@@ -174,5 +174,19 @@ func TestMintEnvironmentAuthDomain(t *testing.T) {
 	}
 	if binding.Host != "acme-app.auth.custd.com" {
 		t.Fatalf("binding = %+v", binding)
+	}
+}
+
+func TestReleaseEnvironmentAuthDomainAddressNamesTheAddressThatWasRead(t *testing.T) {
+	created := time.Date(2026, 11, 19, 9, 0, 0, 0, time.UTC)
+	doer := newCaptureDoer(http.StatusOK, `{"environmentId":"e","status":"releasing"}`)
+	client := newAdminTestClient(t, doer, "http://localhost:8080")
+	_, err := client.Admin.AuthProjects.ReleaseEnvironmentAuthDomainAddress(t.Context(), "p", "e",
+		ReleaseAuthDomainRequest{CreatedAt: &created}, AuthProjectRequestOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := string(doer.requests[0].Body); got != `{"createdAt":"2026-11-19T09:00:00Z"}` {
+		t.Fatalf("body = %s", got)
 	}
 }

@@ -52,6 +52,9 @@ final class AuthProjectClient
      */
     public const AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE = "auth_domain_set_up_too_often";
 
+    /** An environment still has a login address, so it and its project cannot be deleted. Remove the address first. */
+    public const LOGIN_ADDRESS_HELD_CODE = "login_address_held";
+
     /** An operator hold. Admission never clears it. */
     public const AUTH_DOMAIN_PAUSED_CODE = "auth_domain_paused";
 

@@ -190,6 +190,17 @@ export class SupportClient {
         });
         return supportJson(this.send, "GET", `/support/queue${qs}`, undefined, options);
     }
+    /** Everyone in the company a ticket can be assigned to. */
+    listStaff(options) {
+        return supportJson(this.send, "GET", "/support/staff", undefined, options);
+    }
+    getQueueSummary(options) {
+        return supportJson(this.send, "GET", "/support/queue/summary", undefined, options);
+    }
+    /** A short-lived grant for `watchChannel`, to hear when the company's tickets change. */
+    createQueueLiveGrant(options) {
+        return supportJson(this.send, "POST", "/support/queue/live-grant", undefined, options);
+    }
     getDeskSettings(deskUuid, options) {
         return supportJson(this.send, "GET", `${deskPath(deskUuid)}/settings`, undefined, options);
     }
@@ -254,6 +265,18 @@ export class SupportClient {
     }
     resolveStaffTicket(deskUuid, ticketUuid, options) {
         return supportJson(this.send, "POST", `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/resolve`, undefined, options);
+    }
+    /** Opens a resolved ticket again, such as one resolved by mistake. */
+    reopenStaffTicket(deskUuid, ticketUuid, options) {
+        return supportJson(this.send, "POST", `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/reopen`, undefined, options);
+    }
+    /** Sends a public reply after a few seconds. Until then `cancelScheduledReply` takes it back. */
+    scheduleStaffReply(deskUuid, ticketUuid, request, options) {
+        return supportJson(this.send, "POST", `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/scheduled-replies`, request, options);
+    }
+    /** Takes back a reply that has not been sent and returns its words. */
+    cancelScheduledReply(deskUuid, ticketUuid, scheduledReplyUuid, options) {
+        return supportJson(this.send, "DELETE", `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/scheduled-replies/${encodeURIComponent(requireId(scheduledReplyUuid, "scheduledReplyUuid"))}`, undefined, options);
     }
     saveDraft(deskUuid, ticketUuid, request, options) {
         return supportJson(this.send, "PUT", `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/draft`, request, options);

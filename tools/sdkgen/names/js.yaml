@@ -1057,13 +1057,11 @@ types:
   admin-api:AuthDomainImages: AuthProjectDomainImages
   admin-api:AuthDomainImagesConvergence: {name: AuthProjectDomainConvergence, const: AUTH_PROJECT_DOMAIN_CONVERGENCES}
   admin-api:AuthDomainImagesSource: {name: AuthProjectDomainImageSource, const: AUTH_PROJECT_DOMAIN_IMAGE_SOURCES}
-  admin-api:AuthDomainSetup: AuthProjectDomainSetup
-  admin-api:AuthDomainSetupState: {name: AuthProjectDomainSetupState, const: AUTH_PROJECT_DOMAIN_SETUP_STATES}
-  admin-api:AuthDomainSetupStep: AuthProjectDomainSetupStep
-  admin-api:AuthDomainSetupStepName: {name: AuthProjectDomainSetupStepName, const: AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES}
-  admin-api:AuthDomainSetupStepReason: {name: AuthProjectDomainSetupStepReason, const: AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS}
-  admin-api:AuthDomainSetupStepState: {name: AuthProjectDomainSetupStepState, const: AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES}
-  admin-api:AuthDomainSetupUsers: {name: AuthProjectDomainSetupUsers, const: AUTH_PROJECT_DOMAIN_SETUP_USERS}
+  admin-api:AuthDomainSetupState: {name: AuthDomainSetupState, const: AUTH_DOMAIN_SETUP_STATES}
+  admin-api:AuthDomainSetupStepName: {name: AuthDomainSetupStepName, const: AUTH_DOMAIN_SETUP_STEP_NAMES}
+  admin-api:AuthDomainSetupStepReason: {name: AuthDomainSetupStepReason, const: AUTH_DOMAIN_SETUP_STEP_REASONS}
+  admin-api:AuthDomainSetupStepState: {name: AuthDomainSetupStepState, const: AUTH_DOMAIN_SETUP_STEP_STATES}
+  admin-api:AuthDomainSetupUsers: {name: AuthDomainSetupUsers, const: AUTH_DOMAIN_SETUP_USERS}
   admin-api:LoginAddressStatus: {name: LoginAddressStatus, const: LOGIN_ADDRESS_STATUSES}
   admin-api:AuthEnvironmentReleasedResources: AuthProjectEnvironmentReleasedResources
   admin-api:AuthProjectCreateRequestAudienceEntitlementMode: AuthProjectAudienceEntitlementMode
@@ -1957,6 +1955,9 @@ types:
   analytics-api:SnapshotLabelMetadata: ReportingLabelMetadata
   analytics-api:SourceContribution: ReportingSourceContribution
   analytics-api:SourceDivergence: ReportingSourceDivergence
+  analytics-api:SourceNote: TelemetrySourceNote
+  analytics-api:SourceNoteSource: TelemetrySourceNoteSource
+  analytics-api:SourceNoteState: TelemetrySourceNoteState
   analytics-api:SourceRange: ReportingSourceRange
   analytics-api:SourceSummary: AnalyticsEventSourceSummary
   analytics-api:SourceSummaryName: AnalyticsQuerySource

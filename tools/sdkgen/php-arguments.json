@@ -772,7 +772,8 @@
     "brandSupportUrl",
     "brandPrivacyUrl",
     "accountReturnUrl",
-    "accountReturnLabel"
+    "accountReturnLabel",
+    "repository"
   ],
   "Admin\\AuthProject\\DesiredStateRequest": [
     "desiredState",
@@ -8157,7 +8158,8 @@
     "logs",
     "health",
     "dependencies",
-    "nextCalls"
+    "nextCalls",
+    "sourceNotes"
   ],
   "Analytics\\Telemetry\\IncidentRequest": [
     "traceId",
@@ -8258,6 +8260,11 @@
     "hasMore",
     "source",
     "cursor"
+  ],
+  "Analytics\\Telemetry\\SourceNote": [
+    "reason",
+    "source",
+    "state"
   ],
   "Analytics\\Telemetry\\SpanRecord": [
     "spanId",

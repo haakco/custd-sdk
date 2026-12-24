@@ -763,6 +763,21 @@ func (c *AuthProjectAdminClient) ReleaseEnvironmentAuthDomain(
 	ctx context.Context,
 	projectID string,
 	environmentID string,
+	options AuthProjectRequestOptions,
+) (*AuthDomainBinding, error) {
+	return callFor[AuthDomainBinding](ctx, c.admin.client, apiCall{
+		surface: adminSurface, method: http.MethodPost, path: "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/release",
+		values:  []string{projectID, environmentID},
+		headers: options.headers(),
+	})
+}
+
+// ReleaseEnvironmentAuthDomainAddress sends POST /api/v1/admin/auth-
+// projects/{projectId}/environments/{environmentId}/domain/release: release the authentication domain.
+func (c *AuthProjectAdminClient) ReleaseEnvironmentAuthDomainAddress(
+	ctx context.Context,
+	projectID string,
+	environmentID string,
 	req ReleaseAuthDomainRequest,
 	options AuthProjectRequestOptions,
 ) (*AuthDomainBinding, error) {

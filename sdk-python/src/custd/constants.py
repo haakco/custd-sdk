@@ -77,6 +77,7 @@ __all__ = [
     "INVALID_LOG_HISTORY_RANGE_CODE",
     "INVALID_SCHEDULE_KEY_CODE",
     "INVALID_SCHEDULE_RUN_CODE",
+    "LOGIN_ADDRESS_HELD_CODE",
     "LOG_HISTORY_RANGE_TOO_LONG_CODE",
     "LOG_HISTORY_TOO_OLD_CODE",
     "NOT_PER_ORGANISATION_DATABASE_CODE",
@@ -458,6 +459,8 @@ AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE = "auth_domain_set_up_too_often"
 """A name, or the company's names together, was removed and set up again too often this week.
 
 ``RequestError.retry_at`` says when it is possible again."""
+LOGIN_ADDRESS_HELD_CODE = "login_address_held"
+"""An environment still has a login address, so it and its project cannot be deleted. Remove the address first."""
 AUTH_DOMAIN_PAUSED_CODE = "auth_domain_paused"
 """An operator hold. Admission never clears it."""
 AUTH_DOMAIN_RETIRING_CODE = "auth_domain_retiring"

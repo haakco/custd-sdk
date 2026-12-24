@@ -10,3 +10,7 @@ const AuthProjectHostingRemovalIncompleteCode = "hosting_removal_incomplete"
 // release write reaches an environment whose deletion has started. Repeat the
 // delete to finish it; the environment accepts no further releases.
 const AuthProjectEnvironmentDeletingCode = "environment_deleting"
+
+// AuthProjectLoginAddressHeldCode is the 409 an environment or project delete carries while an environment
+// still has a login address. Nothing was deleted; remove the address first.
+const AuthProjectLoginAddressHeldCode = "login_address_held"

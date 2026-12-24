@@ -178,6 +178,55 @@ final class Client
         ));
     }
 
+    /** Opens a resolved ticket again, such as one resolved by mistake. */
+    public function reopenStaffTicket(string $deskUuid, string $ticketUuid): StaffTicket
+    {
+        return StaffTicket::fromPayload($this->http->object('POST', self::deskPath($deskUuid) . '/staff/tickets/' . rawurlencode(self::requireId($ticketUuid, 'ticketUuid')) . '/reopen'));
+    }
+
+    /** Sends a public reply after a few seconds. Until then cancelScheduledReply takes it back. */
+    public function scheduleStaffReply(
+        string $deskUuid,
+        string $ticketUuid,
+        ScheduleStaffReplyRequest $request,
+        string $idempotencyKey,
+    ): ScheduledReply {
+        return ScheduledReply::fromPayload($this->http->object(
+            'POST',
+            self::deskPath($deskUuid) . '/staff/tickets/' . rawurlencode(self::requireId($ticketUuid, 'ticketUuid')) . '/scheduled-replies',
+            [],
+            $request->serialise(),
+            $idempotencyKey,
+        ));
+    }
+
+    /** Takes back a reply that has not been sent and returns its words. */
+    public function cancelScheduledReply(string $deskUuid, string $ticketUuid, string $scheduledReplyUuid): ScheduledReply
+    {
+        return ScheduledReply::fromPayload($this->http->object(
+            'DELETE',
+            self::deskPath($deskUuid) . '/staff/tickets/' . rawurlencode(self::requireId($ticketUuid, 'ticketUuid')) . '/scheduled-replies/'
+                . rawurlencode(self::requireId($scheduledReplyUuid, 'scheduledReplyUuid')),
+        ));
+    }
+
+    /** Everyone in the company a ticket can be assigned to. */
+    public function listStaff(): ListStaffResponse
+    {
+        return ListStaffResponse::fromPayload($this->http->object('GET', '/api/v1/support/staff'));
+    }
+
+    public function getQueueSummary(): QueueSummary
+    {
+        return QueueSummary::fromPayload($this->http->object('GET', '/api/v1/support/queue/summary'));
+    }
+
+    /** A short-lived grant to watch the company's tickets for changes. */
+    public function createQueueLiveGrant(): QueueLiveGrant
+    {
+        return QueueLiveGrant::fromPayload($this->http->object('POST', '/api/v1/support/queue/live-grant'));
+    }
+
     public function saveDraft(string $deskUuid, string $ticketUuid, SaveDraftRequest $request): StaffDraft
     {
         return StaffDraft::fromPayload($this->http->object(

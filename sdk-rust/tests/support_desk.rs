@@ -11,11 +11,11 @@ use custd_sdk::{
     CustdClient, LinkSupportTicketAccountRequest, ListSupportQueueOptions,
     ListSupportTicketsOptions, MarkSupportTicketReadRequest, MoveSupportTicketMailboxRequest,
     OpenSupportStaffTicketRequest, OpenSupportTicketRequest, ReplySupportStaffTicketRequest,
-    ResolveSupportTicketRequest, SaveSupportDraftRequest, SendSupportSourceTestRequest,
-    SupportAccount, SupportActiveWriter, SupportActorUser, SupportDesk, SupportEnvironmentClient,
-    SupportMailbox, SupportPublicMessage, SupportStaffQueueItem, SupportStaffTicket,
-    UpdateEnvironmentServerCredentialRequest, UpdateSupportDeskSettingsInput,
-    UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
+    ResolveSupportTicketRequest, SaveSupportDraftRequest, ScheduleSupportStaffReplyRequest,
+    SendSupportSourceTestRequest, SupportAccount, SupportActiveWriter, SupportActorUser,
+    SupportDesk, SupportEnvironmentClient, SupportMailbox, SupportPublicMessage,
+    SupportStaffQueueItem, SupportStaffTicket, UpdateEnvironmentServerCredentialRequest,
+    UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
 };
 use serde_json::{Value, json};
 use support::{Answer, FakeServer, answer};
@@ -988,6 +988,61 @@ fn a_support_path_value_that_would_address_another_route_is_refused_before_sendi
         let staff_email = staff.set_support_ticket_email_staff(value, true).map(drop);
         for refused in [environment, ticket, desk, desk_ticket, staff_email] {
             assert_eq!(refused.unwrap_err().code, "invalid_input", "{value:?}");
+        }
+    }
+}
+
+#[test]
+fn works_an_inbox_and_takes_a_reply_back() {
+    let staff = fixture_root()["staff"].clone();
+    let body = |name: &str| staff[name].to_string();
+    let server = FakeServer::start(vec![
+        answer(200, &body("staffMembersResponse")),
+        answer(200, &body("queueSummaryResponse")),
+        answer(200, &body("queueLiveGrantResponse")),
+        answer(
+            200,
+            &staff["staffTicketDetailResponse"]["ticket"].to_string(),
+        ),
+        answer(202, &body("scheduledReplyResponse")),
+        answer(200, &body("scheduledReplyResponse")),
+    ]);
+    let client = CustdClient::new(&server.base_url, "staff-token");
+
+    assert!(client.list_support_staff().unwrap().items[0].is_you);
+    assert_eq!(client.get_support_queue_summary().unwrap().unread, 3);
+    assert_eq!(
+        client.create_support_queue_live_grant().unwrap().channel,
+        "inbox"
+    );
+    client
+        .reopen_support_staff_ticket("desk-1", "ticket-1")
+        .unwrap();
+    let request: ScheduleSupportStaffReplyRequest =
+        serde_json::from_value(json!({ "text": "All fixed.", "resolve": true })).unwrap();
+    let held = client
+        .schedule_support_staff_reply("desk-1", "ticket-1", &request, "idem-1")
+        .unwrap();
+    let returned = client
+        .cancel_support_scheduled_reply("desk-1", "ticket-1", &held.scheduled_reply_uuid)
+        .unwrap();
+    assert_eq!(returned.text, "All fixed.");
+
+    let ticket = "/api/v1/support/desks/desk-1/staff/tickets/ticket-1";
+    for (method, target) in [
+        ("GET", "/api/v1/support/staff".to_string()),
+        ("GET", "/api/v1/support/queue/summary".to_string()),
+        ("POST", "/api/v1/support/queue/live-grant".to_string()),
+        ("POST", format!("{ticket}/reopen")),
+        ("POST", format!("{ticket}/scheduled-replies")),
+        ("DELETE", format!("{ticket}/scheduled-replies/scheduled-1")),
+    ] {
+        let sent = server.next();
+        assert_eq!((sent.method.as_str(), &sent.target), (method, &target));
+        if target.ends_with("/scheduled-replies") {
+            let sent_body: Value = serde_json::from_str(&sent.body).unwrap();
+            assert_eq!(sent_body["text"], "All fixed.");
+            assert_eq!(sent_body["resolve"], true);
         }
     }
 }

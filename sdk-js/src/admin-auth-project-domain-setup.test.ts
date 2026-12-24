@@ -1,12 +1,12 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  AUTH_DOMAIN_SETUP_STATES,
+  AUTH_DOMAIN_SETUP_STEP_NAMES,
+  AUTH_DOMAIN_SETUP_STEP_REASONS,
+  AUTH_DOMAIN_SETUP_STEP_STATES,
+  AUTH_DOMAIN_SETUP_USERS,
   AUTH_PROJECT_DOMAIN_PROBLEM_CODES,
-  AUTH_PROJECT_DOMAIN_SETUP_STATES,
-  AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES,
-  AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS,
-  AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES,
-  AUTH_PROJECT_DOMAIN_SETUP_USERS,
   AUTH_PROJECT_DOMAIN_STATUSES,
   type AuthProjectDomainBinding,
   CustdClient,
@@ -38,30 +38,30 @@ describe("sign-in domain setup", () => {
 
     expect(binding.slotRef).toBeUndefined();
     expect(binding.status).toBe("pending");
-    expect(binding.setup?.state).toBe(AUTH_PROJECT_DOMAIN_SETUP_STATES.inProgress);
+    expect(binding.setup?.state).toBe(AUTH_DOMAIN_SETUP_STATES.inProgress);
     expect(binding.setup?.slow).toBe(true);
-    expect(binding.setup?.steps.map((step) => step.name)).toEqual(Object.values(AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES));
-    expect(binding.setup?.steps[0]?.reason).toBe(AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS.capacityUnavailable);
+    expect(binding.setup?.steps.map((step) => step.name)).toEqual(Object.values(AUTH_DOMAIN_SETUP_STEP_NAMES));
+    expect(binding.setup?.steps[0]?.reason).toBe(AUTH_DOMAIN_SETUP_STEP_REASONS.capacityUnavailable);
     expect(binding.setup?.steps[1]).toEqual({ name: "service", state: "waiting" });
   });
 
   it("ends as ready, or as failed with a named step and reason", async () => {
     const ready = (await read("ready")).setup;
-    expect(ready?.state).toBe(AUTH_PROJECT_DOMAIN_SETUP_STATES.ready);
+    expect(ready?.state).toBe(AUTH_DOMAIN_SETUP_STATES.ready);
     expect(ready?.finishedAt).toBe("2026-12-24T09:00:24Z");
 
     const failed = (await read("failed")).setup;
-    expect(failed?.state).toBe(AUTH_PROJECT_DOMAIN_SETUP_STATES.failed);
-    const step = failed?.steps.find((one) => one.state === AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES.failed);
-    expect(step?.name).toBe(AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES.address);
-    expect(step?.reason).toBe(AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS.dnsRecordMissing);
+    expect(failed?.state).toBe(AUTH_DOMAIN_SETUP_STATES.failed);
+    const step = failed?.steps.find((one) => one.state === AUTH_DOMAIN_SETUP_STEP_STATES.failed);
+    expect(step?.name).toBe(AUTH_DOMAIN_SETUP_STEP_NAMES.address);
+    expect(step?.reason).toBe(AUTH_DOMAIN_SETUP_STEP_REASONS.dnsRecordMissing);
   });
 
   it("tells whether people were restored when sign-in is turned on again", async () => {
     const again = (await read("setUpAgain")).setup;
-    expect(again?.users).toBe(AUTH_PROJECT_DOMAIN_SETUP_USERS.restored);
-    expect(again?.steps[0]?.reason).toBe(AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS.previousServiceRestoring);
-    expect((await read("ready")).setup?.users).toBe(AUTH_PROJECT_DOMAIN_SETUP_USERS.empty);
+    expect(again?.users).toBe(AUTH_DOMAIN_SETUP_USERS.restored);
+    expect(again?.steps[0]?.reason).toBe(AUTH_DOMAIN_SETUP_STEP_REASONS.previousServiceRestoring);
+    expect((await read("ready")).setup?.users).toBe(AUTH_DOMAIN_SETUP_USERS.empty);
     expect((await read("waitingForSlot")).setup?.users).toBeUndefined();
     expect((await read("removed")).status).toBe(AUTH_PROJECT_DOMAIN_STATUSES.retired);
   });

@@ -1,9 +1,11 @@
-/** Problem codes the sign-in domain calls answer with. Branch on `CustdRequestError.code`, not on the detail text. */
+/** Problem codes about a sign-in domain. Branch on `CustdRequestError.code`, not on the detail text. */
 export declare const AUTH_PROJECT_DOMAIN_PROBLEM_CODES: {
     /** The company holds as many login addresses as it may; `used` and `limit` on the problem hold the counts. Final until an address is released or the limit is raised. */
     readonly limitReached: "auth_domain_limit_reached";
     /** A name, or the company's names together, was removed and set up again too often this week. `retryAt` on the problem says when it is possible again. */
     readonly setUpTooOften: "auth_domain_set_up_too_often";
+    /** An environment still has a login address, so it and its project cannot be deleted. Remove the address first. */
+    readonly loginAddressHeld: "login_address_held";
     /** An operator hold. Admission never clears it. */
     readonly paused: "auth_domain_paused";
     /** The realm is being retired, so it accepts no further change. */
@@ -31,5 +33,5 @@ export declare const AUTH_PROJECT_DOMAIN_PROBLEM_CODES: {
     /** An override that does not name one component, one exact image and an expiry within 24 hours. */
     readonly imageOverrideInvalid: "auth_domain_image_override_invalid";
 };
-/** One of the problem codes the sign-in domain calls answer with. */
+/** One of the problem codes about a sign-in domain. */
 export type AuthProjectDomainProblemCode = (typeof AUTH_PROJECT_DOMAIN_PROBLEM_CODES)[keyof typeof AUTH_PROJECT_DOMAIN_PROBLEM_CODES];

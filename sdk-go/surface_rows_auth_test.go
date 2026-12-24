@@ -239,8 +239,7 @@ var authProjectSurfaceRows = []surfaceRow{
 		id:   "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/release",
 		path: "/api/v1/admin/auth-projects/a1/environments/a2/domain/release",
 		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.AuthProjects.ReleaseEnvironmentAuthDomain(
-				context.Background(), "a1", "a2", ReleaseAuthDomainRequest{}, AuthProjectRequestOptions{})
+			_, err := e.client.Admin.AuthProjects.ReleaseEnvironmentAuthDomain(context.Background(), "a1", "a2", AuthProjectRequestOptions{})
 			return err
 		},
 	},

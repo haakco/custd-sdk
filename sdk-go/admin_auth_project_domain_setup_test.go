@@ -134,11 +134,11 @@ func TestReleaseNamesTheAddress(t *testing.T) {
 	projects := client.Admin.AuthProjects
 
 	released, err := projects.ReleaseEnvironmentAuthDomain(
-		t.Context(), "project-1", "environment-1", ReleaseAuthDomainRequest{}, AuthProjectRequestOptions{})
+		t.Context(), "project-1", "environment-1", AuthProjectRequestOptions{})
 	if err != nil {
 		t.Fatalf("release the current address: %v", err)
 	}
-	if _, err := projects.ReleaseEnvironmentAuthDomain(t.Context(), "project-1", "environment-1",
+	if _, err := projects.ReleaseEnvironmentAuthDomainAddress(t.Context(), "project-1", "environment-1",
 		ReleaseAuthDomainRequest{CreatedAt: &released.CreatedAt}, AuthProjectRequestOptions{}); err != nil {
 		t.Fatalf("release a named address: %v", err)
 	}

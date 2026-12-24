@@ -281,7 +281,7 @@ jobs:
       - name: Verify PHP 8.4
         run: php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== "8.4") { fwrite(STDERR, "Expected PHP 8.4; got " . PHP_VERSION . PHP_EOL); exit(1); }'
       - name: Install Laravel package dependencies
-        run: cd laravel-package && composer install
+        run: bash scripts/install-laravel-package.sh
       - name: Test Laravel package
         run: cd laravel-package && composer test
 

@@ -81,13 +81,14 @@ test-php:
   cd sdk-php && composer analyse
   cd sdk-php && composer format-check
   composer test
-  # The framework packages resolve haakco/custd-sdk from its released tag, so these
-  # suites pass only against a release that carries the classes they use. They run
-  # here because leaving them unrunnable is how the Laravel and WordPress packages
-  # kept a `haakco/custd-sdk` range that no longer admitted any released version.
-  # Their lockfiles are not committed by design, hence `update` rather than install.
-  cd laravel-package && composer update --no-interaction --no-progress
+  # The Laravel suite runs against this checkout's SDK.
+  bash scripts/install-laravel-package.sh
   cd laravel-package && composer test
+  # The WordPress package resolves haakco/custd-sdk from its released tag, so its
+  # suite passes only against a release that carries the classes it uses. It runs
+  # here because leaving it unrunnable is how the framework packages kept a
+  # `haakco/custd-sdk` range that no longer admitted any released version.
+  # Its lockfile is not committed by design, hence `update` rather than install.
   cd wordpress-plugin && composer update --no-interaction --no-progress
   cd wordpress-plugin && composer test
 

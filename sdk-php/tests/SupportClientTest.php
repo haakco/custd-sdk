@@ -29,6 +29,7 @@ use HaakCo\Custd\Support\OpenTicketRequest;
 use HaakCo\Custd\Support\ReplyStaffTicketRequest;
 use HaakCo\Custd\Support\ResolveTicketRequest;
 use HaakCo\Custd\Support\SaveDraftRequest;
+use HaakCo\Custd\Support\ScheduleStaffReplyRequest;
 use HaakCo\Custd\Support\SendSourceTestRequest;
 use HaakCo\Custd\Support\SupportActor;
 use HaakCo\Custd\Support\SupportException;
@@ -487,6 +488,49 @@ final class SupportClientTest extends TestCase
         self::assertSame('DELETE', $calls[17]['method']);
         self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/staff/accounts/{$ids['accountId']}", $calls[17]['url']);
         self::assertSame(self::BASE . "/api/v1/support/desks/{$d}/exports/{$ids['exportUuid']}?download=true", $calls[18]['url']);
+    }
+
+    public function testWorksAnInboxAndTakesAReplyBack(): void
+    {
+        $staff = self::loadFixture()['staff'];
+        $api = self::BASE . '/api/v1/support';
+        $ticket = $api . '/desks/desk-1/staff/tickets/ticket-1';
+        $answers = [
+            $api . '/staff' => $staff['staffMembersResponse'],
+            $api . '/queue/summary' => $staff['queueSummaryResponse'],
+            $api . '/queue/live-grant' => $staff['queueLiveGrantResponse'],
+            $ticket . '/reopen' => $staff['staffTicketDetailResponse']['ticket'],
+            $ticket . '/scheduled-replies' => $staff['scheduledReplyResponse'],
+            $ticket . '/scheduled-replies/scheduled-1' => $staff['scheduledReplyResponse'],
+        ];
+        $sent = [];
+        $transport = static function (string $method, string $url, mixed $payload) use (&$sent, $answers): array {
+            $sent[] = [$method, $url, $payload];
+
+            return ['status' => 200, 'headers' => ['content-type' => 'application/json'], 'body' => self::encode($answers[$url])];
+        };
+        $support = (new CustdClient(self::BASE, 'staff-token', ['admin_http_client' => $transport]))->support();
+
+        self::assertTrue($support->listStaff()->items[0]->isYou);
+        self::assertSame(3, $support->getQueueSummary()->unread);
+        self::assertSame('inbox', $support->createQueueLiveGrant()->channel);
+        $support->reopenStaffTicket('desk-1', 'ticket-1');
+        $request = new ScheduleStaffReplyRequest(new ReplyStaffTicketRequest('All fixed.'), true);
+        $held = $support->scheduleStaffReply('desk-1', 'ticket-1', $request, 'idem-1');
+        self::assertSame(['file-1'], $held->attachmentUuids);
+        self::assertSame('All fixed.', $support->cancelScheduledReply('desk-1', 'ticket-1', $held->scheduledReplyUuid)->text);
+        self::assertSame(
+            [
+                ['GET', $api . '/staff'],
+                ['GET', $api . '/queue/summary'],
+                ['POST', $api . '/queue/live-grant'],
+                ['POST', $ticket . '/reopen'],
+                ['POST', $ticket . '/scheduled-replies'],
+                ['DELETE', $ticket . '/scheduled-replies/scheduled-1'],
+            ],
+            array_map(static fn (array $call): array => array_slice($call, 0, 2), $sent),
+        );
+        self::assertSame('{"text":"All fixed.","resolve":true}', $sent[4][2]);
     }
 
     public function testListsAndChangesWhoGetsTicketEmails(): void

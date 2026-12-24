@@ -85,20 +85,20 @@ export const AUTH_PROJECT_DOMAIN_IMAGE_SOURCES = {
     undeclared: "undeclared",
 };
 /** Auth domain setup state. */
-export const AUTH_PROJECT_DOMAIN_SETUP_STATES = {
+export const AUTH_DOMAIN_SETUP_STATES = {
     inProgress: "in_progress",
     ready: "ready",
     failed: "failed",
 };
 /** Auth domain setup step name. */
-export const AUTH_PROJECT_DOMAIN_SETUP_STEP_NAMES = {
+export const AUTH_DOMAIN_SETUP_STEP_NAMES = {
     directory: "directory",
     service: "service",
     address: "address",
     loginPage: "login_page",
 };
 /** Auth domain setup step reason. */
-export const AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS = {
+export const AUTH_DOMAIN_SETUP_STEP_REASONS = {
     capacityUnavailable: "capacity_unavailable",
     directoryUnavailable: "directory_unavailable",
     serviceUnavailable: "service_unavailable",
@@ -109,14 +109,14 @@ export const AUTH_PROJECT_DOMAIN_SETUP_STEP_REASONS = {
     previousServiceErasing: "previous_service_erasing",
 };
 /** Auth domain setup step state. */
-export const AUTH_PROJECT_DOMAIN_SETUP_STEP_STATES = {
+export const AUTH_DOMAIN_SETUP_STEP_STATES = {
     waiting: "waiting",
     inProgress: "in_progress",
     done: "done",
     failed: "failed",
 };
 /** Auth domain setup users. */
-export const AUTH_PROJECT_DOMAIN_SETUP_USERS = {
+export const AUTH_DOMAIN_SETUP_USERS = {
     restored: "restored",
     empty: "empty",
 };

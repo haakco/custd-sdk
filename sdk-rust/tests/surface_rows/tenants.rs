@@ -42,6 +42,23 @@ pub fn rows() -> Vec<Row> {
             |c| drop(c.custd.finalize_tenant("s-1", 7)),
         ),
         row(
+            "admin-api GET /api/v1/admin/tenants/{slug}/login-address-limit",
+            "/api/v1/admin/tenants/s-1/login-address-limit",
+            |c| drop(c.custd.get_login_address_limit("s-1")),
+            round_trip::<LoginAddressLimit>,
+        ),
+        row(
+            "admin-api PUT /api/v1/admin/tenants/{slug}/login-address-limit",
+            "/api/v1/admin/tenants/s-1/login-address-limit",
+            |c| {
+                drop(c.custd.update_login_address_limit(
+                    "s-1",
+                    &body::<LoginAddressLimitUpdateRequest>(r#"{"limit":3}"#),
+                ))
+            },
+            round_trip::<LoginAddressLimit>,
+        ),
+        row(
             "admin-api PUT /api/v1/admin/tenants/{slug}/storage-limit",
             "/api/v1/admin/tenants/s-1/storage-limit",
             |c| {
@@ -62,23 +79,6 @@ pub fn rows() -> Vec<Row> {
                 drop(c.custd.update_data_space_entitlement("s-1", &body::<DataSpaceEntitlementUpdateRequest>(r#"{"enabled":true,"maxActiveDataSpaces":1,"maxActiveProducersPerDataSpace":1}"#)))
             },
             round_trip::<DataSpaceEntitlementState>,
-        ),
-        row(
-            "admin-api GET /api/v1/admin/tenants/{slug}/login-address-limit",
-            "/api/v1/admin/tenants/s-1/login-address-limit",
-            |c| drop(c.custd.get_login_address_limit("s-1")),
-            round_trip::<LoginAddressLimit>,
-        ),
-        row(
-            "admin-api PUT /api/v1/admin/tenants/{slug}/login-address-limit",
-            "/api/v1/admin/tenants/s-1/login-address-limit",
-            |c| {
-                drop(c.custd.update_login_address_limit(
-                    "s-1",
-                    &body::<LoginAddressLimitUpdateRequest>(r#"{"limit":12}"#),
-                ))
-            },
-            round_trip::<LoginAddressLimit>,
         ),
     ]
 }

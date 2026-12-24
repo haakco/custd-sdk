@@ -268,7 +268,7 @@ operations:
   setAuthProjectDomainImageOverride: {method: SetDomainImageOverride}
   clearAuthProjectDomainImageOverride: {method: ClearDomainImageOverride}
   mintAuthProjectDomain: {method: MintDomain}
-  releaseAuthProjectDomain: {method: ReleaseEnvironmentAuthDomain}
+  releaseAuthProjectDomain: {method: ReleaseEnvironmentAuthDomain, with_body: ReleaseEnvironmentAuthDomainAddress}
   retryAuthProjectDomain: {method: RetryEnvironmentAuthDomain}
   # auth_project_releases
   createAuthProjectAppRelease: {method: CreateAppRelease}
@@ -1148,7 +1148,6 @@ types:
   admin-api:AuthDirectoryStoreEraseApproval: DirectoryStoreEraseApproval
   admin-api:AuthDirectoryStoreEraseApprovalRequest: directoryStoreEraseApprovalRequest
   admin-api:AuthDomainBindingLifecycle: {name: AuthProjectDomainLifecycle, prefix: AuthProjectDomain}
-  # The lifecycle already has AuthProjectDomainRetired.
   admin-api:AuthDomainBindingStatus: {name: AuthProjectDomainStatus, prefix: AuthProjectDomain, values: {retired: StatusRetired}}
   admin-api:AuthDomainImageOverrideSetRequestComponent: AuthDomainImageComponent
   admin-api:AuthDomainImageOverrideStatusComponent: AuthDomainImageComponent
@@ -2531,6 +2530,9 @@ types:
   analytics-api:SnapshotColumn: ReportingSnapshotColumn
   analytics-api:SnapshotDatasetSchema: ReportingSnapshotDatasetSchema
   analytics-api:SourceContributionAvailability: ReconciliationAvailability
+  analytics-api:SourceNote: TelemetrySourceNote
+  analytics-api:SourceNoteSource: TelemetrySourceNoteSource
+  analytics-api:SourceNoteState: TelemetrySourceNoteState
   analytics-api:SourceReconciliationMode: SourceSelectionMode
   analytics-api:SourceSummary:
     name: AnalyticsEventSourceSummary

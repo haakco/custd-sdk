@@ -1255,6 +1255,9 @@ types:
   analytics-api:SourceContribution: ReportingSourceContribution
   analytics-api:SourceContributionAvailability: ReportingReconciliationResultAvailability
   analytics-api:SourceDivergence: ReportingSourceDivergence
+  analytics-api:SourceNote: TelemetrySourceNote
+  analytics-api:SourceNoteSource: TelemetrySourceNoteSource
+  analytics-api:SourceNoteState: TelemetrySourceNoteState
   analytics-api:SourceRange: ReportingSourceRange
   analytics-api:SourceReconciliation: ReportingPackSourceReconciliation
   analytics-api:SourceSeries: ReportingPackSourceSeries

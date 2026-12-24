@@ -102,6 +102,14 @@ __all__ = [
     "SupportStaffTicket",
     "SupportStaffTicketDetail",
     "SupportStaffTicketEvent",
+    "ListSupportStaffResponse",
+    "ScheduleSupportStaffReplyRequest",
+    "SupportQueueLiveGrant",
+    "SupportQueueSummary",
+    "SupportReplyRules",
+    "SupportScheduledReply",
+    "SupportStaffMember",
+    "SupportTicketViewer",
     "SupportTicketEmailStaff",
     "SupportTicketEmailStaffMember",
     "SupportTicketLink",
@@ -489,6 +497,7 @@ class SupportStaffQueueItem(TypedDict):
     mailboxName: str
     unreadCount: int
     hasFailedDelivery: NotRequired[bool]
+    colleagueViewing: NotRequired[bool]
 
 
 class ListSupportQueueResponse(TypedDict):
@@ -563,6 +572,64 @@ class SupportDelivery(TypedDict):
     failedAt: NotRequired[str]
 
 
+class SupportTicketViewer(TypedDict):
+    """Another member of staff who has the ticket open."""
+
+    staffUserUuid: str
+    seenAt: str
+    name: NotRequired[str]
+
+
+class SupportReplyRules(TypedDict):
+    """What the ticket's channel (`email` or `product`) allows in a public reply."""
+
+    channelSlug: str
+    maxTextChars: int
+    maxFiles: int
+    maxFileBytes: int
+    stayAfterSend: bool
+
+
+class SupportStaffMember(TypedDict):
+    """One person a ticket can be assigned to."""
+
+    userUuid: str
+    name: str
+    isYou: bool
+
+
+class ListSupportStaffResponse(TypedDict):
+    items: list[SupportStaffMember]
+
+
+class SupportQueueSummary(TypedDict):
+    """The company's open tickets, counted for the caller."""
+
+    waiting: int
+    mine: int
+    unassigned: int
+    unread: int
+
+
+class SupportQueueLiveGrant(TypedDict):
+    """Lets a page hear that the company's tickets changed. It carries no ticket content."""
+
+    channel: str
+    token: str
+    expiresAt: str
+
+
+class SupportScheduledReply(TypedDict):
+    """A reply that is waiting to be sent."""
+
+    scheduledReplyUuid: str
+    ticketUuid: str
+    sendAt: str
+    text: str
+    attachmentUuids: list[str]
+    resolve: bool
+
+
 class SupportStaffTicketDetail(TypedDict):
     ticket: SupportStaffTicket
     participants: list[SupportRequester]
@@ -574,6 +641,8 @@ class SupportStaffTicketDetail(TypedDict):
     deliveries: list[SupportDelivery]
     attachments: list[SupportAttachment]
     unreadCount: int
+    viewers: NotRequired[list[SupportTicketViewer]]
+    replyRules: NotRequired[SupportReplyRules]
 
 
 class ReplySupportStaffTicketRequest(TypedDict):
@@ -581,6 +650,12 @@ class ReplySupportStaffTicketRequest(TypedDict):
     attachmentUuids: NotRequired[list[str]]
     assistantDrafted: NotRequired[bool]
     expectedLastSequence: NotRequired[int]
+
+
+class ScheduleSupportStaffReplyRequest(ReplySupportStaffTicketRequest):
+    """A public reply, and whether to resolve the ticket once it is sent."""
+
+    resolve: NotRequired[bool]
 
 
 class AddSupportStaffNoteRequest(TypedDict):
@@ -987,6 +1062,24 @@ class SupportClient:
             _support_json(self._admin, "GET", f"{_desk_path(desk_uuid)}/status", options=options),
         )
 
+    def list_staff(self, *, options: AdminRequestOptions | None = None) -> ListSupportStaffResponse:
+        """Everyone in the company a ticket can be assigned to."""
+        return _wire_decode(
+            ListSupportStaffResponse, _support_json(self._admin, "GET", "/api/v1/support/staff", options=options)
+        )
+
+    def get_queue_summary(self, *, options: AdminRequestOptions | None = None) -> SupportQueueSummary:
+        return _wire_decode(
+            SupportQueueSummary, _support_json(self._admin, "GET", "/api/v1/support/queue/summary", options=options)
+        )
+
+    def create_queue_live_grant(self, *, options: AdminRequestOptions | None = None) -> SupportQueueLiveGrant:
+        """A short-lived grant to watch the company's tickets for changes."""
+        return _wire_decode(
+            SupportQueueLiveGrant,
+            _support_json(self._admin, "POST", "/api/v1/support/queue/live-grant", options=options),
+        )
+
     def list_ticket_email_staff(self, *, options: AdminRequestOptions | None = None) -> SupportTicketEmailStaff:
         """List who can get emails about new and unassigned tickets, and whether each person does."""
         return _wire_decode(
@@ -1217,6 +1310,54 @@ class SupportClient:
             SupportStaffTicket,
             _support_json(self._admin, "POST", path, options=options),
         )
+
+    def reopen_staff_ticket(
+        self, desk_uuid: str, ticket_uuid: str, *, options: AdminRequestOptions | None = None
+    ) -> SupportStaffTicket:
+        """Opens a resolved ticket again, such as one resolved by mistake."""
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}/reopen"
+        return _wire_decode(
+            SupportStaffTicket,
+            _support_json(self._admin, "POST", path, options=options),
+        )
+
+    def schedule_staff_reply(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        request: ScheduleSupportStaffReplyRequest,
+        *,
+        idempotency_key: str,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportScheduledReply:
+        """Sends a public reply after a few seconds. Until then `cancel_scheduled_reply` takes it back."""
+        ticket = segment(_require_id(ticket_uuid, "ticket_uuid"))
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/scheduled-replies"
+        return _wire_decode(
+            SupportScheduledReply,
+            _support_json(
+                self._admin,
+                "POST",
+                path,
+                body=dict(request),
+                idempotency_key=idempotency_key,
+                options=options,
+            ),
+        )
+
+    def cancel_scheduled_reply(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        scheduled_reply_uuid: str,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportScheduledReply:
+        """Takes back a reply that has not been sent and returns its words."""
+        ticket = segment(_require_id(ticket_uuid, "ticket_uuid"))
+        reply = segment(_require_id(scheduled_reply_uuid, "scheduled_reply_uuid"))
+        path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/scheduled-replies/{reply}"
+        return _wire_decode(SupportScheduledReply, _support_json(self._admin, "DELETE", path, options=options))
 
     def save_draft(
         self,

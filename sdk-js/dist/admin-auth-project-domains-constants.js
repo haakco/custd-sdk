@@ -1,9 +1,11 @@
-/** Problem codes the sign-in domain calls answer with. Branch on `CustdRequestError.code`, not on the detail text. */
+/** Problem codes about a sign-in domain. Branch on `CustdRequestError.code`, not on the detail text. */
 export const AUTH_PROJECT_DOMAIN_PROBLEM_CODES = {
     /** The company holds as many login addresses as it may; `used` and `limit` on the problem hold the counts. Final until an address is released or the limit is raised. */
     limitReached: "auth_domain_limit_reached",
     /** A name, or the company's names together, was removed and set up again too often this week. `retryAt` on the problem says when it is possible again. */
     setUpTooOften: "auth_domain_set_up_too_often",
+    /** An environment still has a login address, so it and its project cannot be deleted. Remove the address first. */
+    loginAddressHeld: "login_address_held",
     /** An operator hold. Admission never clears it. */
     paused: "auth_domain_paused",
     /** The realm is being retired, so it accepts no further change. */
