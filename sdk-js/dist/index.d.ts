@@ -120,8 +120,9 @@ export type EventContext = {
         title?: string;
         referrer?: string;
     };
-    device?: {
-        type?: string;
+    /** Custd refuses an event without a known device type, such as `server`, `desktop` or `mobile`. */
+    device: {
+        type: string;
         os?: string;
         browser?: string;
     };
@@ -139,6 +140,10 @@ export type EventEnvelope = {
     sessionId?: string;
     anonymousId?: string;
     userUuid?: string | null;
+    /**
+     * Leave it out: Custd uses the credential's own company. A different company is refused.
+     * The client's `actingCompanySlug` does not apply to events.
+     */
     companySlug?: string;
     /**
      * The environment this event came from. One credential serves every
@@ -157,7 +162,8 @@ export { AsyncEventQueue, type AsyncQueueStorage } from "./mobile-queue.js";
 export type DogfoodEventInput = {
     eventTypeSlug: string;
     schemaVersion: string;
-    companySlug: string;
+    /** Leave it out: Custd uses the credential's own company. A different company is refused. */
+    companySlug?: string;
     sourceSystem: string;
     sourceCompany: string;
     environment: string;

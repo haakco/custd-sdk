@@ -220,5 +220,5 @@ that repository's own rules, and each item below records its commit.
 ## Deferred, not dropped
 
 - Generating the clients from OpenAPI moved to the
-  [Generated SDK Clients plan](./2026-12-23_1300_generated-clients_plan.md) on 2026-12-23, after drift
+  [Generated SDK Clients plan](../../archive/docs/plans/2026-12-24_0130_2026-12-23_1300_generated-clients_plan.md) on 2026-12-23, after drift
   kept returning in requests, which M3 does not check.

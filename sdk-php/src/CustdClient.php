@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.188.0";
+    public const VERSION = "3.189.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -957,6 +957,9 @@ final class CustdClient
     }
 
     /**
+     * `companySlug` is optional: Custd uses the credential's own company, and refuses a different
+     * one. The `acting_company_slug` option does not apply to events.
+     *
      * @param array<string, mixed> $event
      */
     public static function validateEvent(array $event): void
@@ -970,7 +973,6 @@ final class CustdClient
             "timestamp",
             "sessionId",
             "anonymousId",
-            "companySlug",
             "context",
             "payload",
         ] as $key) {
@@ -1083,7 +1085,7 @@ final class CustdClient
     public static function createDogfoodEvent(array $input): array
     {
         $missing = [];
-        foreach (["eventTypeSlug", "schemaVersion", "companySlug", "sourceSystem", "sourceCompany", "environment"] as $key) {
+        foreach (["eventTypeSlug", "schemaVersion", "sourceSystem", "sourceCompany", "environment"] as $key) {
             if (!isset($input[$key]) || $input[$key] === "") {
                 $missing[] = $key;
             }
@@ -1107,14 +1109,18 @@ final class CustdClient
             $payload["correlationId"] = $input["correlationId"];
         }
 
-        return self::prepareEvent([
+        $event = [
             "eventTypeSlug" => $input["eventTypeSlug"],
             "schemaVersion" => $input["schemaVersion"],
             "timestamp" => gmdate("Y-m-d\\TH:i:s\\Z"),
-            "companySlug" => $input["companySlug"],
             "context" => ["device" => ["type" => "server"]],
             "payload" => $payload,
-        ]);
+        ];
+        if (isset($input["companySlug"]) && $input["companySlug"] !== "") {
+            $event["companySlug"] = $input["companySlug"];
+        }
+
+        return self::prepareEvent($event);
     }
 
     /**

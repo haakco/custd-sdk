@@ -95,10 +95,7 @@ fn endpoint_timing_matches_contract_fixture() {
         let event = input.build_event().unwrap();
         assert_eq!(event.event_type_slug, fixture.event_type_slug);
         assert_eq!(event.schema_version, fixture.schema_version);
-        assert_eq!(
-            event.context.device.as_ref().map(|d| d.r#type.as_str()),
-            Some("server")
-        );
+        assert_eq!(event.context.device.r#type, "server");
         assert_eq!(event.payload, case.expected_payload);
     }
 

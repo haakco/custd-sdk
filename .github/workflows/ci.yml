@@ -433,6 +433,8 @@ jobs:
         run: node --test scripts/test-infisical-docker.mjs
       - name: Test the tag-on-merge release tagger
         run: bash scripts/test-tag-version-on-merge.sh
+      - name: Test bringing main into the contract sync branch
+        run: bash scripts/test-merge-main-into-sync-branch.sh
 
   # The one required check. It runs on every run, needs every job, and fails when any of them
   # failed or was cancelled; a job the selector skipped counts as passed. A job added above must
@@ -464,6 +466,26 @@ jobs:
             exit 1
           fi
           echo 'Every job passed.'
+
+  # A passing run on main proves a merge no pull request run tested, so the tagger looks again.
+  start-tagger:
+    if: github.ref == 'refs/heads/main'
+    needs: [ci-gate]
+    runs-on: haakco-build
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    container:
+      image: ghcr.io/haakco/actions-runner:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user root
+    steps:
+      - name: Start the tagger
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run tag-on-merge.yml --repo "$GITHUB_REPOSITORY" --ref main
 
 # Release publishing is not here on purpose. The publish jobs used to need these
 # test jobs, so a runner failure in any of them silently withheld a tagged

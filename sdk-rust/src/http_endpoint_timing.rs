@@ -354,11 +354,11 @@ impl HttpEndpointTimingInput {
             company_slug,
             labels,
             context: EventContext {
-                device: Some(DeviceContext {
+                device: DeviceContext {
                     r#type: "server".to_owned(),
                     os: None,
                     browser: None,
-                }),
+                },
                 ..EventContext::default()
             },
             payload: serialized_payload,
