@@ -3,6 +3,7 @@ import { apiPath, fillLists } from "./request.js";
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
 const adminTenantLists = ["owners"];
 const adminTenantListResponseLists = ["tenants", "tenants[].owners"];
+const loginAddressLimitLists = ["addresses"];
 /** Companies: create, read, finalise and limit them. */
 export class AdminTenantNamespace {
     constructor(request) {
@@ -51,6 +52,20 @@ export class AdminTenantNamespace {
      */
     async finalize(slug, companyId, options) {
         return this.request("POST", apiPath("/admin/tenants/{slug}/finalize", { slug }, { companyId }), undefined, options);
+    }
+    /**
+     * Get a client's login address limit.
+     * @param slug Client slug.
+     */
+    async getLoginAddressLimit(slug, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/tenants/{slug}/login-address-limit", { slug }), undefined, options), loginAddressLimitLists);
+    }
+    /**
+     * Set a client's login address limit.
+     * @param slug Client slug.
+     */
+    async updateLoginAddressLimit(slug, body, options) {
+        return fillLists(await this.request("PUT", apiPath("/admin/tenants/{slug}/login-address-limit", { slug }), body, options), loginAddressLimitLists);
     }
     /**
      * Update tenant storage limit.

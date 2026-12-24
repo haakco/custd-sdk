@@ -594,7 +594,8 @@
     "slotRef",
     "lifecycle",
     "intentRevision",
-    "images"
+    "images",
+    "setup"
   ],
   "Admin\\AuthProject\\AuthDomainImageOverrideRequest": [
     "component",
@@ -625,6 +626,21 @@
     "convergence",
     "source",
     "override"
+  ],
+  "Admin\\AuthProject\\AuthDomainSetup": [
+    "slow",
+    "startedAt",
+    "state",
+    "steps",
+    "finishedAt",
+    "users"
+  ],
+  "Admin\\AuthProject\\AuthDomainSetupStep": [
+    "name",
+    "state",
+    "finishedAt",
+    "reason",
+    "startedAt"
   ],
   "Admin\\AuthProject\\BindAuthDomainRequest": [
     "host"
@@ -1118,6 +1134,9 @@
     "environmentId",
     "slug",
     "removed"
+  ],
+  "Admin\\AuthProject\\ReleaseAuthDomainRequest": [
+    "createdAt"
   ],
   "Admin\\AuthProject\\ReleasedResources": [
     "environments",
@@ -6602,6 +6621,24 @@
     "enabled",
     "maxActiveDataSpaces",
     "maxActiveProducersPerDataSpace"
+  ],
+  "Admin\\Tenant\\LoginAddress": [
+    "environmentId",
+    "environmentName",
+    "host",
+    "projectId",
+    "projectName",
+    "status"
+  ],
+  "Admin\\Tenant\\LoginAddressLimit": [
+    "addresses",
+    "companySlug",
+    "isDefault",
+    "limit",
+    "used"
+  ],
+  "Admin\\Tenant\\LoginAddressLimitUpdateRequest": [
+    "limit"
   ],
   "Admin\\Tenant\\StorageLimit": [
     "hardLimitEnabled",

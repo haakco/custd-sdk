@@ -496,6 +496,7 @@ export type AuthProjectDomainBinding = {
   certificateExpiresAt?: string;
   dnsTarget?: string;
   observedAt?: string;
+  setup?: AuthDomainSetup;
   slotRef?: string;
 };
 
@@ -519,6 +520,7 @@ export const AUTH_PROJECT_DOMAIN_STATUSES = {
   dnsRemoved: "dns-removed",
   disabled: "disabled",
   releasing: "releasing",
+  retired: "retired",
 } as const;
 /** Auth domain binding status. */
 export type AuthProjectDomainStatus = (typeof AUTH_PROJECT_DOMAIN_STATUSES)[keyof typeof AUTH_PROJECT_DOMAIN_STATUSES];
@@ -594,6 +596,48 @@ export const AUTH_PROJECT_DOMAIN_IMAGE_SOURCES = {
 /** Auth domain images source. */
 export type AuthProjectDomainImageSource =
   (typeof AUTH_PROJECT_DOMAIN_IMAGE_SOURCES)[keyof typeof AUTH_PROJECT_DOMAIN_IMAGE_SOURCES];
+
+/** Auth domain setup. */
+export type AuthDomainSetup = {
+  state: AuthDomainSetupState;
+  slow: boolean;
+  startedAt: string;
+  steps: AuthDomainSetupStep[];
+  finishedAt?: string;
+  users?: AuthDomainSetupUsers;
+};
+
+/** Auth domain setup state. */
+export type AuthDomainSetupState = "in_progress" | "ready" | "failed";
+
+/** Auth domain setup step. */
+export type AuthDomainSetupStep = {
+  name: AuthDomainSetupStepName;
+  state: AuthDomainSetupStepState;
+  finishedAt?: string;
+  reason?: AuthDomainSetupStepReason;
+  startedAt?: string;
+};
+
+/** Auth domain setup step name. */
+export type AuthDomainSetupStepName = "directory" | "service" | "address" | "login_page";
+
+/** Auth domain setup step reason. */
+export type AuthDomainSetupStepReason =
+  | "capacity_unavailable"
+  | "directory_unavailable"
+  | "service_unavailable"
+  | "dns_record_missing"
+  | "certificate_pending"
+  | "login_page_unreachable"
+  | "previous_service_restoring"
+  | "previous_service_erasing";
+
+/** Auth domain setup step state. */
+export type AuthDomainSetupStepState = "waiting" | "in_progress" | "done" | "failed";
+
+/** Auth domain setup users. */
+export type AuthDomainSetupUsers = "restored" | "empty";
 
 /** Auth empty project. */
 export type AuthEmptyProject = {
@@ -1429,6 +1473,12 @@ export type AppRelease = {
   verifiedAt?: string;
 };
 
+/** Release auth domain request. */
+export type ReleaseAuthDomainRequest = {
+  /** createdAt of the address, exactly as read. Omitted means the current one. */
+  createdAt?: string;
+};
+
 /** Release file. */
 export type AppReleaseFile = {
   path: string;
@@ -1817,6 +1867,7 @@ const authProjectStatusLists = [
   "clientSync.registrations",
   "recommendations",
 ];
+const authProjectDomainBindingLists = ["setup.steps"];
 const appReleaseLists = [
   "manifest.files",
   "manifest.routing.cache",
@@ -2558,11 +2609,14 @@ export class AuthProjectCalls {
     environmentId: string,
     options?: RequestOptions,
   ): Promise<AuthProjectDomainBinding> {
-    return this.request<AuthProjectDomainBinding>(
-      "GET",
-      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain", { projectId, environmentId }),
-      undefined,
-      options,
+    return fillLists(
+      await this.request<AuthProjectDomainBinding>(
+        "GET",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain", { projectId, environmentId }),
+        undefined,
+        options,
+      ),
+      authProjectDomainBindingLists,
     );
   }
 
@@ -2573,28 +2627,34 @@ export class AuthProjectCalls {
     body: AuthProjectDomainBindRequest,
     options?: RequestOptions,
   ): Promise<AuthProjectDomainBinding> {
-    return this.request<AuthProjectDomainBinding>(
-      "PUT",
-      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain", { projectId, environmentId }),
-      body,
-      options,
+    return fillLists(
+      await this.request<AuthProjectDomainBinding>(
+        "PUT",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain", { projectId, environmentId }),
+        body,
+        options,
+      ),
+      authProjectDomainBindingLists,
     );
   }
 
-  /** Admit the environment's reserved realm into installed capacity. */
+  /** Admit the environment's reserved realm into a slot. */
   async admitEnvironmentAuthDomain(
     projectId: string,
     environmentId: string,
     options?: RequestOptions,
   ): Promise<AuthProjectDomainBinding> {
-    return this.request<AuthProjectDomainBinding>(
-      "POST",
-      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/admit", {
-        projectId,
-        environmentId,
-      }),
-      undefined,
-      options,
+    return fillLists(
+      await this.request<AuthProjectDomainBinding>(
+        "POST",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/admit", {
+          projectId,
+          environmentId,
+        }),
+        undefined,
+        options,
+      ),
+      authProjectDomainBindingLists,
     );
   }
 
@@ -2604,14 +2664,17 @@ export class AuthProjectCalls {
     environmentId: string,
     options?: RequestOptions,
   ): Promise<AuthProjectDomainBinding> {
-    return this.request<AuthProjectDomainBinding>(
-      "POST",
-      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/disable", {
-        projectId,
-        environmentId,
-      }),
-      undefined,
-      options,
+    return fillLists(
+      await this.request<AuthProjectDomainBinding>(
+        "POST",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/disable", {
+          projectId,
+          environmentId,
+        }),
+        undefined,
+        options,
+      ),
+      authProjectDomainBindingLists,
     );
   }
 
@@ -2622,14 +2685,17 @@ export class AuthProjectCalls {
     body: AuthProjectDomainImageOverrideRequest,
     options?: RequestOptions,
   ): Promise<AuthProjectDomainBinding> {
-    return this.request<AuthProjectDomainBinding>(
-      "PUT",
-      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/image-override", {
-        projectId,
-        environmentId,
-      }),
-      body,
-      options,
+    return fillLists(
+      await this.request<AuthProjectDomainBinding>(
+        "PUT",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/image-override", {
+          projectId,
+          environmentId,
+        }),
+        body,
+        options,
+      ),
+      authProjectDomainBindingLists,
     );
   }
 
@@ -2639,14 +2705,17 @@ export class AuthProjectCalls {
     environmentId: string,
     options?: RequestOptions,
   ): Promise<AuthProjectDomainBinding> {
-    return this.request<AuthProjectDomainBinding>(
-      "DELETE",
-      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/image-override", {
-        projectId,
-        environmentId,
-      }),
-      undefined,
-      options,
+    return fillLists(
+      await this.request<AuthProjectDomainBinding>(
+        "DELETE",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/image-override", {
+          projectId,
+          environmentId,
+        }),
+        undefined,
+        options,
+      ),
+      authProjectDomainBindingLists,
     );
   }
 
@@ -2657,14 +2726,17 @@ export class AuthProjectCalls {
     body: AuthProjectDomainMintRequest,
     options?: RequestOptions,
   ): Promise<AuthProjectDomainBinding> {
-    return this.request<AuthProjectDomainBinding>(
-      "POST",
-      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/mint", {
-        projectId,
-        environmentId,
-      }),
-      body,
-      options,
+    return fillLists(
+      await this.request<AuthProjectDomainBinding>(
+        "POST",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/mint", {
+          projectId,
+          environmentId,
+        }),
+        body,
+        options,
+      ),
+      authProjectDomainBindingLists,
     );
   }
 
@@ -2672,16 +2744,20 @@ export class AuthProjectCalls {
   async releaseEnvironmentAuthDomain(
     projectId: string,
     environmentId: string,
+    body?: ReleaseAuthDomainRequest,
     options?: RequestOptions,
   ): Promise<AuthProjectDomainBinding> {
-    return this.request<AuthProjectDomainBinding>(
-      "POST",
-      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/release", {
-        projectId,
-        environmentId,
-      }),
-      undefined,
-      options,
+    return fillLists(
+      await this.request<AuthProjectDomainBinding>(
+        "POST",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/release", {
+          projectId,
+          environmentId,
+        }),
+        body,
+        options,
+      ),
+      authProjectDomainBindingLists,
     );
   }
 
@@ -2691,14 +2767,17 @@ export class AuthProjectCalls {
     environmentId: string,
     options?: RequestOptions,
   ): Promise<AuthProjectDomainBinding> {
-    return this.request<AuthProjectDomainBinding>(
-      "POST",
-      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/retry", {
-        projectId,
-        environmentId,
-      }),
-      undefined,
-      options,
+    return fillLists(
+      await this.request<AuthProjectDomainBinding>(
+        "POST",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/retry", {
+          projectId,
+          environmentId,
+        }),
+        undefined,
+        options,
+      ),
+      authProjectDomainBindingLists,
     );
   }
 

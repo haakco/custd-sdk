@@ -18,4 +18,5 @@ final class AuthProjectDomainStatus
     public const DNS_REMOVED = 'dns-removed';
     public const DISABLED = 'disabled';
     public const RELEASING = 'releasing';
+    public const RETIRED = 'retired';
 }

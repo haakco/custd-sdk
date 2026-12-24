@@ -7,6 +7,7 @@ use crate::Result;
 use crate::api_path::{NO_BODY, path_value};
 use crate::client::{CustdClient, OWNING_USER, given_headers};
 use crate::transport::Method;
+use crate::wire::null_as_empty;
 
 /// Auth domain binding.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -26,6 +27,8 @@ pub struct AuthDomainBinding {
     pub dns_target: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub setup: Option<AuthDomainSetup>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub slot_ref: Option<String>,
 }
@@ -77,6 +80,8 @@ pub enum AuthDomainBindingStatus {
     Disabled,
     #[serde(rename = "releasing")]
     Releasing,
+    #[serde(rename = "retired")]
+    Retired,
     /// A value this SDK version does not know: a newer Custd added it.
     #[serde(other, rename = "unknown")]
     Unknown,
@@ -92,6 +97,7 @@ impl AuthDomainBindingStatus {
             Self::DnsRemoved => "dns-removed",
             Self::Disabled => "disabled",
             Self::Releasing => "releasing",
+            Self::Retired => "retired",
             Self::Unknown => "unknown",
         }
     }
@@ -205,6 +211,163 @@ impl AuthDomainImagesSource {
     }
 }
 
+/// Auth domain setup.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthDomainSetup {
+    pub state: AuthDomainSetupState,
+    pub slow: bool,
+    pub started_at: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub steps: Vec<AuthDomainSetupStep>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub users: Option<AuthDomainSetupUsers>,
+}
+
+/// Auth domain setup state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthDomainSetupState {
+    #[serde(rename = "in_progress")]
+    InProgress,
+    #[serde(rename = "ready")]
+    Ready,
+    #[serde(rename = "failed")]
+    Failed,
+}
+
+impl AuthDomainSetupState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::InProgress => "in_progress",
+            Self::Ready => "ready",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// Auth domain setup step.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthDomainSetupStep {
+    pub name: AuthDomainSetupStepName,
+    pub state: AuthDomainSetupStepState,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finished_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<AuthDomainSetupStepReason>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub started_at: Option<String>,
+}
+
+/// Auth domain setup step name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthDomainSetupStepName {
+    #[serde(rename = "directory")]
+    Directory,
+    #[serde(rename = "service")]
+    Service,
+    #[serde(rename = "address")]
+    Address,
+    #[serde(rename = "login_page")]
+    LoginPage,
+}
+
+impl AuthDomainSetupStepName {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Directory => "directory",
+            Self::Service => "service",
+            Self::Address => "address",
+            Self::LoginPage => "login_page",
+        }
+    }
+}
+
+/// Auth domain setup step reason.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthDomainSetupStepReason {
+    #[serde(rename = "capacity_unavailable")]
+    CapacityUnavailable,
+    #[serde(rename = "directory_unavailable")]
+    DirectoryUnavailable,
+    #[serde(rename = "service_unavailable")]
+    ServiceUnavailable,
+    #[serde(rename = "dns_record_missing")]
+    DnsRecordMissing,
+    #[serde(rename = "certificate_pending")]
+    CertificatePending,
+    #[serde(rename = "login_page_unreachable")]
+    LoginPageUnreachable,
+    #[serde(rename = "previous_service_restoring")]
+    PreviousServiceRestoring,
+    #[serde(rename = "previous_service_erasing")]
+    PreviousServiceErasing,
+}
+
+impl AuthDomainSetupStepReason {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::CapacityUnavailable => "capacity_unavailable",
+            Self::DirectoryUnavailable => "directory_unavailable",
+            Self::ServiceUnavailable => "service_unavailable",
+            Self::DnsRecordMissing => "dns_record_missing",
+            Self::CertificatePending => "certificate_pending",
+            Self::LoginPageUnreachable => "login_page_unreachable",
+            Self::PreviousServiceRestoring => "previous_service_restoring",
+            Self::PreviousServiceErasing => "previous_service_erasing",
+        }
+    }
+}
+
+/// Auth domain setup step state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthDomainSetupStepState {
+    #[serde(rename = "waiting")]
+    Waiting,
+    #[serde(rename = "in_progress")]
+    InProgress,
+    #[serde(rename = "done")]
+    Done,
+    #[serde(rename = "failed")]
+    Failed,
+}
+
+impl AuthDomainSetupStepState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Waiting => "waiting",
+            Self::InProgress => "in_progress",
+            Self::Done => "done",
+            Self::Failed => "failed",
+        }
+    }
+}
+
+/// Auth domain setup users.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthDomainSetupUsers {
+    #[serde(rename = "restored")]
+    Restored,
+    #[serde(rename = "empty")]
+    Empty,
+}
+
+impl AuthDomainSetupUsers {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Restored => "restored",
+            Self::Empty => "empty",
+        }
+    }
+}
+
 /// Bind auth domain request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AuthDomainBindRequest {
@@ -215,6 +378,15 @@ pub struct AuthDomainBindRequest {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AuthDomainMintRequest {
     pub label: String,
+}
+
+/// Release auth domain request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseAuthDomainRequest {
+    /// createdAt of the address, exactly as read. Omitted means the current one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
 }
 
 impl CustdClient {
@@ -257,7 +429,7 @@ impl CustdClient {
         )
     }
 
-    /// Admit the environment's reserved realm into installed capacity.
+    /// Admit the environment's reserved realm into a slot.
     pub fn admit_auth_project_domain(
         &self,
         project_id: &str,
@@ -349,6 +521,7 @@ impl CustdClient {
         &self,
         project_id: &str,
         environment_id: &str,
+        request: Option<&ReleaseAuthDomainRequest>,
     ) -> Result<AuthDomainBinding> {
         let path = format!(
             "/api/v1/admin/auth-projects/{}/environments/{}/domain/release",
@@ -359,7 +532,7 @@ impl CustdClient {
             Method::Post,
             &path,
             &given_headers(&[(OWNING_USER, self.owning_user())]),
-            NO_BODY,
+            request,
         )
     }
 

@@ -25,6 +25,79 @@ pub struct DataSpaceEntitlementUpdateRequest {
     pub max_active_producers_per_data_space: i64,
 }
 
+/// Login address.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginAddress {
+    pub project_id: String,
+    pub project_name: String,
+    pub environment_id: String,
+    pub environment_name: String,
+    pub host: String,
+    pub status: LoginAddressStatus,
+}
+
+/// Login address limit.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LoginAddressLimit {
+    pub company_slug: String,
+    /// How many login addresses the client may hold.
+    /// At least 0.
+    pub limit: i64,
+    /// How many it holds. It can be above limit after a limit is lowered.
+    /// At least 0.
+    pub used: i64,
+    /// Whether the limit is the default because none was set for the client.
+    pub is_default: bool,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub addresses: Vec<LoginAddress>,
+}
+
+/// Login address limit update request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct LoginAddressLimitUpdateRequest {
+    /// 0 to 2147483647.
+    pub limit: i64,
+}
+
+/// Login address status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum LoginAddressStatus {
+    #[serde(rename = "pending")]
+    Pending,
+    #[serde(rename = "setting-up")]
+    SettingUp,
+    #[serde(rename = "setup-failed")]
+    SetupFailed,
+    #[serde(rename = "active")]
+    Active,
+    #[serde(rename = "proof-withdrawn")]
+    ProofWithdrawn,
+    #[serde(rename = "dns-removed")]
+    DnsRemoved,
+    #[serde(rename = "disabled")]
+    Disabled,
+    #[serde(rename = "releasing")]
+    Releasing,
+}
+
+impl LoginAddressStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Pending => "pending",
+            Self::SettingUp => "setting-up",
+            Self::SetupFailed => "setup-failed",
+            Self::Active => "active",
+            Self::ProofWithdrawn => "proof-withdrawn",
+            Self::DnsRemoved => "dns-removed",
+            Self::Disabled => "disabled",
+            Self::Releasing => "releasing",
+        }
+    }
+}
+
 /// Storage limit update request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -151,6 +224,28 @@ impl CustdClient {
         );
         self.call(Method::Post, &path, NO_BODY)
             .map(|_: IgnoredAny| ())
+    }
+
+    /// Get a client's login address limit.
+    pub fn get_login_address_limit(&self, slug: &str) -> Result<LoginAddressLimit> {
+        let path = format!(
+            "/api/v1/admin/tenants/{}/login-address-limit",
+            path_value(slug)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Set a client's login address limit.
+    pub fn update_login_address_limit(
+        &self,
+        slug: &str,
+        request: &LoginAddressLimitUpdateRequest,
+    ) -> Result<LoginAddressLimit> {
+        let path = format!(
+            "/api/v1/admin/tenants/{}/login-address-limit",
+            path_value(slug)?
+        );
+        self.call(Method::Put, &path, Some(request))
     }
 
     /// Update tenant storage limit.
