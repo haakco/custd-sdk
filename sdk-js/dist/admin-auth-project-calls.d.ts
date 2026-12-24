@@ -428,6 +428,7 @@ export type AuthProjectDomainBinding = {
     certificateExpiresAt?: string;
     dnsTarget?: string;
     observedAt?: string;
+    setup?: AuthDomainSetup;
     slotRef?: string;
 };
 /** Auth domain binding lifecycle. */
@@ -448,6 +449,7 @@ export declare const AUTH_PROJECT_DOMAIN_STATUSES: {
     readonly dnsRemoved: "dns-removed";
     readonly disabled: "disabled";
     readonly releasing: "releasing";
+    readonly retired: "retired";
 };
 /** Auth domain binding status. */
 export type AuthProjectDomainStatus = (typeof AUTH_PROJECT_DOMAIN_STATUSES)[keyof typeof AUTH_PROJECT_DOMAIN_STATUSES];
@@ -512,6 +514,33 @@ export declare const AUTH_PROJECT_DOMAIN_IMAGE_SOURCES: {
 };
 /** Auth domain images source. */
 export type AuthProjectDomainImageSource = (typeof AUTH_PROJECT_DOMAIN_IMAGE_SOURCES)[keyof typeof AUTH_PROJECT_DOMAIN_IMAGE_SOURCES];
+/** Auth domain setup. */
+export type AuthDomainSetup = {
+    state: AuthDomainSetupState;
+    slow: boolean;
+    startedAt: string;
+    steps: AuthDomainSetupStep[];
+    finishedAt?: string;
+    users?: AuthDomainSetupUsers;
+};
+/** Auth domain setup state. */
+export type AuthDomainSetupState = "in_progress" | "ready" | "failed";
+/** Auth domain setup step. */
+export type AuthDomainSetupStep = {
+    name: AuthDomainSetupStepName;
+    state: AuthDomainSetupStepState;
+    finishedAt?: string;
+    reason?: AuthDomainSetupStepReason;
+    startedAt?: string;
+};
+/** Auth domain setup step name. */
+export type AuthDomainSetupStepName = "directory" | "service" | "address" | "login_page";
+/** Auth domain setup step reason. */
+export type AuthDomainSetupStepReason = "capacity_unavailable" | "directory_unavailable" | "service_unavailable" | "dns_record_missing" | "certificate_pending" | "login_page_unreachable" | "previous_service_restoring" | "previous_service_erasing";
+/** Auth domain setup step state. */
+export type AuthDomainSetupStepState = "waiting" | "in_progress" | "done" | "failed";
+/** Auth domain setup users. */
+export type AuthDomainSetupUsers = "restored" | "empty";
 /** Auth empty project. */
 export type AuthEmptyProject = {
     companyUuid: string | null;
@@ -1237,6 +1266,11 @@ export type AppRelease = {
     label?: string;
     verifiedAt?: string;
 };
+/** Release auth domain request. */
+export type ReleaseAuthDomainRequest = {
+    /** createdAt of the address, exactly as read. Omitted means the current one. */
+    createdAt?: string;
+};
 /** Release file. */
 export type AppReleaseFile = {
     path: string;
@@ -1743,7 +1777,7 @@ export declare class AuthProjectCalls {
     getEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Reserve a hostname a proven company domain covers for the environment. */
     bindEnvironmentAuthDomain(projectId: string, environmentId: string, body: AuthProjectDomainBindRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
-    /** Admit the environment's reserved realm into installed capacity. */
+    /** Admit the environment's reserved realm into a slot. */
     admitEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Disable the authentication domain. */
     disableEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
@@ -1754,7 +1788,7 @@ export declare class AuthProjectCalls {
     /** Reserve a platform-managed sign-in hostname for the environment. */
     mintEnvironmentAuthDomain(projectId: string, environmentId: string, body: AuthProjectDomainMintRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Release the authentication domain. */
-    releaseEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
+    releaseEnvironmentAuthDomain(projectId: string, environmentId: string, body?: ReleaseAuthDomainRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Retry authentication domain provisioning. */
     retryEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Create a release from its file manifest. */

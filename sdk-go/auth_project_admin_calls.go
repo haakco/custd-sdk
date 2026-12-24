@@ -677,7 +677,7 @@ func (c *AuthProjectAdminClient) BindEnvironmentAuthDomain(
 
 // AdmitEnvironmentAuthDomain sends POST /api/v1/admin/auth-
 // projects/{projectId}/environments/{environmentId}/domain/admit: admit the environment's reserved realm into
-// installed capacity.
+// a slot.
 func (c *AuthProjectAdminClient) AdmitEnvironmentAuthDomain(
 	ctx context.Context,
 	projectID string,
@@ -763,12 +763,14 @@ func (c *AuthProjectAdminClient) ReleaseEnvironmentAuthDomain(
 	ctx context.Context,
 	projectID string,
 	environmentID string,
+	req ReleaseAuthDomainRequest,
 	options AuthProjectRequestOptions,
 ) (*AuthDomainBinding, error) {
 	return callFor[AuthDomainBinding](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/release",
 		values:  []string{projectID, environmentID},
 		headers: options.headers(),
+		body:    optionalBody(req),
 	})
 }
 

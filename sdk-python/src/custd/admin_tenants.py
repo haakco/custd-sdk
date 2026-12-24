@@ -11,6 +11,11 @@ from ._wire import (
 )
 from .shared_types import DataSpaceEntitlementState, StorageLimit
 
+# Login address status.
+LoginAddressStatus = Literal[
+    "pending", "setting-up", "setup-failed", "active", "proof-withdrawn", "dns-removed", "disabled", "releasing"
+]
+
 # Tenant create request purpose.
 TenantPurpose = Literal["customer", "generated_proof"]
 
@@ -24,6 +29,37 @@ class DataSpaceEntitlementUpdateRequest(TypedDict):
     maxActiveDataSpaces: NotRequired[int]
     # Omitted means 0.
     maxActiveProducersPerDataSpace: NotRequired[int]
+
+
+class LoginAddress(TypedDict):
+    """Login address."""
+
+    projectId: str
+    projectName: str
+    environmentId: str
+    environmentName: str
+    host: str
+    status: LoginAddressStatus
+
+
+class LoginAddressLimit(TypedDict):
+    """Login address limit."""
+
+    companySlug: str
+    # How many login addresses the client may hold. At least 0.
+    limit: int
+    # How many it holds. It can be above limit after a limit is lowered. At least 0.
+    used: int
+    # Whether the limit is the default because none was set for the client.
+    isDefault: bool
+    addresses: list[LoginAddress]
+
+
+class LoginAddressLimitUpdateRequest(TypedDict):
+    """Login address limit update request."""
+
+    # 0 to 2147483647.
+    limit: int
 
 
 class StorageLimitUpdateRequest(TypedDict):
@@ -124,6 +160,25 @@ class TenantAdminClient:
         ``company_id``: Exact positive soft-deleted company ID. At least 1.
         """
         send(self._api, "POST", f"/api/v1/admin/tenants/{segment(slug)}/finalize", query={"companyId": company_id})
+
+    def get_login_address_limit(self, slug: str) -> LoginAddressLimit:
+        """Get a client's login address limit.
+
+        ``slug``: Client slug.
+        """
+        return decode(
+            LoginAddressLimit, send(self._api, "GET", f"/api/v1/admin/tenants/{segment(slug)}/login-address-limit")
+        )
+
+    def update_login_address_limit(self, slug: str, body: LoginAddressLimitUpdateRequest) -> LoginAddressLimit:
+        """Set a client's login address limit.
+
+        ``slug``: Client slug.
+        """
+        return decode(
+            LoginAddressLimit,
+            send(self._api, "PUT", f"/api/v1/admin/tenants/{segment(slug)}/login-address-limit", body=body),
+        )
 
     def update_storage_limit(self, slug: str, body: StorageLimitUpdateRequest) -> StorageLimit:
         """Update tenant storage limit.

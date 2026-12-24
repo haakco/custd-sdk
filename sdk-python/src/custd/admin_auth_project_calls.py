@@ -65,7 +65,9 @@ AuthProjectProfileEditor = Literal["user", "provider", "administrator"]
 AuthDomainBindingLifecycle = Literal["unclaimed", "admitted", "paused", "retiring", "retired"]
 
 # Auth domain binding status.
-AuthDomainBindingStatus = Literal["pending", "active", "proof-withdrawn", "dns-removed", "disabled", "releasing"]
+AuthDomainBindingStatus = Literal[
+    "pending", "active", "proof-withdrawn", "dns-removed", "disabled", "releasing", "retired"
+]
 
 # Auth domain image override set request component.
 AuthDomainImageOverrideComponent = Literal["gateway", "hydra"]
@@ -78,6 +80,30 @@ AuthDomainImageConvergence = Literal["converged", "drifted", "not-running", "unv
 
 # Auth domain images source.
 AuthDomainImageSource = Literal["release-default", "override", "undeclared"]
+
+# Auth domain setup state.
+AuthDomainSetupState = Literal["in_progress", "ready", "failed"]
+
+# Auth domain setup step name.
+AuthDomainSetupStepName = Literal["directory", "service", "address", "login_page"]
+
+# Auth domain setup step reason.
+AuthDomainSetupStepReason = Literal[
+    "capacity_unavailable",
+    "directory_unavailable",
+    "service_unavailable",
+    "dns_record_missing",
+    "certificate_pending",
+    "login_page_unreachable",
+    "previous_service_restoring",
+    "previous_service_erasing",
+]
+
+# Auth domain setup step state.
+AuthDomainSetupStepState = Literal["waiting", "in_progress", "done", "failed"]
+
+# Auth domain setup users.
+AuthDomainSetupUsers = Literal["restored", "empty"]
 
 # Auth project create request audience entitlement mode.
 AuthProjectAudienceEntitlementMode = Literal["organisation_membership", "explicit_grants"]
@@ -622,6 +648,27 @@ class AuthDomainImages(TypedDict):
     override: NotRequired[AuthDomainImageOverrideStatus]
 
 
+class AuthDomainSetupStep(TypedDict):
+    """Auth domain setup step."""
+
+    name: AuthDomainSetupStepName
+    state: AuthDomainSetupStepState
+    finishedAt: NotRequired[str]
+    reason: NotRequired[AuthDomainSetupStepReason]
+    startedAt: NotRequired[str]
+
+
+class AuthDomainSetup(TypedDict):
+    """Auth domain setup."""
+
+    state: AuthDomainSetupState
+    slow: bool
+    startedAt: str
+    steps: list[AuthDomainSetupStep]
+    finishedAt: NotRequired[str]
+    users: NotRequired[AuthDomainSetupUsers]
+
+
 class AuthDomainBinding(TypedDict):
     """Auth domain binding."""
 
@@ -636,6 +683,7 @@ class AuthDomainBinding(TypedDict):
     certificateExpiresAt: NotRequired[str]
     dnsTarget: NotRequired[str]
     observedAt: NotRequired[str]
+    setup: NotRequired[AuthDomainSetup]
     slotRef: NotRequired[str]
 
 
@@ -1605,6 +1653,13 @@ class AppRelease(TypedDict):
     verifiedAt: NotRequired[str]
 
 
+class ReleaseAuthDomainRequest(TypedDict):
+    """Release auth domain request."""
+
+    # createdAt of the address, exactly as read. Omitted means the current one.
+    createdAt: NotRequired[str]
+
+
 class AppReleaseList(TypedDict):
     """Release list."""
 
@@ -2526,7 +2581,7 @@ class AuthProjectCalls:
     def admit_environment_domain(
         self, project_id: str, environment_id: str, options: AdminRequestOptions | None = None
     ) -> AuthDomainBinding:
-        """Admit the environment's reserved realm into installed capacity."""
+        """Admit the environment's reserved realm into a slot."""
         return decode(
             AuthDomainBinding,
             send(
@@ -2604,7 +2659,11 @@ class AuthProjectCalls:
         )
 
     def release_environment_domain(
-        self, project_id: str, environment_id: str, options: AdminRequestOptions | None = None
+        self,
+        project_id: str,
+        environment_id: str,
+        body: ReleaseAuthDomainRequest | None = None,
+        options: AdminRequestOptions | None = None,
     ) -> AuthDomainBinding:
         """Release the authentication domain."""
         return decode(
@@ -2613,6 +2672,7 @@ class AuthProjectCalls:
                 self._api,
                 "POST",
                 f"/api/v1/admin/auth-projects/{segment(project_id)}/environments/{segment(environment_id)}/domain/release",
+                body=body,
                 options=options,
             ),
         )

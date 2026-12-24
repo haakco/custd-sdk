@@ -9,6 +9,33 @@ export type DataSpaceEntitlementUpdateRequest = {
     /** Omitted means 0. */
     maxActiveProducersPerDataSpace?: number;
 };
+/** Login address. */
+export type LoginAddress = {
+    projectId: string;
+    projectName: string;
+    environmentId: string;
+    environmentName: string;
+    host: string;
+    status: LoginAddressStatus;
+};
+/** Login address limit. */
+export type LoginAddressLimit = {
+    companySlug: string;
+    /** How many login addresses the client may hold. At least 0. */
+    limit: number;
+    /** How many it holds. It can be above limit after a limit is lowered. At least 0. */
+    used: number;
+    /** Whether the limit is the default because none was set for the client. */
+    isDefault: boolean;
+    addresses: LoginAddress[];
+};
+/** Login address limit update request. */
+export type LoginAddressLimitUpdateRequest = {
+    /** 0 to 2147483647. */
+    limit: number;
+};
+/** Login address status. */
+export type LoginAddressStatus = "pending" | "setting-up" | "setup-failed" | "active" | "proof-withdrawn" | "dns-removed" | "disabled" | "releasing";
 /** Storage limit update request. */
 export type StorageLimitUpdateRequest = {
     warnPercent: number;
@@ -78,6 +105,16 @@ export declare class AdminTenantNamespace {
      * @param companyId Exact positive soft-deleted company ID. At least 1.
      */
     finalize(slug: string, companyId: number, options?: RequestOptions): Promise<void>;
+    /**
+     * Get a client's login address limit.
+     * @param slug Client slug.
+     */
+    getLoginAddressLimit(slug: string, options?: RequestOptions): Promise<LoginAddressLimit>;
+    /**
+     * Set a client's login address limit.
+     * @param slug Client slug.
+     */
+    updateLoginAddressLimit(slug: string, body: LoginAddressLimitUpdateRequest, options?: RequestOptions): Promise<LoginAddressLimit>;
     /**
      * Update tenant storage limit.
      * @param slug Tenant slug.
