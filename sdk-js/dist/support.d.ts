@@ -348,6 +348,8 @@ export type SupportStaffQueueItem = {
     mailboxName: string;
     unreadCount: number;
     hasFailedDelivery?: boolean;
+    /** Another member of staff has the ticket open. */
+    colleagueViewing?: boolean;
 };
 export type ListSupportQueueResponse = {
     items: SupportStaffQueueItem[];
@@ -425,12 +427,66 @@ export type SupportStaffTicketDetail = {
     deliveries: SupportDelivery[];
     attachments: SupportAttachment[];
     unreadCount: number;
+    viewers?: SupportTicketViewer[];
+    replyRules?: SupportReplyRules;
 };
 export type ReplySupportStaffTicketRequest = {
     text: string;
     attachmentUuids?: string[];
     assistantDrafted?: boolean;
     expectedLastSequence?: number;
+};
+/** Another member of staff who has the ticket open. */
+export type SupportTicketViewer = {
+    staffUserUuid: string;
+    name?: string;
+    seenAt: string;
+};
+/** What the ticket's channel allows in a public reply. */
+export type SupportReplyRules = {
+    /** How a public reply reaches the customer. */
+    channelSlug: "email" | "product";
+    maxTextChars: number;
+    maxFiles: number;
+    maxFileBytes: number;
+    /** True for chat, where the customer may answer at once. */
+    stayAfterSend: boolean;
+};
+/** One person a ticket can be assigned to. */
+export type SupportStaffMember = {
+    userUuid: string;
+    name: string;
+    isYou: boolean;
+};
+export type ListSupportStaffResponse = {
+    items: SupportStaffMember[];
+};
+/** The company's open tickets, counted for the caller. */
+export type SupportQueueSummary = {
+    waiting: number;
+    mine: number;
+    unassigned: number;
+    /** Tickets waiting on support that are the caller's or nobody's and hold something unread. */
+    unread: number;
+};
+/** Lets a page hear that the company's tickets changed. It carries no ticket content. */
+export type SupportQueueLiveGrant = {
+    channel: string;
+    token: string;
+    expiresAt: string;
+};
+export type ScheduleSupportStaffReplyRequest = ReplySupportStaffTicketRequest & {
+    /** Resolve the ticket once the reply is sent. */
+    resolve?: boolean;
+};
+/** A reply that is waiting to be sent. */
+export type SupportScheduledReply = {
+    scheduledReplyUuid: string;
+    ticketUuid: string;
+    sendAt: string;
+    text: string;
+    attachmentUuids: string[];
+    resolve: boolean;
 };
 export type AddSupportStaffNoteRequest = {
     text: string;
@@ -536,6 +592,11 @@ export declare class SupportClient {
     listDesks(options?: RequestOptions): Promise<ListSupportDesksResponse>;
     createDesk(request: CreateSupportDeskRequest, options?: RequestOptions): Promise<CreateSupportDeskResponse>;
     listQueue(query?: ListSupportQueueQuery, options?: RequestOptions): Promise<ListSupportQueueResponse>;
+    /** Everyone in the company a ticket can be assigned to. */
+    listStaff(options?: RequestOptions): Promise<ListSupportStaffResponse>;
+    getQueueSummary(options?: RequestOptions): Promise<SupportQueueSummary>;
+    /** A short-lived grant for `watchChannel`, to hear when the company's tickets change. */
+    createQueueLiveGrant(options?: RequestOptions): Promise<SupportQueueLiveGrant>;
     getDeskSettings(deskUuid: string, options?: RequestOptions): Promise<SupportDeskSettings>;
     updateDeskSettings(deskUuid: string, request: UpdateSupportDeskSettingsInput, options?: RequestOptions): Promise<SupportDeskSettings>;
     getDeskStatus(deskUuid: string, options?: RequestOptions): Promise<SupportDeskStatus>;
@@ -559,6 +620,12 @@ export declare class SupportClient {
     addStaffNote(deskUuid: string, ticketUuid: string, request: AddSupportStaffNoteRequest, options?: RequestOptions): Promise<SupportStaffMessage>;
     assignTicket(deskUuid: string, ticketUuid: string, request: AssignSupportTicketRequest, options?: RequestOptions): Promise<SupportStaffTicket>;
     resolveStaffTicket(deskUuid: string, ticketUuid: string, options?: RequestOptions): Promise<SupportStaffTicket>;
+    /** Opens a resolved ticket again, such as one resolved by mistake. */
+    reopenStaffTicket(deskUuid: string, ticketUuid: string, options?: RequestOptions): Promise<SupportStaffTicket>;
+    /** Sends a public reply after a few seconds. Until then `cancelScheduledReply` takes it back. */
+    scheduleStaffReply(deskUuid: string, ticketUuid: string, request: ScheduleSupportStaffReplyRequest, options?: RequestOptions): Promise<SupportScheduledReply>;
+    /** Takes back a reply that has not been sent and returns its words. */
+    cancelScheduledReply(deskUuid: string, ticketUuid: string, scheduledReplyUuid: string, options?: RequestOptions): Promise<SupportScheduledReply>;
     saveDraft(deskUuid: string, ticketUuid: string, request: SaveSupportDraftRequest, options?: RequestOptions): Promise<SupportStaffDraft>;
     deleteDraft(deskUuid: string, ticketUuid: string, kind?: string, options?: RequestOptions): Promise<void>;
     retryDelivery(deskUuid: string, deliveryUuid: string, options?: RequestOptions): Promise<SupportDelivery>;

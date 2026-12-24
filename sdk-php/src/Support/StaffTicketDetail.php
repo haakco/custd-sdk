@@ -18,6 +18,7 @@ final readonly class StaffTicketDetail
      * @param list<ActiveWriter> $activeWriters
      * @param list<Delivery> $deliveries
      * @param list<Attachment> $attachments
+     * @param list<TicketViewer> $viewers
      */
     public function __construct(
         public StaffTicket $ticket,
@@ -30,6 +31,8 @@ final readonly class StaffTicketDetail
         public array $deliveries,
         public array $attachments,
         public int $unreadCount,
+        public array $viewers = [],
+        public ?ReplyRules $replyRules = null,
     ) {
     }
 
@@ -46,6 +49,8 @@ final readonly class StaffTicketDetail
             array_map(Delivery::fromPayload(...), Fields::objects($payload, 'deliveries')),
             array_map(Attachment::fromPayload(...), Fields::objects($payload, 'attachments')),
             Fields::integer($payload, 'unreadCount'),
+            array_map(TicketViewer::fromPayload(...), Fields::optionalObjects($payload, 'viewers') ?? []),
+            isset($payload->replyRules) ? ReplyRules::fromPayload(Fields::object($payload, 'replyRules')) : null,
         );
     }
 }

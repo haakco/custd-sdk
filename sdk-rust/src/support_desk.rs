@@ -663,6 +663,9 @@ pub struct SupportStaffQueueItem {
     pub unread_count: i64,
     #[serde(default)]
     pub has_failed_delivery: bool,
+    /// Another member of staff has the ticket open.
+    #[serde(default)]
+    pub colleague_viewing: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -791,6 +794,10 @@ pub struct SupportStaffTicketDetail {
     #[serde(default, deserialize_with = "null_as_empty")]
     pub attachments: Vec<SupportAttachment>,
     pub unread_count: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub viewers: Vec<SupportTicketViewer>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reply_rules: Option<SupportReplyRules>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -803,6 +810,87 @@ pub struct ReplySupportStaffTicketRequest {
     pub assistant_drafted: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expected_last_sequence: Option<i64>,
+}
+
+/// Another member of staff who has the ticket open.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportTicketViewer {
+    pub staff_user_uuid: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    pub seen_at: String,
+}
+
+/// What the ticket's channel (`email` or `product`) allows in a public reply.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportReplyRules {
+    pub channel_slug: String,
+    pub max_text_chars: i64,
+    pub max_files: i64,
+    pub max_file_bytes: i64,
+    /// True for chat, where the customer may answer at once.
+    pub stay_after_send: bool,
+}
+
+/// One person a ticket can be assigned to.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportStaffMember {
+    pub user_uuid: String,
+    pub name: String,
+    pub is_you: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ListSupportStaffResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub items: Vec<SupportStaffMember>,
+}
+
+/// The company's open tickets, counted for the caller.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportQueueSummary {
+    pub waiting: i64,
+    pub mine: i64,
+    pub unassigned: i64,
+    /// Tickets waiting on support that are the caller's or nobody's and hold something unread.
+    pub unread: i64,
+}
+
+/// Lets a page hear that the company's tickets changed. It carries no ticket content.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportQueueLiveGrant {
+    pub channel: String,
+    pub token: String,
+    pub expires_at: String,
+}
+
+/// A public reply, and whether to resolve the ticket once it is sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScheduleSupportStaffReplyRequest {
+    #[serde(flatten)]
+    pub reply: ReplySupportStaffTicketRequest,
+    #[serde(default)]
+    pub resolve: bool,
+}
+
+/// A reply that is waiting to be sent.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SupportScheduledReply {
+    pub scheduled_reply_uuid: String,
+    pub ticket_uuid: String,
+    pub send_at: String,
+    pub text: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub attachment_uuids: Vec<String>,
+    pub resolve: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -1452,6 +1540,94 @@ impl CustdClient {
             self,
             Method::Post,
             &format!("{base}/staff/tickets/{}/resolve", support_path_value(tid)?),
+            NO_BODY,
+            None,
+        )
+    }
+
+    /// Opens a resolved ticket again, such as one resolved by mistake.
+    pub fn reopen_support_staff_ticket(
+        &self,
+        desk_uuid: &str,
+        ticket_uuid: &str,
+    ) -> SupportResult<SupportStaffTicket> {
+        let base = desk_path(desk_uuid)?;
+        let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
+        support_json(
+            self,
+            Method::Post,
+            &format!("{base}/staff/tickets/{}/reopen", support_path_value(tid)?),
+            NO_BODY,
+            None,
+        )
+    }
+
+    /// Sends a public reply after a few seconds. Until then `cancel_support_scheduled_reply` takes it back.
+    pub fn schedule_support_staff_reply(
+        &self,
+        desk_uuid: &str,
+        ticket_uuid: &str,
+        request: &ScheduleSupportStaffReplyRequest,
+        idempotency_key: &str,
+    ) -> SupportResult<SupportScheduledReply> {
+        let base = desk_path(desk_uuid)?;
+        let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
+        support_json(
+            self,
+            Method::Post,
+            &format!(
+                "{base}/staff/tickets/{}/scheduled-replies",
+                support_path_value(tid)?
+            ),
+            Some(request),
+            Some(idempotency_key),
+        )
+    }
+
+    /// Takes back a reply that has not been sent and returns its words.
+    pub fn cancel_support_scheduled_reply(
+        &self,
+        desk_uuid: &str,
+        ticket_uuid: &str,
+        scheduled_reply_uuid: &str,
+    ) -> SupportResult<SupportScheduledReply> {
+        let base = desk_path(desk_uuid)?;
+        let tid = require_non_empty(ticket_uuid, "ticketUuid")?;
+        let rid = require_non_empty(scheduled_reply_uuid, "scheduledReplyUuid")?;
+        support_json(
+            self,
+            Method::Delete,
+            &format!(
+                "{base}/staff/tickets/{}/scheduled-replies/{}",
+                support_path_value(tid)?,
+                support_path_value(rid)?
+            ),
+            NO_BODY,
+            None,
+        )
+    }
+
+    /// Everyone in the company a ticket can be assigned to.
+    pub fn list_support_staff(&self) -> SupportResult<ListSupportStaffResponse> {
+        support_json(self, Method::Get, "/api/v1/support/staff", NO_BODY, None)
+    }
+
+    pub fn get_support_queue_summary(&self) -> SupportResult<SupportQueueSummary> {
+        support_json(
+            self,
+            Method::Get,
+            "/api/v1/support/queue/summary",
+            NO_BODY,
+            None,
+        )
+    }
+
+    /// A short-lived grant to watch the company's tickets for changes.
+    pub fn create_support_queue_live_grant(&self) -> SupportResult<SupportQueueLiveGrant> {
+        support_json(
+            self,
+            Method::Post,
+            "/api/v1/support/queue/live-grant",
             NO_BODY,
             None,
         )

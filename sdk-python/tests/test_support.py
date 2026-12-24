@@ -544,6 +544,49 @@ class SupportDeskTests(unittest.TestCase):
             ("GET", f"{base}/exports/{ids['exportUuid']}?download=true"),
         )
 
+    def test_inbox_calls(self) -> None:
+        recorded: list[tuple[str, str, Any]] = []
+        staff = FIXTURE["staff"]
+        api = "https://custd.example/api/v1/support"
+        ticket = f"{api}/desks/desk-1/staff/tickets/ticket-1"
+        answers = {
+            f"{api}/staff": staff["staffMembersResponse"],
+            f"{api}/queue/summary": staff["queueSummaryResponse"],
+            f"{api}/queue/live-grant": staff["queueLiveGrantResponse"],
+            f"{ticket}/reopen": {"ticketUuid": "ticket-1"},
+            f"{ticket}/scheduled-replies": staff["scheduledReplyResponse"],
+            f"{ticket}/scheduled-replies/scheduled-1": staff["scheduledReplyResponse"],
+        }
+
+        def transport(method: str, url: str, body: Any, headers: dict[str, str], timeout: float) -> dict[str, Any]:
+            del headers, timeout
+            recorded.append((method, url, body))
+            return {"status": 200, "body": json.dumps(answers[url])}
+
+        support = CustdClient(base_url="https://custd.example", token="staff-token", admin_transport=transport).support
+        self.assertTrue(support.list_staff()["items"][0]["isYou"])
+        self.assertEqual(support.get_queue_summary()["unread"], 3)
+        self.assertEqual(support.create_queue_live_grant()["channel"], "inbox")
+        self.assertEqual(support.reopen_staff_ticket("desk-1", "ticket-1")["ticketUuid"], "ticket-1")
+        held = support.schedule_staff_reply(
+            "desk-1", "ticket-1", {"text": "All fixed.", "resolve": True}, idempotency_key="idem-1"
+        )
+        returned = support.cancel_scheduled_reply("desk-1", "ticket-1", held["scheduledReplyUuid"])
+        self.assertEqual(returned["text"], "All fixed.")
+        with self.assertRaises(ValueError):
+            support.cancel_scheduled_reply("desk-1", "ticket-1", " ")
+        self.assertEqual(
+            recorded,
+            [
+                ("GET", f"{api}/staff", None),
+                ("GET", f"{api}/queue/summary", None),
+                ("POST", f"{api}/queue/live-grant", None),
+                ("POST", f"{ticket}/reopen", None),
+                ("POST", f"{ticket}/scheduled-replies", {"text": "All fixed.", "resolve": True}),
+                ("DELETE", f"{ticket}/scheduled-replies/scheduled-1", None),
+            ],
+        )
+
     def test_ticket_email_staff(self) -> None:
         recorded: list[tuple[str, str, Any]] = []
 
