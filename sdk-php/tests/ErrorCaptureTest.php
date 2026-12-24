@@ -170,6 +170,99 @@ final class ErrorCaptureTest extends TestCase
         $error = new \ErrorException('boom', 0, E_ERROR, '/workspace/app/src/Billing/Charge.php', 55);
         self::assertSame(CaptureOutcome::Accepted, $client->captureException(new CaptureRequest($error))->outcome);
         self::assertStringContainsString('src\/Billing\/Charge.php', $lastBody);
+        self::assertStringNotContainsString('"function"', $lastBody);
+    }
+
+    /** @return array<string, mixed> The event sent for an error raised in $file. */
+    private static function capture(string $file, ?string $repoRoot, ?string $commit, ?string $repoPath): array
+    {
+        $body = '';
+        $client = Client::fromEnv(
+            'https://errors.example.test',
+            'site_pk_'.str_repeat('a', 48),
+            repoRoot: $repoRoot,
+            transport: static function (DeliveryRequest $request) use (&$body): int {
+                $body = $request->body;
+
+                return 202;
+            },
+            commit: $commit,
+            repoPath: $repoPath,
+        );
+        self::assertSame(CaptureOutcome::Accepted, $client->captureException(new CaptureRequest(new \ErrorException('', 0, E_ERROR, $file, 5)))->outcome);
+
+        return json_decode(explode("\n", $body)[2], true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('repositoryPaths')]
+    public function test_a_raised_error_has_its_repository_path_and_commit(string $file, ?string $repoRoot, ?string $repoPath, string $expected): void
+    {
+        $commit = str_repeat('0a1b', 10);
+        $event = self::capture($file, $repoRoot, $commit, $repoPath);
+        $frames = $event['exception']['values'][0]['stacktrace']['frames'];
+        self::assertSame($expected, $frames[array_key_last($frames)]['filename']);
+        self::assertSame([], array_filter($frames, static fn (array $frame): bool => isset($frame['function'])));
+        self::assertSame(['commit' => $commit], $event['tags']);
+    }
+
+    /** @return iterable<string, array{string, ?string, ?string, string}> */
+    public static function repositoryPaths(): iterable
+    {
+        yield 'without a root' => ['/workspace/app/src/Charge.php', null, 'api', 'Charge.php'];
+        yield 'inside the root' => ['/workspace/app/src/Charge.php', '/workspace/app/', null, 'src/Charge.php'];
+        yield 'with a repository path' => ['/workspace/app/src/Charge.php', '/workspace/app', 'apps/api/', 'apps/api/src/Charge.php'];
+        yield 'outside the root' => ['/workspace/app-two/Charge.php', '/workspace/app', 'api', 'Charge.php'];
+        yield 'Windows path' => ['C:\\work\\app\\src\\Charge.php', 'C:\\work\\app', 'api', 'api/src/Charge.php'];
+        yield 'parent repository path is ignored' => ['/workspace/app/src/Charge.php', '/workspace/app', '../api', 'src/Charge.php'];
+        yield 'absolute repository path is ignored' => ['/workspace/app/src/Charge.php', '/workspace/app', '/api', 'src/Charge.php'];
+        yield 'unsafe folder keeps the base name' => ['/workspace/app/my folder/Charge.php', '/workspace/app', 'api', 'Charge.php'];
+        yield 'long path keeps the base name' => ['/workspace/app/'.str_repeat('a/', 130).'Charge.php', '/workspace/app', 'api', 'Charge.php'];
+    }
+
+    public function test_a_malformed_commit_is_ignored_and_a_relayed_event_has_no_commit(): void
+    {
+        self::assertArrayNotHasKey('tags', self::capture('/workspace/app/a.php', null, 'main', null));
+
+        $body = '';
+        $relay = new Client(
+            new Config('https://errors.example.test', 'site_pk_'.str_repeat('a', 48), 'test', commit: str_repeat('a', 40), repoPath: 'api'),
+            static function (DeliveryRequest $request) use (&$body): int {
+                $body = $request->body;
+
+                return 202;
+            },
+        );
+        $event = json_decode((string) file_get_contents(__DIR__.'/../../contract-fixtures/error-capture-relay.json'), true, flags: JSON_THROW_ON_ERROR);
+        self::assertSame(CaptureOutcome::Accepted, $relay->captureEvent(CaptureEvent::fromArray($event))->outcome);
+        self::assertStringNotContainsString('commit', $body);
+    }
+
+    public function test_a_chain_with_long_paths_is_sent_with_its_newest_frames(): void
+    {
+        $folder = '/workspace/app/'.str_repeat('long-folder-name/', 12);
+        $trace = array_map(static fn (int $line): array => ['file' => $folder.'Caller.php', 'line' => $line, 'function' => 'call'], range(2, 24));
+        $error = null;
+        for ($depth = 0; $depth < 4; $depth++) {
+            $error = new \ErrorException('', 0, E_ERROR, $folder.'Raised.php', 1, $error);
+            (new \ReflectionProperty(\Exception::class, 'trace'))->setValue($error, $trace);
+        }
+        $body = '';
+        $client = new Client(
+            new Config('https://errors.example.test', 'site_pk_'.str_repeat('a', 48), 'test', repoRoot: '/workspace/app'),
+            static function (DeliveryRequest $request) use (&$body): int {
+                $body = $request->body;
+
+                return 202;
+            },
+        );
+
+        self::assertSame(CaptureOutcome::Accepted, $client->captureException(new CaptureRequest($error))->outcome);
+        self::assertLessThanOrEqual(16_384, strlen($body));
+        $exceptions = json_decode(explode("\n", $body)[2], true, flags: JSON_THROW_ON_ERROR)['exception']['values'];
+        self::assertCount(4, $exceptions);
+        foreach ($exceptions as $exception) {
+            self::assertSame(range(8, 1), array_column($exception['stacktrace']['frames'], 'lineno'));
+        }
     }
 
     public function test_from_env_uses_defaults_and_requires_write_key(): void

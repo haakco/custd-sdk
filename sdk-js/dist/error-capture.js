@@ -16,6 +16,9 @@ export function createErrorCaptureClientFromEnv(overrides = {}) {
 }
 /** Pure formatter for authenticated application relays, including Expo without browser globals. */
 export function createErrorCaptureEvent(request, config) {
+    return formatErrorCaptureEvent(request, config, exceptionFrames(request.error));
+}
+function formatErrorCaptureEvent(request, config, frames) {
     if (!/^[a-zA-Z0-9._-]{1,64}$/u.test(config.environment) ||
         (config.release !== undefined && !/^[a-zA-Z0-9@._+-]{1,200}$/u.test(config.release)) ||
         (config.eventId !== undefined && !/^[a-f0-9]{32}$/u.test(config.eventId)) ||
@@ -27,7 +30,7 @@ export function createErrorCaptureEvent(request, config) {
         ...(config.eventId === undefined ? {} : { eventId: config.eventId }),
         platform: "javascript",
         exceptionType: safeExceptionType(request.error),
-        frames: exceptionFrames(request.error),
+        frames,
         mode: request.mode === "unhandled" ? "unhandled" : "handled",
         environment: config.environment,
         ...(config.release === undefined ? {} : { release: config.release }),
@@ -47,10 +50,12 @@ const maxCaptures = 20;
 const defaultRefillPerMinute = 20;
 const maxConcurrent = 4;
 const maxFrames = 24;
+const maxFramePathChars = 256;
 const maxEnvelopeBytes = 16384;
 const maxScrubInputChars = 4096;
 const maxErrorMessageChars = 1024;
 const ulid = /^[0-7][0-9A-HJKMNP-TV-Z]{25}$/u;
+const commitSha = /^[0-9a-f]{7,40}$/iu;
 const hex64 = /^[a-f0-9]{64}$/u;
 const hex32 = /^[0-9a-f]{32}$/u;
 const hex16 = /^[0-9a-f]{16}$/u;
@@ -68,6 +73,7 @@ const scrubApiKey = /\b(?:site_pk_|sk_live_|sk_test_|pk_live_|pk_test_|custd_|gh
 const scrubSecret = /\b(password|passwd|pwd|secret|token|api[_-]?key|apikey|access[_-]?token|refresh[_-]?token|cookie|set-cookie|client[_-]?secret|private[_-]?key|dsn|credential)\s*([=:])\s*(?:"[^"]*"|'[^']*'|[^\s,;&)]+)/giu;
 const scrubDigits = /\d{8,}/gu;
 const repoFramePath = /^(?!.*\.\.)(?:[A-Za-z0-9_.+[\]-]+\/)*[A-Za-z0-9_.+[\]-]{1,128}\.(?:go|[cm]?js|jsx|tsx?|bundle)$/u;
+const repoFolderPath = /^(?!(?:.*\/)?\.{1,2}(?:\/|$))(?:[A-Za-z0-9_.+[\]-]+\/)*[A-Za-z0-9_.+[\]-]+$/u;
 /** Native Custd collector with a refilling 20-event burst bucket. No persisted queue or retries. */
 export class ErrorCaptureClient {
     constructor(config) {
@@ -112,7 +118,8 @@ export class ErrorCaptureClient {
         if (request.userKeyHash !== undefined && !hex64.test(request.userKeyHash)) {
             return { outcome: "rejected" };
         }
-        return this.deliver(() => createErrorCaptureEvent(request, this.config));
+        const { commit, repoRoot, repoPath } = this.config;
+        return this.deliver(() => formatErrorCaptureEvent(request, this.config, exceptionFrames(request.error, repositoryFolder(repoRoot, repoPath))), commit !== undefined && commitSha.test(commit) ? commit : undefined);
     }
     /** Sends an exception-less message event matching Custd's rich error-occurred schema when includeErrorMessage is enabled. */
     async captureMessage(request) {
@@ -129,7 +136,7 @@ export class ErrorCaptureClient {
             const tags = { ...(request.tags ?? {}) };
             if (request.correlationId && ulid.test(request.correlationId))
                 tags.correlation_id = request.correlationId;
-            if (request.commit && /^[0-9a-f]{7,40}$/iu.test(request.commit))
+            if (request.commit && commitSha.test(request.commit))
                 tags.commit = request.commit;
             const contexts = { ...(request.contexts ?? {}) };
             if (request.traceId && hex32.test(request.traceId)) {
@@ -185,13 +192,17 @@ export class ErrorCaptureClient {
             ...(this.config.release === undefined ? {} : { release: this.config.release }),
         }));
     }
-    async deliver(format) {
+    async deliver(format, commit) {
         if (!this.tryAcquire())
             return { outcome: "limited" };
         try {
             const capture = format();
             const id = capture.eventId ?? createOpaqueEventId();
             const message = capture.message || undefined;
+            const tags = {
+                ...(capture.correlationId ? { correlation_id: capture.correlationId } : {}),
+                ...(commit === undefined ? {} : { commit }),
+            };
             const event = {
                 event_id: id,
                 timestamp: new Date(this.now()).toISOString(),
@@ -202,7 +213,7 @@ export class ErrorCaptureClient {
                 release: capture.release,
                 sdk: { name: "custd.javascript", version: SDK_VERSION },
                 ...(capture.userKeyHash === undefined ? {} : { user: { id: capture.userKeyHash } }),
-                tags: capture.correlationId ? { correlation_id: capture.correlationId } : undefined,
+                ...(Object.keys(tags).length > 0 ? { tags } : {}),
                 exception: {
                     values: [
                         {
@@ -296,17 +307,36 @@ function validErrorFrame(value) {
     const frame = value;
     return (Object.keys(frame).every((field) => frameFields.has(field)) &&
         typeof frame.filename === "string" &&
-        frame.filename.length <= 256 &&
-        repoFramePath.test(frame.filename) &&
+        safeFramePath(frame.filename) &&
         optionalMatch(frame.function, /^[A-Za-z0-9_.$/<>()[\]-]{1,200}$/u) &&
         integerWithin(frame.lineno, 1, 1000000) &&
         (frame.colno === undefined || integerWithin(frame.colno, 0, 2147483647)));
 }
+const safeFramePath = (path) => path.length <= maxFramePathChars && repoFramePath.test(path);
 function safeExceptionType(error) {
     return error instanceof Error && /^[A-Za-z_$][A-Za-z0-9_$.]{0,127}$/u.test(error.name) ? error.name : "Error";
 }
+function repositoryFolder(repoRoot = "", repoPath = "") {
+    const root = repoRoot.trim().replace(/\\/gu, "/").replace(/\/+$/u, "");
+    if (!root)
+        return undefined;
+    const folder = repoPath.trim().replace(/\/+$/u, "");
+    return { root: `${root}/`, prefix: repoFolderPath.test(folder) ? `${folder}/` : "" };
+}
+/** The path of a file inside the repository folder; undefined for browser URLs and for files outside it. */
+function repositoryPath(location, folder) {
+    if (!folder)
+        return undefined;
+    const file = location.startsWith("file://")
+        ? decodeURIComponent(location.slice("file://".length)).replace(/^\/(?=[A-Za-z]:\/)/u, "")
+        : location.replace(/\\/gu, "/");
+    if (!file.startsWith(folder.root))
+        return undefined;
+    const path = `${folder.prefix}${file.slice(folder.root.length)}`;
+    return safeFramePath(path) ? path : undefined;
+}
 /** Drop the message line and retain only bounded code locations, never full URLs or local paths. */
-function exceptionFrames(error) {
+function exceptionFrames(error, folder) {
     if (!(error instanceof Error) || typeof error.stack !== "string")
         return [];
     return error.stack
@@ -314,13 +344,15 @@ function exceptionFrames(error) {
         .split("\n")
         .slice(1, maxFrames + 1)
         .flatMap((line) => {
-        const location = line.match(/(?:\(|@|\s)((?:https?:\/\/|file:\/\/|\/)?[^\s]+):(\d+):(\d+)\)?$/u);
+        const location = line.match(/(?:\(|@|\s\(?)((?:https?:\/\/|file:\/\/|\/)?[^\s]+):(\d+):(\d+)\)?$/u);
         if (!location)
             return [];
         const path = location[1].replace(/[?#].*$/u, "");
         let filename;
+        let inRepository;
         try {
             filename = decodeURIComponent(path.split(/[\\/]/u).pop() ?? "");
+            inRepository = repositoryPath(path, folder);
         }
         catch {
             return [];
@@ -329,7 +361,7 @@ function exceptionFrames(error) {
             return [];
         return [
             {
-                filename,
+                filename: inRepository ?? filename,
                 lineno: Math.min(Number(location[2]), 1000000),
                 colno: Math.min(Number(location[3]), 2147483647),
             },

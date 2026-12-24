@@ -1672,6 +1672,9 @@ types:
   analytics-api:RuntimeHealth: TelemetryRuntimeHealth
   analytics-api:IncidentContext: TelemetryIncidentContext
   analytics-api:IncidentRequest: TelemetryIncidentRequest
+  analytics-api:SourceNote: TelemetrySourceNote
+  analytics-api:SourceNoteSource: TelemetrySourceNoteSource
+  analytics-api:SourceNoteState: TelemetrySourceNoteState
   analytics-api:EnvelopeListSavedQuery: TelemetrySavedQueryListResponse
   analytics-api:SavedQuery: TelemetrySavedQuery
   admin-api:AppHostingOrgDatabaseRestore: AppHostingScopedDatabaseRestore

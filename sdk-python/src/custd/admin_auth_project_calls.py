@@ -1193,6 +1193,9 @@ class AuthProjectDesiredState(TypedDict):
     # The profile-field policy, replaced in full when sent. Omitted or null keeps the stored policy; [] clears
     # it.
     profileFields: NotRequired[list[AuthProjectProfileField]]
+    # The app's source repository as owner/name, with more segments for hosts that nest groups. Omitted or
+    # null keeps the stored repository; "" clears it.
+    repository: NotRequired[str | None]
     # Narrows the sign-in methods the realm offers. Omitted or null keeps the stored set; [] clears it, so the
     # realm offers every method its credential store can complete.
     signInMethods: NotRequired[list[str]]

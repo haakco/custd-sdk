@@ -942,12 +942,24 @@ $errors = new \HaakCo\Custd\ErrorTracking\Client(
 $result = $errors->captureException(new \HaakCo\Custd\ErrorTracking\CaptureRequest($error));
 ```
 
-By default, only exception types, bounded code filenames/line numbers, release/environment and an optional application ULID are
-sent. Messages, absolute paths, query strings, request/response bodies, users, cookies, arguments and source content
+By default, only exception types, bounded code filenames/line numbers, release/environment, the configured commit and an
+optional application ULID are sent. Messages, absolute paths, query strings, request/response bodies, users, cookies, arguments and source content
 are excluded before transport. Capture never throws: the result distinguishes accepted, rejected, unavailable and
 limited. Each client captures at most 20 errors; JavaScript allows at most four concurrent sends. Payloads are capped
 at 16 KiB, sends time out after two seconds and are never retried. Own one client per server request or browser page,
 not a global server singleton. Browser listeners have an explicit detach function and never cancel browser events.
+
+To link an error to its source, also configure these. All three are optional, and a malformed commit or repository
+path is ignored:
+
+| Go | JavaScript | PHP | Value |
+| --- | --- | --- | --- |
+| `Commit` | `commit` | `commit` | The commit the application was built from, 7 to 40 hex characters. |
+| `RepoRoot` | `repoRoot` | `repoRoot` | The local folder of the code. Files inside it are sent with their path from there; others keep their base name. |
+| `RepoPath` | `repoPath` | `repoPath` | That folder's place in the repository, such as `services/api`, when it is not the repository's own root. |
+
+They apply to errors raised in the same process. A relayed event never gets the relay's commit or paths, and a browser
+URL always keeps only its base name.
 
 The native client uses Custd's existing envelope intake contract; this preserves backend grouping, issue state and
 alerts without shipping any third-party collector. Go exposes `NewErrorCaptureClient` for request-scoped capture

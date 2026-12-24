@@ -72,6 +72,49 @@ final class ErrorReporterTest extends TestCase
         $this->assertNotSame($first, $this->app->make(ErrorReporter::class));
     }
 
+    public function testTheApplicationsConfigurationGivesTheCommitAndRepositoryPath(): void
+    {
+        $this->app["config"]->set("custd.errors.commit", str_repeat("0a1b", 10));
+        $this->app["config"]->set("custd.errors.repo_path", "api");
+        $this->assertSame(base_path(), $this->app["config"]->get("custd.errors.repo_root"));
+        $event = $this->reportFrom(base_path("app/Orders.php"));
+
+        $frames = $event["exception"]["values"][0]["stacktrace"]["frames"];
+        $this->assertSame("api/app/Orders.php", $frames[array_key_last($frames)]["filename"]);
+        $this->assertSame([], array_filter($frames, static fn (array $frame): bool => isset($frame["function"])));
+        $this->assertSame(["commit" => str_repeat("0a1b", 10)], $event["tags"]);
+    }
+
+    public function testAMalformedBuildVariableNeverTurnsErrorTrackingOff(): void
+    {
+        $this->app["config"]->set("custd.errors.commit", "main");
+        $this->app["config"]->set("custd.errors.repo_path", "../api");
+        $event = $this->reportFrom(base_path("app/Orders.php"));
+
+        $frames = $event["exception"]["values"][0]["stacktrace"]["frames"];
+        $this->assertSame("app/Orders.php", $frames[array_key_last($frames)]["filename"]);
+        $this->assertArrayNotHasKey("tags", $event);
+    }
+
+    /** @return array<string, mixed> The event sent for an error raised in $file. */
+    private function reportFrom(string $file): array
+    {
+        $this->app["config"]->set("custd.base_url", "https://custd.example.test");
+        $this->app["config"]->set("custd.errors.write_key", "site_pk_" . str_repeat("a", 48));
+        $body = "";
+        $reporter = ErrorReporter::fromConfig(
+            $this->app["config"]->get("custd"),
+            static function (DeliveryRequest $request) use (&$body): int {
+                $body = $request->body;
+
+                return 200;
+            },
+        );
+        $this->assertSame(CaptureOutcome::Accepted, $reporter->report(new \ErrorException("", 0, E_ERROR, $file, 5))->outcome);
+
+        return json_decode(explode("\n", $body)[2], true, flags: JSON_THROW_ON_ERROR);
+    }
+
     /**
      * @param \Illuminate\Foundation\Application $app
      * @return array<int, class-string>

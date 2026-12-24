@@ -138,6 +138,13 @@ pub struct TelemetryIncidentContext {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub next_calls: Vec<String>,
+    /// Sources that are missing or need a caution, and why.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub source_notes: Vec<TelemetrySourceNote>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace: Option<TelemetryTraceDetail>,
 }
@@ -149,15 +156,17 @@ pub struct TelemetryIncidentRequest {
     /// Start of the window; omitted means 24 hours before to.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub from: Option<String>,
+    /// Error issue; its trace, site and last-seen time narrow every source.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub issue_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub route: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service: Option<String>,
+    /// Site; records of another site are never returned.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_uuid: Option<String>,
-    /// End of the window; omitted means now.
+    /// End of the window; omitted means now, or one hour after the trace or issue.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -273,6 +282,68 @@ pub struct TelemetryServiceDependency {
     pub p50_ms: i64,
     pub p95_ms: i64,
     pub p99_ms: i64,
+}
+
+/// Source note.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TelemetrySourceNote {
+    pub source: TelemetrySourceNoteSource,
+    /// A failed source is not evidence of no data.
+    pub state: TelemetrySourceNoteState,
+    pub reason: String,
+}
+
+/// Source note source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TelemetrySourceNoteSource {
+    #[serde(rename = "issue")]
+    Issue,
+    #[serde(rename = "trace")]
+    Trace,
+    #[serde(rename = "logs")]
+    Logs,
+    #[serde(rename = "health")]
+    Health,
+    #[serde(rename = "dependencies")]
+    Dependencies,
+}
+
+impl TelemetrySourceNoteSource {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Issue => "issue",
+            Self::Trace => "trace",
+            Self::Logs => "logs",
+            Self::Health => "health",
+            Self::Dependencies => "dependencies",
+        }
+    }
+}
+
+/// A failed source is not evidence of no data.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TelemetrySourceNoteState {
+    #[serde(rename = "failed")]
+    Failed,
+    #[serde(rename = "not_found")]
+    NotFound,
+    #[serde(rename = "skipped")]
+    Skipped,
+    #[serde(rename = "site_unverified")]
+    SiteUnverified,
+}
+
+impl TelemetrySourceNoteState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Failed => "failed",
+            Self::NotFound => "not_found",
+            Self::Skipped => "skipped",
+            Self::SiteUnverified => "site_unverified",
+        }
+    }
 }
 
 /// Span record.

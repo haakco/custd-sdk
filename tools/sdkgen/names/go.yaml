@@ -2530,6 +2530,9 @@ types:
   analytics-api:SnapshotColumn: ReportingSnapshotColumn
   analytics-api:SnapshotDatasetSchema: ReportingSnapshotDatasetSchema
   analytics-api:SourceContributionAvailability: ReconciliationAvailability
+  analytics-api:SourceNote: TelemetrySourceNote
+  analytics-api:SourceNoteSource: TelemetrySourceNoteSource
+  analytics-api:SourceNoteState: TelemetrySourceNoteState
   analytics-api:SourceReconciliationMode: SourceSelectionMode
   analytics-api:SourceSummary:
     name: AnalyticsEventSourceSummary

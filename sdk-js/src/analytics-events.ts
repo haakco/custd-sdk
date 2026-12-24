@@ -225,6 +225,8 @@ export type TelemetryIncidentContext = {
   health?: TelemetryRuntimeHealth;
   logs?: TelemetryLogEntry[];
   nextCalls?: string[];
+  /** Sources that are missing or need a caution, and why. */
+  sourceNotes?: TelemetrySourceNote[];
   trace?: TelemetryTrace;
 };
 
@@ -232,11 +234,13 @@ export type TelemetryIncidentContext = {
 export type TelemetryIncidentContextRequest = {
   /** Start of the window; omitted means 24 hours before to. */
   from?: string;
+  /** Error issue; its trace, site and last-seen time narrow every source. */
   issueUuid?: string;
   route?: string;
   service?: string;
+  /** Site; records of another site are never returned. */
   siteUuid?: string;
-  /** End of the window; omitted means now. */
+  /** End of the window; omitted means now, or one hour after the trace or issue. */
   to?: string;
   traceId?: string;
 };
@@ -341,6 +345,20 @@ export type TelemetryServiceDependency = {
   p95Ms: number;
   p99Ms: number;
 };
+
+/** Source note. */
+export type TelemetrySourceNote = {
+  source: TelemetrySourceNoteSource;
+  /** A failed source is not evidence of no data. */
+  state: TelemetrySourceNoteState;
+  reason: string;
+};
+
+/** Source note source. */
+export type TelemetrySourceNoteSource = "issue" | "trace" | "logs" | "health" | "dependencies";
+
+/** A failed source is not evidence of no data. */
+export type TelemetrySourceNoteState = "failed" | "not_found" | "skipped" | "site_unverified";
 
 /** Source summary. */
 export type AnalyticsEventSourceSummary = {
@@ -447,7 +465,7 @@ const analyticsDashboardSummaryLists = ["loadedDays", "dogfood.sources", "dogfoo
 const analyticsEventQueryResponseLists = ["results", "sources"];
 const analyticsEventRangeQueryResponseLists = ["rows", "buckets", "sources"];
 const telemetryServiceDependencyListEnvelopeLists = ["data"];
-const telemetryIncidentContextLists = ["dependencies", "logs", "nextCalls", "trace.spans"];
+const telemetryIncidentContextLists = ["dependencies", "logs", "nextCalls", "sourceNotes", "trace.spans"];
 const telemetryLogListEnvelopeLists = ["data"];
 const telemetrySavedQueryLists = ["filter{}"];
 const telemetrySavedQueryListEnvelopeLists = ["data", "data[].filter{}"];
