@@ -35,16 +35,40 @@ final class AuthProjectClient
     use AuthProjectClientOperations;
 
     /**
-     * The problem codes the authentication-domain admission and lifecycle routes
+     * The problem codes the sign-in domain routes
      * answer with. Each is stable, so a caller catches {@see AdminProblemException}
      * and branches on `$error->problem->code` instead of the detail text.
      */
 
     /**
-     * Every installed realm slot is claimed by a live realm or quarantined by a retirement, so
-     * repeating the admit changes nothing: free capacity or raise it instead.
+     * An older Custd answered this when it had no free slot. Custd now accepts the address and it waits for a
+     * slot, so a current Custd never sends this code.
      */
     public const AUTH_DOMAIN_CAPACITY_EXHAUSTED_CODE = "auth_domain_capacity_exhausted";
+
+    /**
+     * The company holds as many login addresses as it may; `$error->problem->used` and `->limit` hold the
+     * counts. Retrying does not help until an address is released or the limit is raised.
+     */
+    public const AUTH_DOMAIN_LIMIT_REACHED_CODE = "auth_domain_limit_reached";
+
+    /**
+     * A name, or the company's names together, was removed and set up again too often this week.
+     * `$error->problem->retryAt` says when it is possible again.
+     */
+    public const AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE = "auth_domain_set_up_too_often";
+
+    /** An environment still has a login address, so it and its project cannot be deleted. Remove the address first. */
+    public const LOGIN_ADDRESS_HELD_CODE = "login_address_held";
+
+    /** A named site is not one the client linked to what is being deleted. Read the deletion preview again. */
+    public const LINKED_SITE_CHANGED_CODE = "linked_site_changed";
+
+    /** Cleanup of an owned provider client is still observed for the environment. Offboard the environment to finish it. */
+    public const ENVIRONMENT_HOLDS_DIRECTORY_STORE_CODE = "environment_holds_directory_store";
+
+    /** Cleanup of an owned provider client is still observed for one of the project's environments. Offboard that environment to finish it. */
+    public const PROJECT_HOLDS_DIRECTORY_STORE_CODE = "project_holds_directory_store";
 
     /** An operator hold. Admission never clears it. */
     public const AUTH_DOMAIN_PAUSED_CODE = "auth_domain_paused";
@@ -52,7 +76,7 @@ final class AuthProjectClient
     /** The realm is being retired, so it accepts no further mutation. */
     public const AUTH_DOMAIN_RETIRING_CODE = "auth_domain_retiring";
 
-    /** Terminal: a retired realm never binds or admits again. */
+    /** The address was removed. Bind or mint one to turn sign-in on again. */
     public const AUTH_DOMAIN_RETIRED_CODE = "auth_domain_retired";
 
     /** The stored claim names a realm slot this deployment no longer installs; it is not moved. */
@@ -72,6 +96,18 @@ final class AuthProjectClient
 
     /** This deployment cannot provision authentication domains at all. */
     public const AUTH_DOMAIN_UNAVAILABLE_CODE = "auth_domain_unavailable";
+
+    /** The realm already holds an incident image override; clear it first. */
+    public const AUTH_DOMAIN_IMAGE_OVERRIDE_ACTIVE_CODE = "auth_domain_image_override_active";
+
+    /** The realm must serve a forward release before another image override. */
+    public const AUTH_DOMAIN_IMAGE_OVERRIDE_SPENT_CODE = "auth_domain_image_override_spent";
+
+    /** The realm holds no image override to clear. */
+    public const AUTH_DOMAIN_IMAGE_OVERRIDE_NOT_FOUND_CODE = "auth_domain_image_override_not_found";
+
+    /** An override that does not name one component, one exact image and an expiry within 24 hours. */
+    public const AUTH_DOMAIN_IMAGE_OVERRIDE_INVALID_CODE = "auth_domain_image_override_invalid";
 
     /** @var list<string> */
     private const IDENTITY_MODES = [AuthProjectIdentityMode::ISOLATED, AuthProjectIdentityMode::SHARED];

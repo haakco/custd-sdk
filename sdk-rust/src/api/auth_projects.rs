@@ -92,6 +92,16 @@ pub struct AuthProjectAudienceBinding {
     pub public_client: bool,
 }
 
+/// Auth deletion site.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthDeletionSite {
+    pub site_uuid: String,
+    pub name: String,
+    pub environment_id: String,
+    pub error_issues: i64,
+}
+
 /// Auth empty project.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -111,6 +121,25 @@ pub struct AuthEnvironmentClientCleanup {
     pub clients_removed: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error_category: Option<String>,
+}
+
+/// Auth environment deletion preview.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthEnvironmentDeletionPreview {
+    pub project_id: String,
+    pub environment_id: String,
+    pub slug: String,
+    pub name: String,
+    pub releases: i64,
+    pub released: AuthEnvironmentReleasedResources,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub managed_sites: Vec<AuthDeletionSite>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub linked_sites: Vec<AuthDeletionSite>,
+    pub can_delete_linked_sites: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<String>,
 }
 
 /// Auth environment hosting removal.
@@ -226,6 +255,28 @@ pub struct AuthProjectDeletion {
     pub released: AuthProjectReleasedResources,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub hosting: Vec<AuthProjectHostingRemoval>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub deleted_linked_sites: Vec<AuthDeletionSite>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub active_sites: Vec<AuthDeletionSite>,
+}
+
+/// Auth project deletion preview.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AuthProjectDeletionPreview {
+    pub project_id: String,
+    pub slug: String,
+    pub name: String,
+    pub releases: i64,
+    pub released: AuthProjectReleasedResources,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub managed_sites: Vec<AuthDeletionSite>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub linked_sites: Vec<AuthDeletionSite>,
+    pub can_delete_linked_sites: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub refusal: Option<String>,
 }
 
 /// Auth project deletion request.
@@ -234,6 +285,13 @@ pub struct AuthProjectDeletion {
 pub struct AuthProjectDeletionRequest {
     /// 1 to 64 characters.
     pub confirm_slug: String,
+    /// At most 100 items.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub delete_linked_site_uuids: Vec<String>,
 }
 
 /// Auth project environment create request.
@@ -259,6 +317,10 @@ pub struct AuthProjectEnvironmentDeletion {
     pub name: String,
     pub released: AuthEnvironmentReleasedResources,
     pub hosting: AuthEnvironmentHostingRemoval,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub deleted_linked_sites: Vec<AuthDeletionSite>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub active_sites: Vec<AuthDeletionSite>,
 }
 
 /// Auth project environment deletion request.
@@ -267,6 +329,13 @@ pub struct AuthProjectEnvironmentDeletion {
 pub struct AuthProjectEnvironmentDeletionRequest {
     /// 1 to 64 characters.
     pub confirm_slug: String,
+    /// At most 100 items.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub delete_linked_site_uuids: Vec<String>,
 }
 
 /// Auth project environment offboard request.
@@ -938,6 +1007,23 @@ impl CustdClient {
         )
     }
 
+    /// Show what deleting a project would remove and what stays active.
+    pub fn preview_auth_project_deletion(
+        &self,
+        project_id: &str,
+    ) -> Result<AuthProjectDeletionPreview> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/deletion-preview",
+            path_value(project_id)?
+        );
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+    }
+
     /// Add a further environment to an existing project.
     pub fn create_auth_project_environment(
         &self,
@@ -1138,6 +1224,46 @@ impl CustdClient {
             &path,
             &given_headers(&[(OWNING_USER, self.owning_user())]),
             Some(request),
+        )
+    }
+
+    /// Show what deleting an environment would remove and what stays active.
+    pub fn preview_auth_project_environment_deletion(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+    ) -> Result<AuthEnvironmentDeletionPreview> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/deletion-preview",
+            path_value(project_id)?,
+            path_value(environment_id)?
+        );
+        self.call_with_headers(
+            Method::Get,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
+        )
+    }
+
+    /// Delete one linked site and keep its environment.
+    pub fn delete_auth_project_linked_site(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        site_uuid: &str,
+    ) -> Result<AuthDeletionSite> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/linked-sites/{}",
+            path_value(project_id)?,
+            path_value(environment_id)?,
+            path_value(site_uuid)?
+        );
+        self.call_with_headers(
+            Method::Delete,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            NO_BODY,
         )
     }
 

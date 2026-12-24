@@ -6,6 +6,7 @@ errors stay in each SDK's own transport, which the generated code calls.
 | Task | Command |
 | --- | --- |
 | Refresh the API descriptions from Custd, then regenerate | `just sync-api-contract [<dir>]` |
+| The same from a commit of a Custd checkout, before Custd deploys it, and rebuild the JS | `just sync-api-contract-commit <checkout> [<ref>]` |
 | Regenerate after changing a name or template | `just generate-clients [--sdk <l>]`, then `pnpm -C sdk-js run build` |
 | Check the committed code is current | `just generate-clients --check [--sdk <l>]` |
 | Run the generator's tests and the check | `just test-sdkgen` |

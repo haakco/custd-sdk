@@ -411,6 +411,12 @@ types:
   admin-api:AuthDomainImageOverrideStatus: {as: {component: String, state: String}}
   admin-api:AuthDomainImagesConvergence: {unknown: true}
   admin-api:AuthDomainImagesSource: {unknown: true}
+  admin-api:AuthDomainSetupState: {unknown: true}
+  admin-api:AuthDomainSetupStepName: {unknown: true}
+  admin-api:AuthDomainSetupStepReason: {unknown: true}
+  admin-api:AuthDomainSetupStepState: {unknown: true}
+  admin-api:AuthDomainSetupUsers: {unknown: true}
+  admin-api:LoginAddressStatus: {unknown: true}
   admin-api:AuthProjectEnvironmentCreateRequestAudienceEntitlementMode: AuthProjectCreateRequestAudienceEntitlementMode
   admin-api:AuthProjectEnvironmentCreateRequestIdentityMode: AuthProjectCreateRequestIdentityMode
   admin-api:AuthProjectSummaryAudienceEntitlementMode: AuthProjectCreateRequestAudienceEntitlementMode

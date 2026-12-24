@@ -1267,6 +1267,8 @@ function randomUUID() {
     }
     return "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) => (Number(c) ^ ((Math.random() * 16) >> (Number(c) / 4))).toString(16));
 }
+export * from "./admin-auth-project-deletion-constants.js";
+export * from "./admin-auth-project-domains-constants.js";
 export * from "./admin-campaign-email.js";
 export { validateClientSetupManifest } from "./admin-client-setup-checks.js";
 export * from "./admin-company-domains-constants.js";
