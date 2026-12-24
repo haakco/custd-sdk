@@ -13,6 +13,16 @@ export declare const SUPPORT_ERROR_CODES: {
     readonly KEY_REUSED: "key_reused";
     readonly FILE_TYPE_REFUSED: "file_type_refused";
     readonly FILE_TOO_LARGE: "file_too_large";
+    readonly REPLY_ALREADY_SENT: "reply_already_sent";
+    readonly FILES_TOO_LARGE: "files_too_large";
+    readonly TAG_NAME_TAKEN: "tag_name_taken";
+    readonly TOO_MANY_TAGS: "too_many_tags";
+    readonly SAVED_REPLY_TITLE_TAKEN: "saved_reply_title_taken";
+    readonly TOO_MANY_SAVED_REPLIES: "too_many_saved_replies";
+    readonly TICKET_NOT_WAITING: "ticket_not_waiting";
+    readonly TICKET_MERGED: "ticket_merged";
+    readonly DIFFERENT_CUSTOMER: "different_customer";
+    readonly HOLDS_MERGED_TICKETS: "holds_merged_tickets";
     readonly UNAVAILABLE: "unavailable";
 };
 export type SupportResponseSender = (method: string, path: string, body?: unknown, options?: RequestOptions, headers?: Record<string, string>) => Promise<Response>;
@@ -309,6 +319,10 @@ export type ListSupportQueueQuery = {
     source?: string;
     query?: string;
     errorUuid?: string;
+    /** A tag's name, matched without case. */
+    tag?: string;
+    /** A ticket UUID. Lists only the tickets it can be merged into. */
+    mergeFor?: string;
     limit?: number;
     cursor?: string;
 };
@@ -341,6 +355,69 @@ export type SupportStaffTicket = {
     lastSequence: number;
     subject: string;
     hasFailedDelivery?: boolean;
+    priority?: SupportTicketPriority;
+    /** A past time means the ticket came back by itself. */
+    snoozedUntil?: string;
+    /** Filled in the queue and in a ticket's detail, not by calls that change a ticket. */
+    tags?: SupportTag[];
+    /** The ticket that was kept when this one was merged. */
+    mergedInto?: SupportTicketRef;
+};
+/** An urgent ticket comes first among those waiting. */
+export type SupportTicketPriority = "normal" | "urgent";
+/** Another ticket of the same customer. */
+export type SupportTicketRef = {
+    ticketUuid: string;
+    number: number;
+    subject: string;
+};
+export type SupportTag = {
+    tagUuid: string;
+    name: string;
+};
+/** One of a desk's tags, with the number of tickets that have it. */
+export type SupportDeskTag = SupportTag & {
+    ticketCount: number;
+};
+export type ListSupportTagsResponse = {
+    tags: SupportDeskTag[];
+};
+export type RenameSupportTagRequest = {
+    name: string;
+};
+/** Tags to add and remove by name. A new name is created. */
+export type ChangeSupportTicketTagsRequest = {
+    add?: string[];
+    remove?: string[];
+};
+export type SupportTicketTagsResponse = {
+    tags: SupportTag[];
+};
+/** A text the team sends often. */
+export type SupportSavedReply = {
+    savedReplyUuid: string;
+    title: string;
+    text: string;
+    updatedAt: string;
+};
+export type ListSupportSavedRepliesResponse = {
+    savedReplies: SupportSavedReply[];
+};
+/** The whole of a saved reply. Fill in `{name}` yourself before sending its text. */
+export type SupportSavedReplyRequest = {
+    title: string;
+    text: string;
+};
+export type SetSupportTicketPriorityRequest = {
+    priority: SupportTicketPriority;
+};
+export type SnoozeSupportTicketRequest = {
+    /** An ISO 8601 time in the next year. */
+    until: string;
+};
+export type MergeSupportTicketRequest = {
+    /** The ticket to keep. It must belong to the same customer. */
+    intoTicketUuid: string;
 };
 export type SupportStaffQueueItem = {
     ticket: SupportStaffTicket;
@@ -429,6 +506,8 @@ export type SupportStaffTicketDetail = {
     unreadCount: number;
     viewers?: SupportTicketViewer[];
     replyRules?: SupportReplyRules;
+    /** Tickets merged into this one. */
+    mergedFrom?: SupportTicketRef[];
 };
 export type ReplySupportStaffTicketRequest = {
     text: string;
@@ -449,6 +528,8 @@ export type SupportReplyRules = {
     maxTextChars: number;
     maxFiles: number;
     maxFileBytes: number;
+    /** Size limit for all the files on one reply together. */
+    maxTotalFileBytes: number;
     /** True for chat, where the customer may answer at once. */
     stayAfterSend: boolean;
 };
@@ -466,6 +547,8 @@ export type SupportQueueSummary = {
     waiting: number;
     mine: number;
     unassigned: number;
+    /** Tickets out of sight until a time. They are in no other count. */
+    snoozed: number;
     /** Tickets waiting on support that are the caller's or nobody's and hold something unread. */
     unread: number;
 };
@@ -628,6 +711,27 @@ export declare class SupportClient {
     cancelScheduledReply(deskUuid: string, ticketUuid: string, scheduledReplyUuid: string, options?: RequestOptions): Promise<SupportScheduledReply>;
     saveDraft(deskUuid: string, ticketUuid: string, request: SaveSupportDraftRequest, options?: RequestOptions): Promise<SupportStaffDraft>;
     deleteDraft(deskUuid: string, ticketUuid: string, kind?: string, options?: RequestOptions): Promise<void>;
+    listTags(deskUuid: string, options?: RequestOptions): Promise<ListSupportTagsResponse>;
+    /** Renames a tag on every ticket that has it. */
+    renameTag(deskUuid: string, tagUuid: string, request: RenameSupportTagRequest, options?: RequestOptions): Promise<SupportDeskTag>;
+    /** Takes a tag off every ticket and removes it. */
+    deleteTag(deskUuid: string, tagUuid: string, options?: RequestOptions): Promise<void>;
+    changeTicketTags(deskUuid: string, ticketUuid: string, request: ChangeSupportTicketTagsRequest, options?: RequestOptions): Promise<SupportTicketTagsResponse>;
+    listSavedReplies(deskUuid: string, options?: RequestOptions): Promise<ListSupportSavedRepliesResponse>;
+    createSavedReply(deskUuid: string, request: SupportSavedReplyRequest, options?: RequestOptions): Promise<SupportSavedReply>;
+    updateSavedReply(deskUuid: string, savedReplyUuid: string, request: SupportSavedReplyRequest, options?: RequestOptions): Promise<SupportSavedReply>;
+    /** Removes a saved reply. Messages sent with it stay. */
+    deleteSavedReply(deskUuid: string, savedReplyUuid: string, options?: RequestOptions): Promise<void>;
+    /** Marks a ticket urgent or normal. The customer is not told. */
+    setTicketPriority(deskUuid: string, ticketUuid: string, request: SetSupportTicketPriorityRequest, options?: RequestOptions): Promise<SupportStaffTicket>;
+    /** Takes a waiting ticket out of sight until a time, or until the customer writes. */
+    snoozeTicket(deskUuid: string, ticketUuid: string, request: SnoozeSupportTicketRequest, options?: RequestOptions): Promise<SupportStaffTicket>;
+    /** Brings a snoozed ticket back now. */
+    wakeTicket(deskUuid: string, ticketUuid: string, options?: RequestOptions): Promise<SupportStaffTicket>;
+    /** Resolves this ticket and sends everything that arrives for it later to the ticket that is kept. */
+    mergeTicket(deskUuid: string, ticketUuid: string, request: MergeSupportTicketRequest, options?: RequestOptions): Promise<SupportStaffTicket>;
+    /** Undoes a merge. Messages that already reached the kept ticket stay there. */
+    unmergeTicket(deskUuid: string, ticketUuid: string, options?: RequestOptions): Promise<SupportStaffTicket>;
     retryDelivery(deskUuid: string, deliveryUuid: string, options?: RequestOptions): Promise<SupportDelivery>;
     addStaffTicketLink(deskUuid: string, ticketUuid: string, request: CreateSupportTicketLinkRequest, options?: RequestOptions): Promise<SupportTicketLink>;
     deleteStaffTicketLink(deskUuid: string, ticketUuid: string, linkUuid: string, options?: RequestOptions): Promise<void>;

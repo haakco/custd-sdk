@@ -5,17 +5,19 @@ mod support;
 
 use custd_sdk::{
     AddSupportMailboxSourceRequest, AddSupportMessageRequest, AddSupportStaffNoteRequest,
-    AssignSupportTicketRequest, ConnectSupportDeskEnvironmentRequest,
-    CreateEnvironmentServerCredentialRequest, CreateSupportDeskRequest,
-    CreateSupportDownloadLinkInput, CreateSupportMailboxRequest, CreateSupportTicketLinkRequest,
-    CustdClient, LinkSupportTicketAccountRequest, ListSupportQueueOptions,
-    ListSupportTicketsOptions, MarkSupportTicketReadRequest, MoveSupportTicketMailboxRequest,
-    OpenSupportStaffTicketRequest, OpenSupportTicketRequest, ReplySupportStaffTicketRequest,
+    AssignSupportTicketRequest, ChangeSupportTicketTagsRequest,
+    ConnectSupportDeskEnvironmentRequest, CreateEnvironmentServerCredentialRequest,
+    CreateSupportDeskRequest, CreateSupportDownloadLinkInput, CreateSupportMailboxRequest,
+    CreateSupportTicketLinkRequest, CustdClient, LinkSupportTicketAccountRequest,
+    ListSupportQueueOptions, ListSupportTicketsOptions, MarkSupportTicketReadRequest,
+    MergeSupportTicketRequest, MoveSupportTicketMailboxRequest, OpenSupportStaffTicketRequest,
+    OpenSupportTicketRequest, RenameSupportTagRequest, ReplySupportStaffTicketRequest,
     ResolveSupportTicketRequest, SaveSupportDraftRequest, ScheduleSupportStaffReplyRequest,
-    SendSupportSourceTestRequest, SupportAccount, SupportActiveWriter, SupportActorUser,
-    SupportDesk, SupportEnvironmentClient, SupportMailbox, SupportPublicMessage,
-    SupportStaffQueueItem, SupportStaffTicket, UpdateEnvironmentServerCredentialRequest,
-    UpdateSupportDeskSettingsInput, UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
+    SendSupportSourceTestRequest, SetSupportTicketPriorityRequest, SnoozeSupportTicketRequest,
+    SupportAccount, SupportActiveWriter, SupportActorUser, SupportDesk, SupportEnvironmentClient,
+    SupportMailbox, SupportPublicMessage, SupportSavedReplyRequest, SupportStaffQueueItem,
+    SupportStaffTicket, UpdateEnvironmentServerCredentialRequest, UpdateSupportDeskSettingsInput,
+    UpdateSupportMailboxRequest, support_actor_from_sign_in_token,
 };
 use serde_json::{Value, json};
 use support::{Answer, FakeServer, answer};
@@ -1044,6 +1046,107 @@ fn works_an_inbox_and_takes_a_reply_back() {
             assert_eq!(sent_body["text"], "All fixed.");
             assert_eq!(sent_body["resolve"], true);
         }
+    }
+}
+
+#[test]
+fn sorts_tickets_with_tags_saved_replies_priority_snooze_and_merge() {
+    let calls = fixture_root()["staff"]["sortingCalls"].clone();
+    let calls = calls.as_array().unwrap();
+    let server = FakeServer::start(
+        calls
+            .iter()
+            .map(|call| match call.get("answer") {
+                Some(body) => answer(200, &body.to_string()),
+                None => answer(204, ""),
+            })
+            .collect(),
+    );
+    let client = CustdClient::new(&server.base_url, "staff-token");
+    let (d, t) = ("desk-1", "ticket-1");
+    let text = SupportSavedReplyRequest {
+        title: "Password reset".into(),
+        text: "Hi {name}, use the reset link.".into(),
+    };
+
+    assert_eq!(client.list_support_tags(d).unwrap().tags[0].ticket_count, 7);
+    let name = RenameSupportTagRequest {
+        name: "Billing".into(),
+    };
+    assert_eq!(
+        client.rename_support_tag(d, "tag-1", &name).unwrap().name,
+        "Billing"
+    );
+    client.delete_support_tag(d, "tag-1").unwrap();
+    let change = ChangeSupportTicketTagsRequest {
+        add: vec!["Billing".into()],
+        remove: vec!["Old".into()],
+    };
+    assert_eq!(
+        client
+            .change_support_ticket_tags(d, t, &change)
+            .unwrap()
+            .tags
+            .len(),
+        1
+    );
+    assert_eq!(
+        client.list_support_saved_replies(d).unwrap().saved_replies[0].title,
+        text.title
+    );
+    assert_eq!(
+        client
+            .create_support_saved_reply(d, &text)
+            .unwrap()
+            .saved_reply_uuid,
+        "reply-1"
+    );
+    assert_eq!(
+        client
+            .update_support_saved_reply(d, "reply-1", &text)
+            .unwrap()
+            .text,
+        text.text
+    );
+    client.delete_support_saved_reply(d, "reply-1").unwrap();
+    let priority = SetSupportTicketPriorityRequest {
+        priority: "urgent".into(),
+    };
+    let urgent = client.set_support_ticket_priority(d, t, &priority).unwrap();
+    assert_eq!(urgent.priority.as_deref(), Some("urgent"));
+    let snooze = SnoozeSupportTicketRequest {
+        until: "2026-12-21T09:00:00Z".into(),
+    };
+    assert!(
+        client
+            .snooze_support_ticket(d, t, &snooze)
+            .unwrap()
+            .snoozed_until
+            .is_some()
+    );
+    client.wake_support_ticket(d, t).unwrap();
+    let keep = MergeSupportTicketRequest {
+        into_ticket_uuid: "ticket-2".into(),
+    };
+    let merged = client.merge_support_ticket(d, t, &keep).unwrap();
+    assert_eq!(merged.merged_into.unwrap().number, 1043);
+    assert!(
+        client
+            .unmerge_support_ticket(d, t)
+            .unwrap()
+            .merged_into
+            .is_none()
+    );
+
+    for call in calls {
+        let sent = server.next();
+        assert_eq!(sent.method, call["method"].as_str().unwrap());
+        assert_eq!(
+            sent.target,
+            format!("/api/v1/support{}", call["path"].as_str().unwrap())
+        );
+        let body = serde_json::from_str::<Value>(&sent.body).ok();
+        assert_eq!(body.as_ref(), call.get("body"));
     }
 }
 

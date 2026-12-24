@@ -87,6 +87,8 @@ export type SupportPublicTicketSummary = {
     lastMessageAt: string;
     lastSequence: number;
     unreadCount: number;
+    /** The ticket this one was merged into. Later messages go there. */
+    mergedIntoTicketUuid?: string;
     resolvedAt?: string;
 };
 /** What `listAccountHelpTickets` asks for. */

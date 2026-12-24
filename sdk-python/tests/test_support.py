@@ -14,6 +14,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 from custd import (
     CustdClient,
     SupportError,
+    SupportSavedReplyRequest,
     download_support_attachment_by_token,
     is_support_unavailable_error,
     support_actor_from_sign_in_token,
@@ -424,18 +425,14 @@ class SupportDeskTests(unittest.TestCase):
             {"status": 201, "body": json.dumps(FIXTURE["downloadLinkResponse"])},
             {
                 "status": 200,
-                "body": json.dumps(
-                    {"items": [{"requester": FIXTURE["anonymiseRequesterResponse"], "ticketCount": 2}]}
-                ),
+                "body": json.dumps({"items": [{"requester": FIXTURE["anonymiseRequesterResponse"], "ticketCount": 2}]}),
             },
             {"status": 200, "body": json.dumps(FIXTURE["anonymiseRequesterResponse"])},
             {"status": 200, "body": json.dumps(FIXTURE["eraseAccountResponse"])},
             {"status": 201, "body": json.dumps(msg_with_att)},
         ]
 
-        def transport(
-            method: str, url: str, body: Any, headers: dict[str, str], timeout: float
-        ) -> dict[str, Any]:
+        def transport(method: str, url: str, body: Any, headers: dict[str, str], timeout: float) -> dict[str, Any]:
             del timeout
             recorded.append((method, url, body, dict(headers)))
             return responses.pop(0)
@@ -491,16 +488,12 @@ class SupportDeskTests(unittest.TestCase):
         archive = io.BytesIO()
         self.assertEqual(client.support.download_export(d, ids["exportUuid"], archive)["byteSize"], 15)
         self.assertEqual(archive.getvalue(), b"PK\x03\x04desk-export")
-        added = client.support.environment(e).add_message(
-            t, FIXTURE["addMessageRequest"], idempotency_key="idem-sf7"
-        )
+        added = client.support.environment(e).add_message(t, FIXTURE["addMessageRequest"], idempotency_key="idem-sf7")
         self.assertEqual(added["attachments"][0]["attachmentUuid"], a)
 
         dl_recorded: list[tuple[str, str, dict[str, str]]] = []
 
-        def dl_transport(
-            method: str, url: str, body: Any, headers: dict[str, str], timeout: float
-        ) -> dict[str, Any]:
+        def dl_transport(method: str, url: str, body: Any, headers: dict[str, str], timeout: float) -> dict[str, Any]:
             del body, timeout
             dl_recorded.append((method, url, dict(headers)))
             return {"status": 200, "body": b"png-bytes"}
@@ -586,6 +579,38 @@ class SupportDeskTests(unittest.TestCase):
                 ("DELETE", f"{ticket}/scheduled-replies/scheduled-1", None),
             ],
         )
+
+    def test_sorting_calls(self) -> None:
+        calls = FIXTURE["staff"]["sortingCalls"]
+        sent: list[dict[str, Any]] = []
+
+        def transport(method: str, url: str, body: Any, headers: dict[str, str], timeout: float) -> dict[str, Any]:
+            del headers, timeout
+            answer = calls[len(sent)].get("answer")
+            path = url.removeprefix("https://custd.example/api/v1/support")
+            sent.append({"method": method, "path": path} | ({} if body is None else {"body": body}))
+            return {"status": 204, "body": ""} if answer is None else {"status": 200, "body": json.dumps(answer)}
+
+        support = CustdClient(base_url="https://custd.example", token="staff-token", admin_transport=transport).support
+        at = ("desk-1", "ticket-1")
+        self.assertEqual(support.list_tags("desk-1")["tags"][0]["ticketCount"], 7)
+        self.assertEqual(support.rename_tag("desk-1", "tag-1", {"name": "Billing"})["name"], "Billing")
+        support.delete_tag("desk-1", "tag-1")
+        self.assertEqual(len(support.change_ticket_tags(*at, {"add": ["Billing"], "remove": ["Old"]})["tags"]), 1)
+        self.assertEqual(support.list_saved_replies("desk-1")["savedReplies"][0]["title"], "Password reset")
+        text: SupportSavedReplyRequest = {"title": "Password reset", "text": "Hi {name}, use the reset link."}
+        self.assertEqual(support.create_saved_reply("desk-1", text)["savedReplyUuid"], "reply-1")
+        self.assertEqual(support.update_saved_reply("desk-1", "reply-1", text)["text"], text["text"])
+        support.delete_saved_reply("desk-1", "reply-1")
+        self.assertEqual(support.set_ticket_priority(*at, {"priority": "urgent"}).get("priority"), "urgent")
+        self.assertTrue(support.snooze_ticket(*at, {"until": "2026-12-21T09:00:00Z"}).get("snoozedUntil"))
+        support.wake_ticket(*at)
+        merged = support.merge_ticket(*at, {"intoTicketUuid": "ticket-2"}).get("mergedInto")
+        self.assertEqual(merged and merged["number"], 1043)
+        self.assertNotIn("mergedInto", support.unmerge_ticket(*at))
+        self.assertEqual(sent, [{k: v for k, v in call.items() if k != "answer"} for call in calls])
+        with self.assertRaises(ValueError):
+            support.wake_ticket("desk-1", " ")
 
     def test_ticket_email_staff(self) -> None:
         recorded: list[tuple[str, str, Any]] = []
@@ -679,9 +704,7 @@ class SupportDeskTests(unittest.TestCase):
             {"status": 200, "body": json.dumps(sf14_mailboxes)},
         ]
 
-        def transport(
-            method: str, url: str, body: Any, headers: dict[str, str], timeout: float
-        ) -> dict[str, Any]:
+        def transport(method: str, url: str, body: Any, headers: dict[str, str], timeout: float) -> dict[str, Any]:
             del headers, timeout
             recorded.append((method, url, body))
             return responses.pop(0)

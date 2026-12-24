@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class PublicTicketSummary
 {
+    /**
+     * @param string|null $mergedIntoTicketUuid The ticket this one was merged into. Later messages go there.
+     */
     public function __construct(
         public string $ticketUuid,
         public int $number,
@@ -24,6 +27,7 @@ final readonly class PublicTicketSummary
         public int $lastSequence,
         public int $unreadCount,
         public ?string $resolvedAt = null,
+        public ?string $mergedIntoTicketUuid = null,
     ) {
     }
 
@@ -40,6 +44,7 @@ final readonly class PublicTicketSummary
             Fields::integer($payload, 'lastSequence'),
             Fields::integer($payload, 'unreadCount'),
             Fields::optionalString($payload, 'resolvedAt'),
+            Fields::optionalString($payload, 'mergedIntoTicketUuid'),
         );
     }
 }

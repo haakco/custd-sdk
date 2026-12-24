@@ -10,6 +10,16 @@ export const SUPPORT_ERROR_CODES = {
     KEY_REUSED: "key_reused",
     FILE_TYPE_REFUSED: "file_type_refused",
     FILE_TOO_LARGE: "file_too_large",
+    REPLY_ALREADY_SENT: "reply_already_sent",
+    FILES_TOO_LARGE: "files_too_large",
+    TAG_NAME_TAKEN: "tag_name_taken",
+    TOO_MANY_TAGS: "too_many_tags",
+    SAVED_REPLY_TITLE_TAKEN: "saved_reply_title_taken",
+    TOO_MANY_SAVED_REPLIES: "too_many_saved_replies",
+    TICKET_NOT_WAITING: "ticket_not_waiting",
+    TICKET_MERGED: "ticket_merged",
+    DIFFERENT_CUSTOMER: "different_customer",
+    HOLDS_MERGED_TICKETS: "holds_merged_tickets",
     UNAVAILABLE: "unavailable",
 };
 /** Typed error returned by the Support Desk SDK carrying problem code and availability status. */
@@ -185,6 +195,8 @@ export class SupportClient {
             source: query?.source,
             q: query?.query,
             errorUuid: query?.errorUuid,
+            tag: query?.tag,
+            mergeFor: query?.mergeFor,
             limit: query?.limit,
             cursor: query?.cursor,
         });
@@ -285,6 +297,53 @@ export class SupportClient {
         const qs = buildQuery({ kind });
         await supportVoid(this.send, "DELETE", `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}/draft${qs}`, undefined, options);
     }
+    listTags(deskUuid, options) {
+        return supportJson(this.send, "GET", `${deskPath(deskUuid)}/tags`, undefined, options);
+    }
+    /** Renames a tag on every ticket that has it. */
+    renameTag(deskUuid, tagUuid, request, options) {
+        return supportJson(this.send, "PATCH", tagPath(deskUuid, tagUuid), request, options);
+    }
+    /** Takes a tag off every ticket and removes it. */
+    async deleteTag(deskUuid, tagUuid, options) {
+        await supportVoid(this.send, "DELETE", tagPath(deskUuid, tagUuid), undefined, options);
+    }
+    changeTicketTags(deskUuid, ticketUuid, request, options) {
+        return supportJson(this.send, "POST", `${staffTicketPath(deskUuid, ticketUuid)}/tags`, request, options);
+    }
+    listSavedReplies(deskUuid, options) {
+        return supportJson(this.send, "GET", `${deskPath(deskUuid)}/saved-replies`, undefined, options);
+    }
+    createSavedReply(deskUuid, request, options) {
+        return supportJson(this.send, "POST", `${deskPath(deskUuid)}/saved-replies`, request, options);
+    }
+    updateSavedReply(deskUuid, savedReplyUuid, request, options) {
+        return supportJson(this.send, "PATCH", savedReplyPath(deskUuid, savedReplyUuid), request, options);
+    }
+    /** Removes a saved reply. Messages sent with it stay. */
+    async deleteSavedReply(deskUuid, savedReplyUuid, options) {
+        await supportVoid(this.send, "DELETE", savedReplyPath(deskUuid, savedReplyUuid), undefined, options);
+    }
+    /** Marks a ticket urgent or normal. The customer is not told. */
+    setTicketPriority(deskUuid, ticketUuid, request, options) {
+        return supportJson(this.send, "PUT", `${staffTicketPath(deskUuid, ticketUuid)}/priority`, request, options);
+    }
+    /** Takes a waiting ticket out of sight until a time, or until the customer writes. */
+    snoozeTicket(deskUuid, ticketUuid, request, options) {
+        return supportJson(this.send, "PUT", `${staffTicketPath(deskUuid, ticketUuid)}/snooze`, request, options);
+    }
+    /** Brings a snoozed ticket back now. */
+    wakeTicket(deskUuid, ticketUuid, options) {
+        return supportJson(this.send, "DELETE", `${staffTicketPath(deskUuid, ticketUuid)}/snooze`, undefined, options);
+    }
+    /** Resolves this ticket and sends everything that arrives for it later to the ticket that is kept. */
+    mergeTicket(deskUuid, ticketUuid, request, options) {
+        return supportJson(this.send, "POST", `${staffTicketPath(deskUuid, ticketUuid)}/merge`, request, options);
+    }
+    /** Undoes a merge. Messages that already reached the kept ticket stay there. */
+    unmergeTicket(deskUuid, ticketUuid, options) {
+        return supportJson(this.send, "POST", `${staffTicketPath(deskUuid, ticketUuid)}/unmerge`, undefined, options);
+    }
     retryDelivery(deskUuid, deliveryUuid, options) {
         return supportJson(this.send, "POST", `${deskPath(deskUuid)}/staff/deliveries/${encodeURIComponent(requireId(deliveryUuid, "deliveryUuid"))}/retry`, undefined, options);
     }
@@ -337,6 +396,15 @@ export class SupportClient {
 }
 function deskPath(deskUuid) {
     return `/support/desks/${encodeURIComponent(requireId(deskUuid, "deskUuid"))}`;
+}
+function staffTicketPath(deskUuid, ticketUuid) {
+    return `${deskPath(deskUuid)}/staff/tickets/${encodeURIComponent(requireId(ticketUuid, "ticketUuid"))}`;
+}
+function tagPath(deskUuid, tagUuid) {
+    return `${deskPath(deskUuid)}/tags/${encodeURIComponent(requireId(tagUuid, "tagUuid"))}`;
+}
+function savedReplyPath(deskUuid, savedReplyUuid) {
+    return `${deskPath(deskUuid)}/saved-replies/${encodeURIComponent(requireId(savedReplyUuid, "savedReplyUuid"))}`;
 }
 function exportPath(deskUuid, exportUuid) {
     return `${deskPath(deskUuid)}/exports/${encodeURIComponent(requireId(exportUuid, "exportUuid"))}`;

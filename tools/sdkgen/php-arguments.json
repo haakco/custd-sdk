@@ -11156,7 +11156,8 @@
     "lastMessageAt",
     "lastSequence",
     "unreadCount",
-    "resolvedAt"
+    "resolvedAt",
+    "mergedIntoTicketUuid"
   ],
   "Support\\ReplyHelpTicketRequest": [
     "text"

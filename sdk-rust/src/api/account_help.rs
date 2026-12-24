@@ -169,6 +169,9 @@ pub struct SupportPublicTicketSummary {
     pub last_message_at: String,
     pub last_sequence: i64,
     pub unread_count: i64,
+    /// The ticket this one was merged into. Later messages go there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merged_into_ticket_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resolved_at: Option<String>,
 }
