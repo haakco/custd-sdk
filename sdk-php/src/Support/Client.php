@@ -227,6 +227,79 @@ final class Client
         return QueueLiveGrant::fromPayload($this->http->object('POST', '/api/v1/support/queue/live-grant'));
     }
 
+    public function listTags(string $deskUuid): ListTagsResponse
+    {
+        return ListTagsResponse::fromPayload($this->http->object('GET', self::deskPath($deskUuid) . '/tags'));
+    }
+
+    /** Renames a tag on every ticket that has it. */
+    public function renameTag(string $deskUuid, string $tagUuid, RenameTagRequest $request): DeskTag
+    {
+        return DeskTag::fromPayload($this->http->object('PATCH', self::tagPath($deskUuid, $tagUuid), [], $request->serialise()));
+    }
+
+    /** Takes a tag off every ticket and removes it. */
+    public function deleteTag(string $deskUuid, string $tagUuid): void
+    {
+        $this->http->none('DELETE', self::tagPath($deskUuid, $tagUuid));
+    }
+
+    public function changeTicketTags(string $deskUuid, string $ticketUuid, ChangeTicketTagsRequest $request): TicketTagsResponse
+    {
+        return TicketTagsResponse::fromPayload($this->http->object('POST', self::ticketPath($deskUuid, $ticketUuid) . '/tags', [], $request->serialise()));
+    }
+
+    public function listSavedReplies(string $deskUuid): ListSavedRepliesResponse
+    {
+        return ListSavedRepliesResponse::fromPayload($this->http->object('GET', self::deskPath($deskUuid) . '/saved-replies'));
+    }
+
+    public function createSavedReply(string $deskUuid, SavedReplyRequest $request): SavedReply
+    {
+        return SavedReply::fromPayload($this->http->object('POST', self::deskPath($deskUuid) . '/saved-replies', [], $request->serialise()));
+    }
+
+    public function updateSavedReply(string $deskUuid, string $savedReplyUuid, SavedReplyRequest $request): SavedReply
+    {
+        return SavedReply::fromPayload($this->http->object('PATCH', self::savedReplyPath($deskUuid, $savedReplyUuid), [], $request->serialise()));
+    }
+
+    /** Removes a saved reply. Messages sent with it stay. */
+    public function deleteSavedReply(string $deskUuid, string $savedReplyUuid): void
+    {
+        $this->http->none('DELETE', self::savedReplyPath($deskUuid, $savedReplyUuid));
+    }
+
+    /** Marks a ticket urgent or normal. The customer is not told. */
+    public function setTicketPriority(string $deskUuid, string $ticketUuid, SetTicketPriorityRequest $request): StaffTicket
+    {
+        return StaffTicket::fromPayload($this->http->object('PUT', self::ticketPath($deskUuid, $ticketUuid) . '/priority', [], $request->serialise()));
+    }
+
+    /** Takes a waiting ticket out of sight until a time, or until the customer writes. */
+    public function snoozeTicket(string $deskUuid, string $ticketUuid, SnoozeTicketRequest $request): StaffTicket
+    {
+        return StaffTicket::fromPayload($this->http->object('PUT', self::ticketPath($deskUuid, $ticketUuid) . '/snooze', [], $request->serialise()));
+    }
+
+    /** Brings a snoozed ticket back now. */
+    public function wakeTicket(string $deskUuid, string $ticketUuid): StaffTicket
+    {
+        return StaffTicket::fromPayload($this->http->object('DELETE', self::ticketPath($deskUuid, $ticketUuid) . '/snooze'));
+    }
+
+    /** Resolves this ticket and sends everything that arrives for it later to the ticket that is kept. */
+    public function mergeTicket(string $deskUuid, string $ticketUuid, MergeTicketRequest $request): StaffTicket
+    {
+        return StaffTicket::fromPayload($this->http->object('POST', self::ticketPath($deskUuid, $ticketUuid) . '/merge', [], $request->serialise()));
+    }
+
+    /** Undoes a merge. Messages that already reached the kept ticket stay there. */
+    public function unmergeTicket(string $deskUuid, string $ticketUuid): StaffTicket
+    {
+        return StaffTicket::fromPayload($this->http->object('POST', self::ticketPath($deskUuid, $ticketUuid) . '/unmerge'));
+    }
+
     public function saveDraft(string $deskUuid, string $ticketUuid, SaveDraftRequest $request): StaffDraft
     {
         return StaffDraft::fromPayload($this->http->object(
@@ -460,6 +533,21 @@ final class Client
             'DELETE',
             self::deskPath($deskUuid) . '/staff/accounts/' . rawurlencode(self::requireId($accountUuid, 'accountUuid')),
         ));
+    }
+
+    private static function ticketPath(string $deskUuid, string $ticketUuid): string
+    {
+        return self::deskPath($deskUuid) . '/staff/tickets/' . rawurlencode(self::requireId($ticketUuid, 'ticketUuid'));
+    }
+
+    private static function tagPath(string $deskUuid, string $tagUuid): string
+    {
+        return self::deskPath($deskUuid) . '/tags/' . rawurlencode(self::requireId($tagUuid, 'tagUuid'));
+    }
+
+    private static function savedReplyPath(string $deskUuid, string $savedReplyUuid): string
+    {
+        return self::deskPath($deskUuid) . '/saved-replies/' . rawurlencode(self::requireId($savedReplyUuid, 'savedReplyUuid'));
     }
 
     private static function deskPath(string $deskUuid): string

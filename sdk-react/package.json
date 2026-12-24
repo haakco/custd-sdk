@@ -1,6 +1,6 @@
 {
   "name": "@haakco/custd-react",
-  "version": "3.190.0",
+  "version": "3.191.0",
   "type": "module",
   "engines": {
     "node": ">=24 <27"

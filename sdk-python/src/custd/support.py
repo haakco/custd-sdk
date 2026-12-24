@@ -58,6 +58,16 @@ __all__ = [
     "ReplySupportStaffTicketRequest",
     "ResolveSupportTicketRequest",
     "SUPPORT_CODE_FILE_TOO_LARGE",
+    "SUPPORT_CODE_REPLY_ALREADY_SENT",
+    "SUPPORT_CODE_FILES_TOO_LARGE",
+    "SUPPORT_CODE_TAG_NAME_TAKEN",
+    "SUPPORT_CODE_TOO_MANY_TAGS",
+    "SUPPORT_CODE_SAVED_REPLY_TITLE_TAKEN",
+    "SUPPORT_CODE_TOO_MANY_SAVED_REPLIES",
+    "SUPPORT_CODE_TICKET_NOT_WAITING",
+    "SUPPORT_CODE_TICKET_MERGED",
+    "SUPPORT_CODE_DIFFERENT_CUSTOMER",
+    "SUPPORT_CODE_HOLDS_MERGED_TICKETS",
     "SUPPORT_CODE_FILE_TYPE_REFUSED",
     "SUPPORT_CODE_KEY_REUSED",
     "SUPPORT_CODE_NOT_ENABLED",
@@ -107,6 +117,19 @@ __all__ = [
     "SupportQueueLiveGrant",
     "SupportQueueSummary",
     "SupportReplyRules",
+    "ChangeSupportTicketTagsRequest",
+    "ListSupportSavedRepliesResponse",
+    "ListSupportTagsResponse",
+    "MergeSupportTicketRequest",
+    "RenameSupportTagRequest",
+    "SetSupportTicketPriorityRequest",
+    "SnoozeSupportTicketRequest",
+    "SupportDeskTag",
+    "SupportSavedReply",
+    "SupportSavedReplyRequest",
+    "SupportTag",
+    "SupportTicketRef",
+    "SupportTicketTagsResponse",
     "SupportScheduledReply",
     "SupportStaffMember",
     "SupportTicketViewer",
@@ -132,6 +155,16 @@ SUPPORT_CODE_TOO_MANY_MESSAGES = "too_many_messages"
 SUPPORT_CODE_KEY_REUSED = "key_reused"
 SUPPORT_CODE_FILE_TYPE_REFUSED = "file_type_refused"
 SUPPORT_CODE_FILE_TOO_LARGE = "file_too_large"
+SUPPORT_CODE_REPLY_ALREADY_SENT = "reply_already_sent"
+SUPPORT_CODE_FILES_TOO_LARGE = "files_too_large"
+SUPPORT_CODE_TAG_NAME_TAKEN = "tag_name_taken"
+SUPPORT_CODE_TOO_MANY_TAGS = "too_many_tags"
+SUPPORT_CODE_SAVED_REPLY_TITLE_TAKEN = "saved_reply_title_taken"
+SUPPORT_CODE_TOO_MANY_SAVED_REPLIES = "too_many_saved_replies"
+SUPPORT_CODE_TICKET_NOT_WAITING = "ticket_not_waiting"
+SUPPORT_CODE_TICKET_MERGED = "ticket_merged"
+SUPPORT_CODE_DIFFERENT_CUSTOMER = "different_customer"
+SUPPORT_CODE_HOLDS_MERGED_TICKETS = "holds_merged_tickets"
 SUPPORT_CODE_UNAVAILABLE = "unavailable"
 
 
@@ -460,6 +493,82 @@ class ListSupportRequestersResponse(TypedDict):
     items: list[SupportRequesterSummary]
 
 
+class SupportTicketRef(TypedDict):
+    """Another ticket of the same customer."""
+
+    ticketUuid: str
+    number: int
+    subject: str
+
+
+class SupportTag(TypedDict):
+    tagUuid: str
+    name: str
+
+
+class SupportDeskTag(SupportTag):
+    """One of a desk's tags, with the number of tickets that have it."""
+
+    ticketCount: int
+
+
+class ListSupportTagsResponse(TypedDict):
+    tags: list[SupportDeskTag]
+
+
+class RenameSupportTagRequest(TypedDict):
+    name: str
+
+
+class ChangeSupportTicketTagsRequest(TypedDict, total=False):
+    """Tags to add and remove by name. A new name is created."""
+
+    add: list[str]
+    remove: list[str]
+
+
+class SupportTicketTagsResponse(TypedDict):
+    tags: list[SupportTag]
+
+
+class SupportSavedReply(TypedDict):
+    """A text the team sends often."""
+
+    savedReplyUuid: str
+    title: str
+    text: str
+    updatedAt: str
+
+
+class ListSupportSavedRepliesResponse(TypedDict):
+    savedReplies: list[SupportSavedReply]
+
+
+class SupportSavedReplyRequest(TypedDict):
+    """The whole of a saved reply. Fill in `{name}` yourself before sending its text."""
+
+    title: str
+    text: str
+
+
+class SetSupportTicketPriorityRequest(TypedDict):
+    """`urgent` puts a ticket first among those waiting; `normal` clears it."""
+
+    priority: str
+
+
+class SnoozeSupportTicketRequest(TypedDict):
+    """`until` is an ISO 8601 time in the next year."""
+
+    until: str
+
+
+class MergeSupportTicketRequest(TypedDict):
+    """The ticket to keep, which must belong to the same customer."""
+
+    intoTicketUuid: str
+
+
 class SupportStaffTicket(TypedDict):
     ticketUuid: str
     deskUuid: str
@@ -489,6 +598,10 @@ class SupportStaffTicket(TypedDict):
     waitingSince: NotRequired[str]
     remindedAt: NotRequired[str]
     hasFailedDelivery: NotRequired[bool]
+    priority: NotRequired[str]
+    snoozedUntil: NotRequired[str]
+    tags: NotRequired[list[SupportTag]]
+    mergedInto: NotRequired[SupportTicketRef]
 
 
 class SupportStaffQueueItem(TypedDict):
@@ -587,6 +700,7 @@ class SupportReplyRules(TypedDict):
     maxTextChars: int
     maxFiles: int
     maxFileBytes: int
+    maxTotalFileBytes: int
     stayAfterSend: bool
 
 
@@ -608,6 +722,7 @@ class SupportQueueSummary(TypedDict):
     waiting: int
     mine: int
     unassigned: int
+    snoozed: int
     unread: int
 
 
@@ -643,6 +758,7 @@ class SupportStaffTicketDetail(TypedDict):
     unreadCount: int
     viewers: NotRequired[list[SupportTicketViewer]]
     replyRules: NotRequired[SupportReplyRules]
+    mergedFrom: NotRequired[list[SupportTicketRef]]
 
 
 class ReplySupportStaffTicketRequest(TypedDict):
@@ -1017,6 +1133,8 @@ class SupportClient:
         source: str | None = None,
         query: str | None = None,
         error_uuid: str | None = None,
+        tag: str | None = None,
+        merge_for: str | None = None,
         limit: int | None = None,
         cursor: str | None = None,
         options: AdminRequestOptions | None = None,
@@ -1030,6 +1148,8 @@ class SupportClient:
             "source": source,
             "q": query,
             "errorUuid": error_uuid,
+            "tag": tag,
+            "mergeFor": merge_for,
             "limit": limit,
             "cursor": cursor,
         }
@@ -1359,6 +1479,203 @@ class SupportClient:
         path = f"{_desk_path(desk_uuid)}/staff/tickets/{ticket}/scheduled-replies/{reply}"
         return _wire_decode(SupportScheduledReply, _support_json(self._admin, "DELETE", path, options=options))
 
+    def list_tags(
+        self,
+        desk_uuid: str,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> ListSupportTagsResponse:
+        return _wire_decode(
+            ListSupportTagsResponse, _support_json(self._admin, "GET", f"{_desk_path(desk_uuid)}/tags", options=options)
+        )
+
+    def rename_tag(
+        self,
+        desk_uuid: str,
+        tag_uuid: str,
+        request: RenameSupportTagRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportDeskTag:
+        """Renames a tag on every ticket that has it."""
+        return _wire_decode(
+            SupportDeskTag,
+            _support_json(self._admin, "PATCH", _tag_path(desk_uuid, tag_uuid), body=dict(request), options=options),
+        )
+
+    def delete_tag(
+        self,
+        desk_uuid: str,
+        tag_uuid: str,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> None:
+        """Takes a tag off every ticket and removes it."""
+        _support_exchange(self._admin, "DELETE", _tag_path(desk_uuid, tag_uuid), options=options)
+
+    def change_ticket_tags(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        request: ChangeSupportTicketTagsRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportTicketTagsResponse:
+        return _wire_decode(
+            SupportTicketTagsResponse,
+            _support_json(
+                self._admin,
+                "POST",
+                f"{_staff_ticket_path(desk_uuid, ticket_uuid)}/tags",
+                body=dict(request),
+                options=options,
+            ),
+        )
+
+    def list_saved_replies(
+        self,
+        desk_uuid: str,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> ListSupportSavedRepliesResponse:
+        return _wire_decode(
+            ListSupportSavedRepliesResponse,
+            _support_json(self._admin, "GET", f"{_desk_path(desk_uuid)}/saved-replies", options=options),
+        )
+
+    def create_saved_reply(
+        self,
+        desk_uuid: str,
+        request: SupportSavedReplyRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportSavedReply:
+        return _wire_decode(
+            SupportSavedReply,
+            _support_json(
+                self._admin, "POST", f"{_desk_path(desk_uuid)}/saved-replies", body=dict(request), options=options
+            ),
+        )
+
+    def update_saved_reply(
+        self,
+        desk_uuid: str,
+        saved_reply_uuid: str,
+        request: SupportSavedReplyRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportSavedReply:
+        return _wire_decode(
+            SupportSavedReply,
+            _support_json(
+                self._admin,
+                "PATCH",
+                _saved_reply_path(desk_uuid, saved_reply_uuid),
+                body=dict(request),
+                options=options,
+            ),
+        )
+
+    def delete_saved_reply(
+        self,
+        desk_uuid: str,
+        saved_reply_uuid: str,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> None:
+        """Removes a saved reply. Messages sent with it stay."""
+        _support_exchange(self._admin, "DELETE", _saved_reply_path(desk_uuid, saved_reply_uuid), options=options)
+
+    def set_ticket_priority(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        request: SetSupportTicketPriorityRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportStaffTicket:
+        """Marks a ticket `urgent` or `normal`. The customer is not told."""
+        return _wire_decode(
+            SupportStaffTicket,
+            _support_json(
+                self._admin,
+                "PUT",
+                f"{_staff_ticket_path(desk_uuid, ticket_uuid)}/priority",
+                body=dict(request),
+                options=options,
+            ),
+        )
+
+    def snooze_ticket(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        request: SnoozeSupportTicketRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportStaffTicket:
+        """Takes a waiting ticket out of sight until a time, or until the customer writes."""
+        return _wire_decode(
+            SupportStaffTicket,
+            _support_json(
+                self._admin,
+                "PUT",
+                f"{_staff_ticket_path(desk_uuid, ticket_uuid)}/snooze",
+                body=dict(request),
+                options=options,
+            ),
+        )
+
+    def wake_ticket(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportStaffTicket:
+        """Brings a snoozed ticket back now."""
+        return _wire_decode(
+            SupportStaffTicket,
+            _support_json(
+                self._admin, "DELETE", f"{_staff_ticket_path(desk_uuid, ticket_uuid)}/snooze", options=options
+            ),
+        )
+
+    def merge_ticket(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        request: MergeSupportTicketRequest,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportStaffTicket:
+        """Resolves this ticket and sends everything that arrives for it later to the ticket that is kept."""
+        return _wire_decode(
+            SupportStaffTicket,
+            _support_json(
+                self._admin,
+                "POST",
+                f"{_staff_ticket_path(desk_uuid, ticket_uuid)}/merge",
+                body=dict(request),
+                options=options,
+            ),
+        )
+
+    def unmerge_ticket(
+        self,
+        desk_uuid: str,
+        ticket_uuid: str,
+        *,
+        options: AdminRequestOptions | None = None,
+    ) -> SupportStaffTicket:
+        """Undoes a merge. Messages that already reached the kept ticket stay there."""
+        return _wire_decode(
+            SupportStaffTicket,
+            _support_json(
+                self._admin, "POST", f"{_staff_ticket_path(desk_uuid, ticket_uuid)}/unmerge", options=options
+            ),
+        )
+
     def save_draft(
         self,
         desk_uuid: str,
@@ -1589,6 +1906,18 @@ def _require_id(value: str, label: str) -> str:
 
 def _desk_path(desk_uuid: str) -> str:
     return f"/api/v1/support/desks/{segment(_require_id(desk_uuid, 'desk_uuid'))}"
+
+
+def _staff_ticket_path(desk_uuid: str, ticket_uuid: str) -> str:
+    return f"{_desk_path(desk_uuid)}/staff/tickets/{segment(_require_id(ticket_uuid, 'ticket_uuid'))}"
+
+
+def _tag_path(desk_uuid: str, tag_uuid: str) -> str:
+    return f"{_desk_path(desk_uuid)}/tags/{segment(_require_id(tag_uuid, 'tag_uuid'))}"
+
+
+def _saved_reply_path(desk_uuid: str, saved_reply_uuid: str) -> str:
+    return f"{_desk_path(desk_uuid)}/saved-replies/{segment(_require_id(saved_reply_uuid, 'saved_reply_uuid'))}"
 
 
 def _support_unavailable(cause: Exception) -> SupportError:

@@ -27,6 +27,8 @@ class SupportPublicTicketSummary(TypedDict):
     lastMessageAt: str
     lastSequence: int
     unreadCount: int
+    # The ticket this one was merged into. Later messages go there.
+    mergedIntoTicketUuid: NotRequired[str]
     resolvedAt: NotRequired[str]
 
 

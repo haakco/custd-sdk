@@ -9,6 +9,7 @@ use HaakCo\Custd\Fields;
 /** Full staff representation of a support ticket. */
 final readonly class StaffTicket
 {
+    /** @param list<Tag> $tags Filled in the queue and in a ticket's detail, not by calls that change a ticket. */
     public function __construct(
         public string $ticketUuid,
         public string $deskUuid,
@@ -38,6 +39,10 @@ final readonly class StaffTicket
         public ?string $waitingSince = null,
         public ?string $remindedAt = null,
         public bool $hasFailedDelivery = false,
+        public ?string $priority = null,
+        public ?string $snoozedUntil = null,
+        public array $tags = [],
+        public ?TicketRef $mergedInto = null,
     ) {
     }
 
@@ -72,6 +77,10 @@ final readonly class StaffTicket
             Fields::optionalString($payload, 'waitingSince'),
             Fields::optionalString($payload, 'remindedAt'),
             Fields::optionalBoolean($payload, 'hasFailedDelivery') ?? false,
+            Fields::optionalString($payload, 'priority'),
+            Fields::optionalString($payload, 'snoozedUntil'),
+            array_map(Tag::fromPayload(...), Fields::optionalObjects($payload, 'tags') ?? []),
+            isset($payload->mergedInto) ? TicketRef::fromPayload(Fields::object($payload, 'mergedInto')) : null,
         );
     }
 }

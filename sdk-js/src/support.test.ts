@@ -84,6 +84,7 @@ type SupportDeskFixture = {
     queueSummaryResponse: Record<string, unknown>;
     queueLiveGrantResponse: Record<string, unknown>;
     scheduledReplyResponse: Record<string, unknown>;
+    sortingCalls: { method: string; path: string; body?: unknown; answer?: unknown }[];
   };
   environmentServerCredentials: {
     listResponse: Record<string, unknown>;
@@ -701,6 +702,44 @@ describe("SupportClient and SupportEnvironmentClient", () => {
       ["POST", `${ticketPath}/scheduled-replies`, JSON.stringify(request)],
       ["DELETE", `${ticketPath}/scheduled-replies/scheduled-1`, undefined],
     ]);
+  });
+
+  it("sorts tickets: tags, saved replies, priority, snooze and merge", async () => {
+    const calls = fixture.staff.sortingCalls;
+    const sent: unknown[] = [];
+    const { support } = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "staff-token",
+      fetch: (async (url: string | URL, init?: RequestInit) => {
+        const { answer } = calls[sent.length] ?? {};
+        const body = init?.body ? { body: JSON.parse(String(init.body)) } : {};
+        sent.push({
+          method: init?.method,
+          path: new URL(String(url)).pathname.replace("/api/v1/support", ""),
+          ...body,
+        });
+        return answer ? jsonResponse(answer) : new Response(null, { status: 204 });
+      }) as typeof fetch,
+    });
+    const at = ["desk-1", "ticket-1"] as const;
+    const text = { title: "Password reset", text: "Hi {name}, use the reset link." };
+
+    expect((await support.listTags("desk-1")).tags[0]?.ticketCount).toBe(7);
+    expect((await support.renameTag("desk-1", "tag-1", { name: "Billing" })).name).toBe("Billing");
+    await support.deleteTag("desk-1", "tag-1");
+    expect((await support.changeTicketTags(...at, { add: ["Billing"], remove: ["Old"] })).tags).toHaveLength(1);
+    expect((await support.listSavedReplies("desk-1")).savedReplies[0]?.title).toBe("Password reset");
+    expect((await support.createSavedReply("desk-1", text)).savedReplyUuid).toBe("reply-1");
+    expect((await support.updateSavedReply("desk-1", "reply-1", text)).text).toBe(text.text);
+    await support.deleteSavedReply("desk-1", "reply-1");
+    expect((await support.setTicketPriority(...at, { priority: "urgent" })).priority).toBe("urgent");
+    expect((await support.snoozeTicket(...at, { until: "2026-12-21T09:00:00Z" })).snoozedUntil).toBeTruthy();
+    await support.wakeTicket(...at);
+    expect((await support.mergeTicket(...at, { intoTicketUuid: "ticket-2" })).mergedInto?.number).toBe(1043);
+    expect((await support.unmergeTicket(...at)).mergedInto).toBeUndefined();
+
+    expect(sent).toEqual(calls.map(({ answer, ...call }) => call));
+    expect(() => support.setTicketPriority("desk-1", " ", { priority: "normal" })).toThrow("ticketUuid is required");
   });
 
   it("lists who gets ticket emails and changes one person", async () => {
