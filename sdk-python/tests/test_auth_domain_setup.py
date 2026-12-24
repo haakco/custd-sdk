@@ -98,5 +98,21 @@ class LoginAddressLimitRefusalTest(unittest.TestCase):
         self.assertEqual((0, 0), (raised.exception.used, raised.exception.limit))
 
 
+class ReleaseAddressTest(unittest.TestCase):
+    def test_release_names_the_address_with_all_digits_or_sends_no_body(self) -> None:
+        created_at = "2026-12-24T01:02:03.456789Z"
+        bodies: list[Any] = []
+
+        def transport(method: str, url: str, payload: Any, headers: dict[str, str], timeout: float) -> dict[str, Any]:
+            bodies.append(payload)
+            return {"status": 200, "body": json.dumps({"createdAt": created_at})}
+
+        client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+        projects = client.admin.auth_projects
+        current = projects.release_environment_domain("project-1", "environment-1")
+        projects.release_environment_domain("project-1", "environment-1", {"createdAt": current["createdAt"]})
+        self.assertEqual([None, {"createdAt": created_at}], bodies)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -53,7 +53,7 @@ pub fn rows() -> Vec<Row> {
         row(
             "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/release",
             "/api/v1/admin/auth-projects/p-1/environments/e-1/domain/release",
-            |c| drop(c.custd.release_auth_project_domain("p-1", "e-1")),
+            |c| drop(c.custd.release_auth_project_domain("p-1", "e-1", None)),
             round_trip::<AuthDomainBinding>,
         ),
         row(

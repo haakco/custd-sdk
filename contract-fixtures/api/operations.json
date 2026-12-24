@@ -2,7 +2,7 @@
   "source": {
     "apiReviewedAt": "2026-12-17",
     "sha256": {
-      "admin-api.openapi.yaml": "9479b19e61d857b9bfefa81eb743a992b57d9941e3d79f46bc66b9fe228d8e5f",
+      "admin-api.openapi.yaml": "0145b9a5dc0cbb1e18f62099bd1665393a0985e4329cd32a929fd7726497b02d",
       "analytics-api.openapi.yaml": "642430e749b91af6a287ac0b24ddc04ad1dbaa7720cdf7cbb9ee09dc8964210c",
       "api-operations.json": "cbbbafbedcb4424e9cc6dbec9c8240de615abeb34938fc7df2d7fc06b650c283",
       "billing.openapi.yaml": "7f8e0cebd5a410d18159daa90fa6dabf70b606a7ff58a50ba1677f17aaccc132",
@@ -6016,6 +6016,12 @@
       "path": "/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/domain/release",
       "sdk": "required",
       "operationId": "releaseAuthProjectDomain",
+      "body": [
+        {
+          "name": "createdAt",
+          "required": false
+        }
+      ],
       "example": "examples/releaseAuthProjectDomain.json"
     },
     {

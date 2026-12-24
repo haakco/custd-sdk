@@ -528,11 +528,11 @@ export class AuthProjectCalls {
         }), body, options), authProjectDomainBindingLists);
     }
     /** Release the authentication domain. */
-    async releaseEnvironmentAuthDomain(projectId, environmentId, options) {
+    async releaseEnvironmentAuthDomain(projectId, environmentId, body, options) {
         return fillLists(await this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/domain/release", {
             projectId,
             environmentId,
-        }), undefined, options), authProjectDomainBindingLists);
+        }), body, options), authProjectDomainBindingLists);
     }
     /** Retry authentication domain provisioning. */
     async retryEnvironmentAuthDomain(projectId, environmentId, options) {

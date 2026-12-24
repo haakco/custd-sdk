@@ -400,6 +400,15 @@ pub struct AuthDomainMintRequest {
     pub label: String,
 }
 
+/// Release auth domain request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReleaseAuthDomainRequest {
+    /// createdAt of the address, exactly as read. Omitted means the current one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_at: Option<String>,
+}
+
 impl CustdClient {
     /// Read the environment's authentication domain.
     pub fn get_auth_project_domain(
@@ -532,6 +541,7 @@ impl CustdClient {
         &self,
         project_id: &str,
         environment_id: &str,
+        request: Option<&ReleaseAuthDomainRequest>,
     ) -> Result<AuthDomainBinding> {
         let path = format!(
             "/api/v1/admin/auth-projects/{}/environments/{}/domain/release",
@@ -542,7 +552,7 @@ impl CustdClient {
             Method::Post,
             &path,
             &given_headers(&[(OWNING_USER, self.owning_user())]),
-            NO_BODY,
+            request,
         )
     }
 

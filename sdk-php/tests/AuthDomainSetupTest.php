@@ -14,6 +14,7 @@ use HaakCo\Custd\Admin\AuthProject\AuthDomainSetupStepState;
 use HaakCo\Custd\Admin\AuthProject\AuthDomainSetupUsers;
 use HaakCo\Custd\Admin\AuthProject\AuthProjectDomainStatus;
 use HaakCo\Custd\Admin\AuthProject\MintAuthDomainRequest;
+use HaakCo\Custd\Admin\AuthProject\ReleaseAuthDomainRequest;
 use HaakCo\Custd\Admin\AuthProjectClient;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\Problem;
@@ -106,6 +107,26 @@ final class AuthDomainSetupTest extends TestCase
         self::assertNull($other->retryAt);
         self::assertNull($other->limit);
         self::assertSame(0, Problem::parse('{"title":"Conflict","used":0,"limit":0}')?->limit);
+    }
+
+    public function testReleaseNamesTheAddressWithAllDigitsOrSendsNoBody(): void
+    {
+        $bindings = json_decode((string) file_get_contents(self::FIXTURES . 'auth-domain-setup.json'), false, flags: JSON_THROW_ON_ERROR);
+        $bindings->removed->createdAt = '2026-12-24T01:02:03.456789Z';
+        $answer = json_encode($bindings->removed, JSON_THROW_ON_ERROR);
+        $bodies = [];
+        $projects = (new CustdClient('http://localhost:8080', 'token', [
+            'admin_http_client' => static function (string $method, string $url, mixed $body) use (&$bodies, $answer): array {
+                $bodies[] = $body;
+
+                return ['status' => 200, 'body' => $answer];
+            },
+        ]))->adminAuthProjects();
+
+        $current = $projects->releaseEnvironmentAuthDomain('project-1', 'environment-1');
+        $projects->releaseEnvironmentAuthDomain('project-1', 'environment-1', new ReleaseAuthDomainRequest($current->createdAt));
+
+        self::assertSame([null, ['createdAt' => '2026-12-24T01:02:03.456789Z']], $bodies);
     }
 
     private static function read(string $name): AuthDomainBinding

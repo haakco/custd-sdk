@@ -1653,6 +1653,13 @@ class AppRelease(TypedDict):
     verifiedAt: NotRequired[str]
 
 
+class ReleaseAuthDomainRequest(TypedDict):
+    """Release auth domain request."""
+
+    # createdAt of the address, exactly as read. Omitted means the current one.
+    createdAt: NotRequired[str]
+
+
 class AppReleaseList(TypedDict):
     """Release list."""
 
@@ -2652,7 +2659,11 @@ class AuthProjectCalls:
         )
 
     def release_environment_domain(
-        self, project_id: str, environment_id: str, options: AdminRequestOptions | None = None
+        self,
+        project_id: str,
+        environment_id: str,
+        body: ReleaseAuthDomainRequest | None = None,
+        options: AdminRequestOptions | None = None,
     ) -> AuthDomainBinding:
         """Release the authentication domain."""
         return decode(
@@ -2661,6 +2672,7 @@ class AuthProjectCalls:
                 self._api,
                 "POST",
                 f"/api/v1/admin/auth-projects/{segment(project_id)}/environments/{segment(environment_id)}/domain/release",
+                body=body,
                 options=options,
             ),
         )

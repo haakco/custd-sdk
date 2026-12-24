@@ -273,6 +273,7 @@ from .admin_auth_project_calls import (
     PurchaseHandoffCredential,
     PurchaseHandoffCredentialList,
     PurchaseHandoffCredentialSummary,
+    ReleaseAuthDomainRequest,
     UpdateAppProcessingConfigRequest,
     UpdateEnvironmentServerCredentialRequest,
 )
@@ -4442,6 +4443,7 @@ __all__ = [
     "ReferralReviewRetry",
     "ReferralTermsVersion",
     "RegisterStorefront",
+    "ReleaseAuthDomainRequest",
     "ReleaseCommit",
     "ReleaseCommitRequest",
     "ReleaseRetentionHorizon",

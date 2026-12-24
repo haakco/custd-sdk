@@ -1134,6 +1134,9 @@
     "slug",
     "removed"
   ],
+  "Admin\\AuthProject\\ReleaseAuthDomainRequest": [
+    "createdAt"
+  ],
   "Admin\\AuthProject\\ReleasedResources": [
     "environments",
     "directories",

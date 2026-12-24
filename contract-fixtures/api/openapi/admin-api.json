@@ -4689,6 +4689,15 @@
             }
           }
         ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseAuthDomainRequest"
+              }
+            }
+          }
+        },
         "security": [
           {
             "bearerAuth": []
@@ -61790,6 +61799,17 @@
           "createdAt",
           "manifest"
         ],
+        "type": "object"
+      },
+      "ReleaseAuthDomainRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "createdAt": {
+            "description": "createdAt of the address, exactly as read. Omitted means the current one.",
+            "format": "date-time",
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "ReleaseCommitRequest": {

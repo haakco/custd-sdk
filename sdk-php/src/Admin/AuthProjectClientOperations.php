@@ -68,6 +68,7 @@ use HaakCo\Custd\Admin\AuthProject\PrincipalImportRequest;
 use HaakCo\Custd\Admin\AuthProject\PrincipalImportResponse;
 use HaakCo\Custd\Admin\AuthProject\ProjectDeletion;
 use HaakCo\Custd\Admin\AuthProject\ProjectDeletionRequest;
+use HaakCo\Custd\Admin\AuthProject\ReleaseAuthDomainRequest;
 use HaakCo\Custd\Admin\AuthProject\RequestOptions;
 use HaakCo\Custd\Admin\AuthProject\SessionRevocation;
 use HaakCo\Custd\Admin\AuthProject\SessionRevokeRequest;
@@ -460,11 +461,13 @@ trait AuthProjectClientOperations
     public function releaseEnvironmentAuthDomain(
         string $projectId,
         string $environmentId,
+        ?ReleaseAuthDomainRequest $request = null,
         ?RequestOptions $options = null,
     ): AuthDomainBinding {
         return AuthDomainBinding::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/auth-projects/' . Path::segment($projectId) . '/environments/' . Path::segment($environmentId) . '/domain/release',
+            body: $request?->serialise(),
             headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
         ));
     }

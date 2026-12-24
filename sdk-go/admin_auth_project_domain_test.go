@@ -42,7 +42,7 @@ func TestEnvironmentAuthDomainLifecycle(t *testing.T) {
 			return c.DisableEnvironmentAuthDomain(ctx, projectID, environmentID, options)
 		}},
 		{http.MethodPost, "/release", AuthProjectDomainReleasing, func(c *AuthProjectAdminClient) (*AuthDomainBinding, error) {
-			return c.ReleaseEnvironmentAuthDomain(ctx, projectID, environmentID, options)
+			return c.ReleaseEnvironmentAuthDomain(ctx, projectID, environmentID, ReleaseAuthDomainRequest{}, options)
 		}},
 	} {
 		t.Run(check.method+check.suffix, func(t *testing.T) {

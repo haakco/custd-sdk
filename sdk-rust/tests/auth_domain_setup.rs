@@ -6,7 +6,7 @@ use custd_sdk::{
     AUTH_DOMAIN_LIMIT_REACHED_CODE, AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE, ApiError, AuthDomainBinding,
     AuthDomainBindingStatus, AuthDomainMintRequest, AuthDomainSetupState, AuthDomainSetupStepName,
     AuthDomainSetupStepReason, AuthDomainSetupStepState, AuthDomainSetupUsers, CustdClient, Error,
-    LoginAddressLimitUpdateRequest, LoginAddressStatus,
+    LoginAddressLimitUpdateRequest, LoginAddressStatus, ReleaseAuthDomainRequest,
 };
 use support::{FakeServer, answer};
 
@@ -154,4 +154,34 @@ fn limit_update_sends_the_limit_and_reads_who_holds_addresses() {
     assert_eq!(received.header("authorization"), Some("Bearer t"));
     assert!(!received.headers.is_empty());
     assert_eq!(received.body, r#"{"limit":12}"#);
+}
+
+#[test]
+fn release_names_the_address_with_all_digits_or_sends_no_body() {
+    let created_at = "2026-12-24T01:02:03.456789Z";
+    let mut binding: serde_json::Value = serde_json::from_str::<serde_json::Value>(&fixture(
+        "auth-domain-setup.json",
+    ))
+    .unwrap()["removed"]
+        .clone();
+    binding["createdAt"] = created_at.into();
+    let body = binding.to_string();
+    let server = FakeServer::start(vec![answer(200, &body), answer(200, &body)]);
+    let client = CustdClient::new(&server.base_url, "t");
+
+    let current = client
+        .release_auth_project_domain("project-1", "environment-1", None)
+        .unwrap();
+    let named = ReleaseAuthDomainRequest {
+        created_at: Some(current.created_at),
+    };
+    client
+        .release_auth_project_domain("project-1", "environment-1", Some(&named))
+        .unwrap();
+
+    assert_eq!(server.next().body, "");
+    assert_eq!(
+        server.next().body,
+        format!(r#"{{"createdAt":"{created_at}"}}"#)
+    );
 }

@@ -1501,6 +1501,12 @@ export type AppRelease = {
   verifiedAt?: string;
 };
 
+/** Release auth domain request. */
+export type ReleaseAuthDomainRequest = {
+  /** createdAt of the address, exactly as read. Omitted means the current one. */
+  createdAt?: string;
+};
+
 /** Release file. */
 export type AppReleaseFile = {
   path: string;
@@ -2766,6 +2772,7 @@ export class AuthProjectCalls {
   async releaseEnvironmentAuthDomain(
     projectId: string,
     environmentId: string,
+    body?: ReleaseAuthDomainRequest,
     options?: RequestOptions,
   ): Promise<AuthProjectDomainBinding> {
     return fillLists(
@@ -2775,7 +2782,7 @@ export class AuthProjectCalls {
           projectId,
           environmentId,
         }),
-        undefined,
+        body,
         options,
       ),
       authProjectDomainBindingLists,

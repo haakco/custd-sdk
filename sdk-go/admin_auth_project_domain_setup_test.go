@@ -125,3 +125,28 @@ func TestAuthDomainLimitRefusalIsTyped(t *testing.T) {
 		t.Fatalf("zero limit = %#v", zero)
 	}
 }
+
+// TestReleaseNamesTheAddress proves a release sends the creation time with all its digits, since a cut value
+// fits no address, and sends no body when it names none.
+func TestReleaseNamesTheAddress(t *testing.T) {
+	const createdAt = "2026-12-24T01:02:03.456789Z"
+	client, doer := newSurfaceClient(t, http.StatusOK, `{"createdAt":"`+createdAt+`","status":"retired"}`)
+	projects := client.Admin.AuthProjects
+
+	released, err := projects.ReleaseEnvironmentAuthDomain(
+		t.Context(), "project-1", "environment-1", ReleaseAuthDomainRequest{}, AuthProjectRequestOptions{})
+	if err != nil {
+		t.Fatalf("release the current address: %v", err)
+	}
+	if _, err := projects.ReleaseEnvironmentAuthDomain(t.Context(), "project-1", "environment-1",
+		ReleaseAuthDomainRequest{CreatedAt: &released.CreatedAt}, AuthProjectRequestOptions{}); err != nil {
+		t.Fatalf("release a named address: %v", err)
+	}
+
+	if body := doer.requests[0].Body; len(body) != 0 {
+		t.Fatalf("body without an address = %s", body)
+	}
+	if got, want := string(doer.requests[1].Body), `{"createdAt":"`+createdAt+`"}`; got != want {
+		t.Fatalf("body = %s, want %s", got, want)
+	}
+}

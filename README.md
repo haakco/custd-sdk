@@ -567,6 +567,10 @@ or `failed`), whether it is `slow`, and four steps in order: `directory`, `servi
 set up before steps were recorded, and for one that is paused or being released. A step, state or reason
 Custd adds later still decodes: as `Unknown` in Rust, and as the plain value elsewhere.
 
+Releasing takes the address's `createdAt`, exactly as read. A repeated release then answers the removed address
+and never touches a newer one; a time that fits no address answers 404. In JavaScript, do not pass it through
+`Date`, which drops digits. Without it, the current address is released.
+
 After an address is removed, people cannot sign in and the binding reads as `retired`. Bind or mint an address
 within 3 days and their accounts come back; after that they are erased, and people sign up or are invited again.
 `setup.users` tells which happened: `restored` or `empty`. It is absent for an environment's first address and from 7 days after

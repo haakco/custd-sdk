@@ -1656,6 +1656,11 @@ type AppRelease struct {
 	VerifiedAt *time.Time         `json:"verifiedAt,omitempty"`
 }
 
+type ReleaseAuthDomainRequest struct {
+	// createdAt of the address, exactly as read. Omitted means the current one.
+	CreatedAt *time.Time `json:"createdAt,omitempty"`
+}
+
 type AppReleaseFile struct {
 	Path        string `json:"path"`
 	Size        int64  `json:"size"`

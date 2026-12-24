@@ -102,3 +102,27 @@ describe("login address limit refusal", () => {
     expect(error.problem?.used).toBeUndefined();
   });
 });
+
+describe("release of a sign-in address", () => {
+  it("names the address with all digits of its creation time, or sends no body", async () => {
+    const createdAt = "2026-12-24T01:02:03.456789Z";
+    const bodies: unknown[] = [];
+    const custd = new CustdClient({
+      baseUrl: "http://localhost:8080",
+      getToken: () => "admin-token",
+      fetch: (async (_url: unknown, init?: RequestInit) => {
+        bodies.push(init?.body);
+        return new Response(JSON.stringify({ createdAt }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }) as typeof fetch,
+    });
+    const projects = custd.admin.authProjects;
+
+    const current = await projects.releaseEnvironmentAuthDomain("project-1", "environment-1");
+    await projects.releaseEnvironmentAuthDomain("project-1", "environment-1", { createdAt: current.createdAt });
+
+    expect(bodies).toEqual([undefined, JSON.stringify({ createdAt })]);
+  });
+});

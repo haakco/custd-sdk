@@ -1302,6 +1302,11 @@ export type AppRelease = {
     label?: string;
     verifiedAt?: string;
 };
+/** Release auth domain request. */
+export type ReleaseAuthDomainRequest = {
+    /** createdAt of the address, exactly as read. Omitted means the current one. */
+    createdAt?: string;
+};
 /** Release file. */
 export type AppReleaseFile = {
     path: string;
@@ -1819,7 +1824,7 @@ export declare class AuthProjectCalls {
     /** Reserve a platform-managed sign-in hostname for the environment. */
     mintEnvironmentAuthDomain(projectId: string, environmentId: string, body: AuthProjectDomainMintRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Release the authentication domain. */
-    releaseEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
+    releaseEnvironmentAuthDomain(projectId: string, environmentId: string, body?: ReleaseAuthDomainRequest, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Retry authentication domain provisioning. */
     retryEnvironmentAuthDomain(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectDomainBinding>;
     /** Create a release from its file manifest. */
