@@ -554,15 +554,70 @@ PHP consumers can call
 to read the branded issuer, DNS proof and observed lifecycle state. Treat only an
 `active` binding for the requested environment as eligible for issuer adoption.
 
-A realm that is reserved but holds no installed capacity yet is admitted with
-`admitEnvironmentAuthDomain` (Go: `AdmitEnvironmentAuthDomain`). Admission repeats
-safely and returns the stored claim, so an operator who is unsure whether an admit
-landed simply repeats it. The binding reports `slotRef`, `lifecycle`,
-`intentRevision` and `images` (expected, running and convergence), so a consumer can
-tell a drifted realm from one that runs no container at all. Refusals carry stable
-problem codes: catalogued as `AuthProjectDomain…Code` in Go and as
-`AuthProjectClient::AUTH_DOMAIN_…_CODE` in PHP, so a caller branches on the code
-rather than the detail text.
+A bind or mint is accepted when no realm slot is free: the binding is `pending`, has no `slotRef` and
+waits for one. Custd admits it by itself. `admitEnvironmentAuthDomain` (Go:
+`AdmitEnvironmentAuthDomain`) asks again, repeats safely and returns the stored claim. The binding
+reports `slotRef`, `lifecycle`, `intentRevision` and `images` (expected, running and convergence), so a
+consumer can tell a drifted realm from one that runs no container at all.
+
+While an address is set up for the first time, the binding has `setup`: its state (`in_progress`, `ready`
+or `failed`), whether it is `slow`, and four steps in order: `directory`, `service`, `address` and
+`login_page`. Each step has its own state, and a `reason` when it is slow or failed. Only
+`dns_record_missing` is the client's to fix, with a CNAME to `dnsTarget`. `setup` is absent for an address
+set up before steps were recorded, and for one that is paused or being released. A step, state or reason
+Custd adds later still decodes: as `Unknown` in Rust, and as the plain value elsewhere.
+
+Releasing takes the address's `createdAt`, exactly as read. A repeated release then answers the removed address
+and never touches a newer one; a time that fits no address answers 404. In JavaScript, do not pass it through
+`Date`, which drops digits. Without it, the current address is released.
+In Go, call `ReleaseEnvironmentAuthDomainAddress` to name one.
+
+After an address is removed, people cannot sign in and the binding reads as `retired`. Bind or mint an address
+within 3 days and their accounts come back; after that they are erased, and people sign up or are invited again.
+`setup.users` tells which happened: `restored` or `empty`. It is absent for an environment's first
+address and from 7 days after setup finished, so absent does not prove a first address.
+While an address is removed, reading the environment's status answers 409 `auth_domain_retired`, so read the
+sign-in domain instead.
+
+Refusals carry stable problem codes, so a caller branches on the code rather than the detail text:
+`AuthProjectDomain…Code` in Go, `AUTH_PROJECT_DOMAIN_PROBLEM_CODES` in JavaScript, `AUTH_DOMAIN_…_CODE` in
+Python and Rust, and `AuthProjectClient::AUTH_DOMAIN_…_CODE` in PHP. `auth_domain_limit_reached` means the
+company holds as many login addresses as it may. Do not retry it. Its counts are integers:
+
+| SDK | In use | Allowed |
+| --- | --- | --- |
+| Go | `requestErr.Problem.Used` | `requestErr.Problem.Limit` |
+| JavaScript, React | `error.problem?.used` | `error.problem?.limit` |
+| Python | `error.used` | `error.limit` |
+| PHP | `$error->problem->used` | `$error->problem->limit` |
+| Rust | `api.used()` | `api.limit()` |
+
+`auth_domain_set_up_too_often` means an address was removed and set up again too often this week. The problem's
+`retryAt` says when it is possible again (Go `Problem.RetryAt`, PHP `$error->problem->retryAt`, Python
+`error.retry_at`, Rust `api.retry_at()`).
+
+Before a delete, `previewEnvironmentDeletion` and `previewProjectDeletion` report what it would remove, which linked
+sites stay active, and in `refusal` why it would be refused now. They change nothing. Sites the client linked itself
+survive a delete with their error reports, unless `deleteLinkedSiteUuids` names them. The receipt lists both in
+`deletedLinkedSites` and `activeSites`. `deleteEnvironmentLinkedSite` deletes one linked site and keeps the environment.
+
+Go and Python use the same names in their own case. Rust uses the operation's name: `preview_auth_project_deletion`,
+`preview_auth_project_environment_deletion` and `delete_auth_project_linked_site`. Name the owning user as in the other
+calls: in the request options, or in Rust with `with_owning_user`.
+
+| Refusal | Meaning |
+| --- | --- |
+| `login_address_held` | An environment still has a login address. Remove it first. |
+| `linked_site_changed` | A named site is not one the client linked here. Read the preview again. |
+| `environment_holds_directory_store` | Cleanup of a provider client is not finished. Offboard the environment. |
+| `project_holds_directory_store` | The same, for one of the project's environments. |
+
+The names are `AuthProject…Code` in Go, `AUTH_PROJECT_DELETION_PROBLEM_CODES` in JavaScript, `…_CODE` in Python and Rust,
+and `AuthProjectClient::…_CODE` in PHP.
+
+`getLoginAddressLimit(slug)` reads a company's limit, how many addresses it holds and which environments
+hold them. `updateLoginAddressLimit(slug, {limit})` changes it and needs platform authority. Both are on
+the tenants client in every SDK.
 
 The desired-state operations address one environment
 (`/api/v1/admin/auth-projects/{projectId}/environments/{environmentId}`):

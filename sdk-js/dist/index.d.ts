@@ -551,6 +551,8 @@ export declare function withRetry<T>(options: Required<RetryOptions>, op: () => 
 /** Opaque per-event identity, including runtimes without Web Crypto. Not an authentication token. */
 export declare function createEventId(): string;
 export type { AdminAuditExportResponse } from "./admin-audit.js";
+export * from "./admin-auth-project-deletion-constants.js";
+export * from "./admin-auth-project-domains-constants.js";
 export * from "./admin-campaign-email.js";
 export { validateClientSetupManifest } from "./admin-client-setup-checks.js";
 export * from "./admin-company-domains-constants.js";

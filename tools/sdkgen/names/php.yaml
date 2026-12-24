@@ -243,6 +243,7 @@ operations:
   listAuthProjects: {method: listProjects}
   bindAuthProjectCompany: {method: bindCompany}
   deleteAuthProject: {method: deleteProject, args: [projectId, body=body, options]}
+  previewAuthProjectDeletion: {method: previewProjectDeletion}
   createAuthProjectEnvironment: {method: createEnvironment, args: [projectId, body=body, options]}
   upsertAuthProjectAccountWebhook: {args: [projectId, environmentId, body=body, options]}
   listAuthProjectAppLinks: {method: listEnvironmentAppLinks}
@@ -252,6 +253,8 @@ operations:
   getAuthProjectCapability: {method: getEnvironmentCapability}
   reconcileAuthProjectClients: {method: reconcileEnvironmentClients, args: [projectId, environmentId, body=body, options], check: {requireIdempotencyKey: [options]}}
   deleteAuthProjectEnvironment: {method: deleteEnvironment, args: [projectId, environmentId, body=body, options]}
+  previewAuthProjectEnvironmentDeletion: {method: previewEnvironmentDeletion}
+  deleteAuthProjectLinkedSite: {method: deleteEnvironmentLinkedSite}
   offboardAuthProjectEnvironment: {method: offboardEnvironment, args: [projectId, environmentId, body=body, options]}
   previewAuthProject: {method: previewEnvironmentDesiredState, args: [projectId, environmentId, body=body, options]}
   getAuthProjectStatus: {method: getEnvironmentStatus}
@@ -1073,6 +1076,8 @@ types:
   admin-api:AuthDomainImagesSource: Admin\AuthProject\AuthProjectDomainImageSource
   admin-api:AuthEmptyProject: Admin\AuthProject\EmptyProject
   admin-api:AuthEnvironmentClientCleanup: Admin\AuthProject\EnvironmentClientCleanup
+  admin-api:AuthDeletionSite: Admin\AuthProject\DeletionSite
+  admin-api:AuthEnvironmentDeletionPreview: Admin\AuthProject\EnvironmentDeletionPreview
   admin-api:AuthEnvironmentHostingRemoval: Admin\AuthProject\HostingRemoval
   admin-api:AuthEnvironmentHostingWithdrawal: Admin\AuthProject\HostingWithdrawal
   admin-api:AuthEnvironmentReleasedResources: Admin\AuthProject\EnvironmentReleasedResources
@@ -1081,12 +1086,13 @@ types:
   admin-api:AuthProjectCreateRequestAudienceEntitlementMode: Admin\AuthProject\AuthProjectAudienceEntitlementMode
   admin-api:AuthProjectCreateRequestIdentityMode: Admin\AuthProject\AuthProjectIdentityMode
   admin-api:AuthProjectCreation: Admin\AuthProject\Creation
-  admin-api:AuthProjectDeletion: Admin\AuthProject\ProjectDeletion
+  admin-api:AuthProjectDeletion: {name: Admin\AuthProject\ProjectDeletion, optional: [deletedLinkedSites, activeSites]}
+  admin-api:AuthProjectDeletionPreview: Admin\AuthProject\ProjectDeletionPreview
   admin-api:AuthProjectDeletionRequest: Admin\AuthProject\ProjectDeletionRequest
   admin-api:AuthProjectEnvironmentCreateRequest: Admin\AuthProject\EnvironmentCreateRequest
   admin-api:AuthProjectEnvironmentCreateRequestAudienceEntitlementMode: Admin\AuthProject\AuthProjectAudienceEntitlementMode
   admin-api:AuthProjectEnvironmentCreateRequestIdentityMode: Admin\AuthProject\AuthProjectIdentityMode
-  admin-api:AuthProjectEnvironmentDeletion: Admin\AuthProject\EnvironmentDeletion
+  admin-api:AuthProjectEnvironmentDeletion: {name: Admin\AuthProject\EnvironmentDeletion, optional: [deletedLinkedSites, activeSites]}
   admin-api:AuthProjectEnvironmentDeletionRequest: Admin\AuthProject\EnvironmentDeletionRequest
   admin-api:AuthProjectEnvironmentOffboardRequest: Admin\AuthProject\EnvironmentOffboardRequest
   admin-api:AuthProjectEnvironmentOffboarding: Admin\AuthProject\EnvironmentOffboarding

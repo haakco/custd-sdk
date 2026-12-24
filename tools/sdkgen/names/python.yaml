@@ -228,6 +228,7 @@ operations:
   createAuthProject: {method: create_project}
   bindAuthProjectCompany: {method: bind_project_company}
   deleteAuthProject: {method: delete_project}
+  previewAuthProjectDeletion: {method: preview_project_deletion}
   createAuthProjectEnvironment: {method: create_environment}
   upsertAuthProjectAccountWebhook: {args: [project_id, environment_id, request=body, options]}
   listAuthProjectAppLinks: {method: list_environment_app_links}
@@ -237,6 +238,8 @@ operations:
   getAuthProjectCapability: {method: get_environment_capability}
   reconcileAuthProjectClients: {method: reconcile_environment_clients}
   deleteAuthProjectEnvironment: {method: delete_environment}
+  previewAuthProjectEnvironmentDeletion: {method: preview_environment_deletion}
+  deleteAuthProjectLinkedSite: {method: delete_environment_linked_site}
   offboardAuthProjectEnvironment: {method: offboard_environment}
   previewAuthProject: {method: preview_environment_desired_state}
   getAuthProjectStatus: {method: get_environment_status}
@@ -1171,6 +1174,7 @@ types:
   admin-api:AccessLogHourReplay: SiteAccessLogHourReplay
   admin-api:CompanyBinding: AuthProjectCompanyBinding
   admin-api:DesiredStateRequest: AuthProjectDesiredStateRequest
+  admin-api:AuthEnvironmentDeletionPreview: AuthProjectEnvironmentDeletionPreview
   admin-api:AuthEnvironmentReleasedResources: AuthProjectEnvironmentReleasedResources
   admin-api:InvitationIssueRequest: AuthProjectInvitationIssueRequest
   admin-api:Preview: AuthProjectPreview

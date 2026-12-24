@@ -13,6 +13,10 @@ use HaakCo\Custd\Fields;
  */
 final readonly class EnvironmentDeletion
 {
+    /**
+     * @param list<DeletionSite> $activeSites
+     * @param list<DeletionSite> $deletedLinkedSites
+     */
     public function __construct(
         public EnvironmentReleasedResources $released,
         public HostingRemoval $hosting,
@@ -21,6 +25,8 @@ final readonly class EnvironmentDeletion
         public string $environmentId,
         public string $slug,
         public string $name,
+        public array $activeSites = [],
+        public array $deletedLinkedSites = [],
     ) {
     }
 
@@ -34,6 +40,8 @@ final readonly class EnvironmentDeletion
             Fields::string($payload, 'environmentId'),
             Fields::string($payload, 'slug'),
             Fields::string($payload, 'name'),
+            array_map(DeletionSite::fromPayload(...), Fields::optionalObjects($payload, 'activeSites') ?? []),
+            array_map(DeletionSite::fromPayload(...), Fields::optionalObjects($payload, 'deletedLinkedSites') ?? []),
         );
     }
 }

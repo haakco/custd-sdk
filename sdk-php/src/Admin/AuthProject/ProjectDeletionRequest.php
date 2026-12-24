@@ -13,17 +13,24 @@ final readonly class ProjectDeletionRequest
 {
     /**
      * @param string $confirmSlug 1 to 64 characters.
+     * @param list<string>|null $deleteLinkedSiteUuids At most 100 items.
      */
     public function __construct(
         public string $confirmSlug,
+        public ?array $deleteLinkedSiteUuids = null,
     ) {
     }
 
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        return [
+        $body = [
             'confirmSlug' => $this->confirmSlug,
         ];
+        if ($this->deleteLinkedSiteUuids !== null) {
+            $body['deleteLinkedSiteUuids'] = $this->deleteLinkedSiteUuids;
+        }
+
+        return $body;
     }
 }

@@ -1,12 +1,12 @@
 use custd_sdk::{
-    AppItemEnvironmentLinkList, AuthProjectCapability, AuthProjectClientSyncReport,
-    AuthProjectClientSyncRequest, AuthProjectCompanyBinding, AuthProjectCreateRequest,
-    AuthProjectCreation, AuthProjectDeletion, AuthProjectDeletionRequest,
-    AuthProjectDesiredStateRequest, AuthProjectEnvironmentCreateRequest,
-    AuthProjectEnvironmentDeletion, AuthProjectEnvironmentDeletionRequest,
-    AuthProjectEnvironmentOffboardRequest, AuthProjectEnvironmentOffboarding,
-    AuthProjectListResponse, AuthProjectOperation, AuthProjectPreview, AuthProjectStatus,
-    AuthProjectSummary,
+    AppItemEnvironmentLinkList, AuthDeletionSite, AuthEnvironmentDeletionPreview,
+    AuthProjectCapability, AuthProjectClientSyncReport, AuthProjectClientSyncRequest,
+    AuthProjectCompanyBinding, AuthProjectCreateRequest, AuthProjectCreation, AuthProjectDeletion,
+    AuthProjectDeletionPreview, AuthProjectDeletionRequest, AuthProjectDesiredStateRequest,
+    AuthProjectEnvironmentCreateRequest, AuthProjectEnvironmentDeletion,
+    AuthProjectEnvironmentDeletionRequest, AuthProjectEnvironmentOffboardRequest,
+    AuthProjectEnvironmentOffboarding, AuthProjectListResponse, AuthProjectOperation,
+    AuthProjectPreview, AuthProjectStatus, AuthProjectSummary,
 };
 
 use serde_json::{Value, json};
@@ -63,6 +63,29 @@ pub fn rows() -> Vec<Row> {
                 drop(c.custd.create_auth_project_environment("p-1", &body::<AuthProjectEnvironmentCreateRequest>(r#"{"audienceEntitlementMode":"organisation_membership","identityMode":"isolated","name":"x","slug":"x"}"#)))
             },
             round_trip::<AuthProjectSummary>,
+        ),
+        row(
+            "admin-api GET /api/v1/admin/auth-projects/{projectId}/deletion-preview",
+            "/api/v1/admin/auth-projects/p-1/deletion-preview",
+            |c| drop(c.custd.preview_auth_project_deletion("p-1")),
+            round_trip::<AuthProjectDeletionPreview>,
+        ),
+        row(
+            "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/deletion-preview",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/deletion-preview",
+            |c| {
+                drop(
+                    c.custd
+                        .preview_auth_project_environment_deletion("p-1", "e-1"),
+                )
+            },
+            round_trip::<AuthEnvironmentDeletionPreview>,
+        ),
+        row(
+            "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/linked-sites/{siteUuid}",
+            "/api/v1/admin/auth-projects/p-1/environments/e-1/linked-sites/s-1",
+            |c| drop(c.custd.delete_auth_project_linked_site("p-1", "e-1", "s-1")),
+            round_trip::<AuthDeletionSite>,
         ),
         row(
             "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/delete",

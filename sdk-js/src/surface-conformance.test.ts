@@ -1201,6 +1201,21 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.authProjects.bindProjectCompany("projectId-1"),
   },
   {
+    id: "admin-api GET /api/v1/admin/auth-projects/{projectId}/deletion-preview",
+    params: { projectId: "projectId-1" },
+    call: (c) => c.custd.admin.authProjects.previewProjectDeletion("projectId-1"),
+  },
+  {
+    id: "admin-api GET /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/deletion-preview",
+    params: { projectId: "projectId-1", environmentId: "environmentId-1" },
+    call: (c) => c.custd.admin.authProjects.previewEnvironmentDeletion("projectId-1", "environmentId-1"),
+  },
+  {
+    id: "admin-api DELETE /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/linked-sites/{siteUuid}",
+    params: { projectId: "projectId-1", environmentId: "environmentId-1", siteUuid: "siteUuid-1" },
+    call: (c) => c.custd.admin.authProjects.deleteEnvironmentLinkedSite("projectId-1", "environmentId-1", "siteUuid-1"),
+  },
+  {
     id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/delete",
     params: { projectId: "projectId-1" },
     call: (c) => c.custd.admin.authProjects.deleteProject("projectId-1", { confirmSlug: "example" }),

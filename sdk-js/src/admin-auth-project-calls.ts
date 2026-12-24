@@ -483,6 +483,14 @@ export type AudienceGrantRequest = {
   organisationId: string;
 };
 
+/** Auth deletion site. */
+export type AuthDeletionSite = {
+  siteUuid: string;
+  name: string;
+  environmentId: string;
+  errorIssues: number;
+};
+
 /** Auth domain binding. */
 export type AuthProjectDomainBinding = {
   environmentId: string;
@@ -608,7 +616,13 @@ export type AuthDomainSetup = {
 };
 
 /** Auth domain setup state. */
-export type AuthDomainSetupState = "in_progress" | "ready" | "failed";
+export const AUTH_DOMAIN_SETUP_STATES = {
+  inProgress: "in_progress",
+  ready: "ready",
+  failed: "failed",
+} as const;
+/** Auth domain setup state. */
+export type AuthDomainSetupState = (typeof AUTH_DOMAIN_SETUP_STATES)[keyof typeof AUTH_DOMAIN_SETUP_STATES];
 
 /** Auth domain setup step. */
 export type AuthDomainSetupStep = {
@@ -620,24 +634,48 @@ export type AuthDomainSetupStep = {
 };
 
 /** Auth domain setup step name. */
-export type AuthDomainSetupStepName = "directory" | "service" | "address" | "login_page";
+export const AUTH_DOMAIN_SETUP_STEP_NAMES = {
+  directory: "directory",
+  service: "service",
+  address: "address",
+  loginPage: "login_page",
+} as const;
+/** Auth domain setup step name. */
+export type AuthDomainSetupStepName = (typeof AUTH_DOMAIN_SETUP_STEP_NAMES)[keyof typeof AUTH_DOMAIN_SETUP_STEP_NAMES];
 
 /** Auth domain setup step reason. */
+export const AUTH_DOMAIN_SETUP_STEP_REASONS = {
+  capacityUnavailable: "capacity_unavailable",
+  directoryUnavailable: "directory_unavailable",
+  serviceUnavailable: "service_unavailable",
+  dnsRecordMissing: "dns_record_missing",
+  certificatePending: "certificate_pending",
+  loginPageUnreachable: "login_page_unreachable",
+  previousServiceRestoring: "previous_service_restoring",
+  previousServiceErasing: "previous_service_erasing",
+} as const;
+/** Auth domain setup step reason. */
 export type AuthDomainSetupStepReason =
-  | "capacity_unavailable"
-  | "directory_unavailable"
-  | "service_unavailable"
-  | "dns_record_missing"
-  | "certificate_pending"
-  | "login_page_unreachable"
-  | "previous_service_restoring"
-  | "previous_service_erasing";
+  (typeof AUTH_DOMAIN_SETUP_STEP_REASONS)[keyof typeof AUTH_DOMAIN_SETUP_STEP_REASONS];
 
 /** Auth domain setup step state. */
-export type AuthDomainSetupStepState = "waiting" | "in_progress" | "done" | "failed";
+export const AUTH_DOMAIN_SETUP_STEP_STATES = {
+  waiting: "waiting",
+  inProgress: "in_progress",
+  done: "done",
+  failed: "failed",
+} as const;
+/** Auth domain setup step state. */
+export type AuthDomainSetupStepState =
+  (typeof AUTH_DOMAIN_SETUP_STEP_STATES)[keyof typeof AUTH_DOMAIN_SETUP_STEP_STATES];
 
 /** Auth domain setup users. */
-export type AuthDomainSetupUsers = "restored" | "empty";
+export const AUTH_DOMAIN_SETUP_USERS = {
+  restored: "restored",
+  empty: "empty",
+} as const;
+/** Auth domain setup users. */
+export type AuthDomainSetupUsers = (typeof AUTH_DOMAIN_SETUP_USERS)[keyof typeof AUTH_DOMAIN_SETUP_USERS];
 
 /** Auth empty project. */
 export type AuthEmptyProject = {
@@ -652,6 +690,20 @@ export type AuthEnvironmentClientCleanup = {
   status: string;
   clientsRemoved: number;
   errorCategory?: string;
+};
+
+/** Auth environment deletion preview. */
+export type AuthProjectEnvironmentDeletionPreview = {
+  projectId: string;
+  environmentId: string;
+  slug: string;
+  name: string;
+  releases: number;
+  released: AuthProjectEnvironmentReleasedResources;
+  managedSites: AuthDeletionSite[];
+  linkedSites: AuthDeletionSite[];
+  canDeleteLinkedSites: boolean;
+  refusal?: string;
 };
 
 /** Auth environment hosting removal. */
@@ -738,12 +790,29 @@ export type AuthProjectDeletion = {
   name: string;
   released: AuthProjectReleasedResources;
   hosting: AuthProjectHostingRemoval[];
+  deletedLinkedSites: AuthDeletionSite[];
+  activeSites: AuthDeletionSite[];
+};
+
+/** Auth project deletion preview. */
+export type AuthProjectDeletionPreview = {
+  projectId: string;
+  slug: string;
+  name: string;
+  releases: number;
+  released: AuthProjectReleasedResources;
+  managedSites: AuthDeletionSite[];
+  linkedSites: AuthDeletionSite[];
+  canDeleteLinkedSites: boolean;
+  refusal?: string;
 };
 
 /** Auth project deletion request. */
 export type AuthProjectDeletionRequest = {
   /** 1 to 64 characters. */
   confirmSlug: string;
+  /** At most 100 items. */
+  deleteLinkedSiteUuids?: string[];
 };
 
 /** Auth project environment create request. */
@@ -765,12 +834,16 @@ export type AuthProjectEnvironmentDeletion = {
   name: string;
   released: AuthProjectEnvironmentReleasedResources;
   hosting: AuthEnvironmentHostingRemoval;
+  deletedLinkedSites: AuthDeletionSite[];
+  activeSites: AuthDeletionSite[];
 };
 
 /** Auth project environment deletion request. */
 export type AuthProjectEnvironmentDeletionRequest = {
   /** 1 to 64 characters. */
   confirmSlug: string;
+  /** At most 100 items. */
+  deleteLinkedSiteUuids?: string[];
 };
 
 /** Auth project environment offboard request. */
@@ -1846,11 +1919,14 @@ const environmentServerCredentialListLists = ["credentials", "credentials[].scop
 const environmentServerCredentialSummaryLists = ["scopes", "services"];
 const appServerCredentialScopeAuditLists = ["problems", "problems[].scopes"];
 const authProjectListResponseLists = ["projects", "emptyProjects"];
-const authProjectDeletionLists = ["hosting"];
+const authProjectDeletionLists = ["hosting", "deletedLinkedSites", "activeSites"];
+const authProjectDeletionPreviewLists = ["managedSites", "linkedSites"];
 const environmentAccountWebhookLists = ["eventTypes"];
 const authProjectAppLinkListLists = ["links"];
 const authProjectCapabilityLists = ["identityModes", "registrationPolicies", "profileFieldKeys"];
 const authProjectClientSyncReportLists = ["clients"];
+const authProjectEnvironmentDeletionLists = ["deletedLinkedSites", "activeSites"];
+const authProjectEnvironmentDeletionPreviewLists = ["managedSites", "linkedSites"];
 const authProjectPreviewLists = ["changes", "sideEffects"];
 const authProjectStatusLists = [
   "desired.audiences",
@@ -2380,6 +2456,19 @@ export class AuthProjectCalls {
     );
   }
 
+  /** Show what deleting a project would remove and what stays active. */
+  async previewProjectDeletion(projectId: string, options?: RequestOptions): Promise<AuthProjectDeletionPreview> {
+    return fillLists(
+      await this.request<AuthProjectDeletionPreview>(
+        "GET",
+        apiPath("/admin/auth-projects/{projectId}/deletion-preview", { projectId }),
+        undefined,
+        options,
+      ),
+      authProjectDeletionPreviewLists,
+    );
+  }
+
   /** Add a further environment to an existing project. */
   async createEnvironment(
     projectId: string,
@@ -2545,10 +2634,52 @@ export class AuthProjectCalls {
     body: AuthProjectEnvironmentDeletionRequest,
     options?: RequestOptions,
   ): Promise<AuthProjectEnvironmentDeletion> {
-    return this.request<AuthProjectEnvironmentDeletion>(
-      "POST",
-      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/delete", { projectId, environmentId }),
-      body,
+    return fillLists(
+      await this.request<AuthProjectEnvironmentDeletion>(
+        "POST",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/delete", { projectId, environmentId }),
+        body,
+        options,
+      ),
+      authProjectEnvironmentDeletionLists,
+    );
+  }
+
+  /** Show what deleting an environment would remove and what stays active. */
+  async previewEnvironmentDeletion(
+    projectId: string,
+    environmentId: string,
+    options?: RequestOptions,
+  ): Promise<AuthProjectEnvironmentDeletionPreview> {
+    return fillLists(
+      await this.request<AuthProjectEnvironmentDeletionPreview>(
+        "GET",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/deletion-preview", {
+          projectId,
+          environmentId,
+        }),
+        undefined,
+        options,
+      ),
+      authProjectEnvironmentDeletionPreviewLists,
+    );
+  }
+
+  /** Delete one linked site and keep its environment. */
+  async deleteEnvironmentLinkedSite(
+    projectId: string,
+    environmentId: string,
+    siteUuid: string,
+    options?: RequestOptions,
+  ): Promise<AuthDeletionSite> {
+    return this.request<AuthDeletionSite>(
+      "DELETE",
+      apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/linked-sites/{siteUuid}", {
+        projectId,
+        environmentId,
+        siteUuid,
+      }),
+      undefined,
       options,
     );
   }
