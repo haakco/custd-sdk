@@ -770,6 +770,9 @@ pub struct SupportStaffDraft {
     pub kind_slug: String,
     pub text: String,
     pub written_by: String,
+    /// The assistant's draft, which every staff member on the desk sees.
+    #[serde(default)]
+    pub shared: bool,
     pub updated_at: String,
 }
 

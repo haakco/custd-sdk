@@ -663,6 +663,7 @@ class SupportStaffDraft(TypedDict):
     kindSlug: str
     text: str
     writtenBy: str
+    shared: bool
     updatedAt: str
 
 

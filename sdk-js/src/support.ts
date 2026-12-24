@@ -555,6 +555,8 @@ export type SupportStaffDraft = {
   kindSlug: string;
   text: string;
   writtenBy: string;
+  /** The assistant's draft, which every staff member on the desk sees. */
+  shared: boolean;
   updatedAt: string;
 };
 

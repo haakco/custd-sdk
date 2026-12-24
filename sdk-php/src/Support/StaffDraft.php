@@ -6,7 +6,7 @@ namespace HaakCo\Custd\Support;
 
 use HaakCo\Custd\Fields;
 
-/** Saved reply or internal note draft for the calling staff member. */
+/** The caller's own saved reply or internal note draft, or the assistant's shared one. */
 final readonly class StaffDraft
 {
     public function __construct(
@@ -15,6 +15,7 @@ final readonly class StaffDraft
         public string $text,
         public string $writtenBy,
         public string $updatedAt,
+        public bool $shared,
     ) {
     }
 
@@ -26,6 +27,7 @@ final readonly class StaffDraft
             Fields::string($payload, 'text'),
             Fields::string($payload, 'writtenBy'),
             Fields::string($payload, 'updatedAt'),
+            Fields::boolean($payload, 'shared'),
         );
     }
 }
