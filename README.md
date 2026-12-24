@@ -570,6 +570,8 @@ Custd adds later still decodes: as `Unknown` in Rust, and as the plain value els
 After an address is removed, people cannot sign in and the binding reads as `retired`. Bind or mint an address
 within 3 days and their accounts come back; after that they are erased, and people sign up or are invited again.
 `setup.users` tells which happened: `restored` or `empty`. It is absent for an environment's first address.
+While an address is removed, reading the environment's status answers 409 `auth_domain_retired`, so read the
+sign-in domain instead.
 
 Refusals carry stable problem codes, so a caller branches on the code rather than the detail text:
 `AuthProjectDomain…Code` in Go, `AUTH_PROJECT_DOMAIN_PROBLEM_CODES` in JavaScript, `AUTH_DOMAIN_…_CODE` in
