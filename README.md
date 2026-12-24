@@ -569,7 +569,8 @@ Custd adds later still decodes: as `Unknown` in Rust, and as the plain value els
 
 After an address is removed, people cannot sign in and the binding reads as `retired`. Bind or mint an address
 within 3 days and their accounts come back; after that they are erased, and people sign up or are invited again.
-`setup.users` tells which happened: `restored` or `empty`. It is absent for an environment's first address.
+`setup.users` tells which happened: `restored` or `empty`. It is absent for an environment's first address and from 7 days after
+setup finished, so absent does not prove a first address.
 While an address is removed, reading the environment's status answers 409 `auth_domain_retired`, so read the
 sign-in domain instead.
 
@@ -586,8 +587,9 @@ company holds as many login addresses as it may. Do not retry it. Its counts are
 | PHP | `$error->problem->used` | `$error->problem->limit` |
 | Rust | `api.used()` | `api.limit()` |
 
-`auth_domain_set_up_too_often` means an address was removed and set up again too often this week. The detail
-text says when it is possible again; there is no field for the time.
+`auth_domain_set_up_too_often` means an address was removed and set up again too often this week. The problem's
+`retryAt` says when it is possible again (Go `Problem.RetryAt`, PHP `$error->problem->retryAt`, Python
+`error.retry_at`, Rust `api.retry_at()`).
 
 `getLoginAddressLimit(slug)` reads a company's limit, how many addresses it holds and which environments
 hold them. `updateLoginAddressLimit(slug, {limit})` changes it and needs platform authority. Both are on

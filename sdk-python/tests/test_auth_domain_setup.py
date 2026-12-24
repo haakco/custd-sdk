@@ -8,7 +8,13 @@ from typing import Any
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
-from custd import AUTH_DOMAIN_LIMIT_REACHED_CODE, AuthDomainBinding, CustdClient, RequestError
+from custd import (
+    AUTH_DOMAIN_LIMIT_REACHED_CODE,
+    AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE,
+    AuthDomainBinding,
+    CustdClient,
+    RequestError,
+)
 
 FIXTURES = pathlib.Path(__file__).resolve().parents[2] / "contract-fixtures"
 
@@ -69,6 +75,17 @@ class LoginAddressLimitRefusalTest(unittest.TestCase):
         error = raised.exception
         self.assertEqual((AUTH_DOMAIN_LIMIT_REACHED_CODE, "none"), (error.code, error.retryability))
         self.assertEqual((12, 10), (error.used, error.limit))
+        self.assertIsNone(error.retry_at)
+
+    def test_refusal_carries_when_an_address_is_possible_again(self) -> None:
+        body = (FIXTURES / "auth-domain-set-up-too-often-problem.json").read_text(encoding="utf-8")
+        with self.assertRaises(RequestError) as raised:
+            client_answering(409, body).admin.auth_projects.mint_environment_domain(
+                "project-1", "environment-1", {"label": "acme"}
+            )
+        error = raised.exception
+        self.assertEqual((AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE, "2026-12-31T09:30:00Z"), (error.code, error.retry_at))
+        self.assertIsNone(error.limit)
 
     def test_other_refusals_carry_no_counts_and_zero_is_a_count(self) -> None:
         other = (FIXTURES / "machine-access-blocked-problem.json").read_text(encoding="utf-8")

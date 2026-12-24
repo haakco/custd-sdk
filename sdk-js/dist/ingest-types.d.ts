@@ -100,6 +100,8 @@ export type IngestProblem = {
     limit?: number;
     /** The setting that refused a machine caller, with the code machine_access_blocked. */
     machineAccess?: MachineAccessBlock;
+    /** When the same request is possible again, on a refusal that ends by itself. */
+    retryAt?: string;
     traceId?: string;
     /** How many are in use, on a problem that refuses a request for reaching a limit. */
     used?: number;

@@ -457,7 +457,7 @@ AUTH_DOMAIN_LIMIT_REACHED_CODE = "auth_domain_limit_reached"
 AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE = "auth_domain_set_up_too_often"
 """A name, or the company's names together, was removed and set up again too often this week.
 
-The detail says when it is possible again."""
+``RequestError.retry_at`` says when it is possible again."""
 AUTH_DOMAIN_PAUSED_CODE = "auth_domain_paused"
 """An operator hold. Admission never clears it."""
 AUTH_DOMAIN_RETIRING_CODE = "auth_domain_retiring"

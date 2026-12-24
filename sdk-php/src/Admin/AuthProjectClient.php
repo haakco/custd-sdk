@@ -47,8 +47,8 @@ final class AuthProjectClient
     public const AUTH_DOMAIN_LIMIT_REACHED_CODE = "auth_domain_limit_reached";
 
     /**
-     * A name, or the company's names together, was removed and set up again too often this week. The detail
-     * says when it is possible again.
+     * A name, or the company's names together, was removed and set up again too often this week.
+     * `$error->problem->retryAt` says when it is possible again.
      */
     public const AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE = "auth_domain_set_up_too_often";
 

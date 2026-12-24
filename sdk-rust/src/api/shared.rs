@@ -6253,6 +6253,9 @@ pub struct Problem {
     /// The setting that refused a machine caller, with the code machine_access_blocked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub machine_access: Option<MachineAccessBlock>,
+    /// When the same request is possible again, on a refusal that ends by itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub retry_at: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<String>,
     /// How many are in use, on a problem that refuses a request for reaching a limit.

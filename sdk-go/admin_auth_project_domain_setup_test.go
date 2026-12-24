@@ -113,7 +113,12 @@ func TestAuthDomainLimitRefusalIsTyped(t *testing.T) {
 		t.Fatalf("problem = %#v", problem)
 	}
 	other := parseProblem(readContractFixture(t, "machine-access-blocked-problem.json"))
-	if other.Used != nil || other.Limit != nil {
+	often := parseProblem(readContractFixture(t, "auth-domain-set-up-too-often-problem.json"))
+	if often.Code != AuthProjectDomainSetUpTooOftenCode || often.RetryAt == nil ||
+		!often.RetryAt.Equal(time.Date(2026, 12, 31, 9, 30, 0, 0, time.UTC)) || often.Limit != nil {
+		t.Fatalf("too often = %#v", often)
+	}
+	if problem.RetryAt != nil || other.Used != nil || other.Limit != nil {
 		t.Fatalf("other refusal has counts: %#v", other)
 	}
 	if zero := parseProblem([]byte(`{"title":"Conflict","used":0,"limit":0}`)); zero.Limit == nil || *zero.Limit != 0 {

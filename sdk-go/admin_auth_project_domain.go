@@ -9,7 +9,7 @@ const (
 	// until an address is released or the limit is raised.
 	AuthProjectDomainLimitReachedCode = "auth_domain_limit_reached"
 	// AuthProjectDomainSetUpTooOftenCode is the 409 a bind or mint carries when a name, or the company's
-	// names together, was removed and set up again too often this week. The detail says when it is
+	// names together, was removed and set up again too often this week. Problem.RetryAt says when it is
 	// possible again.
 	AuthProjectDomainSetUpTooOftenCode = "auth_domain_set_up_too_often"
 	// AuthProjectDomainPausedCode is the 409 an admit or bind carries for a realm the operator

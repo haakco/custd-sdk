@@ -4,8 +4,8 @@
 /// [`crate::ApiError::limit`] hold the counts. Final until an address is released or the limit is
 /// raised.
 pub const AUTH_DOMAIN_LIMIT_REACHED_CODE: &str = "auth_domain_limit_reached";
-/// A name, or the company's names together, was removed and set up again too often this week. The
-/// detail says when it is possible again.
+/// A name, or the company's names together, was removed and set up again too often this week.
+/// [`crate::ApiError::retry_at`] says when it is possible again.
 pub const AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE: &str = "auth_domain_set_up_too_often";
 /// An operator hold. Admission never clears it.
 pub const AUTH_DOMAIN_PAUSED_CODE: &str = "auth_domain_paused";

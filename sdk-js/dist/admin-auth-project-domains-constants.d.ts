@@ -2,7 +2,7 @@
 export declare const AUTH_PROJECT_DOMAIN_PROBLEM_CODES: {
     /** The company holds as many login addresses as it may; `used` and `limit` on the problem hold the counts. Final until an address is released or the limit is raised. */
     readonly limitReached: "auth_domain_limit_reached";
-    /** A name, or the company's names together, was removed and set up again too often this week. The detail says when it is possible again. */
+    /** A name, or the company's names together, was removed and set up again too often this week. `retryAt` on the problem says when it is possible again. */
     readonly setUpTooOften: "auth_domain_set_up_too_often";
     /** An operator hold. Admission never clears it. */
     readonly paused: "auth_domain_paused";

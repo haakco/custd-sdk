@@ -2,17 +2,17 @@
   "source": {
     "apiReviewedAt": "2026-12-17",
     "sha256": {
-      "admin-api.openapi.yaml": "c36d1ceb3b7b99f2f467976d0c5375045c5686fe10a8d0c79d81d99e09016489",
-      "analytics-api.openapi.yaml": "895f0660703b26c19800ddcba8008448e25eab7e5beab7917a32abdb6d390a74",
+      "admin-api.openapi.yaml": "9479b19e61d857b9bfefa81eb743a992b57d9941e3d79f46bc66b9fe228d8e5f",
+      "analytics-api.openapi.yaml": "642430e749b91af6a287ac0b24ddc04ad1dbaa7720cdf7cbb9ee09dc8964210c",
       "api-operations.json": "cbbbafbedcb4424e9cc6dbec9c8240de615abeb34938fc7df2d7fc06b650c283",
-      "billing.openapi.yaml": "abe20adfdd675e7b204cb54059d51dad347a39a7c02882b0f435e28e1fe8742e",
-      "files-api.openapi.yaml": "acd9f08e1b6c71281def793eb5314ed4ed928827cf8860a11a4e7058d7e38f8a",
-      "ingest-api.openapi.yaml": "70670e1e8028dcc19573b255eb24af6ca9583585c04333230da6b7fe66860afd",
-      "notification-api.openapi.yaml": "afaefd25ad1fb0dfcea52048ab74cde9bcbc4c0408db0941101b4c3fb9d73e09",
-      "processing-api.openapi.yaml": "b1f1e351e84a2f9b82999e6fb3a13c2ae22c5759b8b91746718e0bc5d62d57b7",
-      "project-secrets.openapi.yaml": "f44bf3369e63c3cd37c5a84043da178cb15c3eaa5e6c34ec31d31ae8cdc79fe1",
-      "schema-registry.openapi.yaml": "cf8f4d82c9d4913b9df80a24c75500e30da285c2a698ae99061056495bba7b68",
-      "support-api.openapi.yaml": "49659acee44f949041a5bca8c994e130e913dd25c2e4ad7e1a67826eb6cf56b6"
+      "billing.openapi.yaml": "7f8e0cebd5a410d18159daa90fa6dabf70b606a7ff58a50ba1677f17aaccc132",
+      "files-api.openapi.yaml": "443b322977bf441bcdef074457b60c3bab629bb6c043291250bbdbf2b697717b",
+      "ingest-api.openapi.yaml": "060c8d3706f5f5fdc2edeace0026306aaf8ca939ef1ac4be6feab1e69dba3528",
+      "notification-api.openapi.yaml": "4d2984c7696767afbce662f76d65330e0aaf42039a3d6f20cbabe4130c494e0a",
+      "processing-api.openapi.yaml": "476f6403be0cc0fdef12c32c5343959828dcdcd42cf87cd7d4571e229d39d995",
+      "project-secrets.openapi.yaml": "dfdeb6ac0bfc5a439945fc7f76a34d9390a63600b49981cd5de778abfd30927e",
+      "schema-registry.openapi.yaml": "3a7d028dd9ee0be937143497254f7539c8795bb28854a2359a1123871fe7a8f5",
+      "support-api.openapi.yaml": "59387a34a31497e3520a2084b015b9d29a66924237fc0bcb35b562e37aa0b118"
     }
   },
   "operations": [

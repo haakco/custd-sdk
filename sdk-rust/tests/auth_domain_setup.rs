@@ -3,8 +3,8 @@
 mod support;
 
 use custd_sdk::{
-    AUTH_DOMAIN_LIMIT_REACHED_CODE, ApiError, AuthDomainBinding, AuthDomainBindingStatus,
-    AuthDomainMintRequest, AuthDomainSetupState, AuthDomainSetupStepName,
+    AUTH_DOMAIN_LIMIT_REACHED_CODE, AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE, ApiError, AuthDomainBinding,
+    AuthDomainBindingStatus, AuthDomainMintRequest, AuthDomainSetupState, AuthDomainSetupStepName,
     AuthDomainSetupStepReason, AuthDomainSetupStepState, AuthDomainSetupUsers, CustdClient, Error,
     LoginAddressLimitUpdateRequest, LoginAddressStatus,
 };
@@ -122,6 +122,11 @@ fn limit_refusal_carries_used_and_limit() {
 
     let other = refusal(403, &fixture("machine-access-blocked-problem.json"));
     assert_eq!((other.used(), other.limit()), (None, None));
+    assert_eq!(other.retry_at(), None);
+
+    let often = refusal(409, &fixture("auth-domain-set-up-too-often-problem.json"));
+    assert_eq!(often.code(), Some(AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE));
+    assert_eq!(often.retry_at(), Some("2026-12-31T09:30:00Z"));
 }
 
 #[test]

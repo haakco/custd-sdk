@@ -87,4 +87,18 @@ describe("login address limit refusal", () => {
     const limit: number | undefined = error.problem?.limit;
     expect([used, limit]).toEqual([12, 10]);
   });
+
+  it("carries when an address set up too often is possible again", async () => {
+    const custd = client(409, fixture("auth-domain-set-up-too-often-problem.json"));
+
+    const error = await custd.admin.authProjects
+      .mintEnvironmentAuthDomain("project-1", "environment-1", { label: "acme" })
+      .catch((caught: unknown) => caught);
+
+    if (!(error instanceof CustdRequestError)) throw new Error(`want CustdRequestError, got ${String(error)}`);
+    expect(error.code).toBe(AUTH_PROJECT_DOMAIN_PROBLEM_CODES.setUpTooOften);
+    const retryAt: string | undefined = error.problem?.retryAt;
+    expect(retryAt).toBe("2026-12-31T09:30:00Z");
+    expect(error.problem?.used).toBeUndefined();
+  });
 });

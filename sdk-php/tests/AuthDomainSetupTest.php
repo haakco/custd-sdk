@@ -90,11 +90,20 @@ final class AuthDomainSetupTest extends TestCase
         }
     }
 
+    public function testRefusalCarriesWhenAnAddressIsPossibleAgain(): void
+    {
+        $often = Problem::parse((string) file_get_contents(self::FIXTURES . 'auth-domain-set-up-too-often-problem.json'));
+        self::assertSame(AuthProjectClient::AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE, $often?->code);
+        self::assertSame('2026-12-31T09:30:00Z', $often->retryAt);
+        self::assertNull($often->limit);
+    }
+
     public function testOtherRefusalsCarryNoCountsAndZeroIsACount(): void
     {
         $other = Problem::parse((string) file_get_contents(self::FIXTURES . 'machine-access-blocked-problem.json'));
         self::assertNotNull($other);
         self::assertNull($other->used);
+        self::assertNull($other->retryAt);
         self::assertNull($other->limit);
         self::assertSame(0, Problem::parse('{"title":"Conflict","used":0,"limit":0}')?->limit);
     }

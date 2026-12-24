@@ -41,6 +41,8 @@ class RequestError(RuntimeError):
     when a machine access setting refused the call (code ``machine_access_blocked``). ``used`` and
     ``limit`` are how many are in use and allowed when a counted limit refused it (code
     ``auth_domain_limit_reached``), else ``None``; zero is a real count.
+    ``retry_at`` is the RFC 3339 time the same request is possible again, on a refusal that ends by itself
+    (code ``auth_domain_set_up_too_often``), else ``None``.
     """
 
     def __init__(
@@ -58,6 +60,7 @@ class RequestError(RuntimeError):
         machine_access: MachineAccessBlock | None = None,
         used: int | None = None,
         limit: int | None = None,
+        retry_at: str | None = None,
     ) -> None:
         super().__init__(message)
         self.status = status
@@ -71,6 +74,7 @@ class RequestError(RuntimeError):
         self.machine_access = machine_access
         self.used = used
         self.limit = limit
+        self.retry_at = retry_at
 
     @property
     def unavailable(self) -> bool:
@@ -127,6 +131,7 @@ def _problem_error(message: str, status: int, payload: dict[str, Any]) -> Reques
         machine_access=_machine_access_block(payload),
         used=_count(payload, "used"),
         limit=_count(payload, "limit"),
+        retry_at=_text(payload, "retryAt"),
     )
 
 
