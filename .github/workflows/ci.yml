@@ -467,6 +467,26 @@ jobs:
           fi
           echo 'Every job passed.'
 
+  # A passing run on main proves a merge no pull request run tested, so the tagger looks again.
+  start-tagger:
+    if: github.ref == 'refs/heads/main'
+    needs: [ci-gate]
+    runs-on: haakco-build
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    container:
+      image: ghcr.io/haakco/actions-runner:2
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+      options: --user root
+    steps:
+      - name: Start the tagger
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run tag-on-merge.yml --repo "$GITHUB_REPOSITORY" --ref main
+
 # Release publishing is not here on purpose. The publish jobs used to need these
 # test jobs, so a runner failure in any of them silently withheld a tagged
 # release. A tag
