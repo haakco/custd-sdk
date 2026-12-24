@@ -147,8 +147,8 @@ export type CleanupPlanItem = {
 /** Cleanup plan jet stream selection. */
 export type CleanupJetStreamSelection = {
   stream: string;
-  executionStatus: string;
   consumers?: string[];
+  executionStatus?: string;
 };
 
 /** Cleanup plan list response. */

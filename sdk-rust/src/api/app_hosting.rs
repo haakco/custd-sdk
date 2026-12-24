@@ -420,8 +420,10 @@ pub struct AppHostingPackage {
 pub struct AppHostingPool {
     #[serde(default)]
     pub units: Option<i64>,
-    pub total: AppHostingPoolBudget,
-    pub remaining: AppHostingPoolBudget,
+    #[serde(default)]
+    pub total: Option<AppHostingPoolBudget>,
+    #[serde(default)]
+    pub remaining: Option<AppHostingPoolBudget>,
 }
 
 /// App hosting pool budget.

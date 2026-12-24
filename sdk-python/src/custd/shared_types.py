@@ -1760,6 +1760,7 @@ class StorageMeasurementState(TypedDict):
     """Storage measurement state."""
 
     sourceWatermark: int
+    # final, or incomplete when some bytes are unknown or not measured yet.
     completenessState: str
     calculationVersion: int
 

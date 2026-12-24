@@ -5487,6 +5487,7 @@ pub struct StorageLimit {
 #[serde(rename_all = "camelCase")]
 pub struct DataSpaceStorageMeasurementState {
     pub source_watermark: i64,
+    /// final, or incomplete when some bytes are unknown or not measured yet.
     pub completeness_state: String,
     pub calculation_version: i64,
 }

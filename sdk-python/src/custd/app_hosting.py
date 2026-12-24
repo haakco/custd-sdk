@@ -452,8 +452,8 @@ class AppHostingPool(TypedDict):
     """App hosting pool."""
 
     units: int | None
-    total: AppHostingPoolBudget
-    remaining: AppHostingPoolBudget
+    total: AppHostingPoolBudget | None
+    remaining: AppHostingPoolBudget | None
 
 
 class AppHostingPackageSpec(TypedDict):

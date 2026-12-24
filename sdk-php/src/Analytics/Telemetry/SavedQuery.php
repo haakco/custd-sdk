@@ -14,7 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class SavedQuery
 {
     /**
-     * @param array<string, mixed> $filter The filter as it was saved; the caller's own JSON.
+     * @param array<string, mixed> $filter The caller's own JSON as saved; empty when none was saved.
      */
     public function __construct(
         public string $queryUuid,

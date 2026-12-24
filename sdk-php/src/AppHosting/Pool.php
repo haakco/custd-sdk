@@ -15,8 +15,8 @@ final readonly class Pool
 {
     public function __construct(
         public ?int $units,
-        public PoolBudget $total,
-        public PoolBudget $remaining,
+        public ?PoolBudget $total,
+        public ?PoolBudget $remaining,
     ) {
     }
 
@@ -24,8 +24,8 @@ final readonly class Pool
     {
         return new self(
             Fields::optionalInteger($payload, 'units'),
-            PoolBudget::fromPayload(Fields::object($payload, 'total')),
-            PoolBudget::fromPayload(Fields::object($payload, 'remaining')),
+            isset($payload->total) ? PoolBudget::fromPayload(Fields::object($payload, 'total')) : null,
+            isset($payload->remaining) ? PoolBudget::fromPayload(Fields::object($payload, 'remaining')) : null,
         );
     }
 }

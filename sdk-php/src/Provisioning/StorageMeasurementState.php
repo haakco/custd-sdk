@@ -13,6 +13,9 @@ use HaakCo\Custd\Fields;
  */
 final readonly class StorageMeasurementState
 {
+    /**
+     * @param string $completenessState final, or incomplete when some bytes are unknown or not measured yet.
+     */
     public function __construct(
         public int $sourceWatermark,
         public string $completenessState,

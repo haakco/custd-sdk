@@ -51,6 +51,7 @@ export type StorageUsageSummary = {
     remainingBytes: number;
     warning: boolean;
     warningState: string;
+    /** Older of the retained and attributed measurements; 0001-01-01T00:00:00Z until both exist. */
     measuredAt: string;
     measurementState: StorageMeasurementState;
     breakdown?: StorageUsageBreakdown;
@@ -59,7 +60,7 @@ export type StorageUsageSummary = {
 export type TenantStorageUsage = {
     companySlug: string;
     companyName: string;
-    measuredAt: string;
+    limit: StorageLimit;
     retainedLogicalBytes: number;
     attributedStorageBytes: number;
     retainedEventCount: number;
@@ -68,8 +69,9 @@ export type TenantStorageUsage = {
     remainingBytes: number;
     warning: boolean;
     warningState: string;
+    /** Older of the retained and attributed measurements; 0001-01-01T00:00:00Z until both exist. */
+    measuredAt: string;
     measurementState: StorageMeasurementState;
-    limit: StorageLimit;
     breakdown?: StorageUsageBreakdown;
 };
 /** Total. */

@@ -306,7 +306,7 @@ export type TelemetrySavedQuery = {
   queryUuid: string;
   queryName: string;
   signalKind: string;
-  /** The filter as it was saved; the caller's own JSON. */
+  /** The caller's own JSON as saved; empty when none was saved. */
   filter: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;

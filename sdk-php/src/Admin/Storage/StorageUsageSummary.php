@@ -15,6 +15,8 @@ use HaakCo\Custd\Provisioning\StorageMeasurementState;
 final readonly class StorageUsageSummary
 {
     /**
+     * @param string $measuredAt Older of the retained and attributed measurements; 0001-01-01T00:00:00Z until
+     *     both exist.
      * @param list<TenantStorageUsage> $tenants
      */
     public function __construct(

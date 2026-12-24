@@ -430,8 +430,8 @@ export type AppHostingPackageSize = "1x" | "2x" | "3x";
 /** App hosting pool. */
 export type AppHostingPool = {
     units: number | null;
-    total: AppHostingPoolBudget;
-    remaining: AppHostingPoolBudget;
+    total: AppHostingPoolBudget | null;
+    remaining: AppHostingPoolBudget | null;
 };
 /** App hosting pool budget. */
 export type AppHostingPoolBudget = {
