@@ -1,6 +1,7 @@
 use custd_sdk::{
-    DataSpaceEntitlementState, DataSpaceEntitlementUpdateRequest, StorageLimit,
-    StorageLimitUpdateRequest, Tenant, TenantCreateRequest, TenantListResponse,
+    DataSpaceEntitlementState, DataSpaceEntitlementUpdateRequest, LoginAddressLimit,
+    LoginAddressLimitUpdateRequest, StorageLimit, StorageLimitUpdateRequest, Tenant,
+    TenantCreateRequest, TenantListResponse,
 };
 
 use super::{body, round_trip};
@@ -39,6 +40,23 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/admin/tenants/{slug}/finalize",
             "/api/v1/admin/tenants/s-1/finalize?companyId=7",
             |c| drop(c.custd.finalize_tenant("s-1", 7)),
+        ),
+        row(
+            "admin-api GET /api/v1/admin/tenants/{slug}/login-address-limit",
+            "/api/v1/admin/tenants/s-1/login-address-limit",
+            |c| drop(c.custd.get_login_address_limit("s-1")),
+            round_trip::<LoginAddressLimit>,
+        ),
+        row(
+            "admin-api PUT /api/v1/admin/tenants/{slug}/login-address-limit",
+            "/api/v1/admin/tenants/s-1/login-address-limit",
+            |c| {
+                drop(c.custd.update_login_address_limit(
+                    "s-1",
+                    &body::<LoginAddressLimitUpdateRequest>(r#"{"limit":3}"#),
+                ))
+            },
+            round_trip::<LoginAddressLimit>,
         ),
         row(
             "admin-api PUT /api/v1/admin/tenants/{slug}/storage-limit",

@@ -2424,6 +2424,14 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/admin/tenants/acme/data-space-entitlement",
         lambda c: c.admin.tenants.update_data_space_entitlement("acme", ENTITLEMENT),
     ),
+    "admin-api GET /api/v1/admin/tenants/{slug}/login-address-limit": RouteCase(
+        "/api/v1/admin/tenants/acme/login-address-limit",
+        lambda c: c.admin.tenants.get_login_address_limit("acme"),
+    ),
+    "admin-api PUT /api/v1/admin/tenants/{slug}/login-address-limit": RouteCase(
+        "/api/v1/admin/tenants/acme/login-address-limit",
+        lambda c: c.admin.tenants.update_login_address_limit("acme", {"limit": 3}),
+    ),
     "admin-api PUT /api/v1/admin/tenants/{slug}/storage-limit": RouteCase(
         "/api/v1/admin/tenants/acme/storage-limit",
         lambda c: c.admin.tenants.update_storage_limit("acme", STORAGE_LIMIT),
