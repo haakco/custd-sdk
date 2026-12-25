@@ -123,8 +123,8 @@ use HaakCo\LaravelCustd\ErrorReporter;
 ```
 
 Laravel still logs every exception as before, and exceptions it does not report (validation, 404 and
-so on) are not sent. Only the exception class, the commit, and code file paths with line numbers leave
-the application: no message, request or user. Paths are relative to `custd.errors.repo_root`, which is
+so on) are not sent. Only the exception class, the commit, and code locations leave the application (file,
+line, function and whether it is your own code or `vendor/`): no message, argument, request or user. Paths are relative to `custd.errors.repo_root`, which is
 `base_path()`, so the server's own folders are never sent. If you published `config/custd.php` before
 3.190.0, add its new `errors` keys. One request or one queued job sends at most 20
 errors, each with a two-second limit and no retry. Without a write key, error tracking is off.

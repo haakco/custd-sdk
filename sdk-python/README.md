@@ -41,17 +41,19 @@ client = CustdClient(
     },
 )
 
-client.track({
-    "eventTypeSlug": "page-view",
-    "schemaVersion": "1.0.0",
-    "timestamp": "2026-01-23T12:00:00.000Z",
-    "companySlug": "acme",
-    "context": {
-        "page": {"url": "https://example.com"},
-        "device": {"type": "desktop"},
-    },
-    "payload": {"example": True},
-})
+client.track(
+    {
+        "eventTypeSlug": "page-view",
+        "schemaVersion": "1.0.0",
+        "timestamp": "2026-01-23T12:00:00.000Z",
+        "companySlug": "acme",
+        "context": {
+            "page": {"url": "https://example.com"},
+            "device": {"type": "desktop"},
+        },
+        "payload": {"example": True},
+    }
+)
 
 client.flush()
 ```
@@ -70,13 +72,15 @@ straight to `from_provisioned_producer` — no OAuth wiring required:
 from custd import CustdClient
 
 client = CustdClient.from_provisioned_producer(credentials)
-client.track({
-    "eventTypeSlug": "order.completed",
-    "schemaVersion": "1.0.0",
-    "companySlug": credentials["companySlug"],
-    "context": {"device": {"type": "server"}},
-    "payload": {"orderTotal": 42},
-})
+client.track(
+    {
+        "eventTypeSlug": "order.completed",
+        "schemaVersion": "1.0.0",
+        "companySlug": credentials["companySlug"],
+        "context": {"device": {"type": "server"}},
+        "payload": {"orderTotal": 42},
+    }
+)
 ```
 
 Use `redacted_provisioned_producer(credentials)` to show the bundle on a
@@ -108,23 +112,27 @@ client = CustdClient(
 client.admin.schemas.list()
 client.admin.schemas.list_versions("checkout.started")
 client.admin.schemas.get("checkout.started", "1.0.0")
-client.admin.schemas.register({
-    "slug": "checkout.started",
-    "name": "Checkout started",
-    "version": "1.0.0",
-    "jsonSchema": '{"type": "object"}',
-    "enabled": True,
-    "isActive": True,
-})
+client.admin.schemas.register(
+    {
+        "slug": "checkout.started",
+        "name": "Checkout started",
+        "version": "1.0.0",
+        "jsonSchema": '{"type": "object"}',
+        "enabled": True,
+        "isActive": True,
+    }
+)
 # A new version registers under the same slug.
-client.admin.schemas.register({
-    "slug": "checkout.started",
-    "name": "Checkout started",
-    "version": "1.1.0",
-    "jsonSchema": '{"type": "object"}',
-    "enabled": True,
-    "isActive": True,
-})
+client.admin.schemas.register(
+    {
+        "slug": "checkout.started",
+        "name": "Checkout started",
+        "version": "1.1.0",
+        "jsonSchema": '{"type": "object"}',
+        "enabled": True,
+        "isActive": True,
+    }
+)
 ```
 
 `validate`, `dry_run` and `infer` check a schema without registering it;
@@ -138,16 +146,18 @@ root README.
 Dogfood producers can use `create_dogfood_event`:
 
 ```python
-event = create_dogfood_event({
-    "eventTypeSlug": "dogfood.producer.metric",
-    "schemaVersion": "1.0.0",
-    "companySlug": "haakco",
-    "sourceSystem": "vorrent",
-    "sourceCompany": "haakco",
-    "environment": "production",
-    "correlationId": "run-123",
-    "payload": {"metric": "media_cache.queue_depth", "value": 7},
-})
+event = create_dogfood_event(
+    {
+        "eventTypeSlug": "dogfood.producer.metric",
+        "schemaVersion": "1.0.0",
+        "companySlug": "haakco",
+        "sourceSystem": "vorrent",
+        "sourceCompany": "haakco",
+        "environment": "production",
+        "correlationId": "run-123",
+        "payload": {"metric": "media_cache.queue_depth", "value": 7},
+    }
+)
 ```
 
 `companySlug` is optional on an event: Custd uses the credential's own company, and refuses a different
@@ -309,11 +319,13 @@ admin.tenant_storage.get(loc["id"])
 
 # Subject exports: full request lifecycle; download streams one scope's bundle into a writer,
 # verified against the server's length and SHA-256 (an expired export answers 410).
-exp = admin.subject_exports.create({
-    "opaqueSubjectId": "subject-01J5...",
-    "scope": "both",
-    "idempotencyKey": "acme-2026-07-31",
-})
+exp = admin.subject_exports.create(
+    {
+        "opaqueSubjectId": "subject-01J5...",
+        "scope": "both",
+        "idempotencyKey": "acme-2026-07-31",
+    }
+)
 with open("subject-export.bundle", "wb") as bundle:
     admin.subject_exports.download(exp["id"], "portability", bundle)
 
@@ -324,12 +336,14 @@ forced = admin.privacy_erasures.force("pe_01J5...")
 runs = admin.retention.list_runs("acme", limit=25)
 
 # Offboarding: full request lifecycle + schedules.
-sched = admin.offboarding.schedule({
-    "tenantSlug": "acme",
-    "effectiveAt": "2026-12-31T00:00:00Z",
-    "gracePeriodDays": 7,
-    "reason": "contract_end",
-})
+sched = admin.offboarding.schedule(
+    {
+        "tenantSlug": "acme",
+        "effectiveAt": "2026-12-31T00:00:00Z",
+        "gracePeriodDays": 7,
+        "reason": "contract_end",
+    }
+)
 ```
 
 ## Time-plan administration
@@ -344,9 +358,7 @@ from custd import TimePlanDefinition, TimePlanDefinitionBlock, TimePlanDraftRequ
 
 definition = TimePlanDefinition(
     horizonMs=60_000,
-    blocks=[TimePlanDefinitionBlock(
-        uuid="block-1", semanticKey="focus", title="Focus", basis="absolute"
-    )],
+    blocks=[TimePlanDefinitionBlock(uuid="block-1", semanticKey="focus", title="Focus", basis="absolute")],
 )
 
 preview = client.admin.time_plans.preview("acme", definition)
@@ -366,12 +378,14 @@ the call never names a company slug. System administrators use `list_usage` and
 `get_retained_usage` for retained storage against each tenant's limit.
 
 ```python
-report = client.admin.usage.get({
-    "meterSlug": "events.ingested",
-    "start": "2026-09-01T00:00:00Z",
-    "end": "2026-10-01T00:00:00Z",
-    "limit": 200,
-})
+report = client.admin.usage.get(
+    {
+        "meterSlug": "events.ingested",
+        "start": "2026-09-01T00:00:00Z",
+        "end": "2026-10-01T00:00:00Z",
+        "limit": 200,
+    }
+)
 ```
 
 `report["totals"]` carries the per-meter totals and `report["rows"]` the
@@ -443,7 +457,8 @@ null list always comes back as `[]`.
   `notification_destinations`, `email_relay` and `campaign_email`, all on `client.admin`.
 - Credential-free routes are module functions in `custd.ingest_operations`:
   `collect_event` / `collect_events` (a Site's public write key), `ErrorCaptureClient`
-  (error metadata relay), `read_shared_site_report` and
+  (sends an exception with `capture_exception`, or relays error metadata with `capture_event`; set
+  `repo_root` so that Custd can count an error on its function), `read_shared_site_report` and
   `read_auth_domain_monitoring_inventory`. A published status page's own calls are
   `read_public_status_page`, `subscribe_to_public_status_page`,
   `confirm_public_status_page_subscription` and `unsubscribe_from_public_status_page`
@@ -567,14 +582,16 @@ date range of at most `ANALYTICS_MAX_RANGE_DAYS` days, with
 and is surfaced unchanged.
 
 ```python
-response = client.analytics.query_range({
-    "from": "2026-02-23",
-    "to": "2026-05-23",
-    "eventType": "page-view",
-    "limit": 10000,
-    "source": "auto",
-    "groupBy": "day",
-})
+response = client.analytics.query_range(
+    {
+        "from": "2026-02-23",
+        "to": "2026-05-23",
+        "eventType": "page-view",
+        "limit": 10000,
+        "source": "auto",
+        "groupBy": "day",
+    }
+)
 ```
 
 SDKs never log signed URLs, raw personal data, export bytes, or

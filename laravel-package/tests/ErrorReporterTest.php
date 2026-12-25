@@ -81,7 +81,8 @@ final class ErrorReporterTest extends TestCase
 
         $frames = $event["exception"]["values"][0]["stacktrace"]["frames"];
         $this->assertSame("api/app/Orders.php", $frames[array_key_last($frames)]["filename"]);
-        $this->assertSame([], array_filter($frames, static fn (array $frame): bool => isset($frame["function"])));
+        $this->assertTrue($frames[array_key_last($frames)]["in_app"]);
+        $this->assertSame(self::class . "->" . __FUNCTION__, $frames[array_key_last($frames) - 1]["function"]);
         $this->assertSame(["commit" => str_repeat("0a1b", 10)], $event["tags"]);
     }
 

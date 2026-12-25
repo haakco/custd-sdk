@@ -2790,7 +2790,7 @@ types:
   ingest-api:EventBatchResponse: {name: SendEventsResponse, by_hand: "adds the accepted event ids"}
   ingest-api:EventBatchResult: EventIngestResult
   ingest-api:FieldError: {name: IngestFieldError, by_hand: "part of Problem"}
-  ingest-api:Frame: ErrorCaptureFrame
+  ingest-api:Frame: {name: ErrorCaptureFrame, by_hand: "also marks own code, for the envelope route"}
   ingest-api:Framing: ParserPreviewFraming
   ingest-api:FramingType:
     name: ParserFramingType

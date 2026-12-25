@@ -183,6 +183,74 @@ class ErrorCaptureEnvConfigTest(unittest.TestCase):
 
 
 class ErrorCaptureMessageScrubbingTest(unittest.TestCase):
+    def test_captured_exception_has_functions_repository_paths_and_own_code(self) -> None:
+        class Store:
+            def pay(self) -> None:
+                json.loads("private{")
+
+        transport = RecordingTransport()
+        folder = pathlib.Path(__file__).resolve().parent
+        client = ErrorCaptureClient(
+            "https://api.example.test",
+            write_key=WRITE_KEY,
+            environment="test",
+            transport=transport,
+            repo_root=str(folder.parent),
+            repo_path="packages/python",
+        )
+        try:
+            Store().pay()
+        except json.JSONDecodeError as error:
+            self.assertEqual(client.capture_exception(error)["outcome"], "accepted")
+        body = transport.bodies[0]
+        self.assertNotIn(str(folder), body.decode())
+        self.assertNotIn("private", body.decode())
+        payload = _envelope_payload(body)
+        self.assertEqual(payload["platform"], "python")
+        frames = payload["exception"]["values"][0]["stacktrace"]["frames"]
+        name = f"{type(self).__name__}.{self._testMethodName}"
+        path = f"packages/python/tests/{pathlib.Path(__file__).name}"
+        self.assertEqual(
+            [(frame["filename"], frame["function"], frame["in_app"]) for frame in frames[:2]],
+            [(path, name, True), (path, f"{name}.<locals>.Store.pay", True)],
+        )
+        self.assertEqual(
+            (frames[-1]["filename"], frames[-1]["function"], frames[-1]["in_app"]),
+            ("decoder.py", "JSONDecoder.raw_decode", False),
+        )
+
+    def test_captured_exception_without_a_root_does_not_guess_own_code(self) -> None:
+        transport = RecordingTransport()
+        client = ErrorCaptureClient(
+            "https://api.example.test", write_key=WRITE_KEY, environment="test", transport=transport
+        )
+        try:
+            raise ValueError("private")
+        except ValueError as error:
+            client.capture_exception(error, mode="unhandled")
+        frames = _envelope_payload(transport.bodies[0])["exception"]["values"][0]["stacktrace"]["frames"]
+        self.assertEqual(frames[0]["filename"], pathlib.Path(__file__).name)
+        self.assertNotIn("in_app", frames[0])
+
+    def test_relayed_frame_keeps_its_function_and_refuses_wrong_types(self) -> None:
+        transport = RecordingTransport()
+        client = ErrorCaptureClient(
+            "https://api.example.test", write_key=WRITE_KEY, environment="test", transport=transport
+        )
+        frame = {"filename": "src/case.ts", "lineno": 1, "function": "Case.#close", "in_app": True}
+        event: Any = {"platform": "javascript", "exceptionType": "Error", "mode": "handled", "frames": [frame]}
+        self.assertEqual(client.capture_event(event)["outcome"], "accepted")
+        sent = _envelope_payload(transport.bodies[0])["exception"]["values"][0]["stacktrace"]["frames"]
+        self.assertEqual(sent, [frame])
+        wrong_frames: list[dict[str, Any]] = [
+            {"in_app": "yes"},
+            {"function": "a b"},
+            {"filename": "/home/me/case.ts"},
+            {"filename": "../case.ts"},
+        ]
+        for wrong in wrong_frames:
+            self.assertEqual(client.capture_event({**event, "frames": [{**frame, **wrong}]})["outcome"], "rejected")
+
     def test_message_excluded_by_default(self) -> None:
         transport = RecordingTransport()
         capture = ErrorCaptureClient(

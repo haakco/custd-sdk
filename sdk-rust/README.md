@@ -87,6 +87,9 @@ let site = SiteCollector::new("https://api.custd.com", "<site_pk_ key>", "https:
 let receipt = site.collect_event(&CollectorEvent { /* … */ ..Default::default() })?;
 ```
 
+`site.capture_error` sends the frames you build. Custd counts an error on a function only when its frame has the
+file's path in the repository, `function` and `in_app: Some(true)`; leave `in_app` out when you cannot tell.
+
 A system administrator acting for a client company names it with
 `CustdClient::with_acting_company(slug)`. Billing calls send it as the `companySlug` query, except the
 capacity offer call, which acts for no other company. The

@@ -209,7 +209,7 @@ describe("installReactNativeErrorCapture", () => {
     expect(capture.mock.calls[0][0]).toEqual({
       platform: "react-native",
       exceptionType: "TypeError",
-      frames: [{ filename: "index.android.bundle", lineno: 12, colno: 34 }],
+      frames: [{ filename: "index.android.bundle", lineno: 12, colno: 34, function: "boot" }],
       mode: "unhandled",
       environment: "production",
       release: "mobile@1.0.0",
@@ -239,7 +239,7 @@ describe("installReactNativeErrorCapture", () => {
     expect(capture.mock.calls[1][0]).toMatchObject({
       exceptionType: "RangeError",
       mode: "unhandled",
-      frames: [{ filename: "api.js", lineno: 88, colno: 3 }],
+      frames: [{ filename: "api.js", lineno: 88, colno: 3, function: "load" }],
     });
 
     // Startup error helper defaults to handled mode.
