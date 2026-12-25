@@ -108,17 +108,6 @@ export type PreviewAppNotificationTemplateRequest = {
   version?: number;
 };
 
-/** Campaign confirmation queued. */
-export type CampaignConfirmationQueued = {
-  queued: boolean;
-};
-
-/** Campaign confirmation request. */
-export type CampaignConfirmationRequest = {
-  /** The address to send the confirmation link to. At most 254 characters. */
-  email: string;
-};
-
 /** Captured message. */
 export type CapturedMessage = {
   id: string;
@@ -226,20 +215,6 @@ const listAppNotificationTemplatesResponseLists = ["templates", "templates[].dec
 /** Notifications an environment sends, their templates, captured messages and text message provider. */
 export class AppNotificationsClient {
   constructor(private readonly request: ApiRequester) {}
-
-  /** Email one person a link to confirm campaign mail. */
-  async requestCampaignConfirmation(
-    companySlug: string,
-    body: CampaignConfirmationRequest,
-    options?: RequestOptions,
-  ): Promise<CampaignConfirmationQueued> {
-    return this.request<CampaignConfirmationQueued>(
-      "POST",
-      apiPath("/campaign-email/confirmations/{companySlug}", { companySlug }),
-      body,
-      options,
-    );
-  }
 
   /**
    * Cancel a scheduled environment notification.

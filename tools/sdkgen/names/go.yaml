@@ -29,13 +29,13 @@
 
 clients:
   account_help: {client: AdminClient, file: admin, surface: plain, via: c.client, holds: handwritten}
-  approvals: {client: AdminClient, file: admin, surface: plain, via: c.client, holds: handwritten}
   app_profile: {client: CustdClient, file: custd, surface: public, via: c, holds: handwritten}
   tenants: {client: TenantAdminClient, file: tenant_admin, surface: admin}
   tenant_manifest: {client: TenantManifestAdminClient, file: tenant_manifest_admin, surface: admin, metadata: true}
   client_setup: {client: PreparedDataClient, file: prepared_data, surface: admin, metadata: true}
   users: {client: AdminUsersAdminClient, file: admin_users_admin, surface: admin, company: config, metadata: true}
   superusers: {client: SuperuserAdminClient, file: superuser_admin, surface: admin}
+  mcp_approvals: {client: MCPApprovalAdminClient, file: mcp_approval_admin, surface: admin}
   company_roles: {client: CompanyRoleAdminClient, file: company_role_admin, surface: admin, company: argument}
   machine_access: {client: MachineAccessAdminClient, file: machine_access_admin, surface: admin, company: argument, metadata: true}
   impersonation: {client: ImpersonationAdminClient, file: impersonation_admin, surface: admin, metadata: true}
@@ -95,7 +95,7 @@ clients:
   campaign_email_journeys: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
   campaign_email_crm: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
   campaign_email_delivery: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
-  campaign_email_notifications: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
+  campaign_email_messages: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
   sites: {client: SiteAdminClient, file: site_admin, surface: admin, company: argument}
   site_app_links: {client: SiteAdminClient, file: site_admin, surface: admin, company: argument}
   site_config: {client: SiteAdminClient, file: site_admin, surface: admin, company: argument}
@@ -182,6 +182,12 @@ operations:
   eraseAdminUser: {method: Erase}
   addAdminUserMembership: {method: AddMembership}
   resetAdminUserPassword: {method: ResetPassword}
+  resetAdminUserSignIn: {method: ResetSignIn}
+  listMcpApprovals: {method: List}
+  getMcpApproval: {method: Get}
+  approveMcpApproval: {method: Approve}
+  startMcpApprovalProof: {method: StartProof}
+  refuseMcpApproval: {method: Refuse}
   restoreAdminUser: {method: Restore, args: [userUuid, companySlug, body.reason], company: argument}
   retryAdminUserWelcome: {method: RetryWelcome, args: [userUuid, companySlug], company: argument}
   softDeleteAdminUser: {method: SoftDelete, args: [userUuid, companySlug, body.reason], company: argument}
@@ -651,6 +657,7 @@ operations:
   eraseCampaignInboundEmailMessages: {method: EraseInboundEmailMessages}
   listCampaignMessageArchives: {method: ListMessageArchives, args: [companySlug, CampaignMessageArchiveFilter]}
   eraseCampaignMessageArchives: {method: EraseMessageArchives}
+  requestCampaignConfirmation: {method: RequestConfirmation}
   getCampaignMessageArchive: {method: GetMessageArchive}
   # sites
   createSite: {method: Create}
@@ -1112,6 +1119,7 @@ operations:
   deleteParser: {method: Delete}
 
 types:
+  admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: TelemetrySystem
   analytics-api:ClientSystemKind: TelemetrySystemKind
@@ -2908,8 +2916,8 @@ handwritten:
   downloadOffboarding: streamed download with checksum or size check
   exportUsage: streamed download
   downloadErrorIssueExport: streamed download
-  exportCampaignMessageArchives: streamed NDJSON download
   exportCampaignEmailContacts: CSV download with its next cursor in a header
+  exportCampaignMessageArchives: streamed download
   importCampaignEmailContacts: CSV upload
   setSiteAIOwnerConsent: cookie session that reads its binding first, then sends
   addSiteAIOwnerKey: cookie session that reads its binding first, then sends

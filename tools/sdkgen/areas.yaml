@@ -59,10 +59,6 @@ areas:
     service: admin-api
     title: Support tickets a signed-in user opens and answers.
     paths: [/api/v1/account/help]
-  approvals:
-    service: admin-api
-    title: Sensitive action approvals and their confirmation proofs.
-    paths: [/api/v1/approvals]
   app_profile:
     service: admin-api
     title: The signed-in application user's own profile and photo.
@@ -85,6 +81,10 @@ areas:
     paths:
       - /api/v1/admin/users
       - /api/v1/admin/user-roles
+  mcp_approvals:
+    service: admin-api
+    title: Requests of AI tools and machines that wait for a person's approval.
+    paths: [/api/v1/approvals]
   superusers:
     service: admin-api
     title: Platform superusers.
@@ -698,12 +698,12 @@ areas:
     service: ingest-api
     title: Error reports from mobile applications.
     paths: [/api/v1/errors/mobile]
-  campaign_email_notifications:
+  campaign_email_messages:
     service: notification-api
-    title: Campaign email archive exports and public signup confirmations.
+    title: Campaign email confirmations and the archive export.
     paths:
-      - /api/v1/campaign-email/archives
       - /campaign-email/confirmations
+      - /api/v1/campaign-email/archives
   app_notifications:
     service: notification-api
     title: Notifications an environment sends, their templates, captured messages and text message provider.

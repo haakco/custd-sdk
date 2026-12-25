@@ -586,6 +586,22 @@ from .admin_machine_access import (
     MachineAccessState,
 )
 from .admin_managed_audit import ManagedAuditAdminClient
+from .admin_mcp_approvals import (
+    ApproveMCPApprovalRequest,
+    MCPApproval,
+    MCPApprovalAdminClient,
+    MCPApprovalCompany,
+    MCPApprovalHeader,
+    MCPApprovalList,
+    MCPApprovalName,
+    MCPApprovalOperation,
+    MCPApprovalOperationAsk,
+    MCPApprovalParty,
+    MCPApprovalProofStart,
+    MCPApprovalRequest,
+    MCPApprovalStatus,
+    MCPApprovalSummary,
+)
 from .admin_notification_destinations import (
     AlertMemberList,
     GetNotificationDestinationEventSlug,
@@ -1460,7 +1476,6 @@ from .admin_subject_export_calls import (
 from .admin_subject_exports import SubjectExportClient
 from .admin_superusers import Superuser, SuperuserAdminClient, SuperuserList
 from .admin_system import (
-    ApproveMCPApprovalRequest,
     AuthDirectoryStoreEraseApprovalRequest,
     DirectoryStoreEraseApproval,
     DirectoryStoreEraseApprovalState,
@@ -1470,19 +1485,6 @@ from .admin_system import (
     JobQueueCount,
     JobRetryReceipt,
     JobStatusResponse,
-    MCPApproval,
-    MCPApprovalCompany,
-    MCPApprovalHeader,
-    MCPApprovalList,
-    MCPApprovalName,
-    MCPApprovalOperation,
-    MCPApprovalOperationAsk,
-    MCPApprovalParty,
-    MCPApprovalProofStart,
-    MCPApprovalRequest,
-    MCPApprovalStatus,
-    MCPApprovalSummary,
-    MCPApprovalSummaryStatus,
     ScheduledTaskDetailResponse,
     ScheduledTaskListItem,
     ScheduledTaskListResponse,
@@ -4295,6 +4297,7 @@ __all__ = [
     "MAX_COLLECT_BATCH",
     "MAX_CURRENT_APP_PROFILE_PHOTO_BYTES",
     "MCPApproval",
+    "MCPApprovalAdminClient",
     "MCPApprovalCompany",
     "MCPApprovalHeader",
     "MCPApprovalList",
@@ -4306,7 +4309,6 @@ __all__ = [
     "MCPApprovalRequest",
     "MCPApprovalStatus",
     "MCPApprovalSummary",
-    "MCPApprovalSummaryStatus",
     "MeasurementAdminClient",
     "MeasurementCalibrationExercise",
     "MeasurementCalibrationExerciseCreate",

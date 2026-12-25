@@ -29,13 +29,13 @@
 
 clients:
   account_help: {client: Support\AccountHelpClient, file: Support/AccountHelpClientOperations, namespace: Support}
-  approvals: {client: Admin\OperationsClient, file: Admin/OperationsClientOperations, namespace: Admin\Operations}
   app_profile: {client: App\AppProfileClient, file: App/AppProfileClientOperations, namespace: App}
   tenants: {client: Admin\TenantClient, file: Admin/TenantClientOperations, namespace: Admin\Tenant}
   tenant_manifest: {client: Admin\ClientSetupClient, file: Admin/ClientSetupClientOperations, namespace: Admin\ClientSetup}
   client_setup: {client: Admin\ClientSetupClient, file: Admin/ClientSetupClientOperations, namespace: Admin\ClientSetup}
   users: {client: Admin\UserClient, file: Admin/UserClientOperations, namespace: Admin\User}
   superusers: {client: Admin\SuperuserClient, file: Admin/SuperuserClientOperations, namespace: Admin\CompanyRole}
+  mcp_approvals: {client: Admin\MCPApprovalClient, file: Admin/MCPApprovalClientOperations, namespace: Admin\MCPApproval}
   company_roles: {client: Admin\CompanyRoleClient, file: Admin/CompanyRoleClientOperations, namespace: Admin\CompanyRole}
   machine_access: {client: Admin\MachineAccessClient, file: Admin/MachineAccessClientOperations, namespace: Admin\MachineAccess}
   impersonation: {client: Admin\ImpersonationClient, file: Admin/ImpersonationClientOperations, namespace: Admin\Impersonation}
@@ -95,7 +95,7 @@ clients:
   campaign_email_journeys: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   campaign_email_crm: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   campaign_email_delivery: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
-  campaign_email_notifications: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
+  campaign_email_messages: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   sites: {client: Admin\SiteClient, file: Admin/SiteClientOperations, namespace: Admin\Site}
   site_app_links: {client: Admin\SiteClient, file: Admin/SiteClientOperations, namespace: Admin\Site}
   site_config: {client: App\PublicReadClient, file: App/PublicReadClientOperations, namespace: App, public: true}
@@ -180,6 +180,12 @@ operations:
   eraseAdminUser: {method: erase}
   addAdminUserMembership: {method: addMembership}
   resetAdminUserPassword: {method: resetPassword}
+  resetAdminUserSignIn: {method: resetSignIn}
+  listMcpApprovals: {method: list}
+  getMcpApproval: {method: get}
+  approveMcpApproval: {method: approve}
+  startMcpApprovalProof: {method: startProof}
+  refuseMcpApproval: {method: refuse}
   restoreAdminUser: {method: restore, args: [userUuid, companySlug, request]}
   retryAdminUserWelcome: {method: retryWelcome}
   softDeleteAdminUser: {method: softDelete, args: [userUuid, companySlug, request]}
@@ -552,6 +558,7 @@ operations:
   eraseCampaignInboundEmailMessages: {method: eraseInboundEmailMessages}
   listCampaignMessageArchives: {method: listMessageArchives, objects: {filter: {class: Admin\CampaignEmail\CampaignMessageArchiveFilter, names: {recipient: recipient, deliveryUuid: deliveryUuid}}}}
   eraseCampaignMessageArchives: {method: eraseMessageArchives}
+  requestCampaignConfirmation: {method: requestConfirmation}
   getCampaignMessageArchive: {method: getMessageArchive}
   createSite: {method: create}
   listSites: {method: list}
@@ -964,6 +971,7 @@ operations:
   deleteParser: {method: delete}
 
 types:
+  admin-api:MCPApprovalSummaryStatus: Admin\MCPApproval\MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: Analytics\Telemetry\System
   analytics-api:ClientSystemKind: Analytics\Telemetry\SystemKind
@@ -2321,7 +2329,6 @@ types:
 
 handwritten:
   downloadErrorIssueExport: Returns the file as text, JSON or CSV as the export was asked for.
-  exportCampaignMessageArchives: Returns the NDJSON export bytes.
   initializeCurrentAppProfilePhoto: Sends the bytes of a file, which every SDK does by hand.
   getCurrentAppProfilePhoto: Checks that the bytes are a PNG or WebP image of at most 256 KiB.
   updateCurrentAppProfilePhoto: Sends the bytes of a file, which every SDK does by hand.
@@ -2335,6 +2342,7 @@ handwritten:
   downloadOffboarding: Streams the file into the sink of the caller and checks its SHA-256.
   replayAccessLogHour: Takes a DateTimeInterface and sends the hour in UTC.
   exportCampaignEmailContacts: Reads the next cursor from an answer header, beside the CSV text.
+  exportCampaignMessageArchives: Returns the archive as JSON lines, one message on each.
   importCampaignEmailContacts: Turns a 422 answer that lists refused rows into an exception that holds them.
   setSiteAIOwnerConsent: Sends the session cookie of the handoff, and first reads the settings for the token every write needs.
   addSiteAIOwnerKey: Sends the session cookie of the handoff, and first reads the settings for the token every write needs.

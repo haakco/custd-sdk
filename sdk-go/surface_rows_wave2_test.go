@@ -389,24 +389,6 @@ var wave2SurfaceRows = []surfaceRow{
 			return err
 		},
 	},
-	{
-		id:   "notification-api GET /api/v1/campaign-email/archives/{companySlug}/export",
-		path: "/api/v1/campaign-email/archives/acme/export",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.CampaignEmail.ExportCampaignMessageArchives(context.Background(), "acme", "a@example.com", "del-1")
-			return err
-		},
-	},
-	{
-		id:   "notification-api POST /campaign-email/confirmations/{companySlug}",
-		path: "/campaign-email/confirmations/acme",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.CampaignEmail.RequestCampaignConfirmation(context.Background(), "acme", CampaignConfirmationRequest{
-				Email: "a@example.com",
-			})
-			return err
-		},
-	},
 
 	// Project Secrets API (5)
 	{
@@ -592,54 +574,6 @@ var wave2SurfaceRows = []surfaceRow{
 			_, err := e.client.Admin.AuthProjects.SeedAuthProjectDevSamplePeople(context.Background(), "proj-1", "env-1", DevSamplePeopleRequest{
 				Reset: &reset,
 			}, AuthProjectRequestOptions{})
-			return err
-		},
-	},
-	{
-		id:   "admin-api POST /api/v1/admin/users/{userUuid}/reset-sign-in",
-		path: "/api/v1/admin/users/user-1/reset-sign-in",
-		call: func(e *surfaceEnv) error {
-			_, _, err := e.client.Admin.AdminUsers.ResetAdminUserSignIn(context.Background(), "user-1")
-			return err
-		},
-	},
-	{
-		id:   "admin-api GET /api/v1/approvals",
-		path: "/api/v1/approvals",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.ListMcpApprovals(context.Background())
-			return err
-		},
-	},
-	{
-		id:   "admin-api GET /api/v1/approvals/{approvalUuid}",
-		path: "/api/v1/approvals/appr-1",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.GetMcpApproval(context.Background(), "appr-1")
-			return err
-		},
-	},
-	{
-		id:   "admin-api POST /api/v1/approvals/{approvalUuid}/approve",
-		path: "/api/v1/approvals/appr-1/approve",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.ApproveMcpApproval(context.Background(), "appr-1", ApproveMCPApprovalRequest{Proof: "proof-1"})
-			return err
-		},
-	},
-	{
-		id:   "admin-api POST /api/v1/approvals/{approvalUuid}/proof",
-		path: "/api/v1/approvals/appr-1/proof",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.StartMcpApprovalProof(context.Background(), "appr-1")
-			return err
-		},
-	},
-	{
-		id:   "admin-api POST /api/v1/approvals/{approvalUuid}/refuse",
-		path: "/api/v1/approvals/appr-1/refuse",
-		call: func(e *surfaceEnv) error {
-			_, err := e.client.Admin.RefuseMcpApproval(context.Background(), "appr-1")
 			return err
 		},
 	},

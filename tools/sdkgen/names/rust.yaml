@@ -31,13 +31,13 @@
 
 clients:
   account_help: {client: CustdClient, file: account_help}
-  approvals: {client: CustdClient, file: approvals}
   app_profile: {client: CustdClient, file: app_profile}
   tenants: {client: CustdClient, file: tenants}
   tenant_manifest: {client: CustdClient, file: tenant_manifest}
   client_setup: {client: CustdClient, file: client_setup}
   users: {client: CustdClient, file: users}
   superusers: {client: CustdClient, file: superusers}
+  mcp_approvals: {client: CustdClient, file: mcp_approvals}
   company_roles: {client: CustdClient, file: company_roles}
   machine_access: {client: CustdClient, file: machine_access}
   impersonation: {client: CustdClient, file: impersonation}
@@ -97,7 +97,7 @@ clients:
   campaign_email_journeys: {client: CustdClient, file: campaign_email_journeys}
   campaign_email_crm: {client: CustdClient, file: campaign_email_crm}
   campaign_email_delivery: {client: CustdClient, file: campaign_email_delivery}
-  campaign_email_notifications: {client: CustdClient, file: campaign_email_notifications}
+  campaign_email_messages: {client: CustdClient, file: campaign_email_delivery}
   sites: {client: CustdClient, file: sites}
   site_app_links: {client: CustdClient, file: site_app_links}
   site_config: {client: CustdClient, file: site_config}
@@ -222,6 +222,7 @@ operations:
   listCampaignLeadScores: {query: CampaignLeadScoresQuery}
   getCampaignTrackingMetrics: {query: CampaignTrackingMetricsQuery}
   listCampaignMessageArchives: {query: CampaignMessageArchiveQuery}
+  exportCampaignMessageArchives: {query: CampaignMessageArchiveQuery, result: CampaignMessageArchiveExport}
   getSiteConfig: {args: [site_uuid]}
   setSiteProjectContext: {args: [site_uuid, request, company_slug]}
   setSiteAlertDestination: {args: [site_uuid, request, company_slug]}
@@ -357,10 +358,10 @@ operations:
   listParsers: {wrap: {type: ParserListResponse, field: parsers}}
   downloadFileByGrant: {method: download_file, result: AppFileDownload, query: AppFileDownloadQuery}
   downloadErrorIssueExport: {result: ErrorIssueExportDownload}
-  exportCampaignMessageArchives: {result: AppFileDownload}
   exportOrganisationFiles: {result: AppFileDownload}
 
 types:
+  admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: TelemetrySystem
   analytics-api:ClientSystemKind: TelemetrySystemKind

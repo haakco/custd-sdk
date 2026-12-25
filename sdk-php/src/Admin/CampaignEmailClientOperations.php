@@ -732,7 +732,7 @@ trait CampaignEmailClientOperations
     /**
      * Email one person a link to confirm campaign mail.
      */
-    public function requestCampaignConfirmation(
+    public function requestConfirmation(
         string $companySlug,
         CampaignConfirmationRequest $request,
     ): CampaignConfirmationQueued {

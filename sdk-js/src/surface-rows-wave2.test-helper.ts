@@ -271,21 +271,6 @@ export const wave2Rows: RowArea = {
       params: { environmentId },
       call: (c) => c.custd.appNotifications.clearCapturedMessages(environmentId),
     },
-    {
-      id: "notification-api GET /api/v1/campaign-email/archives/{companySlug}/export",
-      params: { companySlug: "acme" },
-      query: { recipient: "a@example.com", deliveryUuid: "del-1" },
-      call: (c) =>
-        c.custd.admin.campaignEmail.exportCampaignMessageArchives("acme", {
-          recipient: "a@example.com",
-          deliveryUuid: "del-1",
-        }),
-    },
-    {
-      id: "notification-api POST /campaign-email/confirmations/{companySlug}",
-      params: { companySlug: "acme" },
-      call: (c) => c.custd.appNotifications.requestCampaignConfirmation("acme", { email: "a@example.com" }),
-    },
 
     // --- Project Secrets (5 ops) ---
     {
@@ -460,35 +445,6 @@ export const wave2Rows: RowArea = {
       id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/dev-sample-people",
       params: { projectId, environmentId },
       call: (c) => c.custd.admin.authProjects.seedAuthProjectDevSamplePeople(projectId, environmentId, { reset: true }),
-    },
-    {
-      id: "admin-api POST /api/v1/admin/users/{userUuid}/reset-sign-in",
-      params: { userUuid: "user-1" },
-      call: (c) => c.custd.admin.users.resetAdminUserSignIn("user-1"),
-    },
-    {
-      id: "admin-api GET /api/v1/approvals",
-      call: (c) => c.custd.admin.system.listMcpApprovals(),
-    },
-    {
-      id: "admin-api GET /api/v1/approvals/{approvalUuid}",
-      params: { approvalUuid: "appr-1" },
-      call: (c) => c.custd.admin.system.getMcpApproval("appr-1"),
-    },
-    {
-      id: "admin-api POST /api/v1/approvals/{approvalUuid}/approve",
-      params: { approvalUuid: "appr-1" },
-      call: (c) => c.custd.admin.system.approveMcpApproval("appr-1", { proof: "proof-1" }),
-    },
-    {
-      id: "admin-api POST /api/v1/approvals/{approvalUuid}/proof",
-      params: { approvalUuid: "appr-1" },
-      call: (c) => c.custd.admin.system.startMcpApprovalProof("appr-1"),
-    },
-    {
-      id: "admin-api POST /api/v1/approvals/{approvalUuid}/refuse",
-      params: { approvalUuid: "appr-1" },
-      call: (c) => c.custd.admin.system.refuseMcpApproval("appr-1"),
     },
 
     // --- Auth Takeover (4 ops) ---

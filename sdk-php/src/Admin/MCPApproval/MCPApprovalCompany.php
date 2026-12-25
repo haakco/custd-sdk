@@ -4,27 +4,26 @@
 
 declare(strict_types=1);
 
-namespace HaakCo\Custd\Admin\Operations;
+namespace HaakCo\Custd\Admin\MCPApproval;
 
 use HaakCo\Custd\Fields;
 
 /**
- * Mcp approval list.
+ * Mcp approval company.
  */
-final readonly class MCPApprovalList
+final readonly class MCPApprovalCompany
 {
-    /**
-     * @param list<MCPApprovalSummary> $approvals
-     */
     public function __construct(
-        public array $approvals,
+        public string $name,
+        public string $slug,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
         return new self(
-            array_map(MCPApprovalSummary::fromPayload(...), Fields::objects($payload, 'approvals')),
+            Fields::string($payload, 'name'),
+            Fields::string($payload, 'slug'),
         );
     }
 }

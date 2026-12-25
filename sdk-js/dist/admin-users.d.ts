@@ -171,7 +171,7 @@ export declare class AdminUserAdminClient {
      * Start the reset of a person's sign-in methods.
      * @param userUuid Admin user UUID.
      */
-    resetAdminUserSignIn(userUuid: string, options?: CompanyRequestOptions): Promise<SignInResetStart>;
+    resetSignIn(userUuid: string, query?: AdminUserScope, options?: RequestOptions): Promise<SignInResetStart>;
     /**
      * Restore a soft-deleted admin user.
      * @param userUuid Admin user UUID.

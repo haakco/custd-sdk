@@ -85,6 +85,14 @@ impl ApiError {
     pub fn retry_at(&self) -> Option<&str> {
         self.problem.as_ref()?.retry_at.as_deref()
     }
+
+    /// Whether the refused call certainly changed nothing. A 5xx without it is unclear.
+    pub fn nothing_changed(&self) -> bool {
+        self.problem
+            .as_ref()
+            .and_then(|problem| problem.nothing_changed)
+            .unwrap_or(false)
+    }
 }
 
 impl fmt::Display for Error {

@@ -4,18 +4,18 @@
 
 declare(strict_types=1);
 
-namespace HaakCo\Custd\Admin\Operations;
+namespace HaakCo\Custd\Admin\MCPApproval;
 
 use HaakCo\Custd\Fields;
 
 /**
- * Mcp approval company.
+ * Mcp approval header.
  */
-final readonly class MCPApprovalCompany
+final readonly class MCPApprovalHeader
 {
     public function __construct(
         public string $name,
-        public string $slug,
+        public string $value,
     ) {
     }
 
@@ -23,7 +23,7 @@ final readonly class MCPApprovalCompany
     {
         return new self(
             Fields::string($payload, 'name'),
-            Fields::string($payload, 'slug'),
+            Fields::string($payload, 'value'),
         );
     }
 }

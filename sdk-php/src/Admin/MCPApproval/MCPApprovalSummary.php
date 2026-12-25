@@ -4,26 +4,23 @@
 
 declare(strict_types=1);
 
-namespace HaakCo\Custd\Admin\Operations;
+namespace HaakCo\Custd\Admin\MCPApproval;
 
 use HaakCo\Custd\Fields;
 
 /**
- * Mcp approval.
+ * Mcp approval summary.
  */
-final readonly class MCPApproval
+final readonly class MCPApprovalSummary
 {
     /**
-     * @param list<MCPApprovalName> $names
      * @param MCPApprovalStatus::* $status
      */
     public function __construct(
         public MCPApprovalParty $askedBy,
         public string $createdAt,
         public string $expiresAt,
-        public array $names,
         public MCPApprovalOperation $operation,
-        public MCPApprovalRequest $request,
         public string $status,
         public string $uuid,
         public ?MCPApprovalCompany $company = null,
@@ -36,9 +33,7 @@ final readonly class MCPApproval
             MCPApprovalParty::fromPayload(Fields::object($payload, 'askedBy')),
             Fields::string($payload, 'createdAt'),
             Fields::string($payload, 'expiresAt'),
-            array_map(MCPApprovalName::fromPayload(...), Fields::objects($payload, 'names')),
             MCPApprovalOperation::fromPayload(Fields::object($payload, 'operation')),
-            MCPApprovalRequest::fromPayload(Fields::object($payload, 'request')),
             Fields::string($payload, 'status'),
             Fields::string($payload, 'uuid'),
             isset($payload->company) ? MCPApprovalCompany::fromPayload(Fields::object($payload, 'company')) : null,

@@ -97,15 +97,6 @@ export type PreviewAppNotificationTemplateRequest = {
     variables?: Record<string, unknown>;
     version?: number;
 };
-/** Campaign confirmation queued. */
-export type CampaignConfirmationQueued = {
-    queued: boolean;
-};
-/** Campaign confirmation request. */
-export type CampaignConfirmationRequest = {
-    /** The address to send the confirmation link to. At most 254 characters. */
-    email: string;
-};
 /** Captured message. */
 export type CapturedMessage = {
     id: string;
@@ -196,8 +187,6 @@ export type ListCapturedMessagesQuery = {
 export declare class AppNotificationsClient {
     private readonly request;
     constructor(request: ApiRequester);
-    /** Email one person a link to confirm campaign mail. */
-    requestCampaignConfirmation(companySlug: string, body: CampaignConfirmationRequest, options?: RequestOptions): Promise<CampaignConfirmationQueued>;
     /**
      * Cancel a scheduled environment notification.
      * @param environmentId Project environment UUID.

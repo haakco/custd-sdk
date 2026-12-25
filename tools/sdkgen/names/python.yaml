@@ -22,13 +22,13 @@
 
 clients:
   account_help: {client: AccountHelpClient, file: account_help}
-  approvals: {client: SystemAdminClient, file: admin_system}
   app_profile: {client: CurrentAppProfileCalls, file: app_profile_calls, body: update}
   tenants: {client: TenantAdminClient, file: admin_tenants}
   tenant_manifest: {client: TenantManifestAdminClient, file: admin_tenant_manifest}
   client_setup: {client: ReportingCalls, file: reporting_calls}
   users: {client: AdminUserAdminClient, file: admin_users, body: request, options: true}
   superusers: {client: SuperuserAdminClient, file: admin_superusers}
+  mcp_approvals: {client: MCPApprovalAdminClient, file: admin_mcp_approvals}
   company_roles: {client: CompanyRoleAdminClient, file: admin_company_roles}
   machine_access: {client: MachineAccessAdminClient, file: admin_machine_access, body: request}
   impersonation: {client: ImpersonationAdminClient, file: admin_access, body: request, options: true}
@@ -88,7 +88,7 @@ clients:
   campaign_email_journeys: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
   campaign_email_crm: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
   campaign_email_delivery: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
-  campaign_email_notifications: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
+  campaign_email_messages: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
   sites: {client: SiteAdminClient, file: admin_sites, body: site}
   site_app_links: {client: AdminCalls, file: admin_calls}
   site_config: {client: SiteAdminClient, file: admin_sites}
@@ -172,6 +172,12 @@ operations:
   eraseAdminUser: {method: erase}
   addAdminUserMembership: {method: add_membership}
   resetAdminUserPassword: {method: reset_password, args: [user_uuid, '*', company_slug, options]}
+  resetAdminUserSignIn: {method: reset_sign_in, args: [user_uuid, '*', company_slug, options]}
+  listMcpApprovals: {method: list}
+  getMcpApproval: {method: get}
+  approveMcpApproval: {method: approve}
+  startMcpApprovalProof: {method: start_proof}
+  refuseMcpApproval: {method: refuse}
   restoreAdminUser: {method: restore, args: [user_uuid, company_slug, request=body, options]}
   retryAdminUserWelcome: {method: retry_welcome, args: [user_uuid, '*', company_slug, options]}
   softDeleteAdminUser: {method: soft_delete, args: [user_uuid, company_slug, request=body, options]}
@@ -541,6 +547,7 @@ operations:
   listCampaignLeadScores: {method: list_lead_scores}
   listCampaignMessageArchives: {method: list_message_archives}
   eraseCampaignMessageArchives: {method: erase_message_archives}
+  requestCampaignConfirmation: {method: request_confirmation}
   getCampaignMessageArchive: {method: get_message_archive}
   listCampaignInboundEmailDomains: {method: list_inbound_email_domains}
   createCampaignInboundEmailDomain: {method: create_inbound_email_domain}
@@ -972,6 +979,7 @@ operations:
   rotateSiteMobileErrorKey: {args: [site_uuid, key_uuid, 'body=body?', '*', company_slug], prepare: key_overlap}
 
 types:
+  admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: TelemetrySystem
   analytics-api:ClientSystemKind: TelemetrySystemKind
@@ -2251,10 +2259,10 @@ handwritten:
   uploadOrganisationFile: 'an upload: checks the content and sends bytes'
   replaceOrganisationFileContent: 'an upload: checks the content and sends bytes'
   exportCampaignEmailContacts: returns CSV with the cursor from a header
+  exportCampaignMessageArchives: 'a download: checks and returns bytes'
   downloadReportExport: 'a download: checks and returns bytes'
   exportProtectedDomains: 'a conditional read: returns the ETag, or that nothing changed'
   importMeasurementObservationsCSV: a CSV upload that checks one result came back per row
   downloadFileByGrant: 'a download: checks and returns bytes'
   exportOrganisationFiles: 'a download: checks and returns bytes'
   downloadErrorIssueExport: 'a download: checks and returns bytes'
-  exportCampaignMessageArchives: 'a download: checks and returns bytes'

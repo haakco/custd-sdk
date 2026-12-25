@@ -81,8 +81,8 @@ export class AdminUserAdminClient {
      * Start the reset of a person's sign-in methods.
      * @param userUuid Admin user UUID.
      */
-    async resetAdminUserSignIn(userUuid, options) {
-        return this.request("POST", apiPath("/admin/users/{userUuid}/reset-sign-in", { userUuid }, { companySlug: options?.companySlug }), undefined, options);
+    async resetSignIn(userUuid, query = {}, options) {
+        return this.request("POST", apiPath("/admin/users/{userUuid}/reset-sign-in", { userUuid }, { companySlug: query.companySlug }), undefined, options);
     }
     /**
      * Restore a soft-deleted admin user.

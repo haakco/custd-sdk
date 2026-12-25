@@ -285,10 +285,10 @@ export class AdminUserAdminClient {
    * Start the reset of a person's sign-in methods.
    * @param userUuid Admin user UUID.
    */
-  async resetAdminUserSignIn(userUuid: string, options?: CompanyRequestOptions): Promise<SignInResetStart> {
+  async resetSignIn(userUuid: string, query: AdminUserScope = {}, options?: RequestOptions): Promise<SignInResetStart> {
     return this.request<SignInResetStart>(
       "POST",
-      apiPath("/admin/users/{userUuid}/reset-sign-in", { userUuid }, { companySlug: options?.companySlug }),
+      apiPath("/admin/users/{userUuid}/reset-sign-in", { userUuid }, { companySlug: query.companySlug }),
       undefined,
       options,
     );

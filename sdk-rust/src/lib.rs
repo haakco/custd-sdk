@@ -211,7 +211,7 @@ pub use auth_project_deletion::{
 pub use auth_takeover::parse_principal_import_csv;
 pub use campaign_email::{
     CampaignContactCsvExport, CampaignContactCsvImport, CampaignContactCsvImportError,
-    CampaignContactCsvRefusal,
+    CampaignContactCsvRefusal, CampaignMessageArchiveExport,
 };
 pub use domain_releases::{
     DOMAIN_HOLDERS_UNAVAILABLE_CODE, DOMAIN_HOLDING_IN_USE_DNS_POINTS_HERE,

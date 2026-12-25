@@ -1,5 +1,5 @@
-//! Surface conformance rows for environment notifications, captured messages, campaign exports/confirmations,
-//! environment runtime, dev helpers, approvals, and sign-in reset.
+//! Surface conformance rows for environment notifications, captured messages,
+//! environment runtime, and dev helpers.
 
 use custd_sdk::{
     AppAuditEvent, AppAuditEventBatch, AppAuditOutcome, AppNotificationCancelRequest,
@@ -7,11 +7,9 @@ use custd_sdk::{
     AppNotificationSendResult, AppNotificationTemplate, AppNotificationTemplateList,
     AppNotificationTemplatePreviewRequest, AppPrincipalAuthorityDecision,
     AppPrincipalAuthorityRequest, AppSMSProviderView, AppUsageBatch, AppUsageFact, AppWriteResult,
-    ApproveMCPApprovalRequest, CampaignConfirmationQueued, CampaignConfirmationRequest,
     CapturedMessage, ClearCapturedMessagesResult, CreateAppNotificationTemplateRequest,
     DevSamplePeopleRequest, DevSamplePeopleResponse, DevSession, DevSessionCreateRequest,
-    ListCapturedMessagesChannel, ListCapturedMessagesResponse, MCPApproval, MCPApprovalList,
-    MCPApprovalProofStart, RenderedAppNotificationTemplate, SignInResetStart,
+    ListCapturedMessagesChannel, ListCapturedMessagesResponse, RenderedAppNotificationTemplate,
     UpsertAppSMSProviderRequest,
 };
 
@@ -176,30 +174,6 @@ pub fn rows() -> Vec<Row> {
             },
             round_trip::<ClearCapturedMessagesResult>,
         ),
-        bodiless(
-            "notification-api GET /api/v1/campaign-email/archives/{companySlug}/export",
-            "/api/v1/campaign-email/archives/acme/export?recipient=a%40example.com&deliveryUuid=del-1",
-            |c| {
-                let _ = c.custd.export_campaign_message_archives(
-                    "acme",
-                    Some("a@example.com"),
-                    Some("del-1"),
-                );
-            },
-        ),
-        row(
-            "notification-api POST /campaign-email/confirmations/{companySlug}",
-            "/campaign-email/confirmations/acme",
-            |c| {
-                let _ = c.custd.request_campaign_confirmation(
-                    "acme",
-                    &CampaignConfirmationRequest {
-                        email: "a@example.com".to_owned(),
-                    },
-                );
-            },
-            round_trip::<CampaignConfirmationQueued>,
-        ),
         row(
             "admin-api POST /api/v1/admin/environments/{environmentId}/audit-events",
             "/api/v1/admin/environments/env-1/audit-events",
@@ -286,59 +260,6 @@ pub fn rows() -> Vec<Row> {
                 );
             },
             round_trip::<DevSamplePeopleResponse>,
-        ),
-        row(
-            "admin-api POST /api/v1/admin/users/{userUuid}/reset-sign-in",
-            "/api/v1/admin/users/user-1/reset-sign-in?companySlug=acme",
-            |c| {
-                let _ = c.custd.reset_admin_user_sign_in("user-1", Some("acme"));
-            },
-            round_trip::<SignInResetStart>,
-        ),
-        row(
-            "admin-api GET /api/v1/approvals",
-            "/api/v1/approvals",
-            |c| {
-                let _ = c.custd.list_mcp_approvals();
-            },
-            round_trip::<MCPApprovalList>,
-        ),
-        row(
-            "admin-api GET /api/v1/approvals/{approvalUuid}",
-            "/api/v1/approvals/appr-1",
-            |c| {
-                let _ = c.custd.get_mcp_approval("appr-1");
-            },
-            round_trip::<MCPApproval>,
-        ),
-        row(
-            "admin-api POST /api/v1/approvals/{approvalUuid}/approve",
-            "/api/v1/approvals/appr-1/approve",
-            |c| {
-                let _ = c.custd.approve_mcp_approval(
-                    "appr-1",
-                    &ApproveMCPApprovalRequest {
-                        proof: "proof-1".to_owned(),
-                    },
-                );
-            },
-            round_trip::<MCPApproval>,
-        ),
-        row(
-            "admin-api POST /api/v1/approvals/{approvalUuid}/proof",
-            "/api/v1/approvals/appr-1/proof",
-            |c| {
-                let _ = c.custd.start_mcp_approval_proof("appr-1");
-            },
-            round_trip::<MCPApprovalProofStart>,
-        ),
-        row(
-            "admin-api POST /api/v1/approvals/{approvalUuid}/refuse",
-            "/api/v1/approvals/appr-1/refuse",
-            |c| {
-                let _ = c.custd.refuse_mcp_approval("appr-1");
-            },
-            round_trip::<MCPApproval>,
         ),
     ]
 }

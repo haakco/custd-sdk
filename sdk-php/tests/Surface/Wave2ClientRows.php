@@ -6,8 +6,6 @@ namespace HaakCo\Custd\Tests\Surface;
 
 use HaakCo\Custd\Admin\App as App;
 use HaakCo\Custd\Admin\AuthProject as AP;
-use HaakCo\Custd\Admin\CampaignEmail as CE;
-use HaakCo\Custd\Admin\Operations as Ops;
 use HaakCo\Custd\AppNotifications as AN;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\Files as Files;
@@ -74,8 +72,6 @@ final class Wave2ClientRows
             ['notification-api GET /v1/notifications/environments/{environmentId}/captured-messages', 'GET', ['environmentId' => self::ENV], fn (CustdClient $c) => $c->appNotifications()->listCapturedMessages(self::ENV, 'email', 'a@example.com', '2026-12-01T00:00:00Z', 20)],
             ['notification-api GET /v1/notifications/environments/{environmentId}/captured-messages/{messageId}', 'GET', ['environmentId' => self::ENV, 'messageId' => self::FILE], fn (CustdClient $c) => $c->appNotifications()->getCapturedMessage(self::ENV, self::FILE)],
             ['notification-api DELETE /v1/notifications/environments/{environmentId}/captured-messages', 'DELETE', ['environmentId' => self::ENV], fn (CustdClient $c) => $c->appNotifications()->clearCapturedMessages(self::ENV)],
-            ['notification-api GET /api/v1/campaign-email/archives/{companySlug}/export', 'GET', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->exportCampaignMessageArchives('acme', 'a@example.com', self::FILE)],
-            ['notification-api POST /campaign-email/confirmations/{companySlug}', 'POST', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->requestCampaignConfirmation('acme', new CE\CampaignConfirmationRequest('a@example.com'))],
 
             // Project Secrets (5)
             ['project-secrets PUT /api/v1/project-secrets/projects/{projectId}/environments/{envId}/secrets/{name}', 'PUT', ['projectId' => self::PROJ, 'envId' => self::ENV, 'name' => 'openai-vision'], fn (CustdClient $c) => $c->projectSecrets()->putProjectSecret(self::PROJ, self::ENV, 'openai-vision', new PS\PutSecretRequest('OpenAI key', 'sk-test'))],
@@ -94,19 +90,13 @@ final class Wave2ClientRows
             ['processing-api PUT /api/v1/processing/environments/{environmentId}/config', 'PUT', ['environmentId' => self::ENV], fn (CustdClient $c) => $c->adminApps()->updateAppProcessingConfig(self::ENV, new App\AppProcessingConfigUpdateRequest(true, 1000, [new App\AppProcessingDocumentCategory('invoice', 'Invoice')]))],
             ['processing-api GET /api/v1/processing/environments/{environmentId}/usage', 'GET', ['environmentId' => self::ENV], fn (CustdClient $c) => $c->adminApps()->getAppProcessingUsage(self::ENV, '2026-12', self::ORG)],
 
-            // Environment runtime, dev helpers, approvals & sign-in reset (12)
+            // Environment runtime & dev helpers (6)
             ['admin-api POST /api/v1/admin/environments/{environmentId}/audit-events', 'POST', ['environmentId' => self::ENV], fn (CustdClient $c) => $c->adminApps()->recordEnvironmentAuditEvents(self::ENV, new App\AppAuditEventBatch([new App\AppAuditEvent('evt-1', 'task.created', 'task', App\AppAuditOutcome::SUCCESS, '2026-12-01T00:00:00Z')]))],
             ['admin-api POST /api/v1/admin/environments/{environmentId}/usage', 'POST', ['environmentId' => self::ENV], fn (CustdClient $c) => $c->adminApps()->recordEnvironmentUsage(self::ENV, new App\AppUsageBatch([new App\AppUsageFact(1, 'tasks', 'count', 1, '2026-12-01T00:00:00Z')]))],
             ['admin-api POST /api/v1/admin/environments/{environmentId}/principal-authority', 'POST', ['environmentId' => self::ENV], fn (CustdClient $c) => $c->adminApps()->checkEnvironmentPrincipalAuthority(self::ENV, new App\AppPrincipalAuthorityRequest(self::ORG, self::FILE))],
             ['admin-api POST /api/v1/admin/environments/{environmentId}/dev-sessions', 'POST', ['environmentId' => self::ENV], fn (CustdClient $c) => $c->adminApps()->createEnvironmentDevSession(self::ENV, new App\DevSessionCreateRequest(label: 'local', services: ['files', 'notifications']))],
             ['admin-api DELETE /api/v1/admin/environments/{environmentId}/dev-sessions/{clientId}', 'DELETE', ['environmentId' => self::ENV, 'clientId' => 'client-1'], fn (CustdClient $c) => $c->adminApps()->deleteEnvironmentDevSession(self::ENV, 'client-1')],
             ['admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/dev-sample-people', 'POST', ['projectId' => self::PROJ, 'environmentId' => self::ENV], fn (CustdClient $c) => $c->adminAuthProjects()->seedAuthProjectDevSamplePeople(self::PROJ, self::ENV, new AP\DevSamplePeopleRequest(true))],
-            ['admin-api POST /api/v1/admin/users/{userUuid}/reset-sign-in', 'POST', ['userUuid' => self::FILE], fn (CustdClient $c) => $c->adminUsers()->resetAdminUserSignIn(self::FILE)],
-            ['admin-api GET /api/v1/approvals', 'GET', [], fn (CustdClient $c) => $c->adminOperations()->listMcpApprovals()],
-            ['admin-api GET /api/v1/approvals/{approvalUuid}', 'GET', ['approvalUuid' => self::FILE], fn (CustdClient $c) => $c->adminOperations()->getMcpApproval(self::FILE)],
-            ['admin-api POST /api/v1/approvals/{approvalUuid}/approve', 'POST', ['approvalUuid' => self::FILE], fn (CustdClient $c) => $c->adminOperations()->approveMcpApproval(self::FILE, new Ops\ApproveMCPApprovalRequest('proof-1'))],
-            ['admin-api POST /api/v1/approvals/{approvalUuid}/proof', 'POST', ['approvalUuid' => self::FILE], fn (CustdClient $c) => $c->adminOperations()->startMcpApprovalProof(self::FILE)],
-            ['admin-api POST /api/v1/approvals/{approvalUuid}/refuse', 'POST', ['approvalUuid' => self::FILE], fn (CustdClient $c) => $c->adminOperations()->refuseMcpApproval(self::FILE)],
 
             // Auth Takeover (4)
             ['admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/import', 'POST', ['projectId' => self::PROJ, 'environmentId' => self::ENV], fn (CustdClient $c) => $c->adminAuthProjects()->importApplicationPrincipals(self::PROJ, self::ENV, new AP\PrincipalImportRequest([new AP\PrincipalImportRow('alice@example.com')]))],

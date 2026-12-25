@@ -4,7 +4,7 @@
 
 declare(strict_types=1);
 
-namespace HaakCo\Custd\Admin\Operations;
+namespace HaakCo\Custd\Admin\MCPApproval;
 
 use HaakCo\Custd\Fields;
 

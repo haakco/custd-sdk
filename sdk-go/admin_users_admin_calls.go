@@ -130,9 +130,9 @@ func (c *AdminUsersAdminClient) ResetPassword(ctx context.Context, userUUID stri
 	})
 }
 
-// ResetAdminUserSignIn sends POST /api/v1/admin/users/{userUuid}/reset-sign-in: start the reset of a person's
-// sign-in methods.
-func (c *AdminUsersAdminClient) ResetAdminUserSignIn(ctx context.Context, userUUID string) (*SignInResetStart, ResponseMetadata, error) {
+// ResetSignIn sends POST /api/v1/admin/users/{userUuid}/reset-sign-in: start the reset of a person's sign-in
+// methods.
+func (c *AdminUsersAdminClient) ResetSignIn(ctx context.Context, userUUID string) (*SignInResetStart, ResponseMetadata, error) {
 	return callWithMetadata[SignInResetStart](ctx, c.admin.client, apiCall{
 		surface: adminSurface, method: http.MethodPost, path: "/api/v1/admin/users/{userUuid}/reset-sign-in",
 		values:        []string{userUUID},

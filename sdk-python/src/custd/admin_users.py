@@ -317,8 +317,8 @@ class AdminUserAdminClient:
             ),
         )
 
-    def reset_admin_user_sign_in(
-        self, user_uuid: str, options: AdminRequestOptions | None = None, *, company_slug: str | None = None
+    def reset_sign_in(
+        self, user_uuid: str, *, company_slug: str | None = None, options: AdminRequestOptions | None = None
     ) -> SignInResetStart:
         """Start the reset of a person's sign-in methods.
 

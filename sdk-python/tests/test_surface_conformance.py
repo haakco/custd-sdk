@@ -3393,6 +3393,30 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/campaign-email/archives/acme/{U}",
         lambda c: c.admin.campaign_email.get_message_archive("acme", U),
     ),
+    "notification-api GET /api/v1/campaign-email/archives/{companySlug}/export": RouteCase(
+        "/api/v1/campaign-email/archives/acme/export",
+        lambda c: c.admin.campaign_email.export_message_archives("acme", recipient="a@example.test", delivery_uuid=U),
+    ),
+    "notification-api POST /campaign-email/confirmations/{companySlug}": RouteCase(
+        "/campaign-email/confirmations/acme",
+        lambda c: c.admin.campaign_email.request_confirmation("acme", {"email": "a@example.test"}),
+    ),
+    "admin-api GET /api/v1/approvals": RouteCase("/api/v1/approvals", lambda c: c.admin.mcp_approvals.list()),
+    "admin-api GET /api/v1/approvals/{approvalUuid}": RouteCase(
+        f"/api/v1/approvals/{U}", lambda c: c.admin.mcp_approvals.get(U)
+    ),
+    "admin-api POST /api/v1/approvals/{approvalUuid}/approve": RouteCase(
+        f"/api/v1/approvals/{U}/approve", lambda c: c.admin.mcp_approvals.approve(U, {"proof": "p1"})
+    ),
+    "admin-api POST /api/v1/approvals/{approvalUuid}/proof": RouteCase(
+        f"/api/v1/approvals/{U}/proof", lambda c: c.admin.mcp_approvals.start_proof(U)
+    ),
+    "admin-api POST /api/v1/approvals/{approvalUuid}/refuse": RouteCase(
+        f"/api/v1/approvals/{U}/refuse", lambda c: c.admin.mcp_approvals.refuse(U)
+    ),
+    "admin-api POST /api/v1/admin/users/{userUuid}/reset-sign-in": RouteCase(
+        f"/api/v1/admin/users/{U}/reset-sign-in", lambda c: c.admin.users.reset_sign_in(U)
+    ),
     "notification-api POST /api/v1/campaign-email/archives/{companySlug}/erase": RouteCase(
         "/api/v1/campaign-email/archives/acme/erase",
         lambda c: c.admin.campaign_email.erase_message_archives("acme", {"deliveryUuid": U}),
@@ -3803,16 +3827,6 @@ ROUTES: dict[str, RouteCase] = {
         f"/v1/notifications/environments/{U}/captured-messages",
         lambda c: c.app_notifications.clear_captured_messages(U),
     ),
-    "notification-api GET /api/v1/campaign-email/archives/{companySlug}/export": RouteCase(
-        "/api/v1/campaign-email/archives/acme/export",
-        lambda c: c.admin.campaign_email.export_campaign_message_archives(
-            "acme", recipient="a@example.com", delivery_uuid=U
-        ),
-    ),
-    "notification-api POST /campaign-email/confirmations/{companySlug}": RouteCase(
-        "/campaign-email/confirmations/acme",
-        lambda c: c.admin.campaign_email.request_campaign_confirmation("acme", {"email": "a@example.com"}),
-    ),
     # Project Secrets (5 ops)
     "project-secrets PUT /api/v1/project-secrets/projects/{projectId}/environments/{envId}/secrets/{name}": RouteCase(
         f"/api/v1/project-secrets/projects/{U}/environments/{U}/secrets/openai-vision",
@@ -3937,30 +3951,6 @@ ROUTES: dict[str, RouteCase] = {
     "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/dev-sample-people": RouteCase(
         f"/api/v1/admin/auth-projects/{U}/environments/{U}/dev-sample-people",
         lambda c: c.admin.auth_projects.seed_auth_project_dev_sample_people(U, U, {"reset": True}),
-    ),
-    "admin-api POST /api/v1/admin/users/{userUuid}/reset-sign-in": RouteCase(
-        f"/api/v1/admin/users/{U}/reset-sign-in",
-        lambda c: c.admin.users.reset_admin_user_sign_in(U),
-    ),
-    "admin-api GET /api/v1/approvals": RouteCase(
-        "/api/v1/approvals",
-        lambda c: c.admin.system.list_mcp_approvals(),
-    ),
-    "admin-api GET /api/v1/approvals/{approvalUuid}": RouteCase(
-        f"/api/v1/approvals/{U}",
-        lambda c: c.admin.system.get_mcp_approval(U),
-    ),
-    "admin-api POST /api/v1/approvals/{approvalUuid}/approve": RouteCase(
-        f"/api/v1/approvals/{U}/approve",
-        lambda c: c.admin.system.approve_mcp_approval(U, {"proof": "proof-1"}),
-    ),
-    "admin-api POST /api/v1/approvals/{approvalUuid}/proof": RouteCase(
-        f"/api/v1/approvals/{U}/proof",
-        lambda c: c.admin.system.start_mcp_approval_proof(U),
-    ),
-    "admin-api POST /api/v1/approvals/{approvalUuid}/refuse": RouteCase(
-        f"/api/v1/approvals/{U}/refuse",
-        lambda c: c.admin.system.refuse_mcp_approval(U),
     ),
     # Auth Takeover (4 ops)
     "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/import": RouteCase(

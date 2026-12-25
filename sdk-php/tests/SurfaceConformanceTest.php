@@ -25,6 +25,7 @@ use HaakCo\Custd\Admin\Prediction\MeasurementSignalSourceCreateRequest;
 use HaakCo\Custd\Admin\Prediction\SourceConfig;
 use HaakCo\Custd\Admin\Privacy\PrivacyErasureCreateRequest;
 use HaakCo\Custd\Admin\Privacy\PrivacyErasureSelector;
+use HaakCo\Custd\Admin\Privacy\PrivacyErasureSelectorType;
 use HaakCo\Custd\Admin\ReportingPack as RP;
 use HaakCo\Custd\Admin\Retention\RetentionPolicyUpsertRequest;
 use HaakCo\Custd\Admin\SiteDomain as SD;
@@ -600,6 +601,13 @@ final class SurfaceConformanceTest extends TestCase
             ['notification-api GET /api/v1/campaign-email/tracking-metrics/{companySlug}', 'GET', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->getTrackingMetrics('acme')],
             ['notification-api GET /api/v1/campaign-email/archives/{companySlug}', 'GET', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->listMessageArchives('acme')],
             ['notification-api GET /api/v1/campaign-email/archives/{companySlug}/{deliveryUuid}', 'GET', ['companySlug' => 'acme', 'deliveryUuid' => self::A], fn (CustdClient $c) => $c->adminCampaignEmail()->getMessageArchive('acme', self::A)],
+            ['notification-api GET /api/v1/campaign-email/archives/{companySlug}/export', 'GET', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->exportMessageArchives('acme', new \HaakCo\Custd\Admin\CampaignEmail\CampaignMessageArchiveFilter('sample@example.test', self::A))],
+            ['notification-api POST /campaign-email/confirmations/{companySlug}', 'POST', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->requestConfirmation('acme', new \HaakCo\Custd\Admin\CampaignEmail\CampaignConfirmationRequest('sample@example.test'))],
+            ['admin-api GET /api/v1/approvals', 'GET', [], fn (CustdClient $c) => $c->adminMCPApprovals()->list()],
+            ['admin-api GET /api/v1/approvals/{approvalUuid}', 'GET', ['approvalUuid' => self::A], fn (CustdClient $c) => $c->adminMCPApprovals()->get(self::A)],
+            ['admin-api POST /api/v1/approvals/{approvalUuid}/approve', 'POST', ['approvalUuid' => self::A], fn (CustdClient $c) => $c->adminMCPApprovals()->approve(self::A, new \HaakCo\Custd\Admin\MCPApproval\ApproveMCPApprovalRequest('p1'))],
+            ['admin-api POST /api/v1/approvals/{approvalUuid}/proof', 'POST', ['approvalUuid' => self::A], fn (CustdClient $c) => $c->adminMCPApprovals()->startProof(self::A)],
+            ['admin-api POST /api/v1/approvals/{approvalUuid}/refuse', 'POST', ['approvalUuid' => self::A], fn (CustdClient $c) => $c->adminMCPApprovals()->refuse(self::A)],
             ['notification-api POST /api/v1/campaign-email/archives/{companySlug}/erase', 'POST', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->eraseMessageArchives('acme', new CE\CampaignMessageArchiveEraseRequest(deliveryUuid: self::A))],
             ['notification-api GET /api/v1/campaign-email/lead-scoring/rules/{companySlug}', 'GET', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->listLeadScoreRules('acme')],
             ['notification-api POST /api/v1/campaign-email/lead-scoring/rules/{companySlug}', 'POST', ['companySlug' => 'acme'], fn (CustdClient $c) => $c->adminCampaignEmail()->createLeadScoreRule('acme', new CE\LeadScoreRuleRequest('Trial started', CE\LeadScoreTriggerKind::Event, 10, eventName: 'trial.started'))],
@@ -753,7 +761,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api POST /api/v1/admin/subject-exports/{requestId}/cancel', 'POST', ['requestId' => self::A], fn (CustdClient $c) => $c->adminSubjectExports()->cancel(self::A)],
             ['admin-api GET /api/v1/admin/subject-exports/{requestId}/download', 'GET', ['requestId' => self::A], fn (CustdClient $c) => $c->adminSubjectExports()->download(self::A, 'access', fopen('php://memory', 'w+b'))],
             ['admin-api POST /api/v1/admin/subject-exports/{requestId}/force', 'POST', ['requestId' => self::A], fn (CustdClient $c) => $c->adminSubjectExports()->force(self::A, 'acme')],
-            ['admin-api POST /api/v1/admin/privacy/erasures', 'POST', [], fn (CustdClient $c) => $c->adminPrivacyErasures()->create(new PrivacyErasureCreateRequest(companySlug: 'acme', forceNow: false, reason: 'x', redactionId: 'x', selector: new PrivacyErasureSelector(type: 'userUuid', value: 'x')))],
+            ['admin-api POST /api/v1/admin/privacy/erasures', 'POST', [], fn (CustdClient $c) => $c->adminPrivacyErasures()->create(new PrivacyErasureCreateRequest(companySlug: 'acme', forceNow: false, reason: 'x', redactionId: 'x', selector: new PrivacyErasureSelector(type: PrivacyErasureSelectorType::EVENT_UUID, value: 'x')))],
             ['admin-api GET /api/v1/admin/privacy/erasures', 'GET', [], fn (CustdClient $c) => $c->adminPrivacyErasures()->list()],
             ['admin-api GET /api/v1/admin/privacy/erasures/{requestUuid}', 'GET', ['requestUuid' => self::A], fn (CustdClient $c) => $c->adminPrivacyErasures()->get(self::A)],
             ['admin-api POST /api/v1/admin/privacy/erasures/{requestUuid}/force', 'POST', ['requestUuid' => self::A], fn (CustdClient $c) => $c->adminPrivacyErasures()->force(self::A)],

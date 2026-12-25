@@ -1,11 +1,11 @@
-"""Campaign contacts as CSV files; the other calls are generated."""
+"""Campaign contacts as CSV files and the archive export; the other calls are generated."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
-from ._wire import answer, decode, query_string, segment
+from ._wire import answer, answer_bytes, decode, query_string, segment
 from .admin_campaign_email_calls import CampaignContactCSVImport, CampaignEmailCalls
 from .errors import RequestError
 from .transport import header
@@ -68,23 +68,10 @@ class CampaignEmailAdminClient(CampaignEmailCalls):
             raise ValueError("custd: campaign contact CSV export response must contain bytes")
         return CampaignContactCSVExport(body, header(raw.get("headers"), "x-custd-next-cursor"))
 
-    def export_campaign_message_archives(
-        self,
-        company_slug: str,
-        *,
-        recipient: str = "",
-        delivery_uuid: str = "",
+    def export_message_archives(
+        self, company_slug: str, *, recipient: str | None = None, delivery_uuid: str | None = None
     ) -> bytes:
-        """Export archived campaign messages as NDJSON bytes."""
+        """Read the archived campaign messages as JSON lines, one message on each."""
         path = f"/api/v1/campaign-email/archives/{segment(company_slug)}/export"
-        raw = self._admin.exchange(
-            "GET",
-            path + query_string({"recipient": recipient, "deliveryUuid": delivery_uuid}),
-            headers={"Accept": "application/x-ndjson"},
-        )
-        body = raw.get("body")
-        if int(raw["status"]) >= 400:
-            answer(int(raw["status"]), body, path)
-        if not isinstance(body, bytes):
-            raise ValueError("custd: campaign message archive export response must contain bytes")
-        return body
+        query = query_string({"recipient": recipient, "deliveryUuid": delivery_uuid})
+        return answer_bytes(self._admin.exchange("GET", path + query), path)

@@ -2491,6 +2491,69 @@
   "Admin\\Impersonation\\ImpersonationSessionListResponse": [
     "sessions"
   ],
+  "Admin\\MCPApproval\\ApproveMCPApprovalRequest": [
+    "proof"
+  ],
+  "Admin\\MCPApproval\\MCPApproval": [
+    "askedBy",
+    "createdAt",
+    "expiresAt",
+    "names",
+    "operation",
+    "request",
+    "status",
+    "uuid",
+    "company"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalCompany": [
+    "name",
+    "slug"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalHeader": [
+    "name",
+    "value"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalList": [
+    "approvals"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalName": [
+    "id",
+    "kind",
+    "name",
+    "detail"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalOperation": [
+    "ask",
+    "id",
+    "summary"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalParty": [
+    "app",
+    "clientId",
+    "isMachine",
+    "name",
+    "email"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalProofStart": [
+    "confirmUrl",
+    "expiresAt"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalRequest": [
+    "headers",
+    "method",
+    "path",
+    "body",
+    "query"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalSummary": [
+    "askedBy",
+    "createdAt",
+    "expiresAt",
+    "operation",
+    "status",
+    "uuid",
+    "company"
+  ],
   "Admin\\MachineAccess\\MachineAccessAreaSetting": [
     "area",
     "state"
@@ -3071,9 +3134,6 @@
     "role",
     "timestamp"
   ],
-  "Admin\\Operations\\ApproveMCPApprovalRequest": [
-    "proof"
-  ],
   "Admin\\Operations\\DesiredStateDiagnostics": [
     "backlog",
     "exhaustedTotal",
@@ -3125,66 +3185,6 @@
     "queueCounts",
     "realtimeEvents",
     "recentFailures"
-  ],
-  "Admin\\Operations\\MCPApproval": [
-    "askedBy",
-    "createdAt",
-    "expiresAt",
-    "names",
-    "operation",
-    "request",
-    "status",
-    "uuid",
-    "company"
-  ],
-  "Admin\\Operations\\MCPApprovalCompany": [
-    "name",
-    "slug"
-  ],
-  "Admin\\Operations\\MCPApprovalHeader": [
-    "name",
-    "value"
-  ],
-  "Admin\\Operations\\MCPApprovalList": [
-    "approvals"
-  ],
-  "Admin\\Operations\\MCPApprovalName": [
-    "id",
-    "kind",
-    "name",
-    "detail"
-  ],
-  "Admin\\Operations\\MCPApprovalOperation": [
-    "ask",
-    "id",
-    "summary"
-  ],
-  "Admin\\Operations\\MCPApprovalParty": [
-    "app",
-    "clientId",
-    "isMachine",
-    "name",
-    "email"
-  ],
-  "Admin\\Operations\\MCPApprovalProofStart": [
-    "confirmUrl",
-    "expiresAt"
-  ],
-  "Admin\\Operations\\MCPApprovalRequest": [
-    "headers",
-    "method",
-    "path",
-    "body",
-    "query"
-  ],
-  "Admin\\Operations\\MCPApprovalSummary": [
-    "askedBy",
-    "createdAt",
-    "expiresAt",
-    "operation",
-    "status",
-    "uuid",
-    "company"
   ],
   "Admin\\Operations\\OperationalBacklogSummary": [
     "classification",

@@ -182,7 +182,7 @@ trait UserClientOperations
      * @param string $userUuid Admin user UUID.
      * @param string|null $companySlug Tenant override for system administrators.
      */
-    public function resetAdminUserSignIn(string $userUuid, ?string $companySlug = null): SignInResetStart
+    public function resetSignIn(string $userUuid, ?string $companySlug = null): SignInResetStart
     {
         return SignInResetStart::fromPayload($this->http->object(
             'POST',

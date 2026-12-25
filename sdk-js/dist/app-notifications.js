@@ -11,10 +11,6 @@ export class AppNotificationsClient {
     constructor(request) {
         this.request = request;
     }
-    /** Email one person a link to confirm campaign mail. */
-    async requestCampaignConfirmation(companySlug, body, options) {
-        return this.request("POST", apiPath("/campaign-email/confirmations/{companySlug}", { companySlug }), body, options);
-    }
     /**
      * Cancel a scheduled environment notification.
      * @param environmentId Project environment UUID.

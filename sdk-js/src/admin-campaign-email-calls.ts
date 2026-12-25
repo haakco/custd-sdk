@@ -643,6 +643,17 @@ export type CampaignEmailRecipient = {
   email: string;
 };
 
+/** Campaign confirmation queued. */
+export type CampaignConfirmationQueued = {
+  queued: boolean;
+};
+
+/** Campaign confirmation request. */
+export type CampaignConfirmationRequest = {
+  /** The address to send the confirmation link to. At most 254 characters. */
+  email: string;
+};
+
 /** What `exportContactsCSV` returns. */
 export type CampaignContactCSVExport = {
   /** The file. */
@@ -677,14 +688,6 @@ export type CampaignTrackingMetricsFilter = {
 
 /** What `listMessageArchives` asks for. */
 export type CampaignMessageArchiveFilter = {
-  /** Optional recipient email filter. */
-  recipient?: string;
-  /** Optional delivery UUID filter. */
-  deliveryUuid?: string;
-};
-
-/** What `exportCampaignMessageArchives` asks for. */
-export type ExportCampaignMessageArchivesQuery = {
   /** Optional recipient email filter. */
   recipient?: string;
   /** Optional delivery UUID filter. */
@@ -1500,9 +1503,9 @@ export class CampaignEmailCalls {
   }
 
   /** Export archived campaign messages. */
-  async exportCampaignMessageArchives(
+  async exportMessageArchives(
     companySlug: string,
-    query: ExportCampaignMessageArchivesQuery = {},
+    query: CampaignMessageArchiveFilter = {},
     options?: RequestOptions,
   ): Promise<Uint8Array> {
     const response = await this.respond(

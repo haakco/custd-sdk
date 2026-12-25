@@ -4872,7 +4872,7 @@
       "method": "GET",
       "path": "/mcp/oauth/pi/client.json",
       "sdk": "excluded",
-      "reason": "MCP protocol transport; application routes own the SDK calls"
+      "reason": "OAuth client metadata document an MCP client names when it signs in"
     },
     {
       "id": "admin-api GET /metrics",

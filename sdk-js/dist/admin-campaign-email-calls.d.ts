@@ -551,6 +551,15 @@ export type CampaignEmailRecipient = {
     /** At most 254 characters. */
     email: string;
 };
+/** Campaign confirmation queued. */
+export type CampaignConfirmationQueued = {
+    queued: boolean;
+};
+/** Campaign confirmation request. */
+export type CampaignConfirmationRequest = {
+    /** The address to send the confirmation link to. At most 254 characters. */
+    email: string;
+};
 /** What `exportContactsCSV` returns. */
 export type CampaignContactCSVExport = {
     /** The file. */
@@ -581,13 +590,6 @@ export type CampaignTrackingMetricsFilter = {
 };
 /** What `listMessageArchives` asks for. */
 export type CampaignMessageArchiveFilter = {
-    /** Optional recipient email filter. */
-    recipient?: string;
-    /** Optional delivery UUID filter. */
-    deliveryUuid?: string;
-};
-/** What `exportCampaignMessageArchives` asks for. */
-export type ExportCampaignMessageArchivesQuery = {
     /** Optional recipient email filter. */
     recipient?: string;
     /** Optional delivery UUID filter. */
@@ -715,5 +717,5 @@ export declare class CampaignEmailCalls {
     /** Read one archived campaign email message. */
     getMessageArchive(companySlug: string, deliveryUuid: string, options?: RequestOptions): Promise<CampaignMessageArchiveDetail>;
     /** Export archived campaign messages. */
-    exportCampaignMessageArchives(companySlug: string, query?: ExportCampaignMessageArchivesQuery, options?: RequestOptions): Promise<Uint8Array>;
+    exportMessageArchives(companySlug: string, query?: CampaignMessageArchiveFilter, options?: RequestOptions): Promise<Uint8Array>;
 }

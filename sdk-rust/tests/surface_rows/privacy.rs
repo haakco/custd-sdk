@@ -45,7 +45,7 @@ pub fn rows() -> Vec<Row> {
             "admin-api POST /api/v1/admin/privacy/erasures",
             "/api/v1/admin/privacy/erasures",
             |c| {
-                drop(c.custd.create_privacy_erasure(&body::<PrivacyErasureCreateRequest>(r#"{"companySlug":"x","forceNow":true,"reason":"x","redactionId":"x","selector":{"type":"userUuid"}}"#)))
+                drop(c.custd.create_privacy_erasure(&body::<PrivacyErasureCreateRequest>(r#"{"companySlug":"x","forceNow":true,"reason":"x","redactionId":"x","selector":{"type":"eventUuid"}}"#)))
             },
             round_trip::<PrivacyErasureResponse>,
         ),

@@ -7,6 +7,7 @@ namespace HaakCo\Custd\Tests\Admin;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceSegmentDraft;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVImportException;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactValue;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignMessageArchiveFilter;
 use HaakCo\Custd\Admin\CampaignEmailClient;
 use PHPUnit\Framework\TestCase;
 
@@ -59,6 +60,24 @@ final class CampaignContactManagementClientTest extends TestCase
             ['GET', self::CONTACTS . '/export', null, 'tenant-bearer', ['Accept' => 'text/csv']],
             ['GET', self::CONTACTS . '/export?after=page%2B2%2F%3D', null, 'tenant-bearer', ['Accept' => 'text/csv']],
         ], $calls);
+    }
+
+    public function test_message_archive_export_returns_the_json_lines_as_sent(): void
+    {
+        $calls = [];
+        $lines = "{\"deliveryUuid\":\"d-1\"}\n{\"deliveryUuid\":\"d-2\"}\n";
+        $client = new CampaignEmailClient(self::HOST, 'tenant-bearer', static function (string $method, string $url) use (&$calls, $lines) {
+            $calls[] = [$method, $url];
+
+            return ['status' => 200, 'body' => $lines];
+        });
+
+        $filter = new CampaignMessageArchiveFilter(recipient: 'a@example.test');
+        self::assertSame($lines, $client->exportMessageArchives('acme/child', $filter));
+        self::assertSame(
+            [['GET', self::HOST . '/api/v1/campaign-email/archives/acme%2Fchild/export?recipient=a%40example.test']],
+            $calls,
+        );
     }
 
     public function test_segments_use_company_path_and_keep_false_and_zero_predicates(): void

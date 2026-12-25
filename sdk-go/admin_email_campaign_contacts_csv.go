@@ -62,35 +62,6 @@ func (c *CampaignEmailAdminClient) ExportContactsCSV(
 	}, nil
 }
 
-// ExportCampaignMessageArchives downloads archived campaign messages as NDJSON bytes.
-func (c *CampaignEmailAdminClient) ExportCampaignMessageArchives(
-	ctx context.Context, companySlug, recipient, deliveryUUID string,
-) ([]byte, error) {
-	client := c.admin.client
-	requestURL := strings.TrimRight(client.config.BaseURL, "/") + "/api/v1/campaign-email/archives/" + url.PathEscape(companySlug) + "/export"
-	query := url.Values{}
-	if recipient != "" {
-		query.Set("recipient", recipient)
-	}
-	if deliveryUUID != "" {
-		query.Set("deliveryUuid", deliveryUUID)
-	}
-	if encoded := query.Encode(); encoded != "" {
-		requestURL += "?" + encoded
-	}
-	response, err := c.exchangeContactsCSV(ctx, &bufferedRequest{
-		Method: http.MethodGet, URL: requestURL,
-		Headers: client.withCredentials(map[string]string{"Accept": "application/x-ndjson"}),
-	})
-	if err != nil {
-		return nil, err
-	}
-	if err := client.checkStatus(response.StatusCode, response.Body); err != nil {
-		return nil, err
-	}
-	return response.Body, nil
-}
-
 func (c *CampaignEmailAdminClient) contactsCSVURL(companySlug string) string {
 	return strings.TrimRight(c.admin.client.config.BaseURL, "/") + "/api/v1/campaign-email/contacts/" + url.PathEscape(companySlug)
 }

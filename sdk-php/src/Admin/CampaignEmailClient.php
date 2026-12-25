@@ -7,6 +7,7 @@ namespace HaakCo\Custd\Admin;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVExport;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVImport;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVImportException;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignMessageArchiveFilter;
 use HaakCo\Custd\Fields;
 use HaakCo\Custd\MetadataRecorder;
 
@@ -48,19 +49,15 @@ final class CampaignEmailClient
         return new CampaignContactCSVExport(Http::successBody($response) ?? '', $response['headers']['x-custd-next-cursor'] ?? null);
     }
 
-    /** Export archived campaign messages as NDJSON bytes. */
-    public function exportCampaignMessageArchives(
-        string $companySlug,
-        ?string $recipient = null,
-        ?string $deliveryUuid = null,
-    ): string {
+    /** Read the archived campaign messages as JSON lines, one message on each. */
+    public function exportMessageArchives(string $companySlug, ?CampaignMessageArchiveFilter $filter = null): string
+    {
         $path = ApiHttp::withQuery(
             '/api/v1/campaign-email/archives/' . rawurlencode($companySlug) . '/export',
-            ['recipient' => $recipient, 'deliveryUuid' => $deliveryUuid],
+            ['recipient' => $filter?->recipient, 'deliveryUuid' => $filter?->deliveryUuid],
         );
-        $response = $this->http->exchange('GET', $path, null, ['Accept' => 'application/x-ndjson']);
 
-        return Http::successBody($response) ?? '';
+        return Http::successBody($this->http->exchange('GET', $path, null, [])) ?? '';
     }
 
     private static function contactsPath(string $companySlug): string
