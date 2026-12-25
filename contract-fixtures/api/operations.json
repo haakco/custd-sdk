@@ -2,17 +2,17 @@
   "source": {
     "apiReviewedAt": "2026-12-17",
     "sha256": {
-      "admin-api.openapi.yaml": "4bb372b56519402ac62f2faa74930896ec35752f0d8d31d0634f9f033ffb2b6e",
+      "admin-api.openapi.yaml": "ec05ca12717e8f22fd967a2ba819bf42c5a1d3fefafd4d2eaf982a882e8f692e",
       "analytics-api.openapi.yaml": "cb10d7ac00eb71e7f5be722fbfa558c51260e45d1a7febf2b6dc45376438d1b1",
-      "api-operations.json": "29e04ecfdd3b162fef22ff1e06fd185607538b3ead6c1706872c53323a5c376f",
-      "billing.openapi.yaml": "7f8e0cebd5a410d18159daa90fa6dabf70b606a7ff58a50ba1677f17aaccc132",
+      "api-operations.json": "e87cff8332b2cad2f29b1983bc3d611bf677f9fabd007352d2bc6104e77c81fe",
+      "billing.openapi.yaml": "8bea64cda820567623b7d127ab39e5bfaeba79e45e259b95765d39c0de8a88fc",
       "files-api.openapi.yaml": "443b322977bf441bcdef074457b60c3bab629bb6c043291250bbdbf2b697717b",
-      "ingest-api.openapi.yaml": "060c8d3706f5f5fdc2edeace0026306aaf8ca939ef1ac4be6feab1e69dba3528",
+      "ingest-api.openapi.yaml": "1c5a92bf9056ec531dd21964c1b5b82bdbcf9530b8002710eef9a8e558142cfb",
       "notification-api.openapi.yaml": "4d2984c7696767afbce662f76d65330e0aaf42039a3d6f20cbabe4130c494e0a",
       "processing-api.openapi.yaml": "476f6403be0cc0fdef12c32c5343959828dcdcd42cf87cd7d4571e229d39d995",
       "project-secrets.openapi.yaml": "dfdeb6ac0bfc5a439945fc7f76a34d9390a63600b49981cd5de778abfd30927e",
       "schema-registry.openapi.yaml": "3a7d028dd9ee0be937143497254f7539c8795bb28854a2359a1123871fe7a8f5",
-      "support-api.openapi.yaml": "bf4d3eac4ddd454afbc7d5a9d6b945014bf49cddb6d2dd0ddd35653340e41106"
+      "support-api.openapi.yaml": "de5368c4a5f0df66a5e19d8aa53997e69da3196260442a2461c4fab1f1ea25cb"
     }
   },
   "operations": [
@@ -13944,6 +13944,36 @@
       "sdk": "required",
       "operationId": "getAppHostingStatus",
       "example": "examples/getAppHostingStatus.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/usage",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/usage",
+      "sdk": "required",
+      "operationId": "getAppHostingUsage",
+      "query": [
+        {
+          "name": "range",
+          "required": false
+        }
+      ],
+      "example": "examples/getAppHostingUsage.json"
+    },
+    {
+      "id": "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/usage/live",
+      "service": "app-delivery",
+      "method": "GET",
+      "path": "/api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/usage/live",
+      "sdk": "required",
+      "operationId": "getAppHostingUsageLive",
+      "query": [
+        {
+          "name": "speed",
+          "required": false
+        }
+      ],
+      "example": "examples/getAppHostingUsageLive.json"
     },
     {
       "id": "app-delivery GET /health/live",

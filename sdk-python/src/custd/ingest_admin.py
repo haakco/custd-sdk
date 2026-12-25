@@ -370,7 +370,7 @@ class CleanupJobCreateRequest(TypedDict):
     approval: CleanupApprovalRequest
     mode: NotRequired[CleanupJobCreateRequestMode]
     reason: NotRequired[str]
-    # Required for a cross-tenant operator.
+    # An operator may leave it to X-Custd-Effective-Company.
     tenantSlug: NotRequired[str]
 
 

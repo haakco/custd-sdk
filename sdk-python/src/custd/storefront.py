@@ -1198,9 +1198,9 @@ class AccountingExportRequest(TypedDict):
     businessTimeZone: str
     # nextAfter from the previous page.
     after: NotRequired[str]
-    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
-    # their own company. A slug that differs from the support view answers 400
-    # `support_view_company_mismatch`.
+    # For Custd platform staff only: the slug of the company to act for. Omit it to act for the company named
+    # in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for their own company. A
+    # slug that differs from the header answers 400 `support_view_company_mismatch`.
     companySlug: NotRequired[str]
 
 
@@ -1209,9 +1209,9 @@ class BillingPartnerPageRequest(TypedDict):
 
     # nextAfter from the previous page.
     after: NotRequired[str]
-    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
-    # their own company. A slug that differs from the support view answers 400
-    # `support_view_company_mismatch`.
+    # For Custd platform staff only: the slug of the company to act for. Omit it to act for the company named
+    # in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for their own company. A
+    # slug that differs from the header answers 400 `support_view_company_mismatch`.
     companySlug: NotRequired[str]
 
 
@@ -1220,9 +1220,9 @@ class PartnerReferralPageRequest(TypedDict):
 
     # nextBefore from the previous page.
     before: NotRequired[str]
-    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
-    # their own company. A slug that differs from the support view answers 400
-    # `support_view_company_mismatch`.
+    # For Custd platform staff only: the slug of the company to act for. Omit it to act for the company named
+    # in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for their own company. A
+    # slug that differs from the header answers 400 `support_view_company_mismatch`.
     companySlug: NotRequired[str]
 
 
@@ -1231,9 +1231,9 @@ class PartnerFeeBalanceRequest(TypedDict):
 
     # Balance date, YYYY-MM-DD.
     asOf: str
-    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
-    # their own company. A slug that differs from the support view answers 400
-    # `support_view_company_mismatch`.
+    # For Custd platform staff only: the slug of the company to act for. Omit it to act for the company named
+    # in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for their own company. A
+    # slug that differs from the header answers 400 `support_view_company_mismatch`.
     companySlug: NotRequired[str]
 
 
@@ -1244,9 +1244,9 @@ class PartnerPayoutPageRequest(TypedDict):
     partnerCompanyUuid: str
     # nextBefore from the previous page.
     before: NotRequired[str]
-    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
-    # their own company. A slug that differs from the support view answers 400
-    # `support_view_company_mismatch`.
+    # For Custd platform staff only: the slug of the company to act for. Omit it to act for the company named
+    # in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for their own company. A
+    # slug that differs from the header answers 400 `support_view_company_mismatch`.
     companySlug: NotRequired[str]
 
 
@@ -1261,9 +1261,9 @@ class StorefrontPartnerStatementRequest(TypedDict):
     month: str
     # nextCursor from the previous page.
     cursor: NotRequired[str]
-    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
-    # their own company. A slug that differs from the support view answers 400
-    # `support_view_company_mismatch`.
+    # For Custd platform staff only: the slug of the company to act for. Omit it to act for the company named
+    # in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for their own company. A
+    # slug that differs from the header answers 400 `support_view_company_mismatch`.
     companySlug: NotRequired[str]
 
 
@@ -1276,9 +1276,9 @@ class PartnerProductTermsPageRequest(TypedDict):
     offerUuid: str
     # nextBefore from the previous page.
     before: NotRequired[str]
-    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
-    # their own company. A slug that differs from the support view answers 400
-    # `support_view_company_mismatch`.
+    # For Custd platform staff only: the slug of the company to act for. Omit it to act for the company named
+    # in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for their own company. A
+    # slug that differs from the header answers 400 `support_view_company_mismatch`.
     companySlug: NotRequired[str]
 
 
@@ -1289,9 +1289,9 @@ class SellerInvoiceListRequest(TypedDict):
     storefront: str
     # nextBefore from the previous page.
     before: NotRequired[str]
-    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
-    # their own company. A slug that differs from the support view answers 400
-    # `support_view_company_mismatch`.
+    # For Custd platform staff only: the slug of the company to act for. Omit it to act for the company named
+    # in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for their own company. A
+    # slug that differs from the header answers 400 `support_view_company_mismatch`.
     companySlug: NotRequired[str]
 
 
@@ -1302,9 +1302,9 @@ class StorefrontUsagePageRequest(TypedDict):
     storefront: str
     # nextBefore from the previous page.
     before: NotRequired[str]
-    # For Custd platform staff only: the slug of the company to act for. Anyone else must omit it and acts for
-    # their own company. A slug that differs from the support view answers 400
-    # `support_view_company_mismatch`.
+    # For Custd platform staff only: the slug of the company to act for. Omit it to act for the company named
+    # in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for their own company. A
+    # slug that differs from the header answers 400 `support_view_company_mismatch`.
     companySlug: NotRequired[str]
 
 
@@ -1317,8 +1317,9 @@ class StorefrontClient:
     def get_merchant(self, *, company_slug: str | None = None) -> MerchantAccountResponse:
         """Get your merchant account.
 
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1331,8 +1332,9 @@ class StorefrontClient:
     ) -> MerchantAccountResponse:
         """Configure your merchant account.
 
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1343,8 +1345,9 @@ class StorefrontClient:
     def revoke_merchant(self, request: RevokeMerchant, *, company_slug: str | None = None) -> MerchantAccountResponse:
         """Revoke your merchant account.
 
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1355,8 +1358,9 @@ class StorefrontClient:
     def verify_merchant(self, request: VerifyMerchant, *, company_slug: str | None = None) -> VerifyMerchantResult:
         """Verify merchant credentials against a settled invoice.
 
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1397,8 +1401,9 @@ class StorefrontClient:
     def create_billing_partner_invitation(self, *, company_slug: str | None = None) -> BillingPartnerInvitation:
         """Invite a billing partner.
 
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1411,8 +1416,9 @@ class StorefrontClient:
     ) -> AcceptedBillingPartnerInvitation:
         """Accept a partner invitation.
 
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1443,8 +1449,9 @@ class StorefrontClient:
         """Retry a referral that needs review.
 
         ``attribution_uuid``: Referral attribution UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1478,8 +1485,9 @@ class StorefrontClient:
         """Choose how a seller settles your fees.
 
         ``seller_uuid``: Seller company UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1499,8 +1507,9 @@ class StorefrontClient:
         """Get how a seller settles your fees.
 
         ``seller_uuid``: Seller company UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1519,8 +1528,9 @@ class StorefrontClient:
         """Disclose your tax status to a seller.
 
         ``seller_uuid``: Seller company UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1540,8 +1550,9 @@ class StorefrontClient:
         """Get the tax status you disclosed to a seller.
 
         ``seller_uuid``: Seller company UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1575,8 +1586,9 @@ class StorefrontClient:
         """Record a payout to a partner.
 
         ``partner_uuid``: Partner company UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -1610,8 +1622,9 @@ class StorefrontClient:
         """Publish referral terms for a partner.
 
         ``partner_uuid``: Partner company UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1649,8 +1662,9 @@ class StorefrontClient:
         """Get how a partner wants fees settled.
 
         ``partner_uuid``: Partner company UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1669,8 +1683,9 @@ class StorefrontClient:
         """Get the tax status a partner disclosed.
 
         ``partner_uuid``: Partner company UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1711,8 +1726,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``offer_uuid``: Offer UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1741,8 +1757,9 @@ class StorefrontClient:
     def register_storefront(self, request: RegisterStorefront, *, company_slug: str | None = None) -> StorefrontBinding:
         """Bind a storefront slug to an app.
 
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1753,8 +1770,9 @@ class StorefrontClient:
     def list_owned_storefronts(self, *, company_slug: str | None = None) -> OwnedStorefronts:
         """List your storefronts.
 
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1767,8 +1785,9 @@ class StorefrontClient:
         """Get the site a storefront reports to.
 
         ``slug``: Storefront slug.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1787,8 +1806,9 @@ class StorefrontClient:
         """Select the site a storefront reports to.
 
         ``slug``: Storefront slug.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1808,8 +1828,9 @@ class StorefrontClient:
         """Stop a storefront reporting to a site.
 
         ``slug``: Storefront slug.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1845,11 +1866,15 @@ class StorefrontClient:
         )
 
     def create_purchase_handoff(
-        self, storefront: str, request: CreateStorefrontPurchaseHandoff
+        self, storefront: str, request: CreateStorefrontPurchaseHandoff, *, company_slug: str | None = None
     ) -> StorefrontPurchaseHandoff:
         """Create a purchase handoff.
 
         ``storefront``: Storefront slug.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
@@ -1858,16 +1883,23 @@ class StorefrontClient:
                     self._api,
                     "POST",
                     f"/api/v1/billing/storefronts/{segment(storefront)}/purchase-handoffs",
+                    query={"companySlug": company_slug},
                     body=request,
                 ),
             )
         )
 
-    def get_purchase_handoff(self, storefront: str, handoff_uuid: str) -> StorefrontPurchaseHandoff:
+    def get_purchase_handoff(
+        self, storefront: str, handoff_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontPurchaseHandoff:
         """Get a purchase handoff.
 
         ``storefront``: Storefront slug.
         ``handoff_uuid``: Purchase handoff UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
@@ -1876,15 +1908,22 @@ class StorefrontClient:
                     self._api,
                     "GET",
                     f"/api/v1/billing/storefronts/{segment(storefront)}/purchase-handoffs/{segment(handoff_uuid)}",
+                    query={"companySlug": company_slug},
                 ),
             )
         )
 
-    def cancel_purchase_handoff(self, storefront: str, handoff_uuid: str) -> StorefrontPurchaseHandoff:
+    def cancel_purchase_handoff(
+        self, storefront: str, handoff_uuid: str, *, company_slug: str | None = None
+    ) -> StorefrontPurchaseHandoff:
         """Cancel a purchase handoff.
 
         ``storefront``: Storefront slug.
         ``handoff_uuid``: Purchase handoff UUID.
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
+            `support_view_company_mismatch`.
         """
         return storefront_money(
             decode(
@@ -1893,6 +1932,7 @@ class StorefrontClient:
                     self._api,
                     "POST",
                     f"/api/v1/billing/storefronts/{segment(storefront)}/purchase-handoffs/{segment(handoff_uuid)}/cancel",
+                    query={"companySlug": company_slug},
                 ),
             )
         )
@@ -1901,8 +1941,9 @@ class StorefrontClient:
         """Get the receipt template of a storefront.
 
         ``slug``: Storefront slug.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1921,8 +1962,9 @@ class StorefrontClient:
         """Select the receipt template of a storefront.
 
         ``slug``: Storefront slug.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1940,8 +1982,9 @@ class StorefrontClient:
         """Open a cart.
 
         ``storefront``: Storefront slug.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1959,8 +2002,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``cart_uuid``: Cart UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -1987,8 +2031,9 @@ class StorefrontClient:
         ``storefront``: Storefront slug.
         ``cart_uuid``: Cart UUID.
         ``offer_uuid``: Offer UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -2007,8 +2052,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``cart_uuid``: Cart UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2035,8 +2081,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2064,8 +2111,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2088,8 +2136,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2110,8 +2159,9 @@ class StorefrontClient:
         """Publish an offer or a new price for it.
 
         ``storefront``: Storefront slug.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -2129,8 +2179,9 @@ class StorefrontClient:
         """List the offers on a storefront.
 
         ``storefront``: Storefront slug.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -2150,8 +2201,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``handoff_uuid``: Purchase handoff UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2173,8 +2225,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2196,8 +2249,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2219,8 +2273,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2242,8 +2297,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``invoice_uuid``: Invoice UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -2261,8 +2317,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``quote_uuid``: Quote UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2289,8 +2346,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``quote_uuid``: Quote UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2318,8 +2376,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``quote_uuid``: Quote UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return storefront_money(
@@ -2341,8 +2400,9 @@ class StorefrontClient:
         """Enroll a month of usage.
 
         ``storefront``: Storefront slug.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -2380,8 +2440,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``enrollment_uuid``: Usage enrollment UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -2402,8 +2463,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``enrollment_uuid``: Usage enrollment UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -2424,8 +2486,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``enrollment_uuid``: Usage enrollment UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -2445,8 +2508,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``enrollment_uuid``: Usage enrollment UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -2465,8 +2529,9 @@ class StorefrontClient:
         """Publish a usage tariff revision.
 
         ``storefront``: Storefront slug.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(
@@ -2499,8 +2564,9 @@ class StorefrontClient:
 
         ``storefront``: Storefront slug.
         ``revision_uuid``: Tariff revision UUID.
-        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Anyone else must omit it
-            and acts for their own company. A slug that differs from the support view answers 400
+        ``company_slug``: For Custd platform staff only: the slug of the company to act for. Omit it to act for the
+            company named in the `X-Custd-Effective-Company` header. Anyone else must omit it and acts for
+            their own company. A slug that differs from the header answers 400
             `support_view_company_mismatch`.
         """
         return decode(

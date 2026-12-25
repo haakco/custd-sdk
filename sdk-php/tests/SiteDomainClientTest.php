@@ -41,6 +41,7 @@ use HaakCo\Custd\Admin\SiteDomain\SiteRule;
 use HaakCo\Custd\Admin\SiteDomain\SiteSearchConnectionStatus;
 use HaakCo\Custd\Admin\SiteDomain\SiteSearchProvider;
 use HaakCo\Custd\Admin\SiteDomain\SiteUptimeStatus;
+use HaakCo\Custd\Admin\SiteDomain\SiteWarmPageCacheStatus;
 use HaakCo\Custd\Admin\SiteDomainClient;
 use HaakCo\Custd\CustdClient;
 use PHPUnit\Framework\TestCase;
@@ -602,6 +603,12 @@ final class SiteDomainClientTest extends TestCase
         self::assertSame(SiteUptimeStatus::DOWN, $domain->checks->uptime->status);
         self::assertSame(820, $domain->checks->warming->unwarmedResponseMs);
         self::assertNull($domain->checks->warming->warmedResponseMs);
+        self::assertSame(0, $domain->checks->warming->cachedResponseMs);
+        self::assertNull($domain->checks->warming->uncachedResponseMs);
+        [$pricing, $account] = $domain->checks->warming->pages;
+        self::assertSame(SiteWarmPageCacheStatus::HIT, $pricing->cacheStatus);
+        self::assertTrue($account->stopped);
+        self::assertSame("HTTP 403", $account->lastFailure);
         self::assertSame(2, $domain->checks->openIncident?->failedChecks);
 
         $updated = $domains->updateSettings(
@@ -627,7 +634,7 @@ final class SiteDomainClientTest extends TestCase
     public function testSiteRuleNamesEveryCatalogueRuleAndTheFixtureFindings(): void
     {
         $rules = (new \ReflectionClass(SiteRule::class))->getConstants();
-        self::assertCount(109, $rules);
+        self::assertCount(110, $rules);
         $fixture = json_decode(
             (string) file_get_contents(__DIR__ . "/../../contract-fixtures/site-insights.json"),
             true,
@@ -694,7 +701,13 @@ final class SiteDomainClientTest extends TestCase
                     "lastFailure" => "HTTP 503", "consecutiveFailures" => 2,
                 ],
                 "tls" => ["validTo" => "2027-01-30T00:00:00Z", "issuer" => "R11"],
-                "warming" => ["unwarmedResponseMs" => 820],
+                "warming" => [
+                    "unwarmedResponseMs" => 820, "cachedResponseMs" => 0,
+                    "pages" => [
+                        ["url" => "https://www.example.com/pricing", "stopped" => false, "cacheStatus" => "hit"],
+                        ["url" => "https://www.example.com/account", "stopped" => true, "lastFailure" => "HTTP 403"],
+                    ],
+                ],
                 "openIncident" => $this->incident(null),
             ],
             "createdAt" => "2026-11-09T08:00:00Z",

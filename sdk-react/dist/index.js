@@ -54,6 +54,7 @@ export { installReactNativeErrorCapture, MobileErrorCaptureClient, } from "@haak
 export { CustdAccountMenu, currentAppProfileIdentity, } from "./account-menu.js";
 export { CustdAccountMenuItem } from "./account-menu-item.js";
 export { CUSTD_CHANNEL_STATUSES, useChannel, } from "./app-channel.js";
+export { appHostingUsageQueryKeys, useAppHostingUsage, useAppHostingUsageLive } from "./app-hosting-usage.js";
 export { ArrivalHistogram, } from "./arrival-histogram.js";
 export { ConvergenceStory } from "./convergence-story.js";
 export { CUSTD_CURRENT_APP_PROFILE_QUERY_KEY, useCurrentAppProfile, } from "./current-app-profile.js";

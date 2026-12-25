@@ -209,6 +209,13 @@ waits on Custd. When `sign_in` is enabled the children are wrapped in
 app with `app.signIn`. Send typed app events with
 `hosted.app.trackAppEvent(name, properties)`.
 
+### App usage
+
+`useAppHostingUsage(client, env, range)` reads what a hosted app used over a window, and
+`useAppHostingUsageLive(client, env, speed)` what it uses right now. The live hook reads again each time a new sample
+is due, pauses while the page is hidden and keeps the last reading when a read fails. `client` is
+`custd.appHosting`.
+
 ### Uncertainty models
 
 `ModelEditor` edits a model's quantities (values, ranges, k of n, samples or

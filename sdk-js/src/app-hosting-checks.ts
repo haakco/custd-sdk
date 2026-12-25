@@ -24,6 +24,10 @@ export const APP_HOSTING_PROBLEM_CODES = {
   logHistoryTooOld: "log_history_too_old",
   /** Malformed start, end or limit parameters on a log-history request. */
   invalidLogHistoryRange: "invalid_log_history_range",
+  /** A usage range the API does not offer. */
+  invalidUsageRange: "invalid_usage_range",
+  /** A live usage speed the API does not offer. */
+  invalidUsageSpeed: "invalid_usage_speed",
   /** A database restore without confirm: true. */
   databaseRestoreNotConfirmed: "database_restore_not_confirmed",
   /** Hosting's refusal of a database restore, in its words. */

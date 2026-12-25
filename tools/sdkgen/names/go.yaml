@@ -367,6 +367,8 @@ operations:
     method: GiveServerCredential
     args: [AppHostingEnvironment, X-Custd-Owning-User-UUID]
   getAppHostingStatus: {method: Status, args: [AppHostingEnvironment]}
+  getAppHostingUsage: {method: Usage, args: [AppHostingEnvironment, range]}
+  getAppHostingUsageLive: {method: UsageLive, args: [AppHostingEnvironment, speed]}
   # app_hosting_databases
   restoreAppHostingBucketObject: {method: RestoreBucketObject, args: [AppHostingEnvironment, body], validate: true}
   listAppHostingBucketVersions:
@@ -1087,6 +1089,15 @@ operations:
   deleteParser: {method: Delete}
 
 types:
+  # What one system uses, whether it is a hosted app or a client's own system.
+  admin-api:ResourceUsageLiveSource: ResourceUsageSource
+  admin-api:ResourceUsageReportSource: ResourceUsageSource
+  admin-api:ResourceUsageLiveState: ResourceUsageState
+  admin-api:ResourceUsagePartState: ResourceUsageState
+  admin-api:GetAppHostingUsageLiveSpeed: ResourceUsageSpeed
+  admin-api:GetAppHostingUsageRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
+  admin-api:ResourceUsageReportRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
+  admin-api:SiteWarmPage: AdminSiteWarmPage
   admin-api:AccessLogHourReplay: AdminAccessLogHourReplay
   admin-api:AccessLogHourReplayPreviousStatus: {name: AdminAccessLogHourStatus, prefix: AdminAccessLogHour}
   admin-api:AccessLogHourReplayRequest: adminAccessLogHourReplayRequest
@@ -2241,7 +2252,7 @@ types:
     fields: {last24h: Last24h, last30d: Last30d, last7d: Last7d}
   admin-api:SiteWarming:
     name: AdminSiteWarming
-    fields: {unwarmedResponseMs: UnwarmedResponseMs, warmedResponseMs: WarmedResponseMs}
+    fields: {unwarmedResponseMs: UnwarmedResponseMs, warmedResponseMs: WarmedResponseMs, cachedResponseMs: CachedResponseMs, uncachedResponseMs: UncachedResponseMs}
   admin-api:SiteWebDomain: AdminSiteWebDomain
   admin-api:SiteWebDomainInventoryState: AdminSiteInventoryState
   admin-api:SiteWebDomainRole: AdminSiteWebRole

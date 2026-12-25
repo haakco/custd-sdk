@@ -140,6 +140,7 @@ SiteFindingRule = Literal[
     "image.not-lazy",
     "http.no-compression",
     "cache.static-assets",
+    "cache.page-refused",
     "ai.js-required",
     "ai.answer-bot-blocked",
     "ai.training-bot-blocked",
@@ -250,6 +251,7 @@ SITE_RULE_IMAGE_DIMENSIONS: Final = "image.missing-dimensions"
 SITE_RULE_IMAGE_NOT_LAZY: Final = "image.not-lazy"
 SITE_RULE_NO_COMPRESSION: Final = "http.no-compression"
 SITE_RULE_STATIC_CACHE: Final = "cache.static-assets"
+SITE_RULE_CACHE_PAGE_REFUSED: Final = "cache.page-refused"
 SITE_RULE_JS_REQUIRED: Final = "ai.js-required"
 SITE_RULE_ANSWER_BOT_BLOCKED: Final = "ai.answer-bot-blocked"
 SITE_RULE_TRAINING_BLOCKED: Final = "ai.training-bot-blocked"
@@ -575,6 +577,7 @@ SitePageRecheckFixedRules = Literal[
     "image.not-lazy",
     "http.no-compression",
     "cache.static-assets",
+    "cache.page-refused",
     "ai.js-required",
     "ai.answer-bot-blocked",
     "ai.training-bot-blocked",
@@ -688,6 +691,7 @@ SitePageRecheckOpenRules = Literal[
     "image.not-lazy",
     "http.no-compression",
     "cache.static-assets",
+    "cache.page-refused",
     "ai.js-required",
     "ai.answer-bot-blocked",
     "ai.training-bot-blocked",
@@ -879,6 +883,9 @@ SiteTrafficDayCoverage = Literal["complete", "partial", "missing"]
 SITE_TRAFFIC_DAY_COMPLETE: Final = "complete"
 SITE_TRAFFIC_DAY_PARTIAL: Final = "partial"
 SITE_TRAFFIC_DAY_MISSING: Final = "missing"
+
+# Site warm page cache status.
+SiteWarmPageCacheStatus = Literal["hit", "miss", "unknown"]
 
 # Site web domain sitemap status.
 SiteWebInventoryStatus = Literal["pending", "done", "partial", "unavailable", "failed"]
@@ -2345,10 +2352,26 @@ class SiteTLS(TypedDict):
     validTo: NotRequired[str]
 
 
+class SiteWarmPage(TypedDict):
+    """Site warm page."""
+
+    url: str
+    stopped: bool
+    cacheStatus: NotRequired[SiteWarmPageCacheStatus]
+    lastFailure: NotRequired[str]
+    lastWarmedAt: NotRequired[str]
+
+
 class SiteWarming(TypedDict):
     """Site warming."""
 
+    # Average when a cache answered
+    cachedResponseMs: NotRequired[int]
     lastWarmedAt: NotRequired[str]
+    # Top pages kept in cache in warm mode
+    pages: NotRequired[list[SiteWarmPage]]
+    # Average when the site itself answered
+    uncachedResponseMs: NotRequired[int]
     unwarmedResponseMs: NotRequired[int]
     warmedResponseMs: NotRequired[int]
 
@@ -4385,7 +4408,8 @@ class SiteDomainAdminClient:
         http_expectations: SiteHTTPExpectations | None = None,
         company_slug: str | None = None,
     ) -> SiteDomain:
-        """Pause a domain's checks, check its uptime and certificate, or also keep its home page warm.
+        """Pause a domain's checks, check its uptime and certificate, or also keep its home page and top pages
+        warm.
 
         ``domain_uuid``: Site domain UUID.
         ``http_expectations``: Omit to keep settings; send an empty object to clear.

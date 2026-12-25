@@ -277,7 +277,13 @@ class SiteDomainResponsesTest(unittest.TestCase):
         self.assertEqual(1, domain["audit"]["lastSummary"]["high"])
         self.assertEqual("down", domain["checks"]["uptime"]["status"])
         self.assertEqual(3, domain["checks"]["openIncident"]["failedChecks"])
-        self.assertEqual(840, domain["checks"]["warming"]["unwarmedResponseMs"])
+        warming = domain["checks"]["warming"]
+        self.assertEqual(840, warming["unwarmedResponseMs"])
+        self.assertEqual(0, warming["cachedResponseMs"])
+        self.assertNotIn("uncachedResponseMs", warming)
+        self.assertEqual([False, True], [page["stopped"] for page in warming["pages"]])
+        self.assertEqual("hit", warming["pages"][0]["cacheStatus"])
+        self.assertEqual("HTTP 403", warming["pages"][1]["lastFailure"])
 
     def test_decodes_the_company_domain_that_verifies_a_domain(self) -> None:
         domains, _ = site_domains(200, FIXTURES["companyDomainVerifiedDomain"])
@@ -711,7 +717,7 @@ class SiteIndexNowTest(unittest.TestCase):
 
 class SiteRuleIdsTest(unittest.TestCase):
     def test_rule_ids_are_unique_and_cover_check_rules(self) -> None:
-        self.assertEqual(109, len(SITE_RULE_IDS))
+        self.assertEqual(110, len(SITE_RULE_IDS))
         self.assertEqual(len(SITE_RULE_IDS), len(set(SITE_RULE_IDS)))
         self.assertIn("tls.expiring-soon", SITE_RULE_IDS)
         self.assertIn("lighthouse.mobile-score-drop", SITE_RULE_IDS)

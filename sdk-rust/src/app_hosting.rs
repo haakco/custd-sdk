@@ -18,6 +18,10 @@ pub const APP_HOSTING_LOG_HISTORY_RANGE_TOO_LONG_CODE: &str = "log_history_range
 pub const APP_HOSTING_LOG_HISTORY_TOO_OLD_CODE: &str = "log_history_too_old";
 /// Malformed start, end or limit parameters on a log-history request.
 pub const APP_HOSTING_INVALID_LOG_HISTORY_RANGE_CODE: &str = "invalid_log_history_range";
+/// A usage range the API does not offer.
+pub const APP_HOSTING_INVALID_USAGE_RANGE_CODE: &str = "invalid_usage_range";
+/// A live usage speed the API does not offer.
+pub const APP_HOSTING_INVALID_USAGE_SPEED_CODE: &str = "invalid_usage_speed";
 /// A database restore without `confirm: true`.
 pub const APP_HOSTING_DATABASE_RESTORE_NOT_CONFIRMED_CODE: &str = "database_restore_not_confirmed";
 /// Hosting refused a database restore, in its own words.

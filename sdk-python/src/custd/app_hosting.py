@@ -92,6 +92,21 @@ AppHostingStatusReasonCode = Literal[
 # App hosting status state.
 AppHostingStatusState = Literal["provisioning", "applying", "ready", "failed", "removing", "removed"]
 
+# A new sample about every 10, 15 or 30 seconds.
+ResourceUsageSpeed = Literal["fastest", "standard", "relaxed"]
+
+# The window, ending now.
+ResourceUsageRange = Literal["1h", "6h", "24h", "7d", "30d"]
+
+# Resource usage event kind.
+ResourceUsageEventKind = Literal["deployment", "restart", "throttled", "oomKill"]
+
+# Resource usage live source.
+ResourceUsageSource = Literal["hosted_app", "own_system"]
+
+# Resource usage live state.
+ResourceUsageState = Literal["measured", "partial", "stale", "unavailable"]
+
 
 class AppHostingBackupSource(TypedDict):
     """App hosting backup source."""
@@ -823,6 +838,80 @@ class AppHostingStatus(TypedDict):
     sourceCommitSha: NotRequired[str]
 
 
+class ResourceUsageEvent(TypedDict):
+    """Resource usage event."""
+
+    time: str
+    kind: ResourceUsageEventKind
+    label: str
+
+
+class ResourceUsageLimits(TypedDict):
+    """Resource usage limits."""
+
+    cpuCores: NotRequired[float]
+    memoryBytes: NotRequired[float]
+    storageBytes: NotRequired[float]
+
+
+class ResourceUsagePoint(TypedDict):
+    """Resource usage point."""
+
+    time: str
+    cpuCores: NotRequired[float]
+    # The highest CPU inside the step this point covers.
+    cpuPeakCores: NotRequired[float]
+    memoryBytes: NotRequired[float]
+    # The highest memory inside the step this point covers.
+    memoryPeakBytes: NotRequired[float]
+    networkReceivedBytesPerSec: NotRequired[float]
+    networkSentBytesPerSec: NotRequired[float]
+    storageUsedBytes: NotRequired[float]
+
+
+class ResourceUsagePart(TypedDict):
+    """Resource usage part."""
+
+    # Stable within one system.
+    key: str
+    label: str
+    kind: str
+    state: ResourceUsageState
+    current: ResourceUsagePoint
+    limits: ResourceUsageLimits
+    # Oldest first; only in a report.
+    history: NotRequired[list[ResourceUsagePoint]]
+    measuredAt: NotRequired[str]
+
+
+class ResourceUsageLive(TypedDict):
+    """Resource usage live."""
+
+    source: ResourceUsageSource
+    state: ResourceUsageState
+    # Ask again at this time; asking sooner answers the same sample.
+    nextSampleAt: str
+    intervalSeconds: int
+    total: ResourceUsagePart
+    parts: list[ResourceUsagePart]
+    # The last few minutes, oldest first, to start a live chart.
+    recent: list[ResourceUsagePoint]
+    measuredAt: NotRequired[str]
+
+
+class ResourceUsageReport(TypedDict):
+    """Resource usage report."""
+
+    source: ResourceUsageSource
+    range: ResourceUsageRange
+    start: str
+    end: str
+    stepSeconds: int
+    total: ResourceUsagePart
+    parts: list[ResourceUsagePart]
+    events: list[ResourceUsageEvent]
+
+
 class AppHostingEnvironment(TypedDict):
     """The parameters that say what a call reads or changes."""
 
@@ -1199,6 +1288,36 @@ class AppHostingClient:
                 self._api,
                 "GET",
                 f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/status",
+            ),
+        )
+
+    def usage(self, env: AppHostingEnvironment, range: ResourceUsageRange | None = None) -> ResourceUsageReport:
+        """Read the app's CPU, memory and storage over time.
+
+        ``range``: The window, ending now. Default 24h.
+        """
+        return decode(
+            ResourceUsageReport,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/usage",
+                query={"range": range},
+            ),
+        )
+
+    def usage_live(self, env: AppHostingEnvironment, speed: ResourceUsageSpeed | None = None) -> ResourceUsageLive:
+        """Read the app's current CPU and memory.
+
+        ``speed``: A new sample about every 10, 15 or 30 seconds. Default standard.
+        """
+        return decode(
+            ResourceUsageLive,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/usage/live",
+                query={"speed": speed},
             ),
         )
 

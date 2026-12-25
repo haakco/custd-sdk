@@ -15,7 +15,7 @@ final readonly class CleanupJobCreateRequest
      * @param CleanupJobRequestMode::* $mode
      * @param list<string> $approvedS3Prefixes At least 1 item.
      * @param list<CleanupJetStream> $jetStream At least 1 item.
-     * @param string|null $tenantSlug Required for a cross-tenant operator.
+     * @param string|null $tenantSlug An operator may leave it to X-Custd-Effective-Company.
      */
     public function __construct(
         public string $mode,

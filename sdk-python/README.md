@@ -382,6 +382,22 @@ service default (the trailing 30 days) and an omitted `limit` uses
 `USAGE_DEFAULT_LIMIT`; a limit outside `1..USAGE_MAX_LIMIT` raises before a
 request is sent.
 
+## App usage
+
+`client.app_hosting.usage` reads what a hosted app used over the last hour, 6 or 24 hours, 7 or 30 days: CPU, memory, storage and network
+for the whole app and each part, with its limits, deploys and restarts. `usage_live` reads what it uses right now. A reading that is missing is
+an absent key, never zero.
+
+`watch_resource_usage` reads live usage each time a new sample is due, until `stop` is set or the loop ends:
+
+```python
+stop = threading.Event()
+for live in watch_resource_usage(lambda: client.app_hosting.usage_live(env), stop=stop, on_error=print):
+    show(live)
+```
+
+With `on_error` the watch goes on after a failed read; without it, the failed read raises.
+
 ## Operations, measurement and notifications
 
 These surfaces have typed calls. Responses are named `TypedDict` DTOs and a JSON

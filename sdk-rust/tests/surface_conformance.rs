@@ -422,8 +422,8 @@ fn describes_acting_company(description: &Value, id: &str) -> bool {
     parameters.into_iter().any(|p| p["name"] == "companySlug")
 }
 
-/// Billing calls name the acting company in `companySlug` exactly where Custd reads it. Purchase
-/// handoffs and capacity offers act for no other company.
+/// Billing calls name the acting company in `companySlug` exactly where Custd reads it. A capacity
+/// offer acts for no other company.
 #[test]
 fn every_billing_row_names_the_acting_company() {
     let billing: Vec<Row> = rows()

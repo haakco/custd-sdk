@@ -6310,10 +6310,20 @@
     "last7d",
     "last30d"
   ],
+  "Admin\\SiteDomain\\SiteWarmPage": [
+    "stopped",
+    "url",
+    "cacheStatus",
+    "lastFailure",
+    "lastWarmedAt"
+  ],
   "Admin\\SiteDomain\\SiteWarming": [
     "lastWarmedAt",
     "unwarmedResponseMs",
-    "warmedResponseMs"
+    "warmedResponseMs",
+    "cachedResponseMs",
+    "pages",
+    "uncachedResponseMs"
   ],
   "Admin\\SiteDomain\\SiteWebDomain": [
     "domain",
@@ -10318,6 +10328,56 @@
     "sourceRange",
     "warnings",
     "windowCoverage"
+  ],
+  "ResourceUsage\\Event": [
+    "kind",
+    "label",
+    "time"
+  ],
+  "ResourceUsage\\Limits": [
+    "cpuCores",
+    "memoryBytes",
+    "storageBytes"
+  ],
+  "ResourceUsage\\Live": [
+    "intervalSeconds",
+    "nextSampleAt",
+    "parts",
+    "recent",
+    "source",
+    "state",
+    "total",
+    "measuredAt"
+  ],
+  "ResourceUsage\\Part": [
+    "current",
+    "key",
+    "kind",
+    "label",
+    "limits",
+    "state",
+    "history",
+    "measuredAt"
+  ],
+  "ResourceUsage\\Point": [
+    "time",
+    "cpuCores",
+    "cpuPeakCores",
+    "memoryBytes",
+    "memoryPeakBytes",
+    "networkReceivedBytesPerSec",
+    "networkSentBytesPerSec",
+    "storageUsedBytes"
+  ],
+  "ResourceUsage\\Report": [
+    "end",
+    "events",
+    "parts",
+    "range",
+    "source",
+    "start",
+    "stepSeconds",
+    "total"
   ],
   "Schemas\\DryRunSchemaRequest": [
     "slug",

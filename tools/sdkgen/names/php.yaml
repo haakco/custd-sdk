@@ -344,6 +344,8 @@ operations:
   setAppHostingSecret: {method: setSecret, flatten: true}
   giveAppHostingServerCredential: {method: giveServerCredential}
   getAppHostingStatus: {method: status}
+  getAppHostingUsage: {method: usage}
+  getAppHostingUsageLive: {method: usageLive}
   restoreAppHostingBucketObject: {method: restoreBucketObject}
   listAppHostingBucketVersions: {method: listBucketVersions, objects: {query: {class: AppHosting\BucketVersionQuery, names: {prefix: prefix, keyMarker: keyMarker, versionIdMarker: versionIdMarker, limit: limit}}}}
   listAppHostingDatabaseBackupSources: {method: databaseBackupSources}
@@ -947,6 +949,21 @@ operations:
   deleteParser: {method: delete}
 
 types:
+  # What one system uses, whether it is a hosted app or a client's own system.
+  admin-api:ResourceUsageLiveSource: ResourceUsage\Source
+  admin-api:ResourceUsageReportSource: ResourceUsage\Source
+  admin-api:ResourceUsageLiveState: ResourceUsage\State
+  admin-api:ResourceUsagePartState: ResourceUsage\State
+  admin-api:GetAppHostingUsageLiveSpeed: ResourceUsage\Speed
+  admin-api:ResourceUsageEventKind: ResourceUsage\EventKind
+  admin-api:ResourceUsageEvent: ResourceUsage\Event
+  admin-api:ResourceUsageLimits: ResourceUsage\Limits
+  admin-api:ResourceUsageLive: ResourceUsage\Live
+  admin-api:ResourceUsagePart: ResourceUsage\Part
+  admin-api:ResourceUsagePoint: ResourceUsage\Point
+  admin-api:ResourceUsageReport: ResourceUsage\Report
+  admin-api:GetAppHostingUsageRange: {name: ResourceUsage\Range, values: {"1h": HOUR, "6h": SIX_HOURS, "24h": DAY, "7d": WEEK, "30d": MONTH}}
+  admin-api:ResourceUsageReportRange: {name: ResourceUsage\Range, values: {"1h": HOUR, "6h": SIX_HOURS, "24h": DAY, "7d": WEEK, "30d": MONTH}}
   admin-api:AccessLogHourReplayPreviousStatus: Admin\SiteDomain\AccessLogHourStatus
   admin-api:AccountingContract: Admin\ReportingPack\AccountingContract
   admin-api:AccountingEvidenceCreateRequestKind: Admin\Accounting\AccountingEvidenceKind

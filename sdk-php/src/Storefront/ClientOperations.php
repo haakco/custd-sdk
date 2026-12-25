@@ -465,7 +465,8 @@ trait ClientOperations
         return PurchaseHandoff::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/storefronts/' . Path::segment($storefront) . '/purchase-handoffs',
-            body: $request->serialise(),
+            ['companySlug' => $this->actingCompany()],
+            $request->serialise(),
         ));
     }
 
@@ -480,6 +481,7 @@ trait ClientOperations
         return PurchaseHandoff::fromPayload($this->http->object(
             'GET',
             '/api/v1/billing/storefronts/' . Path::segment($storefront) . '/purchase-handoffs/' . Path::segment($handoffUuid),
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 
@@ -494,6 +496,7 @@ trait ClientOperations
         return PurchaseHandoff::fromPayload($this->http->object(
             'POST',
             '/api/v1/billing/storefronts/' . Path::segment($storefront) . '/purchase-handoffs/' . Path::segment($handoffUuid) . '/cancel',
+            ['companySlug' => $this->actingCompany()],
         ));
     }
 

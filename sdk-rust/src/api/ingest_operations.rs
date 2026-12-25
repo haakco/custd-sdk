@@ -69,7 +69,7 @@ pub struct CleanupJobCreateRequest {
     pub mode: String,
     #[serde(default)]
     pub reason: String,
-    /// Required for a cross-tenant operator.
+    /// An operator may leave it to X-Custd-Effective-Company.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tenant_slug: Option<String>,
 }

@@ -217,7 +217,7 @@ export class StorefrontClient {
      */
     async createPurchaseHandoff(storefront, body, options) {
         const sent = validateAmount(body);
-        return validateAmount(await this.request("POST", apiPath("/billing/storefronts/{storefront}/purchase-handoffs", { storefront }), sent, options));
+        return validateAmount(await this.request("POST", apiPath("/billing/storefronts/{storefront}/purchase-handoffs", { storefront }, { companySlug: options?.companySlug || this.actingCompanySlug }), sent, options));
     }
     /**
      * Get a purchase handoff.
@@ -225,7 +225,7 @@ export class StorefrontClient {
      * @param handoff Purchase handoff UUID.
      */
     async getPurchaseHandoff(storefront, handoff, options) {
-        return validateAmount(await this.request("GET", apiPath("/billing/storefronts/{storefront}/purchase-handoffs/{handoff}", { storefront, handoff }), undefined, options));
+        return validateAmount(await this.request("GET", apiPath("/billing/storefronts/{storefront}/purchase-handoffs/{handoff}", { storefront, handoff }, { companySlug: options?.companySlug || this.actingCompanySlug }), undefined, options));
     }
     /**
      * Cancel a purchase handoff.
@@ -233,7 +233,7 @@ export class StorefrontClient {
      * @param handoff Purchase handoff UUID.
      */
     async cancelPurchaseHandoff(storefront, handoff, options) {
-        return validateAmount(await this.request("POST", apiPath("/billing/storefronts/{storefront}/purchase-handoffs/{handoff}/cancel", { storefront, handoff }), undefined, options));
+        return validateAmount(await this.request("POST", apiPath("/billing/storefronts/{storefront}/purchase-handoffs/{handoff}/cancel", { storefront, handoff }, { companySlug: options?.companySlug || this.actingCompanySlug }), undefined, options));
     }
     /**
      * Get the receipt template of a storefront.

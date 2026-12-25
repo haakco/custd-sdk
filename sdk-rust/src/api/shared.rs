@@ -5215,12 +5215,61 @@ pub struct SiteUptimeWindows {
     pub last30d: SiteUptimeWindow,
 }
 
+/// Site warm page.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteWarmPage {
+    pub url: String,
+    pub stopped: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_status: Option<SiteWarmPageCacheStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_failure: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_warmed_at: Option<String>,
+}
+
+/// Site warm page cache status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteWarmPageCacheStatus {
+    #[serde(rename = "hit")]
+    Hit,
+    #[serde(rename = "miss")]
+    Miss,
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+impl SiteWarmPageCacheStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Hit => "hit",
+            Self::Miss => "miss",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
 /// Site warming.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteWarming {
+    /// Average when a cache answered
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached_response_ms: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_warmed_at: Option<String>,
+    /// Top pages kept in cache in warm mode
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub pages: Vec<SiteWarmPage>,
+    /// Average when the site itself answered
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncached_response_ms: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unwarmed_response_ms: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

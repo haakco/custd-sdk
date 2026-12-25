@@ -739,6 +739,89 @@ export type AppHostingStorageVolume = {
   sizeMib: number;
 };
 
+/** A new sample about every 10, 15 or 30 seconds. */
+export type ResourceUsageSpeed = "fastest" | "standard" | "relaxed";
+
+/** The window, ending now. */
+export type ResourceUsageRange = "1h" | "6h" | "24h" | "7d" | "30d";
+
+/** Resource usage event. */
+export type ResourceUsageEvent = {
+  time: string;
+  kind: ResourceUsageEventKind;
+  label: string;
+};
+
+/** Resource usage event kind. */
+export type ResourceUsageEventKind = "deployment" | "restart" | "throttled" | "oomKill";
+
+/** Resource usage limits. */
+export type ResourceUsageLimits = {
+  cpuCores?: number;
+  memoryBytes?: number;
+  storageBytes?: number;
+};
+
+/** Resource usage live. */
+export type ResourceUsageLive = {
+  source: ResourceUsageSource;
+  state: ResourceUsageState;
+  /** Ask again at this time; asking sooner answers the same sample. */
+  nextSampleAt: string;
+  intervalSeconds: number;
+  total: ResourceUsagePart;
+  parts: ResourceUsagePart[];
+  /** The last few minutes, oldest first, to start a live chart. */
+  recent: ResourceUsagePoint[];
+  measuredAt?: string;
+};
+
+/** Resource usage live source. */
+export type ResourceUsageSource = "hosted_app" | "own_system";
+
+/** Resource usage live state. */
+export type ResourceUsageState = "measured" | "partial" | "stale" | "unavailable";
+
+/** Resource usage part. */
+export type ResourceUsagePart = {
+  /** Stable within one system. */
+  key: string;
+  label: string;
+  kind: string;
+  state: ResourceUsageState;
+  current: ResourceUsagePoint;
+  limits: ResourceUsageLimits;
+  /** Oldest first; only in a report. */
+  history?: ResourceUsagePoint[];
+  measuredAt?: string;
+};
+
+/** Resource usage point. */
+export type ResourceUsagePoint = {
+  time: string;
+  cpuCores?: number;
+  /** The highest CPU inside the step this point covers. */
+  cpuPeakCores?: number;
+  memoryBytes?: number;
+  /** The highest memory inside the step this point covers. */
+  memoryPeakBytes?: number;
+  networkReceivedBytesPerSec?: number;
+  networkSentBytesPerSec?: number;
+  storageUsedBytes?: number;
+};
+
+/** Resource usage report. */
+export type ResourceUsageReport = {
+  source: ResourceUsageSource;
+  range: ResourceUsageRange;
+  start: string;
+  end: string;
+  stepSeconds: number;
+  total: ResourceUsagePart;
+  parts: ResourceUsagePart[];
+  events: ResourceUsageEvent[];
+};
+
 /** The company and app environment a hosting call acts on. */
 export type AppHostingEnvironment = {
   /** The company that owns the project environment. */
@@ -794,6 +877,8 @@ const appHostingLogHistoryLists = ["entries", "entries[].lines"];
 const appHostingLogsLists = ["entries", "entries[].lines"];
 const appHostingResourceStatusLists = ["databases", "databases[].extensions", "buckets"];
 const appHostingScheduleJobsLists = ["jobs", "runs"];
+const resourceUsageReportLists = ["total.history", "parts", "parts[].history", "events"];
+const resourceUsageLiveLists = ["total.history", "parts", "parts[].history", "recent"];
 const appHostingBucketObjectVersionPageLists = ["versions"];
 const appHostingDatabaseBackupSourceListLists = ["sources"];
 const appHostingDatabaseExportListLists = ["exports"];
@@ -1275,6 +1360,54 @@ export class AppHostingClient {
       }),
       undefined,
       options,
+    );
+  }
+
+  /**
+   * Read the app's CPU, memory and storage over time.
+   * @param range The window, ending now. Default 24h.
+   */
+  async usage(
+    env: AppHostingEnvironment,
+    range?: ResourceUsageRange,
+    options?: RequestOptions,
+  ): Promise<ResourceUsageReport> {
+    return fillLists(
+      await this.request<ResourceUsageReport>(
+        "GET",
+        apiPath(
+          "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/usage",
+          { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+          { range },
+        ),
+        undefined,
+        options,
+      ),
+      resourceUsageReportLists,
+    );
+  }
+
+  /**
+   * Read the app's current CPU and memory.
+   * @param speed A new sample about every 10, 15 or 30 seconds. Default standard.
+   */
+  async usageLive(
+    env: AppHostingEnvironment,
+    speed?: ResourceUsageSpeed,
+    options?: RequestOptions,
+  ): Promise<ResourceUsageLive> {
+    return fillLists(
+      await this.request<ResourceUsageLive>(
+        "GET",
+        apiPath(
+          "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/usage/live",
+          { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+          { speed },
+        ),
+        undefined,
+        options,
+      ),
+      resourceUsageLiveLists,
     );
   }
 

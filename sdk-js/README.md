@@ -750,6 +750,22 @@ service default (the trailing 30 days) and an omitted `limit` uses
 `USAGE_DEFAULT_LIMIT`; a limit outside `1..USAGE_MAX_LIMIT` rejects before a
 request is sent.
 
+## App usage
+
+`client.appHosting.usage` reads what a hosted app used over the last hour, 6 or 24 hours, 7 or 30 days: CPU, memory, storage and network
+for the whole app and each part, with its limits, deploys and restarts. `usageLive` reads what it uses right now. A reading that is missing is
+left out, never zero.
+
+`watchResourceUsage` reads live usage each time a new sample is due, until the signal aborts or the loop ends:
+
+```ts
+const read = (signal?: AbortSignal) => client.appHosting.usageLive(env, "standard", { signal });
+for await (const live of watchResourceUsage(read, { signal, onError: console.error })) show(live);
+```
+
+With `onError` the watch goes on after a failed read; without it, the failed read throws. In React, use
+`useAppHostingUsageLive` from `@haakco/custd-sdk-react`.
+
 ## Auth-project admin helpers
 
 `client.admin.authProjects` manages Custd projects, their environments, and the

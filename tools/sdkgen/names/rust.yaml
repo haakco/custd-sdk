@@ -185,6 +185,8 @@ operations:
   getAppHostingScheduleRunLog: {method: app_hosting_schedule_run_log}
   setAppHostingSecret: {flatten: true}
   getAppHostingStatus: {method: app_hosting_status}
+  getAppHostingUsage: {method: app_hosting_usage}
+  getAppHostingUsageLive: {method: app_hosting_usage_live}
   restoreAppHostingBucketObject: {prepare: check_bucket_restore_request(request)}
   listAppHostingBucketVersions: {query: AppHostingBucketVersionQuery, prepare: check_bucket_version_query(query)}
   listAppHostingDatabaseExports: {method: app_hosting_database_exports}
@@ -336,6 +338,14 @@ operations:
   exportOrganisationFiles: {result: AppFileDownload}
 
 types:
+  # What one system uses, whether it is a hosted app or a client's own system.
+  admin-api:ResourceUsageLiveSource: ResourceUsageSource
+  admin-api:ResourceUsageReportSource: ResourceUsageSource
+  admin-api:ResourceUsageLiveState: ResourceUsageState
+  admin-api:ResourceUsagePartState: ResourceUsageState
+  admin-api:GetAppHostingUsageLiveSpeed: ResourceUsageSpeed
+  admin-api:GetAppHostingUsageRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
+  admin-api:ResourceUsageReportRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
   admin-api:AccountingContract: ReportingPackAccountingContract
   admin-api:AccountingEvidenceCreateRequestKind: AccountingEvidenceKind
   admin-api:AccountingEvidenceCreateRequestTargetKind: AccountingEvidenceKind

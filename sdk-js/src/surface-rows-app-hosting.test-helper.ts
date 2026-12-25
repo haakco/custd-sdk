@@ -109,6 +109,18 @@ export const appHostingRows: RowArea = {
         }),
     },
     {
+      id: `app-delivery GET ${root}/usage`,
+      params,
+      query: { range: "24h" },
+      call: (c) => c.custd.appHosting.usage(env, "24h"),
+    },
+    {
+      id: `app-delivery GET ${root}/usage/live`,
+      params,
+      query: { speed: "fastest" },
+      call: (c) => c.custd.appHosting.usageLive(env, "fastest"),
+    },
+    {
       id: `app-delivery POST ${root}/database-restores`,
       params,
       call: (c) => c.custd.appHosting.requestAppHostingDatabaseRestore(env, { exportId: "exp-1", confirm: true }),

@@ -7,6 +7,10 @@ declare(strict_types=1);
 namespace HaakCo\Custd\AppHosting;
 
 use HaakCo\Custd\Path;
+use HaakCo\Custd\ResourceUsage\Live;
+use HaakCo\Custd\ResourceUsage\Range;
+use HaakCo\Custd\ResourceUsage\Report;
+use HaakCo\Custd\ResourceUsage\Speed;
 
 /**
  * Hosted application environments: deploys, domains, logs, schedules and secrets.
@@ -362,6 +366,34 @@ trait ClientOperations
         return Status::fromPayload($this->http->object(
             'GET',
             '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/status',
+        ));
+    }
+
+    /**
+     * Read the app's CPU, memory and storage over time.
+     *
+     * @param Range::*|null $range The window, ending now. Default 24h.
+     */
+    public function usage(Environment $environment, ?string $range = null): Report
+    {
+        return Report::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/usage',
+            ['range' => $range],
+        ));
+    }
+
+    /**
+     * Read the app's current CPU and memory.
+     *
+     * @param Speed::*|null $speed A new sample about every 10, 15 or 30 seconds. Default standard.
+     */
+    public function usageLive(Environment $environment, ?string $speed = null): Live
+    {
+        return Live::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/usage/live',
+            ['speed' => $speed],
         ));
     }
 

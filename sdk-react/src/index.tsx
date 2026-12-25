@@ -175,6 +175,7 @@ export {
   type UseChannelOptions,
   useChannel,
 } from "./app-channel.js";
+export { appHostingUsageQueryKeys, useAppHostingUsage, useAppHostingUsageLive } from "./app-hosting-usage.js";
 export {
   ArrivalHistogram,
   type ArrivalHistogramLabels,

@@ -89,7 +89,7 @@ let receipt = site.collect_event(&CollectorEvent { /* … */ ..Default::default(
 
 A system administrator acting for a client company names it with
 `CustdClient::with_acting_company(slug)`. Billing calls send it as the `companySlug` query, except the
-purchase handoff and capacity offer calls, which act for no other company. The
+capacity offer call, which acts for no other company. The
 ingest cleanup-job calls send it as `X-Custd-Effective-Company`, and the server requires an active
 support grant for that company. Other calls never send it.
 
@@ -100,6 +100,24 @@ Event batches check that every sent event has exactly one result and that `succe
 the results. Observation imports check that every row has a result and that every accepted row
 has an `observationUuid`. An HTTP 202 on its own is not treated as success. A non-success answer
 becomes `Error::Api`, carrying its RFC 9457 problem details.
+
+### App usage
+
+`CustdClient::app_hosting_usage` reads what a hosted app used over the last hour, 6 or 24 hours, 7 or 30 days: CPU, memory, storage and network
+for the whole app and each part, with its limits, deploys and restarts. `app_hosting_usage_live` reads what it uses right now. A reading that is missing is
+`None`, never zero.
+
+`watch_resource_usage` reads live usage each time a new sample is due, until the loop ends or its `stopper()` is stopped
+from another thread. A failed read is handed over as an error and the watch goes on after one interval:
+
+```rust
+for live in custd_sdk::watch_resource_usage(|| client.app_hosting_usage_live(&environment, None)) {
+    match live {
+        Ok(live) => show(live),
+        Err(error) => eprintln!("{error}"),
+    }
+}
+```
 
 ### Machine access and request IDs
 

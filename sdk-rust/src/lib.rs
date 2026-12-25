@@ -73,6 +73,8 @@ mod native_sign_in;
 mod protected_domains;
 #[cfg(feature = "realtime")]
 mod realtime;
+mod resource_usage;
+mod rfc3339;
 mod site_ai_owner;
 mod site_collector;
 mod site_monitor_reports;
@@ -109,6 +111,7 @@ pub use app_hosting::{
     APP_HOSTING_INVALID_BUCKET_RESTORE_REQUEST_CODE, APP_HOSTING_INVALID_BUCKET_VERSION_QUERY_CODE,
     APP_HOSTING_INVALID_LIMIT_CODE, APP_HOSTING_INVALID_LOG_HISTORY_RANGE_CODE,
     APP_HOSTING_INVALID_SCHEDULE_KEY_CODE, APP_HOSTING_INVALID_SCHEDULE_RUN_CODE,
+    APP_HOSTING_INVALID_USAGE_RANGE_CODE, APP_HOSTING_INVALID_USAGE_SPEED_CODE,
     APP_HOSTING_LOG_HISTORY_RANGE_TOO_LONG_CODE, APP_HOSTING_LOG_HISTORY_TOO_OLD_CODE,
     APP_HOSTING_NO_DATABASE_CODE, APP_HOSTING_NOT_PER_ORG_DATABASE_CODE,
     APP_HOSTING_NOT_PROVISIONED_CODE, APP_HOSTING_ORG_DB_NOT_READY_CODE,
@@ -222,6 +225,7 @@ pub use realtime::{
     APP_REALTIME_PATH, ChannelChange, RealtimeChannelConfig, RealtimeChannelSubscriber,
     app_realtime_url,
 };
+pub use resource_usage::{ResourceUsageStopper, ResourceUsageWatch, watch_resource_usage};
 pub use site_ai_owner::{SiteAIOwnerSession, redeem_site_ai_owner_handoff};
 pub use site_collector::{
     ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode, SiteCollector, hash_user_key,

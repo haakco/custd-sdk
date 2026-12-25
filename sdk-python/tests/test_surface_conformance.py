@@ -454,6 +454,14 @@ ROUTES: dict[str, RouteCase] = {
             APP_HOSTING_ENV, {"start": "2026-12-08T10:00:00Z", "end": "2026-12-08T11:00:00Z", "limit": 50}
         ),
     ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/usage": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/usage",
+        lambda c: c.app_hosting.usage(APP_HOSTING_ENV, "24h"),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/usage/live": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/usage/live",
+        lambda c: c.app_hosting.usage_live(APP_HOSTING_ENV, "fastest"),
+    ),
     f"app-delivery POST {APP_HOSTING_ROUTE}/database-restores": RouteCase(
         "/api/v1/app-hosting/companies/acme/environments/env-1/database-restores",
         lambda c: c.app_hosting.request_database_restore(APP_HOSTING_ENV, {"exportId": "exp-1", "confirm": True}),

@@ -318,6 +318,8 @@ operations:
   getAppHostingLogs: {method: logs}
   getAppHostingResources: {method: resources}
   getAppHostingStatus: {method: status}
+  getAppHostingUsage: {method: usage}
+  getAppHostingUsageLive: {method: usageLive}
   deployAppHosting: {method: deploy}
   addAppHostingDomain: {method: addDomain}
   checkAppHostingDomain: {method: checkDomain}
@@ -935,6 +937,14 @@ operations:
   searchTelemetryTraces: {empty_body: true}
 
 types:
+  # What one system uses, whether it is a hosted app or a client's own system.
+  admin-api:ResourceUsageLiveSource: ResourceUsageSource
+  admin-api:ResourceUsageReportSource: ResourceUsageSource
+  admin-api:ResourceUsageLiveState: ResourceUsageState
+  admin-api:ResourceUsagePartState: ResourceUsageState
+  admin-api:GetAppHostingUsageLiveSpeed: ResourceUsageSpeed
+  admin-api:GetAppHostingUsageRange: {name: ResourceUsageRange}
+  admin-api:ResourceUsageReportRange: {name: ResourceUsageRange}
   billing:UsageScheduleConsentBasis: UsageConsentBasis
   admin-api:AppReasonCode: {name: AppReasonCode, const: APP_REASON_CODES}
   admin-api:AppItemEnvironmentLinkKind: {name: AppItemKind, const: APP_ITEM_KINDS}
