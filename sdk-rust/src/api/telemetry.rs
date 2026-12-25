@@ -418,7 +418,7 @@ pub struct ResourceUsagePeaks {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct TelemetryRoute {
     pub route: String,
-    /// Empty means every method.
+    /// Empty means every method. In an answer UNKNOWN means none was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
 }
@@ -436,7 +436,7 @@ pub struct TelemetryRuntimeHealth {
     pub error_rate: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_seen_at: Option<String>,
-    /// Empty means every method.
+    /// Empty means every method. In an answer UNKNOWN means none was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

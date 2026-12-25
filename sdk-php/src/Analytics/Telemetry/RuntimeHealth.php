@@ -15,7 +15,7 @@ final readonly class RuntimeHealth
 {
     /**
      * @param TelemetryCoverage::* $telemetryCoverage
-     * @param string|null $method Empty means every method.
+     * @param string|null $method Empty means every method. In an answer UNKNOWN means none was recorded.
      * @param list<SlowSQL> $slowSql
      */
     public function __construct(

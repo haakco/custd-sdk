@@ -766,6 +766,25 @@ for await (const live of watchResourceUsage(read, { signal, onError: console.err
 With `onError` the watch goes on after a failed read; without it, the failed read throws. In React, use
 `useAppHostingUsageLive` from `@haakco/custd-sdk-react`.
 
+## How routes run
+
+`client.analytics.getTelemetryRuntimeHealth` looks up to ten routes at once. The token needs `events.read`.
+
+```ts
+const { routes } = await client.analytics.getTelemetryRuntimeHealth({
+  serviceName: "web",
+  routes: [{ method: "GET", route: "/orders/{id}" }, { route: "/checkout" }],
+});
+```
+
+- `telemetryCoverage` says how much Custd knows about a route. `errorRate` and `p95Ms` are absent when it cannot know
+  them, never zero.
+- `serverErrors` counts answers of 500 and above. For the errors themselves, list the error issues.
+- To let a server send telemetry for one Site and do nothing else, create its OAuth client with `purposeProfile:
+  OAUTH_PURPOSE_TELEMETRY` and that `siteUuid`.
+
+In React, use `useTelemetryRuntimeHealth`.
+
 ## Own systems and stored metrics
 
 A client's own hosts, nodes, workloads and containers that send OpenTelemetry metrics can be read without hosting an

@@ -43,6 +43,31 @@ func TestTelemetryRuntimeHealthLooksUpManyRoutesAtOnce(t *testing.T) {
 	}
 }
 
+func TestTelemetryIncidentListsRouteHealthAndTheCodeOfASpan(t *testing.T) {
+	doer := newCaptureDoer(http.StatusOK, `{"anchor":"trace",
+		"health":[{"serviceName":"web","route":"/cases","telemetryCoverage":"instrumented","serverErrors":2,"slowRequests":0,"errorRate":0}],
+		"trace":{"summary":{"traceId":"t-1"},"spans":[{"spanId":"s-1","codePath":"src/cases.go","codeFunction":"Case.Close","codeLine":12,"commitSha":"abc"}]}}`)
+	incident, err := newAdminTestClient(t, doer, "http://localhost:8080").Analytics.TelemetryIncidentContext(t.Context(), TelemetryIncidentRequest{TraceID: "t-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if health := incident.Health[0]; health.ServerErrors != 2 || health.ErrorRate == nil || *health.ErrorRate != 0 || health.P95MS != nil {
+		t.Errorf("health = %+v", health)
+	}
+	if span := incident.Trace.Spans[0]; span.CodePath != "src/cases.go" || span.CodeFunction != "Case.Close" || *span.CodeLine != 12 || span.CommitSHA != "abc" {
+		t.Errorf("span = %+v", span)
+	}
+}
+
+func TestTelemetryTraceSearchCanNameOneSite(t *testing.T) {
+	doer := newCaptureDoer(http.StatusOK, `{"data":[],"count":0,"hasMore":false,"source":"postgres_raw"}`)
+	client := newAdminTestClient(t, doer, "http://localhost:8080")
+	if _, err := client.Analytics.SearchTelemetryTraces(t.Context(), TelemetryTraceFilter{SiteUUID: "site-1"}); err != nil {
+		t.Fatal(err)
+	}
+	assertSentJSON(t, doer, `{"siteUuid":"site-1"}`)
+}
+
 func TestTelemetryCredentialSendsOnlyItsPurposeAndSite(t *testing.T) {
 	doer := newCaptureDoer(http.StatusCreated, `{}`)
 	client := newAdminTestClient(t, doer, "http://localhost:8080")

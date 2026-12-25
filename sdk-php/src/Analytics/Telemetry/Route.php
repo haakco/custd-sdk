@@ -12,7 +12,7 @@ namespace HaakCo\Custd\Analytics\Telemetry;
 final readonly class Route
 {
     /**
-     * @param string|null $method Empty means every method.
+     * @param string|null $method Empty means every method. In an answer UNKNOWN means none was recorded.
      */
     public function __construct(
         public string $route,

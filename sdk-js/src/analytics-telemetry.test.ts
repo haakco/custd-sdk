@@ -50,6 +50,26 @@ describe("telemetry searches", () => {
     ]);
   });
 
+  it("reads an incident's route health as a list, and the code of a span", async () => {
+    const known = { serviceName: "api", telemetryCoverage: "instrumented", serverErrors: 2, slowRequests: 0 };
+    const answer = {
+      anchor: "trace",
+      health: [{ ...known, route: "/cases", slowSql: null }],
+      trace: { spans: [{ spanId: "s-1", codePath: "src/cases.ts", codeFunction: "Case.close", codeLine: 12 }] },
+    };
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(answer));
+    const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "token", fetch: fetchImpl });
+    const { health, trace } = await client.analytics.getTelemetryIncidentContext({ traceId: "t-1" });
+    expect(health?.map((route) => [route.serverErrors, route.p95Ms, route.slowSql])).toEqual([[2, undefined, []]]);
+    expect(trace?.spans[0]).toMatchObject({ codePath: "src/cases.ts", codeFunction: "Case.close", codeLine: 12 });
+  });
+
+  it("searches the traces of one site", async () => {
+    const { analytics, sentBody } = analyticsRecording();
+    await analytics.searchTelemetryTraces({ siteUuid: "site-1" });
+    expect(sentBody()).toEqual({ siteUuid: "site-1" });
+  });
+
   it("creates a credential that only sends the telemetry of one site", async () => {
     const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({}));
     const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "token", fetch: fetchImpl });

@@ -252,6 +252,7 @@ export { type CustdSession, CustdSessionProvider, type CustdSessionProviderProps
 export { SiteLighthousePanel, type SiteLighthousePanelProps } from "./site-lighthouse-panel.js";
 export { SiteStatusPageView, type SiteStatusPageViewProps } from "./site-status-page.js";
 export { SiteUptimePanel, type SiteUptimePanelProps } from "./site-uptime-panel.js";
+export { telemetryRuntimeHealthQueryKey, useTelemetryRuntimeHealth } from "./telemetry-runtime-health.js";
 export {
   telemetrySystemUsageQueryKeys,
   useTelemetrySystemLive,

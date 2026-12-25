@@ -577,7 +577,7 @@ class TelemetryRuntimeHealth(TypedDict):
     route: str
     errorRate: NotRequired[float]
     lastSeenAt: NotRequired[str]
-    # Empty means every method.
+    # Empty means every method. In an answer UNKNOWN means none was recorded.
     method: NotRequired[str]
     p95Ms: NotRequired[int]
     sampledRequests: NotRequired[int]
@@ -660,7 +660,7 @@ class TelemetryRoute(TypedDict):
     """Route key."""
 
     route: str
-    # Empty means every method.
+    # Empty means every method. In an answer UNKNOWN means none was recorded.
     method: NotRequired[str]
 
 

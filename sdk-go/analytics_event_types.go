@@ -416,7 +416,7 @@ type ResourceUsagePeaks struct {
 // TelemetryRoute: Route key.
 type TelemetryRoute struct {
 	Route string `json:"route"`
-	// Empty means every method.
+	// Empty means every method. In an answer UNKNOWN means none was recorded.
 	Method string `json:"method,omitempty"`
 }
 
@@ -428,7 +428,7 @@ type TelemetryRuntimeHealth struct {
 	Route             string            `json:"route"`
 	ErrorRate         *float64          `json:"errorRate,omitempty"`
 	LastSeenAt        *time.Time        `json:"lastSeenAt,omitempty"`
-	// Empty means every method.
+	// Empty means every method. In an answer UNKNOWN means none was recorded.
 	Method          string             `json:"method,omitempty"`
 	P95MS           *int64             `json:"p95Ms,omitempty"`
 	SampledRequests *int64             `json:"sampledRequests,omitempty"`

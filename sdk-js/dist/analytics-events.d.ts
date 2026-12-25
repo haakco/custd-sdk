@@ -356,7 +356,7 @@ export type ResourceUsagePeaks = {
 /** Route key. */
 export type TelemetryRoute = {
     route: string;
-    /** Empty means every method. */
+    /** Empty means every method. In an answer UNKNOWN means none was recorded. */
     method?: string;
 };
 /** Runtime health. */
@@ -368,7 +368,7 @@ export type TelemetryRuntimeHealth = {
     route: string;
     errorRate?: number;
     lastSeenAt?: string;
-    /** Empty means every method. */
+    /** Empty means every method. In an answer UNKNOWN means none was recorded. */
     method?: string;
     p95Ms?: number;
     sampledRequests?: number;

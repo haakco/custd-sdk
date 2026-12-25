@@ -1295,6 +1295,37 @@ fn runtime_health_looks_up_many_routes_at_once() {
 }
 
 #[test]
+fn an_incident_lists_route_health_and_the_code_of_a_span() {
+    let example: serde_json::Value = serde_json::from_str(include_str!(
+        "../../contract-fixtures/api/examples/getTelemetryIncidentContext.json"
+    ))
+    .unwrap();
+    let incident: custd_sdk::TelemetryIncidentContext =
+        serde_json::from_value(example["maximal"].clone()).unwrap();
+    assert_eq!(incident.health[0].server_errors, 1);
+    let span = &incident.trace.unwrap().spans[0];
+    assert_eq!(span.code_path.as_deref(), Some("example"));
+    assert_eq!(span.code_function.as_deref(), Some("example"));
+    assert_eq!(span.code_line, Some(1));
+}
+
+#[test]
+fn a_trace_search_can_name_one_site() {
+    let server = FakeServer::start(vec![answer(
+        200,
+        r#"{"data":[],"count":0,"hasMore":false,"source":"postgres_raw"}"#,
+    )]);
+    CustdClient::new(&server.base_url, "t")
+        .search_telemetry_traces(&custd_sdk::TelemetryTraceFilter {
+            site_uuid: Some("site-1".to_owned()),
+            ..Default::default()
+        })
+        .unwrap();
+    let sent: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
+    assert_eq!(sent, json!({"siteUuid": "site-1"}));
+}
+
+#[test]
 fn a_telemetry_credential_sends_only_its_purpose_and_site() {
     let server = FakeServer::start(vec![answer(201, "{}")]);
     // What the server answers is not this test's question.

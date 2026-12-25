@@ -5,15 +5,18 @@ declare(strict_types=1);
 namespace HaakCo\Custd\Tests;
 
 use HaakCo\Custd\Analytics\Telemetry\IncidentRequest;
+use HaakCo\Custd\Analytics\Telemetry\IncidentContext;
 use HaakCo\Custd\Analytics\Telemetry\LogContextRequest;
 use HaakCo\Custd\Analytics\Telemetry\LogFilter;
 use HaakCo\Custd\Analytics\Telemetry\MetricLabelMatch;
 use HaakCo\Custd\Analytics\Telemetry\MetricQuery;
 use HaakCo\Custd\Analytics\Telemetry\Route;
+use HaakCo\Custd\Analytics\Telemetry\RuntimeHealth;
 use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthLookup;
 use HaakCo\Custd\Analytics\Telemetry\SavedQueryRequest;
 use HaakCo\Custd\Analytics\Telemetry\SavedQuerySignal;
 use HaakCo\Custd\Analytics\Telemetry\SystemKind;
+use HaakCo\Custd\Analytics\Telemetry\TelemetryCoverage;
 use HaakCo\Custd\Analytics\Telemetry\SystemListQuery;
 use HaakCo\Custd\Analytics\Telemetry\TraceFilter;
 use HaakCo\Custd\CustdClient;
@@ -63,6 +66,35 @@ final class AccountHelpAndTelemetryTest extends TestCase
         self::assertStringEndsWith('/api/v1/telemetry/dependencies?from=2026-01-01T00%3A00%3A00Z', $calls[4]['url']);
     }
 
+    public function testAnIncidentListsRouteHealthAndTheCodeOfASpan(): void
+    {
+        $example = json_decode((string) file_get_contents(self::API . 'getTelemetryIncidentContext.json'), false, 512, JSON_THROW_ON_ERROR);
+        $incident = IncidentContext::fromPayload($example->maximal);
+
+        self::assertSame([1], array_map(static fn (RuntimeHealth $route): int => $route->serverErrors, $incident->health));
+        self::assertSame('example', $incident->trace?->spans[0]->codePath);
+        self::assertSame('example', $incident->trace->spans[0]->codeFunction);
+        self::assertSame(1, $incident->trace->spans[0]->codeLine);
+        self::assertSame([], IncidentContext::fromPayload($example->minimal)->health);
+    }
+
+    public function testARateThatIsNotKnownIsNull(): void
+    {
+        $health = RuntimeHealth::fromPayload((object) [
+            'serviceName' => 'api', 'route' => '/new', 'telemetryCoverage' => TelemetryCoverage::UNINSTRUMENTED, 'serverErrors' => 0, 'slowRequests' => 0,
+        ]);
+
+        self::assertNull($health->errorRate);
+        self::assertNull($health->p95Ms);
+    }
+
+    public function testErrorIssuesCanBeListedByTheirCode(): void
+    {
+        self::client($calls, ['listErrorIssues'])->adminErrorIssues()->list(codePath: 'src/Cases.php', codeFunction: 'Cases.close');
+
+        self::assertStringEndsWith('/api/v1/error-issues?codePath=src%2FCases.php&codeFunction=Cases.close', $calls[0]['url']);
+    }
+
     public function testStoredMetricsAndSystemsSendOnlyWhatIsGiven(): void
     {
         $reads = self::client($calls, ['queryTelemetryMetric', 'listTelemetrySystems', 'getTelemetrySystemUsage'])->analyticsReads();
@@ -86,8 +118,8 @@ final class AccountHelpAndTelemetryTest extends TestCase
     public function testEveryTelemetryFilterUsesItsDescribedName(): void
     {
         self::assertSame(
-            ['serviceName', 'httpRoute', 'minDurationMs', 'errorsOnly', 'from', 'to', 'limit', 'cursor'],
-            array_keys((new TraceFilter('api', '/users', 50, true, 'f', 't', 10, 'c'))->serialise()),
+            ['serviceName', 'httpRoute', 'minDurationMs', 'errorsOnly', 'from', 'to', 'limit', 'cursor', 'siteUuid'],
+            array_keys((new TraceFilter('api', '/users', 50, true, 'f', 't', 10, 'c', 's-1'))->serialise()),
         );
         self::assertSame(
             ['serviceName', 'severity', 'traceId', 'route', 'contains', 'from', 'to', 'limit', 'cursor'],

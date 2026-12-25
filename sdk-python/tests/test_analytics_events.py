@@ -343,6 +343,26 @@ class AnalyticsLogDimensionFilterTest(unittest.TestCase):
         self.assertEqual(["/cases", "/new"], [route["route"] for route in health["routes"]])
         self.assertNotIn("errorRate", health["routes"][0])
 
+    def test_an_incident_lists_route_health_and_the_code_of_a_span(self) -> None:
+        health = {"serviceName": "api", "route": "/cases", "telemetryCoverage": "instrumented", "serverErrors": 2}
+        span = {"spanId": "s-1", "codePath": "src/cases.py", "codeFunction": "Case.close", "codeLine": 12}
+        transport = FakeTransport({"anchor": "trace", "health": [health], "trace": {"spans": [span]}})
+        client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+
+        incident = client.analytics.get_telemetry_incident_context({"traceId": "t-1"})
+
+        self.assertEqual([2], [route["serverErrors"] for route in incident["health"]])
+        self.assertEqual("src/cases.py", incident["trace"]["spans"][0]["codePath"])
+        self.assertEqual(12, incident["trace"]["spans"][0]["codeLine"])
+
+    def test_a_trace_search_can_name_one_site(self) -> None:
+        transport = FakeTransport({"data": [], "count": 0, "hasMore": False, "source": "postgres_raw"})
+        client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+
+        client.analytics.search_telemetry_traces({"siteUuid": "site-1"})
+
+        self.assertEqual({"siteUuid": "site-1"}, transport.calls[0][2])
+
     def test_a_telemetry_credential_names_its_site(self) -> None:
         transport = FakeTransport({})
         client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
