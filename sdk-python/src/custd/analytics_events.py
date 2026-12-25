@@ -12,15 +12,31 @@ from ._wire import (
     segment,
     send,
 )
+from .shared_types import (
+    ResourceUsageLive,
+    ResourceUsageRange,
+    ResourceUsageReport,
+    ResourceUsageSpeed,
+    ResourceUsageState,
+)
 
 # Read path; omitted means auto.
 AnalyticsQuerySource = Literal["auto", "duckdb"]
+
+# Client system kind.
+TelemetrySystemKind = Literal["host", "node", "workload", "container"]
+
+# A counter only grows; a sum did not say if it does.
+TelemetryMetricKind = Literal["gauge", "counter", "delta", "sum"]
 
 # Range bucket source.
 AnalyticsAnswerSource = Literal["auto", "postgres", "duckdb", "rollup", "materialized"]
 
 # Saved query request signal kind.
 SavedQueryRequestSignalKind = Literal["traces", "logs", "incidents"]
+
+# Omitted: rate for a counter, else avg.
+TelemetryMetricAggregate = Literal["avg", "min", "max", "sum", "rate", "last"]
 
 # Source note source.
 TelemetrySourceNoteSource = Literal["issue", "trace", "logs", "health", "dependencies"]
@@ -146,6 +162,44 @@ class AnalyticsEventRangeQueryResponse(TypedDict):
     timing: AnalyticsEventTiming
 
 
+class TelemetrySystem(TypedDict):
+    """Client system."""
+
+    id: str
+    kind: TelemetrySystemKind
+    name: str
+    state: ResourceUsageState
+    lastSeenAt: str
+    environment: NotRequired[str]
+    # Absent until the first metrics are stored.
+    firstSeenAt: NotRequired[str]
+
+
+class TelemetrySystemLive(TypedDict):
+    """Client system live."""
+
+    system: TelemetrySystem
+    usage: ResourceUsageLive
+
+
+class ResourceUsagePeaks(TypedDict):
+    """Resource usage peaks."""
+
+    cpuCores: NotRequired[float]
+    memoryBytes: NotRequired[float]
+
+
+class TelemetrySystemUsage(TypedDict):
+    """Client system usage."""
+
+    system: TelemetrySystem
+    # The highest use inside the window.
+    peaks: ResourceUsagePeaks
+    usage: ResourceUsageReport
+    # Parts over the 50 one answer holds.
+    omittedParts: int
+
+
 class TelemetryLogContextRequest(TypedDict):
     """Context window request."""
 
@@ -245,6 +299,44 @@ class AnalyticsDashboardSummary(TypedDict):
     generatedAt: str
 
 
+class TelemetryMetricLabels(TypedDict):
+    """Label values."""
+
+    metric: str
+    values: list[str]
+    label: NotRequired[str]
+
+
+class TelemetryMetricLabelsResponse(TypedDict):
+    """Envelope label values."""
+
+    data: TelemetryMetricLabels
+    count: int
+    hasMore: bool
+    source: str
+    cursor: NotRequired[str]
+
+
+class TelemetrySystemListResponse(TypedDict):
+    """Envelope list client system."""
+
+    data: list[TelemetrySystem]
+    count: int
+    hasMore: bool
+    source: str
+    cursor: NotRequired[str]
+
+
+class TelemetrySystemUsageListResponse(TypedDict):
+    """Envelope list client system usage."""
+
+    data: list[TelemetrySystemUsage]
+    count: int
+    hasMore: bool
+    source: str
+    cursor: NotRequired[str]
+
+
 class TelemetryLogEntry(TypedDict):
     """Log entry."""
 
@@ -339,6 +431,52 @@ class TelemetryTraceSearchResponse(TypedDict):
     cursor: NotRequired[str]
 
 
+class TelemetryMetric(TypedDict):
+    """Metric info."""
+
+    name: str
+    # A counter only grows; a sum did not say if it does.
+    kind: TelemetryMetricKind
+    seriesCount: int
+    # Moves in steps of five minutes.
+    lastSeenAt: str
+    unit: NotRequired[str]
+
+
+class TelemetryMetricLimits(TypedDict):
+    """Series limits."""
+
+    # Series with a point in the last 24 hours.
+    activeSeries: int
+    # New series over this are refused; known ones go on.
+    maxActiveSeries: int
+    # Series refused the last time the limit was met.
+    refusedSeries: int
+    # All points refused by the limit so far.
+    refusedPoints: int
+    # Points left out because their time was too old or in the future.
+    skippedPoints: int
+    lastRefusedAt: NotRequired[str]
+    lastSkippedAt: NotRequired[str]
+
+
+class TelemetryMetricList(TypedDict):
+    """Metric list."""
+
+    metrics: list[TelemetryMetric]
+    limits: TelemetryMetricLimits
+
+
+class TelemetryMetricListResponse(TypedDict):
+    """Envelope metric list."""
+
+    data: TelemetryMetricList
+    count: int
+    hasMore: bool
+    source: str
+    cursor: NotRequired[str]
+
+
 class TelemetryRuntimeHealth(TypedDict):
     """Runtime health."""
 
@@ -355,6 +493,47 @@ class TelemetryRuntimeHealthResponse(TypedDict):
     """Envelope runtime health."""
 
     data: TelemetryRuntimeHealth
+    count: int
+    hasMore: bool
+    source: str
+    cursor: NotRequired[str]
+
+
+class TelemetryMetricPoint(TypedDict):
+    """Series point."""
+
+    time: str
+    value: float
+
+
+class TelemetryMetricLine(TypedDict):
+    """Series line."""
+
+    labels: dict[str, str]
+    # How many stored series the line is made of.
+    series: int
+    points: list[TelemetryMetricPoint]
+
+
+class TelemetryMetricSeries(TypedDict):
+    """Series query result."""
+
+    metric: str
+    kind: TelemetryMetricKind
+    aggregate: TelemetryMetricAggregate
+    start: str
+    end: str
+    stepSeconds: int
+    lines: list[TelemetryMetricLine]
+    # Groups over the 50 one answer holds.
+    omittedLines: int
+    unit: NotRequired[str]
+
+
+class TelemetryMetricSeriesResponse(TypedDict):
+    """Envelope series query result."""
+
+    data: TelemetryMetricSeries
     count: int
     hasMore: bool
     source: str
@@ -435,6 +614,15 @@ TelemetryIncidentRequest = TypedDict(
 )
 
 
+class TelemetryMetricLabelMatch(TypedDict):
+    """Label match."""
+
+    # At most 128 characters.
+    label: str
+    # At most 1024 characters.
+    value: str
+
+
 # Log filter.
 TelemetryLogFilter = TypedDict(
     "TelemetryLogFilter",
@@ -470,6 +658,28 @@ class SavedQueryRequest(TypedDict):
     queryUuid: NotRequired[str]
     # Ignored; the server sets it.
     updatedAt: NotRequired[str]
+
+
+# Series query.
+TelemetryMetricQuery = TypedDict(
+    "TelemetryMetricQuery",
+    {
+        # 1 to 256 characters.
+        "metric": str,
+        # Omitted: rate for a counter, else avg.
+        "aggregate": NotRequired[TelemetryMetricAggregate],
+        # At most 10 items.
+        "filters": NotRequired[list[TelemetryMetricLabelMatch]],
+        # Omitted means one hour before to.
+        "from": NotRequired[str],
+        # Labels to split lines by. At most 5 items.
+        "groupBy": NotRequired[list[str]],
+        # Omitted picks a step that gives about 300 points. At least 0.
+        "stepSeconds": NotRequired[int],
+        # Omitted means now.
+        "to": NotRequired[str],
+    },
+)
 
 
 # Trace filter.
@@ -585,6 +795,50 @@ class AnalyticsEventClient:
             TelemetryLogSearchResponse, send(self._api, "POST", "/api/v1/telemetry/logs/search", body=request)
         )
 
+    def list_telemetry_metrics(
+        self, *, search: str | None = None, cursor: str | None = None, limit: int | None = None
+    ) -> TelemetryMetricListResponse:
+        """List metrics and how many series are stored.
+
+        ``search``: Part of a name, in any case.
+        ``cursor``: The cursor of the page before.
+        ``limit``: 1 to 1000. Default 200.
+        """
+        return decode(
+            TelemetryMetricListResponse,
+            send(
+                self._api,
+                "GET",
+                "/api/v1/telemetry/metrics",
+                query={"search": search, "cursor": cursor, "limit": limit},
+            ),
+        )
+
+    def list_telemetry_metric_labels(
+        self, metric: str, *, label: str | None = None, limit: int | None = None
+    ) -> TelemetryMetricLabelsResponse:
+        """List a metric's labels or one label's values.
+
+        ``metric``: Metric name.
+        ``label``: List the values of this label; omitted lists label names.
+        ``limit``: 1 to 1000. Default 200.
+        """
+        return decode(
+            TelemetryMetricLabelsResponse,
+            send(
+                self._api,
+                "GET",
+                "/api/v1/telemetry/metrics/labels",
+                query={"metric": metric, "label": label, "limit": limit},
+            ),
+        )
+
+    def query_telemetry_metric(self, request: TelemetryMetricQuery) -> TelemetryMetricSeriesResponse:
+        """Read one metric over time."""
+        return decode(
+            TelemetryMetricSeriesResponse, send(self._api, "POST", "/api/v1/telemetry/metrics/query", body=request)
+        )
+
     def upsert_telemetry_saved_query(self, request: SavedQueryRequest) -> TelemetrySavedQuery:
         """Save a telemetry query."""
         return decode(TelemetrySavedQuery, send(self._api, "POST", "/api/v1/telemetry/saved-queries", body=request))
@@ -596,6 +850,91 @@ class AnalyticsEventClient:
     def delete_telemetry_saved_query(self, query_uuid: str) -> None:
         """Delete a saved telemetry query."""
         send(self._api, "DELETE", f"/api/v1/telemetry/saved-queries/{segment(query_uuid)}")
+
+    def list_telemetry_system_usage(
+        self,
+        *,
+        search: str | None = None,
+        cursor: str | None = None,
+        kind: TelemetrySystemKind | None = None,
+        environment: str | None = None,
+        limit: int | None = None,
+        range: ResourceUsageRange | None = None,
+    ) -> TelemetrySystemUsageListResponse:
+        """Report up to 50 systems' usage with peaks, in steps of an hour or more.
+
+        ``search``: Part of a name, in any case.
+        ``cursor``: The cursor of the page before.
+        ``environment``: Value of deployment.environment.name.
+        ``limit``: 1 to 50. Default 50.
+        ``range``: Default 24h.
+        """
+        return decode(
+            TelemetrySystemUsageListResponse,
+            send(
+                self._api,
+                "GET",
+                "/api/v1/telemetry/system-usage",
+                query={
+                    "search": search,
+                    "cursor": cursor,
+                    "kind": kind,
+                    "environment": environment,
+                    "limit": limit,
+                    "range": range,
+                },
+            ),
+        )
+
+    def list_telemetry_systems(
+        self,
+        *,
+        search: str | None = None,
+        cursor: str | None = None,
+        kind: TelemetrySystemKind | None = None,
+        environment: str | None = None,
+        limit: int | None = None,
+    ) -> TelemetrySystemListResponse:
+        """List the systems that send metrics.
+
+        ``search``: Part of a name, in any case.
+        ``cursor``: The cursor of the page before.
+        ``environment``: Value of deployment.environment.name.
+        ``limit``: 1 to 1000. Default 200.
+        """
+        return decode(
+            TelemetrySystemListResponse,
+            send(
+                self._api,
+                "GET",
+                "/api/v1/telemetry/systems",
+                query={"search": search, "cursor": cursor, "kind": kind, "environment": environment, "limit": limit},
+            ),
+        )
+
+    def get_telemetry_system_live(
+        self, system_id: str, *, speed: ResourceUsageSpeed | None = None
+    ) -> TelemetrySystemLive:
+        """Read one system's newest resource usage.
+
+        ``speed``: About every 10, 15 or 30 seconds. Default standard.
+        """
+        return decode(
+            TelemetrySystemLive,
+            send(self._api, "GET", f"/api/v1/telemetry/systems/{segment(system_id)}/live", query={"speed": speed}),
+        )
+
+    def get_telemetry_system_usage(
+        self, system_id: str, *, range: ResourceUsageRange | None = None
+    ) -> TelemetrySystemUsage:
+        """Report one system's resource usage.
+
+        ``range``: Default 24h.
+        """
+        return decode(
+            TelemetrySystemUsage,
+            send(self._api, "GET", f"/api/v1/telemetry/systems/{segment(system_id)}/usage", query={"range": range}),
+        )
 
     def search_telemetry_traces(self, request: TelemetryTraceFilter) -> TelemetryTraceSearchResponse:
         """Search trace summaries."""

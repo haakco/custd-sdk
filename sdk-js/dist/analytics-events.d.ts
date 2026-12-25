@@ -1,4 +1,5 @@
 import { type ApiRequester, type RequestOptions } from "./request.js";
+import type { ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed, ResourceUsageState } from "./shared-types.js";
 /** Active now response. */
 export type AnalyticsActiveNow = {
     activeNow: number;
@@ -60,6 +61,33 @@ export type AnalyticsEventRangeQueryResponse = {
     buckets: AnalyticsEventRangeBucket[];
     sources: AnalyticsEventSourceSummary[];
     timing: AnalyticsEventTiming;
+};
+/** Client system. */
+export type TelemetrySystem = {
+    id: string;
+    kind: TelemetrySystemKind;
+    name: string;
+    state: ResourceUsageState;
+    lastSeenAt: string;
+    environment?: string;
+    /** Absent until the first metrics are stored. */
+    firstSeenAt?: string;
+};
+/** Client system kind. */
+export type TelemetrySystemKind = "host" | "node" | "workload" | "container";
+/** Client system live. */
+export type TelemetrySystemLive = {
+    system: TelemetrySystem;
+    usage: ResourceUsageLive;
+};
+/** Client system usage. */
+export type TelemetrySystemUsage = {
+    system: TelemetrySystem;
+    /** The highest use inside the window. */
+    peaks: ResourceUsagePeaks;
+    usage: ResourceUsageReport;
+    /** Parts over the 50 one answer holds. */
+    omittedParts: number;
 };
 /** Context window request. */
 export type TelemetryLogContextRequest = {
@@ -140,6 +168,30 @@ export type AnalyticsDashboardSummary = {
 export type AnalyticsDashboardTenant = {
     companySlug: string;
 };
+/** Envelope label values. */
+export type TelemetryMetricLabelsEnvelope = {
+    data: TelemetryMetricLabels;
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
+/** Envelope list client system. */
+export type TelemetrySystemListEnvelope = {
+    data: TelemetrySystem[];
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
+/** Envelope list client system usage. */
+export type TelemetrySystemUsageListEnvelope = {
+    data: TelemetrySystemUsage[];
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
 /** Envelope list log entry. */
 export type TelemetryLogListEnvelope = {
     data: TelemetryLogEntry[];
@@ -172,9 +224,25 @@ export type TelemetryTraceListEnvelope = {
     source: string;
     cursor?: string;
 };
+/** Envelope metric list. */
+export type TelemetryMetricListEnvelope = {
+    data: TelemetryMetricList;
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
 /** Envelope runtime health. */
 export type TelemetryRuntimeHealthEnvelope = {
     data: TelemetryRuntimeHealth;
+    count: number;
+    hasMore: boolean;
+    source: string;
+    cursor?: string;
+};
+/** Envelope series query result. */
+export type TelemetryMetricSeriesEnvelope = {
+    data: TelemetryMetricSeries;
     count: number;
     hasMore: boolean;
     source: string;
@@ -218,6 +286,19 @@ export type AnalyticsLabelFilter = {
     key: string;
     value: string;
 };
+/** Label match. */
+export type TelemetryMetricLabelMatch = {
+    /** At most 128 characters. */
+    label: string;
+    /** At most 1024 characters. */
+    value: string;
+};
+/** Label values. */
+export type TelemetryMetricLabels = {
+    metric: string;
+    values: string[];
+    label?: string;
+};
 /** Log entry. */
 export type TelemetryLogEntry = {
     timestamp: string;
@@ -245,6 +326,23 @@ export type TelemetryLogSearchRequest = {
     to?: string;
     traceId?: string;
 };
+/** Metric info. */
+export type TelemetryMetric = {
+    name: string;
+    /** A counter only grows; a sum did not say if it does. */
+    kind: TelemetryMetricKind;
+    seriesCount: number;
+    /** Moves in steps of five minutes. */
+    lastSeenAt: string;
+    unit?: string;
+};
+/** A counter only grows; a sum did not say if it does. */
+export type TelemetryMetricKind = "gauge" | "counter" | "delta" | "sum";
+/** Metric list. */
+export type TelemetryMetricList = {
+    metrics: TelemetryMetric[];
+    limits: TelemetryMetricLimits;
+};
 /** Range bucket. */
 export type AnalyticsEventRangeBucket = {
     date: string;
@@ -257,6 +355,11 @@ export type AnalyticsEventRangeBucket = {
 };
 /** Range bucket source. */
 export type AnalyticsQuerySource = "auto" | "postgres" | "duckdb" | "rollup" | "materialized";
+/** Resource usage peaks. */
+export type ResourceUsagePeaks = {
+    cpuCores?: number;
+    memoryBytes?: number;
+};
 /** Runtime health. */
 export type TelemetryRuntimeHealth = {
     serviceName: string;
@@ -293,6 +396,65 @@ export type TelemetrySavedQueryUpsertRequest = {
 };
 /** Saved query request signal kind. */
 export type TelemetrySavedQueryUpsertRequestSignalKind = "traces" | "logs" | "incidents";
+/** Series limits. */
+export type TelemetryMetricLimits = {
+    /** Series with a point in the last 24 hours. */
+    activeSeries: number;
+    /** New series over this are refused; known ones go on. */
+    maxActiveSeries: number;
+    /** Series refused the last time the limit was met. */
+    refusedSeries: number;
+    /** All points refused by the limit so far. */
+    refusedPoints: number;
+    /** Points left out because their time was too old or in the future. */
+    skippedPoints: number;
+    lastRefusedAt?: string;
+    lastSkippedAt?: string;
+};
+/** Series line. */
+export type TelemetryMetricLine = {
+    labels: Record<string, string>;
+    /** How many stored series the line is made of. */
+    series: number;
+    points: TelemetryMetricPoint[];
+};
+/** Series point. */
+export type TelemetryMetricPoint = {
+    time: string;
+    value: number;
+};
+/** Series query. */
+export type TelemetryMetricQuery = {
+    /** 1 to 256 characters. */
+    metric: string;
+    /** Omitted: rate for a counter, else avg. */
+    aggregate?: TelemetryMetricAggregate;
+    /** At most 10 items. */
+    filters?: TelemetryMetricLabelMatch[];
+    /** Omitted means one hour before to. */
+    from?: string;
+    /** Labels to split lines by. At most 5 items. */
+    groupBy?: string[];
+    /** Omitted picks a step that gives about 300 points. At least 0. */
+    stepSeconds?: number;
+    /** Omitted means now. */
+    to?: string;
+};
+/** Omitted: rate for a counter, else avg. */
+export type TelemetryMetricAggregate = "avg" | "min" | "max" | "sum" | "rate" | "last";
+/** Series query result. */
+export type TelemetryMetricSeries = {
+    metric: string;
+    kind: TelemetryMetricKind;
+    aggregate: TelemetryMetricAggregate;
+    start: string;
+    end: string;
+    stepSeconds: number;
+    lines: TelemetryMetricLine[];
+    /** Groups over the 50 one answer holds. */
+    omittedLines: number;
+    unit?: string;
+};
 /** Service dependency. */
 export type TelemetryServiceDependency = {
     callerService: string;
@@ -406,6 +568,50 @@ export type TelemetryRuntimeHealthQuery = {
     /** Hours to look back, 1 to 720; any other value means 24. */
     windowHours?: number;
 };
+/** What `listTelemetryMetrics` asks for. */
+export type TelemetryMetricListQuery = {
+    /** Part of a name, in any case. */
+    search?: string;
+    /** The cursor of the page before. */
+    cursor?: string;
+    /** 1 to 1000. Default 200. */
+    limit?: number;
+};
+/** What `listTelemetryMetricLabels` asks for. */
+export type TelemetryMetricLabelsQuery = {
+    /** Metric name. */
+    metric: string;
+    /** List the values of this label; omitted lists label names. */
+    label?: string;
+    /** 1 to 1000. Default 200. */
+    limit?: number;
+};
+/** What `listTelemetrySystemUsage` asks for. */
+export type TelemetrySystemUsageListQuery = {
+    /** Part of a name, in any case. */
+    search?: string;
+    /** The cursor of the page before. */
+    cursor?: string;
+    kind?: TelemetrySystemKind;
+    /** Value of deployment.environment.name. */
+    environment?: string;
+    /** 1 to 50. Default 50. */
+    limit?: number;
+    /** Default 24h. */
+    range?: ResourceUsageRange;
+};
+/** What `listTelemetrySystems` asks for. */
+export type TelemetrySystemListQuery = {
+    /** Part of a name, in any case. */
+    search?: string;
+    /** The cursor of the page before. */
+    cursor?: string;
+    kind?: TelemetrySystemKind;
+    /** Value of deployment.environment.name. */
+    environment?: string;
+    /** 1 to 1000. Default 200. */
+    limit?: number;
+};
 /** Analytics queries and telemetry reads. */
 export declare class AnalyticsEventClient {
     private readonly request;
@@ -433,12 +639,32 @@ export declare class AnalyticsEventClient {
     getTelemetryLogContext(body: TelemetryLogContextRequest, options?: RequestOptions): Promise<TelemetryLogListEnvelope>;
     /** Search telemetry logs. */
     searchTelemetryLogs(body?: TelemetryLogSearchRequest, options?: RequestOptions): Promise<TelemetryLogListEnvelope>;
+    /** List metrics and how many series are stored. */
+    listTelemetryMetrics(query?: TelemetryMetricListQuery, options?: RequestOptions): Promise<TelemetryMetricListEnvelope>;
+    /** List a metric's labels or one label's values. */
+    listTelemetryMetricLabels(query: TelemetryMetricLabelsQuery, options?: RequestOptions): Promise<TelemetryMetricLabelsEnvelope>;
+    /** Read one metric over time. */
+    queryTelemetryMetric(body: TelemetryMetricQuery, options?: RequestOptions): Promise<TelemetryMetricSeriesEnvelope>;
     /** Save a telemetry query. */
     upsertTelemetrySavedQuery(body: TelemetrySavedQueryUpsertRequest, options?: RequestOptions): Promise<TelemetrySavedQuery>;
     /** List saved telemetry queries. */
     listTelemetrySavedQueries(options?: RequestOptions): Promise<TelemetrySavedQueryListEnvelope>;
     /** Delete a saved telemetry query. */
     deleteTelemetrySavedQuery(queryUuid: string, options?: RequestOptions): Promise<void>;
+    /** Report up to 50 systems' usage with peaks, in steps of an hour or more. */
+    listTelemetrySystemUsage(query?: TelemetrySystemUsageListQuery, options?: RequestOptions): Promise<TelemetrySystemUsageListEnvelope>;
+    /** List the systems that send metrics. */
+    listTelemetrySystems(query?: TelemetrySystemListQuery, options?: RequestOptions): Promise<TelemetrySystemListEnvelope>;
+    /**
+     * Read one system's newest resource usage.
+     * @param speed About every 10, 15 or 30 seconds. Default standard.
+     */
+    getTelemetrySystemLive(systemId: string, speed?: ResourceUsageSpeed, options?: RequestOptions): Promise<TelemetrySystemLive>;
+    /**
+     * Report one system's resource usage.
+     * @param range Default 24h.
+     */
+    getTelemetrySystemUsage(systemId: string, range?: ResourceUsageRange, options?: RequestOptions): Promise<TelemetrySystemUsage>;
     /** Search trace summaries. */
     searchTelemetryTraces(body?: TelemetryTraceSearchRequest, options?: RequestOptions): Promise<TelemetryTraceListEnvelope>;
     /**

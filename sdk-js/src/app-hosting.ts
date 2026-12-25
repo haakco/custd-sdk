@@ -8,6 +8,7 @@ import {
   assertRemovalConfirmation,
 } from "./app-hosting-checks.js";
 import { type ApiRequester, apiPath, fillLists, type RequestOptions } from "./request.js";
+import type { ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed } from "./shared-types.js";
 
 /** App hosting backup source. */
 export type AppHostingDatabaseBackupSource = {
@@ -794,6 +795,8 @@ const appHostingLogHistoryLists = ["entries", "entries[].lines"];
 const appHostingLogsLists = ["entries", "entries[].lines"];
 const appHostingResourceStatusLists = ["databases", "databases[].extensions", "buckets"];
 const appHostingScheduleJobsLists = ["jobs", "runs"];
+const resourceUsageReportLists = ["total.history", "parts", "parts[].history", "events"];
+const resourceUsageLiveLists = ["total.history", "parts", "parts[].history", "recent"];
 const appHostingBucketObjectVersionPageLists = ["versions"];
 const appHostingDatabaseBackupSourceListLists = ["sources"];
 const appHostingDatabaseExportListLists = ["exports"];
@@ -1275,6 +1278,54 @@ export class AppHostingClient {
       }),
       undefined,
       options,
+    );
+  }
+
+  /**
+   * Read the app's CPU, memory and storage over time.
+   * @param range The window, ending now. Default 24h.
+   */
+  async usage(
+    env: AppHostingEnvironment,
+    range?: ResourceUsageRange,
+    options?: RequestOptions,
+  ): Promise<ResourceUsageReport> {
+    return fillLists(
+      await this.request<ResourceUsageReport>(
+        "GET",
+        apiPath(
+          "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/usage",
+          { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+          { range },
+        ),
+        undefined,
+        options,
+      ),
+      resourceUsageReportLists,
+    );
+  }
+
+  /**
+   * Read the app's current CPU and memory.
+   * @param speed A new sample about every 10, 15 or 30 seconds. Default standard.
+   */
+  async usageLive(
+    env: AppHostingEnvironment,
+    speed?: ResourceUsageSpeed,
+    options?: RequestOptions,
+  ): Promise<ResourceUsageLive> {
+    return fillLists(
+      await this.request<ResourceUsageLive>(
+        "GET",
+        apiPath(
+          "/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/usage/live",
+          { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid },
+          { speed },
+        ),
+        undefined,
+        options,
+      ),
+      resourceUsageLiveLists,
     );
   }
 

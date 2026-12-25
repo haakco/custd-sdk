@@ -247,7 +247,7 @@ export type CleanupJobCreateRequest = {
   approval: IngestCleanupApproval;
   mode?: CleanupMode;
   reason?: string;
-  /** Required for a cross-tenant operator. */
+  /** An operator may leave it to X-Custd-Effective-Company. */
   tenantSlug?: string;
 };
 

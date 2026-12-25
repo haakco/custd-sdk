@@ -2734,6 +2734,11 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.tenants.updateLoginAddressLimit("slug-1", { limit: 3 }),
   },
   {
+    id: "admin-api PUT /api/v1/admin/tenants/{slug}/metric-series-limit",
+    params: { slug: "slug-1" },
+    call: (c) => c.custd.admin.tenants.updateMetricSeriesLimit("slug-1", { limit: 50_000 }),
+  },
+  {
     id: "admin-api PUT /api/v1/admin/tenants/{slug}/storage-limit",
     params: { slug: "slug-1" },
     call: (c) =>

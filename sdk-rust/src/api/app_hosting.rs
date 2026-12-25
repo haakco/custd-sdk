@@ -11,7 +11,10 @@ use crate::checks::check_confirmation;
 use crate::client::{CustdClient, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
-use crate::{AppHostingEnvironment, Result};
+use crate::{
+    AppHostingEnvironment, ResourceUsageLive, ResourceUsageRange, ResourceUsageReport,
+    ResourceUsageSpeed, Result,
+};
 
 /// App hosting bucket.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -1141,6 +1144,42 @@ impl CustdClient {
             "/api/v1/app-hosting/companies/{}/environments/{}/status",
             path_value(&env.company_slug)?,
             path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Read the app's CPU, memory and storage over time.
+    pub fn app_hosting_usage(
+        &self,
+        env: &AppHostingEnvironment,
+        range: Option<ResourceUsageRange>,
+    ) -> Result<ResourceUsageReport> {
+        let path = api_path(
+            format!(
+                "/api/v1/app-hosting/companies/{}/environments/{}/usage",
+                path_value(&env.company_slug)?,
+                path_value(&env.project_environment_uuid)?
+            ),
+            &[("range", range.map(|v| v.as_str().to_owned()))],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Read the app's current CPU and memory.
+    pub fn app_hosting_usage_live(
+        &self,
+        env: &AppHostingEnvironment,
+        speed: Option<ResourceUsageSpeed>,
+    ) -> Result<ResourceUsageLive> {
+        let path = api_path(
+            format!(
+                "/api/v1/app-hosting/companies/{}/environments/{}/usage/live",
+                path_value(&env.company_slug)?,
+                path_value(&env.project_environment_uuid)?
+            ),
+            &[("speed", speed.map(|v| v.as_str().to_owned()))],
+            None,
         );
         self.call(Method::Get, &path, NO_BODY)
     }

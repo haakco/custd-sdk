@@ -185,6 +185,8 @@ operations:
   getAppHostingScheduleRunLog: {method: app_hosting_schedule_run_log}
   setAppHostingSecret: {flatten: true}
   getAppHostingStatus: {method: app_hosting_status}
+  getAppHostingUsage: {method: app_hosting_usage}
+  getAppHostingUsageLive: {method: app_hosting_usage_live}
   restoreAppHostingBucketObject: {prepare: check_bucket_restore_request(request)}
   listAppHostingBucketVersions: {query: AppHostingBucketVersionQuery, prepare: check_bucket_version_query(query)}
   listAppHostingDatabaseExports: {method: app_hosting_database_exports}
@@ -256,6 +258,10 @@ operations:
   queryPreparedDataOutput: {body: impl Serialize}
   countTelemetryEvents: {method: get_telemetry_event_count}
   getTelemetryRuntimeHealth: {query: TelemetryRuntimeHealthQuery}
+  listTelemetryMetrics: {query: TelemetryMetricListQuery}
+  listTelemetryMetricLabels: {query: TelemetryMetricLabelsQuery}
+  listTelemetrySystems: {query: TelemetrySystemListQuery}
+  listTelemetrySystemUsage: {query: TelemetrySystemUsageListQuery}
   getMerchantAccount: {method: get_merchant}
   configureMerchantAccount: {method: configure_merchant}
   revokeMerchantAccount: {method: revoke_merchant}
@@ -336,6 +342,48 @@ operations:
   exportOrganisationFiles: {result: AppFileDownload}
 
 types:
+  # A client's own systems and stored metrics.
+  analytics-api:ClientSystem: TelemetrySystem
+  analytics-api:ClientSystemKind: TelemetrySystemKind
+  analytics-api:ListTelemetrySystemsKind: TelemetrySystemKind
+  analytics-api:ListTelemetrySystemUsageKind: TelemetrySystemKind
+  analytics-api:ClientSystemUsage: TelemetrySystemUsage
+  analytics-api:ClientSystemLive: TelemetrySystemLive
+  analytics-api:MetricInfo: TelemetryMetric
+  analytics-api:MetricInfoKind: TelemetryMetricKind
+  analytics-api:SeriesQueryResultKind: TelemetryMetricKind
+  analytics-api:MetricList: TelemetryMetricList
+  analytics-api:LabelValues: TelemetryMetricLabels
+  analytics-api:LabelMatch: TelemetryMetricLabelMatch
+  analytics-api:SeriesQuery: TelemetryMetricQuery
+  analytics-api:SeriesQueryAggregate: TelemetryMetricAggregate
+  analytics-api:SeriesQueryResultAggregate: TelemetryMetricAggregate
+  analytics-api:SeriesQueryResult: TelemetryMetricSeries
+  analytics-api:SeriesLine: TelemetryMetricLine
+  analytics-api:SeriesPoint: TelemetryMetricPoint
+  analytics-api:SeriesLimits: TelemetryMetricLimits
+  analytics-api:EnvelopeMetricList: TelemetryMetricPage
+  analytics-api:EnvelopeLabelValues: TelemetryMetricLabelsResult
+  analytics-api:EnvelopeSeriesQueryResult: TelemetryMetricSeriesResult
+  analytics-api:EnvelopeListClientSystem: TelemetrySystemPage
+  analytics-api:EnvelopeListClientSystemUsage: TelemetrySystemUsagePage
+  analytics-api:ClientSystemState: ResourceUsageState
+  analytics-api:ResourceUsageLiveState: ResourceUsageState
+  analytics-api:ResourceUsagePartState: ResourceUsageState
+  analytics-api:ResourceUsageLiveSource: ResourceUsageSource
+  analytics-api:ResourceUsageReportSource: ResourceUsageSource
+  analytics-api:GetTelemetrySystemLiveSpeed: ResourceUsageSpeed
+  analytics-api:GetTelemetrySystemUsageRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
+  analytics-api:ListTelemetrySystemUsageRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
+  analytics-api:ResourceUsageReportRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
+  # What one system uses, whether it is a hosted app or a client's own system.
+  admin-api:ResourceUsageLiveSource: ResourceUsageSource
+  admin-api:ResourceUsageReportSource: ResourceUsageSource
+  admin-api:ResourceUsageLiveState: ResourceUsageState
+  admin-api:ResourceUsagePartState: ResourceUsageState
+  admin-api:GetAppHostingUsageLiveSpeed: ResourceUsageSpeed
+  admin-api:GetAppHostingUsageRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
+  admin-api:ResourceUsageReportRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
   admin-api:AccountingContract: ReportingPackAccountingContract
   admin-api:AccountingEvidenceCreateRequestKind: AccountingEvidenceKind
   admin-api:AccountingEvidenceCreateRequestTargetKind: AccountingEvidenceKind

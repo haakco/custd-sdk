@@ -102,6 +102,22 @@ impl LoginAddressStatus {
     }
 }
 
+/// Metric series limit.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MetricSeriesLimit {
+    pub company_slug: String,
+    /// 100 to 1000000.
+    pub limit: i64,
+}
+
+/// Metric series limit update request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct MetricSeriesLimitUpdateRequest {
+    /// 100 to 1000000.
+    pub limit: i64,
+}
+
 /// Storage limit update request.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -247,6 +263,19 @@ impl CustdClient {
     ) -> Result<LoginAddressLimit> {
         let path = format!(
             "/api/v1/admin/tenants/{}/login-address-limit",
+            path_value(slug)?
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Set how many metric series a client may have active.
+    pub fn update_metric_series_limit(
+        &self,
+        slug: &str,
+        request: &MetricSeriesLimitUpdateRequest,
+    ) -> Result<MetricSeriesLimit> {
+        let path = format!(
+            "/api/v1/admin/tenants/{}/metric-series-limit",
             path_value(slug)?
         );
         self.call(Method::Put, &path, Some(request))

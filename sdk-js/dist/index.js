@@ -1286,5 +1286,6 @@ export * from "./ingest-operations.js";
 export * from "./measurement.js";
 export { buildAllowlistedMobileErrorPayload, extractMobileErrorFrames, installReactNativeErrorCapture, MobileErrorCaptureClient, } from "./mobile-error-capture.js";
 export * from "./public-reads-constants.js";
+export { resourceUsageDelayMs, resourceUsageIntervalMs, watchResourceUsage, } from "./resource-usage.js";
 export { SiteAIOwnerSession } from "./site-ai-owner.js";
 export * from "./site-monitor-reports.js";

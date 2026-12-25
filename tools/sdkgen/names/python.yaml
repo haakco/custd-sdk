@@ -340,6 +340,8 @@ operations:
   setAppHostingSecret: {method: set_secret, args: [env, name, value]}
   giveAppHostingServerCredential: {method: give_server_credential, args: [env, options]}
   getAppHostingStatus: {method: status, args: [env]}
+  getAppHostingUsage: {method: usage, args: [env, range]}
+  getAppHostingUsageLive: {method: usage_live, args: [env, speed]}
   restoreAppHostingBucketObject: {method: restore_bucket_object, args: [env, request=body], prepare: no_blank_text}
   listAppHostingBucketVersions: {method: list_bucket_versions, group: {argument: query, type: AppHostingBucketVersionQuery}, args: [env, query], prepare: positive_limit}
   listAppHostingDatabaseBackupSources: {method: database_backup_sources, args: [env]}
@@ -836,6 +838,7 @@ operations:
   queryReporting: {method: query, check: rendered_widget}
   getTelemetryDependencies: {args: ['*', from_time=from, to_time=to]}
   countTelemetryEvents: {method: telemetry_event_count, args: [date, '*', event_type]}
+  listTelemetryMetricLabels: {args: [metric, '*', label, limit]}
   exportBillingAccounting: {method: read_accounting_export, group: {argument: request, type: AccountingExportRequest}, args: [request]}
   revokeMerchantAccount: {method: revoke_merchant}
   getMerchantAccount: {method: get_merchant}
@@ -866,8 +869,8 @@ operations:
   getStorefrontAnalyticsDestination: {method: get_analytics_destination, args: [slug=storefront, '*', company_slug]}
   selectStorefrontAnalyticsDestination: {method: select_analytics_destination, args: [slug=storefront, request=body, '*', company_slug]}
   listSellerInvoices: {group: {argument: request, type: SellerInvoiceListRequest}, args: [request]}
-  getPurchaseHandoff: {args: [storefront, handoff_uuid=handoff], check: storefront_money}
-  cancelPurchaseHandoff: {args: [storefront, handoff_uuid=handoff], check: storefront_money}
+  getPurchaseHandoff: {args: [storefront, handoff_uuid=handoff, '*', company_slug], check: storefront_money}
+  cancelPurchaseHandoff: {args: [storefront, handoff_uuid=handoff, '*', company_slug], check: storefront_money}
   getStorefrontReceiptTemplate: {method: get_receipt_template, args: [slug=storefront, '*', company_slug]}
   selectStorefrontReceiptTemplate: {method: select_receipt_template, args: [slug=storefront, request=body, '*', company_slug]}
   createStorefrontCart: {method: create_cart}
@@ -949,6 +952,48 @@ operations:
   rotateSiteMobileErrorKey: {args: [site_uuid, key_uuid, 'body=body?', '*', company_slug], prepare: key_overlap}
 
 types:
+  # A client's own systems and stored metrics.
+  analytics-api:ClientSystem: TelemetrySystem
+  analytics-api:ClientSystemKind: TelemetrySystemKind
+  analytics-api:ListTelemetrySystemsKind: TelemetrySystemKind
+  analytics-api:ListTelemetrySystemUsageKind: TelemetrySystemKind
+  analytics-api:ClientSystemUsage: TelemetrySystemUsage
+  analytics-api:ClientSystemLive: TelemetrySystemLive
+  analytics-api:MetricInfo: TelemetryMetric
+  analytics-api:MetricInfoKind: TelemetryMetricKind
+  analytics-api:SeriesQueryResultKind: TelemetryMetricKind
+  analytics-api:MetricList: TelemetryMetricList
+  analytics-api:LabelValues: TelemetryMetricLabels
+  analytics-api:LabelMatch: TelemetryMetricLabelMatch
+  analytics-api:SeriesQuery: TelemetryMetricQuery
+  analytics-api:SeriesQueryAggregate: TelemetryMetricAggregate
+  analytics-api:SeriesQueryResultAggregate: TelemetryMetricAggregate
+  analytics-api:SeriesQueryResult: TelemetryMetricSeries
+  analytics-api:SeriesLine: TelemetryMetricLine
+  analytics-api:SeriesPoint: TelemetryMetricPoint
+  analytics-api:SeriesLimits: TelemetryMetricLimits
+  analytics-api:EnvelopeMetricList: TelemetryMetricListResponse
+  analytics-api:EnvelopeLabelValues: TelemetryMetricLabelsResponse
+  analytics-api:EnvelopeSeriesQueryResult: TelemetryMetricSeriesResponse
+  analytics-api:EnvelopeListClientSystem: TelemetrySystemListResponse
+  analytics-api:EnvelopeListClientSystemUsage: TelemetrySystemUsageListResponse
+  analytics-api:ClientSystemState: ResourceUsageState
+  analytics-api:ResourceUsageLiveState: ResourceUsageState
+  analytics-api:ResourceUsagePartState: ResourceUsageState
+  analytics-api:ResourceUsageLiveSource: ResourceUsageSource
+  analytics-api:ResourceUsageReportSource: ResourceUsageSource
+  analytics-api:GetTelemetrySystemLiveSpeed: ResourceUsageSpeed
+  analytics-api:GetTelemetrySystemUsageRange: ResourceUsageRange
+  analytics-api:ListTelemetrySystemUsageRange: ResourceUsageRange
+  analytics-api:ResourceUsageReportRange: ResourceUsageRange
+  # What one system uses, whether it is a hosted app or a client's own system.
+  admin-api:ResourceUsageLiveSource: ResourceUsageSource
+  admin-api:ResourceUsageReportSource: ResourceUsageSource
+  admin-api:ResourceUsageLiveState: ResourceUsageState
+  admin-api:ResourceUsagePartState: ResourceUsageState
+  admin-api:GetAppHostingUsageLiveSpeed: ResourceUsageSpeed
+  admin-api:GetAppHostingUsageRange: {name: ResourceUsageRange}
+  admin-api:ResourceUsageReportRange: {name: ResourceUsageRange}
   admin-api:AppHostingStorage: AppHostingStorageVolume
   admin-api:AppHostingPackageBudget: AppHostingPackageSpec
   billing:MerchantView: MerchantAccountResponse

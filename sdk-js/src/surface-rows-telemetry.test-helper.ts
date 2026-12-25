@@ -75,6 +75,67 @@ export const telemetryRows: RowArea = {
         }),
     },
     {
+      id: `analytics-api GET ${root}/metrics`,
+      query: { search: "cpu", cursor: "cursor-1", limit: "10" },
+      call: (c) => c.custd.analytics.listTelemetryMetrics({ search: "cpu", cursor: "cursor-1", limit: 10 }),
+    },
+    {
+      id: `analytics-api GET ${root}/metrics/labels`,
+      query: { metric: "system.cpu.time", label: "state", limit: "10" },
+      call: (c) =>
+        c.custd.analytics.listTelemetryMetricLabels({ metric: "system.cpu.time", label: "state", limit: 10 }),
+    },
+    {
+      id: `analytics-api POST ${root}/metrics/query`,
+      call: (c) =>
+        c.custd.analytics.queryTelemetryMetric({
+          metric: "system.cpu.time",
+          aggregate: "rate",
+          filters: [{ label: "host.name", value: "web-1" }],
+          groupBy: ["state"],
+          stepSeconds: 60,
+          from,
+          to,
+        }),
+    },
+    {
+      id: `analytics-api GET ${root}/systems`,
+      query: { search: "web", kind: "host", environment: "prod", cursor: "cursor-1", limit: "10" },
+      call: (c) =>
+        c.custd.analytics.listTelemetrySystems({
+          search: "web",
+          kind: "host",
+          environment: "prod",
+          cursor: "cursor-1",
+          limit: 10,
+        }),
+    },
+    {
+      id: `analytics-api GET ${root}/systems/{systemId}/usage`,
+      params: { systemId: "system-1" },
+      query: { range: "24h" },
+      call: (c) => c.custd.analytics.getTelemetrySystemUsage("system-1", "24h"),
+    },
+    {
+      id: `analytics-api GET ${root}/systems/{systemId}/live`,
+      params: { systemId: "system-1" },
+      query: { speed: "fastest" },
+      call: (c) => c.custd.analytics.getTelemetrySystemLive("system-1", "fastest"),
+    },
+    {
+      id: `analytics-api GET ${root}/system-usage`,
+      query: { search: "web", kind: "host", environment: "prod", range: "7d", cursor: "cursor-1", limit: "10" },
+      call: (c) =>
+        c.custd.analytics.listTelemetrySystemUsage({
+          search: "web",
+          kind: "host",
+          environment: "prod",
+          range: "7d",
+          cursor: "cursor-1",
+          limit: 10,
+        }),
+    },
+    {
       id: `analytics-api GET ${root}/saved-queries`,
       call: (c) => c.custd.analytics.listTelemetrySavedQueries(),
     },

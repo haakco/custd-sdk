@@ -33,6 +33,10 @@ final class Problem
     public const LOG_HISTORY_TOO_OLD_CODE = "log_history_too_old";
     /** Malformed start, end or limit parameters on a log-history request. */
     public const INVALID_LOG_HISTORY_RANGE_CODE = "invalid_log_history_range";
+    /** A usage range the API does not offer. */
+    public const INVALID_USAGE_RANGE_CODE = "invalid_usage_range";
+    /** A live usage speed the API does not offer. */
+    public const INVALID_USAGE_SPEED_CODE = "invalid_usage_speed";
     /** A database restore without confirm: true. */
     public const DATABASE_RESTORE_NOT_CONFIRMED_CODE = "database_restore_not_confirmed";
     /** Hosting refused a database restore; the detail says why. */

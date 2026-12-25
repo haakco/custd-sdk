@@ -6310,10 +6310,20 @@
     "last7d",
     "last30d"
   ],
+  "Admin\\SiteDomain\\SiteWarmPage": [
+    "stopped",
+    "url",
+    "cacheStatus",
+    "lastFailure",
+    "lastWarmedAt"
+  ],
   "Admin\\SiteDomain\\SiteWarming": [
     "lastWarmedAt",
     "unwarmedResponseMs",
-    "warmedResponseMs"
+    "warmedResponseMs",
+    "cachedResponseMs",
+    "pages",
+    "uncachedResponseMs"
   ],
   "Admin\\SiteDomain\\SiteWebDomain": [
     "domain",
@@ -6680,6 +6690,13 @@
     "used"
   ],
   "Admin\\Tenant\\LoginAddressLimitUpdateRequest": [
+    "limit"
+  ],
+  "Admin\\Tenant\\MetricSeriesLimit": [
+    "companySlug",
+    "limit"
+  ],
+  "Admin\\Tenant\\MetricSeriesLimitUpdateRequest": [
     "limit"
   ],
   "Admin\\Tenant\\StorageLimit": [
@@ -8247,6 +8264,85 @@
     "source",
     "cursor"
   ],
+  "Analytics\\Telemetry\\Metric": [
+    "kind",
+    "lastSeenAt",
+    "name",
+    "seriesCount",
+    "unit"
+  ],
+  "Analytics\\Telemetry\\MetricLabelMatch": [
+    "label",
+    "value"
+  ],
+  "Analytics\\Telemetry\\MetricLabels": [
+    "metric",
+    "values",
+    "label"
+  ],
+  "Analytics\\Telemetry\\MetricLabelsResponse": [
+    "count",
+    "data",
+    "hasMore",
+    "source",
+    "cursor"
+  ],
+  "Analytics\\Telemetry\\MetricLimits": [
+    "activeSeries",
+    "maxActiveSeries",
+    "refusedPoints",
+    "refusedSeries",
+    "skippedPoints",
+    "lastRefusedAt",
+    "lastSkippedAt"
+  ],
+  "Analytics\\Telemetry\\MetricLine": [
+    "labels",
+    "points",
+    "series"
+  ],
+  "Analytics\\Telemetry\\MetricList": [
+    "limits",
+    "metrics"
+  ],
+  "Analytics\\Telemetry\\MetricListResponse": [
+    "count",
+    "data",
+    "hasMore",
+    "source",
+    "cursor"
+  ],
+  "Analytics\\Telemetry\\MetricPoint": [
+    "time",
+    "value"
+  ],
+  "Analytics\\Telemetry\\MetricQuery": [
+    "metric",
+    "aggregate",
+    "filters",
+    "from",
+    "groupBy",
+    "stepSeconds",
+    "to"
+  ],
+  "Analytics\\Telemetry\\MetricSeries": [
+    "aggregate",
+    "end",
+    "kind",
+    "lines",
+    "metric",
+    "omittedLines",
+    "start",
+    "stepSeconds",
+    "unit"
+  ],
+  "Analytics\\Telemetry\\MetricSeriesResponse": [
+    "count",
+    "data",
+    "hasMore",
+    "source",
+    "cursor"
+  ],
   "Analytics\\Telemetry\\RuntimeHealth": [
     "serviceName",
     "openErrors",
@@ -8319,6 +8415,39 @@
     "httpStatus",
     "dbSystem",
     "dbSqlShape"
+  ],
+  "Analytics\\Telemetry\\System": [
+    "id",
+    "kind",
+    "lastSeenAt",
+    "name",
+    "state",
+    "environment",
+    "firstSeenAt"
+  ],
+  "Analytics\\Telemetry\\SystemListResponse": [
+    "count",
+    "data",
+    "hasMore",
+    "source",
+    "cursor"
+  ],
+  "Analytics\\Telemetry\\SystemLive": [
+    "system",
+    "usage"
+  ],
+  "Analytics\\Telemetry\\SystemUsage": [
+    "omittedParts",
+    "peaks",
+    "system",
+    "usage"
+  ],
+  "Analytics\\Telemetry\\SystemUsageListResponse": [
+    "count",
+    "data",
+    "hasMore",
+    "source",
+    "cursor"
   ],
   "Analytics\\Telemetry\\TraceDetail": [
     "summary",
@@ -10318,6 +10447,60 @@
     "sourceRange",
     "warnings",
     "windowCoverage"
+  ],
+  "ResourceUsage\\Event": [
+    "kind",
+    "label",
+    "time"
+  ],
+  "ResourceUsage\\Limits": [
+    "cpuCores",
+    "memoryBytes",
+    "storageBytes"
+  ],
+  "ResourceUsage\\Live": [
+    "intervalSeconds",
+    "nextSampleAt",
+    "parts",
+    "recent",
+    "source",
+    "state",
+    "total",
+    "measuredAt"
+  ],
+  "ResourceUsage\\Part": [
+    "current",
+    "key",
+    "kind",
+    "label",
+    "limits",
+    "state",
+    "history",
+    "measuredAt"
+  ],
+  "ResourceUsage\\Peaks": [
+    "cpuCores",
+    "memoryBytes"
+  ],
+  "ResourceUsage\\Point": [
+    "time",
+    "cpuCores",
+    "cpuPeakCores",
+    "memoryBytes",
+    "memoryPeakBytes",
+    "networkReceivedBytesPerSec",
+    "networkSentBytesPerSec",
+    "storageUsedBytes"
+  ],
+  "ResourceUsage\\Report": [
+    "end",
+    "events",
+    "parts",
+    "range",
+    "source",
+    "start",
+    "stepSeconds",
+    "total"
   ],
   "Schemas\\DryRunSchemaRequest": [
     "slug",

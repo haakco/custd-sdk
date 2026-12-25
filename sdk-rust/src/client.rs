@@ -33,8 +33,7 @@ impl CustdClient {
     }
 
     /// Names the client company a system administrator acts for. Billing calls send it as the
-    /// `companySlug` query, except the purchase handoff and capacity offer calls, which act for no
-    /// other company. The ingest cleanup-job routes read the tenant only from
+    /// `companySlug` query, except the capacity offer call, which acts for no other company. The ingest cleanup-job routes read the tenant only from
     /// `X-Custd-Effective-Company`, and the server then requires an active support grant for that
     /// company. Other calls never send it.
     pub fn with_acting_company(mut self, company_slug: impl Into<String>) -> Self {

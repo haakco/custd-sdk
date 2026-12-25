@@ -7,11 +7,17 @@ namespace HaakCo\Custd\Tests;
 use HaakCo\Custd\Analytics\Telemetry\IncidentRequest;
 use HaakCo\Custd\Analytics\Telemetry\LogContextRequest;
 use HaakCo\Custd\Analytics\Telemetry\LogFilter;
+use HaakCo\Custd\Analytics\Telemetry\MetricLabelMatch;
+use HaakCo\Custd\Analytics\Telemetry\MetricQuery;
 use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthQuery;
 use HaakCo\Custd\Analytics\Telemetry\SavedQueryRequest;
 use HaakCo\Custd\Analytics\Telemetry\SavedQuerySignal;
+use HaakCo\Custd\Analytics\Telemetry\SystemKind;
+use HaakCo\Custd\Analytics\Telemetry\SystemListQuery;
 use HaakCo\Custd\Analytics\Telemetry\TraceFilter;
 use HaakCo\Custd\CustdClient;
+use HaakCo\Custd\ResourceUsage\Peaks;
+use HaakCo\Custd\ResourceUsage\Range;
 use HaakCo\Custd\Support\HelpTicketLinkInput;
 use HaakCo\Custd\Support\HelpTicketListQuery;
 use HaakCo\Custd\Support\OpenHelpTicketRequest;
@@ -50,6 +56,26 @@ final class AccountHelpAndTelemetryTest extends TestCase
         self::assertSame('{"queryName":"Slow","signalKind":"traces","filter":{}}', $calls[2]['body']);
         self::assertStringEndsWith('/api/v1/telemetry/health?service=api&route=%2Fusers&windowHours=48', $calls[3]['url']);
         self::assertStringEndsWith('/api/v1/telemetry/dependencies?from=2026-01-01T00%3A00%3A00Z', $calls[4]['url']);
+    }
+
+    public function testStoredMetricsAndSystemsSendOnlyWhatIsGiven(): void
+    {
+        $reads = self::client($calls, ['queryTelemetryMetric', 'listTelemetrySystems', 'getTelemetrySystemUsage'])->analyticsReads();
+        $reads->queryTelemetryMetric(new MetricQuery('system.cpu.time', filters: [new MetricLabelMatch('host.name', 'web-1')], groupBy: ['state']));
+        $reads->listTelemetrySystems(new SystemListQuery(kind: SystemKind::HOST));
+        $reads->telemetrySystemUsage('system-1', Range::WEEK);
+
+        self::assertSame('{"metric":"system.cpu.time","filters":[{"label":"host.name","value":"web-1"}],"groupBy":["state"]}', $calls[0]['body']);
+        self::assertStringEndsWith('/api/v1/telemetry/systems?kind=host', $calls[1]['url']);
+        self::assertStringEndsWith('/api/v1/telemetry/systems/system-1/usage?range=7d', $calls[2]['url']);
+    }
+
+    public function testAMissingPeakIsApartFromZero(): void
+    {
+        $peaks = Peaks::fromPayload((object) ['cpuCores' => 0]);
+
+        self::assertSame(0.0, $peaks->cpuCores);
+        self::assertNull($peaks->memoryBytes);
     }
 
     public function testEveryTelemetryFilterUsesItsDescribedName(): void

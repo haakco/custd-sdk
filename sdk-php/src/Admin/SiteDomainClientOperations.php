@@ -329,7 +329,8 @@ trait SiteDomainClientOperations
     }
 
     /**
-     * Pause a domain's checks, check its uptime and certificate, or also keep its home page warm.
+     * Pause a domain's checks, check its uptime and certificate, or also keep its home page and top pages
+     * warm.
      *
      * @param string $domainUuid Site domain UUID.
      * @param SiteCheckMode::* $mode

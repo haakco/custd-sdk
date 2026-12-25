@@ -77,6 +77,8 @@ __all__ = [
     "INVALID_LOG_HISTORY_RANGE_CODE",
     "INVALID_SCHEDULE_KEY_CODE",
     "INVALID_SCHEDULE_RUN_CODE",
+    "INVALID_USAGE_RANGE_CODE",
+    "INVALID_USAGE_SPEED_CODE",
     "LINKED_SITE_CHANGED_CODE",
     "ENVIRONMENT_HOLDS_DIRECTORY_STORE_CODE",
     "PROJECT_HOLDS_DIRECTORY_STORE_CODE",
@@ -521,6 +523,10 @@ LOG_HISTORY_TOO_OLD_CODE = "log_history_too_old"
 """A log-history window older than 30 days."""
 INVALID_LOG_HISTORY_RANGE_CODE = "invalid_log_history_range"
 """Malformed start, end or limit parameters on a log-history request."""
+INVALID_USAGE_RANGE_CODE = "invalid_usage_range"
+"""A usage range the API does not offer."""
+INVALID_USAGE_SPEED_CODE = "invalid_usage_speed"
+"""A live usage speed the API does not offer."""
 DATABASE_RESTORE_NOT_CONFIRMED_CODE = "database_restore_not_confirmed"
 """A database restore without confirm: true."""
 DATABASE_RESTORE_REFUSED_CODE = "database_restore_refused"

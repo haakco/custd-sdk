@@ -12,4 +12,7 @@ jq --arg path "$repo_root" --arg version "$(<"$repo_root/VERSION")" \
   "$repo_root/laravel-package/composer.json" >"$manifest_dir/composer.json"
 
 cd "$repo_root/laravel-package"
+# Composer links the SDK to this checkout, and refuses to replace a copy that an earlier install downloaded.
+installed_sdk="vendor/haakco/custd-sdk"
+[[ -L "$installed_sdk" ]] || rm -rf "$installed_sdk"
 COMPOSER="$manifest_dir/composer.json" composer update --no-interaction --no-progress

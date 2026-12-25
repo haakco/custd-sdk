@@ -8,8 +8,21 @@ const analyticsEventRangeQueryResponseLists = ["rows", "buckets", "sources"];
 const telemetryServiceDependencyListEnvelopeLists = ["data"];
 const telemetryIncidentContextLists = ["dependencies", "logs", "nextCalls", "sourceNotes", "trace.spans"];
 const telemetryLogListEnvelopeLists = ["data"];
+const telemetryMetricListEnvelopeLists = ["data.metrics"];
+const telemetryMetricLabelsEnvelopeLists = ["data.values"];
+const telemetryMetricSeriesEnvelopeLists = ["data.lines", "data.lines[].labels{}", "data.lines[].points"];
 const telemetrySavedQueryLists = ["filter{}"];
 const telemetrySavedQueryListEnvelopeLists = ["data", "data[].filter{}"];
+const telemetrySystemUsageListEnvelopeLists = [
+    "data",
+    "data[].usage.total.history",
+    "data[].usage.parts",
+    "data[].usage.parts[].history",
+    "data[].usage.events",
+];
+const telemetrySystemListEnvelopeLists = ["data"];
+const telemetrySystemLiveLists = ["usage.total.history", "usage.parts", "usage.parts[].history", "usage.recent"];
+const telemetrySystemUsageLists = ["usage.total.history", "usage.parts", "usage.parts[].history", "usage.events"];
 const telemetryTraceListEnvelopeLists = ["data"];
 const telemetryTraceDetailEnvelopeLists = ["data.spans"];
 /** Analytics queries and telemetry reads. */
@@ -62,6 +75,18 @@ export class AnalyticsEventClient {
     async searchTelemetryLogs(body = {}, options) {
         return fillLists(await this.request("POST", "/telemetry/logs/search", body, options), telemetryLogListEnvelopeLists);
     }
+    /** List metrics and how many series are stored. */
+    async listTelemetryMetrics(query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/telemetry/metrics", {}, query), undefined, options), telemetryMetricListEnvelopeLists);
+    }
+    /** List a metric's labels or one label's values. */
+    async listTelemetryMetricLabels(query, options) {
+        return fillLists(await this.request("GET", apiPath("/telemetry/metrics/labels", {}, query), undefined, options), telemetryMetricLabelsEnvelopeLists);
+    }
+    /** Read one metric over time. */
+    async queryTelemetryMetric(body, options) {
+        return fillLists(await this.request("POST", "/telemetry/metrics/query", body, options), telemetryMetricSeriesEnvelopeLists);
+    }
     /** Save a telemetry query. */
     async upsertTelemetrySavedQuery(body, options) {
         return fillLists(await this.request("POST", "/telemetry/saved-queries", body, options), telemetrySavedQueryLists);
@@ -73,6 +98,28 @@ export class AnalyticsEventClient {
     /** Delete a saved telemetry query. */
     async deleteTelemetrySavedQuery(queryUuid, options) {
         return this.request("DELETE", apiPath("/telemetry/saved-queries/{queryUuid}", { queryUuid }), undefined, options);
+    }
+    /** Report up to 50 systems' usage with peaks, in steps of an hour or more. */
+    async listTelemetrySystemUsage(query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/telemetry/system-usage", {}, query), undefined, options), telemetrySystemUsageListEnvelopeLists);
+    }
+    /** List the systems that send metrics. */
+    async listTelemetrySystems(query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/telemetry/systems", {}, query), undefined, options), telemetrySystemListEnvelopeLists);
+    }
+    /**
+     * Read one system's newest resource usage.
+     * @param speed About every 10, 15 or 30 seconds. Default standard.
+     */
+    async getTelemetrySystemLive(systemId, speed, options) {
+        return fillLists(await this.request("GET", apiPath("/telemetry/systems/{systemId}/live", { systemId }, { speed }), undefined, options), telemetrySystemLiveLists);
+    }
+    /**
+     * Report one system's resource usage.
+     * @param range Default 24h.
+     */
+    async getTelemetrySystemUsage(systemId, range, options) {
+        return fillLists(await this.request("GET", apiPath("/telemetry/systems/{systemId}/usage", { systemId }, { range }), undefined, options), telemetrySystemUsageLists);
     }
     /** Search trace summaries. */
     async searchTelemetryTraces(body = {}, options) {

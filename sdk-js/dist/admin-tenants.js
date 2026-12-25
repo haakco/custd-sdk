@@ -79,6 +79,13 @@ export class AdminTenantNamespace {
         return fillLists(await this.request("PUT", apiPath("/admin/tenants/{slug}/login-address-limit", { slug }), body, options), loginAddressLimitLists);
     }
     /**
+     * Set how many metric series a client may have active.
+     * @param slug Client slug.
+     */
+    async updateMetricSeriesLimit(slug, body, options) {
+        return this.request("PUT", apiPath("/admin/tenants/{slug}/metric-series-limit", { slug }), body, options);
+    }
+    /**
      * Update tenant storage limit.
      * @param slug Tenant slug.
      */

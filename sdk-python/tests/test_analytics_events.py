@@ -329,6 +329,28 @@ class AnalyticsLogDimensionFilterTest(unittest.TestCase):
             [call[1] for call in transport.calls],
         )
 
+    def test_a_metric_query_sends_its_filters_as_given(self) -> None:
+        transport = FakeTransport({"data": {"metric": "m", "lines": []}, "count": 0, "hasMore": False, "source": "x"})
+        client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+
+        client.analytics.query_telemetry_metric(
+            {"metric": "m", "filters": [{"label": "host.name", "value": "web-1"}], "groupBy": ["state"]}
+        )
+
+        self.assertEqual(
+            {"metric": "m", "filters": [{"label": "host.name", "value": "web-1"}], "groupBy": ["state"]},
+            transport.calls[0][2],
+        )
+
+    def test_an_own_systems_missing_peak_is_apart_from_zero(self) -> None:
+        transport = FakeTransport({"peaks": {"cpuCores": 0}, "usage": {"parts": None, "events": None}})
+        client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+
+        usage = client.analytics.get_telemetry_system_usage("s1", range="7d")
+
+        self.assertEqual({"cpuCores": 0}, usage["peaks"])
+        self.assertEqual([], usage["usage"]["parts"])
+
     def test_telemetry_log_context_sends_its_window_in_nanoseconds(self) -> None:
         transport = FakeTransport({"data": [], "count": 0, "hasMore": False, "source": "parquet"})
         client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)

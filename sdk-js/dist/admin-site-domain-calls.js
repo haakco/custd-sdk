@@ -49,6 +49,7 @@ export const SiteRule = {
     ImageNotLazy: "image.not-lazy",
     NoCompression: "http.no-compression",
     StaticCache: "cache.static-assets",
+    CachePageRefused: "cache.page-refused",
     JSRequired: "ai.js-required",
     AnswerBotBlocked: "ai.answer-bot-blocked",
     TrainingBlocked: "ai.training-bot-blocked",
@@ -357,9 +358,10 @@ export const SiteTrackedKeywordStatus = {
     Paused: "paused",
 };
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
-const siteDomainLists = ["checks.registration.nameservers", "checks.registration.statuses"];
+const siteDomainLists = ["checks.warming.pages", "checks.registration.nameservers", "checks.registration.statuses"];
 const siteDomainListLists = [
     "domains",
+    "domains[].checks.warming.pages",
     "domains[].checks.registration.nameservers",
     "domains[].checks.registration.statuses",
 ];
@@ -512,6 +514,7 @@ const savedSiteReportLists = [
 ];
 const savedSiteReportListLists = ["reports"];
 const siteInsightsExportLists = [
+    "domain.checks.warming.pages",
     "domain.checks.registration.nameservers",
     "domain.checks.registration.statuses",
     "monitoring.findings.findings",
@@ -782,7 +785,7 @@ export class SiteDomainCalls {
         return fillLists(await this.request("GET", apiPath("/site-domains/{domainUuid}/traffic", { domainUuid }, { from, to, companySlug: options?.companySlug }), undefined, options), siteTrafficLists);
     }
     /**
-     * Pause a domain's checks, check its uptime and certificate, or also keep its home page warm.
+     * Pause a domain's checks, check its uptime and certificate, or also keep its home page and top pages warm.
      * @param domainUuid Site domain UUID.
      * @param httpExpectations Omit to keep settings; send an empty object to clear.
      */

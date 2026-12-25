@@ -1,4 +1,5 @@
 import { type ApiRequester, type RequestOptions } from "./request.js";
+import type { ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed } from "./shared-types.js";
 /** App hosting backup source. */
 export type AppHostingDatabaseBackupSource = {
     id: string;
@@ -739,6 +740,16 @@ export declare class AppHostingClient {
     giveServerCredential(env: AppHostingEnvironment, options?: RequestOptions): Promise<void>;
     /** Read the app's status. */
     status(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingStatus>;
+    /**
+     * Read the app's CPU, memory and storage over time.
+     * @param range The window, ending now. Default 24h.
+     */
+    usage(env: AppHostingEnvironment, range?: ResourceUsageRange, options?: RequestOptions): Promise<ResourceUsageReport>;
+    /**
+     * Read the app's current CPU and memory.
+     * @param speed A new sample about every 10, 15 or 30 seconds. Default standard.
+     */
+    usageLive(env: AppHostingEnvironment, speed?: ResourceUsageSpeed, options?: RequestOptions): Promise<ResourceUsageLive>;
     /** Restore a bucket object version. */
     restoreAppHostingBucketObject(env: AppHostingEnvironment, body: AppHostingBucketObjectRestoreRequest, options?: RequestOptions): Promise<AppHostingBucketObjectRestore>;
     /** List bucket object versions. */
