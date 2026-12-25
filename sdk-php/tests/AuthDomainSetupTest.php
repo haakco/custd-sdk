@@ -99,6 +99,12 @@ final class AuthDomainSetupTest extends TestCase
         self::assertNull($often->limit);
     }
 
+    public function testRefusalSaysThatNothingChangedOnlyWhenThatIsCertain(): void
+    {
+        self::assertTrue(Problem::parse('{"title":"Unavailable","nothingChanged":true}')?->nothingChanged);
+        self::assertFalse(Problem::parse('{"title":"Unavailable"}')?->nothingChanged);
+    }
+
     public function testOtherRefusalsCarryNoCountsAndZeroIsACount(): void
     {
         $other = Problem::parse((string) file_get_contents(self::FIXTURES . 'machine-access-blocked-problem.json'));

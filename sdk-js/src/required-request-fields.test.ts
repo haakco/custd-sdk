@@ -8,6 +8,7 @@ import type {
   PredictionDefinitionCreateRequest,
   PredictionDefinitionUpdateRequest,
   PredictionSignalSourceCreateRequest,
+  PredictionSignalSourceCreateRequestSourceMode,
   PredictionVersionPublishRequest,
   ProducerReservationCreateRequest,
 } from "./index";
@@ -29,7 +30,9 @@ describe("fields the server refuses to go without", () => {
     expectTypeOf<PredictionDefinitionCreateRequest["display_name"]>().toEqualTypeOf<string>();
     expectTypeOf<PredictionDefinitionUpdateRequest["revision"]>().toEqualTypeOf<number>();
     expectTypeOf<PredictionSignalSourceCreateRequest["source_key"]>().toEqualTypeOf<string>();
-    expectTypeOf<PredictionSignalSourceCreateRequest["source_mode"]>().toEqualTypeOf<string>();
+    expectTypeOf<
+      PredictionSignalSourceCreateRequest["source_mode"]
+    >().toEqualTypeOf<PredictionSignalSourceCreateRequestSourceMode>();
   });
 
   it("offers only the event query sources the server accepts", () => {

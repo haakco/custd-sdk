@@ -444,6 +444,33 @@ pub fn rows() -> Vec<Row> {
             round_trip::<custd_sdk::CampaignMessageArchiveDetail>,
         ),
         row(
+            "notification-api GET /api/v1/campaign-email/archives/{companySlug}/export",
+            "/api/v1/campaign-email/archives/acme/export?recipient=sam%40example.test&deliveryUuid=d-1",
+            |c| {
+                drop(c.custd.export_campaign_message_archives(
+                    "acme",
+                    &custd_sdk::CampaignMessageArchiveQuery {
+                        recipient: Some("sam@example.test".to_owned()),
+                        delivery_uuid: Some("d-1".to_owned()),
+                    },
+                ))
+            },
+            round_trip::<serde_json::Value>,
+        ),
+        row(
+            "notification-api POST /campaign-email/confirmations/{companySlug}",
+            "/campaign-email/confirmations/acme",
+            |c| {
+                drop(c.custd.request_campaign_confirmation(
+                    "acme",
+                    &custd_sdk::CampaignConfirmationRequest {
+                        email: "sam@example.test".to_owned(),
+                    },
+                ))
+            },
+            round_trip::<custd_sdk::CampaignConfirmationQueued>,
+        ),
+        row(
             "notification-api POST /api/v1/campaign-email/archives/{companySlug}/erase",
             "/api/v1/campaign-email/archives/acme/erase",
             |c| {

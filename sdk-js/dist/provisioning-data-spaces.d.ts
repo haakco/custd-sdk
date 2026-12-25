@@ -78,11 +78,11 @@ export type DataSpaceUsageRow = {
     slug: string;
     companyName: string;
     enabled: boolean;
-    /** When retained usage was last measured; 0001-01-01T00:00:00Z before the first time. */
-    measuredAt: string;
     retainedLogicalBytes: number;
     retainedEventCount: number;
     measurementState: StorageMeasurementState;
+    /** When retained usage was last measured. Left out before the first time. */
+    measuredAt?: string;
     revokedAt?: string;
 };
 /** Data space usage summary. */
@@ -90,11 +90,11 @@ export type DataSpaceUsageSummary = {
     parentCompanySlug: string;
     retainedLogicalBytes: number;
     retainedEventCount: number;
-    /** When retained usage was last measured; 0001-01-01T00:00:00Z before the first time. */
-    measuredAt: string;
     measurementState: StorageMeasurementState;
     dataSpaceCount: number;
     dataSpaces: DataSpaceUsageRow[];
+    /** When retained usage was last measured. Left out before the first time. */
+    measuredAt?: string;
 };
 /** Hosting connection set request. */
 export type SendingConnectionRequest = {

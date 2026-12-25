@@ -2131,6 +2131,7 @@ export type SiteMaintenanceWindow = {
 
 /** Site maintenance window request. */
 export type SiteMaintenanceWindowRequest = {
+  /** A new UUID that you make for this window. A repeat is safe. */
   windowUuid: string;
   startsAt: string;
   endsAt: string;

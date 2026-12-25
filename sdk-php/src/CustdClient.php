@@ -438,6 +438,11 @@ final class CustdClient
         return new AppHosting\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
+    public function adminMCPApprovals(): Admin\MCPApprovalClient
+    {
+        return new Admin\MCPApprovalClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
     public function adminEmailRelay(): Admin\EmailRelayClient
     {
         return new Admin\EmailRelayClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);

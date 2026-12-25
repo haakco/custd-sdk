@@ -543,7 +543,7 @@ where the route accepts one.
 - The company's own help tickets with Custd: `accountHelp()`.
 - Operations: `adminOperations()`, `adminSchemaActions()`, `adminEventConfig()`,
   `adminEnvironmentPolicy()`, `adminPrivacy()`, `adminErrorIssues()`,
-  `adminManagedAudit()`, `adminSystemUsage()`.
+  `adminManagedAudit()`, `adminSystemUsage()`, `adminMCPApprovals()`.
 - Email and notifications: `adminEmailRelay()`, `adminNotifications()`,
   `adminCampaignEmail()`. Import contact fields with `importContactsCSV($company, $csvBytes)`.
   A refused batch applies no rows and throws `CampaignContactCSVImportException` with typed

@@ -100,6 +100,12 @@ pub fn rows() -> Vec<Row> {
             round_trip::<AdminPasswordResetResponse>,
         ),
         row(
+            "admin-api POST /api/v1/admin/users/{userUuid}/reset-sign-in",
+            "/api/v1/admin/users/u-1/reset-sign-in?companySlug=acme",
+            |c| drop(c.custd.reset_admin_user_sign_in("u-1", Some("acme"))),
+            round_trip::<custd_sdk::SignInResetStart>,
+        ),
+        row(
             "admin-api POST /api/v1/admin/users/{userUuid}/restore",
             "/api/v1/admin/users/u-1/restore?companySlug=acme",
             |c| {

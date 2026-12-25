@@ -34,6 +34,7 @@ clients:
   client_setup: {client: SystemAdminClient, file: admin-system, title: "Platform status, scheduled tasks, jobs and first setup."}
   users: {client: AdminUserAdminClient, file: admin-users}
   superusers: {client: SuperuserAdminClient, file: admin-superusers}
+  mcp_approvals: {client: McpApprovalAdminClient, file: admin-mcp-approvals}
   company_roles: {client: CompanyRoleAdminClient, file: admin-company-roles}
   machine_access: {client: MachineAccessAdminClient, file: admin-machine-access}
   impersonation: {client: ImpersonationAdminClient, file: admin-impersonation}
@@ -91,6 +92,7 @@ clients:
   campaign_email_journeys: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
   campaign_email_crm: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
   campaign_email_delivery: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
+  campaign_email_messages: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
   sites: {client: AdminSiteNamespace, file: admin-sites}
   site_app_links: {client: ErrorIssueAdminClient, file: admin-error-issue-calls}
   site_domains: {client: SiteDomainCalls, file: admin-site-domain-calls}
@@ -181,6 +183,12 @@ operations:
   eraseAdminUser: {method: erase}
   addAdminUserMembership: {method: addMembership}
   resetAdminUserPassword: {method: resetPassword, args: [userUuid, query, options], query: AdminUserScope, company: query}
+  resetAdminUserSignIn: {method: resetSignIn, args: [userUuid, query, options], query: AdminUserScope, company: query}
+  listMcpApprovals: {method: list}
+  getMcpApproval: {method: get}
+  approveMcpApproval: {method: approve}
+  startMcpApprovalProof: {method: startProof}
+  refuseMcpApproval: {method: refuse}
   restoreAdminUser: {method: restore, args: [userUuid, companySlug, body, options]}
   retryAdminUserWelcome: {method: retryWelcome, args: [userUuid, query, options], query: AdminUserScope, company: query}
   softDeleteAdminUser: {method: softDelete, args: [userUuid, companySlug, body, options]}
@@ -535,6 +543,7 @@ operations:
   getCampaignTrackingMetrics: {method: getTrackingMetrics, query: CampaignTrackingMetricsFilter}
   getCampaignTrackingSettings: {method: getTrackingSettings}
   eraseCampaignMessageArchives: {method: eraseMessageArchives}
+  exportCampaignMessageArchives: {method: exportMessageArchives, query: CampaignMessageArchiveFilter, result: bytes}
   createCampaignInboundEmailDomain: {method: createInboundEmailDomain}
   verifyCampaignInboundEmailDomain: {method: verifyInboundEmailDomain}
   eraseCampaignInboundEmailMessages: {method: eraseInboundEmailMessages}
@@ -941,6 +950,7 @@ operations:
   searchTelemetryTraces: {empty_body: true}
 
 types:
+  admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: TelemetrySystem
   analytics-api:ClientSystemKind: TelemetrySystemKind
@@ -2206,6 +2216,7 @@ types:
   billing:IssueUsageResult: {name: IssueUsageResult, union: {tag: status, cases: {invoice_issued: [invoice], no_amount_due: []}}}
 
 handwritten:
+  requestCampaignConfirmation: the path is not below /api/v1
   downloadFileByGrant: the grant in the path signs it, so it must not carry the client token
   downloadOffboarding: streams the archive and verifies its SHA-256 against the response header
   downloadSubjectExport: streams the archive and verifies its SHA-256 against the response header

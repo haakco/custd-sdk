@@ -1,8 +1,9 @@
 mod support;
 
 use custd_sdk::{
-    CampaignAudienceSegmentDraft, CampaignContactCsvImportError, CampaignContactValue, CustdClient,
-    ReportingEmailDeliveryRecipient, ReportingEmailDeliveryRoute, record_metadata,
+    CampaignAudienceSegmentDraft, CampaignContactCsvImportError, CampaignContactValue,
+    CampaignMessageArchiveQuery, CustdClient, Error, ReportingEmailDeliveryRecipient,
+    ReportingEmailDeliveryRoute, record_metadata,
 };
 use serde_json::json;
 use support::{Answer, FakeServer, answer};
@@ -139,4 +140,45 @@ fn reporting_recipient_preserves_optional_route() {
         Some(ReportingEmailDeliveryRoute::Mailbox)
     );
     assert_eq!(serde_json::to_value(new).unwrap(), routed);
+}
+
+#[test]
+fn message_archive_export_returns_the_json_lines_or_the_refusal() {
+    let lines = "{\"deliveryUuid\":\"d-1\"}\n{\"deliveryUuid\":\"d-2\"}\n";
+    let server = FakeServer::start(vec![
+        Answer {
+            status: 200,
+            headers: vec![("Content-Type", "application/x-ndjson")],
+            body: lines.into(),
+        },
+        answer(
+            403,
+            r#"{"title":"Forbidden","status":403,"nothingChanged":true}"#,
+        ),
+        answer(503, r#"{"title":"Unavailable","status":503}"#),
+    ]);
+    let client = CustdClient::new(&server.base_url, "tenant");
+    let query = CampaignMessageArchiveQuery {
+        recipient: Some("a@example.test".to_owned()),
+        delivery_uuid: None,
+    };
+
+    let export = client
+        .export_campaign_message_archives(COMPANY, &query)
+        .unwrap();
+    assert_eq!(
+        (export.content_type.as_str(), export.bytes.as_slice()),
+        ("application/x-ndjson", lines.as_bytes())
+    );
+    assert_eq!(
+        server.next().target,
+        "/api/v1/campaign-email/archives/agency%20store%2F001/export?recipient=a%40example.test"
+    );
+    for nothing_changed in [true, false] {
+        let Err(Error::Api(refused)) = client.export_campaign_message_archives(COMPANY, &query)
+        else {
+            panic!("expected a refusal");
+        };
+        assert_eq!(refused.nothing_changed(), nothing_changed);
+    }
 }

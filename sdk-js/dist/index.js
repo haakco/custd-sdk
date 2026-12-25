@@ -19,6 +19,7 @@ import { ImpersonationAdminClient } from "./admin-impersonation.js";
 import { IngestClaimAdminClient } from "./admin-ingest-claims.js";
 import { MachineAccessAdminClient } from "./admin-machine-access.js";
 import { ManagedAuditAdminClient } from "./admin-managed-audit.js";
+import { McpApprovalAdminClient } from "./admin-mcp-approvals.js";
 import { AdminMeasurementNamespace } from "./admin-measurement-projects.js";
 import { NotificationDestinationAdminClient } from "./admin-notification-destinations.js";
 import { NotificationWebhookAdminClient } from "./admin-notification-webhooks.js";
@@ -279,6 +280,7 @@ export class CustdClient {
             request,
             respond,
             respondToImport: (method, path, body, options, headers) => this.apiResponse(method, path, body, options, headers, [422]),
+            requestRoot: (method, path, body, options, headers) => this.rootRequest(method, path, body, options, headers),
             downloadOffboarding: (path, options) => this.verifiedDownload(path, "offboarding download", options),
             downloadSubjectExport: (path, options) => this.verifiedDownload(path, "subject export download", options),
             downloadAuditExport: (path, options) => this.auditExportDownload(path, options),
@@ -782,7 +784,7 @@ class SchemaNamespace extends SchemaCalls {
     }
 }
 class AdminNamespace {
-    constructor({ request, respond, respondToImport, downloadOffboarding, downloadSubjectExport, downloadAuditExport, }) {
+    constructor({ request, respond, respondToImport, requestRoot, downloadOffboarding, downloadSubjectExport, downloadAuditExport, }) {
         this.dataLabels = new DataLabelAdminClient(request);
         this.dataScopes = new DataScopeAdminClient(request);
         this.tenants = new AdminTenantNamespace(request);
@@ -824,7 +826,8 @@ class AdminNamespace {
         this.webhooks = new NotificationWebhookAdminClient(request);
         this.notificationDestinations = new NotificationDestinationAdminClient(request);
         this.emailRelay = new EmailRelayAdminClient(request);
-        this.campaignEmail = new CampaignEmailAdminClient(request, respond, respondToImport);
+        this.mcpApprovals = new McpApprovalAdminClient(request);
+        this.campaignEmail = new CampaignEmailAdminClient(request, respond, respondToImport, requestRoot);
         this.eventTypes = new EventTypeAdminClient(request);
         this.errorIssues = new ErrorIssueAdminClient(request, respond);
         this.managedAudit = new ManagedAuditAdminClient(request);

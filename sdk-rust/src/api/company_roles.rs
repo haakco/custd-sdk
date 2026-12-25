@@ -27,6 +27,7 @@ pub struct CompanyRole {
 /// Company role create request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct CompanyRoleCreateRequest {
+    /// You choose it: a-z, 0-9, - or _, not starting tenant_ or system_.
     /// 2 to 63 characters.
     pub slug: String,
     /// 1 to 255 characters.
@@ -34,12 +35,14 @@ pub struct CompanyRoleCreateRequest {
     /// At most 1000 characters.
     #[serde(default)]
     pub description: String,
+    /// Permission groups, from assignablePermissions in the role list.
     #[serde(
         default,
         deserialize_with = "null_as_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
     pub groups: Vec<String>,
+    /// Permission names, from assignablePermissions in the role list.
     #[serde(
         default,
         deserialize_with = "null_as_empty",
@@ -84,12 +87,14 @@ pub struct CompanyRoleUpdateRequest {
     /// At most 1000 characters.
     #[serde(default)]
     pub description: String,
+    /// Permission groups, from assignablePermissions in the role list.
     #[serde(
         default,
         deserialize_with = "null_as_empty",
         skip_serializing_if = "Vec::is_empty"
     )]
     pub groups: Vec<String>,
+    /// Permission names, from assignablePermissions in the role list.
     #[serde(
         default,
         deserialize_with = "null_as_empty",

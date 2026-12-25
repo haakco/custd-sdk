@@ -6521,6 +6521,9 @@ pub struct Problem {
     /// The setting that refused a machine caller, with the code machine_access_blocked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub machine_access: Option<MachineAccessBlock>,
+    /// True when certainly nothing was changed. A 5xx without it is unclear.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nothing_changed: Option<bool>,
     /// When the same request is possible again, on a refusal that ends by itself.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub retry_at: Option<String>,

@@ -144,11 +144,11 @@ class DataSpaceUsageRow(TypedDict):
     slug: str
     companyName: str
     enabled: bool
-    # When retained usage was last measured; 0001-01-01T00:00:00Z before the first time.
-    measuredAt: str
     retainedLogicalBytes: int
     retainedEventCount: int
     measurementState: StorageMeasurementState
+    # When retained usage was last measured. Left out before the first time.
+    measuredAt: NotRequired[str]
     revokedAt: NotRequired[str]
 
 
@@ -158,11 +158,11 @@ class DataSpaceUsageSummary(TypedDict):
     parentCompanySlug: str
     retainedLogicalBytes: int
     retainedEventCount: int
-    # When retained usage was last measured; 0001-01-01T00:00:00Z before the first time.
-    measuredAt: str
     measurementState: StorageMeasurementState
     dataSpaceCount: int
     dataSpaces: list[DataSpaceUsageRow]
+    # When retained usage was last measured. Left out before the first time.
+    measuredAt: NotRequired[str]
 
 
 # Hosting connection set request.

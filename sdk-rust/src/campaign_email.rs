@@ -1,4 +1,5 @@
-//! Campaign contacts as CSV: an import whose refusal lists the refused rows, and an export page.
+//! Campaign contacts as CSV: an import whose refusal lists the refused rows, and an export page. Also the export of
+//! archived messages.
 
 use std::fmt;
 
@@ -7,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::api_path::path_value;
 use crate::client::{CustdClient, checked, decode};
 use crate::transport::{HttpResponse, Method};
+use crate::uploads::content_type_of;
 use crate::wire::null_as_empty;
 use crate::{Error, Result};
 
@@ -29,6 +31,22 @@ pub struct CampaignContactCsvImport {
 pub struct CampaignContactCsvExport {
     pub content: Vec<u8>,
     pub next_after: Option<String>,
+}
+
+/// Archived campaign messages as JSON lines, one message on each, and their media type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CampaignMessageArchiveExport {
+    pub content_type: String,
+    pub bytes: Vec<u8>,
+}
+
+impl CampaignMessageArchiveExport {
+    pub(crate) fn read(response: HttpResponse) -> Result<Self> {
+        Ok(Self {
+            content_type: content_type_of(&response),
+            bytes: response.body,
+        })
+    }
 }
 
 /// A refused CSV batch retains row details and the server's support identifier.

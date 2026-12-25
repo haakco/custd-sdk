@@ -26,13 +26,15 @@ class CompanyRole(TypedDict):
 class CompanyRoleCreateRequest(TypedDict):
     """Company role create request."""
 
-    # 2 to 63 characters.
+    # You choose it: a-z, 0-9, - or _, not starting tenant_ or system_. 2 to 63 characters.
     slug: str
     # 1 to 255 characters.
     name: str
     # At most 1000 characters.
     description: NotRequired[str]
+    # Permission groups, from assignablePermissions in the role list.
     groups: NotRequired[list[str]]
+    # Permission names, from assignablePermissions in the role list.
     permissions: NotRequired[list[str]]
 
 
@@ -67,7 +69,9 @@ class CompanyRoleUpdateRequest(TypedDict):
     name: str
     # At most 1000 characters.
     description: NotRequired[str]
+    # Permission groups, from assignablePermissions in the role list.
     groups: NotRequired[list[str]]
+    # Permission names, from assignablePermissions in the role list.
     permissions: NotRequired[list[str]]
 
 

@@ -78,6 +78,13 @@ export class AdminUserAdminClient {
         return fillLists(await this.request("POST", apiPath("/admin/users/{userUuid}/reset-password", { userUuid }, { companySlug: query.companySlug }), undefined, options), adminUserPasswordResetLists);
     }
     /**
+     * Start the reset of a person's sign-in methods.
+     * @param userUuid Admin user UUID.
+     */
+    async resetSignIn(userUuid, query = {}, options) {
+        return this.request("POST", apiPath("/admin/users/{userUuid}/reset-sign-in", { userUuid }, { companySlug: query.companySlug }), undefined, options);
+    }
+    /**
      * Restore a soft-deleted admin user.
      * @param userUuid Admin user UUID.
      */

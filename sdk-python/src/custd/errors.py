@@ -43,6 +43,7 @@ class RequestError(RuntimeError):
     ``auth_domain_limit_reached``), else ``None``; zero is a real count.
     ``retry_at`` is the RFC 3339 time the same request is possible again, on a refusal that ends by itself
     (code ``auth_domain_set_up_too_often``), else ``None``.
+    ``nothing_changed`` is true when the refused call certainly changed nothing. A 5xx without it is unclear.
     """
 
     def __init__(
@@ -61,6 +62,7 @@ class RequestError(RuntimeError):
         used: int | None = None,
         limit: int | None = None,
         retry_at: str | None = None,
+        nothing_changed: bool = False,
     ) -> None:
         super().__init__(message)
         self.status = status
@@ -75,6 +77,7 @@ class RequestError(RuntimeError):
         self.used = used
         self.limit = limit
         self.retry_at = retry_at
+        self.nothing_changed = nothing_changed
 
     @property
     def unavailable(self) -> bool:
@@ -132,6 +135,7 @@ def _problem_error(message: str, status: int, payload: dict[str, Any]) -> Reques
         used=_count(payload, "used"),
         limit=_count(payload, "limit"),
         retry_at=_text(payload, "retryAt"),
+        nothing_changed=payload.get("nothingChanged") is True,
     )
 
 

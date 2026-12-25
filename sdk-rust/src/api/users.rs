@@ -40,6 +40,7 @@ pub struct AdminUser {
 pub struct AdminUserCreateRequest {
     pub company_slug: String,
     pub email: String,
+    /// Role slugs. An app can give roles whose permissions it holds: company roles and the analyst.
     /// At least 1 item.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub roles: Vec<TenantRole>,
@@ -141,6 +142,8 @@ pub struct AdminUserRoleListResponse {
 /// Admin user update request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AdminUserUpdateRequest {
+    /// Role slugs afterwards; one left out is removed. An app adds only roles whose permissions it
+    /// holds.
     /// At least 1 item.
     #[serde(default, deserialize_with = "null_as_empty")]
     pub roles: Vec<TenantRole>,
@@ -153,6 +156,14 @@ pub struct AdminPasswordResetResponse {
     pub message_uuid: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub delivery_uuids: Vec<String>,
+}
+
+/// Sign in reset start.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SignInResetStart {
+    pub confirm_url: String,
+    pub expires_at: String,
 }
 
 /// What to read: list admin users.
@@ -292,6 +303,23 @@ impl CustdClient {
         let path = api_path(
             format!(
                 "/api/v1/admin/users/{}/reset-password",
+                path_value(user_uuid)?
+            ),
+            &[],
+            company_slug,
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Start the reset of a person's sign-in methods.
+    pub fn reset_admin_user_sign_in(
+        &self,
+        user_uuid: &str,
+        company_slug: Option<&str>,
+    ) -> Result<SignInResetStart> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/users/{}/reset-sign-in",
                 path_value(user_uuid)?
             ),
             &[],
