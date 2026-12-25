@@ -359,9 +359,9 @@ jobs:
       - name: Check Rust SDK format
         run: cd sdk-rust && cargo fmt --check
       - name: Lint Rust SDK
-        run: cd sdk-rust && cargo clippy --all-targets -- -D warnings
+        run: cd sdk-rust && cargo clippy --all-targets --all-features -- -D warnings
       - name: Test Rust SDK
-        run: cd sdk-rust && cargo test
+        run: cd sdk-rust && cargo test && cargo test --features realtime --test realtime_subscriber
 
   # The clients tools/sdkgen writes must equal what it writes from the committed API descriptions.
   sdkgen:
