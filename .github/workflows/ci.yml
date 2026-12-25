@@ -224,9 +224,9 @@ jobs:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Select runner-image PHP for 8.4
+      - name: Select runner-image PHP for 8.5
         run: |
-          sudo update-alternatives --set php /usr/bin/php8.4
+          sudo update-alternatives --set php /usr/bin/php8.5
       - name: Use this cluster's package cache
         run: bash scripts/use-composer-cache.sh
       - name: Resolve Composer cache directory
@@ -239,8 +239,8 @@ jobs:
           key: ${{ runner.os }}-custd-sdk-composer-php-analysis-${{ hashFiles('sdk-php/composer.lock') }}
           restore-keys: |
             ${{ runner.os }}-custd-sdk-composer-
-      - name: Verify PHP 8.4
-        run: php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== "8.4") { fwrite(STDERR, "Expected PHP 8.4; got " . PHP_VERSION . PHP_EOL); exit(1); }'
+      - name: Verify PHP 8.5
+        run: php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== "8.5") { fwrite(STDERR, "Expected PHP 8.5; got " . PHP_VERSION . PHP_EOL); exit(1); }'
       - name: Install sdk-php dependencies
         run: cd sdk-php && composer install
       - name: Analyse PHP SDK (PHPStan)
@@ -263,9 +263,9 @@ jobs:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Select runner-image PHP for 8.4
+      - name: Select runner-image PHP for 8.5
         run: |
-          sudo update-alternatives --set php /usr/bin/php8.4
+          sudo update-alternatives --set php /usr/bin/php8.5
       - name: Use this cluster's package cache
         run: bash scripts/use-composer-cache.sh
       - name: Resolve Composer cache directory
@@ -278,8 +278,8 @@ jobs:
           key: ${{ runner.os }}-custd-sdk-composer-laravel-${{ hashFiles('laravel-package/composer.lock', 'laravel-package/composer.json') }}
           restore-keys: |
             ${{ runner.os }}-custd-sdk-composer-
-      - name: Verify PHP 8.4
-        run: php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== "8.4") { fwrite(STDERR, "Expected PHP 8.4; got " . PHP_VERSION . PHP_EOL); exit(1); }'
+      - name: Verify PHP 8.5
+        run: php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== "8.5") { fwrite(STDERR, "Expected PHP 8.5; got " . PHP_VERSION . PHP_EOL); exit(1); }'
       - name: Install Laravel package dependencies
         run: bash scripts/install-laravel-package.sh
       - name: Test Laravel package
@@ -300,9 +300,9 @@ jobs:
       COMPOSER_AUTH: '{"github-oauth":{"github.com":"${{ secrets.GITHUB_TOKEN }}"}}'
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      - name: Select runner-image PHP for 8.4
+      - name: Select runner-image PHP for 8.5
         run: |
-          sudo update-alternatives --set php /usr/bin/php8.4
+          sudo update-alternatives --set php /usr/bin/php8.5
       - name: Use this cluster's package cache
         run: bash scripts/use-composer-cache.sh
       - name: Resolve Composer cache directory
@@ -315,8 +315,8 @@ jobs:
           key: ${{ runner.os }}-custd-sdk-composer-wordpress-${{ hashFiles('wordpress-plugin/composer.lock', 'wordpress-plugin/composer.json') }}
           restore-keys: |
             ${{ runner.os }}-custd-sdk-composer-
-      - name: Verify PHP 8.4
-        run: php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== "8.4") { fwrite(STDERR, "Expected PHP 8.4; got " . PHP_VERSION . PHP_EOL); exit(1); }'
+      - name: Verify PHP 8.5
+        run: php -r 'if (PHP_MAJOR_VERSION . "." . PHP_MINOR_VERSION !== "8.5") { fwrite(STDERR, "Expected PHP 8.5; got " . PHP_VERSION . PHP_EOL); exit(1); }'
       - name: Install WordPress package dependencies
         run: cd wordpress-plugin && composer install
       - name: Test WordPress package
