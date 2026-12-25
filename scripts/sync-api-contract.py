@@ -83,8 +83,10 @@ def exclusion(method: str, path: str, router_mount: bool = False) -> str | None:
         return "router mount prefix with no operation at this exact path"
     if method == "OPTIONS":
         return "browser CORS preflight"
-    if path in ("/mcp", "/mcp/tenant"):
+    if path == "/mcp":
         return "MCP protocol transport; application routes own the SDK calls"
+    if path.startswith("/mcp/oauth/"):
+        return "OAuth client metadata document an MCP client names when it signs in"
     if INFRASTRUCTURE.match(path) or path == "/api/v1/health":
         return "infrastructure, debug or private internal transport"
     if path.startswith(("/directory-stores/", "/auth-slots/")):
