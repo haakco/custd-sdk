@@ -343,6 +343,10 @@ export type ErrorIssueListQuery = {
     appEnvironmentId?: string;
     /** Issue state filter; default open. */
     state?: ErrorIssueListState;
+    /** Only issues whose newest own frame is in this file. At most 1024 characters. */
+    codePath?: string;
+    /** Only issues in this function: Type.Name, or Name for any type. At most 512 characters. */
+    codeFunction?: string;
     /** Most recently seen or most events first; default recent. */
     sort?: ErrorIssueSort;
     /** Page size; default 50. 1 to 200. */

@@ -578,6 +578,8 @@ export const notifyRows: RowArea = {
           siteUuid: "site-1",
           appEnvironmentId: "env-1",
           state: "open",
+          codePath: "src/cases.ts",
+          codeFunction: "Case.close",
           sort: "recent",
           limit: 20,
           cursor: "cursor-1",

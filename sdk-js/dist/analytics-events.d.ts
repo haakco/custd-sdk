@@ -232,14 +232,6 @@ export type TelemetryMetricListEnvelope = {
     source: string;
     cursor?: string;
 };
-/** Envelope runtime health. */
-export type TelemetryRuntimeHealthEnvelope = {
-    data: TelemetryRuntimeHealth;
-    count: number;
-    hasMore: boolean;
-    source: string;
-    cursor?: string;
-};
 /** Envelope series query result. */
 export type TelemetryMetricSeriesEnvelope = {
     data: TelemetryMetricSeries;
@@ -260,7 +252,8 @@ export type TelemetryTraceDetailEnvelope = {
 export type TelemetryIncidentContext = {
     anchor: string;
     dependencies?: TelemetryServiceDependency[];
-    health?: TelemetryRuntimeHealth;
+    /** One entry for each route, or the worst of a service. */
+    health?: TelemetryRuntimeHealth[];
     logs?: TelemetryLogEntry[];
     nextCalls?: string[];
     /** Sources that are missing or need a caution, and why. */
@@ -360,16 +353,41 @@ export type ResourceUsagePeaks = {
     cpuCores?: number;
     memoryBytes?: number;
 };
+/** Route key. */
+export type TelemetryRoute = {
+    route: string;
+    /** Empty means every method. */
+    method?: string;
+};
 /** Runtime health. */
 export type TelemetryRuntimeHealth = {
     serviceName: string;
-    openErrors: number;
-    errorRate: number;
-    p95Ms: number;
-    telemetryCoverage: string;
+    telemetryCoverage: TelemetryCoverage;
+    serverErrors: number;
+    slowRequests: number;
+    route: string;
+    errorRate?: number;
     lastSeenAt?: string;
-    route?: string;
+    /** Empty means every method. */
+    method?: string;
+    p95Ms?: number;
+    sampledRequests?: number;
+    slowSql?: TelemetrySlowSql[];
 };
+/** Runtime health lookup. */
+export type TelemetryRuntimeHealthLookup = {
+    /** 1 to 10 items. */
+    routes: TelemetryRoute[];
+    serviceName?: string;
+    /** Hours to look back, 1 to 168; omitted means 24. */
+    windowHours?: number;
+};
+/** Runtime health response. */
+export type TelemetryRuntimeHealthResponse = {
+    routes: TelemetryRuntimeHealth[];
+};
+/** Runtime health telemetry coverage. */
+export type TelemetryCoverage = "instrumented" | "sampled" | "slow_only" | "no_recent_data" | "uninstrumented";
 /** Saved query. */
 export type TelemetrySavedQuery = {
     queryUuid: string;
@@ -466,6 +484,13 @@ export type TelemetryServiceDependency = {
     p95Ms: number;
     p99Ms: number;
 };
+/** Slow sql shape. */
+export type TelemetrySlowSql = {
+    shape: string;
+    count: number;
+    maxMs: number;
+    meanMs: number;
+};
 /** Source note. */
 export type TelemetrySourceNote = {
     source: TelemetrySourceNoteSource;
@@ -494,6 +519,10 @@ export type TelemetrySpan = {
     serviceName: string;
     startTime: string;
     durationMs: number;
+    codeFunction?: string;
+    codeLine?: number;
+    codePath?: string;
+    commitSha?: string;
     dbSqlShape?: string;
     dbSystem?: string;
     httpStatus?: number;
@@ -528,6 +557,8 @@ export type TelemetryTraceSearchRequest = {
     limit?: number;
     minDurationMs?: number;
     serviceName?: string;
+    /** Only traces of this site. */
+    siteUuid?: string;
     /** End of the window; omitted means now. */
     to?: string;
 };
@@ -558,15 +589,6 @@ export type AnalyticsEventCountQuery = {
     date: string;
     /** Restrict the count to one event type. */
     eventType?: string;
-};
-/** What `getTelemetryRuntimeHealth` asks for. */
-export type TelemetryRuntimeHealthQuery = {
-    /** Service to report on. */
-    service?: string;
-    /** Route to report on. */
-    route?: string;
-    /** Hours to look back, 1 to 720; any other value means 24. */
-    windowHours?: number;
 };
 /** What `listTelemetryMetrics` asks for. */
 export type TelemetryMetricListQuery = {
@@ -631,8 +653,8 @@ export declare class AnalyticsEventClient {
     getTelemetryDependencies(query?: TelemetryDependenciesQuery, options?: RequestOptions): Promise<TelemetryServiceDependencyListEnvelope>;
     /** Count tenant events for one day. */
     eventCount(query: AnalyticsEventCountQuery, options?: RequestOptions): Promise<AnalyticsEventCount>;
-    /** Get route runtime health and coverage. */
-    getTelemetryRuntimeHealth(query?: TelemetryRuntimeHealthQuery, options?: RequestOptions): Promise<TelemetryRuntimeHealthEnvelope>;
+    /** Look up how routes run and how much of that is known. */
+    getTelemetryRuntimeHealth(body: TelemetryRuntimeHealthLookup, options?: RequestOptions): Promise<TelemetryRuntimeHealthResponse>;
     /** Get correlated incident context. */
     getTelemetryIncidentContext(body: TelemetryIncidentContextRequest, options?: RequestOptions): Promise<TelemetryIncidentContext>;
     /** Get log context window. */

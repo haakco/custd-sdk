@@ -8416,21 +8416,30 @@
     "source",
     "cursor"
   ],
+  "Analytics\\Telemetry\\Route": [
+    "route",
+    "method"
+  ],
   "Analytics\\Telemetry\\RuntimeHealth": [
     "serviceName",
-    "openErrors",
     "errorRate",
     "p95Ms",
     "telemetryCoverage",
     "route",
-    "lastSeenAt"
+    "serverErrors",
+    "slowRequests",
+    "lastSeenAt",
+    "method",
+    "sampledRequests",
+    "slowSql"
+  ],
+  "Analytics\\Telemetry\\RuntimeHealthLookup": [
+    "routes",
+    "serviceName",
+    "windowHours"
   ],
   "Analytics\\Telemetry\\RuntimeHealthResponse": [
-    "data",
-    "count",
-    "hasMore",
-    "source",
-    "cursor"
+    "routes"
   ],
   "Analytics\\Telemetry\\SavedQuery": [
     "queryUuid",
@@ -8472,6 +8481,12 @@
     "source",
     "cursor"
   ],
+  "Analytics\\Telemetry\\SlowSQL": [
+    "count",
+    "maxMs",
+    "meanMs",
+    "shape"
+  ],
   "Analytics\\Telemetry\\SourceNote": [
     "reason",
     "source",
@@ -8487,7 +8502,11 @@
     "statusCode",
     "httpStatus",
     "dbSystem",
-    "dbSqlShape"
+    "dbSqlShape",
+    "codeFunction",
+    "codeLine",
+    "codePath",
+    "commitSha"
   ],
   "Analytics\\Telemetry\\System": [
     "id",
@@ -8542,7 +8561,8 @@
     "from",
     "to",
     "limit",
-    "cursor"
+    "cursor",
+    "siteUuid"
   ],
   "Analytics\\Telemetry\\TraceSearchResponse": [
     "data",

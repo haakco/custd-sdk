@@ -55,7 +55,7 @@ final class Wave3ClientRows
             ['analytics-api GET /api/v1/telemetry/systems/{systemId}/live', 'GET', ['systemId' => 'system-1'], fn (CustdClient $c) => $c->analyticsReads()->telemetrySystemLive('system-1', RU\Speed::FASTEST)],
             ['analytics-api GET /api/v1/telemetry/system-usage', 'GET', [], fn (CustdClient $c) => $c->analyticsReads()->listTelemetrySystemUsage(new Telemetry\SystemUsageListQuery('web', Telemetry\SystemKind::HOST, 'prod', RU\Range::WEEK, 'cursor-1', 10))],
             ['analytics-api GET /api/v1/telemetry/dependencies', 'GET', [], fn (CustdClient $c) => $c->analyticsReads()->telemetryDependencies()],
-            ['analytics-api GET /api/v1/telemetry/health', 'GET', [], fn (CustdClient $c) => $c->analyticsReads()->telemetryRuntimeHealth()],
+            ['analytics-api POST /api/v1/telemetry/health/lookup', 'POST', [], fn (CustdClient $c) => $c->analyticsReads()->telemetryRuntimeHealth(new \HaakCo\Custd\Analytics\Telemetry\RuntimeHealthLookup([new \HaakCo\Custd\Analytics\Telemetry\Route('/cases')]))],
             ['analytics-api GET /api/v1/telemetry/traces/{traceId}', 'GET', ['traceId' => 'trace-1'], fn (CustdClient $c) => $c->analyticsReads()->telemetryTrace('trace-1')],
             ['analytics-api POST /api/v1/telemetry/traces/search', 'POST', [], fn (CustdClient $c) => $c->analyticsReads()->searchTelemetryTraces(new Telemetry\TraceFilter())],
             ['analytics-api POST /api/v1/telemetry/logs/search', 'POST', [], fn (CustdClient $c) => $c->analyticsReads()->searchTelemetryLogs(new Telemetry\LogFilter())],

@@ -966,7 +966,7 @@ operations:
   # telemetry
   getTelemetryDependencies: {method: TelemetryDependencies, args: [TelemetryDependenciesOptions]}
   countTelemetryEvents: {method: TelemetryEventCount}
-  getTelemetryRuntimeHealth: {method: TelemetryRuntimeHealth, args: [TelemetryRuntimeHealthOptions]}
+  getTelemetryRuntimeHealth: {method: TelemetryRuntimeHealth}
   listTelemetryMetrics: {args: [TelemetryMetricListOptions]}
   listTelemetryMetricLabels: {args: [TelemetryMetricLabelsOptions]}
   listTelemetrySystems: {args: [TelemetrySystemListOptions]}
@@ -2499,7 +2499,6 @@ types:
   analytics-api:EnvelopeListSavedQuery: TelemetrySavedQueryListEnvelope
   analytics-api:EnvelopeListServiceDependency: TelemetryServiceDependencyListEnvelope
   analytics-api:EnvelopeListTraceSummary: TelemetryTraceSummaryListEnvelope
-  analytics-api:EnvelopeRuntimeHealth: TelemetryRuntimeHealthEnvelope
   analytics-api:EnvelopeTraceDetail: TelemetryTraceDetailEnvelope
   analytics-api:ExecutiveReportDefinitionComparisonBasis: ExecutiveComparisonBasis
   analytics-api:ExecutiveReportDefinitionRecipe: ExecutiveRecipe
@@ -2583,7 +2582,12 @@ types:
   analytics-api:RunRequest: UncertaintyRunRequest
   analytics-api:RunSummary: UncertaintyRunSummary
   analytics-api:RunSummaryTrigger: UncertaintyRunTrigger
+  analytics-api:RouteKey: TelemetryRoute
   analytics-api:RuntimeHealth: TelemetryRuntimeHealth
+  analytics-api:RuntimeHealthLookup: TelemetryRuntimeHealthLookup
+  analytics-api:RuntimeHealthTelemetryCoverage: TelemetryCoverage
+  analytics-api:RuntimeHealthResponse: TelemetryRuntimeHealthResponse
+  analytics-api:SlowSQLShape: TelemetrySlowSQL
   analytics-api:SavedQuery: TelemetrySavedQuery
   analytics-api:SavedQueryRequest: TelemetrySavedQueryRequest
   analytics-api:SavedQueryRequestSignalKind: {name: TelemetrySignalKind, prefix: TelemetrySignal}

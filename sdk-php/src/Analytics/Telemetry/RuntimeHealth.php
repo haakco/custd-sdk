@@ -13,14 +13,23 @@ use HaakCo\Custd\Fields;
  */
 final readonly class RuntimeHealth
 {
+    /**
+     * @param TelemetryCoverage::* $telemetryCoverage
+     * @param string|null $method Empty means every method.
+     * @param list<SlowSQL> $slowSql
+     */
     public function __construct(
         public string $serviceName,
-        public int $openErrors,
-        public float $errorRate,
-        public int $p95Ms,
+        public ?float $errorRate,
+        public ?int $p95Ms,
         public string $telemetryCoverage,
-        public ?string $route = null,
+        public string $route,
+        public int $serverErrors,
+        public int $slowRequests,
         public ?string $lastSeenAt = null,
+        public ?string $method = null,
+        public ?int $sampledRequests = null,
+        public array $slowSql = [],
     ) {
     }
 
@@ -28,12 +37,16 @@ final readonly class RuntimeHealth
     {
         return new self(
             Fields::string($payload, 'serviceName'),
-            Fields::integer($payload, 'openErrors'),
-            Fields::number($payload, 'errorRate'),
-            Fields::integer($payload, 'p95Ms'),
+            Fields::optionalNumber($payload, 'errorRate'),
+            Fields::optionalInteger($payload, 'p95Ms'),
             Fields::string($payload, 'telemetryCoverage'),
-            Fields::optionalString($payload, 'route'),
+            Fields::string($payload, 'route'),
+            Fields::integer($payload, 'serverErrors'),
+            Fields::integer($payload, 'slowRequests'),
             Fields::optionalString($payload, 'lastSeenAt'),
+            Fields::optionalString($payload, 'method'),
+            Fields::optionalInteger($payload, 'sampledRequests'),
+            array_map(SlowSQL::fromPayload(...), Fields::optionalObjects($payload, 'slowSql') ?? []),
         );
     }
 }

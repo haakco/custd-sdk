@@ -6,7 +6,16 @@ const analyticsDashboardSummaryLists = ["loadedDays", "dogfood.sources", "dogfoo
 const analyticsEventQueryResponseLists = ["results", "sources"];
 const analyticsEventRangeQueryResponseLists = ["rows", "buckets", "sources"];
 const telemetryServiceDependencyListEnvelopeLists = ["data"];
-const telemetryIncidentContextLists = ["dependencies", "logs", "nextCalls", "sourceNotes", "trace.spans"];
+const telemetryRuntimeHealthResponseLists = ["routes", "routes[].slowSql"];
+const telemetryIncidentContextLists = [
+    "dependencies",
+    "health",
+    "health[].slowSql",
+    "logs",
+    "nextCalls",
+    "sourceNotes",
+    "trace.spans",
+];
 const telemetryLogListEnvelopeLists = ["data"];
 const telemetryMetricListEnvelopeLists = ["data.metrics"];
 const telemetryMetricLabelsEnvelopeLists = ["data.values"];
@@ -59,9 +68,9 @@ export class AnalyticsEventClient {
     async eventCount(query, options) {
         return this.request("GET", apiPath("/telemetry/event-count", {}, query), undefined, options);
     }
-    /** Get route runtime health and coverage. */
-    async getTelemetryRuntimeHealth(query = {}, options) {
-        return this.request("GET", apiPath("/telemetry/health", {}, query), undefined, options);
+    /** Look up how routes run and how much of that is known. */
+    async getTelemetryRuntimeHealth(body, options) {
+        return fillLists(await this.request("POST", "/telemetry/health/lookup", body, options), telemetryRuntimeHealthResponseLists);
     }
     /** Get correlated incident context. */
     async getTelemetryIncidentContext(body, options) {

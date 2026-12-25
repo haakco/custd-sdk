@@ -481,7 +481,7 @@ operations:
   revokeSiteMobileErrorKey: {method: revokeMobileErrorKey}
   setSiteMobileErrorKeyEnabled: {method: setMobileErrorKeyEnabled}
   rotateSiteMobileErrorKey: {method: rotateMobileErrorKey}
-  listErrorIssues: {method: list, args: [siteUuid, state, sort, limit, cursor, companySlug, appEnvironmentId]}
+  listErrorIssues: {method: list, args: [siteUuid, state, sort, limit, cursor, companySlug, appEnvironmentId, codePath, codeFunction]}
   getErrorIssue: {method: get}
   updateErrorIssueState: {method: updateState}
   createErrorIssueExport: {method: createExport}
@@ -839,7 +839,7 @@ operations:
   createCompletedRunExport: {method: exportCompletedRun}
   getTelemetryDependencies: {method: telemetryDependencies}
   countTelemetryEvents: {method: telemetryEventCount}
-  getTelemetryRuntimeHealth: {method: telemetryRuntimeHealth, objects: {query: {class: Analytics\Telemetry\RuntimeHealthQuery, names: {service: serviceName, route: route, windowHours: windowHours}}}}
+  getTelemetryRuntimeHealth: {method: telemetryRuntimeHealth}
   getTelemetrySystemUsage: {method: telemetrySystemUsage}
   getTelemetrySystemLive: {method: telemetrySystemLive}
   listTelemetrySystems: {objects: {query: {class: Analytics\Telemetry\SystemListQuery, names: {search: search, kind: kind, environment: environment, cursor: cursor, limit: limit}}}}
@@ -1908,7 +1908,10 @@ types:
   analytics-api:EnvelopeListSavedQuery: Analytics\Telemetry\SavedQueryListResponse
   analytics-api:EnvelopeListServiceDependency: Analytics\Telemetry\ServiceDependencyListResponse
   analytics-api:EnvelopeListTraceSummary: Analytics\Telemetry\TraceSearchResponse
-  analytics-api:EnvelopeRuntimeHealth: Analytics\Telemetry\RuntimeHealthResponse
+  analytics-api:RouteKey: Analytics\Telemetry\Route
+  analytics-api:RuntimeHealthTelemetryCoverage: Analytics\Telemetry\TelemetryCoverage
+  analytics-api:RuntimeHealthResponse: Analytics\Telemetry\RuntimeHealthResponse
+  analytics-api:SlowSQLShape: Analytics\Telemetry\SlowSQL
   analytics-api:EnvelopeTraceDetail: Analytics\Telemetry\TraceDetailResponse
   analytics-api:ExecutiveReportDefinitionComparisonBasis: Reporting\Data\ExecutiveComparisonBasis
   analytics-api:ExecutiveReportDefinitionRecipe: Reporting\Data\ExecutiveReportRecipe

@@ -3,7 +3,7 @@ import unittest
 from datetime import timedelta
 from typing import Any
 
-from custd import CustdClient
+from custd import OAUTH_PURPOSE_TELEMETRY, CustdClient, OAuthClientCreateRequest, TelemetryRuntimeHealthLookup
 from custd._checks import MAX_ANALYTICS_LABEL_FILTERS
 
 
@@ -314,20 +314,48 @@ class AnalyticsLogDimensionFilterTest(unittest.TestCase):
         transport = FakeTransport({"data": None, "count": 0, "hasMore": False, "source": "parquet"})
         client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
 
-        client.analytics.get_telemetry_runtime_health()
-        client.analytics.get_telemetry_runtime_health(service="api", route="/a b", window_hours=6)
+        client.analytics.get_telemetry_dependencies()
         page = client.analytics.get_telemetry_dependencies(from_time="2026-11-01T00:00:00Z")
 
         base = "http://localhost:8080/api/v1/telemetry/"
         self.assertEqual([], page["data"])
         self.assertEqual(
             [
-                base + "health",
-                base + "health?service=api&route=%2Fa+b&windowHours=6",
+                base + "dependencies",
                 base + "dependencies?from=2026-11-01T00%3A00%3A00Z",
             ],
             [call[1] for call in transport.calls],
         )
+
+    def test_runtime_health_looks_up_many_routes_at_once(self) -> None:
+        known = {"serviceName": "api", "telemetryCoverage": "slow_only", "serverErrors": 0, "slowRequests": 3}
+        transport = FakeTransport({"routes": [{**known, "route": "/cases"}, {**known, "route": "/new"}]})
+        client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+
+        lookup: TelemetryRuntimeHealthLookup = {
+            "routes": [{"method": "GET", "route": "/cases"}, {"route": "/new"}],
+            "windowHours": 48,
+        }
+        health = client.analytics.get_telemetry_runtime_health(lookup)
+
+        self.assertEqual("http://localhost:8080/api/v1/telemetry/health/lookup", transport.calls[0][1])
+        self.assertEqual(lookup, transport.calls[0][2])
+        self.assertEqual(["/cases", "/new"], [route["route"] for route in health["routes"]])
+        self.assertNotIn("errorRate", health["routes"][0])
+
+    def test_a_telemetry_credential_names_its_site(self) -> None:
+        transport = FakeTransport({})
+        client = CustdClient(base_url="http://localhost:8080", token="token", admin_transport=transport)
+
+        request: OAuthClientCreateRequest = {
+            "clientId": "shop-telemetry",
+            "companySlug": "acme",
+            "purposeProfile": OAUTH_PURPOSE_TELEMETRY,
+            "siteUuid": "site-1",
+        }
+        client.admin.oauth_clients.create(request, {"idempotency_key": "key-0001"})
+
+        self.assertEqual({**request, "purposeProfile": "telemetry"}, transport.calls[0][2])
 
     def test_a_metric_query_sends_its_filters_as_given(self) -> None:
         transport = FakeTransport({"data": {"metric": "m", "lines": []}, "count": 0, "hasMore": False, "source": "x"})

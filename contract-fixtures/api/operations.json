@@ -2,9 +2,9 @@
   "source": {
     "apiReviewedAt": "2026-12-17",
     "sha256": {
-      "admin-api.openapi.yaml": "d5faa53c88de0674d8f5655d5b7016430fed1f77025891e0272137296e8d8dbe",
-      "analytics-api.openapi.yaml": "7ee933ff4ab8830e61b89227fce1950238dc20515847fc3e901ae4f7a7c184f1",
-      "api-operations.json": "0d6b998488205a9cd2790835243887cf119b9585478de5acaff8dfd14e9341c5",
+      "admin-api.openapi.yaml": "1d9b1993c53c7909a5d054b708376694adf503dadede5e942f9a51fc0776b36f",
+      "analytics-api.openapi.yaml": "1515fd1957d2da3dbef619cb7da6f70e4bed1fc3799ad276a443df96a68d7393",
+      "api-operations.json": "d55e80daafd9a635557bb5ef0dbbf0287da746bcd5c7a79620cc2db7d677f11e",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
@@ -3343,6 +3343,14 @@
         },
         {
           "name": "state",
+          "required": false
+        },
+        {
+          "name": "codePath",
+          "required": false
+        },
+        {
+          "name": "codeFunction",
           "required": false
         },
         {
@@ -13146,29 +13154,6 @@
       "example": "examples/countTelemetryEvents.json"
     },
     {
-      "id": "analytics-api GET /api/v1/telemetry/health",
-      "service": "analytics-api",
-      "method": "GET",
-      "path": "/api/v1/telemetry/health",
-      "sdk": "required",
-      "operationId": "getTelemetryRuntimeHealth",
-      "query": [
-        {
-          "name": "service",
-          "required": false
-        },
-        {
-          "name": "route",
-          "required": false
-        },
-        {
-          "name": "windowHours",
-          "required": false
-        }
-      ],
-      "example": "examples/getTelemetryRuntimeHealth.json"
-    },
-    {
       "id": "analytics-api GET /api/v1/telemetry/metrics",
       "service": "analytics-api",
       "method": "GET",
@@ -13764,6 +13749,29 @@
       "example": "examples/queryReporting.json"
     },
     {
+      "id": "analytics-api POST /api/v1/telemetry/health/lookup",
+      "service": "analytics-api",
+      "method": "POST",
+      "path": "/api/v1/telemetry/health/lookup",
+      "sdk": "required",
+      "operationId": "getTelemetryRuntimeHealth",
+      "body": [
+        {
+          "name": "routes",
+          "required": true
+        },
+        {
+          "name": "serviceName",
+          "required": false
+        },
+        {
+          "name": "windowHours",
+          "required": false
+        }
+      ],
+      "example": "examples/getTelemetryRuntimeHealth.json"
+    },
+    {
       "id": "analytics-api POST /api/v1/telemetry/incidents",
       "service": "analytics-api",
       "method": "POST",
@@ -13988,6 +13996,10 @@
         },
         {
           "name": "serviceName",
+          "required": false
+        },
+        {
+          "name": "siteUuid",
           "required": false
         },
         {

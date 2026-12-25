@@ -9,7 +9,8 @@ use HaakCo\Custd\Analytics\Telemetry\LogContextRequest;
 use HaakCo\Custd\Analytics\Telemetry\LogFilter;
 use HaakCo\Custd\Analytics\Telemetry\MetricLabelMatch;
 use HaakCo\Custd\Analytics\Telemetry\MetricQuery;
-use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthQuery;
+use HaakCo\Custd\Analytics\Telemetry\Route;
+use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthLookup;
 use HaakCo\Custd\Analytics\Telemetry\SavedQueryRequest;
 use HaakCo\Custd\Analytics\Telemetry\SavedQuerySignal;
 use HaakCo\Custd\Analytics\Telemetry\SystemKind;
@@ -48,13 +49,17 @@ final class AccountHelpAndTelemetryTest extends TestCase
         $reads->searchTelemetryTraces(new TraceFilter(serviceName: 'api', minDurationMs: 50, errorsOnly: true));
         $reads->telemetryLogContext(new LogContextRequest(traceId: 't-1', windowNanoseconds: 60_000_000_000));
         $reads->upsertTelemetrySavedQuery(new SavedQueryRequest('Slow', SavedQuerySignal::TRACES, []));
-        $reads->telemetryRuntimeHealth(new RuntimeHealthQuery('api', '/users', 48));
+        $reads->telemetryRuntimeHealth(new RuntimeHealthLookup([new Route('/users', 'GET'), new Route('/new')], 'api', 48));
         $reads->telemetryDependencies('2026-01-01T00:00:00Z');
 
         self::assertSame('{"serviceName":"api","minDurationMs":50,"errorsOnly":true}', $calls[0]['body']);
         self::assertSame('{"traceId":"t-1","window":60000000000}', $calls[1]['body']);
         self::assertSame('{"queryName":"Slow","signalKind":"traces","filter":{}}', $calls[2]['body']);
-        self::assertStringEndsWith('/api/v1/telemetry/health?service=api&route=%2Fusers&windowHours=48', $calls[3]['url']);
+        self::assertStringEndsWith('/api/v1/telemetry/health/lookup', $calls[3]['url']);
+        self::assertSame(
+            '{"routes":[{"route":"/users","method":"GET"},{"route":"/new"}],"serviceName":"api","windowHours":48}',
+            str_replace('\/', '/', $calls[3]['body']),
+        );
         self::assertStringEndsWith('/api/v1/telemetry/dependencies?from=2026-01-01T00%3A00%3A00Z', $calls[4]['url']);
     }
 

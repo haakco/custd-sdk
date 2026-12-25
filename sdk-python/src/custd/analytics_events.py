@@ -32,6 +32,9 @@ TelemetryMetricKind = Literal["gauge", "counter", "delta", "sum"]
 # Range bucket source.
 AnalyticsAnswerSource = Literal["auto", "postgres", "duckdb", "rollup", "materialized"]
 
+# Runtime health telemetry coverage.
+TelemetryCoverage = Literal["instrumented", "sampled", "slow_only", "no_recent_data", "uninstrumented"]
+
 # Saved query request signal kind.
 SavedQueryRequestSignalKind = Literal["traces", "logs", "incidents"]
 
@@ -477,28 +480,6 @@ class TelemetryMetricListResponse(TypedDict):
     cursor: NotRequired[str]
 
 
-class TelemetryRuntimeHealth(TypedDict):
-    """Runtime health."""
-
-    serviceName: str
-    openErrors: int
-    errorRate: float
-    p95Ms: int
-    telemetryCoverage: str
-    lastSeenAt: NotRequired[str]
-    route: NotRequired[str]
-
-
-class TelemetryRuntimeHealthResponse(TypedDict):
-    """Envelope runtime health."""
-
-    data: TelemetryRuntimeHealth
-    count: int
-    hasMore: bool
-    source: str
-    cursor: NotRequired[str]
-
-
 class TelemetryMetricPoint(TypedDict):
     """Series point."""
 
@@ -547,6 +528,10 @@ class TelemetrySpan(TypedDict):
     serviceName: str
     startTime: str
     durationMs: int
+    codeFunction: NotRequired[str]
+    codeLine: NotRequired[int]
+    codePath: NotRequired[str]
+    commitSha: NotRequired[str]
     dbSqlShape: NotRequired[str]
     dbSystem: NotRequired[str]
     httpStatus: NotRequired[int]
@@ -573,6 +558,32 @@ class TelemetryTraceResponse(TypedDict):
     cursor: NotRequired[str]
 
 
+class TelemetrySlowSQL(TypedDict):
+    """Slow sql shape."""
+
+    shape: str
+    count: int
+    maxMs: int
+    meanMs: int
+
+
+class TelemetryRuntimeHealth(TypedDict):
+    """Runtime health."""
+
+    serviceName: str
+    telemetryCoverage: TelemetryCoverage
+    serverErrors: int
+    slowRequests: int
+    route: str
+    errorRate: NotRequired[float]
+    lastSeenAt: NotRequired[str]
+    # Empty means every method.
+    method: NotRequired[str]
+    p95Ms: NotRequired[int]
+    sampledRequests: NotRequired[int]
+    slowSql: NotRequired[list[TelemetrySlowSQL]]
+
+
 class TelemetrySourceNote(TypedDict):
     """Source note."""
 
@@ -587,7 +598,8 @@ class TelemetryIncidentContext(TypedDict):
 
     anchor: str
     dependencies: NotRequired[list[TelemetryServiceDependency]]
-    health: NotRequired[TelemetryRuntimeHealth]
+    # One entry for each route, or the worst of a service.
+    health: NotRequired[list[TelemetryRuntimeHealth]]
     logs: NotRequired[list[TelemetryLogEntry]]
     nextCalls: NotRequired[list[str]]
     # Sources that are missing or need a caution, and why.
@@ -644,6 +656,30 @@ TelemetryLogFilter = TypedDict(
 )
 
 
+class TelemetryRoute(TypedDict):
+    """Route key."""
+
+    route: str
+    # Empty means every method.
+    method: NotRequired[str]
+
+
+class TelemetryRuntimeHealthLookup(TypedDict):
+    """Runtime health lookup."""
+
+    # 1 to 10 items.
+    routes: list[TelemetryRoute]
+    serviceName: NotRequired[str]
+    # Hours to look back, 1 to 168; omitted means 24.
+    windowHours: NotRequired[int]
+
+
+class TelemetryRuntimeHealthResponse(TypedDict):
+    """Runtime health response."""
+
+    routes: list[TelemetryRuntimeHealth]
+
+
 class SavedQueryRequest(TypedDict):
     """Saved query request."""
 
@@ -695,6 +731,8 @@ TelemetryTraceFilter = TypedDict(
         "limit": NotRequired[int],
         "minDurationMs": NotRequired[int],
         "serviceName": NotRequired[str],
+        # Only traces of this site.
+        "siteUuid": NotRequired[str],
         # End of the window; omitted means now.
         "to": NotRequired[str],
     },
@@ -759,23 +797,10 @@ class AnalyticsEventClient:
             send(self._api, "GET", "/api/v1/telemetry/event-count", query={"date": date, "eventType": event_type}),
         )
 
-    def get_telemetry_runtime_health(
-        self, *, service: str | None = None, route: str | None = None, window_hours: int | None = None
-    ) -> TelemetryRuntimeHealthResponse:
-        """Get route runtime health and coverage.
-
-        ``service``: Service to report on.
-        ``route``: Route to report on.
-        ``window_hours``: Hours to look back, 1 to 720; any other value means 24.
-        """
+    def get_telemetry_runtime_health(self, request: TelemetryRuntimeHealthLookup) -> TelemetryRuntimeHealthResponse:
+        """Look up how routes run and how much of that is known."""
         return decode(
-            TelemetryRuntimeHealthResponse,
-            send(
-                self._api,
-                "GET",
-                "/api/v1/telemetry/health",
-                query={"service": service, "route": route, "windowHours": window_hours},
-            ),
+            TelemetryRuntimeHealthResponse, send(self._api, "POST", "/api/v1/telemetry/health/lookup", body=request)
         )
 
     def get_telemetry_incident_context(self, request: TelemetryIncidentRequest) -> TelemetryIncidentContext:

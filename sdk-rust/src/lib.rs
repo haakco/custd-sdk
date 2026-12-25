@@ -70,6 +70,7 @@ mod http_endpoint_timing;
 mod ingest;
 mod machine_access;
 mod native_sign_in;
+mod oauth_purposes;
 mod protected_domains;
 #[cfg(feature = "realtime")]
 mod realtime;
@@ -213,6 +214,9 @@ pub use machine_access::{
     MACHINE_ACCESS_BLOCKED, MACHINE_ACCESS_BLOCKED_CODE, MACHINE_ACCESS_DECIDED_BY_COMPANY,
     MACHINE_ACCESS_DECIDED_BY_MACHINE, MACHINE_ACCESS_DECIDED_BY_SUPPORT_AUTOMATION,
     MACHINE_ACCESS_INHERIT, MACHINE_ACCESS_UNAVAILABLE_CODE,
+};
+pub use oauth_purposes::{
+    OAUTH_PURPOSE_PROTECTED_DOMAINS, OAUTH_PURPOSE_SITE_INSIGHTS, OAUTH_PURPOSE_TELEMETRY,
 };
 pub use protected_domains::{
     DOMAIN_CHECK_UNAVAILABLE_CODE, DOMAIN_PROTECTED_CODE,

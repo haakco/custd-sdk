@@ -3,7 +3,6 @@ package custd
 import (
 	"context"
 	"net/http"
-	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -17,20 +16,43 @@ func TestTelemetryReadsBuildTheServerQuery(t *testing.T) {
 	if _, err := client.Analytics.TelemetryDependencies(ctx, TelemetryDependenciesOptions{From: from}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := client.Analytics.TelemetryRuntimeHealth(ctx, TelemetryRuntimeHealthOptions{
-		Service: "web", Route: "/orders/{id}", WindowHours: 48,
-	}); err != nil {
+	if _, got, _ := strings.Cut(doer.requests[0].URL, "?"); got != "from=2026-12-01T01%3A00%3A00Z" {
+		t.Errorf("query = %q", got)
+	}
+}
+
+func TestTelemetryRuntimeHealthLooksUpManyRoutesAtOnce(t *testing.T) {
+	doer := newCaptureDoer(http.StatusOK, `{"routes":[
+		{"serviceName":"web","method":"GET","route":"/orders/{id}","telemetryCoverage":"slow_only","serverErrors":0,
+		 "slowRequests":3,"slowSql":[{"shape":"SELECT ?","count":2,"maxMs":900,"meanMs":700}]},
+		{"serviceName":"web","route":"/new","telemetryCoverage":"uninstrumented","serverErrors":0,"slowRequests":0}]}`)
+	client := newAdminTestClient(t, doer, "http://localhost:8080")
+	health, err := client.Analytics.TelemetryRuntimeHealth(context.Background(), TelemetryRuntimeHealthLookup{
+		Routes: []TelemetryRoute{{Method: "GET", Route: "/orders/{id}"}, {Route: "/new"}}, ServiceName: "web", WindowHours: new(int64(48)),
+	})
+	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{
-		"from=2026-12-01T01%3A00%3A00Z",
-		url.Values{"service": {"web"}, "route": {"/orders/{id}"}, "windowHours": {"48"}}.Encode(),
+	assertSentJSON(t, doer, `{"routes":[{"method":"GET","route":"/orders/{id}"},{"route":"/new"}],"serviceName":"web","windowHours":48}`)
+	slow, unknown := health.Routes[0], health.Routes[1]
+	if slow.TelemetryCoverage != TelemetryCoverageSlowOnly || slow.ErrorRate != nil || slow.SlowSQL[0].MaxMS != 900 {
+		t.Errorf("slow route = %+v", slow)
 	}
-	for i, query := range want {
-		if _, got, _ := strings.Cut(doer.requests[i].URL, "?"); got != query {
-			t.Errorf("query = %q, want %q", got, query)
-		}
+	if unknown.TelemetryCoverage != TelemetryCoverageUninstrumented || unknown.P95MS != nil {
+		t.Errorf("unknown route = %+v", unknown)
 	}
+}
+
+func TestTelemetryCredentialSendsOnlyItsPurposeAndSite(t *testing.T) {
+	doer := newCaptureDoer(http.StatusCreated, `{}`)
+	client := newAdminTestClient(t, doer, "http://localhost:8080")
+	_, err := client.Admin.OAuthClients.Create(context.Background(), AdminOAuthClientCreate{
+		ClientID: "shop-telemetry", CompanySlug: "acme", PurposeProfile: PurposeTelemetry, SiteUUID: "site-1",
+	}, OAuthClientRequestOptions{IdempotencyKey: "key-0001"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSentJSON(t, doer, `{"clientId":"shop-telemetry","companySlug":"acme","purposeProfile":"telemetry","siteUuid":"site-1"}`)
 }
 
 func TestTelemetryLogContextSendsWindowInNanoseconds(t *testing.T) {
