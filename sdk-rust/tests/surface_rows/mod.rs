@@ -32,6 +32,7 @@ mod event_types;
 mod hand_written;
 mod ingest;
 mod machine_access;
+mod mcp_approvals;
 mod measurement_predictions;
 mod measurement_projects;
 mod measurement_reads;
@@ -257,6 +258,7 @@ pub fn platform_admin_rows() -> Vec<Row> {
     rows.extend(campaign_email::rows());
     rows.extend(notifications::rows());
     rows.extend(error_issues::rows());
+    rows.extend(mcp_approvals::rows());
     rows.extend(site_insights_admin::rows());
     rows.extend(tenant_manifest::rows());
     rows.extend(admin_actions::rows());

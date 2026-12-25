@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.194.0";
+    public const VERSION = "3.195.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -436,6 +436,11 @@ final class CustdClient
     public function appHosting(): AppHosting\Client
     {
         return new AppHosting\Client($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
+    }
+
+    public function adminMCPApprovals(): Admin\MCPApprovalClient
+    {
+        return new Admin\MCPApprovalClient($this->baseUrl, fn (): string => $this->authToken(), $this->adminHttpClient);
     }
 
     public function adminEmailRelay(): Admin\EmailRelayClient

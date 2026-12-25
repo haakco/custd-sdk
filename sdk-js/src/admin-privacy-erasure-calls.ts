@@ -57,10 +57,16 @@ export type PrivacyErasure = {
 
 /** Privacy erasure selector. */
 export type PrivacyErasureSelector = {
-  type: string;
+  /** What value names. */
+  type: PrivacyErasureSelectorType;
+  /** The UUID to erase. For dataScope, the UUID of the data scope. */
   value?: string;
+  /** For eventUuid only: several event UUIDs instead of one value. */
   values?: string[];
 };
+
+/** What value names. */
+export type PrivacyErasureSelectorType = "eventUuid" | "userUuid" | "anonymousId" | "sessionId" | "dataScope";
 
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
 const privacyErasureListResponseLists = ["requests"];

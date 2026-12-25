@@ -3109,6 +3109,7 @@ class SiteMaintenanceWindow(TypedDict):
 class SiteMaintenanceWindowRequest(TypedDict):
     """Site maintenance window request."""
 
+    # A new UUID that you make for this window. A repeat is safe.
     windowUuid: str
     startsAt: str
     endsAt: str

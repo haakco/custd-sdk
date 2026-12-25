@@ -37,6 +37,7 @@ secrets:
   admin-api:SiteAIOwnerRedeemRequest: [code]
   admin-api:SiteHeartbeatCredential: [token]
   admin-api:PrivateUptimeCredential: [token]
+  admin-api:ApproveMCPApprovalRequest: [proof]
   admin-api:SiteReportShareCreated: [token]
   admin-api:SiteStatusSubscriptionToken: [token]
   billing:ConfigureRequest: [checkoutSecretKey, paymentsReadToken]
@@ -77,6 +78,10 @@ areas:
     paths:
       - /api/v1/admin/users
       - /api/v1/admin/user-roles
+  mcp_approvals:
+    service: admin-api
+    title: Requests of AI tools and machines that wait for a person's approval.
+    paths: [/api/v1/approvals]
   superusers:
     service: admin-api
     title: Platform superusers.
@@ -680,6 +685,12 @@ areas:
     service: ingest-api
     title: Error reports from mobile applications.
     paths: [/api/v1/errors/mobile]
+  campaign_email_messages:
+    service: notification-api
+    title: Campaign email confirmations and the archive export.
+    paths:
+      - /campaign-email/confirmations
+      - /api/v1/campaign-email/archives
   app_notifications:
     service: notification-api
     title: Notifications an application sends, their templates and text message provider.

@@ -87,6 +87,12 @@ class LoginAddressLimitRefusalTest(unittest.TestCase):
         self.assertEqual((AUTH_DOMAIN_SET_UP_TOO_OFTEN_CODE, "2026-12-31T09:30:00Z"), (error.code, error.retry_at))
         self.assertIsNone(error.limit)
 
+    def test_refusal_says_that_nothing_changed_only_when_that_is_certain(self) -> None:
+        for body, expected in (({"nothingChanged": True}, True), ({}, False)):
+            with self.subTest(expected), self.assertRaises(RequestError) as raised:
+                client_answering(503, json.dumps({"title": "Unavailable", "status": 503, **body})).admin.tenants.list()
+            self.assertIs(raised.exception.nothing_changed, expected)
+
     def test_other_refusals_carry_no_counts_and_zero_is_a_count(self) -> None:
         other = (FIXTURES / "machine-access-blocked-problem.json").read_text(encoding="utf-8")
         with self.assertRaises(RequestError) as raised:

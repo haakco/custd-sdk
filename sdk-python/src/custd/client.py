@@ -37,6 +37,7 @@ from .admin_event_types import EventTypeAdminClient
 from .admin_ingest_claims import IngestClaimAdminClient
 from .admin_machine_access import MachineAccessAdminClient
 from .admin_managed_audit import ManagedAuditAdminClient
+from .admin_mcp_approvals import MCPApprovalAdminClient
 from .admin_notification_destinations import NotificationDestinationAdminClient
 from .admin_notification_webhooks import NotificationWebhookAdminClient
 from .admin_oauth_admissions import OAuthClientAdmissionAdminClient
@@ -1113,6 +1114,7 @@ class AdminClient(AdminCalls):
         self.webhooks = NotificationWebhookAdminClient(self)
         self.notification_destinations = NotificationDestinationAdminClient(self)
         self.email_relay = EmailRelayAdminClient(self)
+        self.mcp_approvals = MCPApprovalAdminClient(self)
         self.campaign_email = CampaignEmailAdminClient(self)
         self.schema_actions = SchemaActionAdminClient(self)
         self.machine_access = MachineAccessAdminClient(self)

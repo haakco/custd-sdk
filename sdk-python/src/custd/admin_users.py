@@ -45,7 +45,8 @@ class AdminUserCreateRequest(TypedDict):
 
     companySlug: str
     email: str
-    # At least 1 item.
+    # Role slugs. An app can give roles whose permissions it holds: company roles and the analyst. At least 1
+    # item.
     roles: list[str]
 
 
@@ -101,7 +102,8 @@ class AdminUserRoleListResponse(TypedDict):
 class AdminUserUpdateRequest(TypedDict):
     """Admin user update request."""
 
-    # At least 1 item.
+    # Role slugs afterwards; one left out is removed. An app adds only roles whose permissions it holds. At
+    # least 1 item.
     roles: list[str]
 
 
@@ -110,6 +112,13 @@ class AdminUserPasswordReset(TypedDict):
 
     messageUuid: str
     deliveryUuids: list[str]
+
+
+class SignInResetStart(TypedDict):
+    """Sign in reset start."""
+
+    confirmUrl: str
+    expiresAt: str
 
 
 class AdminUserListQuery(TypedDict):
@@ -302,6 +311,25 @@ class AdminUserAdminClient:
                 self._api,
                 "POST",
                 f"/api/v1/admin/users/{segment(user_uuid)}/reset-password",
+                query={"companySlug": company_slug},
+                options=options,
+            ),
+        )
+
+    def reset_sign_in(
+        self, user_uuid: str, *, company_slug: str | None = None, options: AdminRequestOptions | None = None
+    ) -> SignInResetStart:
+        """Start the reset of a person's sign-in methods.
+
+        ``user_uuid``: Admin user UUID.
+        ``company_slug``: Tenant override for system administrators.
+        """
+        return decode(
+            SignInResetStart,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/admin/users/{segment(user_uuid)}/reset-sign-in",
                 query={"companySlug": company_slug},
                 options=options,
             ),

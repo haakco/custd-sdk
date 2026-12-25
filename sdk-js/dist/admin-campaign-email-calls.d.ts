@@ -551,6 +551,15 @@ export type CampaignEmailRecipient = {
     /** At most 254 characters. */
     email: string;
 };
+/** Campaign confirmation queued. */
+export type CampaignConfirmationQueued = {
+    queued: boolean;
+};
+/** Campaign confirmation request. */
+export type CampaignConfirmationRequest = {
+    /** The address to send the confirmation link to. At most 254 characters. */
+    email: string;
+};
 /** What `exportContactsCSV` returns. */
 export type CampaignContactCSVExport = {
     /** The file. */
@@ -707,4 +716,6 @@ export declare class CampaignEmailCalls {
     eraseMessageArchives(companySlug: string, body: CampaignMessageArchiveEraseRequest, options?: RequestOptions): Promise<CampaignMessageArchiveEraseResponse>;
     /** Read one archived campaign email message. */
     getMessageArchive(companySlug: string, deliveryUuid: string, options?: RequestOptions): Promise<CampaignMessageArchiveDetail>;
+    /** Export archived campaign messages. */
+    exportMessageArchives(companySlug: string, query?: CampaignMessageArchiveFilter, options?: RequestOptions): Promise<Uint8Array>;
 }

@@ -1,6 +1,11 @@
-import { type CampaignContactCSVImport, CampaignEmailCalls } from "./admin-campaign-email-calls.js";
+import {
+  type CampaignConfirmationQueued,
+  type CampaignConfirmationRequest,
+  type CampaignContactCSVImport,
+  CampaignEmailCalls,
+} from "./admin-campaign-email-calls.js";
 import { importCampaignEmailContactsLists } from "./handwritten-lists.js";
-import { type ApiRequester, type ApiResponder, apiPath, fillLists } from "./request.js";
+import { type ApiRequester, type ApiResponder, apiPath, fillLists, type RequestOptions } from "./request.js";
 
 export class CampaignContactCSVImportError extends Error {
   readonly name = "CampaignContactCSVImportError";
@@ -10,15 +15,29 @@ export class CampaignContactCSVImportError extends Error {
   }
 }
 
-/** Campaign email, with the CSV import whose refusal names the refused rows. */
+/** Campaign email, with the calls the generator cannot write. */
 export class CampaignEmailAdminClient extends CampaignEmailCalls {
-  /** `respondToImport` also returns a refused import (422), whose body holds the refused rows. */
+  /**
+   * `respondToImport` also returns a refused import (422), whose body holds the refused rows. `requestRoot` sends a
+   * path from the host, not below /api/v1.
+   */
   constructor(
     request: ApiRequester,
     respond: ApiResponder,
     private readonly respondToImport: ApiResponder,
+    private readonly requestRoot: ApiRequester,
   ) {
     super(request, respond);
+  }
+
+  /** Email one person a link to confirm campaign mail. */
+  async requestConfirmation(
+    companySlug: string,
+    body: CampaignConfirmationRequest,
+    options?: RequestOptions,
+  ): Promise<CampaignConfirmationQueued> {
+    const path = apiPath("/campaign-email/confirmations/{companySlug}", { companySlug });
+    return this.requestRoot<CampaignConfirmationQueued>("POST", path, body, options);
   }
 
   async importContactsCSV(companySlug: string, content: Uint8Array): Promise<CampaignContactCSVImport> {

@@ -17,6 +17,7 @@ import { ImpersonationAdminClient } from "./admin-impersonation.js";
 import { IngestClaimAdminClient } from "./admin-ingest-claims.js";
 import { MachineAccessAdminClient } from "./admin-machine-access.js";
 import { ManagedAuditAdminClient } from "./admin-managed-audit.js";
+import { McpApprovalAdminClient } from "./admin-mcp-approvals.js";
 import { AdminMeasurementNamespace } from "./admin-measurement-projects.js";
 import { NotificationDestinationAdminClient } from "./admin-notification-destinations.js";
 import { NotificationWebhookAdminClient } from "./admin-notification-webhooks.js";
@@ -455,6 +456,8 @@ type AdminTransport = {
     respond: ApiResponder;
     /** Also returns a refused import (422), whose body holds the refused rows. */
     respondToImport: ApiResponder;
+    /** Sends a path from the host, not below /api/v1. */
+    requestRoot: ApiRequester;
     downloadOffboarding: (path: string, options?: RequestOptions) => Promise<OffboardingDownloadStream>;
     downloadSubjectExport: (path: string, options?: RequestOptions) => Promise<SubjectExportDownloadStream>;
     downloadAuditExport: (path: string, options?: RequestOptions) => Promise<AdminAuditExportResponse>;
@@ -501,6 +504,7 @@ declare class AdminNamespace {
     readonly webhooks: NotificationWebhookAdminClient;
     readonly notificationDestinations: NotificationDestinationAdminClient;
     readonly emailRelay: EmailRelayAdminClient;
+    readonly mcpApprovals: McpApprovalAdminClient;
     readonly campaignEmail: CampaignEmailAdminClient;
     readonly eventTypes: EventTypeAdminClient;
     readonly errorIssues: ErrorIssueAdminClient;
@@ -509,7 +513,7 @@ declare class AdminNamespace {
     readonly protectedDomainSync: ProtectedDomainSyncClient;
     readonly domains: CompanyDomainAdminClient;
     readonly domainReleases: DomainReleaseAdminClient;
-    constructor({ request, respond, respondToImport, downloadOffboarding, downloadSubjectExport, downloadAuditExport, }: AdminTransport);
+    constructor({ request, respond, respondToImport, requestRoot, downloadOffboarding, downloadSubjectExport, downloadAuditExport, }: AdminTransport);
 }
 declare class ProvisioningNamespace {
     readonly dataSpaces: ProvisioningDataSpaceNamespace;

@@ -94,8 +94,9 @@ test-php:
 
 test-rust:
   cd sdk-rust && cargo fmt --check
-  cd sdk-rust && cargo clippy --all-targets -- -D warnings
+  cd sdk-rust && cargo clippy --all-targets --all-features -- -D warnings
   cd sdk-rust && cargo test
+  cd sdk-rust && cargo test --features realtime --test realtime_subscriber
 
 test-release-mirrors:
   bash scripts/test-publish-release-mirror.sh

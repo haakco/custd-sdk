@@ -15,13 +15,15 @@ export type CompanyRole = {
 
 /** Company role create request. */
 export type CompanyRoleCreate = {
-  /** 2 to 63 characters. */
+  /** You choose it: a-z, 0-9, - or _, not starting tenant_ or system_. 2 to 63 characters. */
   slug: string;
   /** 1 to 255 characters. */
   name: string;
   /** At most 1000 characters. */
   description?: string;
+  /** Permission groups, from assignablePermissions in the role list. */
   groups?: string[];
+  /** Permission names, from assignablePermissions in the role list. */
   permissions?: string[];
 };
 
@@ -52,7 +54,9 @@ export type CompanyRoleUpdate = {
   name: string;
   /** At most 1000 characters. */
   description?: string;
+  /** Permission groups, from assignablePermissions in the role list. */
   groups?: string[];
+  /** Permission names, from assignablePermissions in the role list. */
   permissions?: string[];
 };
 

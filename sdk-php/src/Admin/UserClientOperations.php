@@ -18,6 +18,7 @@ use HaakCo\Custd\Admin\User\AdminUserRemovalRequest;
 use HaakCo\Custd\Admin\User\AdminUserRoleListResponse;
 use HaakCo\Custd\Admin\User\AdminUserUpdateRequest;
 use HaakCo\Custd\Admin\User\PasswordResetResponse;
+use HaakCo\Custd\Admin\User\SignInResetStart;
 use HaakCo\Custd\Path;
 
 /**
@@ -171,6 +172,21 @@ trait UserClientOperations
         return PasswordResetResponse::fromPayload($this->http->object(
             'POST',
             '/api/v1/admin/users/' . Path::segment($userUuid) . '/reset-password',
+            ['companySlug' => $companySlug],
+        ));
+    }
+
+    /**
+     * Start the reset of a person's sign-in methods.
+     *
+     * @param string $userUuid Admin user UUID.
+     * @param string|null $companySlug Tenant override for system administrators.
+     */
+    public function resetSignIn(string $userUuid, ?string $companySlug = null): SignInResetStart
+    {
+        return SignInResetStart::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/users/' . Path::segment($userUuid) . '/reset-sign-in',
             ['companySlug' => $companySlug],
         ));
     }

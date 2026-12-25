@@ -19,6 +19,7 @@ export * from "./admin-impersonation.js";
 export * from "./admin-ingest-claims.js";
 export * from "./admin-machine-access.js";
 export * from "./admin-managed-audit.js";
+export * from "./admin-mcp-approvals.js";
 export * from "./admin-measurement-project-calls.js";
 export * from "./admin-notification-destinations.js";
 export * from "./admin-notification-webhooks.js";
