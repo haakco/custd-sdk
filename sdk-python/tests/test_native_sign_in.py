@@ -185,6 +185,111 @@ class NativeSignInTest(unittest.TestCase):
         self.assertEqual("access-1", entry.access_token())
         self.assertEqual("refresh_token", opener.calls[-1][2]["grant_type"])
 
+    def test_access_token_preserves_stored_tokens_on_network_error(self) -> None:
+        store = MemoryNativeTokenStore()
+        original: NativeStoredTokens = {"accessToken": "stale", "expiresAt": 1.0, "refreshToken": "refresh-0"}
+        store.save("native-client-1", original)
+
+        class NetworkFailOpener(FakeOpener):
+            def __call__(self, request: urllib.request.Request, timeout: Any = None) -> FakeResponse:
+                raise urllib.error.URLError("connection timed out")
+
+        entry = session(store, NetworkFailOpener())
+        with self.assertRaises(urllib.error.URLError):
+            entry.access_token()
+
+        self.assertTrue(entry.is_signed_in())
+        self.assertEqual(original, store.load("native-client-1"))
+
+    def test_access_token_and_sign_in_preserve_stored_tokens_on_503(self) -> None:
+        store = MemoryNativeTokenStore()
+        original: NativeStoredTokens = {"accessToken": "stale", "expiresAt": 1.0, "refreshToken": "refresh-0"}
+        store.save("native-client-1", original)
+
+        class UnavailableOpener(FakeOpener):
+            def __call__(self, request: urllib.request.Request, timeout: Any = None) -> FakeResponse:
+                raise oauth_error(503, "temporarily_unavailable")
+
+        entry = session(store, UnavailableOpener())
+        entry.timeout = 0.05
+        with self.assertRaises(RuntimeError):
+            entry.access_token()
+        self.assertEqual(original, store.load("native-client-1"))
+
+        announced: list[str] = []
+        with self.assertRaises(RuntimeError):
+            entry.sign_in(announced.append)
+        self.assertEqual([], announced)
+        self.assertEqual(original, store.load("native-client-1"))
+
+    def test_access_token_clears_stored_tokens_on_invalid_grant_when_unchanged(self) -> None:
+        store = MemoryNativeTokenStore()
+        store.save("native-client-1", {"accessToken": "stale", "expiresAt": 1.0, "refreshToken": "refresh-dead"})
+        entry = session(store, FakeOpener())
+
+        with self.assertRaises(RuntimeError):
+            entry.access_token()
+
+        self.assertFalse(entry.is_signed_in())
+        self.assertIsNone(store.load("native-client-1"))
+
+    def test_access_token_returns_reloaded_token_on_invalid_grant_when_rotated_by_another_process(self) -> None:
+        store = MemoryNativeTokenStore()
+        store.save("native-client-1", {"accessToken": "stale", "expiresAt": 1.0, "refreshToken": "refresh-dead"})
+        rotated: NativeStoredTokens = {
+            "accessToken": "access-from-other-process",
+            "expiresAt": time.time() + 3600,
+            "refreshToken": "refresh-rotated",
+        }
+
+        class RacingOpener(FakeOpener):
+            def __call__(self, request: urllib.request.Request, timeout: Any = None) -> FakeResponse:
+                store.save("native-client-1", rotated)
+                raise oauth_error(400, "invalid_grant")
+
+        entry = session(store, RacingOpener())
+        self.assertEqual("access-from-other-process", entry.access_token())
+        self.assertEqual(rotated, store.load("native-client-1"))
+
+    def test_access_token_returns_reloaded_token_on_invalid_grant_when_access_token_is_now_fresh(self) -> None:
+        store = MemoryNativeTokenStore()
+        store.save("native-client-1", {"accessToken": "stale", "expiresAt": 1.0, "refreshToken": "refresh-dead"})
+        refreshed: NativeStoredTokens = {
+            "accessToken": "fresh-access-same-refresh",
+            "expiresAt": time.time() + 3600,
+            "refreshToken": "refresh-dead",
+        }
+
+        class RacingOpener(FakeOpener):
+            def __call__(self, request: urllib.request.Request, timeout: Any = None) -> FakeResponse:
+                store.save("native-client-1", refreshed)
+                raise oauth_error(400, "invalid_grant")
+
+        entry = session(store, RacingOpener())
+        self.assertEqual("fresh-access-same-refresh", entry.access_token())
+        self.assertEqual(refreshed, store.load("native-client-1"))
+
+    def test_sign_in_returns_reloaded_token_on_invalid_grant_when_rotated_by_another_process(self) -> None:
+        store = MemoryNativeTokenStore()
+        store.save("native-client-1", {"accessToken": "stale", "expiresAt": 1.0, "refreshToken": "refresh-dead"})
+        rotated: NativeStoredTokens = {
+            "accessToken": "access-from-other-process",
+            "expiresAt": time.time() + 3600,
+            "refreshToken": "refresh-rotated",
+        }
+
+        class RacingOpener(FakeOpener):
+            def __call__(self, request: urllib.request.Request, timeout: Any = None) -> FakeResponse:
+                store.save("native-client-1", rotated)
+                raise oauth_error(400, "invalid_grant")
+
+        announced: list[str] = []
+        entry = session(store, RacingOpener())
+        entry.timeout = 0.05
+        self.assertEqual("access-from-other-process", entry.sign_in(announced.append))
+        self.assertEqual([], announced)
+        self.assertEqual(rotated, store.load("native-client-1"))
+
     def test_sign_out_clears_the_stored_credential(self) -> None:
         store = MemoryNativeTokenStore()
         store.save(

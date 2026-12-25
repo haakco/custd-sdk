@@ -1,7 +1,6 @@
 import type { AppRealtimeGrant } from "./admin-app-realtime.js";
 import type { AppItemError } from "./app-items.js";
-import { AppPushChannel, type AppPushTarget, type AppWebSocketFactory } from "./app-push.js";
-import type { AppConditionalRead } from "./request.js";
+import { AppPushChannel, type AppWebSocketFactory } from "./app-push.js";
 export declare const APP_LIVE_STATUSES: {
     /** No answer yet. */
     readonly loading: "loading";
@@ -64,25 +63,8 @@ export type AppLiveWatch<T> = {
     refresh: () => void;
 };
 export declare const APP_LIVE_DEFAULT_INTERVAL_MS = 5000;
-/** The safety poll interval while pushed changes carry a read. */
+/** The safety poll interval while pushed changes carry a watch. */
 export declare const APP_LIVE_PUSHED_INTERVAL_MS = 60000;
-/** A conditional read, or an answer that there is nothing to read yet. */
-export type AppLiveRead<T> = AppConditionalRead<T> | {
-    status: typeof APP_LIVE_STATUSES.empty;
-};
-type Loader<T> = (etag: string | undefined) => Promise<AppLiveRead<T>>;
-/** The pollers of one client, keyed by resource, collection item and link. */
-export declare class AppLiveRegistry {
-    private readonly push?;
-    private readonly pollers;
-    /** `push`, when given, carries pushed changes for every read watched with a push target. */
-    constructor(push?: AppPushChannel | undefined);
-    watch<T>(key: string, token: string, options: AppLiveWatchOptions, load: Loader<T>, pushTarget?: AppPushTarget): AppLiveWatch<T>;
-    /** Polls every watched read now, and resubscribes pushed reads whose user token changed. */
-    refreshAll(): void;
-    /** Polls every watched read of this link now, after a change made through it. */
-    refreshToken(token: string): void;
-}
 /** Delivery mode of a watched realtime channel. */
 export declare const APP_CHANNEL_WATCH_MODES: {
     /** Opening or authenticating the push connection. */
@@ -129,8 +111,6 @@ export type WatchChannelOptions = {
     realtimeUrl?: string;
     /** Custd API base URL; derives `realtimeUrl` via `appRealtimeUrl(apiBaseUrl)`. */
     apiBaseUrl?: string;
-    /** Optional Site key for browser hello; omitted for grant-only connections. */
-    siteKey?: string;
     /** Optional shared `AppPushChannel` so multiple watches reuse one WebSocket. */
     pushChannel?: AppPushChannel;
     /** WebSocket factory; defaults to `globalWebSocketFactory()`. Pass `null` to poll only. */
@@ -152,4 +132,3 @@ export type WatchChannelOptions = {
  * jittered backoff. Closing the last watch closes the socket cleanly (`1000`).
  */
 export declare function watchChannel(options: WatchChannelOptions): AppChannelWatchHandle;
-export {};

@@ -170,9 +170,9 @@ export class NativeSignIn {
     const stored = await this.#store.load(this.#account());
     if (stored?.refreshToken) {
       try {
-        return await this.#refresh(stored.refreshToken);
-      } catch {
-        await this.#store.clear(this.#account());
+        return await this.#refresh(stored);
+      } catch (error) {
+        if (!isInvalidGrantError(error)) throw error;
       }
     }
     return this.#signInBrowser(announce);
@@ -236,15 +236,10 @@ export class NativeSignIn {
     const stored = await this.#store.load(this.#account());
     if (!stored) throw new Error("custd: not signed in: call signIn first");
     if (!this.#expiring(stored)) return stored.accessToken;
-    this.#refreshing ??= this.#refresh(stored.refreshToken).finally(() => {
+    this.#refreshing ??= this.#refresh(stored).finally(() => {
       this.#refreshing = undefined;
     });
-    try {
-      return await this.#refreshing;
-    } catch (error) {
-      await this.#store.clear(this.#account());
-      throw error;
-    }
+    return await this.#refreshing;
   }
 
   /** Whether a credential is stored. It may still be expired; accessToken refreshes it. */
@@ -265,15 +260,34 @@ export class NativeSignIn {
     return this.#now() + REFRESH_SKEW_MS >= stored.expiresAtMs;
   }
 
-  async #refresh(refreshToken: string | undefined): Promise<string> {
+  async #refresh(stored: NativeStoredTokens): Promise<string> {
+    const refreshToken = stored.refreshToken;
     if (!refreshToken) throw new Error("custd: not signed in: call signIn first");
-    const token = await this.#postForm<TokenResponse>(this.#native.tokenEndpoint, {
-      grant_type: "refresh_token",
-      refresh_token: refreshToken,
-      client_id: this.#native.clientId,
-    });
-    token.refresh_token ??= refreshToken;
-    return this.#storeToken(token);
+    try {
+      const token = await this.#postForm<TokenResponse>(this.#native.tokenEndpoint, {
+        grant_type: "refresh_token",
+        refresh_token: refreshToken,
+        client_id: this.#native.clientId,
+      });
+      token.refresh_token ??= refreshToken;
+      return this.#storeToken(token);
+    } catch (error) {
+      if (isInvalidGrantError(error)) {
+        const latest = await this.#store.load(this.#account());
+        if (latest && this.#wasRefreshedElsewhere(stored, latest)) {
+          return latest.accessToken;
+        }
+        if (latest?.refreshToken === refreshToken) {
+          await this.#store.clear(this.#account());
+        }
+      }
+      throw error;
+    }
+  }
+
+  #wasRefreshedElsewhere(attempted: NativeStoredTokens, latest: NativeStoredTokens): boolean {
+    if (latest.refreshToken !== undefined && latest.refreshToken !== attempted.refreshToken) return true;
+    return latest.accessToken !== attempted.accessToken && !this.#expiring(latest);
   }
 
   async #storeToken(token: TokenResponse): Promise<string> {
@@ -383,8 +397,10 @@ export class NativeSignIn {
     if (!response.ok) {
       const error = new Error(`custd: HTTP ${response.status}: ${oauthErrorCodeFromBody(text)}`) as Error & {
         bodyText?: string;
+        status?: number;
       };
       error.bodyText = text;
+      error.status = response.status;
       throw error;
     }
     return JSON.parse(text) as T;
@@ -415,4 +431,9 @@ function oauthErrorCodeFromBody(text: string): string {
 function oauthErrorCode(error: unknown): string {
   const body = (error as { bodyText?: string } | null)?.bodyText;
   return body ? oauthErrorCodeFromBody(body) : "";
+}
+
+function isInvalidGrantError(error: unknown): boolean {
+  const status = (error as { status?: number } | null)?.status;
+  return (status === 400 || status === 401) && oauthErrorCode(error) === "invalid_grant";
 }

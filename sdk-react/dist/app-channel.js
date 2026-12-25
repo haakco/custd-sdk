@@ -28,7 +28,6 @@ export function useChannel(channel, options) {
     const hasExplicitTransport = Boolean(options.watchChannel || options.pushChannel || options.realtimeUrl || options.apiBaseUrl);
     const waitingForProvider = !hasExplicitTransport && hosted?.status === CUSTD_HOSTED_APP_LOADING;
     const resolvedApiBaseUrl = options.apiBaseUrl ?? (hosted?.status === HOSTED_APP_STATUSES.ready ? hosted.app.discovery.apiBaseUrl : undefined);
-    const resolvedSiteKey = options.siteKey ?? (hosted?.status === HOSTED_APP_STATUSES.ready ? hosted.app.discovery.browserKey : undefined);
     const resolvedPushChannel = options.pushChannel ??
         (options.webSocket === undefined && options.realtimeUrl === undefined && options.apiBaseUrl === undefined
             ? hosted?.status === HOSTED_APP_STATUSES.ready
@@ -72,7 +71,6 @@ export function useChannel(channel, options) {
             getGrant: () => getGrantRef.current(),
             realtimeUrl: options.realtimeUrl,
             apiBaseUrl: resolvedApiBaseUrl,
-            siteKey: resolvedSiteKey,
             pushChannel: resolvedPushChannel,
             webSocket: options.webSocket,
             pollIntervalMs: options.pollIntervalMs,
@@ -144,7 +142,6 @@ export function useChannel(channel, options) {
         watchImpl,
         options.realtimeUrl,
         resolvedApiBaseUrl,
-        resolvedSiteKey,
         resolvedPushChannel,
         options.webSocket,
         options.pollIntervalMs,
