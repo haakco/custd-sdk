@@ -1106,19 +1106,19 @@ export declare class StorefrontClient {
      * Create a purchase handoff.
      * @param storefront Storefront slug.
      */
-    createPurchaseHandoff(storefront: string, body: CreateStorefrontPurchaseHandoff, options?: RequestOptions): Promise<StorefrontPurchaseHandoff>;
+    createPurchaseHandoff(storefront: string, body: CreateStorefrontPurchaseHandoff, options?: CompanyRequestOptions): Promise<StorefrontPurchaseHandoff>;
     /**
      * Get a purchase handoff.
      * @param storefront Storefront slug.
      * @param handoff Purchase handoff UUID.
      */
-    getPurchaseHandoff(storefront: string, handoff: string, options?: RequestOptions): Promise<StorefrontPurchaseHandoff>;
+    getPurchaseHandoff(storefront: string, handoff: string, options?: CompanyRequestOptions): Promise<StorefrontPurchaseHandoff>;
     /**
      * Cancel a purchase handoff.
      * @param storefront Storefront slug.
      * @param handoff Purchase handoff UUID.
      */
-    cancelPurchaseHandoff(storefront: string, handoff: string, options?: RequestOptions): Promise<StorefrontPurchaseHandoff>;
+    cancelPurchaseHandoff(storefront: string, handoff: string, options?: CompanyRequestOptions): Promise<StorefrontPurchaseHandoff>;
     /**
      * Get the receipt template of a storefront.
      * @param storefront Storefront slug.

@@ -788,7 +788,8 @@ impl SiteWordingObservationState {
 }
 
 impl CustdClient {
-    /// Pause a domain's checks, check its uptime and certificate, or also keep its home page warm.
+    /// Pause a domain's checks, check its uptime and certificate, or also keep its home page and
+    /// top pages warm.
     pub fn set_site_check_mode(
         &self,
         domain_uuid: &str,

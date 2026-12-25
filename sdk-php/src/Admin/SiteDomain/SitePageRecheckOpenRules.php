@@ -46,6 +46,7 @@ final class SitePageRecheckOpenRules
     public const IMAGE_NOT_LAZY = 'image.not-lazy';
     public const HTTP_NO_COMPRESSION = 'http.no-compression';
     public const CACHE_STATIC_ASSETS = 'cache.static-assets';
+    public const CACHE_PAGE_REFUSED = 'cache.page-refused';
     public const AI_JS_REQUIRED = 'ai.js-required';
     public const AI_ANSWER_BOT_BLOCKED = 'ai.answer-bot-blocked';
     public const AI_TRAINING_BOT_BLOCKED = 'ai.training-bot-blocked';

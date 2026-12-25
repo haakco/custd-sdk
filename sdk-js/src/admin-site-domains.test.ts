@@ -295,7 +295,14 @@ describe("site domain admin client", () => {
 
     expect(await domains.create({ siteUuid, host: "www.example.com" })).toEqual(recorded.pendingDomain);
     expect((await domains.list(siteUuid, acme)).domains).toHaveLength(2);
-    expect((await domains.get(domainUuid)).ownership.attestation?.clientId).toBe("awthy-site-broker");
+    const domain = await domains.get(domainUuid);
+    expect(domain.ownership.attestation?.clientId).toBe("awthy-site-broker");
+    const { cachedResponseMs, uncachedResponseMs, pages } = domain.checks.warming;
+    expect([cachedResponseMs, uncachedResponseMs]).toEqual([0, undefined]);
+    expect(pages?.map((page) => [page.stopped, page.cacheStatus, page.lastFailure])).toEqual([
+      [false, "hit", undefined],
+      [true, undefined, "HTTP 403"],
+    ]);
     expect((await domains.verify(domainUuid)).ownership.verified).toBe(true);
     expect((await domains.attest(domainUuid)).ownership.verifiedBy).toBe("attested");
     expect((await domains.updateSettings(domainUuid, { watch: "uptime", addressKind: "temporary" })).domainUuid).toBe(

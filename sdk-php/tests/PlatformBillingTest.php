@@ -19,13 +19,8 @@ final class PlatformBillingTest extends TestCase
 {
     private const PERSON = '0198a3b2-0000-7000-8000-000000000011';
 
-    /** The calls that Custd describes without a companySlug. */
-    private const WITHOUT_ACTING_COMPANY = [
-        'billing POST /api/v1/billing/storefronts/{storefront}/capacity-offers',
-        'billing POST /api/v1/billing/storefronts/{storefront}/purchase-handoffs',
-        'billing GET /api/v1/billing/storefronts/{storefront}/purchase-handoffs/{handoff}',
-        'billing POST /api/v1/billing/storefronts/{storefront}/purchase-handoffs/{handoff}/cancel',
-    ];
+    /** The call that Custd describes without a companySlug. */
+    private const WITHOUT_ACTING_COMPANY = 'billing POST /api/v1/billing/storefronts/{storefront}/capacity-offers';
 
     public function testEveryBillingCallNamesTheActingCompany(): void
     {
@@ -34,7 +29,7 @@ final class PlatformBillingTest extends TestCase
             if (! str_starts_with($id, 'billing ')) {
                 continue;
             }
-            if (in_array($id, self::WITHOUT_ACTING_COMPANY, true)) {
+            if ($id === self::WITHOUT_ACTING_COMPANY) {
                 self::assertNull(self::companySent($call, 'acme'), $id);
 
                 continue;

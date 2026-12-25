@@ -242,8 +242,8 @@ as the optional `$companySlug` argument.
 
 Each domain also carries `checks`: its uptime status, last check, certificate
 expiry and warming measurements, and any open outage. `setCheckMode()` takes
-`SiteCheckMode::UPTIME` (the default), `SiteCheckMode::WARM` (adds one home page
-GET a minute) or `SiteCheckMode::PAUSED` (no requests at all; set it when you
+`SiteCheckMode::UPTIME` (the default), `SiteCheckMode::WARM` (also keeps the home
+page and top pages warm; `checks->warming->pages` lists them) or `SiteCheckMode::PAUSED` (no requests at all; set it when you
 stop a site, so nothing wakes it). `listIncidents()` returns the domain's recent
 outages.
 
@@ -556,8 +556,7 @@ where the route accepts one.
   system administrator's cleanup jobs act for the `acting_company_slug` client
   option, which is sent as `X-Custd-Effective-Company` on the cleanup-job calls.
   `storefronts()` sends the same option as the `companySlug` query on every
-  billing call that takes one: all but the capacity offer and the calls that
-  create, read and cancel a purchase handoff.
+  billing call that takes one: all but the capacity offer.
 
 `appProfile($accessToken)->createAccountEntry()` obtains a one-use ticket that
 opens hosted account settings, with a link back to `returnPath` on the app.
@@ -671,6 +670,46 @@ is built: an omitted `start`/`end` uses the service default (the trailing 30
 days), an omitted `limit` uses `UsageClient::DEFAULT_LIMIT`, and a limit outside
 `1..UsageClient::MAX_LIMIT` or an invalid RFC3339 window throws before a request
 is sent.
+
+## App usage
+
+`$client->appHosting()->usage()` reads what a hosted app used over the last hour, 6 or 24 hours, 7 or 30 days: CPU, memory, storage and network
+for the whole app and each part, with its limits, deploys and restarts. `usageLive()` reads what it uses right now. A reading that is missing is
+null, never zero.
+
+`ResourceUsage\Watch::live()` reads live usage each time a new sample is due, until `stopped` answers true or the loop
+ends:
+
+```php
+$read = fn () => $client->appHosting()->usageLive($environment);
+foreach (Watch::live($read, stopped: fn () => $stopping, onError: $report) as $live) {
+    show($live);
+}
+```
+
+With `onError` the watch goes on after a failed read; without it, the failed read throws.
+
+## Own systems and stored metrics
+
+A client's own hosts, nodes, workloads and containers that send OpenTelemetry metrics can be read without hosting an
+app on Custd. The token needs `events.read`.
+
+- `$client->analyticsReads()->listTelemetrySystems()` lists the systems, `listTelemetrySystemUsage()` lists up to 50 with their usage and peaks.
+- `telemetrySystemUsage()` reads one system over a window, `telemetrySystemLive()` what it uses right now, in the same types as app usage.
+- `listTelemetryMetrics()` and `listTelemetryMetricLabels()` find the stored metrics and their label values, `queryTelemetryMetric()` reads any of them as
+  lines over time. When `omittedLines` is above zero, narrow the filters or group by fewer labels.
+- `Watch::live()` also follows an own system: give it a read of `telemetrySystemLive()`.
+
+```php
+$answer = $client->analyticsReads()->queryTelemetryMetric(new MetricQuery(
+    'system.cpu.time',
+    aggregate: MetricAggregate::RATE,
+    filters: [new MetricLabelMatch('host.name', 'web-1')],
+    groupBy: ['state'],
+));
+```
+
+Custd staff set how many metric series a company may store, from 100 to 1000000, with `$client->adminTenants()->updateMetricSeriesLimit()`.
 
 ## Auth-project admin helpers
 

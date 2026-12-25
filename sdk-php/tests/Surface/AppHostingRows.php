@@ -6,6 +6,7 @@ namespace HaakCo\Custd\Tests\Surface;
 
 use HaakCo\Custd\AppHosting as AH;
 use HaakCo\Custd\CustdClient;
+use HaakCo\Custd\ResourceUsage as RU;
 
 /** AppHostingRows are the conformance rows of the app hosting client. */
 final class AppHostingRows
@@ -46,6 +47,8 @@ final class AppHostingRows
             [sprintf(self::ROOT, 'POST', '/domains/{domainId}/main'), 'POST', $values + ['domainId' => 'dom-1'], fn (CustdClient $c) => $c->appHosting()->makeDomainMain($env, 'dom-1')],
             [sprintf(self::ROOT, 'DELETE', '/domains/{domainId}'), 'DELETE', $values + ['domainId' => 'dom-1'], fn (CustdClient $c) => $c->appHosting()->removeDomain($env, 'dom-1')],
             [sprintf(self::ROOT, 'GET', '/log-history'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->logHistory($env, new AH\LogHistoryQuery('2026-12-08T10:00:00Z', '2026-12-08T11:00:00Z', 50))],
+            [sprintf(self::ROOT, 'GET', '/usage'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->usage($env, RU\Range::DAY)],
+            [sprintf(self::ROOT, 'GET', '/usage/live'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->usageLive($env, RU\Speed::FASTEST)],
             [sprintf(self::ROOT, 'POST', '/database-restores'), 'POST', $values, fn (CustdClient $c) => $c->appHosting()->requestDatabaseRestore($env, new AH\DatabaseRestoreRequest('exp-1', true))],
             [sprintf(self::ROOT, 'GET', '/database-restores/{restoreId}'), 'GET', $values + ['restoreId' => 'res-1'], fn (CustdClient $c) => $c->appHosting()->databaseRestore($env, 'res-1')],
             [sprintf(self::ROOT, 'GET', '/schedules'), 'GET', $values, fn (CustdClient $c) => $c->appHosting()->schedules($env)],

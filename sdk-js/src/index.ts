@@ -2180,6 +2180,13 @@ export {
   type ReactNativeRejectionTarget,
 } from "./mobile-error-capture.js";
 export * from "./public-reads-constants.js";
+export {
+  type ResourceUsageReading,
+  resourceUsageDelayMs,
+  resourceUsageIntervalMs,
+  type WatchResourceUsageOptions,
+  watchResourceUsage,
+} from "./resource-usage.js";
 
 export { SiteAIOwnerSession, type SiteAIOwnerTransport } from "./site-ai-owner.js";
 export * from "./site-monitor-reports.js";

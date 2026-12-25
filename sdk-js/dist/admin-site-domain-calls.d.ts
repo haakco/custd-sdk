@@ -292,6 +292,7 @@ export declare const SiteRule: {
     readonly ImageNotLazy: "image.not-lazy";
     readonly NoCompression: "http.no-compression";
     readonly StaticCache: "cache.static-assets";
+    readonly CachePageRefused: "cache.page-refused";
     readonly JSRequired: "ai.js-required";
     readonly AnswerBotBlocked: "ai.answer-bot-blocked";
     readonly TrainingBlocked: "ai.training-bot-blocked";
@@ -2710,9 +2711,25 @@ export type SiteUptimeHistory = {
     /** When uptime checks started; absent before the first. */
     monitoredSince?: string;
 };
+/** Site warm page. */
+export type SiteWarmPage = {
+    url: string;
+    stopped: boolean;
+    cacheStatus?: SiteWarmPageCacheStatus;
+    lastFailure?: string;
+    lastWarmedAt?: string;
+};
+/** Site warm page cache status. */
+export type SiteWarmPageCacheStatus = "hit" | "miss" | "unknown";
 /** Site warming. */
 export type SiteWarming = {
+    /** Average when a cache answered. */
+    cachedResponseMs?: number;
     lastWarmedAt?: string;
+    /** Top pages kept in cache in warm mode. */
+    pages?: SiteWarmPage[];
+    /** Average when the site itself answered. */
+    uncachedResponseMs?: number;
     unwarmedResponseMs?: number;
     warmedResponseMs?: number;
 };
@@ -3049,7 +3066,7 @@ export declare class SiteDomainCalls {
      */
     getTraffic(domainUuid: string, from?: string, to?: string, options?: CompanyRequestOptions): Promise<SiteTraffic>;
     /**
-     * Pause a domain's checks, check its uptime and certificate, or also keep its home page warm.
+     * Pause a domain's checks, check its uptime and certificate, or also keep its home page and top pages warm.
      * @param domainUuid Site domain UUID.
      * @param httpExpectations Omit to keep settings; send an empty object to clear.
      */

@@ -398,6 +398,7 @@ export const SiteRule = {
   ImageNotLazy: "image.not-lazy",
   NoCompression: "http.no-compression",
   StaticCache: "cache.static-assets",
+  CachePageRefused: "cache.page-refused",
   JSRequired: "ai.js-required",
   AnswerBotBlocked: "ai.answer-bot-blocked",
   TrainingBlocked: "ai.training-bot-blocked",
@@ -3090,9 +3091,27 @@ export type SiteUptimeHistory = {
   monitoredSince?: string;
 };
 
+/** Site warm page. */
+export type SiteWarmPage = {
+  url: string;
+  stopped: boolean;
+  cacheStatus?: SiteWarmPageCacheStatus;
+  lastFailure?: string;
+  lastWarmedAt?: string;
+};
+
+/** Site warm page cache status. */
+export type SiteWarmPageCacheStatus = "hit" | "miss" | "unknown";
+
 /** Site warming. */
 export type SiteWarming = {
+  /** Average when a cache answered. */
+  cachedResponseMs?: number;
   lastWarmedAt?: string;
+  /** Top pages kept in cache in warm mode. */
+  pages?: SiteWarmPage[];
+  /** Average when the site itself answered. */
+  uncachedResponseMs?: number;
   unwarmedResponseMs?: number;
   warmedResponseMs?: number;
 };
@@ -3322,9 +3341,10 @@ export type SiteWebPagesQuery = {
 };
 
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
-const siteDomainLists = ["checks.registration.nameservers", "checks.registration.statuses"];
+const siteDomainLists = ["checks.warming.pages", "checks.registration.nameservers", "checks.registration.statuses"];
 const siteDomainListLists = [
   "domains",
+  "domains[].checks.warming.pages",
   "domains[].checks.registration.nameservers",
   "domains[].checks.registration.statuses",
 ];
@@ -3477,6 +3497,7 @@ const savedSiteReportLists = [
 ];
 const savedSiteReportListLists = ["reports"];
 const siteInsightsExportLists = [
+  "domain.checks.warming.pages",
   "domain.checks.registration.nameservers",
   "domain.checks.registration.statuses",
   "monitoring.findings.findings",
@@ -4061,7 +4082,7 @@ export class SiteDomainCalls {
   }
 
   /**
-   * Pause a domain's checks, check its uptime and certificate, or also keep its home page warm.
+   * Pause a domain's checks, check its uptime and certificate, or also keep its home page and top pages warm.
    * @param domainUuid Site domain UUID.
    * @param httpExpectations Omit to keep settings; send an empty object to clear.
    */

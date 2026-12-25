@@ -13,10 +13,18 @@ use HaakCo\Custd\Fields;
  */
 final readonly class SiteWarming
 {
+    /**
+     * @param int|null $cachedResponseMs Average when a cache answered
+     * @param list<SiteWarmPage> $pages Top pages kept in cache in warm mode
+     * @param int|null $uncachedResponseMs Average when the site itself answered
+     */
     public function __construct(
         public ?string $lastWarmedAt = null,
         public ?int $unwarmedResponseMs = null,
         public ?int $warmedResponseMs = null,
+        public ?int $cachedResponseMs = null,
+        public array $pages = [],
+        public ?int $uncachedResponseMs = null,
     ) {
     }
 
@@ -26,6 +34,9 @@ final readonly class SiteWarming
             Fields::optionalString($payload, 'lastWarmedAt'),
             Fields::optionalInteger($payload, 'unwarmedResponseMs'),
             Fields::optionalInteger($payload, 'warmedResponseMs'),
+            Fields::optionalInteger($payload, 'cachedResponseMs'),
+            array_map(SiteWarmPage::fromPayload(...), Fields::optionalObjects($payload, 'pages') ?? []),
+            Fields::optionalInteger($payload, 'uncachedResponseMs'),
         );
     }
 }

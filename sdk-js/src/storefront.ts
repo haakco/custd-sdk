@@ -1797,13 +1797,17 @@ export class StorefrontClient {
   async createPurchaseHandoff(
     storefront: string,
     body: CreateStorefrontPurchaseHandoff,
-    options?: RequestOptions,
+    options?: CompanyRequestOptions,
   ): Promise<StorefrontPurchaseHandoff> {
     const sent = validateAmount(body);
     return validateAmount(
       await this.request<StorefrontPurchaseHandoff>(
         "POST",
-        apiPath("/billing/storefronts/{storefront}/purchase-handoffs", { storefront }),
+        apiPath(
+          "/billing/storefronts/{storefront}/purchase-handoffs",
+          { storefront },
+          { companySlug: options?.companySlug || this.actingCompanySlug },
+        ),
         sent,
         options,
       ),
@@ -1818,12 +1822,16 @@ export class StorefrontClient {
   async getPurchaseHandoff(
     storefront: string,
     handoff: string,
-    options?: RequestOptions,
+    options?: CompanyRequestOptions,
   ): Promise<StorefrontPurchaseHandoff> {
     return validateAmount(
       await this.request<StorefrontPurchaseHandoff>(
         "GET",
-        apiPath("/billing/storefronts/{storefront}/purchase-handoffs/{handoff}", { storefront, handoff }),
+        apiPath(
+          "/billing/storefronts/{storefront}/purchase-handoffs/{handoff}",
+          { storefront, handoff },
+          { companySlug: options?.companySlug || this.actingCompanySlug },
+        ),
         undefined,
         options,
       ),
@@ -1838,12 +1846,16 @@ export class StorefrontClient {
   async cancelPurchaseHandoff(
     storefront: string,
     handoff: string,
-    options?: RequestOptions,
+    options?: CompanyRequestOptions,
   ): Promise<StorefrontPurchaseHandoff> {
     return validateAmount(
       await this.request<StorefrontPurchaseHandoff>(
         "POST",
-        apiPath("/billing/storefronts/{storefront}/purchase-handoffs/{handoff}/cancel", { storefront, handoff }),
+        apiPath(
+          "/billing/storefronts/{storefront}/purchase-handoffs/{handoff}/cancel",
+          { storefront, handoff },
+          { companySlug: options?.companySlug || this.actingCompanySlug },
+        ),
         undefined,
         options,
       ),

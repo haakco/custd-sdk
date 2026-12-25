@@ -9,6 +9,7 @@ use HaakCo\Custd\Admin\AuthProject as AP;
 use HaakCo\Custd\Analytics\Telemetry;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\ErrorTracking as ET;
+use HaakCo\Custd\ResourceUsage as RU;
 use HaakCo\Custd\Support;
 
 /** Wave3ClientRows are the conformance rows for account help, telemetry, environment roles, client releases, server credentials and mobile errors. */
@@ -46,6 +47,13 @@ final class Wave3ClientRows
             ['admin-api POST /api/v1/account/help/tickets/{ticketUuid}/messages', 'POST', ['ticketUuid' => 'ticket-1'], fn (CustdClient $c) => $c->accountHelp()->replyTicket('ticket-1', new Support\ReplyHelpTicketRequest('Text'))],
             ['admin-api POST /api/v1/account/help/tickets/{ticketUuid}/resolve', 'POST', ['ticketUuid' => 'ticket-1'], fn (CustdClient $c) => $c->accountHelp()->resolveTicket('ticket-1')],
             ['admin-api PUT /api/v1/account/help/tickets/{ticketUuid}/read', 'PUT', ['ticketUuid' => 'ticket-1'], fn (CustdClient $c) => $c->accountHelp()->markTicketRead('ticket-1', new Support\MarkHelpTicketReadRequest(2))],
+            ['analytics-api GET /api/v1/telemetry/metrics', 'GET', [], fn (CustdClient $c) => $c->analyticsReads()->listTelemetryMetrics('cpu', 'cursor-1', 10)],
+            ['analytics-api GET /api/v1/telemetry/metrics/labels', 'GET', [], fn (CustdClient $c) => $c->analyticsReads()->listTelemetryMetricLabels('system.cpu.time', 'state', 10)],
+            ['analytics-api POST /api/v1/telemetry/metrics/query', 'POST', [], fn (CustdClient $c) => $c->analyticsReads()->queryTelemetryMetric(new Telemetry\MetricQuery('system.cpu.time'))],
+            ['analytics-api GET /api/v1/telemetry/systems', 'GET', [], fn (CustdClient $c) => $c->analyticsReads()->listTelemetrySystems(new Telemetry\SystemListQuery('web', Telemetry\SystemKind::HOST, 'prod', 'cursor-1', 10))],
+            ['analytics-api GET /api/v1/telemetry/systems/{systemId}/usage', 'GET', ['systemId' => 'system-1'], fn (CustdClient $c) => $c->analyticsReads()->telemetrySystemUsage('system-1', RU\Range::DAY)],
+            ['analytics-api GET /api/v1/telemetry/systems/{systemId}/live', 'GET', ['systemId' => 'system-1'], fn (CustdClient $c) => $c->analyticsReads()->telemetrySystemLive('system-1', RU\Speed::FASTEST)],
+            ['analytics-api GET /api/v1/telemetry/system-usage', 'GET', [], fn (CustdClient $c) => $c->analyticsReads()->listTelemetrySystemUsage(new Telemetry\SystemUsageListQuery('web', Telemetry\SystemKind::HOST, 'prod', RU\Range::WEEK, 'cursor-1', 10))],
             ['analytics-api GET /api/v1/telemetry/dependencies', 'GET', [], fn (CustdClient $c) => $c->analyticsReads()->telemetryDependencies()],
             ['analytics-api GET /api/v1/telemetry/health', 'GET', [], fn (CustdClient $c) => $c->analyticsReads()->telemetryRuntimeHealth()],
             ['analytics-api GET /api/v1/telemetry/traces/{traceId}', 'GET', ['traceId' => 'trace-1'], fn (CustdClient $c) => $c->analyticsReads()->telemetryTrace('trace-1')],

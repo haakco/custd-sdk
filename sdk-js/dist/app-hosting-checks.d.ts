@@ -19,6 +19,10 @@ export declare const APP_HOSTING_PROBLEM_CODES: {
     readonly logHistoryTooOld: "log_history_too_old";
     /** Malformed start, end or limit parameters on a log-history request. */
     readonly invalidLogHistoryRange: "invalid_log_history_range";
+    /** A usage range the API does not offer. */
+    readonly invalidUsageRange: "invalid_usage_range";
+    /** A live usage speed the API does not offer. */
+    readonly invalidUsageSpeed: "invalid_usage_speed";
     /** A database restore without confirm: true. */
     readonly databaseRestoreNotConfirmed: "database_restore_not_confirmed";
     /** Hosting's refusal of a database restore, in its words. */

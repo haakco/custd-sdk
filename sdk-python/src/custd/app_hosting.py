@@ -13,6 +13,7 @@ from ._wire import (
     segment,
     send,
 )
+from .shared_types import ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed
 
 # Object versioning mode; empty means off.
 AppHostingBucketVersioningMode = Literal["off", "enabled", "suspended"]
@@ -1199,6 +1200,36 @@ class AppHostingClient:
                 self._api,
                 "GET",
                 f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/status",
+            ),
+        )
+
+    def usage(self, env: AppHostingEnvironment, range: ResourceUsageRange | None = None) -> ResourceUsageReport:
+        """Read the app's CPU, memory and storage over time.
+
+        ``range``: The window, ending now. Default 24h.
+        """
+        return decode(
+            ResourceUsageReport,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/usage",
+                query={"range": range},
+            ),
+        )
+
+    def usage_live(self, env: AppHostingEnvironment, speed: ResourceUsageSpeed | None = None) -> ResourceUsageLive:
+        """Read the app's current CPU and memory.
+
+        ``speed``: A new sample about every 10, 15 or 30 seconds. Default standard.
+        """
+        return decode(
+            ResourceUsageLive,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/usage/live",
+                query={"speed": speed},
             ),
         )
 

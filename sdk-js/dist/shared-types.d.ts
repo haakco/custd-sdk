@@ -299,6 +299,10 @@ export type FlowRule = {
     includeUncorrelated: boolean;
     familyValue?: string;
 };
+/** A new sample about every 10, 15 or 30 seconds. */
+export type ResourceUsageSpeed = "fastest" | "standard" | "relaxed";
+/** The window, ending now. */
+export type ResourceUsageRange = "1h" | "6h" | "24h" | "7d" | "30d";
 /** UTC day or current or previous UTC month. */
 export type SiteAIUsagePeriod = "day" | "month" | "previous-month";
 /** Report template; default full. */
@@ -837,6 +841,74 @@ export type ReportingFilter = {
 };
 /** Requested filter operator. */
 export type ReportingFilterOperator = "eq" | "neq" | "in" | "contains";
+/** Resource usage event. */
+export type ResourceUsageEvent = {
+    time: string;
+    kind: ResourceUsageEventKind;
+    label: string;
+};
+/** Resource usage event kind. */
+export type ResourceUsageEventKind = "deployment" | "restart" | "throttled" | "oomKill";
+/** Resource usage limits. */
+export type ResourceUsageLimits = {
+    cpuCores?: number;
+    memoryBytes?: number;
+    storageBytes?: number;
+};
+/** Resource usage live. */
+export type ResourceUsageLive = {
+    source: ResourceUsageSource;
+    state: ResourceUsageState;
+    /** Ask again at this time; asking sooner answers the same sample. */
+    nextSampleAt: string;
+    intervalSeconds: number;
+    total: ResourceUsagePart;
+    parts: ResourceUsagePart[];
+    /** The last few minutes, oldest first, to start a live chart. */
+    recent: ResourceUsagePoint[];
+    measuredAt?: string;
+};
+/** Resource usage live source. */
+export type ResourceUsageSource = "hosted_app" | "own_system";
+/** Resource usage live state. */
+export type ResourceUsageState = "measured" | "partial" | "stale" | "unavailable";
+/** Resource usage part. */
+export type ResourceUsagePart = {
+    /** Stable within one system. */
+    key: string;
+    label: string;
+    kind: string;
+    state: ResourceUsageState;
+    current: ResourceUsagePoint;
+    limits: ResourceUsageLimits;
+    /** Oldest first; only in a report. */
+    history?: ResourceUsagePoint[];
+    measuredAt?: string;
+};
+/** Resource usage point. */
+export type ResourceUsagePoint = {
+    time: string;
+    cpuCores?: number;
+    /** The highest CPU inside the step this point covers. */
+    cpuPeakCores?: number;
+    memoryBytes?: number;
+    /** The highest memory inside the step this point covers. */
+    memoryPeakBytes?: number;
+    networkReceivedBytesPerSec?: number;
+    networkSentBytesPerSec?: number;
+    storageUsedBytes?: number;
+};
+/** Resource usage report. */
+export type ResourceUsageReport = {
+    source: ResourceUsageSource;
+    range: ResourceUsageRange;
+    start: string;
+    end: string;
+    stepSeconds: number;
+    total: ResourceUsagePart;
+    parts: ResourceUsagePart[];
+    events: ResourceUsageEvent[];
+};
 /** Retention rule. */
 export type RetentionRule = {
     key: string;

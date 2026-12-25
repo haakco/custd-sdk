@@ -13,7 +13,8 @@ use custd_sdk::{
     AppHostingOrgDatabaseRestoreRequest, AppHostingOrgDatabaseRetireRequest,
     AppHostingResourceStatus, AppHostingScheduleJobs, AppHostingScheduleRunAccepted,
     AppHostingScheduleRunLog, AppHostingScopedDatabaseRestore, AppHostingSelectedRepository,
-    AppHostingStatus,
+    AppHostingStatus, ResourceUsageLive, ResourceUsageRange, ResourceUsageReport,
+    ResourceUsageSpeed,
 };
 
 use super::round_trip;
@@ -268,6 +269,26 @@ fn domain_rows() -> Vec<Row> {
                 );
             },
             round_trip::<AppHostingLogHistory>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/usage",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/usage?range=24h",
+            |c| {
+                let _ = c
+                    .custd
+                    .app_hosting_usage(&env(), Some(ResourceUsageRange::Day));
+            },
+            round_trip::<ResourceUsageReport>,
+        ),
+        row(
+            "app-delivery GET /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/usage/live",
+            "/api/v1/app-hosting/companies/acme/environments/env-1/usage/live?speed=fastest",
+            |c| {
+                let _ = c
+                    .custd
+                    .app_hosting_usage_live(&env(), Some(ResourceUsageSpeed::Fastest));
+            },
+            round_trip::<ResourceUsageLive>,
         ),
         row(
             "app-delivery POST /api/v1/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/database-restores",

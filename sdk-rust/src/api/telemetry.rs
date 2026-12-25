@@ -7,11 +7,74 @@ use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::Result;
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
+use crate::{
+    ResourceUsageLive, ResourceUsageRange, ResourceUsageReport, ResourceUsageSpeed,
+    ResourceUsageState, Result,
+};
+
+/// Client system.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetrySystem {
+    pub id: String,
+    pub kind: TelemetrySystemKind,
+    pub name: String,
+    pub state: ResourceUsageState,
+    pub last_seen_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment: Option<String>,
+    /// Absent until the first metrics are stored.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub first_seen_at: Option<String>,
+}
+
+/// Client system kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TelemetrySystemKind {
+    #[serde(rename = "host")]
+    Host,
+    #[serde(rename = "node")]
+    Node,
+    #[serde(rename = "workload")]
+    Workload,
+    #[serde(rename = "container")]
+    Container,
+}
+
+impl TelemetrySystemKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Host => "host",
+            Self::Node => "node",
+            Self::Workload => "workload",
+            Self::Container => "container",
+        }
+    }
+}
+
+/// Client system live.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct TelemetrySystemLive {
+    pub system: TelemetrySystem,
+    pub usage: ResourceUsageLive,
+}
+
+/// Client system usage.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetrySystemUsage {
+    pub system: TelemetrySystem,
+    /// The highest use inside the window.
+    pub peaks: ResourceUsagePeaks,
+    pub usage: ResourceUsageReport,
+    /// Parts over the 50 one answer holds.
+    pub omitted_parts: i64,
+}
 
 /// Context window request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -35,6 +98,44 @@ pub struct TelemetryLogContextRequest {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AnalyticsTelemetryEventCount {
     pub count: i64,
+}
+
+/// Envelope label values.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryMetricLabelsResult {
+    pub data: TelemetryMetricLabels,
+    pub count: i64,
+    pub has_more: bool,
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+/// Envelope list client system.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetrySystemPage {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub data: Vec<TelemetrySystem>,
+    pub count: i64,
+    pub has_more: bool,
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+/// Envelope list client system usage.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetrySystemUsagePage {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub data: Vec<TelemetrySystemUsage>,
+    pub count: i64,
+    pub has_more: bool,
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
 }
 
 /// Envelope list log entry.
@@ -89,11 +190,35 @@ pub struct TelemetryTraceSummaryPage {
     pub cursor: Option<String>,
 }
 
+/// Envelope metric list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryMetricPage {
+    pub data: TelemetryMetricList,
+    pub count: i64,
+    pub has_more: bool,
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
 /// Envelope runtime health.
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TelemetryRuntimeHealthResult {
     pub data: TelemetryRuntimeHealth,
+    pub count: i64,
+    pub has_more: bool,
+    pub source: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+}
+
+/// Envelope series query result.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryMetricSeriesResult {
+    pub data: TelemetryMetricSeries,
     pub count: i64,
     pub has_more: bool,
     pub source: String,
@@ -173,6 +298,25 @@ pub struct TelemetryIncidentRequest {
     pub trace_id: Option<String>,
 }
 
+/// Label match.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct TelemetryMetricLabelMatch {
+    /// At most 128 characters.
+    pub label: String,
+    /// At most 1024 characters.
+    pub value: String,
+}
+
+/// Label values.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct TelemetryMetricLabels {
+    pub metric: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub values: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub label: Option<String>,
+}
+
 /// Log entry.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -218,6 +362,63 @@ pub struct TelemetryLogFilter {
     pub to: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trace_id: Option<String>,
+}
+
+/// Metric info.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryMetric {
+    pub name: String,
+    /// A counter only grows; a sum did not say if it does.
+    pub kind: TelemetryMetricKind,
+    pub series_count: i64,
+    /// Moves in steps of five minutes.
+    pub last_seen_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
+}
+
+/// A counter only grows; a sum did not say if it does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TelemetryMetricKind {
+    #[serde(rename = "gauge")]
+    Gauge,
+    #[serde(rename = "counter")]
+    Counter,
+    #[serde(rename = "delta")]
+    Delta,
+    #[serde(rename = "sum")]
+    Sum,
+}
+
+impl TelemetryMetricKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Gauge => "gauge",
+            Self::Counter => "counter",
+            Self::Delta => "delta",
+            Self::Sum => "sum",
+        }
+    }
+}
+
+/// Metric list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct TelemetryMetricList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub metrics: Vec<TelemetryMetric>,
+    pub limits: TelemetryMetricLimits,
+}
+
+/// Resource usage peaks.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceUsagePeaks {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu_cores: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_bytes: Option<f64>,
 }
 
 /// Runtime health.
@@ -268,6 +469,129 @@ pub struct UpsertTelemetrySavedQueryRequest {
     /// Ignored; the server sets it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<String>,
+}
+
+/// Series limits.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryMetricLimits {
+    /// Series with a point in the last 24 hours.
+    pub active_series: i64,
+    /// New series over this are refused; known ones go on.
+    pub max_active_series: i64,
+    /// Series refused the last time the limit was met.
+    pub refused_series: i64,
+    /// All points refused by the limit so far.
+    pub refused_points: i64,
+    /// Points left out because their time was too old or in the future.
+    pub skipped_points: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_refused_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_skipped_at: Option<String>,
+}
+
+/// Series line.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct TelemetryMetricLine {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub labels: BTreeMap<String, String>,
+    /// How many stored series the line is made of.
+    pub series: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub points: Vec<TelemetryMetricPoint>,
+}
+
+/// Series point.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct TelemetryMetricPoint {
+    pub time: String,
+    pub value: f64,
+}
+
+/// Series query.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryMetricQuery {
+    /// 1 to 256 characters.
+    pub metric: String,
+    /// Omitted: rate for a counter, else avg.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub aggregate: Option<TelemetryMetricAggregate>,
+    /// At most 10 items.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub filters: Vec<TelemetryMetricLabelMatch>,
+    /// Omitted means one hour before to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+    /// Labels to split lines by.
+    /// At most 5 items.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub group_by: Vec<String>,
+    /// Omitted picks a step that gives about 300 points.
+    /// At least 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub step_seconds: Option<i64>,
+    /// Omitted means now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub to: Option<String>,
+}
+
+/// Omitted: rate for a counter, else avg.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TelemetryMetricAggregate {
+    #[serde(rename = "avg")]
+    Avg,
+    #[serde(rename = "min")]
+    Min,
+    #[serde(rename = "max")]
+    Max,
+    #[serde(rename = "sum")]
+    Sum,
+    #[serde(rename = "rate")]
+    Rate,
+    #[serde(rename = "last")]
+    Last,
+}
+
+impl TelemetryMetricAggregate {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Avg => "avg",
+            Self::Min => "min",
+            Self::Max => "max",
+            Self::Sum => "sum",
+            Self::Rate => "rate",
+            Self::Last => "last",
+        }
+    }
+}
+
+/// Series query result.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryMetricSeries {
+    pub metric: String,
+    pub kind: TelemetryMetricKind,
+    pub aggregate: TelemetryMetricAggregate,
+    pub start: String,
+    pub end: String,
+    pub step_seconds: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub lines: Vec<TelemetryMetricLine>,
+    /// Groups over the 50 one answer holds.
+    pub omitted_lines: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub unit: Option<String>,
 }
 
 /// Service dependency.
@@ -435,6 +759,58 @@ pub struct TelemetryRuntimeHealthQuery {
     pub window_hours: Option<i64>,
 }
 
+/// What to read: list metrics and how many series are stored.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TelemetryMetricListQuery {
+    /// Part of a name, in any case.
+    pub search: Option<String>,
+    /// The cursor of the page before.
+    pub cursor: Option<String>,
+    /// 1 to 1000. Default 200.
+    pub limit: Option<i64>,
+}
+
+/// What to read: list a metric's labels or one label's values.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TelemetryMetricLabelsQuery {
+    /// Metric name.
+    pub metric: String,
+    /// List the values of this label; omitted lists label names.
+    pub label: Option<String>,
+    /// 1 to 1000. Default 200.
+    pub limit: Option<i64>,
+}
+
+/// What to read: report up to 50 systems' usage with peaks, in steps of an hour or more.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TelemetrySystemUsageListQuery {
+    /// Part of a name, in any case.
+    pub search: Option<String>,
+    /// The cursor of the page before.
+    pub cursor: Option<String>,
+    pub kind: Option<TelemetrySystemKind>,
+    /// Value of deployment.environment.name.
+    pub environment: Option<String>,
+    /// 1 to 50. Default 50.
+    pub limit: Option<i64>,
+    /// Default 24h.
+    pub range: Option<ResourceUsageRange>,
+}
+
+/// What to read: list the systems that send metrics.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct TelemetrySystemListQuery {
+    /// Part of a name, in any case.
+    pub search: Option<String>,
+    /// The cursor of the page before.
+    pub cursor: Option<String>,
+    pub kind: Option<TelemetrySystemKind>,
+    /// Value of deployment.environment.name.
+    pub environment: Option<String>,
+    /// 1 to 1000. Default 200.
+    pub limit: Option<i64>,
+}
+
 impl CustdClient {
     /// List service dependency edges.
     pub fn get_telemetry_dependencies(
@@ -515,6 +891,52 @@ impl CustdClient {
         self.call(Method::Post, "/api/v1/telemetry/logs/search", Some(request))
     }
 
+    /// List metrics and how many series are stored.
+    pub fn list_telemetry_metrics(
+        &self,
+        query: &TelemetryMetricListQuery,
+    ) -> Result<TelemetryMetricPage> {
+        let path = api_path(
+            "/api/v1/telemetry/metrics".to_owned(),
+            &[
+                ("search", query.search.clone()),
+                ("cursor", query.cursor.clone()),
+                ("limit", query.limit.map(|v| v.to_string())),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// List a metric's labels or one label's values.
+    pub fn list_telemetry_metric_labels(
+        &self,
+        query: &TelemetryMetricLabelsQuery,
+    ) -> Result<TelemetryMetricLabelsResult> {
+        let path = api_path(
+            "/api/v1/telemetry/metrics/labels".to_owned(),
+            &[
+                ("metric", Some(query.metric.clone())),
+                ("label", query.label.clone()),
+                ("limit", query.limit.map(|v| v.to_string())),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Read one metric over time.
+    pub fn query_telemetry_metric(
+        &self,
+        request: &TelemetryMetricQuery,
+    ) -> Result<TelemetryMetricSeriesResult> {
+        self.call(
+            Method::Post,
+            "/api/v1/telemetry/metrics/query",
+            Some(request),
+        )
+    }
+
     /// Save a telemetry query.
     pub fn upsert_telemetry_saved_query(
         &self,
@@ -540,6 +962,73 @@ impl CustdClient {
         );
         self.call(Method::Delete, &path, NO_BODY)
             .map(|_: IgnoredAny| ())
+    }
+
+    /// Report up to 50 systems' usage with peaks, in steps of an hour or more.
+    pub fn list_telemetry_system_usage(
+        &self,
+        query: &TelemetrySystemUsageListQuery,
+    ) -> Result<TelemetrySystemUsagePage> {
+        let path = api_path(
+            "/api/v1/telemetry/system-usage".to_owned(),
+            &[
+                ("search", query.search.clone()),
+                ("cursor", query.cursor.clone()),
+                ("kind", query.kind.map(|v| v.as_str().to_owned())),
+                ("environment", query.environment.clone()),
+                ("limit", query.limit.map(|v| v.to_string())),
+                ("range", query.range.map(|v| v.as_str().to_owned())),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// List the systems that send metrics.
+    pub fn list_telemetry_systems(
+        &self,
+        query: &TelemetrySystemListQuery,
+    ) -> Result<TelemetrySystemPage> {
+        let path = api_path(
+            "/api/v1/telemetry/systems".to_owned(),
+            &[
+                ("search", query.search.clone()),
+                ("cursor", query.cursor.clone()),
+                ("kind", query.kind.map(|v| v.as_str().to_owned())),
+                ("environment", query.environment.clone()),
+                ("limit", query.limit.map(|v| v.to_string())),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Read one system's newest resource usage.
+    pub fn get_telemetry_system_live(
+        &self,
+        system_id: &str,
+        speed: Option<ResourceUsageSpeed>,
+    ) -> Result<TelemetrySystemLive> {
+        let path = api_path(
+            format!("/api/v1/telemetry/systems/{}/live", path_value(system_id)?),
+            &[("speed", speed.map(|v| v.as_str().to_owned()))],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Report one system's resource usage.
+    pub fn get_telemetry_system_usage(
+        &self,
+        system_id: &str,
+        range: Option<ResourceUsageRange>,
+    ) -> Result<TelemetrySystemUsage> {
+        let path = api_path(
+            format!("/api/v1/telemetry/systems/{}/usage", path_value(system_id)?),
+            &[("range", range.map(|v| v.as_str().to_owned()))],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 
     /// Search trace summaries.

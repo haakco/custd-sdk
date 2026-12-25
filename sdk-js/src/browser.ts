@@ -122,6 +122,7 @@ export {
   type AppModelSensitivity,
 } from "./measurement-uncertainty-model-runs.js";
 export type { AppConditionalRead } from "./request.js";
+export { resourceUsageDelayMs, resourceUsageIntervalMs } from "./resource-usage.js";
 export {
   APP_FORECAST_METHODS,
   APP_MODEL_FORECAST_FIELDS,

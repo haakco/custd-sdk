@@ -311,9 +311,13 @@ impl CustdClient {
         storefront: &str,
         request: &CreateStorefrontPurchaseHandoff,
     ) -> Result<StorefrontPurchaseHandoff> {
-        let path = format!(
-            "/api/v1/billing/storefronts/{}/purchase-handoffs",
-            path_value(storefront)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/storefronts/{}/purchase-handoffs",
+                path_value(storefront)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, Some(request))
     }
@@ -324,10 +328,14 @@ impl CustdClient {
         storefront: &str,
         handoff: &str,
     ) -> Result<StorefrontPurchaseHandoff> {
-        let path = format!(
-            "/api/v1/billing/storefronts/{}/purchase-handoffs/{}",
-            path_value(storefront)?,
-            path_value(handoff)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/storefronts/{}/purchase-handoffs/{}",
+                path_value(storefront)?,
+                path_value(handoff)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Get, &path, NO_BODY)
     }
@@ -338,10 +346,14 @@ impl CustdClient {
         storefront: &str,
         handoff: &str,
     ) -> Result<StorefrontPurchaseHandoff> {
-        let path = format!(
-            "/api/v1/billing/storefronts/{}/purchase-handoffs/{}/cancel",
-            path_value(storefront)?,
-            path_value(handoff)?
+        let path = api_path(
+            format!(
+                "/api/v1/billing/storefronts/{}/purchase-handoffs/{}/cancel",
+                path_value(storefront)?,
+                path_value(handoff)?
+            ),
+            &[],
+            self.acting_company(),
         );
         self.call(Method::Post, &path, NO_BODY)
     }

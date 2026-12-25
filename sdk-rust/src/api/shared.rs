@@ -1214,6 +1214,56 @@ pub struct ReportingPackFlowRule {
     pub family_value: Option<String>,
 }
 
+/// A new sample about every 10, 15 or 30 seconds.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ResourceUsageSpeed {
+    #[serde(rename = "fastest")]
+    Fastest,
+    #[serde(rename = "standard")]
+    Standard,
+    #[serde(rename = "relaxed")]
+    Relaxed,
+}
+
+impl ResourceUsageSpeed {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Fastest => "fastest",
+            Self::Standard => "standard",
+            Self::Relaxed => "relaxed",
+        }
+    }
+}
+
+/// The window, ending now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ResourceUsageRange {
+    #[serde(rename = "1h")]
+    Hour,
+    #[serde(rename = "6h")]
+    SixHours,
+    #[serde(rename = "24h")]
+    Day,
+    #[serde(rename = "7d")]
+    Week,
+    #[serde(rename = "30d")]
+    Month,
+}
+
+impl ResourceUsageRange {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Hour => "1h",
+            Self::SixHours => "6h",
+            Self::Day => "24h",
+            Self::Week => "7d",
+            Self::Month => "30d",
+        }
+    }
+}
+
 /// UTC day or current or previous UTC month.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum SiteAIPlatformUsagePeriod {
@@ -3200,6 +3250,175 @@ pub struct ReportingRequestedFilter {
     /// At most 512 characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
+}
+
+/// Resource usage event.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ResourceUsageEvent {
+    pub time: String,
+    pub kind: ResourceUsageEventKind,
+    pub label: String,
+}
+
+/// Resource usage event kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ResourceUsageEventKind {
+    #[serde(rename = "deployment")]
+    Deployment,
+    #[serde(rename = "restart")]
+    Restart,
+    #[serde(rename = "throttled")]
+    Throttled,
+    #[serde(rename = "oomKill")]
+    OomKill,
+}
+
+impl ResourceUsageEventKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Deployment => "deployment",
+            Self::Restart => "restart",
+            Self::Throttled => "throttled",
+            Self::OomKill => "oomKill",
+        }
+    }
+}
+
+/// Resource usage limits.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceUsageLimits {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu_cores: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_bytes: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage_bytes: Option<f64>,
+}
+
+/// Resource usage live.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceUsageLive {
+    pub source: ResourceUsageSource,
+    pub state: ResourceUsageState,
+    /// Ask again at this time; asking sooner answers the same sample.
+    pub next_sample_at: String,
+    pub interval_seconds: i64,
+    pub total: ResourceUsagePart,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub parts: Vec<ResourceUsagePart>,
+    /// The last few minutes, oldest first, to start a live chart.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub recent: Vec<ResourceUsagePoint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measured_at: Option<String>,
+}
+
+/// Resource usage live source.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ResourceUsageSource {
+    #[serde(rename = "hosted_app")]
+    HostedApp,
+    #[serde(rename = "own_system")]
+    OwnSystem,
+}
+
+impl ResourceUsageSource {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::HostedApp => "hosted_app",
+            Self::OwnSystem => "own_system",
+        }
+    }
+}
+
+/// Resource usage live state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ResourceUsageState {
+    #[serde(rename = "measured")]
+    Measured,
+    #[serde(rename = "partial")]
+    Partial,
+    #[serde(rename = "stale")]
+    Stale,
+    #[serde(rename = "unavailable")]
+    Unavailable,
+}
+
+impl ResourceUsageState {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Measured => "measured",
+            Self::Partial => "partial",
+            Self::Stale => "stale",
+            Self::Unavailable => "unavailable",
+        }
+    }
+}
+
+/// Resource usage part.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceUsagePart {
+    /// Stable within one system.
+    pub key: String,
+    pub label: String,
+    pub kind: String,
+    pub state: ResourceUsageState,
+    pub current: ResourceUsagePoint,
+    pub limits: ResourceUsageLimits,
+    /// Oldest first; only in a report.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub history: Vec<ResourceUsagePoint>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub measured_at: Option<String>,
+}
+
+/// Resource usage point.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceUsagePoint {
+    pub time: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu_cores: Option<f64>,
+    /// The highest CPU inside the step this point covers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cpu_peak_cores: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_bytes: Option<f64>,
+    /// The highest memory inside the step this point covers.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub memory_peak_bytes: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network_received_bytes_per_sec: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub network_sent_bytes_per_sec: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub storage_used_bytes: Option<f64>,
+}
+
+/// Resource usage report.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ResourceUsageReport {
+    pub source: ResourceUsageSource,
+    pub range: ResourceUsageRange,
+    pub start: String,
+    pub end: String,
+    pub step_seconds: i64,
+    pub total: ResourceUsagePart,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub parts: Vec<ResourceUsagePart>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub events: Vec<ResourceUsageEvent>,
 }
 
 /// Retention rule.
@@ -5215,12 +5434,61 @@ pub struct SiteUptimeWindows {
     pub last30d: SiteUptimeWindow,
 }
 
+/// Site warm page.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SiteWarmPage {
+    pub url: String,
+    pub stopped: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_status: Option<SiteWarmPageCacheStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_failure: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_warmed_at: Option<String>,
+}
+
+/// Site warm page cache status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum SiteWarmPageCacheStatus {
+    #[serde(rename = "hit")]
+    Hit,
+    #[serde(rename = "miss")]
+    Miss,
+    #[serde(rename = "unknown")]
+    Unknown,
+}
+
+impl SiteWarmPageCacheStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Hit => "hit",
+            Self::Miss => "miss",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
 /// Site warming.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteWarming {
+    /// Average when a cache answered
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached_response_ms: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_warmed_at: Option<String>,
+    /// Top pages kept in cache in warm mode
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub pages: Vec<SiteWarmPage>,
+    /// Average when the site itself answered
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub uncached_response_ms: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unwarmed_response_ms: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

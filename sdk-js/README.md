@@ -750,6 +750,44 @@ service default (the trailing 30 days) and an omitted `limit` uses
 `USAGE_DEFAULT_LIMIT`; a limit outside `1..USAGE_MAX_LIMIT` rejects before a
 request is sent.
 
+## App usage
+
+`client.appHosting.usage` reads what a hosted app used over the last hour, 6 or 24 hours, 7 or 30 days: CPU, memory, storage and network
+for the whole app and each part, with its limits, deploys and restarts. `usageLive` reads what it uses right now. A reading that is missing is
+left out, never zero.
+
+`watchResourceUsage` reads live usage each time a new sample is due, until the signal aborts or the loop ends:
+
+```ts
+const read = (signal?: AbortSignal) => client.appHosting.usageLive(env, "standard", { signal });
+for await (const live of watchResourceUsage(read, { signal, onError: console.error })) show(live);
+```
+
+With `onError` the watch goes on after a failed read; without it, the failed read throws. In React, use
+`useAppHostingUsageLive` from `@haakco/custd-sdk-react`.
+
+## Own systems and stored metrics
+
+A client's own hosts, nodes, workloads and containers that send OpenTelemetry metrics can be read without hosting an
+app on Custd. The token needs `events.read`.
+
+- `client.analytics.listTelemetrySystems` lists the systems, `listTelemetrySystemUsage` lists up to 50 with their usage and peaks.
+- `getTelemetrySystemUsage` reads one system over a window, `getTelemetrySystemLive` what it uses right now, in the same types as app usage.
+- `listTelemetryMetrics` and `listTelemetryMetricLabels` find the stored metrics and their label values, `queryTelemetryMetric` reads any of them as
+  lines over time. When `omittedLines` is above zero, narrow the filters or group by fewer labels.
+- `watchResourceUsage` also follows an own system: give it a read of `getTelemetrySystemLive`. In React, use `useTelemetrySystemLive`.
+
+```ts
+const { data } = await client.analytics.queryTelemetryMetric({
+  metric: "system.cpu.time",
+  aggregate: "rate",
+  filters: [{ label: "host.name", value: "web-1" }],
+  groupBy: ["state"],
+});
+```
+
+Custd staff set how many metric series a company may store, from 100 to 1000000, with `client.admin.tenants.updateMetricSeriesLimit`.
+
 ## Auth-project admin helpers
 
 `client.admin.authProjects` manages Custd projects, their environments, and the

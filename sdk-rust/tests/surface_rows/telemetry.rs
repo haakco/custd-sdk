@@ -1,9 +1,13 @@
 use custd_sdk::{
-    TelemetryIncidentContext, TelemetryIncidentRequest, TelemetryLogContextRequest,
-    TelemetryLogEntryPage, TelemetryLogFilter, TelemetryRuntimeHealthQuery,
-    TelemetryRuntimeHealthResult, TelemetrySavedQuery, TelemetrySavedQueryPage,
-    TelemetryServiceDependencyPage, TelemetryTraceDetailResult, TelemetryTraceFilter,
-    TelemetryTraceSummaryPage, UpsertTelemetrySavedQueryRequest,
+    ResourceUsageRange, ResourceUsageSpeed, TelemetryIncidentContext, TelemetryIncidentRequest,
+    TelemetryLogContextRequest, TelemetryLogEntryPage, TelemetryLogFilter,
+    TelemetryMetricLabelsQuery, TelemetryMetricLabelsResult, TelemetryMetricListQuery,
+    TelemetryMetricPage, TelemetryMetricQuery, TelemetryMetricSeriesResult,
+    TelemetryRuntimeHealthQuery, TelemetryRuntimeHealthResult, TelemetrySavedQuery,
+    TelemetrySavedQueryPage, TelemetryServiceDependencyPage, TelemetrySystemKind,
+    TelemetrySystemListQuery, TelemetrySystemLive, TelemetrySystemPage, TelemetrySystemUsage,
+    TelemetrySystemUsageListQuery, TelemetrySystemUsagePage, TelemetryTraceDetailResult,
+    TelemetryTraceFilter, TelemetryTraceSummaryPage, UpsertTelemetrySavedQueryRequest,
 };
 
 use super::round_trip;
@@ -49,6 +53,98 @@ pub fn rows() -> Vec<Row> {
                 )
             },
             round_trip::<TelemetryLogEntryPage>,
+        ),
+        row(
+            "analytics-api GET /api/v1/telemetry/metrics",
+            "/api/v1/telemetry/metrics?search=cpu&cursor=c-1&limit=10",
+            |c| {
+                drop(c.custd.list_telemetry_metrics(&TelemetryMetricListQuery {
+                    search: Some("cpu".into()),
+                    cursor: Some("c-1".into()),
+                    limit: Some(10),
+                }))
+            },
+            round_trip::<TelemetryMetricPage>,
+        ),
+        row(
+            "analytics-api GET /api/v1/telemetry/metrics/labels",
+            "/api/v1/telemetry/metrics/labels?metric=m-1&label=state&limit=10",
+            |c| {
+                drop(
+                    c.custd
+                        .list_telemetry_metric_labels(&TelemetryMetricLabelsQuery {
+                            metric: "m-1".into(),
+                            label: Some("state".into()),
+                            limit: Some(10),
+                        }),
+                )
+            },
+            round_trip::<TelemetryMetricLabelsResult>,
+        ),
+        row(
+            "analytics-api POST /api/v1/telemetry/metrics/query",
+            "/api/v1/telemetry/metrics/query",
+            |c| {
+                drop(c.custd.query_telemetry_metric(&TelemetryMetricQuery {
+                    metric: "m-1".into(),
+                    ..Default::default()
+                }))
+            },
+            round_trip::<TelemetryMetricSeriesResult>,
+        ),
+        row(
+            "analytics-api GET /api/v1/telemetry/systems",
+            "/api/v1/telemetry/systems?search=web&cursor=c-1&kind=host&environment=prod&limit=10",
+            |c| {
+                drop(c.custd.list_telemetry_systems(&TelemetrySystemListQuery {
+                    search: Some("web".into()),
+                    cursor: Some("c-1".into()),
+                    kind: Some(TelemetrySystemKind::Host),
+                    environment: Some("prod".into()),
+                    limit: Some(10),
+                }))
+            },
+            round_trip::<TelemetrySystemPage>,
+        ),
+        row(
+            "analytics-api GET /api/v1/telemetry/systems/{systemId}/usage",
+            "/api/v1/telemetry/systems/s-1/usage?range=24h",
+            |c| {
+                drop(
+                    c.custd
+                        .get_telemetry_system_usage("s-1", Some(ResourceUsageRange::Day)),
+                )
+            },
+            round_trip::<TelemetrySystemUsage>,
+        ),
+        row(
+            "analytics-api GET /api/v1/telemetry/systems/{systemId}/live",
+            "/api/v1/telemetry/systems/s-1/live?speed=fastest",
+            |c| {
+                drop(
+                    c.custd
+                        .get_telemetry_system_live("s-1", Some(ResourceUsageSpeed::Fastest)),
+                )
+            },
+            round_trip::<TelemetrySystemLive>,
+        ),
+        row(
+            "analytics-api GET /api/v1/telemetry/system-usage",
+            "/api/v1/telemetry/system-usage?search=web&cursor=c-1&kind=host&environment=prod&limit=10&range=7d",
+            |c| {
+                drop(
+                    c.custd
+                        .list_telemetry_system_usage(&TelemetrySystemUsageListQuery {
+                            search: Some("web".into()),
+                            cursor: Some("c-1".into()),
+                            kind: Some(TelemetrySystemKind::Host),
+                            environment: Some("prod".into()),
+                            limit: Some(10),
+                            range: Some(ResourceUsageRange::Week),
+                        }),
+                )
+            },
+            round_trip::<TelemetrySystemUsagePage>,
         ),
         row(
             "analytics-api GET /api/v1/telemetry/dependencies",
