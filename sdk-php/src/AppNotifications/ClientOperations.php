@@ -9,176 +9,230 @@ namespace HaakCo\Custd\AppNotifications;
 use HaakCo\Custd\Path;
 
 /**
- * Notifications an application sends, their templates and text message provider.
+ * Notifications an environment sends, their templates, captured messages and text message provider.
  *
  * @internal
  */
 trait ClientOperations
 {
     /**
-     * Cancel a scheduled app notification.
+     * Cancel a scheduled environment notification.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      */
-    public function cancelAppNotification(string $slug, CancelNotificationRequest $request): CancelNotificationResult
-    {
+    public function cancelAppNotification(
+        string $environmentId,
+        CancelNotificationRequest $request,
+    ): CancelNotificationResult {
         return CancelNotificationResult::fromPayload($this->http->object(
             'POST',
-            '/v1/app-notifications/' . Path::segment($slug) . '/cancel',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/cancel',
             body: $request->serialise(),
         ));
     }
 
     /**
-     * Get app notification delivery status.
+     * List messages captured in a development environment.
      *
-     * @param string $slug Hosted app slug.
-     * @param string $sourceKey Idempotent app notification source key.
+     * @param string $environmentId Development environment UUID.
+     * @param ListCapturedMessagesChannel::*|null $channel Optional channel filter.
+     * @param string|null $recipient Optional recipient filter.
+     * @param string|null $since Optional RFC3339 lower bound on createdAt.
+     * @param int|null $limit Maximum messages to return (1-200, default 50).
      */
-    public function getAppNotificationStatus(string $slug, string $sourceKey): NotificationDeliveryStatus
-    {
-        return NotificationDeliveryStatus::fromPayload($this->http->object(
+    public function listCapturedMessages(
+        string $environmentId,
+        ?string $channel = null,
+        ?string $recipient = null,
+        ?string $since = null,
+        ?int $limit = null,
+    ): ListCapturedMessagesResponse {
+        return ListCapturedMessagesResponse::fromPayload($this->http->object(
             'GET',
-            '/v1/app-notifications/' . Path::segment($slug) . '/deliveries/' . Path::segment($sourceKey),
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/captured-messages',
+            ['channel' => $channel, 'recipient' => $recipient, 'since' => $since, 'limit' => $limit],
         ));
     }
 
     /**
-     * Preview rendering an app notification template.
+     * Clear all captured messages in a development environment.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
+     */
+    public function clearCapturedMessages(string $environmentId): ClearCapturedMessagesResult
+    {
+        return ClearCapturedMessagesResult::fromPayload($this->http->object(
+            'DELETE',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/captured-messages',
+        ));
+    }
+
+    /**
+     * Get one captured development message.
+     *
+     * @param string $environmentId Development environment UUID.
+     * @param string $messageId Captured message UUID.
+     */
+    public function getCapturedMessage(string $environmentId, string $messageId): CapturedMessage
+    {
+        return CapturedMessage::fromPayload($this->http->object(
+            'GET',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/captured-messages/' . Path::segment($messageId),
+        ));
+    }
+
+    /**
+     * Get environment notification delivery status.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $sourceKey Idempotent notification source key.
+     */
+    public function getAppNotificationStatus(string $environmentId, string $sourceKey): NotificationDeliveryStatus
+    {
+        return NotificationDeliveryStatus::fromPayload($this->http->object(
+            'GET',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/deliveries/' . Path::segment($sourceKey),
+        ));
+    }
+
+    /**
+     * Preview rendering a notification template.
+     *
+     * @param string $environmentId Project environment UUID.
      */
     public function previewAppNotificationTemplate(
-        string $slug,
+        string $environmentId,
         TemplatePreviewRequest $request = new TemplatePreviewRequest(),
     ): RenderedTemplate {
         return RenderedTemplate::fromPayload($this->http->object(
             'POST',
-            '/v1/app-notifications/' . Path::segment($slug) . '/preview',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/preview',
             body: $request->serialise(),
         ));
     }
 
     /**
-     * Send or schedule an app notification.
+     * Send or schedule an environment notification.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      */
-    public function sendAppNotification(string $slug, SendNotificationRequest $request): SendNotificationResult
+    public function sendAppNotification(string $environmentId, SendNotificationRequest $request): SendNotificationResult
     {
         return SendNotificationResult::fromPayload($this->http->object(
             'POST',
-            '/v1/app-notifications/' . Path::segment($slug) . '/send',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/send',
             body: $request->serialise(),
         ));
     }
 
     /**
-     * Get BulkSMS provider settings for an app.
+     * Get BulkSMS provider settings for an environment.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      */
-    public function getAppSmsProvider(string $slug): SmsProviderView
+    public function getAppSmsProvider(string $environmentId): SmsProviderView
     {
         return SmsProviderView::fromPayload($this->http->object(
             'GET',
-            '/v1/app-notifications/' . Path::segment($slug) . '/sms-provider',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/sms-provider',
         ));
     }
 
     /**
-     * Configure BulkSMS provider settings for an app.
+     * Configure BulkSMS provider settings for an environment.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      */
-    public function upsertAppSmsProvider(string $slug, UpsertSmsProviderRequest $request): SmsProviderView
+    public function upsertAppSmsProvider(string $environmentId, UpsertSmsProviderRequest $request): SmsProviderView
     {
         return SmsProviderView::fromPayload($this->http->object(
             'PUT',
-            '/v1/app-notifications/' . Path::segment($slug) . '/sms-provider',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/sms-provider',
             body: $request->serialise(),
         ));
     }
 
     /**
-     * Create an immutable app notification template version.
+     * Create an immutable notification template version.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      */
-    public function createAppNotificationTemplate(string $slug, CreateTemplateRequest $request): NotificationTemplate
-    {
+    public function createAppNotificationTemplate(
+        string $environmentId,
+        CreateTemplateRequest $request,
+    ): NotificationTemplate {
         return NotificationTemplate::fromPayload($this->http->object(
             'POST',
-            '/v1/app-notifications/' . Path::segment($slug) . '/templates',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/templates',
             body: $request->serialise(),
         ));
     }
 
     /**
-     * List app notification templates.
+     * List notification templates for an environment.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      */
-    public function listAppNotificationTemplates(string $slug): NotificationTemplateListResponse
+    public function listAppNotificationTemplates(string $environmentId): NotificationTemplateListResponse
     {
         return NotificationTemplateListResponse::fromPayload($this->http->object(
             'GET',
-            '/v1/app-notifications/' . Path::segment($slug) . '/templates',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/templates',
         ));
     }
 
     /**
-     * Get an app notification template.
+     * Get a notification template.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      * @param string $templateKey Template key.
      * @param int|null $version Optional immutable template version; omit for latest.
      */
     public function getAppNotificationTemplate(
-        string $slug,
+        string $environmentId,
         string $templateKey,
         ?int $version = null,
     ): NotificationTemplate {
         return NotificationTemplate::fromPayload($this->http->object(
             'GET',
-            '/v1/app-notifications/' . Path::segment($slug) . '/templates/' . Path::segment($templateKey),
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/templates/' . Path::segment($templateKey),
             ['version' => $version],
         ));
     }
 
     /**
-     * Preview rendering an app notification template by key.
+     * Preview rendering a notification template by key.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      * @param string $templateKey Template key.
      */
     public function previewAppNotificationTemplateByKey(
-        string $slug,
+        string $environmentId,
         string $templateKey,
         TemplatePreviewRequest $request = new TemplatePreviewRequest(),
     ): RenderedTemplate {
         return RenderedTemplate::fromPayload($this->http->object(
             'POST',
-            '/v1/app-notifications/' . Path::segment($slug) . '/templates/' . Path::segment($templateKey) . '/preview',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/templates/' . Path::segment($templateKey) . '/preview',
             body: $request->serialise(),
         ));
     }
 
     /**
-     * Get a specific app notification template version.
+     * Get a specific notification template version.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      * @param string $templateKey Template key.
      * @param int $version Immutable template version number.
      */
     public function getAppNotificationTemplateVersion(
-        string $slug,
+        string $environmentId,
         string $templateKey,
         int $version,
     ): NotificationTemplate {
         return NotificationTemplate::fromPayload($this->http->object(
             'GET',
-            '/v1/app-notifications/' . Path::segment($slug) . '/templates/' . Path::segment($templateKey) . '/versions/' . Path::segment($version),
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/templates/' . Path::segment($templateKey) . '/versions/' . Path::segment($version),
         ));
     }
 }

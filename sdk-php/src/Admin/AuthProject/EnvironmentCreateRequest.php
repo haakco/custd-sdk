@@ -16,23 +16,30 @@ final readonly class EnvironmentCreateRequest
      * @param string $name 1 to 200 characters.
      * @param AuthProjectIdentityMode::* $identityMode
      * @param AuthProjectAudienceEntitlementMode::* $audienceEntitlementMode
+     * @param AuthProjectEnvironmentCreateRequestPurpose::*|null $purpose
      */
     public function __construct(
         public string $slug,
         public string $name,
         public string $identityMode,
         public string $audienceEntitlementMode,
+        public ?string $purpose = null,
     ) {
     }
 
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        return [
+        $body = [
             'slug' => $this->slug,
             'name' => $this->name,
             'identityMode' => $this->identityMode,
             'audienceEntitlementMode' => $this->audienceEntitlementMode,
         ];
+        if ($this->purpose !== null) {
+            $body['purpose'] = $this->purpose;
+        }
+
+        return $body;
     }
 }

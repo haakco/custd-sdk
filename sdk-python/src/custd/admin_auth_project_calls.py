@@ -13,7 +13,7 @@ from ._wire import (
     segment,
     send,
 )
-from .shared_types import ApplicationProfileAddress, ApplicationProfileValuesRequest
+from .shared_types import AppDiscoveryDocument, ApplicationProfileAddress, ApplicationProfileValuesRequest
 
 # Act on auth directory action.
 AuthProjectDirectoryAction = Literal["enable", "pause", "resume", "release"]
@@ -23,6 +23,9 @@ AppAuditOutcome = Literal["success", "failure", "denied"]
 APP_AUDIT_OUTCOME_SUCCESS: Final = "success"
 APP_AUDIT_OUTCOME_FAILURE: Final = "failure"
 APP_AUDIT_OUTCOME_DENIED: Final = "denied"
+
+# App create request purpose.
+AppCreateRequestPurpose = Literal["development", "production"]
 
 # App creation traffic reporting.
 AppTrafficReporting = Literal["ready", "unavailable"]
@@ -111,6 +114,15 @@ AuthProjectAudienceEntitlementMode = Literal["organisation_membership", "explici
 # Auth project create request identity mode.
 AuthProjectIdentityMode = Literal["isolated", "shared"]
 
+# Auth project create request purpose.
+AuthProjectCreateRequestPurpose = Literal["development", "production"]
+
+# Auth project environment create request purpose.
+AuthProjectEnvironmentCreateRequestPurpose = Literal["development", "production"]
+
+# Auth project summary purpose.
+AuthProjectSummaryPurpose = Literal["development", "production"]
+
 # Cache rule mode.
 AppReleaseCacheMode = Literal["immutable", "revalidate", "short", "no-store"]
 
@@ -134,6 +146,9 @@ AuthProjectBrandPalette = Literal["default", "light", "dark"]
 
 # Who owns displayName: application, or hosting. Empty leaves it unsaid, which records application.
 AuthProjectDisplayNameSource = Literal["", "application", "hosting"]
+
+# Desired state purpose.
+AuthProjectDesiredStatePurpose = Literal["development", "production"]
 
 # Directory view state.
 AuthProjectDirectoryState = Literal["draft", "provisioning", "ready", "paused", "failed", "released"]
@@ -161,6 +176,9 @@ AuthProjectSocialProviderMode = Literal["shared", "own"]
 
 # Social provider status state.
 AuthProjectSocialProviderState = Literal["active", "applying", "unavailable", "waiting_for_directory"]
+
+# Status purpose.
+AuthProjectStatusPurpose = Literal["development", "production"]
 
 # Create job request mode.
 AppProcessingMode = Literal["deterministic", "auto", "vision"]
@@ -197,6 +215,7 @@ class AppCreateRequest(TypedDict):
 
     # 1 to 200 characters.
     name: str
+    purpose: NotRequired[AppCreateRequestPurpose]
     signIn: NotRequired[bool]
 
 
@@ -237,6 +256,7 @@ class AppDeployCredentialSummary(TypedDict):
 
     clientId: str
     createdAt: str
+    expiresAt: NotRequired[str]
 
 
 class AppDeployCredentialList(TypedDict):
@@ -803,6 +823,7 @@ class AuthProjectCreateRequest(TypedDict):
     environmentSlug: str
     identityMode: AuthProjectIdentityMode
     audienceEntitlementMode: AuthProjectAudienceEntitlementMode
+    purpose: NotRequired[AuthProjectCreateRequestPurpose]
 
 
 class AuthProjectSummary(TypedDict):
@@ -814,6 +835,7 @@ class AuthProjectSummary(TypedDict):
     name: str
     environmentId: str
     environmentSlug: str
+    purpose: AuthProjectSummaryPurpose
     identityMode: AuthProjectIdentityMode
     audienceEntitlementMode: AuthProjectAudienceEntitlementMode
 
@@ -891,6 +913,7 @@ class AuthProjectEnvironmentCreateRequest(TypedDict):
     name: str
     identityMode: AuthProjectIdentityMode
     audienceEntitlementMode: AuthProjectAudienceEntitlementMode
+    purpose: NotRequired[AuthProjectEnvironmentCreateRequestPurpose]
 
 
 class AuthProjectEnvironmentDeletion(TypedDict):
@@ -1287,6 +1310,7 @@ class AuthProjectDesiredState(TypedDict):
     # The profile-field policy, replaced in full when sent. Omitted or null keeps the stored policy; [] clears
     # it.
     profileFields: NotRequired[list[AuthProjectProfileField]]
+    purpose: NotRequired[AuthProjectDesiredStatePurpose]
     # The app's source repository as owner/name, with more segments for hosts that nest groups. Omitted or
     # null keeps the stored repository; "" clears it.
     repository: NotRequired[str | None]
@@ -1302,6 +1326,75 @@ class AuthProjectDesiredStateRequest(TypedDict):
 
     desiredState: AuthProjectDesiredState
     expectedRevision: int
+
+
+class DevSamplePerson(TypedDict):
+    """Dev sample person."""
+
+    principalId: str
+    email: str
+    displayName: str
+    role: str
+    organisationId: str
+    organisationSlug: str
+    created: bool
+
+
+class DevSampleOrganisation(TypedDict):
+    """Dev sample organisation."""
+
+    organisationId: str
+    slug: str
+    name: str
+    identityPoolId: str
+    created: bool
+    people: list[DevSamplePerson]
+
+
+class DevSamplePeopleRequest(TypedDict):
+    """Dev sample people request."""
+
+    reset: NotRequired[bool]
+
+
+class DevSamplePeopleResponse(TypedDict):
+    """Dev sample people response."""
+
+    projectId: str
+    environmentId: str
+    reset: bool
+    organisations: list[DevSampleOrganisation]
+
+
+class DevSession(TypedDict):
+    """Dev session."""
+
+    clientId: str
+    clientSecret: Annotated[str, SECRET]
+    expiresAt: str
+    tokenUrl: str
+    apiUrl: str
+    apiAudience: str
+    environmentId: str
+    purpose: str
+    services: list[str]
+    scopes: list[str]
+    applicationAudience: NotRequired[str]
+    discovery: NotRequired[AppDiscoveryDocument]
+    issuer: NotRequired[str]
+
+
+class DevSessionCreateRequest(TypedDict):
+    """Dev session create request."""
+
+    # Optional localhost origin (http://localhost:<port> or http://127.0.0.1:<port>).
+    devOrigin: NotRequired[str]
+    # Optional label (default: default); reusing a label replaces its previous credential.
+    label: NotRequired[str]
+    # Custd services to grant; defaults to all app services.
+    services: NotRequired[list[str]]
+    # Credential lifetime in hours (1..24, default 12). 1 to 24.
+    ttlHours: NotRequired[int]
 
 
 class AuthProjectDirectoryCapacity(TypedDict):
@@ -1723,6 +1816,7 @@ class EnvironmentServerCredential(TypedDict):
     scope: str
     app: NotRequired[str]
     environmentId: NotRequired[str]
+    expiresAt: NotRequired[str]
     scopes: NotRequired[list[str]]
     services: NotRequired[list[str]]
 
@@ -1742,6 +1836,7 @@ class EnvironmentServerCredentialSummary(TypedDict):
     createdAt: str
     app: NotRequired[str]
     environmentId: NotRequired[str]
+    expiresAt: NotRequired[str]
     scopes: NotRequired[list[str]]
     services: NotRequired[list[str]]
 
@@ -1765,6 +1860,7 @@ class AuthProjectStatus(TypedDict):
     companyUuid: str | None
     projectId: str
     environmentId: str
+    purpose: AuthProjectStatusPurpose
     revision: int
     desired: AuthProjectDesiredState
     reconciled: bool
@@ -1798,7 +1894,7 @@ class DocumentCategory(TypedDict):
 class AppProcessingConfig(TypedDict):
     """App processing config response."""
 
-    appSlug: str
+    environmentId: str
     visionOptedIn: bool
     monthlyCapMicrosUsd: int
     platformMaxCapMicrosUsd: int
@@ -1847,7 +1943,6 @@ class AppProcessingJob(TypedDict):
     """Job record."""
 
     jobId: str
-    appSlug: str
     status: str
     companyId: str
     projectId: str
@@ -1909,7 +2004,7 @@ class AppProcessingStatus(TypedDict):
     """Status response."""
 
     status: str
-    appSlug: str
+    environmentId: str
     workerCount: int
 
 
@@ -2343,6 +2438,76 @@ class AuthProjectCalls:
             ),
         )
 
+    def record_environment_audit_events(self, environment_id: str, batch: AppAuditEventBatch) -> AppWriteResult:
+        """Record an environment's audit events.
+
+        ``environment_id``: The project environment UUID.
+        """
+        return decode(
+            AppWriteResult,
+            send(self._api, "POST", f"/api/v1/admin/environments/{segment(environment_id)}/audit-events", body=batch),
+        )
+
+    def record_environment_usage(self, environment_id: str, batch: AppUsageBatch) -> AppWriteResult:
+        """Record an environment's usage.
+
+        ``environment_id``: The project environment UUID.
+        """
+        return decode(
+            AppWriteResult,
+            send(self._api, "POST", f"/api/v1/admin/environments/{segment(environment_id)}/usage", body=batch),
+        )
+
+    def check_environment_principal_authority(
+        self, environment_id: str, request: AppPrincipalAuthorityRequest
+    ) -> AppPrincipalAuthorityDecision:
+        """Check a principal's authority for an environment.
+
+        ``environment_id``: The project environment UUID.
+        """
+        return decode(
+            AppPrincipalAuthorityDecision,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/admin/environments/{segment(environment_id)}/principal-authority",
+                body=request,
+            ),
+        )
+
+    def create_environment_dev_session(
+        self, environment_id: str, request: DevSessionCreateRequest, options: AdminRequestOptions | None = None
+    ) -> DevSession:
+        """Open a short-lived local development session for a development environment.
+
+        ``environment_id``: The project environment UUID.
+        """
+        return decode(
+            DevSession,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/admin/environments/{segment(environment_id)}/dev-sessions",
+                body=request,
+                options=options,
+            ),
+        )
+
+    def delete_environment_dev_session(
+        self, environment_id: str, client_id: str, options: AdminRequestOptions | None = None
+    ) -> None:
+        """Revoke a local development session credential.
+
+        ``environment_id``: The project environment UUID.
+        ``client_id``: The dev-session credential's client id.
+        """
+        send(
+            self._api,
+            "DELETE",
+            f"/api/v1/admin/environments/{segment(environment_id)}/dev-sessions/{segment(client_id)}",
+            options=options,
+        )
+
     def create_project(
         self, body: AuthProjectCreateRequest, options: AdminRequestOptions | None = None
     ) -> AuthProjectCreation:
@@ -2563,6 +2728,25 @@ class AuthProjectCalls:
                 self._api,
                 "GET",
                 f"/api/v1/admin/auth-projects/{segment(project_id)}/environments/{segment(environment_id)}/deletion-preview",
+                options=options,
+            ),
+        )
+
+    def seed_auth_project_dev_sample_people(
+        self,
+        project_id: str,
+        environment_id: str,
+        body: DevSamplePeopleRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> DevSamplePeopleResponse:
+        """Seed or reset sample organisations and accounts in a development environment."""
+        return decode(
+            DevSamplePeopleResponse,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/admin/auth-projects/{segment(project_id)}/environments/{segment(environment_id)}/dev-sample-people",
+                body=body,
                 options=options,
             ),
         )
@@ -3461,60 +3645,79 @@ class AuthProjectCalls:
         )
 
     def merge_app_processing_candidates(
-        self, slug: str, request: AppProcessingMergeCandidatesRequest, options: AdminRequestOptions | None = None
+        self,
+        environment_id: str,
+        request: AppProcessingMergeCandidatesRequest,
+        options: AdminRequestOptions | None = None,
     ) -> AppProcessingJob:
         """Record split-selection candidate merge.
 
-        ``slug``: Hosted app slug.
+        ``environment_id``: Project environment UUID.
         """
         return decode(
             AppProcessingJob,
             send(
                 self._api,
                 "POST",
-                f"/api/v1/app-processing/{segment(slug)}/candidates/merge",
+                f"/api/v1/processing/environments/{segment(environment_id)}/candidates/merge",
                 body=request,
                 options=options,
             ),
         )
 
-    def get_app_processing_config(self, slug: str, options: AdminRequestOptions | None = None) -> AppProcessingConfig:
-        """Get app processing configuration.
+    def get_app_processing_config(
+        self, environment_id: str, options: AdminRequestOptions | None = None
+    ) -> AppProcessingConfig:
+        """Get environment processing configuration.
 
-        ``slug``: Hosted app slug.
+        ``environment_id``: Project environment UUID.
         """
         return decode(
             AppProcessingConfig,
-            send(self._api, "GET", f"/api/v1/app-processing/{segment(slug)}/config", options=options),
+            send(
+                self._api, "GET", f"/api/v1/processing/environments/{segment(environment_id)}/config", options=options
+            ),
         )
 
     def update_app_processing_config(
-        self, slug: str, request: UpdateAppProcessingConfigRequest, options: AdminRequestOptions | None = None
+        self, environment_id: str, request: UpdateAppProcessingConfigRequest, options: AdminRequestOptions | None = None
     ) -> AppProcessingConfig:
-        """Update app processing configuration.
+        """Update environment processing configuration.
 
-        ``slug``: Hosted app slug.
+        ``environment_id``: Project environment UUID.
         """
         return decode(
             AppProcessingConfig,
-            send(self._api, "PUT", f"/api/v1/app-processing/{segment(slug)}/config", body=request, options=options),
+            send(
+                self._api,
+                "PUT",
+                f"/api/v1/processing/environments/{segment(environment_id)}/config",
+                body=request,
+                options=options,
+            ),
         )
 
     def create_app_processing_job(
-        self, slug: str, request: AppProcessingCreateJobRequest, options: AdminRequestOptions | None = None
+        self, environment_id: str, request: AppProcessingCreateJobRequest, options: AdminRequestOptions | None = None
     ) -> AppProcessingJob:
         """Enqueue an asset processing job.
 
-        ``slug``: Hosted app slug.
+        ``environment_id``: Project environment UUID.
         """
         return decode(
             AppProcessingJob,
-            send(self._api, "POST", f"/api/v1/app-processing/{segment(slug)}/jobs", body=request, options=options),
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/processing/environments/{segment(environment_id)}/jobs",
+                body=request,
+                options=options,
+            ),
         )
 
     def list_app_processing_jobs(
         self,
-        slug: str,
+        environment_id: str,
         organisation_id: str,
         options: AdminRequestOptions | None = None,
         *,
@@ -3523,7 +3726,7 @@ class AuthProjectCalls:
     ) -> AppProcessingJobList:
         """List asset processing jobs.
 
-        ``slug``: Hosted app slug.
+        ``environment_id``: Project environment UUID.
         ``organisation_id``: Owning organisation UUID.
         ``limit``: Maximum jobs returned.
         ``offset``: Result pagination offset.
@@ -3533,18 +3736,18 @@ class AuthProjectCalls:
             send(
                 self._api,
                 "GET",
-                f"/api/v1/app-processing/{segment(slug)}/jobs",
+                f"/api/v1/processing/environments/{segment(environment_id)}/jobs",
                 query={"organisationId": organisation_id, "limit": limit, "offset": offset},
                 options=options,
             ),
         )
 
     def get_app_processing_job(
-        self, slug: str, job_id: str, organisation_id: str, options: AdminRequestOptions | None = None
+        self, environment_id: str, job_id: str, organisation_id: str, options: AdminRequestOptions | None = None
     ) -> AppProcessingJob:
         """Get asset processing job.
 
-        ``slug``: Hosted app slug.
+        ``environment_id``: Project environment UUID.
         ``job_id``: Processing job UUID.
         ``organisation_id``: Owning organisation UUID.
         """
@@ -3553,33 +3756,37 @@ class AuthProjectCalls:
             send(
                 self._api,
                 "GET",
-                f"/api/v1/app-processing/{segment(slug)}/jobs/{segment(job_id)}",
+                f"/api/v1/processing/environments/{segment(environment_id)}/jobs/{segment(job_id)}",
                 query={"organisationId": organisation_id},
                 options=options,
             ),
         )
 
-    def get_app_processing_status(self, slug: str, options: AdminRequestOptions | None = None) -> AppProcessingStatus:
-        """Get app processing status.
+    def get_app_processing_status(
+        self, environment_id: str, options: AdminRequestOptions | None = None
+    ) -> AppProcessingStatus:
+        """Get environment processing status.
 
-        ``slug``: Hosted app slug.
+        ``environment_id``: Project environment UUID.
         """
         return decode(
             AppProcessingStatus,
-            send(self._api, "GET", f"/api/v1/app-processing/{segment(slug)}/status", options=options),
+            send(
+                self._api, "GET", f"/api/v1/processing/environments/{segment(environment_id)}/status", options=options
+            ),
         )
 
     def get_app_processing_usage(
         self,
-        slug: str,
+        environment_id: str,
         *,
         month: str | None = None,
         organisation_id: str | None = None,
         options: AdminRequestOptions | None = None,
     ) -> AppProcessingUsage:
-        """Get app processing monthly usage.
+        """Get environment processing monthly usage.
 
-        ``slug``: Hosted app slug.
+        ``environment_id``: Project environment UUID.
         ``month``: Optional UTC month key (YYYY-MM).
         ``organisation_id``: Optional owning organisation UUID.
         """
@@ -3588,7 +3795,7 @@ class AuthProjectCalls:
             send(
                 self._api,
                 "GET",
-                f"/api/v1/app-processing/{segment(slug)}/usage",
+                f"/api/v1/processing/environments/{segment(environment_id)}/usage",
                 query={"month": month, "organisationId": organisation_id},
                 options=options,
             ),

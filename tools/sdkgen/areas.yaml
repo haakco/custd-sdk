@@ -7,6 +7,10 @@ undescribed:
 # Fields that hold a secret or a link that works like one. Every generated type hides them from debug output and logs.
 secrets:
   admin-api:DeployCredential: [clientSecret]
+  admin-api:DevSession: [clientSecret]
+  admin-api:ApproveMCPApprovalRequest: [proof]
+  admin-api:MCPApprovalProofStart: [confirmUrl]
+  admin-api:SignInResetStart: [confirmUrl]
   admin-api:PurchaseHandoffCredential: [clientSecret]
   admin-api:ServerCredential: [clientSecret]
   admin-api:SocialProvider: [clientSecret]
@@ -37,7 +41,6 @@ secrets:
   admin-api:SiteAIOwnerRedeemRequest: [code]
   admin-api:SiteHeartbeatCredential: [token]
   admin-api:PrivateUptimeCredential: [token]
-  admin-api:ApproveMCPApprovalRequest: [proof]
   admin-api:SiteReportShareCreated: [token]
   admin-api:SiteStatusSubscriptionToken: [token]
   billing:ConfigureRequest: [checkoutSecretKey, paymentsReadToken]
@@ -138,6 +141,16 @@ areas:
       Server credentials of a project environment. A client secret is returned only on create and replace: store it
       and never log it.
     paths: ["/api/v1/admin/environments/{environmentId}/server-credentials"]
+  environment_runtime:
+    service: admin-api
+    title: >-
+      Environment-scoped server writes, principal authority checks and developer sessions. A dev session client
+      secret is returned only on create: store it and never log it.
+    paths:
+      - /api/v1/admin/environments/{environmentId}/audit-events
+      - /api/v1/admin/environments/{environmentId}/usage
+      - /api/v1/admin/environments/{environmentId}/principal-authority
+      - /api/v1/admin/environments/{environmentId}/dev-sessions
   environment_policy:
     service: admin-api
     title: What each kind of environment allows.
@@ -693,12 +706,12 @@ areas:
       - /api/v1/campaign-email/archives
   app_notifications:
     service: notification-api
-    title: Notifications an application sends, their templates and text message provider.
-    paths: [/v1/app-notifications]
+    title: Notifications an environment sends, their templates, captured messages and text message provider.
+    paths: [/v1/notifications/environments]
   app_processing:
     service: processing-api
-    title: Processing jobs of an application.
-    paths: [/api/v1/app-processing]
+    title: Processing jobs of a project environment.
+    paths: [/api/v1/processing/environments]
   project_secrets:
     service: project-secrets
     title: Secrets of a project environment and what uses them. A value is never returned.

@@ -32,8 +32,11 @@ use HaakCo\Custd\Admin\App\AppUsageBatch;
 use HaakCo\Custd\Admin\App\AppWriteResult;
 use HaakCo\Custd\Admin\App\CreateEnvironmentServerCredentialRequest;
 use HaakCo\Custd\Admin\App\DeployCredential;
+use HaakCo\Custd\Admin\App\DevSession;
+use HaakCo\Custd\Admin\App\DevSessionCreateRequest;
 use HaakCo\Custd\Admin\App\EnvironmentServerCredentialSummary;
 use HaakCo\Custd\Admin\App\HostedAppRemoval;
+use HaakCo\Custd\Admin\App\PurchaseHandoffCredentialList;
 use HaakCo\Custd\Admin\App\UpdateEnvironmentServerCredentialRequest;
 use HaakCo\Custd\Path;
 
@@ -269,8 +272,8 @@ trait AppClientOperations
     public function listPurchaseHandoffCredentials(
         string $slug,
         ?string $owningUserUuid = null,
-    ): AppDeployCredentialList {
-        return AppDeployCredentialList::fromPayload($this->http->object(
+    ): PurchaseHandoffCredentialList {
+        return PurchaseHandoffCredentialList::fromPayload($this->http->object(
             'GET',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/purchase-handoff-credentials',
             headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
@@ -588,46 +591,132 @@ trait AppClientOperations
     }
 
     /**
-     * Record split-selection candidate merge.
+     * Record an environment's audit events.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId The project environment UUID.
      */
-    public function mergeProcessingCandidates(
-        string $slug,
-        AppProcessingMergeCandidatesRequest $request,
-    ): AppProcessingJob {
-        return AppProcessingJob::fromPayload($this->http->object(
+    public function recordEnvironmentAuditEvents(string $environmentId, AppAuditEventBatch $batch): AppWriteResult
+    {
+        return AppWriteResult::fromPayload($this->http->object(
             'POST',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/candidates/merge',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/audit-events',
+            body: $batch->serialise(),
+        ));
+    }
+
+    /**
+     * Record an environment's usage.
+     *
+     * @param string $environmentId The project environment UUID.
+     */
+    public function recordEnvironmentUsage(string $environmentId, AppUsageBatch $batch): AppWriteResult
+    {
+        return AppWriteResult::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/usage',
+            body: $batch->serialise(),
+        ));
+    }
+
+    /**
+     * Check a principal's authority for an environment.
+     *
+     * @param string $environmentId The project environment UUID.
+     */
+    public function checkEnvironmentPrincipalAuthority(
+        string $environmentId,
+        AppPrincipalAuthorityRequest $request,
+    ): AppPrincipalAuthorityDecision {
+        return AppPrincipalAuthorityDecision::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/principal-authority',
             body: $request->serialise(),
         ));
     }
 
     /**
-     * Get app processing configuration.
+     * Open a short-lived local development session for a development environment.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId The project environment UUID.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function getAppProcessingConfig(string $slug): AppProcessingConfig
-    {
-        return AppProcessingConfig::fromPayload($this->http->object(
-            'GET',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/config',
+    public function createEnvironmentDevSession(
+        string $environmentId,
+        DevSessionCreateRequest $request = new DevSessionCreateRequest(),
+        ?string $owningUserUuid = null,
+    ): DevSession {
+        return DevSession::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/dev-sessions',
+            body: $request->serialise(),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
     /**
-     * Update app processing configuration.
+     * Revoke a local development session credential.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId The project environment UUID.
+     * @param string $clientId The dev-session credential's client id.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
+     */
+    public function deleteEnvironmentDevSession(
+        string $environmentId,
+        string $clientId,
+        ?string $owningUserUuid = null,
+    ): void {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/dev-sessions/' . Path::segment($clientId),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
+        );
+    }
+
+    /**
+     * Record split-selection candidate merge.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function mergeProcessingCandidates(
+        string $environmentId,
+        AppProcessingMergeCandidatesRequest $request,
+    ): AppProcessingJob {
+        return AppProcessingJob::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/candidates/merge',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Get environment processing configuration.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function getAppProcessingConfig(string $environmentId): AppProcessingConfig
+    {
+        return AppProcessingConfig::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/config',
+        ));
+    }
+
+    /**
+     * Update environment processing configuration.
+     *
+     * @param string $environmentId Project environment UUID.
      */
     public function updateAppProcessingConfig(
-        string $slug,
+        string $environmentId,
         AppProcessingConfigUpdateRequest $request,
     ): AppProcessingConfig {
         return AppProcessingConfig::fromPayload($this->http->object(
             'PUT',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/config',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/config',
             body: $request->serialise(),
         ));
     }
@@ -635,13 +724,13 @@ trait AppClientOperations
     /**
      * Enqueue an asset processing job.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      */
-    public function createProcessingJob(string $slug, AppProcessingCreateJobRequest $request): AppProcessingJob
+    public function createProcessingJob(string $environmentId, AppProcessingCreateJobRequest $request): AppProcessingJob
     {
         return AppProcessingJob::fromPayload($this->http->object(
             'POST',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/jobs',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/jobs',
             body: $request->serialise(),
         ));
     }
@@ -649,20 +738,20 @@ trait AppClientOperations
     /**
      * List asset processing jobs.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      * @param string|null $organisationId Owning organisation UUID.
      * @param int|null $limit Maximum jobs returned.
      * @param int|null $offset Result pagination offset.
      */
     public function listProcessingJobs(
-        string $slug,
+        string $environmentId,
         ?string $organisationId = null,
         ?int $limit = null,
         ?int $offset = null,
     ): AppProcessingJobList {
         return AppProcessingJobList::fromPayload($this->http->object(
             'GET',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/jobs',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/jobs',
             ['organisationId' => $organisationId, 'limit' => $limit, 'offset' => $offset],
         ));
     }
@@ -670,47 +759,50 @@ trait AppClientOperations
     /**
      * Get asset processing job.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      * @param string $jobId Processing job UUID.
      * @param string|null $organisationId Owning organisation UUID.
      */
-    public function getProcessingJob(string $slug, string $jobId, ?string $organisationId = null): AppProcessingJob
-    {
+    public function getProcessingJob(
+        string $environmentId,
+        string $jobId,
+        ?string $organisationId = null,
+    ): AppProcessingJob {
         return AppProcessingJob::fromPayload($this->http->object(
             'GET',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/jobs/' . Path::segment($jobId),
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/jobs/' . Path::segment($jobId),
             ['organisationId' => $organisationId],
         ));
     }
 
     /**
-     * Get app processing status.
+     * Get environment processing status.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      */
-    public function getProcessingStatus(string $slug): AppProcessingStatus
+    public function getProcessingStatus(string $environmentId): AppProcessingStatus
     {
         return AppProcessingStatus::fromPayload($this->http->object(
             'GET',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/status',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/status',
         ));
     }
 
     /**
-     * Get app processing monthly usage.
+     * Get environment processing monthly usage.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      * @param string|null $month Optional UTC month key (YYYY-MM).
      * @param string|null $organisationId Optional owning organisation UUID.
      */
     public function getAppProcessingUsage(
-        string $slug,
+        string $environmentId,
         ?string $month = null,
         ?string $organisationId = null,
     ): AppProcessingUsage {
         return AppProcessingUsage::fromPayload($this->http->object(
             'GET',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/usage',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/usage',
             ['month' => $month, 'organisationId' => $organisationId],
         ));
     }

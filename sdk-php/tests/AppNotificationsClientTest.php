@@ -73,7 +73,7 @@ final class AppNotificationsClientTest extends TestCase
         $status = $this->client(200, self::fixture('deliveryStatus'))->appNotifications()->getAppNotificationStatus('meridian', 'appt-123-24h');
         self::assertSame(0, $status->attemptCount);
 
-        $root = self::BASE . '/v1/app-notifications/meridian';
+        $root = self::BASE . '/v1/notifications/environments/meridian';
         self::assertSame([
             "POST {$root}/templates",
             "GET {$root}/templates",

@@ -1,0 +1,48 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Build web assets
+        run: |
+          pnpm -C web install --frozen-lockfile
+          pnpm -C web build
+
+      - name: Install custdctl
+        run: |
+          curl -fsSL -o custdctl \
+            https://github.com/haakco/custd-downloads/releases/latest/download/custdctl-linux-amd64
+          chmod +x custdctl
+
+      - name: Deploy to Custd
+        env:
+          CUSTD_DEPLOY_CLIENT_ID: ${{ secrets.CUSTD_DEPLOY_CLIENT_ID }}
+          CUSTD_DEPLOY_CLIENT_SECRET: ${{ secrets.CUSTD_DEPLOY_CLIENT_SECRET }}
+          CUSTD_APP_NAME: ${{ vars.CUSTD_APP_NAME }}
+        run: |
+          ./custdctl config init --profile ci \
+            --api-url "https://custd.com" \
+            --issuer-url "https://login.custd.com/" \
+            --client-id "$CUSTD_DEPLOY_CLIENT_ID" \
+            --audience "custd" \
+            --scope "apps.releases.write"
+          ./custdctl auth token --profile ci --client-secret-env CUSTD_DEPLOY_CLIENT_SECRET
+          ./custdctl apps deploy . --profile ci --app "$CUSTD_APP_NAME" --config custd.yaml

@@ -107,6 +107,7 @@ export type AdminUserPasswordReset = {
 
 /** Sign in reset start. */
 export type SignInResetStart = {
+  /** Secret: never log it. */
   confirmUrl: string;
   expiresAt: string;
 };

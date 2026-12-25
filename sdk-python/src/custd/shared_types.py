@@ -31,6 +31,9 @@ DashboardResetBehavior = Literal["interaction", "dashboard"]
 # The last that many days, such as 7d.
 DashboardRelativeRange = Literal["1d", "7d", "14d", "30d", "90d"]
 
+# Discovery document identity mode.
+AppDiscoveryDocumentIdentityMode = Literal["cookieless", "extended"]
+
 # Domain holding state.
 DomainHoldingState = Literal["held", "releasing", "released"]
 DOMAIN_HOLDING_STATE_HELD: Final = "held"
@@ -635,6 +638,50 @@ class DataSpaceEntitlementState(TypedDict):
     activeDataSpaces: int
     maxActiveDataSpaces: int
     maxActiveProducersPerDataSpace: int
+
+
+class NativeSignInBlock(TypedDict):
+    """Discovery native sign in."""
+
+    issuer: str
+    authorizationEndpoint: str
+    tokenEndpoint: str
+    endSessionEndpoint: str
+    deviceEndpoint: str
+    clientId: str
+    audience: str
+    redirectUris: list[str]
+    customScheme: NotRequired[str]
+
+
+class AppDiscoverySignIn(TypedDict):
+    """Discovery sign in."""
+
+    issuer: str
+    authorizationEndpoint: str
+    tokenEndpoint: str
+    endSessionEndpoint: str
+    clientId: str
+    audience: str
+    redirectUri: str
+    postLogoutRedirectUri: str
+
+
+class AppDiscoveryDocument(TypedDict):
+    """Discovery document."""
+
+    apiBaseUrl: str
+    host: str
+    siteUuid: str
+    browserKey: str
+    environment: str
+    capabilities: list[str]
+    identityMode: AppDiscoveryDocumentIdentityMode
+    allowedOrigins: list[str]
+    appServerUrl: NotRequired[str]
+    nativeSignIn: NotRequired[NativeSignInBlock]
+    pageViewSchemaVersion: NotRequired[str]
+    signIn: NotRequired[AppDiscoverySignIn]
 
 
 class DurationForecastDefinition(TypedDict):

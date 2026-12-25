@@ -50,6 +50,7 @@ import { UsageAdminClient } from "./admin-usage.js";
 import { AdminUserAdminClient } from "./admin-users.js";
 import { WorkflowTimingAdminClient } from "./admin-workflow-timings.js";
 import { AnalyticsEventClient } from "./analytics-events.js";
+import { AppClient } from "./app-client.js";
 import { AppFilesClient } from "./app-files.js";
 import { AppHostingClient } from "./app-hosting.js";
 import { AppNotificationsClient } from "./app-notifications.js";
@@ -103,13 +104,16 @@ export { validateTimePlanDefinition } from "./admin-timeplans-checks.js";
 export { USAGE_DEFAULT_LIMIT, USAGE_MAX_LIMIT } from "./admin-usage-checks.js";
 export { ADMIN_USER_ROLES } from "./admin-users-constants.js";
 export { ANALYTICS_MAX_LABEL_FILTERS, ANALYTICS_MAX_RANGE_DAYS, ANALYTICS_RANGE_GROUP_BY, } from "./analytics-events-checks.js";
+export { AppAuditClient, AppAuthorityClient, AppClient, AppProcessingClient, AppRealtimeClient, AppUsageClient, } from "./app-client.js";
 export { AppFilesClient, DEFAULT_BULK_IMPORT_CONCURRENCY, } from "./app-files.js";
 export { APP_CHANNEL_WATCH_MODES, APP_LIVE_DEFAULT_INTERVAL_MS, APP_LIVE_PUSHED_INTERVAL_MS, watchChannel, } from "./app-live.js";
 export { APP_REALTIME_PATH, AppPushChannel, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 export { APPLICATION_IDENTITY_SCOPES, parseApplicationIdentityClaims, readApplicationIdentityClaims, } from "./application-identity-claims.js";
+export { APPLICATION_TOKEN_ERROR_CODES, ApplicationTokenKeysUnavailableError, ApplicationTokenRefusedError, ApplicationTokenVerifier, applicationAudienceGroup, hasAllPermissions, hasAnyPermission, hasPermission, } from "./application-token-verifier.js";
 export { BackendLifecycleClient, createVerifiedOffboardingExportReceiver, } from "./backend-lifecycle.js";
 export { BrowserSignIn, createSignInCodeChallenge, DEFAULT_SIGN_IN_SCOPES, SIGN_IN_ERROR_CODES, SIGN_IN_STATUSES, SignInError, signInConfigFromDiscovery, } from "./browser-sign-in.js";
 export { createEndpointTimingMiddleware, createHttpEndpointTimingEvent, HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH, HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH, HTTP_ENDPOINT_TIMING_METHODS, HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HTTP_ENDPOINT_TIMING_STATUS_CLASSES, sanitizeEndpointTimingRoute, statusClassFromHttpStatus, } from "./http-endpoint-timing.js";
+export { DEFAULT_HOSTING_DATABASE_CREDENTIALS_DIR, DEFAULT_ORG_DB_IDLE_TTL_MS, DEFAULT_ORG_DB_REFRESH_INTERVAL_MS, defaultOrgDBRouterConfig, ENV_HOSTING_DATABASE_CREDENTIALS_DIR, formatOrgDatabaseCredential, ORG_DATABASE_SCHEMA_VERSION, OrgDatabaseInvalidKeyError, OrgDatabaseRouterClosedError, OrgDatabaseUnavailableError, OrgDBRouter, readOrgDatabaseMeta, validateOrgDatabaseKey, } from "./org-db-router.js";
 export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES, MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES, } from "./parsers-checks.js";
 export { classifyReportingData, getReportingViewState, reportingQueryKey, } from "./reporting-state.js";
 export { checkRuntimeReadiness, } from "./runtime-readiness.js";
@@ -301,6 +305,23 @@ export class CustdClient {
         // These calls name no company in their query, so the acting company stays out of it.
         this.ingestOperations = new IngestOperationsClient((method, path, body, options, headers) => this.apiRequest(method, path, body, options, headers), this.actingCompanySlug);
         this.publicReads = new PublicReadClient(async (method, path, body, options, headers) => responseJSON(await this.publicResponse(method, path, body, options, headers)));
+        this.app = new AppClient({
+            config: {
+                environmentId: config.environmentId,
+                issuer: config.issuer,
+                applicationAudience: config.applicationAudience,
+                applicationNativeAudience: config.applicationNativeAudience,
+                errorWriteKey: config.errorWriteKey,
+            },
+            files: this.files,
+            notifications: this.appNotifications,
+            authProjects: this.admin.authProjects,
+            audit: this.admin.audit,
+            usage: this.admin.usage,
+            request,
+            fetch: this.fetchImpl,
+            checkApplicationAuthority: (req, options) => this.checkApplicationAuthority(req, options),
+        });
         if (this.queueEnabled) {
             this.queue = this.queueStorage.load();
         }
@@ -345,6 +366,82 @@ export class CustdClient {
                 scopes: options.scopes ?? ["admin", "producers.provision"],
             },
         });
+    }
+    /**
+     * Builds an application server `CustdClient` from environment variables.
+     * Throws an explicit error listing every missing required variable name.
+     */
+    static fromEnvironment(env, options = {}) {
+        const source = env ?? globalThis.process?.env ?? {};
+        const read = (name) => (source[name] ?? "").trim();
+        const requiredNames = [
+            "CUSTD_API_URL",
+            "CUSTD_TOKEN_URL",
+            "CUSTD_API_AUDIENCE",
+            "CUSTD_APP_CLIENT_ID",
+            "CUSTD_APP_CLIENT_SECRET",
+            "CUSTD_ENVIRONMENT_ID",
+        ];
+        const values = Object.fromEntries(requiredNames.map((name) => [name, read(name)]));
+        const missing = requiredNames.filter((name) => values[name] === "");
+        if (missing.length > 0) {
+            throw new Error(`custd: missing required environment variables: ${missing.join(", ")}`);
+        }
+        const issuer = read("CUSTD_ISSUER") || undefined;
+        if (issuer) {
+            assertSecureOrLocalHTTP(issuer, "CUSTD_ISSUER");
+        }
+        return new CustdClient({
+            ...options,
+            baseUrl: values.CUSTD_API_URL,
+            environmentId: values.CUSTD_ENVIRONMENT_ID,
+            issuer,
+            applicationAudience: read("CUSTD_APPLICATION_AUDIENCE") || undefined,
+            applicationNativeAudience: read("CUSTD_APPLICATION_NATIVE_AUDIENCE") || undefined,
+            errorWriteKey: read("CUSTD_ERROR_WRITE_KEY") || undefined,
+            oauth: {
+                clientId: values.CUSTD_APP_CLIENT_ID,
+                clientSecret: values.CUSTD_APP_CLIENT_SECRET,
+                tokenUrl: values.CUSTD_TOKEN_URL,
+                audience: values.CUSTD_API_AUDIENCE,
+                scopes: options.scopes,
+            },
+        });
+    }
+    /**
+     * Checks live authority using only the supplied application access token.
+     * Never mints or forwards the client's machine credential.
+     */
+    async checkApplicationAuthority(request, options) {
+        const accessToken = request.accessToken.trim();
+        if (!accessToken) {
+            throw new Error("custd: application access token is required");
+        }
+        let response;
+        try {
+            response = await this.fetchImpl(`${this.baseUrl}/oauth/authority-check`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "X-Custd-Sdk": SDK_IDENTITY,
+                    Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify({ accessToken }),
+                signal: options?.signal,
+                redirect: "manual",
+            });
+        }
+        catch (error) {
+            throw transportRequestError(error);
+        }
+        const parsed = (await this.readJSONResponse(response, options));
+        if (!parsed ||
+            typeof parsed !== "object" ||
+            typeof parsed.authorized !== "boolean" ||
+            typeof parsed.reason !== "string") {
+            throw new Error("custd: application authority decision requires authorized and reason");
+        }
+        return { authorized: parsed.authorized, reason: parsed.reason };
     }
     async fetchOAuthToken(config, options) {
         const now = Date.now();

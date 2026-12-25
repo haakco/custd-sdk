@@ -75,8 +75,8 @@ export class AuthProjectAdminClient extends AuthProjectCalls {
      * credential holding `apps.realtime.publish`. Applies a short default timeout when no `signal`
      * is passed so publishing never blocks an app write.
      */
-    async publishAppRealtimeChanges(slug, batch, options) {
-        const path = apiPath("/app-realtime/{slug}/changes", { slug });
+    async publishAppRealtimeChanges(environmentId, batch, options) {
+        const path = apiPath("/realtime/environments/{environmentId}/changes", { environmentId });
         if (options?.signal) {
             return this.request("POST", path, batch, options);
         }
@@ -96,15 +96,15 @@ export class AuthProjectAdminClient extends AuthProjectCalls {
      * Mint a short-lived listen-only grant for up to 16 channels. Call it with the app's server
      * credential holding `apps.realtime.publish` and hand the grant to the client.
      */
-    createAppRealtimeGrant(slug, request, options) {
-        return this.request("POST", apiPath("/app-realtime/{slug}/grants", { slug }), request, options);
+    createAppRealtimeGrant(environmentId, request, options) {
+        return this.request("POST", apiPath("/realtime/environments/{environmentId}/grants", { environmentId }), request, options);
     }
     /**
      * Read visible realtime live-update state for the app. Callable with an app server credential
      * holding `apps.realtime.publish` or by a signed-in member allowed to read the app.
      */
-    getAppRealtimeStatus(slug, options) {
-        return this.request("GET", apiPath("/app-realtime/{slug}/status", { slug }), undefined, options);
+    getAppRealtimeStatus(environmentId, options) {
+        return this.request("GET", apiPath("/realtime/environments/{environmentId}/status", { environmentId }), undefined, options);
     }
     /** Upload or replace the realm's brand logo. The server checks the image format from its bytes. */
     setAuthProjectBrandLogo(projectId, environmentId, logo, filename = "logo", options) {

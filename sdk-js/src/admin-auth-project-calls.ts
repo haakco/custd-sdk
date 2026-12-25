@@ -2,7 +2,7 @@
 
 import { assertDirectoryAction } from "./admin-auth-project-checks.js";
 import { type ApiRequester, apiPath, fillLists, type RequestOptions, requireIdempotencyKey } from "./request.js";
-import type { ApplicationProfileAddress, CurrentAppProfileUpdate } from "./shared-types.js";
+import type { AppDiscoveryDocument, ApplicationProfileAddress, CurrentAppProfileUpdate } from "./shared-types.js";
 
 /** Act on auth directory action. */
 export type AuthProjectDirectoryAction = "enable" | "pause" | "resume" | "release";
@@ -41,8 +41,12 @@ export type AppAuditOutcome = (typeof APP_AUDIT_OUTCOMES)[keyof typeof APP_AUDIT
 export type AppCreateRequest = {
   /** 1 to 200 characters. */
   name: string;
+  purpose?: AppCreateRequestPurpose;
   signIn?: boolean;
 };
+
+/** App create request purpose. */
+export type AppCreateRequestPurpose = "development" | "production";
 
 /** App creation. */
 export type AppCreation = {
@@ -63,6 +67,7 @@ export type AppDeployCredentialList = {
 export type AppDeployCredentialSummary = {
   clientId: string;
   createdAt: string;
+  expiresAt?: string;
 };
 
 /** App item environment link. */
@@ -767,6 +772,7 @@ export type AuthProjectCreateRequest = {
   environmentSlug: string;
   identityMode: AuthProjectIdentityMode;
   audienceEntitlementMode: AuthProjectAudienceEntitlementMode;
+  purpose?: AuthProjectCreateRequestPurpose;
 };
 
 /** Auth project create request audience entitlement mode. */
@@ -774,6 +780,9 @@ export type AuthProjectAudienceEntitlementMode = "organisation_membership" | "ex
 
 /** Auth project create request identity mode. */
 export type AuthProjectIdentityMode = "isolated" | "shared";
+
+/** Auth project create request purpose. */
+export type AuthProjectCreateRequestPurpose = "development" | "production";
 
 /** Auth project creation. */
 export type AuthProjectCreation = {
@@ -823,7 +832,11 @@ export type AuthProjectEnvironmentCreateRequest = {
   name: string;
   identityMode: AuthProjectIdentityMode;
   audienceEntitlementMode: AuthProjectAudienceEntitlementMode;
+  purpose?: AuthProjectEnvironmentCreateRequestPurpose;
 };
+
+/** Auth project environment create request purpose. */
+export type AuthProjectEnvironmentCreateRequestPurpose = "development" | "production";
 
 /** Auth project environment deletion. */
 export type AuthProjectEnvironmentDeletion = {
@@ -900,9 +913,13 @@ export type AuthProjectSummary = {
   name: string;
   environmentId: string;
   environmentSlug: string;
+  purpose: AuthProjectSummaryPurpose;
   identityMode: AuthProjectIdentityMode;
   audienceEntitlementMode: AuthProjectAudienceEntitlementMode;
 };
+
+/** Auth project summary purpose. */
+export type AuthProjectSummaryPurpose = "development" | "production";
 
 /** Bind auth domain request. */
 export type AuthProjectDomainBindRequest = {
@@ -1115,6 +1132,7 @@ export type AuthProjectDesiredState = {
    * it.
    */
   profileFields?: AuthProjectProfileField[];
+  purpose?: AuthProjectDesiredStatePurpose;
   /**
    * The app's source repository as owner/name, with more segments for hosts that nest groups. Omitted or null
    * keeps the stored repository; "" clears it.
@@ -1141,6 +1159,9 @@ export type AuthProjectBrandPalette = "default" | "light" | "dark";
 /** Who owns displayName: application, or hosting. Empty leaves it unsaid, which records application. */
 export type AuthProjectDesiredStateDisplayNameSource = "" | "application" | "hosting";
 
+/** Desired state purpose. */
+export type AuthProjectDesiredStatePurpose = "development" | "production";
+
 /** Desired state registration policy. */
 export type AuthProjectDesiredStateRegistrationPolicy = "invite_only" | "open";
 
@@ -1148,6 +1169,70 @@ export type AuthProjectDesiredStateRegistrationPolicy = "invite_only" | "open";
 export type AuthProjectDesiredStateRequest = {
   desiredState: AuthProjectDesiredState;
   expectedRevision: number;
+};
+
+/** Dev sample organisation. */
+export type DevSampleOrganisation = {
+  organisationId: string;
+  slug: string;
+  name: string;
+  identityPoolId: string;
+  created: boolean;
+  people: DevSamplePerson[];
+};
+
+/** Dev sample people request. */
+export type DevSamplePeopleRequest = {
+  reset?: boolean;
+};
+
+/** Dev sample people response. */
+export type DevSamplePeopleResponse = {
+  projectId: string;
+  environmentId: string;
+  reset: boolean;
+  organisations: DevSampleOrganisation[];
+};
+
+/** Dev sample person. */
+export type DevSamplePerson = {
+  principalId: string;
+  email: string;
+  displayName: string;
+  role: string;
+  organisationId: string;
+  organisationSlug: string;
+  created: boolean;
+};
+
+/** Dev session. */
+export type DevSession = {
+  clientId: string;
+  /** Secret: never log it. */
+  clientSecret: string;
+  expiresAt: string;
+  tokenUrl: string;
+  apiUrl: string;
+  apiAudience: string;
+  environmentId: string;
+  purpose: string;
+  services: string[];
+  scopes: string[];
+  applicationAudience?: string;
+  discovery?: AppDiscoveryDocument;
+  issuer?: string;
+};
+
+/** Dev session create request. */
+export type DevSessionCreateRequest = {
+  /** Optional localhost origin (http://localhost:<port> or http://127.0.0.1:<port>). */
+  devOrigin?: string;
+  /** Optional label (default: default); reusing a label replaces its previous credential. */
+  label?: string;
+  /** Custd services to grant; defaults to all app services. */
+  services?: string[];
+  /** Credential lifetime in hours (1..24, default 12). 1 to 24. */
+  ttlHours?: number;
 };
 
 /** Directory capacity. */
@@ -1521,7 +1606,13 @@ export type PurchaseHandoffCredential = {
 
 /** Purchase handoff credential list. */
 export type PurchaseHandoffCredentialList = {
-  credentials: AppDeployCredentialSummary[];
+  credentials: PurchaseHandoffCredentialSummary[];
+};
+
+/** Purchase handoff credential summary. */
+export type PurchaseHandoffCredentialSummary = {
+  clientId: string;
+  createdAt: string;
 };
 
 /** Realm brand logo. */
@@ -1620,6 +1711,7 @@ export type EnvironmentServerCredential = {
   scope: string;
   app?: string;
   environmentId?: string;
+  expiresAt?: string;
   scopes?: string[];
   services?: string[];
 };
@@ -1642,6 +1734,7 @@ export type EnvironmentServerCredentialSummary = {
   createdAt: string;
   app?: string;
   environmentId?: string;
+  expiresAt?: string;
   scopes?: string[];
   services?: string[];
 };
@@ -1721,6 +1814,7 @@ export type AuthProjectStatus = {
   companyUuid: string | null;
   projectId: string;
   environmentId: string;
+  purpose: AuthProjectStatusPurpose;
   revision: number;
   desired: AuthProjectDesiredState;
   reconciled: boolean;
@@ -1735,6 +1829,9 @@ export type AuthProjectStatus = {
   recommendations?: string[];
 };
 
+/** Status purpose. */
+export type AuthProjectStatusPurpose = "development" | "production";
+
 /** Uploaded file. */
 export type AppReleaseUploadedFile = {
   path: string;
@@ -1744,7 +1841,7 @@ export type AppReleaseUploadedFile = {
 
 /** App processing config response. */
 export type AppProcessingConfig = {
-  appSlug: string;
+  environmentId: string;
   visionOptedIn: boolean;
   monthlyCapMicrosUsd: number;
   platformMaxCapMicrosUsd: number;
@@ -1805,7 +1902,6 @@ export type AppProcessingJobConfigSummary = {
 /** Job record. */
 export type AppProcessingJob = {
   jobId: string;
-  appSlug: string;
   status: string;
   companyId: string;
   projectId: string;
@@ -1864,7 +1960,7 @@ export type AppProcessingMergeCandidatesRequest = {
 /** Status response. */
 export type AppProcessingStatus = {
   status: string;
-  appSlug: string;
+  environmentId: string;
   workerCount: number;
 };
 
@@ -1918,6 +2014,13 @@ const environmentServerCredentialLists = ["scopes", "services"];
 const environmentServerCredentialListLists = ["credentials", "credentials[].scopes", "credentials[].services"];
 const environmentServerCredentialSummaryLists = ["scopes", "services"];
 const appServerCredentialScopeAuditLists = ["problems", "problems[].scopes"];
+const devSessionLists = [
+  "services",
+  "scopes",
+  "discovery.capabilities",
+  "discovery.allowedOrigins",
+  "discovery.nativeSignIn.redirectUris",
+];
 const authProjectListResponseLists = ["projects", "emptyProjects"];
 const authProjectDeletionLists = ["hosting", "deletedLinkedSites", "activeSites"];
 const authProjectDeletionPreviewLists = ["managedSites", "linkedSites"];
@@ -1927,6 +2030,7 @@ const authProjectCapabilityLists = ["identityModes", "registrationPolicies", "pr
 const authProjectClientSyncReportLists = ["clients"];
 const authProjectEnvironmentDeletionLists = ["deletedLinkedSites", "activeSites"];
 const authProjectEnvironmentDeletionPreviewLists = ["managedSites", "linkedSites"];
+const devSamplePeopleResponseLists = ["organisations", "organisations[].people"];
 const authProjectPreviewLists = ["changes", "sideEffects"];
 const authProjectStatusLists = [
   "desired.audiences",
@@ -2411,6 +2515,91 @@ export class AuthProjectCalls {
     );
   }
 
+  /**
+   * Record an environment's audit events.
+   * @param environmentId The project environment UUID.
+   */
+  async recordEnvironmentAuditEvents(
+    environmentId: string,
+    body: AppAuditEventBatch,
+    options?: RequestOptions,
+  ): Promise<AppWriteResult> {
+    return this.request<AppWriteResult>(
+      "POST",
+      apiPath("/admin/environments/{environmentId}/audit-events", { environmentId }),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * Record an environment's usage.
+   * @param environmentId The project environment UUID.
+   */
+  async recordEnvironmentUsage(
+    environmentId: string,
+    body: AppUsageBatch,
+    options?: RequestOptions,
+  ): Promise<AppWriteResult> {
+    return this.request<AppWriteResult>(
+      "POST",
+      apiPath("/admin/environments/{environmentId}/usage", { environmentId }),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * Check a principal's authority for an environment.
+   * @param environmentId The project environment UUID.
+   */
+  async checkEnvironmentPrincipalAuthority(
+    environmentId: string,
+    body: AppPrincipalAuthorityRequest,
+    options?: RequestOptions,
+  ): Promise<AppPrincipalAuthorityDecision> {
+    return this.request<AppPrincipalAuthorityDecision>(
+      "POST",
+      apiPath("/admin/environments/{environmentId}/principal-authority", { environmentId }),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * Open a short-lived local development session for a development environment.
+   * @param environmentId The project environment UUID.
+   */
+  async createEnvironmentDevSession(
+    environmentId: string,
+    body: DevSessionCreateRequest,
+    options?: RequestOptions,
+  ): Promise<DevSession> {
+    return fillLists(
+      await this.request<DevSession>(
+        "POST",
+        apiPath("/admin/environments/{environmentId}/dev-sessions", { environmentId }),
+        body,
+        options,
+      ),
+      devSessionLists,
+    );
+  }
+
+  /**
+   * Revoke a local development session credential.
+   * @param environmentId The project environment UUID.
+   * @param clientId The dev-session credential's client id.
+   */
+  async deleteEnvironmentDevSession(environmentId: string, clientId: string, options?: RequestOptions): Promise<void> {
+    return this.request<void>(
+      "DELETE",
+      apiPath("/admin/environments/{environmentId}/dev-sessions/{clientId}", { environmentId, clientId }),
+      undefined,
+      options,
+    );
+  }
+
   /** Create an owned project and first environment. */
   async createProject(body: AuthProjectCreateRequest, options?: RequestOptions): Promise<AuthProjectCreation> {
     return this.request<AuthProjectCreation>("POST", "/admin/auth-projects", body, requireIdempotencyKey(options));
@@ -2662,6 +2851,27 @@ export class AuthProjectCalls {
         options,
       ),
       authProjectEnvironmentDeletionPreviewLists,
+    );
+  }
+
+  /** Seed or reset sample organisations and accounts in a development environment. */
+  async seedAuthProjectDevSamplePeople(
+    projectId: string,
+    environmentId: string,
+    body: DevSamplePeopleRequest,
+    options?: RequestOptions,
+  ): Promise<DevSamplePeopleResponse> {
+    return fillLists(
+      await this.request<DevSamplePeopleResponse>(
+        "POST",
+        apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/dev-sample-people", {
+          projectId,
+          environmentId,
+        }),
+        body,
+        options,
+      ),
+      devSamplePeopleResponseLists,
     );
   }
 
@@ -3753,17 +3963,17 @@ export class AuthProjectCalls {
 
   /**
    * Record split-selection candidate merge.
-   * @param slug Hosted app slug.
+   * @param environmentId Project environment UUID.
    */
   async mergeAppProcessingCandidates(
-    slug: string,
+    environmentId: string,
     body: AppProcessingMergeCandidatesRequest,
     options?: RequestOptions,
   ): Promise<AppProcessingJob> {
     return fillLists(
       await this.request<AppProcessingJob>(
         "POST",
-        apiPath("/app-processing/{slug}/candidates/merge", { slug }),
+        apiPath("/processing/environments/{environmentId}/candidates/merge", { environmentId }),
         body,
         options,
       ),
@@ -3772,14 +3982,14 @@ export class AuthProjectCalls {
   }
 
   /**
-   * Get app processing configuration.
-   * @param slug Hosted app slug.
+   * Get environment processing configuration.
+   * @param environmentId Project environment UUID.
    */
-  async getAppProcessingConfig(slug: string, options?: RequestOptions): Promise<AppProcessingConfig> {
+  async getAppProcessingConfig(environmentId: string, options?: RequestOptions): Promise<AppProcessingConfig> {
     return fillLists(
       await this.request<AppProcessingConfig>(
         "GET",
-        apiPath("/app-processing/{slug}/config", { slug }),
+        apiPath("/processing/environments/{environmentId}/config", { environmentId }),
         undefined,
         options,
       ),
@@ -3788,42 +3998,52 @@ export class AuthProjectCalls {
   }
 
   /**
-   * Update app processing configuration.
-   * @param slug Hosted app slug.
+   * Update environment processing configuration.
+   * @param environmentId Project environment UUID.
    */
   async updateAppProcessingConfig(
-    slug: string,
+    environmentId: string,
     body: UpdateAppProcessingConfigRequest,
     options?: RequestOptions,
   ): Promise<AppProcessingConfig> {
     return fillLists(
-      await this.request<AppProcessingConfig>("PUT", apiPath("/app-processing/{slug}/config", { slug }), body, options),
+      await this.request<AppProcessingConfig>(
+        "PUT",
+        apiPath("/processing/environments/{environmentId}/config", { environmentId }),
+        body,
+        options,
+      ),
       appProcessingConfigLists,
     );
   }
 
   /**
    * Enqueue an asset processing job.
-   * @param slug Hosted app slug.
+   * @param environmentId Project environment UUID.
    */
   async createAppProcessingJob(
-    slug: string,
+    environmentId: string,
     body: AppProcessingCreateJobRequest,
     options?: RequestOptions,
   ): Promise<AppProcessingJob> {
     return fillLists(
-      await this.request<AppProcessingJob>("POST", apiPath("/app-processing/{slug}/jobs", { slug }), body, options),
+      await this.request<AppProcessingJob>(
+        "POST",
+        apiPath("/processing/environments/{environmentId}/jobs", { environmentId }),
+        body,
+        options,
+      ),
       appProcessingJobLists,
     );
   }
 
   /**
    * List asset processing jobs.
-   * @param slug Hosted app slug.
+   * @param environmentId Project environment UUID.
    * @param organisationId Owning organisation UUID.
    */
   async listAppProcessingJobs(
-    slug: string,
+    environmentId: string,
     organisationId?: string,
     options?: AppProcessingListJobsOptions,
   ): Promise<AppProcessingJobList> {
@@ -3831,8 +4051,8 @@ export class AuthProjectCalls {
       await this.request<AppProcessingJobList>(
         "GET",
         apiPath(
-          "/app-processing/{slug}/jobs",
-          { slug },
+          "/processing/environments/{environmentId}/jobs",
+          { environmentId },
           { organisationId, limit: options?.limit, offset: options?.offset },
         ),
         undefined,
@@ -3844,12 +4064,12 @@ export class AuthProjectCalls {
 
   /**
    * Get asset processing job.
-   * @param slug Hosted app slug.
+   * @param environmentId Project environment UUID.
    * @param jobId Processing job UUID.
    * @param organisationId Owning organisation UUID.
    */
   async getAppProcessingJob(
-    slug: string,
+    environmentId: string,
     jobId: string,
     organisationId?: string,
     options?: RequestOptions,
@@ -3857,7 +4077,7 @@ export class AuthProjectCalls {
     return fillLists(
       await this.request<AppProcessingJob>(
         "GET",
-        apiPath("/app-processing/{slug}/jobs/{jobId}", { slug, jobId }, { organisationId }),
+        apiPath("/processing/environments/{environmentId}/jobs/{jobId}", { environmentId, jobId }, { organisationId }),
         undefined,
         options,
       ),
@@ -3866,30 +4086,30 @@ export class AuthProjectCalls {
   }
 
   /**
-   * Get app processing status.
-   * @param slug Hosted app slug.
+   * Get environment processing status.
+   * @param environmentId Project environment UUID.
    */
-  async getAppProcessingStatus(slug: string, options?: RequestOptions): Promise<AppProcessingStatus> {
+  async getAppProcessingStatus(environmentId: string, options?: RequestOptions): Promise<AppProcessingStatus> {
     return this.request<AppProcessingStatus>(
       "GET",
-      apiPath("/app-processing/{slug}/status", { slug }),
+      apiPath("/processing/environments/{environmentId}/status", { environmentId }),
       undefined,
       options,
     );
   }
 
   /**
-   * Get app processing monthly usage.
-   * @param slug Hosted app slug.
+   * Get environment processing monthly usage.
+   * @param environmentId Project environment UUID.
    */
   async getAppProcessingUsage(
-    slug: string,
+    environmentId: string,
     query: AppProcessingUsageQuery = {},
     options?: RequestOptions,
   ): Promise<AppProcessingUsage> {
     return this.request<AppProcessingUsage>(
       "GET",
-      apiPath("/app-processing/{slug}/usage", { slug }, query),
+      apiPath("/processing/environments/{environmentId}/usage", { environmentId }, query),
       undefined,
       options,
     );

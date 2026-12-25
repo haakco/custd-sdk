@@ -84,7 +84,7 @@ final class AppProcessingClientTest extends TestCase
         self::assertSame(3, $usage->visionJobsCount);
         self::assertSame(1, $usage->fallbackJobsCount);
 
-        $processing = self::BASE . '/api/v1/app-processing/meridian';
+        $processing = self::BASE . '/api/v1/processing/environments/meridian';
         self::assertSame([
             "POST {$processing}/jobs",
             "GET {$processing}/jobs?organisationId={$orgId}",

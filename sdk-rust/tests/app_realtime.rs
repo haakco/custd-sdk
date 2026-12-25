@@ -88,15 +88,21 @@ fn app_realtime_routes_follow_wire_contract() {
 
     let expected = [
         (
-            "POST /api/v1/app-realtime/done%20when/changes",
+            "POST /api/v1/realtime/environments/done%20when/changes",
             json!({"changes": [{"channel": "run.42", "revision": 1}]}),
         ),
         (
-            "POST /api/v1/app-realtime/done-when/grants",
+            "POST /api/v1/realtime/environments/done-when/grants",
             json!({"channels": ["run.42"], "ttlSeconds": 300}),
         ),
-        ("GET /api/v1/app-realtime/done-when/status", Value::Null),
-        ("GET /api/v1/app-realtime/done-when/status", Value::Null),
+        (
+            "GET /api/v1/realtime/environments/done-when/status",
+            Value::Null,
+        ),
+        (
+            "GET /api/v1/realtime/environments/done-when/status",
+            Value::Null,
+        ),
     ];
     for (route, body) in expected {
         assert_eq!(sent(&server), (route.to_owned(), body));

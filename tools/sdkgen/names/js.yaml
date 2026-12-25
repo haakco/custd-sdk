@@ -45,6 +45,7 @@ clients:
   managed_audit: {client: ManagedAuditAdminClient, file: admin-managed-audit}
   apps: {client: AuthProjectCalls, file: admin-auth-project-calls, title: "Apps, their auth projects, environments, sign-in domains, releases, people and directories.", groups: {target: {type: ApplicationPrincipalTarget, fields: [projectId, environmentId, directoryId, providerSubject], doc: "The person a call acts on, and the directory that knows them."}}}
   environment_server_credentials: {client: AuthProjectCalls, file: admin-auth-project-calls}
+  environment_runtime: {client: AuthProjectCalls, file: admin-auth-project-calls}
   environment_policy: {client: EnvironmentPolicyAdminClient, file: admin-environment-policy}
   auth_projects: {client: AuthProjectCalls, file: admin-auth-project-calls}
   auth_project_domains: {client: AuthProjectCalls, file: admin-auth-project-calls}
@@ -922,9 +923,25 @@ operations:
   getMonitoringSummary: {method: monitoringSummary}
   getSystemMonitoringSummary: {method: systemMonitoringSummary}
   getCurrentAccount: {method: account}
-  getAppNotificationDeliveryStatus: {method: getAppNotificationStatus}
-  listAppProcessingJobs: {args: [slug, organisationId, options], options: AppProcessingListJobsOptions}
-  getAppProcessingUsage: {query: AppProcessingUsageQuery}
+  cancelEnvironmentNotification: {method: cancelAppNotification}
+  getEnvironmentNotificationDeliveryStatus: {method: getAppNotificationStatus}
+  previewEnvironmentNotificationTemplate: {method: previewAppNotificationTemplate}
+  sendEnvironmentNotification: {method: sendAppNotification}
+  getEnvironmentSMSProvider: {method: getAppSmsProvider}
+  upsertEnvironmentSMSProvider: {method: upsertAppSmsProvider}
+  createEnvironmentNotificationTemplate: {method: createAppNotificationTemplate}
+  listEnvironmentNotificationTemplates: {method: listAppNotificationTemplates}
+  getEnvironmentNotificationTemplate: {method: getAppNotificationTemplate}
+  previewEnvironmentNotificationTemplateByKey: {method: previewAppNotificationTemplateByKey}
+  getEnvironmentNotificationTemplateVersion: {method: getAppNotificationTemplateVersion}
+  mergeProcessingCandidates: {method: mergeAppProcessingCandidates}
+  getProcessingConfig: {method: getAppProcessingConfig}
+  updateProcessingConfig: {method: updateAppProcessingConfig}
+  createProcessingJob: {method: createAppProcessingJob}
+  listProcessingJobs: {method: listAppProcessingJobs, args: [environmentId, organisationId, options], options: AppProcessingListJobsOptions}
+  getProcessingJob: {method: getAppProcessingJob}
+  getProcessingStatus: {method: getAppProcessingStatus}
+  getProcessingUsage: {method: getAppProcessingUsage, query: AppProcessingUsageQuery}
   deleteProjectSecret: {args: [projectId, envId, secretId, options], options: ProjectSecretQueryOptions}
   revokeProjectSecretBinding: {args: [projectId, envId, secretId, bindingId, options], options: ProjectSecretQueryOptions}
   listProjectSecrets: {args: [projectId, envId, options], options: ProjectSecretQueryOptions}
@@ -1540,7 +1557,6 @@ types:
   admin-api:PublishCampaignEmailRevisionRequest: CampaignEmailRevisionPublishRequest
   admin-api:PublishedVersion: TimePlanVersion
   admin-api:PublishedVersionDetails: TimePlanPublishedVersion
-  admin-api:PurchaseHandoffCredentialSummary: AppDeployCredentialSummary
   admin-api:PutNotificationDestinationEventSlug: NotificationDestinationEvent
   admin-api:Quantity: {name: AppModelQuantity, union: {tag: kind, cases: {input: [input], formula: [formula]}}}
   admin-api:QuantityKind: {name: AppModelQuantityKind, const: APP_MODEL_QUANTITY_KINDS}

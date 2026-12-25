@@ -1,0 +1,12 @@
+{
+  "maximal": {
+    "environmentId": "example",
+    "status": "example",
+    "workerCount": 1
+  },
+  "minimal": {
+    "environmentId": "example",
+    "status": "example",
+    "workerCount": 1
+  }
+}

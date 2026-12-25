@@ -1,5 +1,5 @@
 import { type ApiRequester, type RequestOptions } from "./request.js";
-import type { ApplicationProfileAddress, CurrentAppProfileUpdate } from "./shared-types.js";
+import type { AppDiscoveryDocument, ApplicationProfileAddress, CurrentAppProfileUpdate } from "./shared-types.js";
 /** Act on auth directory action. */
 export type AuthProjectDirectoryAction = "enable" | "pause" | "resume" | "release";
 /** App audit event. */
@@ -33,8 +33,11 @@ export type AppAuditOutcome = (typeof APP_AUDIT_OUTCOMES)[keyof typeof APP_AUDIT
 export type AppCreateRequest = {
     /** 1 to 200 characters. */
     name: string;
+    purpose?: AppCreateRequestPurpose;
     signIn?: boolean;
 };
+/** App create request purpose. */
+export type AppCreateRequestPurpose = "development" | "production";
 /** App creation. */
 export type AppCreation = {
     app: AppSummary;
@@ -51,6 +54,7 @@ export type AppDeployCredentialList = {
 export type AppDeployCredentialSummary = {
     clientId: string;
     createdAt: string;
+    expiresAt?: string;
 };
 /** App item environment link. */
 export type AuthProjectAppLink = {
@@ -667,11 +671,14 @@ export type AuthProjectCreateRequest = {
     environmentSlug: string;
     identityMode: AuthProjectIdentityMode;
     audienceEntitlementMode: AuthProjectAudienceEntitlementMode;
+    purpose?: AuthProjectCreateRequestPurpose;
 };
 /** Auth project create request audience entitlement mode. */
 export type AuthProjectAudienceEntitlementMode = "organisation_membership" | "explicit_grants";
 /** Auth project create request identity mode. */
 export type AuthProjectIdentityMode = "isolated" | "shared";
+/** Auth project create request purpose. */
+export type AuthProjectCreateRequestPurpose = "development" | "production";
 /** Auth project creation. */
 export type AuthProjectCreation = {
     project: AuthProjectSummary;
@@ -716,7 +723,10 @@ export type AuthProjectEnvironmentCreateRequest = {
     name: string;
     identityMode: AuthProjectIdentityMode;
     audienceEntitlementMode: AuthProjectAudienceEntitlementMode;
+    purpose?: AuthProjectEnvironmentCreateRequestPurpose;
 };
+/** Auth project environment create request purpose. */
+export type AuthProjectEnvironmentCreateRequestPurpose = "development" | "production";
 /** Auth project environment deletion. */
 export type AuthProjectEnvironmentDeletion = {
     projectId: string;
@@ -785,9 +795,12 @@ export type AuthProjectSummary = {
     name: string;
     environmentId: string;
     environmentSlug: string;
+    purpose: AuthProjectSummaryPurpose;
     identityMode: AuthProjectIdentityMode;
     audienceEntitlementMode: AuthProjectAudienceEntitlementMode;
 };
+/** Auth project summary purpose. */
+export type AuthProjectSummaryPurpose = "development" | "production";
 /** Bind auth domain request. */
 export type AuthProjectDomainBindRequest = {
     host: string;
@@ -975,6 +988,7 @@ export type AuthProjectDesiredState = {
      * it.
      */
     profileFields?: AuthProjectProfileField[];
+    purpose?: AuthProjectDesiredStatePurpose;
     /**
      * The app's source repository as owner/name, with more segments for hosts that nest groups. Omitted or null
      * keeps the stored repository; "" clears it.
@@ -996,12 +1010,72 @@ export type AuthProjectBrandMode = "shared" | "white_label";
 export type AuthProjectBrandPalette = "default" | "light" | "dark";
 /** Who owns displayName: application, or hosting. Empty leaves it unsaid, which records application. */
 export type AuthProjectDesiredStateDisplayNameSource = "" | "application" | "hosting";
+/** Desired state purpose. */
+export type AuthProjectDesiredStatePurpose = "development" | "production";
 /** Desired state registration policy. */
 export type AuthProjectDesiredStateRegistrationPolicy = "invite_only" | "open";
 /** Desired state request. */
 export type AuthProjectDesiredStateRequest = {
     desiredState: AuthProjectDesiredState;
     expectedRevision: number;
+};
+/** Dev sample organisation. */
+export type DevSampleOrganisation = {
+    organisationId: string;
+    slug: string;
+    name: string;
+    identityPoolId: string;
+    created: boolean;
+    people: DevSamplePerson[];
+};
+/** Dev sample people request. */
+export type DevSamplePeopleRequest = {
+    reset?: boolean;
+};
+/** Dev sample people response. */
+export type DevSamplePeopleResponse = {
+    projectId: string;
+    environmentId: string;
+    reset: boolean;
+    organisations: DevSampleOrganisation[];
+};
+/** Dev sample person. */
+export type DevSamplePerson = {
+    principalId: string;
+    email: string;
+    displayName: string;
+    role: string;
+    organisationId: string;
+    organisationSlug: string;
+    created: boolean;
+};
+/** Dev session. */
+export type DevSession = {
+    clientId: string;
+    /** Secret: never log it. */
+    clientSecret: string;
+    expiresAt: string;
+    tokenUrl: string;
+    apiUrl: string;
+    apiAudience: string;
+    environmentId: string;
+    purpose: string;
+    services: string[];
+    scopes: string[];
+    applicationAudience?: string;
+    discovery?: AppDiscoveryDocument;
+    issuer?: string;
+};
+/** Dev session create request. */
+export type DevSessionCreateRequest = {
+    /** Optional localhost origin (http://localhost:<port> or http://127.0.0.1:<port>). */
+    devOrigin?: string;
+    /** Optional label (default: default); reusing a label replaces its previous credential. */
+    label?: string;
+    /** Custd services to grant; defaults to all app services. */
+    services?: string[];
+    /** Credential lifetime in hours (1..24, default 12). 1 to 24. */
+    ttlHours?: number;
 };
 /** Directory capacity. */
 export type AuthProjectDirectoryCapacity = {
@@ -1325,7 +1399,12 @@ export type PurchaseHandoffCredential = {
 };
 /** Purchase handoff credential list. */
 export type PurchaseHandoffCredentialList = {
-    credentials: AppDeployCredentialSummary[];
+    credentials: PurchaseHandoffCredentialSummary[];
+};
+/** Purchase handoff credential summary. */
+export type PurchaseHandoffCredentialSummary = {
+    clientId: string;
+    createdAt: string;
 };
 /** Realm brand logo. */
 export type AuthProjectBrandLogo = {
@@ -1412,6 +1491,7 @@ export type EnvironmentServerCredential = {
     scope: string;
     app?: string;
     environmentId?: string;
+    expiresAt?: string;
     scopes?: string[];
     services?: string[];
 };
@@ -1431,6 +1511,7 @@ export type EnvironmentServerCredentialSummary = {
     createdAt: string;
     app?: string;
     environmentId?: string;
+    expiresAt?: string;
     scopes?: string[];
     services?: string[];
 };
@@ -1497,6 +1578,7 @@ export type AuthProjectStatus = {
     companyUuid: string | null;
     projectId: string;
     environmentId: string;
+    purpose: AuthProjectStatusPurpose;
     revision: number;
     desired: AuthProjectDesiredState;
     reconciled: boolean;
@@ -1510,6 +1592,8 @@ export type AuthProjectStatus = {
     hosting?: AuthProjectHostingStatus;
     recommendations?: string[];
 };
+/** Status purpose. */
+export type AuthProjectStatusPurpose = "development" | "production";
 /** Uploaded file. */
 export type AppReleaseUploadedFile = {
     path: string;
@@ -1518,7 +1602,7 @@ export type AppReleaseUploadedFile = {
 };
 /** App processing config response. */
 export type AppProcessingConfig = {
-    appSlug: string;
+    environmentId: string;
     visionOptedIn: boolean;
     monthlyCapMicrosUsd: number;
     platformMaxCapMicrosUsd: number;
@@ -1573,7 +1657,6 @@ export type AppProcessingJobConfigSummary = {
 /** Job record. */
 export type AppProcessingJob = {
     jobId: string;
-    appSlug: string;
     status: string;
     companyId: string;
     projectId: string;
@@ -1629,7 +1712,7 @@ export type AppProcessingMergeCandidatesRequest = {
 /** Status response. */
 export type AppProcessingStatus = {
     status: string;
-    appSlug: string;
+    environmentId: string;
     workerCount: number;
 };
 /** Update app processing config request. */
@@ -1820,6 +1903,32 @@ export declare class AuthProjectCalls {
      * @param clientId The server credential's client id.
      */
     replaceEnvironmentServerCredential(environmentId: string, clientId: string, options?: RequestOptions): Promise<EnvironmentServerCredential>;
+    /**
+     * Record an environment's audit events.
+     * @param environmentId The project environment UUID.
+     */
+    recordEnvironmentAuditEvents(environmentId: string, body: AppAuditEventBatch, options?: RequestOptions): Promise<AppWriteResult>;
+    /**
+     * Record an environment's usage.
+     * @param environmentId The project environment UUID.
+     */
+    recordEnvironmentUsage(environmentId: string, body: AppUsageBatch, options?: RequestOptions): Promise<AppWriteResult>;
+    /**
+     * Check a principal's authority for an environment.
+     * @param environmentId The project environment UUID.
+     */
+    checkEnvironmentPrincipalAuthority(environmentId: string, body: AppPrincipalAuthorityRequest, options?: RequestOptions): Promise<AppPrincipalAuthorityDecision>;
+    /**
+     * Open a short-lived local development session for a development environment.
+     * @param environmentId The project environment UUID.
+     */
+    createEnvironmentDevSession(environmentId: string, body: DevSessionCreateRequest, options?: RequestOptions): Promise<DevSession>;
+    /**
+     * Revoke a local development session credential.
+     * @param environmentId The project environment UUID.
+     * @param clientId The dev-session credential's client id.
+     */
+    deleteEnvironmentDevSession(environmentId: string, clientId: string, options?: RequestOptions): Promise<void>;
     /** Create an owned project and first environment. */
     createProject(body: AuthProjectCreateRequest, options?: RequestOptions): Promise<AuthProjectCreation>;
     /** List accessible project environments. */
@@ -1852,6 +1961,8 @@ export declare class AuthProjectCalls {
     deleteEnvironment(projectId: string, environmentId: string, body: AuthProjectEnvironmentDeletionRequest, options?: RequestOptions): Promise<AuthProjectEnvironmentDeletion>;
     /** Show what deleting an environment would remove and what stays active. */
     previewEnvironmentDeletion(projectId: string, environmentId: string, options?: RequestOptions): Promise<AuthProjectEnvironmentDeletionPreview>;
+    /** Seed or reset sample organisations and accounts in a development environment. */
+    seedAuthProjectDevSamplePeople(projectId: string, environmentId: string, body: DevSamplePeopleRequest, options?: RequestOptions): Promise<DevSamplePeopleResponse>;
     /** Delete one linked site and keep its environment. */
     deleteEnvironmentLinkedSite(projectId: string, environmentId: string, siteUuid: string, options?: RequestOptions): Promise<AuthDeletionSite>;
     /** Withdraw one environment's authority while retaining its data. */
@@ -1972,45 +2083,45 @@ export declare class AuthProjectCalls {
     actOnDirectory(projectId: string, environmentId: string, action: AuthProjectDirectoryAction, body: AuthProjectDirectoryRequest, options?: RequestOptions): Promise<AuthProjectOperation>;
     /**
      * Record split-selection candidate merge.
-     * @param slug Hosted app slug.
+     * @param environmentId Project environment UUID.
      */
-    mergeAppProcessingCandidates(slug: string, body: AppProcessingMergeCandidatesRequest, options?: RequestOptions): Promise<AppProcessingJob>;
+    mergeAppProcessingCandidates(environmentId: string, body: AppProcessingMergeCandidatesRequest, options?: RequestOptions): Promise<AppProcessingJob>;
     /**
-     * Get app processing configuration.
-     * @param slug Hosted app slug.
+     * Get environment processing configuration.
+     * @param environmentId Project environment UUID.
      */
-    getAppProcessingConfig(slug: string, options?: RequestOptions): Promise<AppProcessingConfig>;
+    getAppProcessingConfig(environmentId: string, options?: RequestOptions): Promise<AppProcessingConfig>;
     /**
-     * Update app processing configuration.
-     * @param slug Hosted app slug.
+     * Update environment processing configuration.
+     * @param environmentId Project environment UUID.
      */
-    updateAppProcessingConfig(slug: string, body: UpdateAppProcessingConfigRequest, options?: RequestOptions): Promise<AppProcessingConfig>;
+    updateAppProcessingConfig(environmentId: string, body: UpdateAppProcessingConfigRequest, options?: RequestOptions): Promise<AppProcessingConfig>;
     /**
      * Enqueue an asset processing job.
-     * @param slug Hosted app slug.
+     * @param environmentId Project environment UUID.
      */
-    createAppProcessingJob(slug: string, body: AppProcessingCreateJobRequest, options?: RequestOptions): Promise<AppProcessingJob>;
+    createAppProcessingJob(environmentId: string, body: AppProcessingCreateJobRequest, options?: RequestOptions): Promise<AppProcessingJob>;
     /**
      * List asset processing jobs.
-     * @param slug Hosted app slug.
+     * @param environmentId Project environment UUID.
      * @param organisationId Owning organisation UUID.
      */
-    listAppProcessingJobs(slug: string, organisationId?: string, options?: AppProcessingListJobsOptions): Promise<AppProcessingJobList>;
+    listAppProcessingJobs(environmentId: string, organisationId?: string, options?: AppProcessingListJobsOptions): Promise<AppProcessingJobList>;
     /**
      * Get asset processing job.
-     * @param slug Hosted app slug.
+     * @param environmentId Project environment UUID.
      * @param jobId Processing job UUID.
      * @param organisationId Owning organisation UUID.
      */
-    getAppProcessingJob(slug: string, jobId: string, organisationId?: string, options?: RequestOptions): Promise<AppProcessingJob>;
+    getAppProcessingJob(environmentId: string, jobId: string, organisationId?: string, options?: RequestOptions): Promise<AppProcessingJob>;
     /**
-     * Get app processing status.
-     * @param slug Hosted app slug.
+     * Get environment processing status.
+     * @param environmentId Project environment UUID.
      */
-    getAppProcessingStatus(slug: string, options?: RequestOptions): Promise<AppProcessingStatus>;
+    getAppProcessingStatus(environmentId: string, options?: RequestOptions): Promise<AppProcessingStatus>;
     /**
-     * Get app processing monthly usage.
-     * @param slug Hosted app slug.
+     * Get environment processing monthly usage.
+     * @param environmentId Project environment UUID.
      */
-    getAppProcessingUsage(slug: string, query?: AppProcessingUsageQuery, options?: RequestOptions): Promise<AppProcessingUsage>;
+    getAppProcessingUsage(environmentId: string, query?: AppProcessingUsageQuery, options?: RequestOptions): Promise<AppProcessingUsage>;
 }

@@ -56,12 +56,12 @@ describe("app processing server routes", () => {
       .mockResolvedValueOnce(jsonResponse(fixture.jobMerged, 201));
     const client = newClient(fetchImpl);
 
-    const created = await client.admin.authProjects.createAppProcessingJob("meridian", fixture.createJobRequest);
-    const list = await client.admin.authProjects.listAppProcessingJobs("meridian", orgId);
-    const fetched = await client.admin.authProjects.getAppProcessingJob("meridian", "job-1", orgId);
-    const status = await client.admin.authProjects.getAppProcessingStatus("meridian");
+    const created = await client.admin.authProjects.createAppProcessingJob("env-1", fixture.createJobRequest);
+    const list = await client.admin.authProjects.listAppProcessingJobs("env-1", orgId);
+    const fetched = await client.admin.authProjects.getAppProcessingJob("env-1", "job-1", orgId);
+    const status = await client.admin.authProjects.getAppProcessingStatus("env-1");
     const merged = await client.admin.authProjects.mergeAppProcessingCandidates(
-      "meridian",
+      "env-1",
       fixture.mergeCandidatesRequest,
     );
 
@@ -73,14 +73,17 @@ describe("app processing server routes", () => {
 
     const calls = fetchImpl.mock.calls.map(([url, init]) => [String(url), (init as RequestInit).method]);
     expect(calls).toEqual([
-      ["http://localhost:8080/api/v1/app-processing/meridian/jobs", "POST"],
-      [`http://localhost:8080/api/v1/app-processing/meridian/jobs?organisationId=${encodeURIComponent(orgId)}`, "GET"],
+      ["http://localhost:8080/api/v1/processing/environments/env-1/jobs", "POST"],
       [
-        `http://localhost:8080/api/v1/app-processing/meridian/jobs/job-1?organisationId=${encodeURIComponent(orgId)}`,
+        `http://localhost:8080/api/v1/processing/environments/env-1/jobs?organisationId=${encodeURIComponent(orgId)}`,
         "GET",
       ],
-      ["http://localhost:8080/api/v1/app-processing/meridian/status", "GET"],
-      ["http://localhost:8080/api/v1/app-processing/meridian/candidates/merge", "POST"],
+      [
+        `http://localhost:8080/api/v1/processing/environments/env-1/jobs/job-1?organisationId=${encodeURIComponent(orgId)}`,
+        "GET",
+      ],
+      ["http://localhost:8080/api/v1/processing/environments/env-1/status", "GET"],
+      ["http://localhost:8080/api/v1/processing/environments/env-1/candidates/merge", "POST"],
     ]);
   });
 
@@ -93,17 +96,17 @@ describe("app processing server routes", () => {
       .mockResolvedValueOnce(jsonResponse(fixture.jobList, 200));
     const client = newClient(fetchImpl);
 
-    expect(await client.admin.authProjects.getAppProcessingConfig("meridian")).toEqual(fixture.config);
-    expect(await client.admin.authProjects.updateAppProcessingConfig("meridian", fixture.updateConfigRequest)).toEqual(
+    expect(await client.admin.authProjects.getAppProcessingConfig("env-1")).toEqual(fixture.config);
+    expect(await client.admin.authProjects.updateAppProcessingConfig("env-1", fixture.updateConfigRequest)).toEqual(
       fixture.config,
     );
     expect(
-      await client.admin.authProjects.getAppProcessingUsage("meridian", {
+      await client.admin.authProjects.getAppProcessingUsage("env-1", {
         month: "2026-12",
         organisationId: "org-1",
       }),
     ).toEqual(fixture.usage);
-    await client.admin.authProjects.listAppProcessingJobs("meridian", "org-1", { limit: 10, offset: 20 });
+    await client.admin.authProjects.listAppProcessingJobs("env-1", "org-1", { limit: 10, offset: 20 });
 
     expect(fixture.jobMerged.engineUsed).toBe("tesseract");
     expect(fixture.jobMerged.fallbackReason).toBe("vision_not_opted_in");
@@ -111,10 +114,13 @@ describe("app processing server routes", () => {
 
     const calls = fetchImpl.mock.calls.map(([url, init]) => [String(url), (init as RequestInit).method]);
     expect(calls).toEqual([
-      ["http://localhost:8080/api/v1/app-processing/meridian/config", "GET"],
-      ["http://localhost:8080/api/v1/app-processing/meridian/config", "PUT"],
-      ["http://localhost:8080/api/v1/app-processing/meridian/usage?month=2026-12&organisationId=org-1", "GET"],
-      ["http://localhost:8080/api/v1/app-processing/meridian/jobs?organisationId=org-1&limit=10&offset=20", "GET"],
+      ["http://localhost:8080/api/v1/processing/environments/env-1/config", "GET"],
+      ["http://localhost:8080/api/v1/processing/environments/env-1/config", "PUT"],
+      ["http://localhost:8080/api/v1/processing/environments/env-1/usage?month=2026-12&organisationId=org-1", "GET"],
+      [
+        "http://localhost:8080/api/v1/processing/environments/env-1/jobs?organisationId=org-1&limit=10&offset=20",
+        "GET",
+      ],
     ]);
   });
 

@@ -16,6 +16,7 @@ final readonly class Summary
     /**
      * @param AuthProjectIdentityMode::* $identityMode
      * @param AuthProjectAudienceEntitlementMode::* $audienceEntitlementMode
+     * @param AuthProjectSummaryPurpose::* $purpose
      */
     public function __construct(
         public string $projectId,
@@ -26,6 +27,7 @@ final readonly class Summary
         public string $identityMode,
         public ?string $companyUuid,
         public string $audienceEntitlementMode,
+        public string $purpose,
     ) {
     }
 
@@ -40,6 +42,7 @@ final readonly class Summary
             Fields::string($payload, 'identityMode'),
             Fields::optionalString($payload, 'companyUuid'),
             Fields::string($payload, 'audienceEntitlementMode'),
+            Fields::string($payload, 'purpose'),
         );
     }
 }
