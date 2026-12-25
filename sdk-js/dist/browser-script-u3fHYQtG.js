@@ -91,14 +91,7 @@ var re = [
 function ie(e) {
 	return re.includes(e);
 }
-Object.freeze({ status: {
-	loading: "loading",
-	fresh: "fresh",
-	empty: "empty",
-	stale: "stale",
-	offline: "offline",
-	error: "error"
-}.loading }), new Uint32Array([
+new Uint32Array([
 	0x428a2f98,
 	0x71374491,
 	0xb5c0fbcf,

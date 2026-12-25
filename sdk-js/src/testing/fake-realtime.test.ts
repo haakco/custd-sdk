@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { APP_CHANNEL_WATCH_MODES, type AppChannelChangeEvent, type AppChannelWatchState } from "../app-live";
-import { createFakeRealtimeChannel } from "./fake-realtime";
+import { createFakeRealtimeChannel, FakeWebSocket } from "./fake-realtime";
 
 describe("FakeRealtimeChannel", () => {
   it("drives pushed changes, fallback drops, reconnects, and cleanup without a WebSocket", async () => {
@@ -40,5 +40,39 @@ describe("FakeRealtimeChannel", () => {
     handle.stop();
     expect(realtime.watchCount()).toBe(0);
     expect(realtime.watchedChannels()).toEqual([]);
+  });
+});
+
+describe("FakeWebSocket hello validation", () => {
+  it("accepts a mode: app hello carrying a grant", () => {
+    const socket = new FakeWebSocket("wss://api.custd.com/api/v1/realtime");
+    const onClose = vi.fn();
+    socket.onclose = onClose;
+    socket.open();
+    socket.send(JSON.stringify({ type: "hello", mode: "app", grant: "v1.valid" }));
+
+    expect(socket.readyState).toBe(1);
+    expect(socket.closeCode).toBeUndefined();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("refuses a siteKey-only or grantless hello with close code 1008", () => {
+    for (const badHello of [
+      { type: "hello", mode: "app", siteKey: "site_pk_legacy" },
+      { type: "hello", mode: "app", grant: "v1.token", siteKey: "site_pk_legacy" },
+      { type: "hello", mode: "app" },
+      { type: "hello", mode: "app", grant: "   " },
+    ]) {
+      const socket = new FakeWebSocket("wss://api.custd.com/api/v1/realtime");
+      const onClose = vi.fn();
+      socket.onclose = onClose;
+      socket.open();
+      socket.send(JSON.stringify(badHello));
+
+      expect(socket.readyState).toBe(3);
+      expect(socket.closeCode).toBe(1008);
+      expect(socket.closeReason).toBe("hello refused");
+      expect(onClose).toHaveBeenCalledWith({ code: 1008 });
+    }
   });
 });

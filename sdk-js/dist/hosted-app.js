@@ -64,10 +64,8 @@ export async function startHostedApp(options = {}) {
             return undefined;
         })
         : undefined;
-    const createSocket = options.webSocket === undefined ? (options.fetch ? undefined : globalWebSocketFactory()) : options.webSocket;
-    const pushChannel = createSocket
-        ? new AppPushChannel(appRealtimeUrl(discovery.apiBaseUrl), discovery.browserKey, createSocket)
-        : undefined;
+    const createSocket = options.webSocket === undefined ? globalWebSocketFactory() : options.webSocket;
+    const pushChannel = createSocket ? new AppPushChannel(appRealtimeUrl(discovery.apiBaseUrl), createSocket) : undefined;
     return {
         status: HOSTED_APP_STATUSES.ready,
         app: hostedApp({

@@ -285,6 +285,89 @@ describe("BrowserSignIn state", () => {
     expect(failed.state.status).toBe(SIGN_IN_STATUSES.error);
     expect(signIn.currentSession()).toBeNull();
   });
+
+  it("preserves stored tokens on transient network errors and 503 during refresh and restore", async () => {
+    const expiredSession = {
+      accessToken: "old",
+      tokenType: "bearer",
+      expiresAtMs: 1,
+      refreshToken: "refresh-1",
+      scopes: ["openid"],
+    };
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("offline"))
+      .mockResolvedValueOnce(tokenResponse({ error: "server_error" }, 503))
+      .mockResolvedValueOnce(tokenResponse({ error: "temporarily_unavailable" }, 503));
+    const { signIn, storage } = setup(fetchMock);
+    storage.setItem("custd:sign-in:app-client:session", JSON.stringify(expiredSession));
+
+    await expect(signIn.refreshSession()).rejects.toThrow(/offline/);
+    expect(signIn.currentSession()).toEqual(expiredSession);
+
+    await expect(signIn.refreshSession()).rejects.toMatchObject({
+      code: SIGN_IN_ERROR_CODES.tokenRequestFailed,
+      status: 503,
+    });
+    expect(signIn.currentSession()).toEqual(expiredSession);
+
+    const restored = await signIn.restore("https://app.example.com/");
+    expect(restored.state.status).toBe(SIGN_IN_STATUSES.error);
+    expect(signIn.currentSession()).toEqual(expiredSession);
+  });
+
+  it("clears stored tokens on invalid_grant (400/401) when the stored refresh token still matches", async () => {
+    const expiredSession = {
+      accessToken: "old",
+      tokenType: "bearer",
+      expiresAtMs: 1,
+      refreshToken: "refresh-revoked",
+      scopes: ["openid"],
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(tokenResponse({ error: "invalid_grant" }, 401));
+    const { signIn, storage } = setup(fetchMock);
+    storage.setItem("custd:sign-in:app-client:session", JSON.stringify(expiredSession));
+
+    await expect(signIn.refreshSession()).rejects.toMatchObject({
+      code: SIGN_IN_ERROR_CODES.tokenRequestFailed,
+      oauthError: "invalid_grant",
+      status: 401,
+    });
+    expect(signIn.currentSession()).toBeNull();
+  });
+
+  it("adopts and returns the newer stored session on invalid_grant when another tab already rotated it", async () => {
+    const expiredSession = {
+      accessToken: "old",
+      tokenType: "bearer",
+      expiresAtMs: 1,
+      refreshToken: "refresh-1",
+      scopes: ["openid"],
+    };
+    const rotatedSession = {
+      accessToken: "fresh-from-other-tab",
+      tokenType: "bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "refresh-2",
+      scopes: ["openid"],
+    };
+    const fetchMock = vi.fn(async () => {
+      storage.setItem("custd:sign-in:app-client:session", JSON.stringify(rotatedSession));
+      return tokenResponse({ error: "invalid_grant" }, 400);
+    });
+    const { signIn, storage } = setup(fetchMock);
+    storage.setItem("custd:sign-in:app-client:session", JSON.stringify(expiredSession));
+
+    const session = await signIn.refreshSession();
+    expect(session).toEqual(rotatedSession);
+    expect(signIn.currentSession()).toEqual(rotatedSession);
+    expect(signIn.getState()).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: rotatedSession });
+
+    storage.setItem("custd:sign-in:app-client:session", JSON.stringify(expiredSession));
+    const restored = await signIn.restore("https://app.example.com/");
+    expect(restored.state).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: rotatedSession });
+    expect(signIn.currentSession()).toEqual(rotatedSession);
+  });
 });
 
 describe("signInConfigFromDiscovery", () => {

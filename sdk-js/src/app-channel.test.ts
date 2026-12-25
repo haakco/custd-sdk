@@ -10,7 +10,6 @@ import { AppPushChannel } from "./app-push";
 import { FakeWebSocket } from "./testing/fake-realtime";
 
 const API = "https://api.custd.com";
-const SITE_KEY = `site_pk_${"a".repeat(32)}`;
 
 function makeGrant(token: string, ttlMs: number): AppRealtimeGrant {
   return {
@@ -119,7 +118,6 @@ describe("watchChannel and grant-backed AppPushChannel", () => {
     expect(getGrant).toHaveBeenCalledTimes(2);
     expect(socket.sent[socket.sent.length - 1]).toEqual({
       type: "renew",
-      subscription: "c1",
       grant: "v1.grant-2",
     });
 
@@ -129,27 +127,38 @@ describe("watchChannel and grant-backed AppPushChannel", () => {
     expect(socket.closeCode).toBe(1000);
   });
 
-  it("keeps browser siteKey hello unchanged when siteKey is provided", async () => {
-    const getGrant = vi.fn(async () => makeGrant("v1.channel-only", 300_000));
+  it("emits only realtime-api protocol_client.go wire frames and never sends siteKey", async () => {
+    let seq = 0;
+    const getGrant = vi.fn(async () => {
+      seq += 1;
+      return makeGrant(`v1.wire-${seq}`, 100_000);
+    });
     const handle = watchChannel({
       channel: "run.99",
       apiBaseUrl: API,
-      siteKey: SITE_KEY,
       webSocket: webSocketFactory,
       getGrant,
       onChange: () => {},
+      random: () => 0.5,
     });
 
     const socket = await handshakeNewest(1);
-    expect(socket.sent[0]).toEqual({ type: "hello", mode: "app", siteKey: SITE_KEY });
-    expect(socket.sent[1]).toEqual({
-      type: "subscribe",
-      subscription: "c1",
-      channel: "run.99",
-      grant: "v1.channel-only",
-    });
-    expect(getGrant).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(80_000);
     handle.stop();
+
+    expect(socket.sent).toEqual([
+      { type: "hello", mode: "app", grant: "v1.wire-1" },
+      { type: "subscribe", subscription: "c1", channel: "run.99", grant: "v1.wire-1" },
+      { type: "renew", grant: "v1.wire-2" },
+      { type: "unsubscribe", subscription: "c1" },
+    ]);
+    for (const frame of socket.sent) {
+      expect("siteKey" in frame).toBe(false);
+    }
+    expect(Object.keys(socket.sent[0] ?? {}).sort()).toEqual(["grant", "mode", "type"]);
+    expect(Object.keys(socket.sent[1] ?? {}).sort()).toEqual(["channel", "grant", "subscription", "type"]);
+    expect(Object.keys(socket.sent[2] ?? {}).sort()).toEqual(["grant", "type"]);
+    expect(Object.keys(socket.sent[3] ?? {}).sort()).toEqual(["subscription", "type"]);
   });
 
   it("falls back to polling while the socket is down and resubscribes with jittered backoff after reconnect", async () => {
@@ -275,12 +284,7 @@ describe("watchChannel and grant-backed AppPushChannel", () => {
   });
 
   it("closes a shared socket only when the last watch stops", async () => {
-    const pushChannel = new AppPushChannel(
-      "wss://api.custd.com/api/v1/realtime",
-      undefined,
-      webSocketFactory,
-      () => 0.5,
-    );
+    const pushChannel = new AppPushChannel("wss://api.custd.com/api/v1/realtime", webSocketFactory, () => 0.5);
     const first = watchChannel({
       channel: "run.1",
       pushChannel,
