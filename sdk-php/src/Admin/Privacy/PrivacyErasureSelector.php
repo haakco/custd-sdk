@@ -12,7 +12,9 @@ namespace HaakCo\Custd\Admin\Privacy;
 final readonly class PrivacyErasureSelector
 {
     /**
-     * @param list<string>|null $values
+     * @param PrivacyErasureSelectorType::* $type What value names.
+     * @param string|null $value The UUID to erase. For dataScope, the UUID of the data scope.
+     * @param list<string>|null $values For eventUuid only: several event UUIDs instead of one value.
      */
     public function __construct(
         public string $type,

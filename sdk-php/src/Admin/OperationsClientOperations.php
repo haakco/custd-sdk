@@ -6,6 +6,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Admin;
 
+use HaakCo\Custd\Admin\Operations\ApproveMCPApprovalRequest;
 use HaakCo\Custd\Admin\Operations\DirectoryStoreEraseApproval;
 use HaakCo\Custd\Admin\Operations\DirectoryStoreEraseApprovalRequest;
 use HaakCo\Custd\Admin\Operations\IngestClaim;
@@ -13,6 +14,9 @@ use HaakCo\Custd\Admin\Operations\IngestClaimList;
 use HaakCo\Custd\Admin\Operations\IngestClaimTerminalRequest;
 use HaakCo\Custd\Admin\Operations\JobRetryReceipt;
 use HaakCo\Custd\Admin\Operations\JobStatusResponse;
+use HaakCo\Custd\Admin\Operations\MCPApproval;
+use HaakCo\Custd\Admin\Operations\MCPApprovalList;
+use HaakCo\Custd\Admin\Operations\MCPApprovalProofStart;
 use HaakCo\Custd\Admin\Operations\RLSExecuteRequest;
 use HaakCo\Custd\Admin\Operations\RLSExecuteResponse;
 use HaakCo\Custd\Admin\Operations\RLSPlan;
@@ -30,12 +34,73 @@ use HaakCo\Custd\Admin\Operations\SystemStatusResponse;
 use HaakCo\Custd\Path;
 
 /**
- * System status, jobs, scheduled tasks and directory erasure approval.
+ * Sensitive action approvals and their confirmation proofs.
  *
  * @internal
  */
 trait OperationsClientOperations
 {
+    /**
+     * List the requests that wait for your approval.
+     */
+    public function listMcpApprovals(): MCPApprovalList
+    {
+        return MCPApprovalList::fromPayload($this->http->object('GET', '/api/v1/approvals'));
+    }
+
+    /**
+     * Read one request of an AI tool or a machine.
+     *
+     * @param string $approvalUuid Approval UUID.
+     */
+    public function getMcpApproval(string $approvalUuid): MCPApproval
+    {
+        return MCPApproval::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/approvals/' . Path::segment($approvalUuid),
+        ));
+    }
+
+    /**
+     * Approve one request, once.
+     *
+     * @param string $approvalUuid Approval UUID.
+     */
+    public function approveMcpApproval(string $approvalUuid, ApproveMCPApprovalRequest $request): MCPApproval
+    {
+        return MCPApproval::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/approvals/' . Path::segment($approvalUuid) . '/approve',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Start the passkey or authenticator check for one approval.
+     *
+     * @param string $approvalUuid Approval UUID.
+     */
+    public function startMcpApprovalProof(string $approvalUuid): MCPApprovalProofStart
+    {
+        return MCPApprovalProofStart::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/approvals/' . Path::segment($approvalUuid) . '/proof',
+        ));
+    }
+
+    /**
+     * Refuse one request.
+     *
+     * @param string $approvalUuid Approval UUID.
+     */
+    public function refuseMcpApproval(string $approvalUuid): MCPApproval
+    {
+        return MCPApproval::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/approvals/' . Path::segment($approvalUuid) . '/refuse',
+        ));
+    }
+
     /**
      * Get system status.
      */

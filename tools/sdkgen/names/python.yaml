@@ -22,6 +22,7 @@
 
 clients:
   account_help: {client: AccountHelpClient, file: account_help}
+  approvals: {client: SystemAdminClient, file: admin_system}
   app_profile: {client: CurrentAppProfileCalls, file: app_profile_calls, body: update}
   tenants: {client: TenantAdminClient, file: admin_tenants}
   tenant_manifest: {client: TenantManifestAdminClient, file: admin_tenant_manifest}
@@ -38,6 +39,7 @@ clients:
   managed_audit: {client: ManagedAuditAdminClient, file: admin_managed_audit}
   apps: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true}
   environment_server_credentials: {client: AuthProjectCalls, file: admin_auth_project_calls, body: request, options: true}
+  environment_runtime: {client: AuthProjectCalls, file: admin_auth_project_calls, body: request, options: true}
   environment_policy: {client: EnvironmentPolicyAdminClient, file: admin_environment_policy}
   auth_projects: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true}
   auth_project_domains: {client: AuthProjectCalls, file: admin_auth_project_calls, options: true}
@@ -86,6 +88,7 @@ clients:
   campaign_email_journeys: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
   campaign_email_crm: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
   campaign_email_delivery: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
+  campaign_email_notifications: {client: CampaignEmailCalls, file: admin_campaign_email_calls}
   sites: {client: SiteAdminClient, file: admin_sites, body: site}
   site_app_links: {client: AdminCalls, file: admin_calls}
   site_config: {client: SiteAdminClient, file: admin_sites}
@@ -921,11 +924,28 @@ operations:
   getMonitoringSummary: {method: monitoring_summary}
   getSystemMonitoringSummary: {method: system_monitoring_summary}
   getCurrentAccount: {method: get_account}
-  getAppNotificationDeliveryStatus: {method: get_app_notification_status}
-  getAppNotificationTemplate: {args: [slug, template_key, '*', version, options]}
-  listAppProcessingJobs: {args: [slug, organisation_id!, options, '*', limit, offset]}
-  getAppProcessingJob: {args: [slug, job_id, organisation_id!, options]}
-  getAppProcessingUsage: {args: [slug, '*', month, organisation_id, options]}
+  recordEnvironmentAuditEvents: {args: [environment_id, batch=body]}
+  recordEnvironmentUsage: {args: [environment_id, batch=body]}
+  checkEnvironmentPrincipalAuthority: {args: [environment_id, request=body]}
+  cancelEnvironmentNotification: {method: cancel_app_notification}
+  getEnvironmentNotificationDeliveryStatus: {method: get_app_notification_status}
+  previewEnvironmentNotificationTemplate: {method: preview_app_notification_template}
+  sendEnvironmentNotification: {method: send_app_notification}
+  getEnvironmentSMSProvider: {method: get_app_sms_provider}
+  upsertEnvironmentSMSProvider: {method: upsert_app_sms_provider}
+  createEnvironmentNotificationTemplate: {method: create_app_notification_template}
+  listEnvironmentNotificationTemplates: {method: list_app_notification_templates}
+  getEnvironmentNotificationTemplate: {method: get_app_notification_template, args: [environment_id, template_key, '*', version, options]}
+  previewEnvironmentNotificationTemplateByKey: {method: preview_app_notification_template_by_key}
+  getEnvironmentNotificationTemplateVersion: {method: get_app_notification_template_version}
+  mergeProcessingCandidates: {method: merge_app_processing_candidates}
+  getProcessingConfig: {method: get_app_processing_config}
+  updateProcessingConfig: {method: update_app_processing_config}
+  createProcessingJob: {method: create_app_processing_job}
+  listProcessingJobs: {method: list_app_processing_jobs, args: [environment_id, organisation_id!, options, '*', limit, offset]}
+  getProcessingJob: {method: get_app_processing_job, args: [environment_id, job_id, organisation_id!, options]}
+  getProcessingStatus: {method: get_app_processing_status}
+  getProcessingUsage: {method: get_app_processing_usage, args: [environment_id, '*', month, organisation_id, options]}
   listProjectSecrets: {args: [project_id, env_id, '*', company_id, options]}
   putProjectSecret: {args: [project_id, env_id, name, request=body, '*', company_id, options]}
   deleteProjectSecret: {args: [project_id, env_id, secret_id, '*', company_id, options]}
@@ -2237,3 +2257,4 @@ handwritten:
   downloadFileByGrant: 'a download: checks and returns bytes'
   exportOrganisationFiles: 'a download: checks and returns bytes'
   downloadErrorIssueExport: 'a download: checks and returns bytes'
+  exportCampaignMessageArchives: 'a download: checks and returns bytes'

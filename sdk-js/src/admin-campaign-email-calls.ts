@@ -683,6 +683,14 @@ export type CampaignMessageArchiveFilter = {
   deliveryUuid?: string;
 };
 
+/** What `exportCampaignMessageArchives` asks for. */
+export type ExportCampaignMessageArchivesQuery = {
+  /** Optional recipient email filter. */
+  recipient?: string;
+  /** Optional delivery UUID filter. */
+  deliveryUuid?: string;
+};
+
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
 const campaignEmailRunStatusLists = ["deliveries"];
 const campaignContactFieldListLists = ["fields"];
@@ -1489,5 +1497,20 @@ export class CampaignEmailCalls {
       undefined,
       options,
     );
+  }
+
+  /** Export archived campaign messages. */
+  async exportCampaignMessageArchives(
+    companySlug: string,
+    query: ExportCampaignMessageArchivesQuery = {},
+    options?: RequestOptions,
+  ): Promise<Uint8Array> {
+    const response = await this.respond(
+      "GET",
+      apiPath("/campaign-email/archives/{companySlug}/export", { companySlug }, query),
+      undefined,
+      options,
+    );
+    return new Uint8Array(await response.arrayBuffer());
   }
 }

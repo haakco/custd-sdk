@@ -67,3 +67,24 @@ class CampaignEmailAdminClient(CampaignEmailCalls):
         if not isinstance(body, bytes):
             raise ValueError("custd: campaign contact CSV export response must contain bytes")
         return CampaignContactCSVExport(body, header(raw.get("headers"), "x-custd-next-cursor"))
+
+    def export_campaign_message_archives(
+        self,
+        company_slug: str,
+        *,
+        recipient: str = "",
+        delivery_uuid: str = "",
+    ) -> bytes:
+        """Export archived campaign messages as NDJSON bytes."""
+        path = f"/api/v1/campaign-email/archives/{segment(company_slug)}/export"
+        raw = self._admin.exchange(
+            "GET",
+            path + query_string({"recipient": recipient, "deliveryUuid": delivery_uuid}),
+            headers={"Accept": "application/x-ndjson"},
+        )
+        body = raw.get("body")
+        if int(raw["status"]) >= 400:
+            answer(int(raw["status"]), body, path)
+        if not isinstance(body, bytes):
+            raise ValueError("custd: campaign message archive export response must contain bytes")
+        return body

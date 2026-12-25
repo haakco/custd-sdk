@@ -1416,7 +1416,7 @@ const baselineRows: Row[] = [
         display_name: "example",
         poll_interval_seconds: 1,
         source_key: "example",
-        source_mode: "example",
+        source_mode: "event_push",
       }),
   },
   {
@@ -1549,7 +1549,7 @@ const baselineRows: Row[] = [
         forceNow: true,
         reason: "example",
         redactionId: "example",
-        selector: { type: "example" },
+        selector: { type: "userUuid" },
       }),
   },
   {

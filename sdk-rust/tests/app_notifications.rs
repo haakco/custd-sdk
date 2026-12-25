@@ -26,7 +26,6 @@ fn start(answers: Vec<Answer>) -> (FakeServer, CustdClient) {
 fn app_notifications_routes_hit_server_root_and_decode_fixtures() {
     let sms_with_token = json!({
         "id": "01950000-0000-7000-8000-000000000602",
-        "appSlug": "meridian",
         "projectId": "01950000-0000-7000-8000-000000000020",
         "environmentId": "01950000-0000-7000-8000-000000000030",
         "providerSlug": "bulksms",
@@ -144,28 +143,34 @@ fn app_notifications_routes_hit_server_root_and_decode_fixtures() {
     );
 
     let expected = [
-        ("POST", "/v1/app-notifications/meridian/templates"),
-        ("GET", "/v1/app-notifications/meridian/templates"),
+        ("POST", "/v1/notifications/environments/meridian/templates"),
+        ("GET", "/v1/notifications/environments/meridian/templates"),
         (
             "GET",
-            "/v1/app-notifications/meridian/templates/appointment_reminder?version=1",
+            "/v1/notifications/environments/meridian/templates/appointment_reminder?version=1",
         ),
         (
             "GET",
-            "/v1/app-notifications/meridian/templates/appointment_reminder/versions/1",
+            "/v1/notifications/environments/meridian/templates/appointment_reminder/versions/1",
         ),
-        ("POST", "/v1/app-notifications/meridian/preview"),
+        ("POST", "/v1/notifications/environments/meridian/preview"),
         (
             "POST",
-            "/v1/app-notifications/meridian/templates/appointment_reminder/preview",
+            "/v1/notifications/environments/meridian/templates/appointment_reminder/preview",
         ),
-        ("GET", "/v1/app-notifications/meridian/sms-provider"),
-        ("PUT", "/v1/app-notifications/meridian/sms-provider"),
-        ("POST", "/v1/app-notifications/meridian/send"),
-        ("POST", "/v1/app-notifications/meridian/cancel"),
         (
             "GET",
-            "/v1/app-notifications/meridian/deliveries/appt-123-24h",
+            "/v1/notifications/environments/meridian/sms-provider",
+        ),
+        (
+            "PUT",
+            "/v1/notifications/environments/meridian/sms-provider",
+        ),
+        ("POST", "/v1/notifications/environments/meridian/send"),
+        ("POST", "/v1/notifications/environments/meridian/cancel"),
+        (
+            "GET",
+            "/v1/notifications/environments/meridian/deliveries/appt-123-24h",
         ),
     ];
     for (method, target) in expected {

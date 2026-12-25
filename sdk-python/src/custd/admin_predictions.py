@@ -16,6 +16,9 @@ PredictionProjectKind = Literal[
     "deadline_forecast", "runway_forecast", "decision_analysis", "calibration", "duration", "event_probability"
 ]
 
+# Measurement signal source create request source mode.
+PredictionSignalSourceCreateRequestSourceMode = Literal["event_push", "http_json", "rss_atom"]
+
 
 class DurationEvaluationOutcomeCounts(TypedDict):
     """Duration evaluation outcome counts."""
@@ -281,11 +284,12 @@ class PredictionSignalSourceCreateRequest(TypedDict):
     """Measurement signal source create request."""
 
     source_key: str
-    source_mode: str
-    # What the collector reads. An unknown key is refused.
+    source_mode: PredictionSignalSourceCreateRequestSourceMode
+    # event_push needs producer_code, other modes need url.
     configuration: PredictionSourceConfig
     description: NotRequired[str]
     display_name: NotRequired[str]
+    # Default 60. 60 to 604800.
     poll_interval_seconds: NotRequired[int]
 
 

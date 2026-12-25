@@ -29,6 +29,7 @@
 
 clients:
   account_help: {client: Support\AccountHelpClient, file: Support/AccountHelpClientOperations, namespace: Support}
+  approvals: {client: Admin\OperationsClient, file: Admin/OperationsClientOperations, namespace: Admin\Operations}
   app_profile: {client: App\AppProfileClient, file: App/AppProfileClientOperations, namespace: App}
   tenants: {client: Admin\TenantClient, file: Admin/TenantClientOperations, namespace: Admin\Tenant}
   tenant_manifest: {client: Admin\ClientSetupClient, file: Admin/ClientSetupClientOperations, namespace: Admin\ClientSetup}
@@ -45,6 +46,7 @@ clients:
   managed_audit: {client: Admin\ManagedAuditClient, file: Admin/ManagedAuditClientOperations, namespace: Provisioning}
   apps: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
   environment_server_credentials: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
+  environment_runtime: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
   environment_policy: {client: Admin\EnvironmentPolicyClient, file: Admin/EnvironmentPolicyClientOperations, namespace: Admin\EnvironmentPolicy}
   auth_projects: {client: Admin\AuthProjectClient, file: Admin/AuthProjectClientOperations, namespace: Admin\AuthProject, options: {class: Admin\AuthProject\RequestOptions, headers: {X-Custd-Owning-User-UUID: owningUserUuid, Idempotency-Key: idempotencyKey}}}
   auth_project_domains: {client: Admin\AuthProjectClient, file: Admin/AuthProjectClientOperations, namespace: Admin\AuthProject, options: {class: Admin\AuthProject\RequestOptions, headers: {X-Custd-Owning-User-UUID: owningUserUuid, Idempotency-Key: idempotencyKey}}}
@@ -93,6 +95,7 @@ clients:
   campaign_email_journeys: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   campaign_email_crm: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   campaign_email_delivery: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
+  campaign_email_notifications: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   sites: {client: Admin\SiteClient, file: Admin/SiteClientOperations, namespace: Admin\Site}
   site_app_links: {client: Admin\SiteClient, file: Admin/SiteClientOperations, namespace: Admin\Site}
   site_config: {client: App\PublicReadClient, file: App/PublicReadClientOperations, namespace: App, public: true}
@@ -927,14 +930,22 @@ operations:
   getSystemMonitoringSummary: {method: systemMonitoringSummary}
   getCurrentAccount: {method: getAccount}
   reportMobileError: {method: submitMobileError, args: [mobileKey, report=body], check: {assertMobileKey: [mobileKey]}}
-  getAppNotificationDeliveryStatus: {method: getAppNotificationStatus}
-  getAppSMSProvider: {method: getAppSmsProvider}
-  upsertAppSMSProvider: {method: upsertAppSmsProvider}
-  mergeAppProcessingCandidates: {method: mergeProcessingCandidates}
-  createAppProcessingJob: {method: createProcessingJob}
-  listAppProcessingJobs: {method: listProcessingJobs}
-  getAppProcessingJob: {method: getProcessingJob}
-  getAppProcessingStatus: {method: getProcessingStatus}
+  recordEnvironmentAuditEvents: {args: [environmentId, batch=body]}
+  recordEnvironmentUsage: {args: [environmentId, batch=body]}
+  cancelEnvironmentNotification: {method: cancelAppNotification}
+  getEnvironmentNotificationDeliveryStatus: {method: getAppNotificationStatus}
+  previewEnvironmentNotificationTemplate: {method: previewAppNotificationTemplate}
+  sendEnvironmentNotification: {method: sendAppNotification}
+  getEnvironmentSMSProvider: {method: getAppSmsProvider}
+  upsertEnvironmentSMSProvider: {method: upsertAppSmsProvider}
+  createEnvironmentNotificationTemplate: {method: createAppNotificationTemplate}
+  listEnvironmentNotificationTemplates: {method: listAppNotificationTemplates}
+  getEnvironmentNotificationTemplate: {method: getAppNotificationTemplate}
+  previewEnvironmentNotificationTemplateByKey: {method: previewAppNotificationTemplateByKey}
+  getEnvironmentNotificationTemplateVersion: {method: getAppNotificationTemplateVersion}
+  getProcessingConfig: {method: getAppProcessingConfig}
+  updateProcessingConfig: {method: updateAppProcessingConfig}
+  getProcessingUsage: {method: getAppProcessingUsage}
   registerEventSchema: {method: register}
   listEventSchemas: {method: list, wrap: {class: Schemas\EventTypeList, field: eventTypes}}
   dryRunEventSchema: {method: dryRun}
@@ -1505,8 +1516,6 @@ types:
   admin-api:PublishedVersion: Admin\TimePlan\Version
   admin-api:PublishedVersionDetails: Admin\TimePlanOperations\PublishedVersionDetails
   admin-api:PurchaseHandoffCredential: Admin\App\DeployCredential
-  admin-api:PurchaseHandoffCredentialList: Admin\App\AppDeployCredentialList
-  admin-api:PurchaseHandoffCredentialSummary: Admin\App\AppDeployCredentialSummary
   admin-api:PutNotificationDestinationEventSlug: Admin\Notification\NotificationDestinationEvent
   admin-api:QuantityKind: Admin\Uncertainty\ModelQuantityKind
   admin-api:QueryRequest: Admin\ReportingPack\QueryHint
@@ -2312,6 +2321,7 @@ types:
 
 handwritten:
   downloadErrorIssueExport: Returns the file as text, JSON or CSV as the export was asked for.
+  exportCampaignMessageArchives: Returns the NDJSON export bytes.
   initializeCurrentAppProfilePhoto: Sends the bytes of a file, which every SDK does by hand.
   getCurrentAppProfilePhoto: Checks that the bytes are a PNG or WebP image of at most 256 KiB.
   updateCurrentAppProfilePhoto: Sends the bytes of a file, which every SDK does by hand.

@@ -14,8 +14,8 @@ final readonly class CompanyRoleUpdateRequest
     /**
      * @param string $name 1 to 255 characters.
      * @param string|null $description At most 1000 characters.
-     * @param list<string>|null $groups
-     * @param list<string>|null $permissions
+     * @param list<string>|null $groups Permission groups, from assignablePermissions in the role list.
+     * @param list<string>|null $permissions Permission names, from assignablePermissions in the role list.
      */
     public function __construct(
         public string $name,

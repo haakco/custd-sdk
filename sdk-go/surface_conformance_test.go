@@ -407,13 +407,21 @@ func loadSurfaceOperations(t *testing.T) map[string]surfaceOperation {
 func resolveSurfaceOperation(operations map[string]surfaceOperation, method, path string) string {
 	best := ""
 	bestParameters := -1
+	bestExactMethod := false
 	for id, operation := range operations {
+		if operation.SDK != "required" {
+			continue
+		}
 		if (operation.Method != method && operation.Method != "ANY") || !operation.pattern.MatchString(path) {
 			continue
 		}
 		parameters := strings.Count(operation.Path, "{")
-		if bestParameters == -1 || parameters < bestParameters || (parameters == bestParameters && id < best) {
-			best, bestParameters = id, parameters
+		exactMethod := operation.Method == method
+		if bestParameters == -1 ||
+			parameters < bestParameters ||
+			(parameters == bestParameters && exactMethod && !bestExactMethod) ||
+			(parameters == bestParameters && exactMethod == bestExactMethod && id < best) {
+			best, bestParameters, bestExactMethod = id, parameters, exactMethod
 		}
 	}
 	return best

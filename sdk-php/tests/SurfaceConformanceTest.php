@@ -753,7 +753,7 @@ final class SurfaceConformanceTest extends TestCase
             ['admin-api POST /api/v1/admin/subject-exports/{requestId}/cancel', 'POST', ['requestId' => self::A], fn (CustdClient $c) => $c->adminSubjectExports()->cancel(self::A)],
             ['admin-api GET /api/v1/admin/subject-exports/{requestId}/download', 'GET', ['requestId' => self::A], fn (CustdClient $c) => $c->adminSubjectExports()->download(self::A, 'access', fopen('php://memory', 'w+b'))],
             ['admin-api POST /api/v1/admin/subject-exports/{requestId}/force', 'POST', ['requestId' => self::A], fn (CustdClient $c) => $c->adminSubjectExports()->force(self::A, 'acme')],
-            ['admin-api POST /api/v1/admin/privacy/erasures', 'POST', [], fn (CustdClient $c) => $c->adminPrivacyErasures()->create(new PrivacyErasureCreateRequest(companySlug: 'acme', forceNow: false, reason: 'x', redactionId: 'x', selector: new PrivacyErasureSelector(type: 'x', value: 'x')))],
+            ['admin-api POST /api/v1/admin/privacy/erasures', 'POST', [], fn (CustdClient $c) => $c->adminPrivacyErasures()->create(new PrivacyErasureCreateRequest(companySlug: 'acme', forceNow: false, reason: 'x', redactionId: 'x', selector: new PrivacyErasureSelector(type: 'userUuid', value: 'x')))],
             ['admin-api GET /api/v1/admin/privacy/erasures', 'GET', [], fn (CustdClient $c) => $c->adminPrivacyErasures()->list()],
             ['admin-api GET /api/v1/admin/privacy/erasures/{requestUuid}', 'GET', ['requestUuid' => self::A], fn (CustdClient $c) => $c->adminPrivacyErasures()->get(self::A)],
             ['admin-api POST /api/v1/admin/privacy/erasures/{requestUuid}/force', 'POST', ['requestUuid' => self::A], fn (CustdClient $c) => $c->adminPrivacyErasures()->force(self::A)],

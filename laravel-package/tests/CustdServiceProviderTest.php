@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace HaakCo\LaravelCustd\Tests;
 
+use HaakCo\Custd\App\Client as AppClient;
+use HaakCo\Custd\Auth\ApplicationTokenVerifier;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\FileQueueStore;
 use HaakCo\Custd\QueueStore;
@@ -63,6 +65,35 @@ final class CustdServiceProviderTest extends TestCase
         $this->assertSame("", $config["token"]);
         $this->assertSame("", $config["oauth"]["client_secret"]);
         $this->assertSame("https://custd.com", $config["base_url"]);
+        $this->assertSame("", $config["app"]["environment_id"]);
+        $this->assertSame("", $config["app"]["issuer"]);
+        $this->assertSame("", $config["app"]["audience"]);
+    }
+
+    public function testProviderBindsAppClientAndApplicationTokenVerifierFromHostedEnvConfig(): void
+    {
+        $this->app["config"]->set("custd.base_url", "https://api.custd.test");
+        $this->app["config"]->set("custd.oauth.client_id", "app-server-client");
+        $this->app["config"]->set("custd.oauth.client_secret", "app-server-secret");
+        $this->app["config"]->set("custd.oauth.token_url", "https://api.custd.test/oauth/token");
+        $this->app["config"]->set("custd.oauth.audience", "custd");
+        $this->app["config"]->set("custd.app.environment_id", "01a104c3-fd1a-7f1e-8cf4-442b200c62dc");
+        $this->app["config"]->set("custd.app.issuer", "https://login.custd.test");
+        $this->app["config"]->set("custd.app.audience", "meridian-api");
+
+        $appClient = $this->app->make(AppClient::class);
+        $this->assertInstanceOf(AppClient::class, $appClient);
+        $this->assertSame($appClient, $this->app->make(AppClient::class));
+        $this->assertSame("01a104c3-fd1a-7f1e-8cf4-442b200c62dc", $appClient->environmentId);
+        $this->assertSame("https://login.custd.test", $appClient->issuer);
+        $this->assertSame("meridian-api", $appClient->applicationAudience);
+
+        $verifier = $this->app->make(ApplicationTokenVerifier::class);
+        $this->assertInstanceOf(ApplicationTokenVerifier::class, $verifier);
+        $this->assertSame($verifier, $this->app->make(ApplicationTokenVerifier::class));
+        $this->assertSame("https://login.custd.test", $verifier->issuer());
+        $this->assertSame("meridian-api", $verifier->audience());
+        $this->assertSame("01a104c3-fd1a-7f1e-8cf4-442b200c62dc", $verifier->environmentId());
     }
 
     public function testSendCustdEventJobResolvesClientAtHandleTime(): void

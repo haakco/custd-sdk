@@ -44,6 +44,7 @@ final class AuthProjectClientTest extends TestCase
             "name" => "Hosting EU",
             "environmentId" => "01957abc-0000-7000-8000-000000000002",
             "environmentSlug" => "production",
+            "purpose" => "production",
             "identityMode" => "isolated",
             "companyUuid" => self::COMPANY_UUID,
             "audienceEntitlementMode" => "organisation_membership",
@@ -447,6 +448,7 @@ final class AuthProjectClientTest extends TestCase
         $client = $this->clientWithResponse([
             "projectId" => "project-1",
             "environmentId" => "environment-1",
+            "purpose" => "production",
             "revision" => 7,
             "changes" => [["field" => "desired.audiences", "before" => "[]", "after" => "[hosting-edge]"]],
             "sideEffects" => ["client_registration"],
@@ -476,6 +478,7 @@ final class AuthProjectClientTest extends TestCase
         $client = $this->clientWithResponse([
             "projectId" => "project-1",
             "environmentId" => "environment-1",
+            "purpose" => "production",
             "revision" => 7,
             "desired" => [
                 "identityMode" => "isolated",

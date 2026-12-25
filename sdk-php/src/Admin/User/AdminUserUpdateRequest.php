@@ -12,7 +12,8 @@ namespace HaakCo\Custd\Admin\User;
 final readonly class AdminUserUpdateRequest
 {
     /**
-     * @param list<string> $roles At least 1 item.
+     * @param list<string> $roles Role slugs afterwards; one left out is removed. An app adds only roles whose
+     *     permissions it holds. At least 1 item.
      */
     public function __construct(
         public array $roles,

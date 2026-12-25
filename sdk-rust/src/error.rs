@@ -20,7 +20,28 @@ pub enum Error {
     RateLimited(String),
     /// Device-code login ended without a token.
     DeviceLogin(DeviceLoginError),
+    /// An in-memory [`crate::testing::FakeCustd`] received a route it does not implement.
+    UnsupportedFakeRoute(UnsupportedFakeRoute),
 }
+
+/// Returned by [`crate::testing::FakeCustd`] when a test calls a route the fake does not handle.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnsupportedFakeRoute {
+    pub method: String,
+    pub path: String,
+}
+
+impl fmt::Display for UnsupportedFakeRoute {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "custd fake: unsupported route: {} {}",
+            self.method, self.path
+        )
+    }
+}
+
+impl std::error::Error for UnsupportedFakeRoute {}
 
 /// A non-success answer, with its RFC 9457 problem details when Custd sent them.
 #[derive(Debug, Clone)]
@@ -76,6 +97,7 @@ impl fmt::Display for Error {
             Error::InvalidInput(message) => write!(f, "custd: invalid input: {message}"),
             Error::RateLimited(message) => write!(f, "custd: rate limited: {message}"),
             Error::DeviceLogin(error) => write!(f, "{error}"),
+            Error::UnsupportedFakeRoute(route) => write!(f, "{route}"),
         }
     }
 }

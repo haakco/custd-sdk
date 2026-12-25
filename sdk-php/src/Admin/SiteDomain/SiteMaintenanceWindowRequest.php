@@ -11,6 +11,9 @@ namespace HaakCo\Custd\Admin\SiteDomain;
  */
 final readonly class SiteMaintenanceWindowRequest
 {
+    /**
+     * @param string $windowUuid A new UUID that you make for this window. A repeat is safe.
+     */
     public function __construct(
         public string $windowUuid,
         public string $startsAt,

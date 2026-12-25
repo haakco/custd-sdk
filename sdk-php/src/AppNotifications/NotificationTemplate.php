@@ -18,7 +18,6 @@ final readonly class NotificationTemplate
      */
     public function __construct(
         public string $id,
-        public string $appSlug,
         public string $projectId,
         public string $environmentId,
         public string $templateKey,
@@ -37,7 +36,6 @@ final readonly class NotificationTemplate
     {
         return new self(
             Fields::string($payload, 'id'),
-            Fields::string($payload, 'appSlug'),
             Fields::string($payload, 'projectId'),
             Fields::string($payload, 'environmentId'),
             Fields::string($payload, 'templateKey'),

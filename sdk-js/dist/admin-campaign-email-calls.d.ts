@@ -586,6 +586,13 @@ export type CampaignMessageArchiveFilter = {
     /** Optional delivery UUID filter. */
     deliveryUuid?: string;
 };
+/** What `exportCampaignMessageArchives` asks for. */
+export type ExportCampaignMessageArchivesQuery = {
+    /** Optional recipient email filter. */
+    recipient?: string;
+    /** Optional delivery UUID filter. */
+    deliveryUuid?: string;
+};
 /** Campaign email: revisions, runs, contacts, journeys, CRM and delivery. */
 export declare class CampaignEmailCalls {
     protected readonly request: ApiRequester;
@@ -707,4 +714,6 @@ export declare class CampaignEmailCalls {
     eraseMessageArchives(companySlug: string, body: CampaignMessageArchiveEraseRequest, options?: RequestOptions): Promise<CampaignMessageArchiveEraseResponse>;
     /** Read one archived campaign email message. */
     getMessageArchive(companySlug: string, deliveryUuid: string, options?: RequestOptions): Promise<CampaignMessageArchiveDetail>;
+    /** Export archived campaign messages. */
+    exportCampaignMessageArchives(companySlug: string, query?: ExportCampaignMessageArchivesQuery, options?: RequestOptions): Promise<Uint8Array>;
 }

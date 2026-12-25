@@ -12,61 +12,11 @@ use crate::client::{CustdClient, IDEMPOTENCY_KEY, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
 use crate::{
-    AppReleaseSummary, CreateEnvironmentServerCredentialRequest, EnvironmentServerCredential,
-    EnvironmentServerCredentialList, EnvironmentServerCredentialSummary, Result,
-    UpdateEnvironmentServerCredentialRequest,
+    AppAuditEventBatch, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest,
+    AppReleaseSummary, AppUsageBatch, AppWriteResult, CreateEnvironmentServerCredentialRequest,
+    EnvironmentServerCredential, EnvironmentServerCredentialList,
+    EnvironmentServerCredentialSummary, Result, UpdateEnvironmentServerCredentialRequest,
 };
-
-/// App audit event.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppAuditEvent {
-    /// The app's id for this event. Same content: duplicate; other content: 409.
-    pub event_id: String,
-    /// Lowercase dot-separated name, such as message.read. Stored as app.<action>.
-    /// At most 64 characters.
-    pub action: String,
-    /// Lowercase dot-separated name. Stored as app.<resourceType>.
-    /// At most 64 characters.
-    pub resource_type: String,
-    pub outcome: AppAuditOutcome,
-    /// When it happened. At most 31 days old and 5 minutes ahead.
-    pub occurred_at: String,
-    /// The app's id for the resource. No content or personal data.
-    /// At most 256 characters.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub resource_id: Option<String>,
-}
-
-/// App audit event batch.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct AppAuditEventBatch {
-    /// 1 to 100 items.
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub events: Vec<AppAuditEvent>,
-}
-
-/// App audit event outcome.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub enum AppAuditOutcome {
-    #[serde(rename = "success")]
-    Success,
-    #[serde(rename = "failure")]
-    Failure,
-    #[serde(rename = "denied")]
-    Denied,
-}
-
-impl AppAuditOutcome {
-    /// The wire value.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Self::Success => "success",
-            Self::Failure => "failure",
-            Self::Denied => "denied",
-        }
-    }
-}
 
 /// App create request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -75,7 +25,28 @@ pub struct AppCreateRequest {
     /// 1 to 200 characters.
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<AppCreateRequestPurpose>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sign_in: Option<bool>,
+}
+
+/// App create request purpose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppCreateRequestPurpose {
+    #[serde(rename = "development")]
+    Development,
+    #[serde(rename = "production")]
+    Production,
+}
+
+impl AppCreateRequestPurpose {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Development => "development",
+            Self::Production => "production",
+        }
+    }
 }
 
 /// App creation.
@@ -100,6 +71,8 @@ pub struct AppDeployCredentialList {
 pub struct AppDeployCredentialSummary {
     pub client_id: String,
     pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
 }
 
 /// App list response.
@@ -136,23 +109,6 @@ pub struct AppOverview {
     pub share_links: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub latest_release: Option<AppReleaseSummary>,
-}
-
-/// App principal authority request.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppPrincipalAuthorityRequest {
-    /// The organisation the principal acts in.
-    pub organisation_id: String,
-    /// The application principal, as its tokens name it.
-    pub principal_id: String,
-}
-
-/// App principal authority response.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct AppPrincipalAuthorityDecision {
-    pub authorized: bool,
-    pub reason: String,
 }
 
 /// App reason.
@@ -270,40 +226,6 @@ impl AppSummaryStatus {
     }
 }
 
-/// App usage batch.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct AppUsageBatch {
-    /// 1 to 200 items.
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub facts: Vec<AppUsageFact>,
-}
-
-/// App usage fact.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AppUsageFact {
-    /// The app's own id for this fact. A replay with the same values is a duplicate.
-    /// At least 1.
-    pub sequence: i64,
-    /// Lowercase name, such as messages_processed. Shown as app.<slug>.<meter>.
-    /// At most 64 characters.
-    pub meter: String,
-    /// Unit of the quantity, such as count or bytes. Fixed per meter by its first fact.
-    /// At most 32 characters.
-    pub unit: String,
-    /// 1 to 1000000000.
-    pub quantity: i64,
-    /// When it was measured. At most 31 days old and 5 minutes ahead.
-    pub occurred_at: String,
-}
-
-/// App write result.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct AppWriteResult {
-    pub recorded: i64,
-    pub duplicates: i64,
-}
-
 /// Deploy credential.
 #[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -362,7 +284,15 @@ impl fmt::Debug for PurchaseHandoffCredential {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct PurchaseHandoffCredentialList {
     #[serde(default, deserialize_with = "null_as_empty")]
-    pub credentials: Vec<AppDeployCredentialSummary>,
+    pub credentials: Vec<PurchaseHandoffCredentialSummary>,
+}
+
+/// Purchase handoff credential summary.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PurchaseHandoffCredentialSummary {
+    pub client_id: String,
+    pub created_at: String,
 }
 
 impl CustdClient {

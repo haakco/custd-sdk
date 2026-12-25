@@ -3,14 +3,23 @@
 declare(strict_types=1);
 
 return [
-    "base_url" => env("CUSTD_BASE_URL", "https://custd.com"),
+    "base_url" => env("CUSTD_API_URL", env("CUSTD_BASE_URL", "https://custd.com")),
     "token" => env("CUSTD_TOKEN", ""),
     "oauth" => [
-        "client_id" => env("CUSTD_CLIENT_ID", ""),
-        "client_secret" => env("CUSTD_CLIENT_SECRET", ""),
+        "client_id" => env("CUSTD_APP_CLIENT_ID", env("CUSTD_CLIENT_ID", "")),
+        "client_secret" => env("CUSTD_APP_CLIENT_SECRET", env("CUSTD_CLIENT_SECRET", "")),
         "token_url" => env("CUSTD_TOKEN_URL", ""),
-        "audience" => env("CUSTD_AUDIENCE", "custd"),
-        "scopes" => array_filter(explode(",", env("CUSTD_SCOPES", "events.write"))),
+        "audience" => env("CUSTD_API_AUDIENCE", env("CUSTD_AUDIENCE", "custd")),
+        "scopes" => array_filter(explode(",", (string) env("CUSTD_SCOPES", "events.write"))),
+    ],
+    "app" => [
+        "environment_id" => env("CUSTD_ENVIRONMENT_ID", ""),
+        "issuer" => env("CUSTD_ISSUER", ""),
+        "audience" => env("CUSTD_APPLICATION_AUDIENCE", ""),
+        "native_audience" => env("CUSTD_APPLICATION_NATIVE_AUDIENCE", ""),
+        "jwks_url" => env("CUSTD_JWKS_URL", ""),
+        "leeway_seconds" => (int) env("CUSTD_TOKEN_LEEWAY_SECONDS", 30),
+        "key_refresh_interval_seconds" => (int) env("CUSTD_KEY_REFRESH_INTERVAL_SECONDS", 900),
     ],
     "batch" => [
         "max_batch_size" => (int) env("CUSTD_BATCH_MAX_SIZE", 100),

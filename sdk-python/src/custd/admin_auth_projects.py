@@ -236,15 +236,15 @@ class AuthProjectAdminClient(AuthProjectCalls):
 
     def publish_app_realtime_changes(
         self,
-        slug: str,
+        environment_id: str,
         batch: AppRealtimePublishBatch,
         options: AdminRequestOptions | None = None,
     ) -> AppRealtimePublishResult:
-        """Publish channel revision changes for the app.
+        """Publish channel revision changes for the environment.
 
         Call it with the app's server credential holding ``apps.realtime.publish``.
         """
-        path = f"/api/v1/app-realtime/{segment(slug)}/changes"
+        path = f"/api/v1/realtime/environments/{segment(environment_id)}/changes"
         return decode(
             AppRealtimePublishResult,
             send(self._api, "POST", path, body=dict(batch), options=options),
@@ -252,7 +252,7 @@ class AuthProjectAdminClient(AuthProjectCalls):
 
     def create_app_realtime_grant(
         self,
-        slug: str,
+        environment_id: str,
         request: AppRealtimeGrantRequest,
         options: AdminRequestOptions | None = None,
     ) -> AppRealtimeGrant:
@@ -260,7 +260,7 @@ class AuthProjectAdminClient(AuthProjectCalls):
 
         Call it with the app's server credential holding ``apps.realtime.publish``.
         """
-        path = f"/api/v1/app-realtime/{segment(slug)}/grants"
+        path = f"/api/v1/realtime/environments/{segment(environment_id)}/grants"
         return decode(
             AppRealtimeGrant,
             send(self._api, "POST", path, body=dict(request), options=options),
@@ -268,11 +268,11 @@ class AuthProjectAdminClient(AuthProjectCalls):
 
     def get_app_realtime_status(
         self,
-        slug: str,
+        environment_id: str,
         options: AdminRequestOptions | None = None,
     ) -> AppRealtimeStatus:
-        """Read visible realtime live-update state for the app."""
-        path = f"/api/v1/app-realtime/{segment(slug)}/status"
+        """Read visible realtime live-update state for the environment."""
+        path = f"/api/v1/realtime/environments/{segment(environment_id)}/status"
         return decode(
             AppRealtimeStatus,
             send(self._api, "GET", path, options=options),

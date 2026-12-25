@@ -29,7 +29,9 @@ describe("fields the server refuses to go without", () => {
     expectTypeOf<PredictionDefinitionCreateRequest["display_name"]>().toEqualTypeOf<string>();
     expectTypeOf<PredictionDefinitionUpdateRequest["revision"]>().toEqualTypeOf<number>();
     expectTypeOf<PredictionSignalSourceCreateRequest["source_key"]>().toEqualTypeOf<string>();
-    expectTypeOf<PredictionSignalSourceCreateRequest["source_mode"]>().toEqualTypeOf<string>();
+    expectTypeOf<PredictionSignalSourceCreateRequest["source_mode"]>().toEqualTypeOf<
+      "event_push" | "http_json" | "rss_atom"
+    >();
   });
 
   it("offers only the event query sources the server accepts", () => {

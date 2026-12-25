@@ -43,7 +43,7 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("AppNotificationsClient", () => {
-  it("calls all 11 operations on /v1/app-notifications/{slug}/* at the server root", async () => {
+  it("calls all 11 operations on /v1/notifications/environments/{environmentId}/* at the server root", async () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(fixture.template, 201))
@@ -64,53 +64,51 @@ describe("AppNotificationsClient", () => {
       fetch: fetchImpl as unknown as typeof fetch,
     });
 
-    expect(
-      await client.appNotifications.createAppNotificationTemplate("meridian", fixture.createTemplateRequest),
-    ).toEqual(fixture.template);
-    expect((await client.appNotifications.listAppNotificationTemplates("meridian")).templates).toEqual([]);
-    expect(await client.appNotifications.getAppNotificationTemplate("meridian", "appointment_reminder", 1)).toEqual(
+    expect(await client.appNotifications.createAppNotificationTemplate("env-1", fixture.createTemplateRequest)).toEqual(
       fixture.template,
     );
-    expect(
-      await client.appNotifications.getAppNotificationTemplateVersion("meridian", "appointment_reminder", 1),
-    ).toEqual(fixture.template);
-    expect(await client.appNotifications.previewAppNotificationTemplate("meridian", fixture.previewRequest)).toEqual(
+    expect((await client.appNotifications.listAppNotificationTemplates("env-1")).templates).toEqual([]);
+    expect(await client.appNotifications.getAppNotificationTemplate("env-1", "appointment_reminder", 1)).toEqual(
+      fixture.template,
+    );
+    expect(await client.appNotifications.getAppNotificationTemplateVersion("env-1", "appointment_reminder", 1)).toEqual(
+      fixture.template,
+    );
+    expect(await client.appNotifications.previewAppNotificationTemplate("env-1", fixture.previewRequest)).toEqual(
       fixture.previewResponse,
     );
     expect(
       await client.appNotifications.previewAppNotificationTemplateByKey(
-        "meridian",
+        "env-1",
         "appointment_reminder",
         fixture.previewRequest,
       ),
     ).toEqual(fixture.previewResponse);
-    expect(await client.appNotifications.getAppSmsProvider("meridian")).toEqual(fixture.smsProviderView);
-    expect(await client.appNotifications.upsertAppSmsProvider("meridian", fixture.upsertSMSProviderRequest)).toEqual(
+    expect(await client.appNotifications.getAppSmsProvider("env-1")).toEqual(fixture.smsProviderView);
+    expect(await client.appNotifications.upsertAppSmsProvider("env-1", fixture.upsertSMSProviderRequest)).toEqual(
       fixture.smsProviderView,
     );
-    expect(await client.appNotifications.sendAppNotification("meridian", fixture.sendRequest)).toEqual(
-      fixture.sendResult,
-    );
-    expect(await client.appNotifications.cancelAppNotification("meridian", fixture.cancelRequest)).toEqual(
+    expect(await client.appNotifications.sendAppNotification("env-1", fixture.sendRequest)).toEqual(fixture.sendResult);
+    expect(await client.appNotifications.cancelAppNotification("env-1", fixture.cancelRequest)).toEqual(
       fixture.cancelResult,
     );
-    expect(await client.appNotifications.getAppNotificationStatus("meridian", "appt-123-24h")).toEqual(
+    expect(await client.appNotifications.getAppNotificationStatus("env-1", "appt-123-24h")).toEqual(
       fixture.deliveryStatus,
     );
 
     const calls = fetchImpl.mock.calls.map(([url, init]) => [String(url), (init as RequestInit).method]);
     expect(calls).toEqual([
-      ["http://localhost:8080/v1/app-notifications/meridian/templates", "POST"],
-      ["http://localhost:8080/v1/app-notifications/meridian/templates", "GET"],
-      ["http://localhost:8080/v1/app-notifications/meridian/templates/appointment_reminder?version=1", "GET"],
-      ["http://localhost:8080/v1/app-notifications/meridian/templates/appointment_reminder/versions/1", "GET"],
-      ["http://localhost:8080/v1/app-notifications/meridian/preview", "POST"],
-      ["http://localhost:8080/v1/app-notifications/meridian/templates/appointment_reminder/preview", "POST"],
-      ["http://localhost:8080/v1/app-notifications/meridian/sms-provider", "GET"],
-      ["http://localhost:8080/v1/app-notifications/meridian/sms-provider", "PUT"],
-      ["http://localhost:8080/v1/app-notifications/meridian/send", "POST"],
-      ["http://localhost:8080/v1/app-notifications/meridian/cancel", "POST"],
-      ["http://localhost:8080/v1/app-notifications/meridian/deliveries/appt-123-24h", "GET"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/templates", "POST"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/templates", "GET"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/templates/appointment_reminder?version=1", "GET"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/templates/appointment_reminder/versions/1", "GET"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/preview", "POST"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/templates/appointment_reminder/preview", "POST"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/sms-provider", "GET"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/sms-provider", "PUT"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/send", "POST"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/cancel", "POST"],
+      ["http://localhost:8080/v1/notifications/environments/env-1/deliveries/appt-123-24h", "GET"],
     ]);
     for (const [url] of calls) {
       expect(url).not.toContain("/api/v1/v1/");

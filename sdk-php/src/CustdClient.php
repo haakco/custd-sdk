@@ -11,7 +11,7 @@ final class CustdClient
      * equals VERSION and scripts/bump-version.sh updates it, so a release cannot
      * leave it behind.
      */
-    public const VERSION = "3.194.0";
+    public const VERSION = "3.195.0";
 
     /** Product named in X-Custd-Sdk. The Laravel and WordPress wrappers override it. */
     public const PRODUCT = "php";
@@ -43,6 +43,24 @@ final class CustdClient
     private string $product;
     /** The company a system administrator's cleanup jobs act for; null uses the credential's own. */
     private ?string $actingCompanySlug;
+    private string $environmentId;
+    private string $issuer;
+    private string $applicationAudience;
+    private string $applicationNativeAudience;
+    private string $errorWriteKey;
+    private string $jwksUrl;
+    /** @var null|callable(string):array{status:int, body:string} */
+    private mixed $jwksHttpClient;
+
+    /** @var list<string> */
+    private const REQUIRED_ENV_VARS = [
+        "CUSTD_API_URL",
+        "CUSTD_TOKEN_URL",
+        "CUSTD_API_AUDIENCE",
+        "CUSTD_APP_CLIENT_ID",
+        "CUSTD_APP_CLIENT_SECRET",
+        "CUSTD_ENVIRONMENT_ID",
+    ];
 
     /**
      * @param array<string, mixed> $options Client options:
@@ -147,6 +165,104 @@ final class CustdClient
         $this->product = self::normalizeProduct($options["product"] ?? self::PRODUCT);
         $acting = trim((string) ($options["acting_company_slug"] ?? ""));
         $this->actingCompanySlug = $acting === "" ? null : $acting;
+        $this->environmentId = trim((string) ($options["environment_id"] ?? ""));
+        $this->issuer = trim((string) ($options["issuer"] ?? ""));
+        $this->applicationAudience = trim((string) ($options["application_audience"] ?? ""));
+        $this->applicationNativeAudience = trim((string) ($options["application_native_audience"] ?? ""));
+        $this->errorWriteKey = trim((string) ($options["error_write_key"] ?? ""));
+        $this->jwksUrl = trim((string) ($options["jwks_url"] ?? ""));
+        $this->jwksHttpClient = is_callable($options["jwks_http_client"] ?? null)
+            ? $options["jwks_http_client"]
+            : null;
+    }
+
+    /**
+     * Build an application server client from the standard `CUSTD_*` environment variables.
+     *
+     * Names every missing required variable in a single InvalidArgumentException so deployment
+     * drift is immediately actionable.
+     *
+     * @param array<string, mixed>|null $env Optional env map; null reads $_ENV, $_SERVER, and getenv().
+     * @param array<string, mixed> $options Optional transport/client overrides (http_client, admin_http_client, jwks_http_client, oauth_transport, product, retry, batch, queue).
+     */
+    public static function fromEnvironment(?array $env = null, array $options = []): self
+    {
+        $read = static function (string $name) use ($env): string {
+            if ($env !== null) {
+                $value = $env[$name] ?? "";
+                return is_scalar($value) ? trim((string) $value) : "";
+            }
+            if (isset($_ENV[$name]) && is_scalar($_ENV[$name])) {
+                return trim((string) $_ENV[$name]);
+            }
+            if (isset($_SERVER[$name]) && is_scalar($_SERVER[$name])) {
+                return trim((string) $_SERVER[$name]);
+            }
+            $raw = getenv($name);
+            return is_string($raw) ? trim($raw) : "";
+        };
+
+        $missing = [];
+        $values = [];
+        foreach (self::REQUIRED_ENV_VARS as $name) {
+            $value = $read($name);
+            if ($value === "") {
+                $missing[] = $name;
+            }
+            $values[$name] = $value;
+        }
+        if ($missing !== []) {
+            throw new \InvalidArgumentException(
+                "custd: missing required environment variables: " . implode(", ", $missing)
+            );
+        }
+
+        $oauth = [
+            "client_id" => $values["CUSTD_APP_CLIENT_ID"],
+            "client_secret" => $values["CUSTD_APP_CLIENT_SECRET"],
+            "token_url" => $values["CUSTD_TOKEN_URL"],
+            "audience" => $values["CUSTD_API_AUDIENCE"],
+        ];
+        if (is_callable($options["oauth_transport"] ?? null)) {
+            $oauth["transport"] = $options["oauth_transport"];
+        }
+        unset($options["oauth_transport"]);
+
+        $clientOptions = array_merge($options, [
+            "oauth" => $oauth,
+            "environment_id" => $values["CUSTD_ENVIRONMENT_ID"],
+            "issuer" => $read("CUSTD_ISSUER"),
+            "application_audience" => $read("CUSTD_APPLICATION_AUDIENCE"),
+            "application_native_audience" => $read("CUSTD_APPLICATION_NATIVE_AUDIENCE"),
+            "error_write_key" => $read("CUSTD_ERROR_WRITE_KEY"),
+            "jwks_url" => $read("CUSTD_JWKS_URL"),
+        ]);
+
+        return new self($values["CUSTD_API_URL"], null, $clientOptions);
+    }
+
+    /** Application server façade grouping environmentId, files, notifications, realtime, processing, audit, usage, authority, and verifier(). */
+    public function app(): App\Client
+    {
+        return new App\Client(
+            $this,
+            environmentId: $this->environmentId,
+            issuer: $this->issuer,
+            applicationAudience: $this->applicationAudience,
+            applicationNativeAudience: $this->applicationNativeAudience,
+            jwksUrl: $this->jwksUrl,
+            jwksHttpClient: $this->jwksHttpClient,
+        );
+    }
+
+    public function environmentId(): string
+    {
+        return $this->environmentId;
+    }
+
+    public function errorWriteKey(): string
+    {
+        return $this->errorWriteKey;
     }
 
     /**

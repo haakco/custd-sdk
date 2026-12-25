@@ -875,6 +875,7 @@ final class AuthProjectSurfaceTest extends TestCase
                     return ["status" => 200, "body" => json_encode([
                         "projectId" => "project-1",
                         "environmentId" => "environment-1",
+                        "purpose" => "production",
                         "revision" => $revision,
                         "desired" => $this->desiredState(),
                         "reconciled" => $observedAt !== 0 && $observedAt === $revision,

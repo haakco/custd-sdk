@@ -2,6 +2,12 @@
 
 import { type ApiRequester, apiPath, fillLists, type RequestOptions } from "./request.js";
 
+/** Approve mcp approval request. */
+export type ApproveMCPApprovalRequest = {
+  /** Secret: never log it. */
+  proof: string;
+};
+
 /** Auth directory store erase approval. */
 export type DirectoryStoreEraseApproval = {
   /** The directory store ref, for example kratos-dir-3. */
@@ -87,6 +93,96 @@ export type JobStatusResponse = {
   outboxes: JobOutboxStatus[];
   realtimeEvents: number;
 };
+
+/** Mcp approval. */
+export type MCPApproval = {
+  request: MCPApprovalRequest;
+  names: MCPApprovalName[];
+  uuid: string;
+  status: MCPApprovalStatus;
+  operation: MCPApprovalOperation;
+  askedBy: MCPApprovalParty;
+  createdAt: string;
+  expiresAt: string;
+  company?: MCPApprovalCompany;
+};
+
+/** Mcp approval company. */
+export type MCPApprovalCompany = {
+  slug: string;
+  name: string;
+};
+
+/** Mcp approval header. */
+export type MCPApprovalHeader = {
+  name: string;
+  value: string;
+};
+
+/** Mcp approval list. */
+export type MCPApprovalList = {
+  approvals: MCPApprovalSummary[];
+};
+
+/** Mcp approval name. */
+export type MCPApprovalName = {
+  id: string;
+  kind: string;
+  name: string;
+  detail?: string;
+};
+
+/** Mcp approval operation. */
+export type MCPApprovalOperation = {
+  id: string;
+  summary: string;
+  ask: MCPApprovalOperationAsk;
+};
+
+/** Mcp approval operation ask. */
+export type MCPApprovalOperationAsk = "platform" | "money" | "customer_mail" | "deletion";
+
+/** Mcp approval party. */
+export type MCPApprovalParty = {
+  name: string;
+  app: string;
+  clientId: string;
+  isMachine: boolean;
+  email?: string;
+};
+
+/** Mcp approval proof start. */
+export type MCPApprovalProofStart = {
+  /** Secret: never log it. */
+  confirmUrl: string;
+  expiresAt: string;
+};
+
+/** Mcp approval request. */
+export type MCPApprovalRequest = {
+  method: string;
+  path: string;
+  headers: MCPApprovalHeader[];
+  body?: string;
+  query?: string;
+};
+
+/** Mcp approval status. */
+export type MCPApprovalStatus = "waiting" | "approved" | "refused" | "used" | "expired";
+
+/** Mcp approval summary. */
+export type MCPApprovalSummary = {
+  uuid: string;
+  status: MCPApprovalSummaryStatus;
+  operation: MCPApprovalOperation;
+  askedBy: MCPApprovalParty;
+  createdAt: string;
+  expiresAt: string;
+  company?: MCPApprovalCompany;
+};
+
+/** Mcp approval summary status. */
+export type MCPApprovalSummaryStatus = "waiting" | "approved" | "refused" | "used" | "expired";
 
 /** Next action hint. */
 export type ClientBootstrapNextAction = {
@@ -399,15 +495,90 @@ export type ClientBootstrapWarning = {
 };
 
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
+const mcpApprovalListLists = ["approvals"];
+const mcpApprovalLists = ["request.headers", "names"];
 const clientBootstrapStatusLists = ["warnings"];
 const systemStatusLists = ["stages", "topTenants"];
 const jobStatusResponseLists = ["queueCounts", "recentFailures", "outboxes"];
 const scheduledTaskListResponseLists = ["tasks"];
 const scheduledTaskDetailLists = ["runs"];
 
-/** Platform status, scheduled tasks, jobs and first setup. */
+/** Sensitive action approvals and their confirmation proofs. */
 export class SystemAdminClient {
   constructor(private readonly request: ApiRequester) {}
+
+  /** List the requests that wait for your approval. */
+  async listMcpApprovals(options?: RequestOptions): Promise<MCPApprovalList> {
+    return fillLists(
+      await this.request<MCPApprovalList>("GET", "/approvals", undefined, options),
+      mcpApprovalListLists,
+    );
+  }
+
+  /**
+   * Read one request of an AI tool or a machine.
+   * @param approvalUuid Approval UUID.
+   */
+  async getMcpApproval(approvalUuid: string, options?: RequestOptions): Promise<MCPApproval> {
+    return fillLists(
+      await this.request<MCPApproval>(
+        "GET",
+        apiPath("/approvals/{approvalUuid}", { approvalUuid }),
+        undefined,
+        options,
+      ),
+      mcpApprovalLists,
+    );
+  }
+
+  /**
+   * Approve one request, once.
+   * @param approvalUuid Approval UUID.
+   */
+  async approveMcpApproval(
+    approvalUuid: string,
+    body: ApproveMCPApprovalRequest,
+    options?: RequestOptions,
+  ): Promise<MCPApproval> {
+    return fillLists(
+      await this.request<MCPApproval>(
+        "POST",
+        apiPath("/approvals/{approvalUuid}/approve", { approvalUuid }),
+        body,
+        options,
+      ),
+      mcpApprovalLists,
+    );
+  }
+
+  /**
+   * Start the passkey or authenticator check for one approval.
+   * @param approvalUuid Approval UUID.
+   */
+  async startMcpApprovalProof(approvalUuid: string, options?: RequestOptions): Promise<MCPApprovalProofStart> {
+    return this.request<MCPApprovalProofStart>(
+      "POST",
+      apiPath("/approvals/{approvalUuid}/proof", { approvalUuid }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Refuse one request.
+   * @param approvalUuid Approval UUID.
+   */
+  async refuseMcpApproval(approvalUuid: string, options?: RequestOptions): Promise<MCPApproval> {
+    return fillLists(
+      await this.request<MCPApproval>(
+        "POST",
+        apiPath("/approvals/{approvalUuid}/refuse", { approvalUuid }),
+        undefined,
+        options,
+      ),
+      mcpApprovalLists,
+    );
+  }
 
   /** Submit client bootstrap payload. */
   async submitBootstrap(body: ClientBootstrapSubmitRequest, options?: RequestOptions): Promise<ClientBootstrapStatus> {

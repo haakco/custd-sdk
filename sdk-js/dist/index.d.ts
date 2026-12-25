@@ -48,6 +48,7 @@ import { UsageAdminClient } from "./admin-usage.js";
 import { AdminUserAdminClient } from "./admin-users.js";
 import { WorkflowTimingAdminClient } from "./admin-workflow-timings.js";
 import { AnalyticsEventClient } from "./analytics-events.js";
+import { AppClient, type ApplicationAuthorityDecision, type ApplicationAuthorityRequest } from "./app-client.js";
 import { AppFilesClient } from "./app-files.js";
 import { AppHostingClient } from "./app-hosting.js";
 import { AppNotificationsClient } from "./app-notifications.js";
@@ -100,14 +101,17 @@ export { validateTimePlanDefinition } from "./admin-timeplans-checks.js";
 export { USAGE_DEFAULT_LIMIT, USAGE_MAX_LIMIT } from "./admin-usage-checks.js";
 export { ADMIN_USER_ROLES, type AdminUserRole } from "./admin-users-constants.js";
 export { ANALYTICS_MAX_LABEL_FILTERS, ANALYTICS_MAX_RANGE_DAYS, ANALYTICS_RANGE_GROUP_BY, } from "./analytics-events-checks.js";
+export { AppAuditClient, AppAuthorityClient, AppClient, type AppClientDeps, type AppEnvironmentConfig, type ApplicationAuthorityDecision, type ApplicationAuthorityRequest, AppProcessingClient, AppRealtimeClient, AppUsageClient, } from "./app-client.js";
 export { type AppFileReplaceContentOptions, AppFilesClient, type AppFileUploadOptions, type BulkImportFileFailure, type BulkImportFileItem, type BulkImportFilesOptions, type BulkImportFilesProgress, type BulkImportFilesResult, DEFAULT_BULK_IMPORT_CONCURRENCY, type DownloadFileByGrantQuery, } from "./app-files.js";
 export { APP_CHANNEL_WATCH_MODES, APP_LIVE_DEFAULT_INTERVAL_MS, APP_LIVE_PUSHED_INTERVAL_MS, type AppChannelChangeEvent, type AppChannelChangeReason, type AppChannelWatchHandle, type AppChannelWatchMode, type AppChannelWatchState, type WatchChannelOptions, watchChannel, } from "./app-live.js";
 export { APP_REALTIME_PATH, type AppChannelPushEvents, type AppChannelPushTarget, AppPushChannel, type AppWebSocket, type AppWebSocketFactory, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
 export { APPLICATION_IDENTITY_SCOPES, type ApplicationIdentityAddressClaim, type ApplicationIdentityClaims, parseApplicationIdentityClaims, readApplicationIdentityClaims, } from "./application-identity-claims.js";
+export { APPLICATION_TOKEN_ERROR_CODES, type ApplicationPrincipal, ApplicationTokenKeysUnavailableError, type ApplicationTokenMiddleware, type ApplicationTokenMiddlewareNext, type ApplicationTokenMiddlewareRequest, type ApplicationTokenMiddlewareResponse, ApplicationTokenRefusedError, ApplicationTokenVerifier, type ApplicationTokenVerifierConfig, applicationAudienceGroup, hasAllPermissions, hasAnyPermission, hasPermission, } from "./application-token-verifier.js";
 export { BackendLifecycleClient, type BackendLifecycleDownloader, type CompleteOffboardingOptions, type CompleteOffboardingResult, createVerifiedOffboardingExportReceiver, type OneTimeCredentialSecret, type PersistOffboardingExport, type PersistOneTimeCredentialSecret, type ReceiveAndVerifyOffboardingExport, type RotateCredentialOptions, type RotateCredentialResult, type VerifiedExportReceiverOptions, type VerifyZeroState, type ZeroStateReconciliationOptions, type ZeroStateReconciliationResult, } from "./backend-lifecycle.js";
 export { BrowserSignIn, type BrowserSignInConfig, type BrowserSignInEndpoints, type CustdDiscoveryDocument, type CustdDiscoverySignIn, createSignInCodeChallenge, DEFAULT_SIGN_IN_SCOPES, SIGN_IN_ERROR_CODES, SIGN_IN_STATUSES, type SignInCompletion, type SignInDiscoveryOptions, SignInError, type SignInErrorCode, type SignInRestoreResult, type SignInSession, type SignInStart, type SignInStartOptions, type SignInState, type SignInStatus, type SignInStorage, type SignOutOptions, type SignOutResult, signInConfigFromDiscovery, } from "./browser-sign-in.js";
 export type { CustdDownloadStream } from "./download-stream.js";
 export { type CreateEndpointTimingMiddlewareOptions, createEndpointTimingMiddleware, createHttpEndpointTimingEvent, type EndpointTimingMiddlewareRequest, type EndpointTimingMiddlewareResponse, type EndpointTimingTrackClient, HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH, HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH, HTTP_ENDPOINT_TIMING_METHODS, HTTP_ENDPOINT_TIMING_SCHEMA_VERSION, HTTP_ENDPOINT_TIMING_STATUS_CLASSES, type HttpEndpointTimingInput, type HttpEndpointTimingMethod, type HttpEndpointTimingPayload, type HttpEndpointTimingStatusClass, sanitizeEndpointTimingRoute, statusClassFromHttpStatus, } from "./http-endpoint-timing.js";
+export { DEFAULT_HOSTING_DATABASE_CREDENTIALS_DIR, DEFAULT_ORG_DB_IDLE_TTL_MS, DEFAULT_ORG_DB_REFRESH_INTERVAL_MS, defaultOrgDBRouterConfig, ENV_HOSTING_DATABASE_CREDENTIALS_DIR, formatOrgDatabaseCredential, ORG_DATABASE_SCHEMA_VERSION, type OrgDatabaseCredential, OrgDatabaseInvalidKeyError, type OrgDatabaseMeta, OrgDatabaseRouterClosedError, OrgDatabaseUnavailableError, OrgDBRouter, type OrgDBRouterConfig, readOrgDatabaseMeta, validateOrgDatabaseKey, } from "./org-db-router.js";
 export { DEFAULT_PARSER_FRAMING_MAX_LINES, DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES, MAX_PARSER_FRAMING_LINES, MAX_PARSER_FRAMING_RECORD_BYTES, } from "./parsers-checks.js";
 export { classifyReportingData, getReportingViewState, type ReportingDataState, type ReportingQueryState, type ReportingViewState, reportingQueryKey, } from "./reporting-state.js";
 export type { ApiRequester, ApiResponder, AppConditionalRead, CompanyRequestOptions, RequestOptions, ResponseMetadata, } from "./request.js";
@@ -233,6 +237,16 @@ export type ClientConfig = {
      * unless an operator deliberately restricts it.
      */
     environment?: string;
+    /** Custd auth/hosting environment ID this app process serves (`CUSTD_ENVIRONMENT_ID`). */
+    environmentId?: string;
+    /** Custd sign-in OIDC issuer URL (`CUSTD_ISSUER`), used by `client.app.verifier()`. */
+    issuer?: string;
+    /** Application access-token carrier audience (`CUSTD_APPLICATION_AUDIENCE`). */
+    applicationAudience?: string;
+    /** Optional native application access-token audience (`CUSTD_APPLICATION_NATIVE_AUDIENCE`). */
+    applicationNativeAudience?: string;
+    /** Optional server error-capture write key (`CUSTD_ERROR_WRITE_KEY`). */
+    errorWriteKey?: string;
     getToken?: (options?: RequestOptions) => string | Promise<string>;
     oauth?: ProducerOAuthConfig;
     fetch?: typeof fetch;
@@ -311,6 +325,9 @@ export type BrokerEnvClientOptions = Omit<ClientConfig, "baseUrl" | "getToken" |
     baseUrl?: string;
     scopes?: string[];
 };
+export type AppEnvironmentClientOptions = Omit<ClientConfig, "baseUrl" | "getToken" | "oauth" | "environmentId" | "issuer" | "applicationAudience" | "applicationNativeAudience" | "errorWriteKey"> & {
+    scopes?: string[];
+};
 export type CompressionOptions = {
     enabled?: boolean;
     thresholdBytes?: number;
@@ -361,6 +378,7 @@ export declare class LocalStorageQueueStorage implements QueueStorage {
 }
 export declare class CustdClient {
     readonly admin: AdminNamespace;
+    readonly app: AppClient;
     readonly provisioning: ProvisioningNamespace;
     readonly reporting: ReportingNamespace;
     readonly schemas: SchemaNamespace;
@@ -398,6 +416,16 @@ export declare class CustdClient {
     constructor(config: ClientConfig);
     static fromProvisionedProducer(credentials: ProvisionedProducerCredentials): CustdClient;
     static fromBrokerEnv(env: BrokerEnv, options?: BrokerEnvClientOptions): CustdClient;
+    /**
+     * Builds an application server `CustdClient` from environment variables.
+     * Throws an explicit error listing every missing required variable name.
+     */
+    static fromEnvironment(env?: BrokerEnv, options?: AppEnvironmentClientOptions): CustdClient;
+    /**
+     * Checks live authority using only the supplied application access token.
+     * Never mints or forwards the client's machine credential.
+     */
+    checkApplicationAuthority(request: ApplicationAuthorityRequest, options?: RequestOptions): Promise<ApplicationAuthorityDecision>;
     private fetchOAuthToken;
     ingestEvent(event: EventEnvelope): Promise<Response>;
     recordHttpEndpointTiming(input: HttpEndpointTimingInput): Promise<undefined | Response>;

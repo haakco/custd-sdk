@@ -50,6 +50,7 @@ import { UsageAdminClient } from "./admin-usage.js";
 import { AdminUserAdminClient } from "./admin-users.js";
 import { WorkflowTimingAdminClient } from "./admin-workflow-timings.js";
 import { AnalyticsEventClient } from "./analytics-events.js";
+import { AppClient, type ApplicationAuthorityDecision, type ApplicationAuthorityRequest } from "./app-client.js";
 import { AppFilesClient } from "./app-files.js";
 import { AppHostingClient } from "./app-hosting.js";
 import { AppNotificationsClient } from "./app-notifications.js";
@@ -246,6 +247,18 @@ export {
   ANALYTICS_RANGE_GROUP_BY,
 } from "./analytics-events-checks.js";
 export {
+  AppAuditClient,
+  AppAuthorityClient,
+  AppClient,
+  type AppClientDeps,
+  type AppEnvironmentConfig,
+  type ApplicationAuthorityDecision,
+  type ApplicationAuthorityRequest,
+  AppProcessingClient,
+  AppRealtimeClient,
+  AppUsageClient,
+} from "./app-client.js";
+export {
   type AppFileReplaceContentOptions,
   AppFilesClient,
   type AppFileUploadOptions,
@@ -286,6 +299,22 @@ export {
   parseApplicationIdentityClaims,
   readApplicationIdentityClaims,
 } from "./application-identity-claims.js";
+export {
+  APPLICATION_TOKEN_ERROR_CODES,
+  type ApplicationPrincipal,
+  ApplicationTokenKeysUnavailableError,
+  type ApplicationTokenMiddleware,
+  type ApplicationTokenMiddlewareNext,
+  type ApplicationTokenMiddlewareRequest,
+  type ApplicationTokenMiddlewareResponse,
+  ApplicationTokenRefusedError,
+  ApplicationTokenVerifier,
+  type ApplicationTokenVerifierConfig,
+  applicationAudienceGroup,
+  hasAllPermissions,
+  hasAnyPermission,
+  hasPermission,
+} from "./application-token-verifier.js";
 export {
   BackendLifecycleClient,
   type BackendLifecycleDownloader,
@@ -350,6 +379,24 @@ export {
   sanitizeEndpointTimingRoute,
   statusClassFromHttpStatus,
 } from "./http-endpoint-timing.js";
+export {
+  DEFAULT_HOSTING_DATABASE_CREDENTIALS_DIR,
+  DEFAULT_ORG_DB_IDLE_TTL_MS,
+  DEFAULT_ORG_DB_REFRESH_INTERVAL_MS,
+  defaultOrgDBRouterConfig,
+  ENV_HOSTING_DATABASE_CREDENTIALS_DIR,
+  formatOrgDatabaseCredential,
+  ORG_DATABASE_SCHEMA_VERSION,
+  type OrgDatabaseCredential,
+  OrgDatabaseInvalidKeyError,
+  type OrgDatabaseMeta,
+  OrgDatabaseRouterClosedError,
+  OrgDatabaseUnavailableError,
+  OrgDBRouter,
+  type OrgDBRouterConfig,
+  readOrgDatabaseMeta,
+  validateOrgDatabaseKey,
+} from "./org-db-router.js";
 export {
   DEFAULT_PARSER_FRAMING_MAX_LINES,
   DEFAULT_PARSER_FRAMING_MAX_RECORD_BYTES,
@@ -630,6 +677,16 @@ export type ClientConfig = {
    * unless an operator deliberately restricts it.
    */
   environment?: string;
+  /** Custd auth/hosting environment ID this app process serves (`CUSTD_ENVIRONMENT_ID`). */
+  environmentId?: string;
+  /** Custd sign-in OIDC issuer URL (`CUSTD_ISSUER`), used by `client.app.verifier()`. */
+  issuer?: string;
+  /** Application access-token carrier audience (`CUSTD_APPLICATION_AUDIENCE`). */
+  applicationAudience?: string;
+  /** Optional native application access-token audience (`CUSTD_APPLICATION_NATIVE_AUDIENCE`). */
+  applicationNativeAudience?: string;
+  /** Optional server error-capture write key (`CUSTD_ERROR_WRITE_KEY`). */
+  errorWriteKey?: string;
   getToken?: (options?: RequestOptions) => string | Promise<string>;
   oauth?: ProducerOAuthConfig;
   fetch?: typeof fetch;
@@ -727,6 +784,20 @@ export type BrokerEnv = Record<string, string | undefined>;
 
 export type BrokerEnvClientOptions = Omit<ClientConfig, "baseUrl" | "getToken" | "oauth"> & {
   baseUrl?: string;
+  scopes?: string[];
+};
+
+export type AppEnvironmentClientOptions = Omit<
+  ClientConfig,
+  | "baseUrl"
+  | "getToken"
+  | "oauth"
+  | "environmentId"
+  | "issuer"
+  | "applicationAudience"
+  | "applicationNativeAudience"
+  | "errorWriteKey"
+> & {
   scopes?: string[];
 };
 
@@ -831,6 +902,7 @@ export class LocalStorageQueueStorage implements QueueStorage {
 
 export class CustdClient {
   public readonly admin: AdminNamespace;
+  public readonly app: AppClient;
   public readonly provisioning: ProvisioningNamespace;
   public readonly reporting: ReportingNamespace;
   public readonly schemas: SchemaNamespace;
@@ -931,6 +1003,23 @@ export class CustdClient {
     this.publicReads = new PublicReadClient(async (method, path, body, options, headers) =>
       responseJSON(await this.publicResponse(method, path, body, options, headers)),
     );
+    this.app = new AppClient({
+      config: {
+        environmentId: config.environmentId,
+        issuer: config.issuer,
+        applicationAudience: config.applicationAudience,
+        applicationNativeAudience: config.applicationNativeAudience,
+        errorWriteKey: config.errorWriteKey,
+      },
+      files: this.files,
+      notifications: this.appNotifications,
+      authProjects: this.admin.authProjects,
+      audit: this.admin.audit,
+      usage: this.admin.usage,
+      request,
+      fetch: this.fetchImpl,
+      checkApplicationAuthority: (req, options) => this.checkApplicationAuthority(req, options),
+    });
 
     if (this.queueEnabled) {
       this.queue = this.queueStorage.load();
@@ -980,6 +1069,97 @@ export class CustdClient {
         scopes: options.scopes ?? ["admin", "producers.provision"],
       },
     });
+  }
+
+  /**
+   * Builds an application server `CustdClient` from environment variables.
+   * Throws an explicit error listing every missing required variable name.
+   */
+  static fromEnvironment(env?: BrokerEnv, options: AppEnvironmentClientOptions = {}): CustdClient {
+    const source: BrokerEnv = env ?? (globalThis as { process?: { env?: BrokerEnv } }).process?.env ?? {};
+    const read = (name: string): string => (source[name] ?? "").trim();
+
+    const requiredNames = [
+      "CUSTD_API_URL",
+      "CUSTD_TOKEN_URL",
+      "CUSTD_API_AUDIENCE",
+      "CUSTD_APP_CLIENT_ID",
+      "CUSTD_APP_CLIENT_SECRET",
+      "CUSTD_ENVIRONMENT_ID",
+    ] as const;
+    const values = Object.fromEntries(requiredNames.map((name) => [name, read(name)])) as Record<
+      (typeof requiredNames)[number],
+      string
+    >;
+    const missing = requiredNames.filter((name) => values[name] === "");
+    if (missing.length > 0) {
+      throw new Error(`custd: missing required environment variables: ${missing.join(", ")}`);
+    }
+
+    const issuer = read("CUSTD_ISSUER") || undefined;
+    if (issuer) {
+      assertSecureOrLocalHTTP(issuer, "CUSTD_ISSUER");
+    }
+
+    return new CustdClient({
+      ...options,
+      baseUrl: values.CUSTD_API_URL,
+      environmentId: values.CUSTD_ENVIRONMENT_ID,
+      issuer,
+      applicationAudience: read("CUSTD_APPLICATION_AUDIENCE") || undefined,
+      applicationNativeAudience: read("CUSTD_APPLICATION_NATIVE_AUDIENCE") || undefined,
+      errorWriteKey: read("CUSTD_ERROR_WRITE_KEY") || undefined,
+      oauth: {
+        clientId: values.CUSTD_APP_CLIENT_ID,
+        clientSecret: values.CUSTD_APP_CLIENT_SECRET,
+        tokenUrl: values.CUSTD_TOKEN_URL,
+        audience: values.CUSTD_API_AUDIENCE,
+        scopes: options.scopes,
+      },
+    });
+  }
+
+  /**
+   * Checks live authority using only the supplied application access token.
+   * Never mints or forwards the client's machine credential.
+   */
+  async checkApplicationAuthority(
+    request: ApplicationAuthorityRequest,
+    options?: RequestOptions,
+  ): Promise<ApplicationAuthorityDecision> {
+    const accessToken = request.accessToken.trim();
+    if (!accessToken) {
+      throw new Error("custd: application access token is required");
+    }
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}/oauth/authority-check`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Custd-Sdk": SDK_IDENTITY,
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ accessToken }),
+        signal: options?.signal,
+        redirect: "manual",
+      });
+    } catch (error) {
+      throw transportRequestError(error);
+    }
+    const parsed = (await this.readJSONResponse<unknown>(response, options)) as {
+      authorized?: unknown;
+      reason?: unknown;
+    } | null;
+    if (
+      !parsed ||
+      typeof parsed !== "object" ||
+      typeof parsed.authorized !== "boolean" ||
+      typeof parsed.reason !== "string"
+    ) {
+      throw new Error("custd: application authority decision requires authorized and reason");
+    }
+    return { authorized: parsed.authorized, reason: parsed.reason };
   }
 
   private async fetchOAuthToken(config: ProducerOAuthConfig, options?: RequestOptions): Promise<string> {

@@ -21,7 +21,6 @@ final readonly class AppProcessingJob
      */
     public function __construct(
         public string $jobId,
-        public string $appSlug,
         public string $status,
         public string $companyId,
         public string $projectId,
@@ -65,7 +64,6 @@ final readonly class AppProcessingJob
     {
         return new self(
             Fields::string($payload, 'jobId'),
-            Fields::string($payload, 'appSlug'),
             Fields::string($payload, 'status'),
             Fields::string($payload, 'companyId'),
             Fields::string($payload, 'projectId'),

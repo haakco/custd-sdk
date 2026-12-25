@@ -260,4 +260,9 @@ export class CampaignEmailCalls {
     async getMessageArchive(companySlug, deliveryUuid, options) {
         return this.request("GET", apiPath("/campaign-email/archives/{companySlug}/{deliveryUuid}", { companySlug, deliveryUuid }), undefined, options);
     }
+    /** Export archived campaign messages. */
+    async exportCampaignMessageArchives(companySlug, query = {}, options) {
+        const response = await this.respond("GET", apiPath("/campaign-email/archives/{companySlug}/export", { companySlug }, query), undefined, options);
+        return new Uint8Array(await response.arrayBuffer());
+    }
 }

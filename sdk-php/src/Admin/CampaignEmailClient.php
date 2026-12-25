@@ -48,6 +48,21 @@ final class CampaignEmailClient
         return new CampaignContactCSVExport(Http::successBody($response) ?? '', $response['headers']['x-custd-next-cursor'] ?? null);
     }
 
+    /** Export archived campaign messages as NDJSON bytes. */
+    public function exportCampaignMessageArchives(
+        string $companySlug,
+        ?string $recipient = null,
+        ?string $deliveryUuid = null,
+    ): string {
+        $path = ApiHttp::withQuery(
+            '/api/v1/campaign-email/archives/' . rawurlencode($companySlug) . '/export',
+            ['recipient' => $recipient, 'deliveryUuid' => $deliveryUuid],
+        );
+        $response = $this->http->exchange('GET', $path, null, ['Accept' => 'application/x-ndjson']);
+
+        return Http::successBody($response) ?? '';
+    }
+
     private static function contactsPath(string $companySlug): string
     {
         return '/api/v1/campaign-email/contacts/' . rawurlencode($companySlug);

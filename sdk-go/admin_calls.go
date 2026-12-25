@@ -84,6 +84,47 @@ func (c *AdminClient) ResolveAccountHelpTicket(ctx context.Context, ticketUUID s
 	})
 }
 
+// ListMcpApprovals sends GET /api/v1/approvals: list the requests that wait for your approval.
+func (c *AdminClient) ListMcpApprovals(ctx context.Context) (*MCPApprovalList, error) {
+	return callFor[MCPApprovalList](ctx, c.client, apiCall{
+		surface: plainSurface, method: http.MethodGet, path: "/api/v1/approvals",
+	})
+}
+
+// GetMcpApproval sends GET /api/v1/approvals/{approvalUuid}: read one request of an AI tool or a machine.
+func (c *AdminClient) GetMcpApproval(ctx context.Context, approvalUUID string) (*MCPApproval, error) {
+	return callFor[MCPApproval](ctx, c.client, apiCall{
+		surface: plainSurface, method: http.MethodGet, path: "/api/v1/approvals/{approvalUuid}",
+		values: []string{approvalUUID},
+	})
+}
+
+// ApproveMcpApproval sends POST /api/v1/approvals/{approvalUuid}/approve: approve one request, once.
+func (c *AdminClient) ApproveMcpApproval(ctx context.Context, approvalUUID string, req ApproveMCPApprovalRequest) (*MCPApproval, error) {
+	return callFor[MCPApproval](ctx, c.client, apiCall{
+		surface: plainSurface, method: http.MethodPost, path: "/api/v1/approvals/{approvalUuid}/approve",
+		values: []string{approvalUUID},
+		body:   req,
+	})
+}
+
+// StartMcpApprovalProof sends POST /api/v1/approvals/{approvalUuid}/proof: start the passkey or authenticator
+// check for one approval.
+func (c *AdminClient) StartMcpApprovalProof(ctx context.Context, approvalUUID string) (*MCPApprovalProofStart, error) {
+	return callFor[MCPApprovalProofStart](ctx, c.client, apiCall{
+		surface: plainSurface, method: http.MethodPost, path: "/api/v1/approvals/{approvalUuid}/proof",
+		values: []string{approvalUUID},
+	})
+}
+
+// RefuseMcpApproval sends POST /api/v1/approvals/{approvalUuid}/refuse: refuse one request.
+func (c *AdminClient) RefuseMcpApproval(ctx context.Context, approvalUUID string) (*MCPApproval, error) {
+	return callFor[MCPApproval](ctx, c.client, apiCall{
+		surface: plainSurface, method: http.MethodPost, path: "/api/v1/approvals/{approvalUuid}/refuse",
+		values: []string{approvalUUID},
+	})
+}
+
 // GetAccount sends GET /api/v1/account/me: get the signed-in account.
 func (c *AdminClient) GetAccount(ctx context.Context) (*Account, ResponseMetadata, error) {
 	return callWithMetadata[Account](ctx, c.client, apiCall{

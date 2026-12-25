@@ -85,17 +85,17 @@ export declare class AuthProjectAdminClient extends AuthProjectCalls {
      * credential holding `apps.realtime.publish`. Applies a short default timeout when no `signal`
      * is passed so publishing never blocks an app write.
      */
-    publishAppRealtimeChanges(slug: string, batch: AppRealtimePublishBatch, options?: RequestOptions): Promise<AppRealtimePublishResult>;
+    publishAppRealtimeChanges(environmentId: string, batch: AppRealtimePublishBatch, options?: RequestOptions): Promise<AppRealtimePublishResult>;
     /**
      * Mint a short-lived listen-only grant for up to 16 channels. Call it with the app's server
      * credential holding `apps.realtime.publish` and hand the grant to the client.
      */
-    createAppRealtimeGrant(slug: string, request: AppRealtimeGrantRequest, options?: RequestOptions): Promise<AppRealtimeGrant>;
+    createAppRealtimeGrant(environmentId: string, request: AppRealtimeGrantRequest, options?: RequestOptions): Promise<AppRealtimeGrant>;
     /**
      * Read visible realtime live-update state for the app. Callable with an app server credential
      * holding `apps.realtime.publish` or by a signed-in member allowed to read the app.
      */
-    getAppRealtimeStatus(slug: string, options?: RequestOptions): Promise<AppRealtimeStatus>;
+    getAppRealtimeStatus(environmentId: string, options?: RequestOptions): Promise<AppRealtimeStatus>;
     /** Upload or replace the realm's brand logo. The server checks the image format from its bytes. */
     setAuthProjectBrandLogo(projectId: string, environmentId: string, logo: Blob, filename?: string, options?: RequestOptions): Promise<AuthProjectBrandLogo>;
     /** Upload or replace the realm's browser-tab icon. A realm without one shows its logo. */

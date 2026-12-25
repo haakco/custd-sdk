@@ -1,0 +1,39 @@
+schemaVersion: 1
+name: app-starter
+
+# Choose one of the five servers in servers/{go,node,python,laravel,rust}.
+runtime:
+  language: go
+  directory: servers/go
+  buildCommand: go build -o /app/server .
+  startCommand: /app/server
+  port: 8080
+  healthPath: /healthz
+
+assets:
+  directory: web/dist
+  buildCommand: pnpm -C web install --frozen-lockfile && pnpm -C web build
+
+routes:
+  - prefix: /api/
+    target: server
+  - prefix: /healthz
+    target: server
+  - prefix: /
+    target: assets
+    spaFallback: /index.html
+
+database:
+  engine: postgres
+  migrationCommand: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f migrations/001_tasks.sql
+
+services:
+  - auth
+  - files
+  - notifications
+
+schedules:
+  - key: nightly-task-digest
+    cron: "0 7 * * *"
+    command: /app/server --run-digest
+    timeoutSeconds: 120

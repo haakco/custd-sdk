@@ -1,0 +1,8 @@
+[project]
+name = "custd-app-starter-python"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "custd-sdk>=3.195.0",
+    "psycopg[binary]>=3.2",
+]

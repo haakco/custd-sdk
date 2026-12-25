@@ -14,18 +14,17 @@ use HaakCo\Custd\Fields;
 final readonly class DataSpaceUsage
 {
     /**
-     * @param string $measuredAt When retained usage was last measured; 0001-01-01T00:00:00Z before the first
-     *     time.
+     * @param string|null $measuredAt When retained usage was last measured. Left out before the first time.
      * @param list<DataSpaceUsageRow> $dataSpaces
      */
     public function __construct(
         public string $parentCompanySlug,
         public int $retainedLogicalBytes,
         public int $retainedEventCount,
-        public string $measuredAt,
+        public ?string $measuredAt,
         public StorageMeasurementState $measurementState,
         public int $dataSpaceCount,
-        public array $dataSpaces,
+        public array $dataSpaces = [],
     ) {
     }
 
@@ -35,7 +34,7 @@ final readonly class DataSpaceUsage
             Fields::string($payload, 'parentCompanySlug'),
             Fields::integer($payload, 'retainedLogicalBytes'),
             Fields::integer($payload, 'retainedEventCount'),
-            Fields::string($payload, 'measuredAt'),
+            Fields::optionalString($payload, 'measuredAt'),
             StorageMeasurementState::fromPayload(Fields::object($payload, 'measurementState')),
             Fields::integer($payload, 'dataSpaceCount'),
             array_map(DataSpaceUsageRow::fromPayload(...), Fields::objects($payload, 'dataSpaces')),

@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Protocol, TypedDict, cast
 
-from .app_discovery import NativeSignInBlock
+from .shared_types import NativeSignInBlock
 
 __all__ = [
     "KeyringNativeTokenStore",
