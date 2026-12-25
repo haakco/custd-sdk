@@ -398,6 +398,30 @@ for live in watch_resource_usage(lambda: client.app_hosting.usage_live(env), sto
 
 With `on_error` the watch goes on after a failed read; without it, the failed read raises.
 
+## Own systems and stored metrics
+
+A client's own hosts, nodes, workloads and containers that send OpenTelemetry metrics can be read without hosting an
+app on Custd. The token needs `events.read`.
+
+- `client.analytics.list_telemetry_systems` lists the systems, `list_telemetry_system_usage` lists up to 50 with their usage and peaks.
+- `get_telemetry_system_usage` reads one system over a window, `get_telemetry_system_live` what it uses right now, in the same types as app usage.
+- `list_telemetry_metrics` and `list_telemetry_metric_labels` find the stored metrics and their label values, `query_telemetry_metric` reads any of them as
+  lines over time. When `omittedLines` is above zero, narrow the filters or group by fewer labels.
+- `watch_resource_usage` also follows an own system: give it a read of `get_telemetry_system_live`.
+
+```python
+answer = client.analytics.query_telemetry_metric(
+    {
+        "metric": "system.cpu.time",
+        "aggregate": "rate",
+        "filters": [{"label": "host.name", "value": "web-1"}],
+        "groupBy": ["state"],
+    }
+)
+```
+
+Custd staff set how many metric series a company may store, from 100 to 1000000, with `client.admin.tenants.update_metric_series_limit`.
+
 ## Operations, measurement and notifications
 
 These surfaces have typed calls. Responses are named `TypedDict` DTOs and a JSON

@@ -25,14 +25,17 @@ export function resourceUsageIntervalMs(live) {
  * const read = (signal?: AbortSignal) => client.appHosting.usageLive(env, "standard", { signal });
  * for await (const live of watchResourceUsage(read, { signal })) show(live);
  * ```
+ *
+ * To watch one of a client's own systems, read `client.analytics.getTelemetrySystemLive` instead.
  */
 export async function* watchResourceUsage(read, { signal, onError } = {}) {
     let interval = FIRST_INTERVAL_MS;
     while (!signal?.aborted) {
         let delay = interval;
-        let live;
+        let reading;
         try {
-            live = await read(signal);
+            reading = await read(signal);
+            const live = "usage" in reading ? reading.usage : reading;
             interval = resourceUsageIntervalMs(live);
             delay = resourceUsageDelayMs(live);
         }
@@ -43,8 +46,8 @@ export async function* watchResourceUsage(read, { signal, onError } = {}) {
                 throw error;
             onError(error);
         }
-        if (live)
-            yield live;
+        if (reading)
+            yield reading;
         await pause(delay, signal);
     }
 }

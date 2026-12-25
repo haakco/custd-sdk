@@ -3,9 +3,9 @@
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime};
 
-use crate::ResourceUsageLive;
 use crate::error::Error;
 use crate::rfc3339::parse_rfc3339;
+use crate::{ResourceUsageLive, TelemetrySystemLive};
 
 /// Keeps an answer without a usable interval from becoming a tight loop.
 const MIN_INTERVAL: Duration = Duration::from_secs(5);
@@ -13,6 +13,24 @@ const MIN_INTERVAL: Duration = Duration::from_secs(5);
 const FIRST_INTERVAL: Duration = Duration::from_secs(15);
 /// Gives a sample time to arrive before it is asked for.
 const SETTLE: Duration = Duration::from_millis(500);
+
+/// A live reading of a hosted app, or of one of a client's own systems.
+pub trait ResourceUsageReading {
+    /// What is used right now, and when the next sample is due.
+    fn usage(&self) -> &ResourceUsageLive;
+}
+
+impl ResourceUsageReading for ResourceUsageLive {
+    fn usage(&self) -> &ResourceUsageLive {
+        self
+    }
+}
+
+impl ResourceUsageReading for TelemetrySystemLive {
+    fn usage(&self) -> &ResourceUsageLive {
+        &self.usage
+    }
+}
 
 /// Reads live usage now and again each time a new sample is due, until the loop is left or a
 /// [`ResourceUsageStopper`] stops it:
@@ -29,11 +47,15 @@ const SETTLE: Duration = Duration::from_millis(500);
 /// }
 /// ```
 ///
+/// To watch one of a client's own systems, read
+/// [`get_telemetry_system_live`](crate::CustdClient::get_telemetry_system_live) instead.
+///
 /// A failed read is handed over as its error; the watch then goes on after one interval, so leave
 /// the loop to end it.
-pub fn watch_resource_usage<F>(read: F) -> ResourceUsageWatch<F>
+pub fn watch_resource_usage<F, T>(read: F) -> ResourceUsageWatch<F>
 where
-    F: FnMut() -> Result<ResourceUsageLive, Error>,
+    F: FnMut() -> Result<T, Error>,
+    T: ResourceUsageReading,
 {
     ResourceUsageWatch {
         read,
@@ -59,25 +81,26 @@ impl<F> ResourceUsageWatch<F> {
     }
 }
 
-impl<F> Iterator for ResourceUsageWatch<F>
+impl<F, T> Iterator for ResourceUsageWatch<F>
 where
-    F: FnMut() -> Result<ResourceUsageLive, Error>,
+    F: FnMut() -> Result<T, Error>,
+    T: ResourceUsageReading,
 {
-    type Item = Result<ResourceUsageLive, Error>;
+    type Item = Result<T, Error>;
 
     fn next(&mut self) -> Option<Self::Item> {
         if self.stopper.wait(self.delay.unwrap_or_default()) {
             return None;
         }
-        let live = (self.read)();
-        if let Ok(live) = &live {
-            self.interval = interval(live);
-        }
-        self.delay = Some(match &live {
-            Ok(live) => delay(live, SystemTime::now()),
+        let reading = (self.read)();
+        self.delay = Some(match &reading {
+            Ok(reading) => {
+                self.interval = interval(reading.usage());
+                delay(reading.usage(), SystemTime::now())
+            }
             Err(_) => self.interval,
         });
-        Some(live)
+        Some(reading)
     }
 }
 
@@ -169,6 +192,21 @@ mod tests {
                 "{name}"
             );
         }
+    }
+
+    #[test]
+    fn an_own_system_is_followed_by_its_usage() {
+        let system: TelemetrySystemLive = serde_json::from_value(json!({
+            "system": {
+                "id": "system-1", "kind": "host", "name": "web-1", "state": "measured",
+                "lastSeenAt": "2026-12-25T10:00:00Z",
+            },
+            "usage": live("", 30),
+        }))
+        .unwrap();
+        let mut watch = watch_resource_usage(move || Ok(system.clone()));
+        assert_eq!(watch.next().unwrap().unwrap().system.name, "web-1");
+        assert_eq!(watch.delay, Some(Duration::from_secs(30)));
     }
 
     #[test]

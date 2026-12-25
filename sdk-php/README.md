@@ -689,6 +689,28 @@ foreach (Watch::live($read, stopped: fn () => $stopping, onError: $report) as $l
 
 With `onError` the watch goes on after a failed read; without it, the failed read throws.
 
+## Own systems and stored metrics
+
+A client's own hosts, nodes, workloads and containers that send OpenTelemetry metrics can be read without hosting an
+app on Custd. The token needs `events.read`.
+
+- `$client->analyticsReads()->listTelemetrySystems()` lists the systems, `listTelemetrySystemUsage()` lists up to 50 with their usage and peaks.
+- `telemetrySystemUsage()` reads one system over a window, `telemetrySystemLive()` what it uses right now, in the same types as app usage.
+- `listTelemetryMetrics()` and `listTelemetryMetricLabels()` find the stored metrics and their label values, `queryTelemetryMetric()` reads any of them as
+  lines over time. When `omittedLines` is above zero, narrow the filters or group by fewer labels.
+- `Watch::live()` also follows an own system: give it a read of `telemetrySystemLive()`.
+
+```php
+$answer = $client->analyticsReads()->queryTelemetryMetric(new MetricQuery(
+    'system.cpu.time',
+    aggregate: MetricAggregate::RATE,
+    filters: [new MetricLabelMatch('host.name', 'web-1')],
+    groupBy: ['state'],
+));
+```
+
+Custd staff set how many metric series a company may store, from 100 to 1000000, with `$client->adminTenants()->updateMetricSeriesLimit()`.
+
 ## Auth-project admin helpers
 
 `$client->adminAuthProjects()` manages Custd projects, their environments, and

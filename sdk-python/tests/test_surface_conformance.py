@@ -4041,6 +4041,42 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/site-domains/{U}/moves/{U}/cancel",
         lambda c: c.admin.site_domains.cancel_domain_move(U, U),
     ),
+    "analytics-api GET /api/v1/telemetry/metrics": RouteCase(
+        "/api/v1/telemetry/metrics",
+        lambda c: c.analytics.list_telemetry_metrics(search="cpu", cursor="c1", limit=10),
+    ),
+    "analytics-api GET /api/v1/telemetry/metrics/labels": RouteCase(
+        "/api/v1/telemetry/metrics/labels",
+        lambda c: c.analytics.list_telemetry_metric_labels("m1", label="state", limit=10),
+    ),
+    "analytics-api POST /api/v1/telemetry/metrics/query": RouteCase(
+        "/api/v1/telemetry/metrics/query",
+        lambda c: c.analytics.query_telemetry_metric({"metric": "m1"}),
+    ),
+    "analytics-api GET /api/v1/telemetry/systems": RouteCase(
+        "/api/v1/telemetry/systems",
+        lambda c: c.analytics.list_telemetry_systems(
+            search="web", kind="host", environment="prod", cursor="c1", limit=10
+        ),
+    ),
+    "analytics-api GET /api/v1/telemetry/systems/{systemId}/usage": RouteCase(
+        "/api/v1/telemetry/systems/s1/usage",
+        lambda c: c.analytics.get_telemetry_system_usage("s1", range="24h"),
+    ),
+    "analytics-api GET /api/v1/telemetry/systems/{systemId}/live": RouteCase(
+        "/api/v1/telemetry/systems/s1/live",
+        lambda c: c.analytics.get_telemetry_system_live("s1", speed="fastest"),
+    ),
+    "analytics-api GET /api/v1/telemetry/system-usage": RouteCase(
+        "/api/v1/telemetry/system-usage",
+        lambda c: c.analytics.list_telemetry_system_usage(
+            search="web", kind="host", environment="prod", range="7d", cursor="c1", limit=10
+        ),
+    ),
+    "admin-api PUT /api/v1/admin/tenants/{slug}/metric-series-limit": RouteCase(
+        "/api/v1/admin/tenants/acme/metric-series-limit",
+        lambda c: c.admin.tenants.update_metric_series_limit("acme", {"limit": 50_000}),
+    ),
     "analytics-api GET /api/v1/telemetry/traces/{traceId}": RouteCase(
         "/api/v1/telemetry/traces/00000000000000000000000000000000",
         lambda c: c.analytics.get_telemetry_trace("0" * 32),

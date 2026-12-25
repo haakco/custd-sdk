@@ -225,7 +225,9 @@ pub use realtime::{
     APP_REALTIME_PATH, ChannelChange, RealtimeChannelConfig, RealtimeChannelSubscriber,
     app_realtime_url,
 };
-pub use resource_usage::{ResourceUsageStopper, ResourceUsageWatch, watch_resource_usage};
+pub use resource_usage::{
+    ResourceUsageReading, ResourceUsageStopper, ResourceUsageWatch, watch_resource_usage,
+};
 pub use site_ai_owner::{SiteAIOwnerSession, redeem_site_ai_owner_handoff};
 pub use site_collector::{
     ErrorCaptureEvent, ErrorCaptureFrame, ErrorCaptureMode, SiteCollector, hash_user_key,

@@ -2181,6 +2181,7 @@ export {
 } from "./mobile-error-capture.js";
 export * from "./public-reads-constants.js";
 export {
+  type ResourceUsageReading,
   resourceUsageDelayMs,
   resourceUsageIntervalMs,
   type WatchResourceUsageOptions,

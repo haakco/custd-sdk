@@ -55,6 +55,19 @@ export const LOGIN_ADDRESS_STATUSES = {
 /** Login address status. */
 export type LoginAddressStatus = (typeof LOGIN_ADDRESS_STATUSES)[keyof typeof LOGIN_ADDRESS_STATUSES];
 
+/** Metric series limit. */
+export type MetricSeriesLimit = {
+  companySlug: string;
+  /** 100 to 1000000. */
+  limit: number;
+};
+
+/** Metric series limit update request. */
+export type MetricSeriesLimitUpdateRequest = {
+  /** 100 to 1000000. */
+  limit: number;
+};
+
 /** Storage limit update request. */
 export type StorageLimitUpdateRequest = {
   warnPercent: number;
@@ -213,6 +226,23 @@ export class AdminTenantNamespace {
         options,
       ),
       loginAddressLimitLists,
+    );
+  }
+
+  /**
+   * Set how many metric series a client may have active.
+   * @param slug Client slug.
+   */
+  async updateMetricSeriesLimit(
+    slug: string,
+    body: MetricSeriesLimitUpdateRequest,
+    options?: RequestOptions,
+  ): Promise<MetricSeriesLimit> {
+    return this.request<MetricSeriesLimit>(
+      "PUT",
+      apiPath("/admin/tenants/{slug}/metric-series-limit", { slug }),
+      body,
+      options,
     );
   }
 

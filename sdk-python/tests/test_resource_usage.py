@@ -57,6 +57,12 @@ class ResourceUsageWatchTest(unittest.TestCase):
         self.assertEqual(len(readings), 2)
         self.assertEqual(stop.waited, [10, 10])
 
+    def test_an_own_system_is_followed_by_its_usage(self) -> None:
+        stop = RecordingStop(waits=1)
+        reading: Any = {"system": {"name": "web-1"}, "usage": live(interval_seconds=30)}
+        self.assertEqual(list(watch_resource_usage(lambda: reading, stop=stop)), [reading])
+        self.assertEqual(stop.waited, [30])
+
     def test_a_stopped_watch_does_not_read(self) -> None:
         stop = threading.Event()
         stop.set()

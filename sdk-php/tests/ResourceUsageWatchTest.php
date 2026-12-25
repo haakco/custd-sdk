@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Tests;
 
+use HaakCo\Custd\Analytics\Telemetry\System;
+use HaakCo\Custd\Analytics\Telemetry\SystemKind;
+use HaakCo\Custd\Analytics\Telemetry\SystemLive;
 use HaakCo\Custd\AppHosting\Environment;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\ResourceUsage\Limits;
@@ -57,6 +60,22 @@ final class ResourceUsageWatchTest extends TestCase
         self::assertCount(2, $readings);
         self::assertSame(12_000, array_sum($slept));
         self::assertLessThanOrEqual(1000, max($slept), 'a long sleep would delay a stop');
+    }
+
+    public function testAnOwnSystemIsFollowedByItsUsage(): void
+    {
+        $slept = 0;
+        $system = new System('system-1', SystemKind::HOST, '2026-12-25T10:00:00Z', 'web-1', State::MEASURED);
+        $watch = Watch::live(
+            static fn (): SystemLive => new SystemLive($system, self::live('', 30)),
+            sleeper: static function (int $delayMs) use (&$slept): void {
+                $slept += $delayMs;
+            },
+        );
+
+        self::assertSame('web-1', $watch->current()->system->name);
+        $watch->next();
+        self::assertSame(30_000, $slept);
     }
 
     public function testAFailedReadIsThrownWhenNothingHandlesIt(): void

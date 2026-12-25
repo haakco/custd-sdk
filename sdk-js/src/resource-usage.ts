@@ -1,4 +1,5 @@
-import type { ResourceUsageLive } from "./app-hosting.js";
+import type { TelemetrySystemLive } from "./analytics-events.js";
+import type { ResourceUsageLive } from "./shared-types.js";
 
 /** Keeps an answer without a usable interval from becoming a tight loop. */
 const MIN_INTERVAL_MS = 5_000;
@@ -6,6 +7,9 @@ const MIN_INTERVAL_MS = 5_000;
 const FIRST_INTERVAL_MS = 15_000;
 /** Gives a sample time to arrive before it is asked for. */
 const SETTLE_MS = 500;
+
+/** A live reading of a hosted app, or of one of a client's own systems. */
+export type ResourceUsageReading = ResourceUsageLive | TelemetrySystemLive;
 
 export type WatchResourceUsageOptions = {
   /** Ends the watch, also while it waits or reads. */
@@ -40,17 +44,20 @@ export function resourceUsageIntervalMs(live: Pick<ResourceUsageLive, "intervalS
  * const read = (signal?: AbortSignal) => client.appHosting.usageLive(env, "standard", { signal });
  * for await (const live of watchResourceUsage(read, { signal })) show(live);
  * ```
+ *
+ * To watch one of a client's own systems, read `client.analytics.getTelemetrySystemLive` instead.
  */
-export async function* watchResourceUsage(
-  read: (signal?: AbortSignal) => Promise<ResourceUsageLive>,
+export async function* watchResourceUsage<T extends ResourceUsageReading>(
+  read: (signal?: AbortSignal) => Promise<T>,
   { signal, onError }: WatchResourceUsageOptions = {},
-): AsyncGenerator<ResourceUsageLive, void, undefined> {
+): AsyncGenerator<T, void, undefined> {
   let interval = FIRST_INTERVAL_MS;
   while (!signal?.aborted) {
     let delay = interval;
-    let live: ResourceUsageLive | undefined;
+    let reading: T | undefined;
     try {
-      live = await read(signal);
+      reading = await read(signal);
+      const live: ResourceUsageLive = "usage" in reading ? reading.usage : reading;
       interval = resourceUsageIntervalMs(live);
       delay = resourceUsageDelayMs(live);
     } catch (error) {
@@ -58,7 +65,7 @@ export async function* watchResourceUsage(
       if (!onError) throw error;
       onError(error);
     }
-    if (live) yield live;
+    if (reading) yield reading;
     await pause(delay, signal);
   }
 }

@@ -1216,3 +1216,39 @@ fn app_hosting_usage_keeps_a_missing_reading_apart_from_zero() {
     assert_eq!(report.total.current.memory_bytes, None);
     assert!(report.parts.is_empty() && report.events.is_empty());
 }
+
+#[test]
+fn a_metric_query_sends_its_filters_and_a_missing_peak_is_apart_from_zero() {
+    let series = json!({
+        "data": {
+            "metric": "system.cpu.time", "kind": "counter", "aggregate": "rate",
+            "start": "2026-12-25T09:00:00Z", "end": "2026-12-25T10:00:00Z", "stepSeconds": 60,
+            "omittedLines": 3,
+            "lines": [{"labels": {"state": "user"}, "series": 4,
+                "points": [{"time": "2026-12-25T09:00:00Z", "value": 0}]}],
+        },
+        "count": 1, "hasMore": true, "source": "postgres_raw",
+    });
+    let server = FakeServer::start(vec![answer(200, &series.to_string())]);
+    let answered = CustdClient::new(&server.base_url, "t")
+        .query_telemetry_metric(&custd_sdk::TelemetryMetricQuery {
+            metric: "system.cpu.time".into(),
+            filters: vec![custd_sdk::TelemetryMetricLabelMatch {
+                label: "host.name".into(),
+                value: "web-1".into(),
+            }],
+            group_by: vec!["state".into()],
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(answered.data.lines[0].labels["state"], "user");
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&server.next().body).unwrap(),
+        json!({"metric": "system.cpu.time", "groupBy": ["state"],
+            "filters": [{"label": "host.name", "value": "web-1"}]})
+    );
+
+    let peaks: custd_sdk::ResourceUsagePeaks =
+        serde_json::from_value(json!({"cpuCores": 0})).unwrap();
+    assert_eq!((peaks.cpu_cores, peaks.memory_bytes), (Some(0.0), None));
+}

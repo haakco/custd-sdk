@@ -37,7 +37,9 @@ fn a_stopped_watch_ends_at_once_even_while_it_waits() {
 
 #[test]
 fn a_failed_read_is_handed_over() {
-    let mut watch = watch_resource_usage(|| Err(Error::InvalidInput("hosting unavailable".into())));
+    let mut watch = watch_resource_usage(|| {
+        Err::<ResourceUsageLive, _>(Error::InvalidInput("hosting unavailable".into()))
+    });
     let error = watch.next().unwrap().unwrap_err();
     assert!(error.to_string().contains("hosting unavailable"));
 }

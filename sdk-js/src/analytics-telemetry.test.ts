@@ -32,3 +32,21 @@ describe("telemetry searches", () => {
     expect(String(fetchImpl.mock.calls[1]?.[0])).toBe("http://localhost:8080/api/v1/telemetry/health");
   });
 });
+
+describe("stored metrics and own systems", () => {
+  it("sends a metric query's filters and nothing the caller leaves out", async () => {
+    const { analytics, sentBody } = analyticsRecording();
+    const query = { metric: "system.cpu.time", filters: [{ label: "host.name", value: "web-1" }], groupBy: ["state"] };
+    await analytics.queryTelemetryMetric(query);
+    expect(sentBody()).toEqual(query);
+  });
+
+  it("keeps a missing peak apart from zero and reads absent lists as empty", async () => {
+    const answer = { peaks: { cpuCores: 0 }, usage: { source: "own_system", parts: null, events: null } };
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(answer));
+    const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "token", fetch: fetchImpl });
+    const { peaks, usage } = await client.analytics.getTelemetrySystemUsage("system-1");
+    expect([peaks.cpuCores, peaks.memoryBytes]).toEqual([0, undefined]);
+    expect([usage.parts, usage.events]).toEqual([[], []]);
+  });
+});

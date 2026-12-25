@@ -216,6 +216,9 @@ app with `app.signIn`. Send typed app events with
 is due, pauses while the page is hidden and keeps the last reading when a read fails. `client` is
 `custd.appHosting`.
 
+`useTelemetrySystemUsage(client, systemId, range)` and `useTelemetrySystemLive(client, systemId, speed)` do the same for
+one of a client's own systems. There, `client` is `custd.analytics`.
+
 ### Uncertainty models
 
 `ModelEditor` edits a model's quantities (values, ranges, k of n, samples or

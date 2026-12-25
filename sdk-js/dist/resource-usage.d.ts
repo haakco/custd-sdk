@@ -1,4 +1,7 @@
-import type { ResourceUsageLive } from "./app-hosting.js";
+import type { TelemetrySystemLive } from "./analytics-events.js";
+import type { ResourceUsageLive } from "./shared-types.js";
+/** A live reading of a hosted app, or of one of a client's own systems. */
+export type ResourceUsageReading = ResourceUsageLive | TelemetrySystemLive;
 export type WatchResourceUsageOptions = {
     /** Ends the watch, also while it waits or reads. */
     signal?: AbortSignal;
@@ -20,5 +23,7 @@ export declare function resourceUsageIntervalMs(live: Pick<ResourceUsageLive, "i
  * const read = (signal?: AbortSignal) => client.appHosting.usageLive(env, "standard", { signal });
  * for await (const live of watchResourceUsage(read, { signal })) show(live);
  * ```
+ *
+ * To watch one of a client's own systems, read `client.analytics.getTelemetrySystemLive` instead.
  */
-export declare function watchResourceUsage(read: (signal?: AbortSignal) => Promise<ResourceUsageLive>, { signal, onError }?: WatchResourceUsageOptions): AsyncGenerator<ResourceUsageLive, void, undefined>;
+export declare function watchResourceUsage<T extends ResourceUsageReading>(read: (signal?: AbortSignal) => Promise<T>, { signal, onError }?: WatchResourceUsageOptions): AsyncGenerator<T, void, undefined>;

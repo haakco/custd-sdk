@@ -17272,6 +17272,51 @@
         }
       }
     },
+    "/api/v1/admin/tenants/{slug}/metric-series-limit": {
+      "put": {
+        "operationId": "updateMetricSeriesLimit",
+        "summary": "Set how many metric series a client may have active",
+        "parameters": [
+          {
+            "description": "Client slug.",
+            "in": "path",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "description": "Client slug.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MetricSeriesLimitUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricSeriesLimit"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/admin/tenants/{slug}/storage-limit": {
       "put": {
         "operationId": "updateStorageLimit",
@@ -56260,6 +56305,40 @@
           "sourceSlug",
           "text",
           "createdAt"
+        ],
+        "type": "object"
+      },
+      "MetricSeriesLimit": {
+        "additionalProperties": false,
+        "properties": {
+          "companySlug": {
+            "type": "string"
+          },
+          "limit": {
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 100,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "companySlug",
+          "limit"
+        ],
+        "type": "object"
+      },
+      "MetricSeriesLimitUpdateRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "format": "int64",
+            "maximum": 1000000,
+            "minimum": 100,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "limit"
         ],
         "type": "object"
       },

@@ -62,6 +62,21 @@ class LoginAddressLimitUpdateRequest(TypedDict):
     limit: int
 
 
+class MetricSeriesLimit(TypedDict):
+    """Metric series limit."""
+
+    companySlug: str
+    # 100 to 1000000.
+    limit: int
+
+
+class MetricSeriesLimitUpdateRequest(TypedDict):
+    """Metric series limit update request."""
+
+    # 100 to 1000000.
+    limit: int
+
+
 class StorageLimitUpdateRequest(TypedDict):
     """Storage limit update request."""
 
@@ -178,6 +193,16 @@ class TenantAdminClient:
         return decode(
             LoginAddressLimit,
             send(self._api, "PUT", f"/api/v1/admin/tenants/{segment(slug)}/login-address-limit", body=body),
+        )
+
+    def update_metric_series_limit(self, slug: str, body: MetricSeriesLimitUpdateRequest) -> MetricSeriesLimit:
+        """Set how many metric series a client may have active.
+
+        ``slug``: Client slug.
+        """
+        return decode(
+            MetricSeriesLimit,
+            send(self._api, "PUT", f"/api/v1/admin/tenants/{segment(slug)}/metric-series-limit", body=body),
         )
 
     def update_storage_limit(self, slug: str, body: StorageLimitUpdateRequest) -> StorageLimit:

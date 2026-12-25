@@ -119,6 +119,29 @@ for live in custd_sdk::watch_resource_usage(|| client.app_hosting_usage_live(&en
 }
 ```
 
+### Own systems and stored metrics
+
+A client's own hosts, nodes, workloads and containers that send OpenTelemetry metrics can be read without hosting an
+app on Custd. The token needs `events.read`.
+
+- `list_telemetry_systems` lists the systems, `list_telemetry_system_usage` lists up to 50 with their usage and peaks.
+- `get_telemetry_system_usage` reads one system over a window, `get_telemetry_system_live` what it uses right now, in the same types as app usage.
+- `list_telemetry_metrics` and `list_telemetry_metric_labels` find the stored metrics and their label values, `query_telemetry_metric` reads any of them as
+  lines over time. When `omitted_lines` is above zero, narrow the filters or group by fewer labels.
+- `watch_resource_usage` also follows an own system: give it a read of `get_telemetry_system_live`.
+
+```rust
+let answer = client.query_telemetry_metric(&TelemetryMetricQuery {
+    metric: "system.cpu.time".into(),
+    aggregate: Some(TelemetryMetricAggregate::Rate),
+    filters: vec![TelemetryMetricLabelMatch { label: "host.name".into(), value: "web-1".into() }],
+    group_by: vec!["state".into()],
+    ..Default::default()
+})?;
+```
+
+Custd staff set how many metric series a company may store, from 100 to 1000000, with `update_metric_series_limit`.
+
 ### Machine access and request IDs
 
 The `*_machine_access*` calls set what the company's machine credentials may do per feature area.

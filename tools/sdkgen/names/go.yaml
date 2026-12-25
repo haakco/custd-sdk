@@ -958,6 +958,12 @@ operations:
   getTelemetryDependencies: {method: TelemetryDependencies, args: [TelemetryDependenciesOptions]}
   countTelemetryEvents: {method: TelemetryEventCount}
   getTelemetryRuntimeHealth: {method: TelemetryRuntimeHealth, args: [TelemetryRuntimeHealthOptions]}
+  listTelemetryMetrics: {args: [TelemetryMetricListOptions]}
+  listTelemetryMetricLabels: {args: [TelemetryMetricLabelsOptions]}
+  listTelemetrySystems: {args: [TelemetrySystemListOptions]}
+  listTelemetrySystemUsage: {args: [TelemetrySystemUsageListOptions]}
+  getTelemetrySystemUsage: {method: TelemetrySystemUsage}
+  getTelemetrySystemLive: {method: TelemetrySystemLive}
   getTelemetryIncidentContext: {method: TelemetryIncidentContext}
   getTelemetryLogContext: {method: TelemetryLogContext}
   getTelemetryTrace: {method: TelemetryTrace}
@@ -1089,6 +1095,40 @@ operations:
   deleteParser: {method: Delete}
 
 types:
+  # A client's own systems and stored metrics.
+  analytics-api:ClientSystem: TelemetrySystem
+  analytics-api:ClientSystemKind: TelemetrySystemKind
+  analytics-api:ListTelemetrySystemsKind: TelemetrySystemKind
+  analytics-api:ListTelemetrySystemUsageKind: TelemetrySystemKind
+  analytics-api:ClientSystemUsage: TelemetrySystemUsage
+  analytics-api:ClientSystemLive: TelemetrySystemLive
+  analytics-api:MetricInfo: TelemetryMetric
+  analytics-api:MetricInfoKind: TelemetryMetricKind
+  analytics-api:SeriesQueryResultKind: TelemetryMetricKind
+  analytics-api:MetricList: TelemetryMetricList
+  analytics-api:LabelValues: TelemetryMetricLabels
+  analytics-api:LabelMatch: TelemetryMetricLabelMatch
+  analytics-api:SeriesQuery: TelemetryMetricQuery
+  analytics-api:SeriesQueryAggregate: TelemetryMetricAggregate
+  analytics-api:SeriesQueryResultAggregate: TelemetryMetricAggregate
+  analytics-api:SeriesQueryResult: TelemetryMetricSeries
+  analytics-api:SeriesLine: TelemetryMetricLine
+  analytics-api:SeriesPoint: TelemetryMetricPoint
+  analytics-api:SeriesLimits: TelemetryMetricLimits
+  analytics-api:EnvelopeMetricList: TelemetryMetricListEnvelope
+  analytics-api:EnvelopeLabelValues: TelemetryMetricLabelsEnvelope
+  analytics-api:EnvelopeSeriesQueryResult: TelemetryMetricSeriesEnvelope
+  analytics-api:EnvelopeListClientSystem: TelemetrySystemListEnvelope
+  analytics-api:EnvelopeListClientSystemUsage: TelemetrySystemUsageListEnvelope
+  analytics-api:ClientSystemState: ResourceUsageState
+  analytics-api:ResourceUsageLiveState: ResourceUsageState
+  analytics-api:ResourceUsagePartState: ResourceUsageState
+  analytics-api:ResourceUsageLiveSource: ResourceUsageSource
+  analytics-api:ResourceUsageReportSource: ResourceUsageSource
+  analytics-api:GetTelemetrySystemLiveSpeed: ResourceUsageSpeed
+  analytics-api:GetTelemetrySystemUsageRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
+  analytics-api:ListTelemetrySystemUsageRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
+  analytics-api:ResourceUsageReportRange: {name: ResourceUsageRange, values: {"1h": Hour, "6h": SixHours, "24h": Day, "7d": Week, "30d": Month}}
   # What one system uses, whether it is a hosted app or a client's own system.
   admin-api:ResourceUsageLiveSource: ResourceUsageSource
   admin-api:ResourceUsageReportSource: ResourceUsageSource

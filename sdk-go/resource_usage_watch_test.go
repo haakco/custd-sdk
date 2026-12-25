@@ -118,3 +118,25 @@ func TestAppHostingUsageKeepsAMissingReadingApartFromZero(t *testing.T) {
 		t.Fatal("a missing reading or limit read as a number")
 	}
 }
+
+func TestWatchResourceUsageFollowsAnOwnSystem(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := time.Now()
+		reads := 0
+		for live, err := range WatchResourceUsage(t.Context(), func(context.Context) (*TelemetrySystemLive, error) {
+			reads++
+			usage := ResourceUsageLive{NextSampleAt: time.Now().Add(9 * time.Second), IntervalSeconds: 10}
+			return &TelemetrySystemLive{System: TelemetrySystem{Name: "web-1"}, Usage: usage}, nil
+		}) {
+			if err != nil || live.System.Name != "web-1" {
+				t.Fatalf("reading = %+v, %v", live, err)
+			}
+			if reads == 2 {
+				break
+			}
+		}
+		if waited := time.Since(start); waited != 9500*time.Millisecond {
+			t.Fatalf("waited %s", waited)
+		}
+	})
+}

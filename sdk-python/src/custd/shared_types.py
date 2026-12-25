@@ -73,6 +73,12 @@ ReportingFilterOperator = Literal["eq", "neq", "in", "contains"]
 # Finding severity.
 SiteFindingSeverity = Literal["high", "medium", "low", "info"]
 
+# A new sample about every 10, 15 or 30 seconds.
+ResourceUsageSpeed = Literal["fastest", "standard", "relaxed"]
+
+# The window, ending now.
+ResourceUsageRange = Literal["1h", "6h", "24h", "7d", "30d"]
+
 # Input source field.
 AppModelForecastField = Literal["completion_days", "deadline_probability", "rate_per_day"]
 
@@ -258,6 +264,15 @@ ReportingDataFreshness = Literal["unknown", "current", "fresh", "stale", "unavai
 
 # Reporting trust status.
 RenderedReportingTrustStatus = Literal["healthy", "partial", "unavailable", "unknown"]
+
+# Resource usage event kind.
+ResourceUsageEventKind = Literal["deployment", "restart", "throttled", "oomKill"]
+
+# Resource usage live source.
+ResourceUsageSource = Literal["hosted_app", "own_system"]
+
+# Resource usage live state.
+ResourceUsageState = Literal["measured", "partial", "stale", "unavailable"]
 
 # Rounding policy mode.
 RoundingMode = Literal["half_up", "half_even", "down", "up"]
@@ -1414,6 +1429,80 @@ class RenderedWidgetData(TypedDict):
     trust: NotRequired[RenderedReportingTrust]
     visual: NotRequired[RenderedVisualResult]
     warnings: NotRequired[list[str]]
+
+
+class ResourceUsageEvent(TypedDict):
+    """Resource usage event."""
+
+    time: str
+    kind: ResourceUsageEventKind
+    label: str
+
+
+class ResourceUsageLimits(TypedDict):
+    """Resource usage limits."""
+
+    cpuCores: NotRequired[float]
+    memoryBytes: NotRequired[float]
+    storageBytes: NotRequired[float]
+
+
+class ResourceUsagePoint(TypedDict):
+    """Resource usage point."""
+
+    time: str
+    cpuCores: NotRequired[float]
+    # The highest CPU inside the step this point covers.
+    cpuPeakCores: NotRequired[float]
+    memoryBytes: NotRequired[float]
+    # The highest memory inside the step this point covers.
+    memoryPeakBytes: NotRequired[float]
+    networkReceivedBytesPerSec: NotRequired[float]
+    networkSentBytesPerSec: NotRequired[float]
+    storageUsedBytes: NotRequired[float]
+
+
+class ResourceUsagePart(TypedDict):
+    """Resource usage part."""
+
+    # Stable within one system.
+    key: str
+    label: str
+    kind: str
+    state: ResourceUsageState
+    current: ResourceUsagePoint
+    limits: ResourceUsageLimits
+    # Oldest first; only in a report.
+    history: NotRequired[list[ResourceUsagePoint]]
+    measuredAt: NotRequired[str]
+
+
+class ResourceUsageLive(TypedDict):
+    """Resource usage live."""
+
+    source: ResourceUsageSource
+    state: ResourceUsageState
+    # Ask again at this time; asking sooner answers the same sample.
+    nextSampleAt: str
+    intervalSeconds: int
+    total: ResourceUsagePart
+    parts: list[ResourceUsagePart]
+    # The last few minutes, oldest first, to start a live chart.
+    recent: list[ResourceUsagePoint]
+    measuredAt: NotRequired[str]
+
+
+class ResourceUsageReport(TypedDict):
+    """Resource usage report."""
+
+    source: ResourceUsageSource
+    range: ResourceUsageRange
+    start: str
+    end: str
+    stepSeconds: int
+    total: ResourceUsagePart
+    parts: list[ResourceUsagePart]
+    events: list[ResourceUsageEvent]
 
 
 class RollupDimensionProfile(TypedDict):

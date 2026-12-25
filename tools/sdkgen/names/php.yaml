@@ -831,6 +831,10 @@ operations:
   getTelemetryDependencies: {method: telemetryDependencies}
   countTelemetryEvents: {method: telemetryEventCount}
   getTelemetryRuntimeHealth: {method: telemetryRuntimeHealth, objects: {query: {class: Analytics\Telemetry\RuntimeHealthQuery, names: {service: serviceName, route: route, windowHours: windowHours}}}}
+  getTelemetrySystemUsage: {method: telemetrySystemUsage}
+  getTelemetrySystemLive: {method: telemetrySystemLive}
+  listTelemetrySystems: {objects: {query: {class: Analytics\Telemetry\SystemListQuery, names: {search: search, kind: kind, environment: environment, cursor: cursor, limit: limit}}}}
+  listTelemetrySystemUsage: {objects: {query: {class: Analytics\Telemetry\SystemUsageListQuery, names: {search: search, kind: kind, environment: environment, range: range, cursor: cursor, limit: limit}}}}
   getTelemetryIncidentContext: {method: telemetryIncidentContext}
   getTelemetryLogContext: {method: telemetryLogContext}
   searchTelemetryLogs: {args: [filter=body]}
@@ -949,6 +953,48 @@ operations:
   deleteParser: {method: delete}
 
 types:
+  # A client's own systems and stored metrics.
+  analytics-api:ClientSystem: Analytics\Telemetry\System
+  analytics-api:ClientSystemKind: Analytics\Telemetry\SystemKind
+  analytics-api:ListTelemetrySystemsKind: Analytics\Telemetry\SystemKind
+  analytics-api:ListTelemetrySystemUsageKind: Analytics\Telemetry\SystemKind
+  analytics-api:ClientSystemUsage: Analytics\Telemetry\SystemUsage
+  analytics-api:ClientSystemLive: Analytics\Telemetry\SystemLive
+  analytics-api:MetricInfo: Analytics\Telemetry\Metric
+  analytics-api:MetricInfoKind: Analytics\Telemetry\MetricKind
+  analytics-api:SeriesQueryResultKind: Analytics\Telemetry\MetricKind
+  analytics-api:MetricList: Analytics\Telemetry\MetricList
+  analytics-api:LabelValues: Analytics\Telemetry\MetricLabels
+  analytics-api:LabelMatch: Analytics\Telemetry\MetricLabelMatch
+  analytics-api:SeriesQuery: Analytics\Telemetry\MetricQuery
+  analytics-api:SeriesQueryAggregate: Analytics\Telemetry\MetricAggregate
+  analytics-api:SeriesQueryResultAggregate: Analytics\Telemetry\MetricAggregate
+  analytics-api:SeriesQueryResult: Analytics\Telemetry\MetricSeries
+  analytics-api:SeriesLine: Analytics\Telemetry\MetricLine
+  analytics-api:SeriesPoint: Analytics\Telemetry\MetricPoint
+  analytics-api:SeriesLimits: Analytics\Telemetry\MetricLimits
+  analytics-api:EnvelopeMetricList: Analytics\Telemetry\MetricListResponse
+  analytics-api:EnvelopeLabelValues: Analytics\Telemetry\MetricLabelsResponse
+  analytics-api:EnvelopeSeriesQueryResult: Analytics\Telemetry\MetricSeriesResponse
+  analytics-api:EnvelopeListClientSystem: Analytics\Telemetry\SystemListResponse
+  analytics-api:EnvelopeListClientSystemUsage: Analytics\Telemetry\SystemUsageListResponse
+  analytics-api:ClientSystemState: ResourceUsage\State
+  analytics-api:ResourceUsageLiveState: ResourceUsage\State
+  analytics-api:ResourceUsagePartState: ResourceUsage\State
+  analytics-api:ResourceUsageLiveSource: ResourceUsage\Source
+  analytics-api:ResourceUsageReportSource: ResourceUsage\Source
+  analytics-api:GetTelemetrySystemLiveSpeed: ResourceUsage\Speed
+  analytics-api:ResourceUsageEventKind: ResourceUsage\EventKind
+  analytics-api:ResourceUsageEvent: ResourceUsage\Event
+  analytics-api:ResourceUsageLimits: ResourceUsage\Limits
+  analytics-api:ResourceUsageLive: ResourceUsage\Live
+  analytics-api:ResourceUsagePart: ResourceUsage\Part
+  analytics-api:ResourceUsagePeaks: ResourceUsage\Peaks
+  analytics-api:ResourceUsagePoint: ResourceUsage\Point
+  analytics-api:ResourceUsageReport: ResourceUsage\Report
+  analytics-api:GetTelemetrySystemUsageRange: {name: ResourceUsage\Range, values: {"1h": HOUR, "6h": SIX_HOURS, "24h": DAY, "7d": WEEK, "30d": MONTH}}
+  analytics-api:ListTelemetrySystemUsageRange: {name: ResourceUsage\Range, values: {"1h": HOUR, "6h": SIX_HOURS, "24h": DAY, "7d": WEEK, "30d": MONTH}}
+  analytics-api:ResourceUsageReportRange: {name: ResourceUsage\Range, values: {"1h": HOUR, "6h": SIX_HOURS, "24h": DAY, "7d": WEEK, "30d": MONTH}}
   # What one system uses, whether it is a hosted app or a client's own system.
   admin-api:ResourceUsageLiveSource: ResourceUsage\Source
   admin-api:ResourceUsageReportSource: ResourceUsage\Source

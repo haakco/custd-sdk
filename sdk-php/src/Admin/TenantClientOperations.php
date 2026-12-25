@@ -10,6 +10,8 @@ use HaakCo\Custd\Admin\Tenant\DataSpaceEntitlementState;
 use HaakCo\Custd\Admin\Tenant\DataSpaceEntitlementUpdateRequest;
 use HaakCo\Custd\Admin\Tenant\LoginAddressLimit;
 use HaakCo\Custd\Admin\Tenant\LoginAddressLimitUpdateRequest;
+use HaakCo\Custd\Admin\Tenant\MetricSeriesLimit;
+use HaakCo\Custd\Admin\Tenant\MetricSeriesLimitUpdateRequest;
 use HaakCo\Custd\Admin\Tenant\StorageLimit;
 use HaakCo\Custd\Admin\Tenant\StorageLimitUpdateRequest;
 use HaakCo\Custd\Admin\Tenant\Tenant;
@@ -127,6 +129,20 @@ trait TenantClientOperations
         return LoginAddressLimit::fromPayload($this->http->object(
             'PUT',
             '/api/v1/admin/tenants/' . Path::segment($slug) . '/login-address-limit',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Set how many metric series a client may have active.
+     *
+     * @param string $slug Client slug.
+     */
+    public function updateMetricSeriesLimit(string $slug, MetricSeriesLimitUpdateRequest $request): MetricSeriesLimit
+    {
+        return MetricSeriesLimit::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/admin/tenants/' . Path::segment($slug) . '/metric-series-limit',
             body: $request->serialise(),
         ));
     }

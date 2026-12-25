@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ResourceUsageLive } from "./app-hosting.js";
+import type { TelemetrySystemLive } from "./analytics-events.js";
 import { CustdClient } from "./index.js";
 import { resourceUsageDelayMs, watchResourceUsage } from "./resource-usage.js";
+import type { ResourceUsageLive } from "./shared-types.js";
 
 const NOW = Date.parse("2026-12-25T10:00:00Z");
 const env = { companySlug: "acme", projectEnvironmentUuid: "env-1" };
@@ -57,6 +58,25 @@ describe("watchResourceUsage", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("follows one of a client's own systems by its usage", async () => {
+    const system: TelemetrySystemLive["system"] = {
+      id: "system-1",
+      kind: "host",
+      name: "web-1",
+      state: "measured",
+      lastSeenAt: new Date(NOW).toISOString(),
+    };
+    const read = vi.fn(async (): Promise<TelemetrySystemLive> => ({ system, usage: live(9_000) }));
+    const watch = watchResourceUsage(read);
+    expect((await watch.next()).value?.system.name).toBe("web-1");
+    const second = watch.next();
+    await vi.advanceTimersByTimeAsync(9_499);
+    expect(read).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
+    await second;
+    expect(read).toHaveBeenCalledTimes(2);
+  });
+
   it("throws a failed read when nothing handles it", async () => {
     const watch = watchResourceUsage(async () => {
       throw new Error("hosting unavailable");
@@ -66,7 +86,7 @@ describe("watchResourceUsage", () => {
 
   it("reports a failed read to onError and goes on after the interval", async () => {
     const onError = vi.fn();
-    const read = vi.fn().mockRejectedValueOnce(new Error("hosting unavailable"));
+    const read = vi.fn<() => Promise<ResourceUsageLive>>().mockRejectedValueOnce(new Error("hosting unavailable"));
     read.mockImplementation(async () => live(9_000));
     const first = watchResourceUsage(read, { onError }).next();
     await vi.advanceTimersByTimeAsync(14_999);

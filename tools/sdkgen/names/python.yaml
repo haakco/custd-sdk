@@ -838,6 +838,7 @@ operations:
   queryReporting: {method: query, check: rendered_widget}
   getTelemetryDependencies: {args: ['*', from_time=from, to_time=to]}
   countTelemetryEvents: {method: telemetry_event_count, args: [date, '*', event_type]}
+  listTelemetryMetricLabels: {args: [metric, '*', label, limit]}
   exportBillingAccounting: {method: read_accounting_export, group: {argument: request, type: AccountingExportRequest}, args: [request]}
   revokeMerchantAccount: {method: revoke_merchant}
   getMerchantAccount: {method: get_merchant}
@@ -951,6 +952,40 @@ operations:
   rotateSiteMobileErrorKey: {args: [site_uuid, key_uuid, 'body=body?', '*', company_slug], prepare: key_overlap}
 
 types:
+  # A client's own systems and stored metrics.
+  analytics-api:ClientSystem: TelemetrySystem
+  analytics-api:ClientSystemKind: TelemetrySystemKind
+  analytics-api:ListTelemetrySystemsKind: TelemetrySystemKind
+  analytics-api:ListTelemetrySystemUsageKind: TelemetrySystemKind
+  analytics-api:ClientSystemUsage: TelemetrySystemUsage
+  analytics-api:ClientSystemLive: TelemetrySystemLive
+  analytics-api:MetricInfo: TelemetryMetric
+  analytics-api:MetricInfoKind: TelemetryMetricKind
+  analytics-api:SeriesQueryResultKind: TelemetryMetricKind
+  analytics-api:MetricList: TelemetryMetricList
+  analytics-api:LabelValues: TelemetryMetricLabels
+  analytics-api:LabelMatch: TelemetryMetricLabelMatch
+  analytics-api:SeriesQuery: TelemetryMetricQuery
+  analytics-api:SeriesQueryAggregate: TelemetryMetricAggregate
+  analytics-api:SeriesQueryResultAggregate: TelemetryMetricAggregate
+  analytics-api:SeriesQueryResult: TelemetryMetricSeries
+  analytics-api:SeriesLine: TelemetryMetricLine
+  analytics-api:SeriesPoint: TelemetryMetricPoint
+  analytics-api:SeriesLimits: TelemetryMetricLimits
+  analytics-api:EnvelopeMetricList: TelemetryMetricListResponse
+  analytics-api:EnvelopeLabelValues: TelemetryMetricLabelsResponse
+  analytics-api:EnvelopeSeriesQueryResult: TelemetryMetricSeriesResponse
+  analytics-api:EnvelopeListClientSystem: TelemetrySystemListResponse
+  analytics-api:EnvelopeListClientSystemUsage: TelemetrySystemUsageListResponse
+  analytics-api:ClientSystemState: ResourceUsageState
+  analytics-api:ResourceUsageLiveState: ResourceUsageState
+  analytics-api:ResourceUsagePartState: ResourceUsageState
+  analytics-api:ResourceUsageLiveSource: ResourceUsageSource
+  analytics-api:ResourceUsageReportSource: ResourceUsageSource
+  analytics-api:GetTelemetrySystemLiveSpeed: ResourceUsageSpeed
+  analytics-api:GetTelemetrySystemUsageRange: ResourceUsageRange
+  analytics-api:ListTelemetrySystemUsageRange: ResourceUsageRange
+  analytics-api:ResourceUsageReportRange: ResourceUsageRange
   # What one system uses, whether it is a hosted app or a client's own system.
   admin-api:ResourceUsageLiveSource: ResourceUsageSource
   admin-api:ResourceUsageReportSource: ResourceUsageSource

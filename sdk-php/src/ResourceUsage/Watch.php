@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\ResourceUsage;
 
+use HaakCo\Custd\Analytics\Telemetry\SystemLive;
+
 /** Watches what a hosted app or a client's own system uses right now. */
 final class Watch
 {
@@ -24,12 +26,15 @@ final class Watch
      *
      *     foreach (Watch::live(fn () => $client->appHosting()->usageLive($environment)) as $live) { … }
      *
-     * @param callable(): Live $read
+     * To watch one of a client's own systems, read `analyticsReads()->telemetrySystemLive()` instead.
+     *
+     * @template T of Live|SystemLive
+     * @param callable(): T $read
      * @param (callable(): bool)|null $stopped Asked before each read and every second while it waits.
      * @param (callable(\Throwable): void)|null $onError Receives a failed read; the watch then goes on after one
      *                                                   interval. Without it, a failed read throws.
      * @param (callable(int): void)|null $sleeper Sleeps this many milliseconds, in place of `usleep`.
-     * @return \Generator<int, Live, mixed, void>
+     * @return \Generator<int, T, mixed, void>
      */
     public static function live(
         callable $read,
@@ -40,10 +45,11 @@ final class Watch
         $sleeper ??= static fn (int $delayMs) => usleep($delayMs * 1_000);
         $intervalMs = self::FIRST_INTERVAL_MS;
         while ($stopped === null || !$stopped()) {
-            $live = null;
+            $reading = null;
             $delayMs = $intervalMs;
             try {
-                $live = $read();
+                $reading = $read();
+                $live = $reading instanceof SystemLive ? $reading->usage : $reading;
                 $intervalMs = self::intervalMs($live);
                 $delayMs = self::delayMs($live, new \DateTimeImmutable());
             } catch (\Throwable $error) {
@@ -52,8 +58,8 @@ final class Watch
                 }
                 $onError($error);
             }
-            if ($live !== null) {
-                yield $live;
+            if ($reading !== null) {
+                yield $reading;
             }
             self::pause($delayMs, $stopped, $sleeper);
         }

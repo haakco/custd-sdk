@@ -5,8 +5,10 @@ from __future__ import annotations
 import threading
 from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
+from typing import TypeVar, cast
 
-from .app_hosting import ResourceUsageLive
+from .analytics_events import TelemetrySystemLive
+from .shared_types import ResourceUsageLive
 
 __all__ = ["watch_resource_usage"]
 
@@ -17,16 +19,20 @@ _FIRST_INTERVAL_SECONDS = 15
 # Gives a sample time to arrive before it is asked for.
 _SETTLE_SECONDS = 0.5
 
+_Reading = TypeVar("_Reading", ResourceUsageLive, TelemetrySystemLive)
+
 
 def watch_resource_usage(
-    read: Callable[[], ResourceUsageLive],
+    read: Callable[[], _Reading],
     *,
     stop: threading.Event | None = None,
     on_error: Callable[[Exception], None] | None = None,
-) -> Iterator[ResourceUsageLive]:
+) -> Iterator[_Reading]:
     """Read live usage now and again each time a new sample is due, until ``stop`` is set or the loop is left.
 
     ``for live in watch_resource_usage(lambda: client.app_hosting.usage_live(env), stop=stop): ...``
+
+    To watch one of a client's own systems, read ``client.analytics.get_telemetry_system_live`` instead.
 
     ``stop``: Set it from another thread to end the watch at once, also while it waits.
     ``on_error``: Receives a failed read; the watch then goes on after one interval. Without it, a failed read raises.
@@ -35,17 +41,24 @@ def watch_resource_usage(
     interval: float = _FIRST_INTERVAL_SECONDS
     while not stopped.is_set():
         try:
-            live = read()
+            reading = read()
         except Exception as error:
             if on_error is None:
                 raise
             on_error(error)
             delay = interval
         else:
+            live = _usage(reading)
             interval = _interval_seconds(live)
             delay = _delay_seconds(live, datetime.now(UTC))
-            yield live
+            yield reading
         stopped.wait(delay)
+
+
+def _usage(reading: ResourceUsageLive | TelemetrySystemLive) -> ResourceUsageLive:
+    if "usage" in reading:
+        return cast(TelemetrySystemLive, reading)["usage"]
+    return reading
 
 
 def _delay_seconds(live: ResourceUsageLive, now: datetime) -> float:

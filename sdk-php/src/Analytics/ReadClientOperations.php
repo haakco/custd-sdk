@@ -14,16 +14,28 @@ use HaakCo\Custd\Analytics\Telemetry\IncidentRequest;
 use HaakCo\Custd\Analytics\Telemetry\LogContextRequest;
 use HaakCo\Custd\Analytics\Telemetry\LogFilter;
 use HaakCo\Custd\Analytics\Telemetry\LogSearchResponse;
+use HaakCo\Custd\Analytics\Telemetry\MetricLabelsResponse;
+use HaakCo\Custd\Analytics\Telemetry\MetricListResponse;
+use HaakCo\Custd\Analytics\Telemetry\MetricQuery;
+use HaakCo\Custd\Analytics\Telemetry\MetricSeriesResponse;
 use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthQuery;
 use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthResponse;
 use HaakCo\Custd\Analytics\Telemetry\SavedQuery;
 use HaakCo\Custd\Analytics\Telemetry\SavedQueryListResponse;
 use HaakCo\Custd\Analytics\Telemetry\SavedQueryRequest;
 use HaakCo\Custd\Analytics\Telemetry\ServiceDependencyListResponse;
+use HaakCo\Custd\Analytics\Telemetry\SystemListQuery;
+use HaakCo\Custd\Analytics\Telemetry\SystemListResponse;
+use HaakCo\Custd\Analytics\Telemetry\SystemLive;
+use HaakCo\Custd\Analytics\Telemetry\SystemUsage;
+use HaakCo\Custd\Analytics\Telemetry\SystemUsageListQuery;
+use HaakCo\Custd\Analytics\Telemetry\SystemUsageListResponse;
 use HaakCo\Custd\Analytics\Telemetry\TraceDetailResponse;
 use HaakCo\Custd\Analytics\Telemetry\TraceFilter;
 use HaakCo\Custd\Analytics\Telemetry\TraceSearchResponse;
 use HaakCo\Custd\Path;
+use HaakCo\Custd\ResourceUsage\Range;
+use HaakCo\Custd\ResourceUsage\Speed;
 
 /**
  * Analytics queries.
@@ -136,6 +148,56 @@ trait ReadClientOperations
     }
 
     /**
+     * List metrics and how many series are stored.
+     *
+     * @param string|null $search Part of a name, in any case.
+     * @param string|null $cursor The cursor of the page before.
+     * @param int|null $limit 1 to 1000. Default 200.
+     */
+    public function listTelemetryMetrics(
+        ?string $search = null,
+        ?string $cursor = null,
+        ?int $limit = null,
+    ): MetricListResponse {
+        return MetricListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/telemetry/metrics',
+            ['search' => $search, 'cursor' => $cursor, 'limit' => $limit],
+        ));
+    }
+
+    /**
+     * List a metric's labels or one label's values.
+     *
+     * @param string $metric Metric name.
+     * @param string|null $label List the values of this label; omitted lists label names.
+     * @param int|null $limit 1 to 1000. Default 200.
+     */
+    public function listTelemetryMetricLabels(
+        string $metric,
+        ?string $label = null,
+        ?int $limit = null,
+    ): MetricLabelsResponse {
+        return MetricLabelsResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/telemetry/metrics/labels',
+            ['metric' => $metric, 'label' => $label, 'limit' => $limit],
+        ));
+    }
+
+    /**
+     * Read one metric over time.
+     */
+    public function queryTelemetryMetric(MetricQuery $request): MetricSeriesResponse
+    {
+        return MetricSeriesResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/telemetry/metrics/query',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
      * Save a telemetry query.
      */
     public function upsertTelemetrySavedQuery(SavedQueryRequest $request): SavedQuery
@@ -161,6 +223,58 @@ trait ReadClientOperations
     public function deleteTelemetrySavedQuery(string $queryUuid): void
     {
         $this->http->none('DELETE', '/api/v1/telemetry/saved-queries/' . Path::segment($queryUuid));
+    }
+
+    /**
+     * Report up to 50 systems' usage with peaks, in steps of an hour or more.
+     */
+    public function listTelemetrySystemUsage(?SystemUsageListQuery $query = null): SystemUsageListResponse
+    {
+        return SystemUsageListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/telemetry/system-usage',
+            ['search' => $query?->search, 'cursor' => $query?->cursor, 'kind' => $query?->kind, 'environment' => $query?->environment, 'limit' => $query?->limit, 'range' => $query?->range],
+        ));
+    }
+
+    /**
+     * List the systems that send metrics.
+     */
+    public function listTelemetrySystems(?SystemListQuery $query = null): SystemListResponse
+    {
+        return SystemListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/telemetry/systems',
+            ['search' => $query?->search, 'cursor' => $query?->cursor, 'kind' => $query?->kind, 'environment' => $query?->environment, 'limit' => $query?->limit],
+        ));
+    }
+
+    /**
+     * Read one system's newest resource usage.
+     *
+     * @param Speed::*|null $speed About every 10, 15 or 30 seconds. Default standard.
+     */
+    public function telemetrySystemLive(string $systemId, ?string $speed = null): SystemLive
+    {
+        return SystemLive::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/telemetry/systems/' . Path::segment($systemId) . '/live',
+            ['speed' => $speed],
+        ));
+    }
+
+    /**
+     * Report one system's resource usage.
+     *
+     * @param Range::*|null $range Default 24h.
+     */
+    public function telemetrySystemUsage(string $systemId, ?string $range = null): SystemUsage
+    {
+        return SystemUsage::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/telemetry/systems/' . Path::segment($systemId) . '/usage',
+            ['range' => $range],
+        ));
     }
 
     /**
