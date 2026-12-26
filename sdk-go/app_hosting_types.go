@@ -630,12 +630,12 @@ type AppHostingPrivateAccessConnectorTarget struct {
 	ConnectorUUID   string `json:"connectorUuid"`
 	WorkloadUUID    string `json:"workloadUuid"`
 	Label           string `json:"label"`
+	CreatedAt       string `json:"createdAt"`
 	TargetIP        string `json:"targetIp"`
 	ListenPort      int64  `json:"listenPort"`
 	RemoteHost      string `json:"remoteHost"`
 	RemotePort      int64  `json:"remotePort"`
 	Protocol        string `json:"protocol"`
-	CreatedAt       string `json:"createdAt"`
 }
 
 type AppHostingPrivateAccessConnectorTargetList struct {
@@ -775,6 +775,12 @@ type AppHostingPrivateAccessGrantList struct {
 }
 
 type AppHostingPrivateAccessOverview struct {
+	Databases           []AppHostingPrivateAccessDatabaseOption  `json:"databases"`
+	Devices             []AppHostingPrivateAccessDevice          `json:"devices"`
+	Targets             []AppHostingPrivateAccessTarget          `json:"targets"`
+	Grants              []AppHostingPrivateAccessGrant           `json:"grants"`
+	Connectors          []AppHostingPrivateAccessConnector       `json:"connectors"`
+	ConnectorTargets    []AppHostingPrivateAccessConnectorTarget `json:"connectorTargets"`
 	EnvironmentUUID     string                                   `json:"environmentUuid"`
 	EnvironmentName     string                                   `json:"environmentName"`
 	EndpointHostname    *string                                  `json:"endpointHostname"`
@@ -790,12 +796,6 @@ type AppHostingPrivateAccessOverview struct {
 	TargetCount         int64                                    `json:"targetCount"`
 	GrantCount          int64                                    `json:"grantCount"`
 	ConnectorCount      int64                                    `json:"connectorCount"`
-	Databases           []AppHostingPrivateAccessDatabaseOption  `json:"databases"`
-	Devices             []AppHostingPrivateAccessDevice          `json:"devices"`
-	Targets             []AppHostingPrivateAccessTarget          `json:"targets"`
-	Grants              []AppHostingPrivateAccessGrant           `json:"grants"`
-	Connectors          []AppHostingPrivateAccessConnector       `json:"connectors"`
-	ConnectorTargets    []AppHostingPrivateAccessConnectorTarget `json:"connectorTargets"`
 	DefaultWorkloadUUID string                                   `json:"defaultWorkloadUuid,omitempty"`
 }
 
@@ -807,17 +807,17 @@ type AppHostingPrivateAccessRevokeOwnerRequest struct {
 type AppHostingPrivateAccessTarget struct {
 	UUID               string                                     `json:"uuid"`
 	EnvironmentUUID    string                                     `json:"environmentUuid"`
-	Kind               AppHostingPrivateAccessTargetKind          `json:"kind"`
-	TargetIP           string                                     `json:"targetIp"`
-	Protocol           AppHostingPrivateAccessTargetProtocol      `json:"protocol"`
-	Port               int64                                      `json:"port"`
-	AccessMode         string                                     `json:"accessMode"`
 	DatabaseUUID       *string                                    `json:"databaseUuid"`
 	WorkloadUUID       *string                                    `json:"workloadUuid"`
 	Hostname           *string                                    `json:"hostname"`
 	PortName           *string                                    `json:"portName"`
 	DatabaseConnection *AppHostingPrivateAccessDatabaseConnection `json:"databaseConnection"`
 	CreatedAt          string                                     `json:"createdAt"`
+	Kind               AppHostingPrivateAccessTargetKind          `json:"kind"`
+	TargetIP           string                                     `json:"targetIp"`
+	Protocol           AppHostingPrivateAccessTargetProtocol      `json:"protocol"`
+	Port               int64                                      `json:"port"`
+	AccessMode         string                                     `json:"accessMode"`
 }
 
 type AppHostingPrivateAccessTargetKind string

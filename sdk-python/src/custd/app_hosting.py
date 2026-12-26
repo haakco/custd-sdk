@@ -771,12 +771,12 @@ class AppHostingPrivateAccessConnectorTarget(TypedDict):
     connectorUuid: str
     workloadUuid: str
     label: str
+    createdAt: str
     targetIp: str
     listenPort: int
     remoteHost: str
     remotePort: int
     protocol: str
-    createdAt: str
 
 
 class AppHostingPrivateAccessConnectorTargetList(TypedDict):
@@ -920,22 +920,28 @@ class AppHostingPrivateAccessTarget(TypedDict):
 
     uuid: str
     environmentUuid: str
-    kind: AppHostingPrivateAccessTargetKind
-    targetIp: str
-    protocol: AppHostingPrivateAccessTargetProtocol
-    port: int
-    accessMode: str
     databaseUuid: str | None
     workloadUuid: str | None
     hostname: str | None
     portName: str | None
     databaseConnection: AppHostingPrivateAccessDatabaseConnection | None
     createdAt: str
+    kind: AppHostingPrivateAccessTargetKind
+    targetIp: str
+    protocol: AppHostingPrivateAccessTargetProtocol
+    port: int
+    accessMode: str
 
 
 class AppHostingPrivateAccessOverview(TypedDict):
     """App hosting private access overview."""
 
+    databases: list[AppHostingPrivateAccessDatabaseOption]
+    devices: list[AppHostingPrivateAccessDevice]
+    targets: list[AppHostingPrivateAccessTarget]
+    grants: list[AppHostingPrivateAccessGrant]
+    connectors: list[AppHostingPrivateAccessConnector]
+    connectorTargets: list[AppHostingPrivateAccessConnectorTarget]
     environmentUuid: str
     environmentName: str
     endpointHostname: str | None
@@ -951,12 +957,6 @@ class AppHostingPrivateAccessOverview(TypedDict):
     targetCount: int
     grantCount: int
     connectorCount: int
-    databases: list[AppHostingPrivateAccessDatabaseOption]
-    devices: list[AppHostingPrivateAccessDevice]
-    targets: list[AppHostingPrivateAccessTarget]
-    grants: list[AppHostingPrivateAccessGrant]
-    connectors: list[AppHostingPrivateAccessConnector]
-    connectorTargets: list[AppHostingPrivateAccessConnectorTarget]
     defaultWorkloadUuid: NotRequired[str]
 
 

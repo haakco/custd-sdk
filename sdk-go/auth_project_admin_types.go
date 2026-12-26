@@ -1132,11 +1132,11 @@ func (v CreateClientReleaseRequest) MarshalJSON() ([]byte, error) {
 type CreateKeyRequest struct {
 	// Human-readable key name. 1 to 128 characters.
 	Name string `json:"name"`
-	// Acting user; required for machines. At most 512 characters.
-	ActorSubject string `json:"actorSubject,omitempty"`
+	// Optional creator subject or label. At most 128 characters.
+	CreatedBy string `json:"createdBy,omitempty"`
 	// Optional UTC expiration timestamp.
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
-	// Scopes, each a permission the actor holds. At most 32 items.
+	// Optional application scopes granted. At most 32 items.
 	Scopes []string `json:"scopes,omitzero"`
 }
 
@@ -1839,16 +1839,12 @@ func (v OrgInvitationCreated) GoString() string { return v.String() }
 func (v OrgInvitationCreated) LogValue() slog.Value { return slog.StringValue(v.String()) }
 
 type OrgMember struct {
-	MembershipID string `json:"membershipId"`
-	Subject      string `json:"subject"`
-	// Whether the member proved they own it. Never match on an unverified one.
-	EmailVerified bool      `json:"emailVerified"`
-	Role          string    `json:"role"`
-	Roles         []string  `json:"roles"`
-	Permissions   []string  `json:"permissions"`
-	JoinedAt      time.Time `json:"joinedAt"`
-	// Primary sign-in address. Absent when the directory holds none.
-	Email string `json:"email,omitempty"`
+	MembershipID string    `json:"membershipId"`
+	Subject      string    `json:"subject"`
+	Role         string    `json:"role"`
+	Roles        []string  `json:"roles"`
+	Permissions  []string  `json:"permissions"`
+	JoinedAt     time.Time `json:"joinedAt"`
 }
 
 type OrgMemberListResponse struct {

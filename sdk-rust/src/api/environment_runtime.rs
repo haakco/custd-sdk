@@ -54,14 +54,14 @@ pub struct CreateKeyRequest {
     /// Human-readable key name.
     /// 1 to 128 characters.
     pub name: String,
-    /// Acting user; required for machines.
-    /// At most 512 characters.
+    /// Optional creator subject or label.
+    /// At most 128 characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub actor_subject: Option<String>,
+    pub created_by: Option<String>,
     /// Optional UTC expiration timestamp.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_at: Option<String>,
-    /// Scopes, each a permission the actor holds.
+    /// Optional application scopes granted.
     /// At most 32 items.
     #[serde(
         default,
@@ -371,17 +371,12 @@ impl fmt::Debug for OrgInvitationCreated {
 pub struct OrgMember {
     pub membership_id: String,
     pub subject: String,
-    /// Whether the member proved they own it. Never match on an unverified one.
-    pub email_verified: bool,
     pub role: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub roles: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub permissions: Vec<String>,
     pub joined_at: String,
-    /// Primary sign-in address. Absent when the directory holds none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email: Option<String>,
 }
 
 /// Org member list response.
@@ -852,23 +847,18 @@ impl CustdClient {
         environment_id: &str,
         organisation_id: &str,
         key_id: &str,
-        actor_subject: Option<&str>,
     ) -> Result<()> {
-        let path = api_path(
-            format!(
-                "/api/v1/admin/environments/{}/organisations/{}/api-keys/{}",
-                path_value(environment_id)?,
-                path_value(organisation_id)?,
-                path_value(key_id)?
-            ),
-            &[("actorSubject", actor_subject.map(str::to_owned))],
-            None,
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/api-keys/{}",
+            path_value(environment_id)?,
+            path_value(organisation_id)?,
+            path_value(key_id)?
         );
         self.call(Method::Delete, &path, NO_BODY)
             .map(|_: IgnoredAny| ())
     }
 
-    /// List an organisation's audit events.
+    /// List organisation-scoped application audit events.
     pub fn list_environment_org_audit_events(
         &self,
         environment_id: &str,
@@ -945,17 +935,12 @@ impl CustdClient {
         environment_id: &str,
         organisation_id: &str,
         invitation_id: &str,
-        actor_subject: Option<&str>,
     ) -> Result<()> {
-        let path = api_path(
-            format!(
-                "/api/v1/admin/environments/{}/organisations/{}/invitations/{}",
-                path_value(environment_id)?,
-                path_value(organisation_id)?,
-                path_value(invitation_id)?
-            ),
-            &[("actorSubject", actor_subject.map(str::to_owned))],
-            None,
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/invitations/{}",
+            path_value(environment_id)?,
+            path_value(organisation_id)?,
+            path_value(invitation_id)?
         );
         self.call(Method::Delete, &path, NO_BODY)
             .map(|_: IgnoredAny| ())

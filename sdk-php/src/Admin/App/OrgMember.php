@@ -16,8 +16,6 @@ final readonly class OrgMember
     /**
      * @param list<string> $permissions
      * @param list<string> $roles
-     * @param bool $emailVerified Whether the member proved they own it. Never match on an unverified one.
-     * @param string|null $email Primary sign-in address. Absent when the directory holds none.
      */
     public function __construct(
         public string $joinedAt,
@@ -26,8 +24,6 @@ final readonly class OrgMember
         public string $role,
         public array $roles,
         public string $subject,
-        public bool $emailVerified,
-        public ?string $email = null,
     ) {
     }
 
@@ -40,8 +36,6 @@ final readonly class OrgMember
             Fields::string($payload, 'role'),
             Fields::strings($payload, 'roles'),
             Fields::string($payload, 'subject'),
-            Fields::boolean($payload, 'emailVerified'),
-            Fields::optionalString($payload, 'email'),
         );
     }
 }

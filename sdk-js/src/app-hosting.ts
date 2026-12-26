@@ -563,12 +563,12 @@ export type AppHostingPrivateAccessConnectorTarget = {
   connectorUuid: string;
   workloadUuid: string;
   label: string;
+  createdAt: string;
   targetIp: string;
   listenPort: number;
   remoteHost: string;
   remotePort: number;
   protocol: string;
-  createdAt: string;
 };
 
 /** App hosting private access connector target list. */
@@ -706,6 +706,12 @@ export type AppHostingPrivateAccessGrantList = {
 
 /** App hosting private access overview. */
 export type AppHostingPrivateAccessOverview = {
+  databases: AppHostingPrivateAccessDatabaseOption[];
+  devices: AppHostingPrivateAccessDevice[];
+  targets: AppHostingPrivateAccessTarget[];
+  grants: AppHostingPrivateAccessGrant[];
+  connectors: AppHostingPrivateAccessConnector[];
+  connectorTargets: AppHostingPrivateAccessConnectorTarget[];
   environmentUuid: string;
   environmentName: string;
   endpointHostname: string | null;
@@ -721,12 +727,6 @@ export type AppHostingPrivateAccessOverview = {
   targetCount: number;
   grantCount: number;
   connectorCount: number;
-  databases: AppHostingPrivateAccessDatabaseOption[];
-  devices: AppHostingPrivateAccessDevice[];
-  targets: AppHostingPrivateAccessTarget[];
-  grants: AppHostingPrivateAccessGrant[];
-  connectors: AppHostingPrivateAccessConnector[];
-  connectorTargets: AppHostingPrivateAccessConnectorTarget[];
   defaultWorkloadUuid?: string;
 };
 
@@ -740,17 +740,17 @@ export type AppHostingPrivateAccessRevokeOwnerRequest = {
 export type AppHostingPrivateAccessTarget = {
   uuid: string;
   environmentUuid: string;
-  kind: AppHostingPrivateAccessTargetKind;
-  targetIp: string;
-  protocol: AppHostingPrivateAccessTargetProtocol;
-  port: number;
-  accessMode: string;
   databaseUuid: string | null;
   workloadUuid: string | null;
   hostname: string | null;
   portName: string | null;
   databaseConnection: AppHostingPrivateAccessDatabaseConnection | null;
   createdAt: string;
+  kind: AppHostingPrivateAccessTargetKind;
+  targetIp: string;
+  protocol: AppHostingPrivateAccessTargetProtocol;
+  port: number;
+  accessMode: string;
 };
 
 /** App hosting private access target kind. */

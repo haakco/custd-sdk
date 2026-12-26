@@ -9625,17 +9625,6 @@
               "format": "uuid",
               "type": "string"
             }
-          },
-          {
-            "description": "Acting end-user subject (required for machine calls).",
-            "explode": false,
-            "in": "query",
-            "name": "actorSubject",
-            "schema": {
-              "description": "Acting end-user subject (required for machine calls).",
-              "maxLength": 512,
-              "type": "string"
-            }
           }
         ],
         "security": [
@@ -9653,7 +9642,7 @@
     "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/audit-events": {
       "get": {
         "operationId": "listEnvironmentOrgAuditEvents",
-        "summary": "List an organisation's audit events",
+        "summary": "List organisation-scoped application audit events",
         "parameters": [
           {
             "description": "Project environment UUID.",
@@ -9689,23 +9678,23 @@
             }
           },
           {
-            "description": "Optional action: the app's own, or Custd's (org_member.remove).",
+            "description": "Optional app action filter.",
             "explode": false,
             "in": "query",
             "name": "action",
             "schema": {
-              "description": "Optional action: the app's own, or Custd's (org_member.remove).",
+              "description": "Optional app action filter.",
               "maxLength": 64,
               "type": "string"
             }
           },
           {
-            "description": "Optional resource type: the app's own, or Custd's (org_member).",
+            "description": "Optional app resourceType filter.",
             "explode": false,
             "in": "query",
             "name": "resourceType",
             "schema": {
-              "description": "Optional resource type: the app's own, or Custd's (org_member).",
+              "description": "Optional app resourceType filter.",
               "maxLength": 64,
               "type": "string"
             }
@@ -9939,17 +9928,6 @@
             "schema": {
               "description": "Invitation UUID to revoke.",
               "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Acting end-user subject (required for machine calls).",
-            "explode": false,
-            "in": "query",
-            "name": "actorSubject",
-            "schema": {
-              "description": "Acting end-user subject (required for machine calls).",
-              "maxLength": 512,
               "type": "string"
             }
           }
@@ -41421,12 +41399,12 @@
           "connectorUuid",
           "workloadUuid",
           "label",
+          "createdAt",
           "targetIp",
           "listenPort",
           "remoteHost",
           "remotePort",
-          "protocol",
-          "createdAt"
+          "protocol"
         ],
         "type": "object"
       },
@@ -41947,6 +41925,12 @@
           }
         },
         "required": [
+          "databases",
+          "devices",
+          "targets",
+          "grants",
+          "connectors",
+          "connectorTargets",
           "environmentUuid",
           "environmentName",
           "endpointHostname",
@@ -41961,13 +41945,7 @@
           "deviceCount",
           "targetCount",
           "grantCount",
-          "connectorCount",
-          "databases",
-          "devices",
-          "targets",
-          "grants",
-          "connectors",
-          "connectorTargets"
+          "connectorCount"
         ],
         "type": "object"
       },
@@ -42059,17 +42037,17 @@
         "required": [
           "uuid",
           "environmentUuid",
-          "kind",
-          "targetIp",
-          "protocol",
-          "port",
-          "accessMode",
           "databaseUuid",
           "workloadUuid",
           "hostname",
           "portName",
           "databaseConnection",
-          "createdAt"
+          "createdAt",
+          "kind",
+          "targetIp",
+          "protocol",
+          "port",
+          "accessMode"
         ],
         "type": "object"
       },
@@ -49734,9 +49712,9 @@
       "CreateKeyRequest": {
         "additionalProperties": false,
         "properties": {
-          "actorSubject": {
-            "description": "Acting user; required for machines.",
-            "maxLength": 512,
+          "createdBy": {
+            "description": "Optional creator subject or label.",
+            "maxLength": 128,
             "type": "string"
           },
           "expiresAt": {
@@ -49751,7 +49729,7 @@
             "type": "string"
           },
           "scopes": {
-            "description": "Scopes, each a permission the actor holds.",
+            "description": "Optional application scopes granted.",
             "items": {
               "type": "string"
             },
@@ -63025,14 +63003,6 @@
       "OrgMember": {
         "additionalProperties": false,
         "properties": {
-          "email": {
-            "description": "Primary sign-in address. Absent when the directory holds none.",
-            "type": "string"
-          },
-          "emailVerified": {
-            "description": "Whether the member proved they own it. Never match on an unverified one.",
-            "type": "boolean"
-          },
           "joinedAt": {
             "format": "date-time",
             "type": "string"
@@ -63062,7 +63032,6 @@
         "required": [
           "membershipId",
           "subject",
-          "emailVerified",
           "role",
           "roles",
           "permissions",

@@ -485,12 +485,12 @@ pub struct AppHostingPrivateAccessConnectorTarget {
     pub connector_uuid: String,
     pub workload_uuid: String,
     pub label: String,
+    pub created_at: String,
     pub target_ip: String,
     pub listen_port: i64,
     pub remote_host: String,
     pub remote_port: i64,
     pub protocol: String,
-    pub created_at: String,
 }
 
 /// App hosting private access connector target list.
@@ -721,6 +721,18 @@ pub struct AppHostingPrivateAccessGrantList {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppHostingPrivateAccessOverview {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub databases: Vec<AppHostingPrivateAccessDatabaseOption>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub devices: Vec<AppHostingPrivateAccessDevice>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub targets: Vec<AppHostingPrivateAccessTarget>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub grants: Vec<AppHostingPrivateAccessGrant>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub connectors: Vec<AppHostingPrivateAccessConnector>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub connector_targets: Vec<AppHostingPrivateAccessConnectorTarget>,
     pub environment_uuid: String,
     pub environment_name: String,
     #[serde(default)]
@@ -739,18 +751,6 @@ pub struct AppHostingPrivateAccessOverview {
     pub target_count: i64,
     pub grant_count: i64,
     pub connector_count: i64,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub databases: Vec<AppHostingPrivateAccessDatabaseOption>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub devices: Vec<AppHostingPrivateAccessDevice>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub targets: Vec<AppHostingPrivateAccessTarget>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub grants: Vec<AppHostingPrivateAccessGrant>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub connectors: Vec<AppHostingPrivateAccessConnector>,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub connector_targets: Vec<AppHostingPrivateAccessConnectorTarget>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_workload_uuid: Option<String>,
 }
@@ -769,11 +769,6 @@ pub struct AppHostingPrivateAccessRevokeOwnerRequest {
 pub struct AppHostingPrivateAccessTarget {
     pub uuid: String,
     pub environment_uuid: String,
-    pub kind: AppHostingPrivateAccessTargetKind,
-    pub target_ip: String,
-    pub protocol: AppHostingPrivateAccessTargetProtocol,
-    pub port: i64,
-    pub access_mode: String,
     #[serde(default)]
     pub database_uuid: Option<String>,
     #[serde(default)]
@@ -785,6 +780,11 @@ pub struct AppHostingPrivateAccessTarget {
     #[serde(default)]
     pub database_connection: Option<AppHostingPrivateAccessDatabaseConnection>,
     pub created_at: String,
+    pub kind: AppHostingPrivateAccessTargetKind,
+    pub target_ip: String,
+    pub protocol: AppHostingPrivateAccessTargetProtocol,
+    pub port: i64,
+    pub access_mode: String,
 }
 
 /// App hosting private access target kind.

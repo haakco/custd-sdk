@@ -14,14 +14,14 @@ final readonly class CreateKeyRequest
     /**
      * @param string $name Human-readable key name. 1 to 128 characters.
      * @param string|null $expiresAt Optional UTC expiration timestamp.
-     * @param list<string>|null $scopes Scopes, each a permission the actor holds. At most 32 items.
-     * @param string|null $actorSubject Acting user; required for machines. At most 512 characters.
+     * @param list<string>|null $scopes Optional application scopes granted. At most 32 items.
+     * @param string|null $createdBy Optional creator subject or label. At most 128 characters.
      */
     public function __construct(
         public string $name,
         public ?string $expiresAt = null,
         public ?array $scopes = null,
-        public ?string $actorSubject = null,
+        public ?string $createdBy = null,
     ) {
     }
 
@@ -37,8 +37,8 @@ final readonly class CreateKeyRequest
         if ($this->scopes !== null) {
             $body['scopes'] = $this->scopes;
         }
-        if ($this->actorSubject !== null) {
-            $body['actorSubject'] = $this->actorSubject;
+        if ($this->createdBy !== null) {
+            $body['createdBy'] = $this->createdBy;
         }
 
         return $body;
