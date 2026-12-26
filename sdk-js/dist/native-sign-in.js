@@ -231,9 +231,8 @@ export class NativeSignIn {
         await __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_locked).call(this, () => __classPrivateFieldGet(this, _NativeSignIn_store, "f").clear(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this)));
     }
 }
-_NativeSignIn_native = new WeakMap(), _NativeSignIn_store = new WeakMap(), _NativeSignIn_fetch = new WeakMap(), _NativeSignIn_now = new WeakMap(), _NativeSignIn_scopes = new WeakMap(), _NativeSignIn_timeoutMs = new WeakMap(), _NativeSignIn_instances = new WeakSet(), _NativeSignIn_locked = 
-/** Runs the work with the stored login's lock. Never held while a person is signing in. */
-async function _NativeSignIn_locked(work) {
+_NativeSignIn_native = new WeakMap(), _NativeSignIn_store = new WeakMap(), _NativeSignIn_fetch = new WeakMap(), _NativeSignIn_now = new WeakMap(), _NativeSignIn_scopes = new WeakMap(), _NativeSignIn_timeoutMs = new WeakMap(), _NativeSignIn_instances = new WeakSet(), _NativeSignIn_locked = async function _NativeSignIn_locked(work) {
+    // Runs the work with the stored login's lock. Never held while a person is signing in.
     const account = __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this);
     const release = await (__classPrivateFieldGet(this, _NativeSignIn_store, "f").lockAccount?.(account) ?? lockCredential(account));
     try {
@@ -246,20 +245,16 @@ async function _NativeSignIn_locked(work) {
     return __classPrivateFieldGet(this, _NativeSignIn_native, "f").clientId;
 }, _NativeSignIn_expiring = function _NativeSignIn_expiring(stored) {
     return __classPrivateFieldGet(this, _NativeSignIn_now, "f").call(this) + REFRESH_SKEW_MS >= stored.expiresAtMs;
-}, _NativeSignIn_refreshLatest = 
-/** Another session may have refreshed or signed out while this one waited for the lock. */
-async function _NativeSignIn_refreshLatest() {
+}, _NativeSignIn_refreshLatest = async function _NativeSignIn_refreshLatest() {
+    // Another session may have refreshed or signed out while this one waited for the lock.
     const stored = await __classPrivateFieldGet(this, _NativeSignIn_store, "f").load(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this));
     if (!stored || !__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_expiring).call(this, stored))
         return stored?.accessToken;
     return stored.refreshToken ? __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_refresh).call(this, stored, stored.refreshToken) : undefined;
-}, _NativeSignIn_refresh = 
-/**
- * Exchanges the stored login's refresh token, with the lock held. The answer is saved only over
- * that same login: a version of this SDK without the lock may have signed out or signed in
- * meanwhile. Resolves with undefined when that left no usable login.
- */
-async function _NativeSignIn_refresh(stored, refreshToken) {
+}, _NativeSignIn_refresh = async function _NativeSignIn_refresh(stored, refreshToken) {
+    // Exchanges the stored login's refresh token, with the lock held. The answer is saved only over
+    // that same login: a version of this SDK without the lock may have signed out or signed in
+    // meanwhile. Resolves with undefined when that left no usable login.
     let token;
     let refusal;
     try {

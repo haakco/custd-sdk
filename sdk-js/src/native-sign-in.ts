@@ -301,8 +301,8 @@ export class NativeSignIn {
     await this.#locked(() => this.#store.clear(this.#account()));
   }
 
-  /** Runs the work with the stored login's lock. Never held while a person is signing in. */
   async #locked<T>(work: () => Promise<T>): Promise<T> {
+    // Runs the work with the stored login's lock. Never held while a person is signing in.
     const account = this.#account();
     const release = await (this.#store.lockAccount?.(account) ?? lockCredential(account));
     try {
@@ -320,19 +320,17 @@ export class NativeSignIn {
     return this.#now() + REFRESH_SKEW_MS >= stored.expiresAtMs;
   }
 
-  /** Another session may have refreshed or signed out while this one waited for the lock. */
   async #refreshLatest(): Promise<string | undefined> {
+    // Another session may have refreshed or signed out while this one waited for the lock.
     const stored = await this.#store.load(this.#account());
     if (!stored || !this.#expiring(stored)) return stored?.accessToken;
     return stored.refreshToken ? this.#refresh(stored, stored.refreshToken) : undefined;
   }
 
-  /**
-   * Exchanges the stored login's refresh token, with the lock held. The answer is saved only over
-   * that same login: a version of this SDK without the lock may have signed out or signed in
-   * meanwhile. Resolves with undefined when that left no usable login.
-   */
   async #refresh(stored: NativeStoredTokens, refreshToken: string): Promise<string | undefined> {
+    // Exchanges the stored login's refresh token, with the lock held. The answer is saved only over
+    // that same login: a version of this SDK without the lock may have signed out or signed in
+    // meanwhile. Resolves with undefined when that left no usable login.
     let token: TokenResponse | undefined;
     let refusal: unknown;
     try {
