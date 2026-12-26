@@ -26,12 +26,17 @@ pub const APP_REALTIME_PATH: &str = "/api/v1/realtime";
 
 const SUBSCRIPTION_ID: &str = "s1";
 const CLOSE_REFUSED: u16 = 1008;
-const CLOSE_TRY_AGAIN_LATER: u16 = 1013;
 const CLOSE_EXPIRED: u16 = 4001;
+/// Quick retries after a refused connection (each with a fresh grant) before retrying slowly.
 const MAX_REFUSED_RETRIES: u32 = 3;
+/// The wait between tries once the quick retries are used up: a random time in this range.
+const MIN_REFUSED_RETRY_MS: u64 = 2 * 60_000;
+const MAX_REFUSED_RETRY_MS: u64 = 5 * 60_000;
+/// How long a subscription must last before the failures that came before it are forgotten. A
+/// server that accepts a connection and then closes it would otherwise be retried at full speed.
+const STABLE_SUBSCRIPTION: Duration = Duration::from_secs(10);
 const GRANT_REUSE_MARGIN: Duration = Duration::from_secs(1);
 const MIN_SPIN_BACKOFF_MS: u64 = 1000;
-const GRANT_EXPIRED_REPEAT_WINDOW: Duration = Duration::from_secs(5);
 
 /// Derives the `ws://` or `wss://` realtime WebSocket URL from a Custd API base URL.
 pub fn app_realtime_url(api_base_url: &str) -> Result<String> {
@@ -181,7 +186,6 @@ async fn run_subscriber<F, Fut, E>(
     let mut cached_grant: Option<AppRealtimeGrant> = None;
     let mut connect_attempts: u32 = 0;
     let mut refused_retries: u32 = 0;
-    let mut expired_close_retries: u32 = 0;
 
     loop {
         if shutdown_rx.try_recv().is_ok() || changes_tx.is_closed() {
@@ -263,21 +267,27 @@ async fn run_subscriber<F, Fut, E>(
         let mut subscribed = false;
         let mut grant_retries: u32 = 0;
         let mut grant_expired_retries: u32 = 0;
-        let mut last_grant_expired: Option<tokio::time::Instant> = None;
+        let mut stable_deadline: Option<tokio::time::Instant> = None;
         let mut zero_remaining_retries: u32 = 0;
         let mut renew_deadline: Option<tokio::time::Instant> = None;
         let mut subscribe_retry_deadline: Option<tokio::time::Instant> = None;
-        let mut refused_forever = false;
 
         loop {
             let renew_fut = sleep_until_optional(renew_deadline);
             let subscribe_retry_fut = sleep_until_optional(subscribe_retry_deadline);
+            let stable_fut = sleep_until_optional(stable_deadline);
 
             tokio::select! {
                 biased;
                 _ = &mut shutdown_rx => {
                     close_gracefully(&mut ws).await;
                     return;
+                }
+                () = stable_fut => {
+                    stable_deadline = None;
+                    connect_attempts = 0;
+                    refused_retries = 0;
+                    grant_expired_retries = 0;
                 }
                 () = renew_fut => {
                     renew_deadline = None;
@@ -365,8 +375,6 @@ async fn run_subscriber<F, Fut, E>(
                             };
                             match frame.frame_type.as_deref() {
                                 Some("ready") => {
-                                    connect_attempts = 0;
-                                    refused_retries = 0;
                                     if send_json(
                                         &mut ws,
                                         &ClientFrame::Subscribe {
@@ -383,6 +391,8 @@ async fn run_subscriber<F, Fut, E>(
                                 }
                                 Some("subscribed") if frame.subscription.as_deref() == Some(SUBSCRIPTION_ID) => {
                                     subscribed = true;
+                                    stable_deadline =
+                                        Some(tokio::time::Instant::now() + STABLE_SUBSCRIPTION);
                                     grant_retries = 0;
                                     subscribe_retry_deadline = None;
                                     renew_deadline = Some(next_renew_instant(
@@ -404,9 +414,6 @@ async fn run_subscriber<F, Fut, E>(
                                     }
                                 }
                                 Some("channel.changed") if frame.subscription.as_deref() == Some(SUBSCRIPTION_ID) => {
-                                    expired_close_retries = 0;
-                                    grant_expired_retries = 0;
-                                    last_grant_expired = None;
                                     let channel = frame.channel.unwrap_or_else(|| config.channel.clone());
                                     if changes_tx
                                         .send(ChannelChange {
@@ -421,16 +428,11 @@ async fn run_subscriber<F, Fut, E>(
                                 }
                                 Some("refused") if frame.subscription.as_deref() == Some(SUBSCRIPTION_ID) => {
                                     subscribed = false;
+                                    stable_deadline = None;
                                     renew_deadline = None;
                                     subscribe_retry_deadline = None;
                                     cached_grant = None;
                                     if frame.code.as_deref() == Some("grant_expired") {
-                                        let recent = last_grant_expired
-                                            .is_some_and(|at| at.elapsed() < GRANT_EXPIRED_REPEAT_WINDOW);
-                                        if !recent {
-                                            grant_expired_retries = 0;
-                                        }
-                                        last_grant_expired = Some(tokio::time::Instant::now());
                                         if grant_expired_retries == 0 {
                                             grant_expired_retries = 1;
                                             match fetch_grant_with_shutdown(&get_grant, &mut shutdown_rx).await {
@@ -498,26 +500,12 @@ async fn run_subscriber<F, Fut, E>(
                             }
                         }
                         Some(Ok(Message::Close(frame))) => {
-                            if let Some(cf) = frame {
-                                match u16::from(cf.code) {
-                                    CLOSE_REFUSED => {
-                                        cached_grant = None;
-                                        refused_retries = refused_retries.saturating_add(1);
-                                        if refused_retries > MAX_REFUSED_RETRIES {
-                                            refused_forever = true;
-                                        }
-                                    }
-                                    CLOSE_EXPIRED => {
-                                        cached_grant = None;
-                                        expired_close_retries = expired_close_retries.saturating_add(1);
-                                    }
-                                    CLOSE_TRY_AGAIN_LATER => {
-                                        expired_close_retries = 0;
-                                    }
-                                    _ => {
-                                        expired_close_retries = 0;
-                                    }
-                                }
+                            let code = frame.map(|frame| u16::from(frame.code));
+                            if matches!(code, Some(CLOSE_REFUSED | CLOSE_EXPIRED)) {
+                                cached_grant = None;
+                            }
+                            if code == Some(CLOSE_REFUSED) {
+                                refused_retries = refused_retries.saturating_add(1);
                             }
                             break;
                         }
@@ -528,17 +516,16 @@ async fn run_subscriber<F, Fut, E>(
             }
         }
 
-        if refused_forever {
-            return;
-        }
-
-        let backoff_attempt = connect_attempts.max(expired_close_retries.saturating_sub(1));
-        let delay = jittered_backoff(
-            &rng,
-            config.min_retry_ms,
-            config.max_retry_ms,
-            backoff_attempt,
-        );
+        let delay = if refused_retries > MAX_REFUSED_RETRIES {
+            slow_retry_delay(&rng)
+        } else {
+            jittered_backoff(
+                &rng,
+                config.min_retry_ms,
+                config.max_retry_ms,
+                connect_attempts,
+            )
+        };
         connect_attempts = connect_attempts.saturating_add(1);
         if sleep_or_shutdown(delay, &mut shutdown_rx).await {
             return;
@@ -675,6 +662,11 @@ fn grant_remaining(grant: &AppRealtimeGrant) -> Option<Duration> {
             .duration_since(SystemTime::now())
             .unwrap_or(Duration::ZERO),
     )
+}
+
+fn slow_retry_delay(rng: &SystemRandom) -> Duration {
+    let spread = MAX_REFUSED_RETRY_MS - MIN_REFUSED_RETRY_MS;
+    Duration::from_millis(MIN_REFUSED_RETRY_MS) + jittered_backoff(rng, spread, spread, 0)
 }
 
 fn jittered_backoff(rng: &SystemRandom, min_ms: u64, max_ms: u64, attempt: u32) -> Duration {

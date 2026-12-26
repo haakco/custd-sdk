@@ -27,3 +27,6 @@ tokio-tungstenite = { version = "0.26", default-features = false, features = ["c
 ureq = { version = "3.6.0", default-features = false, features = ["rustls"] }
 url = "2.5.9"
 regex = { version = "1.13.2", default-features = false, features = ["std", "unicode-case", "unicode-perl"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["test-util"] }
