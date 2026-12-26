@@ -92,8 +92,8 @@ export function createCsvImportHandlers(
         { method: "PATCH", body: JSON.stringify({ rows: patches }) },
         options,
       ),
+    // The commit button names only the valid rows, so rows with errors are skipped.
     commitImport: (importId) =>
-      // The commit button names only the valid rows, so rows with errors are skipped.
       fetchAppJson<CustdCsvCommitResult>(
         `${base}/${encodeURIComponent(importId)}/commit`,
         { method: "POST", body: JSON.stringify({ skipInvalid: true }) },

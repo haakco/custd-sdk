@@ -79,10 +79,11 @@ it("keeps a member's name after a role change, and withdraws an invitation", asy
   const body = roster.response.body as { members: Record<string, unknown>[] };
   body.members = [
     { ...body.members[0], displayName: "Ada" },
-    { ...body.members[0], membershipId: "other-admin", displayName: "Grace" },
+    { ...body.members[0], membershipId: "other-admin", displayName: "Grace", emailVerified: false },
   ];
   const calls = stubGateway(roster);
   render(<CustdTeamManager />);
+  expect(await screen.findAllByText("Not verified")).toHaveLength(1);
 
   fireEvent.change(await screen.findByLabelText("Role for Ada", { selector: "select" }), {
     target: { value: "member" },

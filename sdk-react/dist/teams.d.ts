@@ -12,6 +12,8 @@ export type CustdTeamMember = {
     subject: string;
     displayName?: string;
     email?: string;
+    /** Never match a person by an address that is not verified. */
+    emailVerified?: boolean;
     role: string;
     roles?: string[];
     permissions?: string[];

@@ -10,9 +10,8 @@ export function createCsvImportHandlers(baseEndpoint = "/api/custd/csv-imports",
         },
         updateMapping: (importId, mapping) => fetchAppJson(`${base}/${encodeURIComponent(importId)}/mapping`, { method: "PUT", body: JSON.stringify({ mapping }) }, options),
         patchRows: (importId, patches) => fetchAppJson(`${base}/${encodeURIComponent(importId)}/rows`, { method: "PATCH", body: JSON.stringify({ rows: patches }) }, options),
-        commitImport: (importId) => 
         // The commit button names only the valid rows, so rows with errors are skipped.
-        fetchAppJson(`${base}/${encodeURIComponent(importId)}/commit`, { method: "POST", body: JSON.stringify({ skipInvalid: true }) }, options),
+        commitImport: (importId) => fetchAppJson(`${base}/${encodeURIComponent(importId)}/commit`, { method: "POST", body: JSON.stringify({ skipInvalid: true }) }, options),
         undoImport: (importId) => fetchAppJson(`${base}/${encodeURIComponent(importId)}/undo`, { method: "POST" }, options),
     };
 }

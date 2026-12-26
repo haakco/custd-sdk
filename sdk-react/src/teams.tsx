@@ -16,6 +16,8 @@ export type CustdTeamMember = {
   subject: string;
   displayName?: string;
   email?: string;
+  /** Never match a person by an address that is not verified. */
+  emailVerified?: boolean;
   role: string;
   roles?: string[];
   permissions?: string[];
@@ -601,6 +603,7 @@ export function CustdTeamManager({
                     {currentSubject === member.subject ? " (you)" : ""}
                   </strong>
                   {member.email && member.displayName && <span data-custd-muted="">{member.email}</span>}
+                  {member.email && member.emailVerified === false && <span data-custd-badge="muted">Not verified</span>}
                 </div>
                 <div data-custd-item-actions="">
                   <label htmlFor={roleSelectId} data-custd-sr-only="">
