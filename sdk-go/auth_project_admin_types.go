@@ -2530,15 +2530,6 @@ type Document struct {
 	UpdatedAt           *time.Time      `json:"updatedAt,omitempty"`
 }
 
-// MarshalJSON sends a list that is not set as an empty one.
-func (v Document) MarshalJSON() ([]byte, error) {
-	type plain Document
-	if v.RequiredPermissions == nil {
-		v.RequiredPermissions = []string{}
-	}
-	return json.Marshal(plain(v))
-}
-
 type AppProcessingDocumentCategory struct {
 	Slug        string `json:"slug"`
 	Label       string `json:"label"`

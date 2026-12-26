@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"strings"
 	"sync"
 	"time"
@@ -125,6 +126,8 @@ func (c *AppAPIKeysClient) Verify(ctx context.Context, rawKey string) (*VerifyKe
 	return c.client.Admin.AuthProjects.VerifyEnvironmentAPIKey(ctx, envID, VerifyKeyRequest{Key: rawKey}, AuthProjectRequestOptions{})
 }
 
+const maxCachedEntitlements = 10_000
+
 type entitlementCacheEntry struct {
 	response  EntitlementCheckResponse
 	expiresAt time.Time
@@ -209,9 +212,9 @@ func (c *AppEntitlementsClient) Check(
 // CheckCached evaluates an entitlement with an in-memory cache honoring cacheTtlSeconds.
 // On non-429 4xx responses (for example 401/403 revoked keys) or local validation errors, it never
 // serves cached data and returns the error immediately. On transient availability failures
-// (network errors, timeouts, HTTP 429 or 5xx), it returns a previously cached decision with
-// reason "stale_cache_unavailable" if one exists, or fails closed by returning the error on a cold
-// cache miss.
+// (network errors, timeouts, HTTP 429 or 5xx), it returns a previously cached allow with
+// reason "stale_cache_unavailable". Without one it returns the error: an expired denial says nothing
+// about now. The cache holds at most 10,000 decisions.
 func (c *AppEntitlementsClient) CheckCached(
 	ctx context.Context, organisationID string, req EntitlementCheckRequest,
 ) (EntitlementCheckResponse, error) {
@@ -236,7 +239,7 @@ func (c *AppEntitlementsClient) CheckCached(
 			c.mu.Unlock()
 			return EntitlementCheckResponse{}, err
 		}
-		if hasCached {
+		if hasCached && cached.response.Allowed {
 			res := cached.response
 			res.Reason = "stale_cache_unavailable"
 			return res, nil
@@ -249,11 +252,33 @@ func (c *AppEntitlementsClient) CheckCached(
 
 	ttl := time.Duration(resp.CacheTTLSeconds) * time.Second
 	if ttl > 0 {
-		c.mu.Lock()
-		c.cache[key] = entitlementCacheEntry{response: *resp, expiresAt: now.Add(ttl)}
-		c.mu.Unlock()
+		c.remember(key, entitlementCacheEntry{response: *resp, expiresAt: now.Add(ttl)}, now)
 	}
 	return *resp, nil
+}
+
+// remember makes room by dropping expired decisions, then the one that expires first.
+func (c *AppEntitlementsClient) remember(key string, entry entitlementCacheEntry, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if _, replaces := c.cache[key]; !replaces && len(c.cache) >= maxCachedEntitlements {
+		maps.DeleteFunc(c.cache, func(_ string, old entitlementCacheEntry) bool { return !now.Before(old.expiresAt) })
+		if len(c.cache) >= maxCachedEntitlements {
+			delete(c.cache, c.firstToExpire())
+		}
+	}
+	c.cache[key] = entry
+}
+
+func (c *AppEntitlementsClient) firstToExpire() string {
+	var first string
+	var expiresAt time.Time
+	for key, entry := range c.cache {
+		if first == "" || entry.expiresAt.Before(expiresAt) {
+			first, expiresAt = key, entry.expiresAt
+		}
+	}
+	return first
 }
 
 // May returns whether an organisation is entitled to a feature using CheckCached.

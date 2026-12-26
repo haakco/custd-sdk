@@ -1308,6 +1308,12 @@ func (f *FakeCustd) handleProcessingOrgStep6(w http.ResponseWriter, r *http.Requ
 func (f *FakeCustd) handleSearchIndex(w http.ResponseWriter, orgID string, body []byte) {
 	var req custd.IndexSearchDocumentsRequest
 	_ = json.Unmarshal(body, &req)
+	if slices.ContainsFunc(req.Documents, func(doc custd.Document) bool { return doc.RequiredPermissions == nil }) {
+		writeProblem(w, http.StatusUnprocessableEntity, "search_permissions_required",
+			"every document must set requiredPermissions; use [] to show it to the whole organisation",
+			http.MethodPut, "search/documents")
+		return
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.s26.searchDocsByOrg[orgID] == nil {

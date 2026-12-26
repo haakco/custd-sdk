@@ -42,6 +42,12 @@ class TypeTest(unittest.TestCase):
     def test_a_required_list_that_is_not_set_is_sent_empty(self) -> None:
         self.assertIn("v.Tags = []string{}", model_types(spec({"tags": {"type": "array", "items": STRING}}, ("tags",))))
 
+    def test_the_names_file_keeps_a_required_list_that_is_not_set_visible_to_the_server(self) -> None:
+        described = spec({"tags": {"type": "array", "items": STRING}}, ("tags",))
+        text = model_types(described, kind={"send_null": ["tags"]})
+        self.assertIn('Tags []string `json:"tags"`', text)
+        self.assertNotIn("MarshalJSON", text)
+
     def test_the_names_file_sends_an_optional_field_always_or_as_a_pointer(self) -> None:
         described = spec({"tags": {"type": "array", "items": STRING}, "note": STRING})
         text = model_types(described, kind={"always": ["tags"], "pointer": ["note"]})

@@ -2,6 +2,7 @@ package custdtest
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"strings"
 	"testing"
@@ -356,5 +357,25 @@ func TestFakeCustdNotifyRealisticChannelRouting(t *testing.T) {
 	}
 	if urgentRes.Status != "queued" || urgentRes.ChosenChannel != "email" {
 		t.Fatalf("expected urgent notify to bypass quiet hours and queue email, got %+v", urgentRes)
+	}
+}
+
+func TestSearchRefusesADocumentThatDoesNotSayWhoMaySeeIt(t *testing.T) {
+	fake := NewFakeCustd()
+	client := fake.Client()
+	defer func() { _ = client.Close(context.Background()) }()
+	index := func(permissions []string) error {
+		_, err := client.App.Search.IndexDocuments(context.Background(), "org-1", custd.IndexSearchDocumentsRequest{
+			Documents: []custd.Document{{DocID: "d1", EntityType: "note", Title: "Plan", RequiredPermissions: permissions}},
+		})
+		return err
+	}
+
+	var refused *custd.RequestError
+	if err := index(nil); !errors.As(err, &refused) || refused.StatusCode != http.StatusUnprocessableEntity {
+		t.Fatalf("a document without permissions: err = %v, want 422", err)
+	}
+	if err := index([]string{}); err != nil {
+		t.Fatalf("a document for the whole organisation: %v", err)
 	}
 }
