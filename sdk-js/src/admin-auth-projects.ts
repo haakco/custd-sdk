@@ -21,7 +21,21 @@ import {
   type PrincipalImportResponse,
   type PrincipalImportRow,
 } from "./admin-auth-project-calls.js";
-import { apiPath, type RequestOptions } from "./request.js";
+import { type ApiRequester, type ApiResponder, apiPath, type RequestOptions } from "./request.js";
+
+/** Request to export rows as formula-safe RFC-4180 CSV. */
+export type ProcessingCsvExportRequest = {
+  filename?: string;
+  columns: string[];
+  rows: Record<string, unknown>[];
+  neutralizeFormulas: boolean;
+};
+
+/** Exported CSV text and its response content type. */
+export type ProcessingCsvExportResult = {
+  contentType: string;
+  csv: string;
+};
 
 export type ApplicationIdentityTraitValue =
   | string
@@ -109,6 +123,38 @@ const environmentPath = "/admin/auth-projects/{projectId}/environments/{environm
  * the option unset.
  */
 export class AuthProjectAdminClient extends AuthProjectCalls {
+  constructor(
+    request: ApiRequester,
+    private readonly respond?: ApiResponder,
+  ) {
+    super(request);
+  }
+
+  /** Export rows as RFC-4180 CSV with optional formula neutralization. */
+  async exportProcessingCsv(
+    environmentId: string,
+    organisationId: string,
+    body: ProcessingCsvExportRequest,
+    options?: RequestOptions,
+  ): Promise<ProcessingCsvExportResult> {
+    if (!this.respond) {
+      throw new Error("custd: AuthProjectAdminClient requires an ApiResponder for exportProcessingCsv");
+    }
+    const response = await this.respond(
+      "POST",
+      apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/exports/csv", {
+        environmentId,
+        organisationId,
+      }),
+      body,
+      options,
+    );
+    return {
+      contentType: response.headers.get("content-type") ?? "text/csv; charset=utf-8",
+      csv: await response.text(),
+    };
+  }
+
   /** Import people, given as rows or as CSV text that `parsePrincipalImportCsv` reads. */
   async importApplicationPrincipals(
     projectId: string,

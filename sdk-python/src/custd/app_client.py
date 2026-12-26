@@ -6,6 +6,18 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from ._app_steps_2_to_6 import (
+    AppApiKeysClient,
+    AppEntitlementsClient,
+    AppFeatureFlagsClient,
+    AppImportsClient,
+    AppInboxClient,
+    AppJobsClient,
+    AppPdfClient,
+    AppSearchClient,
+    AppTeamsClient,
+    AppWebhooksClient,
+)
 from ._wire import AdminRequestOptions
 from .admin_auth_project_calls import (
     AppAuditEventBatch,
@@ -20,6 +32,7 @@ from .admin_auth_project_calls import (
     AppProcessingUsage,
     AppUsageBatch,
     AppWriteResult,
+    OrgAuditListResponse,
     UpdateAppProcessingConfigRequest,
 )
 from .admin_auth_projects import (
@@ -49,12 +62,22 @@ if TYPE_CHECKING:
     from .client import CustdClient
 
 __all__ = [
+    "AppApiKeysClient",
     "AppAuditClient",
     "AppAuthorityClient",
     "AppClient",
+    "AppEntitlementsClient",
+    "AppFeatureFlagsClient",
+    "AppImportsClient",
+    "AppInboxClient",
+    "AppJobsClient",
+    "AppPdfClient",
     "AppProcessingClient",
     "AppRealtimeClient",
+    "AppSearchClient",
+    "AppTeamsClient",
     "AppUsageClient",
+    "AppWebhooksClient",
     "ApplicationAuthorityDecision",
     "ApplicationAuthorityRequest",
 ]
@@ -208,6 +231,30 @@ class AppAuditClient:
             raise ValueError("custd: environment_id is required for environment audit events")
         return self._client.admin.auth_projects.record_environment_audit_events(env_id, batch)
 
+    def list_org_events(
+        self,
+        organisation_id: str,
+        *,
+        actor_subject: str | None = None,
+        action: str | None = None,
+        resource_type: str | None = None,
+        limit: int | None = None,
+        options: AdminRequestOptions | None = None,
+    ) -> OrgAuditListResponse:
+        """List organisation-scoped audit events for the configured environment."""
+        env_id = self._environment_id.strip()
+        if not env_id:
+            raise ValueError("custd: environment_id is required for org audit events")
+        return self._client.admin.auth_projects.list_environment_org_audit_events(
+            env_id,
+            organisation_id,
+            options=options,
+            actor_subject=actor_subject,
+            action=action,
+            resource_type=resource_type,
+            limit=limit,
+        )
+
 
 class AppUsageClient:
     """Record application usage facts."""
@@ -281,6 +328,16 @@ class AppClient:
         self.audit = AppAuditClient(client, self.environment_id)
         self.usage = AppUsageClient(client, self.environment_id)
         self.authority = AppAuthorityClient(client, self.environment_id)
+        self.teams = AppTeamsClient(client, self.environment_id)
+        self.api_keys = AppApiKeysClient(client, self.environment_id)
+        self.entitlements = AppEntitlementsClient(client, self.environment_id)
+        self.feature_flags = AppFeatureFlagsClient(client, self.environment_id)
+        self.inbox = AppInboxClient(client, self.environment_id)
+        self.webhooks = AppWebhooksClient(client, self.environment_id)
+        self.jobs = AppJobsClient(client, self.environment_id)
+        self.search = AppSearchClient(client, self.environment_id)
+        self.imports = AppImportsClient(client, self.environment_id)
+        self.pdf = AppPdfClient(client, self.environment_id)
 
     def verifier(
         self,

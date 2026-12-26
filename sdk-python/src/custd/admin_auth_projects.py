@@ -6,9 +6,10 @@ import csv
 import io
 import urllib.parse
 import uuid
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict, cast
 
-from ._wire import AdminRequestOptions, answer, decode, segment, send
+from ._wire import AdminRequestOptions, answer, answer_bytes, decode, segment, send
 from .admin_auth_project_calls import (
     AppReleaseUploadedFile,
     AuthProjectBrandLogo,
@@ -46,8 +47,28 @@ __all__ = [
     "AuthProjectRealmProvisionReceipt",
     "AuthProjectRealmProvisionRequest",
     "AuthProjectRealmStep",
+    "ProcessingCSVExportRequest",
+    "ProcessingCSVExportResult",
     "parse_principal_import_csv",
 ]
+
+
+class ProcessingCSVExportRequest(TypedDict):
+    """Request to export rows as formula-safe RFC-4180 CSV."""
+
+    filename: NotRequired[str]
+    columns: list[str]
+    rows: list[dict[str, Any]]
+    neutralizeFormulas: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessingCSVExportResult:
+    """Exported CSV text and response content type."""
+
+    content_type: str
+    csv: str
+
 
 AppRealtimeState = Literal["idle", "live", "limited", "unavailable"]
 APP_REALTIME_STATE_IDLE: AppRealtimeState = "idle"
@@ -277,6 +298,28 @@ class AuthProjectAdminClient(AuthProjectCalls):
             AppRealtimeStatus,
             send(self._api, "GET", path, options=options),
         )
+
+    def export_processing_csv(
+        self,
+        environment_id: str,
+        organisation_id: str,
+        request: ProcessingCSVExportRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> ProcessingCSVExportResult:
+        """Export rows as RFC-4180 CSV with optional formula neutralization."""
+        path = (
+            f"/api/v1/processing/environments/{segment(environment_id)}"
+            f"/organisations/{segment(organisation_id)}/exports/csv"
+        )
+        result = self._api.exchange("POST", path, body=dict(request), options=options)
+        raw_bytes = answer_bytes(result, path)
+        headers = result.get("headers") or {}
+        content_type = "text/csv; charset=utf-8"
+        for k, v in headers.items():
+            if k.lower() == "content-type":
+                content_type = v
+                break
+        return ProcessingCSVExportResult(content_type=content_type, csv=raw_bytes.decode("utf-8"))
 
     def import_application_principals_csv(
         self,

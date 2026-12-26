@@ -2258,3 +2258,4 @@ handwritten:
   ingestRawLogs: compresses and retries raw lines and checks the accepted count
   importCampaignEmailContacts: CSV upload whose 422 answer carries per-row refusals that become a typed error
   exportAuditEvents: streams a file whose size is not known
+  exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)

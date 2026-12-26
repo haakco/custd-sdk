@@ -1,6 +1,6 @@
 {
   "name": "@haakco/custd-react",
-  "version": "3.197.0",
+  "version": "3.198.0",
   "type": "module",
   "engines": {
     "node": ">=24 <27"
@@ -18,12 +18,14 @@
       "import": "./dist/testing.js"
     },
     "./monitoring.css": "./monitoring.css",
-    "./account-menu.css": "./account-menu.css"
+    "./account-menu.css": "./account-menu.css",
+    "./app-components.css": "./src/app-components.css"
   },
   "files": [
     "dist",
     "monitoring.css",
-    "account-menu.css"
+    "account-menu.css",
+    "src/app-components.css"
   ],
   "scripts": {
     "build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",

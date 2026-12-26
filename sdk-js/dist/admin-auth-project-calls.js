@@ -141,6 +141,26 @@ const devSessionLists = [
     "discovery.allowedOrigins",
     "discovery.nativeSignIn.redirectUris",
 ];
+const verifyKeyResponseLists = ["scopes"];
+const featureFlagListResponseLists = ["flags", "flags[].orgOverrides{}"];
+const featureFlagLists = ["orgOverrides{}"];
+const appPlanListResponseLists = ["plans", "plans[].features", "plans[].limits{}"];
+const appPlanLists = ["features", "limits{}"];
+const createdKeyResponseLists = ["key.scopes"];
+const keyListResponseLists = ["keys", "keys[].scopes"];
+const orgAuditListResponseLists = ["events", "events[].changedFields"];
+const orgFeatureFlagsResponseLists = ["flags"];
+const orgInvitationCreatedLists = ["invitation.roles"];
+const orgMemberListResponseLists = [
+    "members",
+    "members[].roles",
+    "members[].permissions",
+    "invitations",
+    "invitations[].roles",
+];
+const orgMemberRolesResponseLists = ["roles", "permissions"];
+const orgPlanViewLists = ["plan.features", "plan.limits{}"];
+const principalOrganisationsResponseLists = ["organisations", "organisations[].roles", "organisations[].permissions"];
 const authProjectListResponseLists = ["projects", "emptyProjects"];
 const authProjectDeletionLists = ["hosting", "deletedLinkedSites", "activeSites"];
 const authProjectDeletionPreviewLists = ["managedSites", "linkedSites"];
@@ -196,6 +216,18 @@ const authProjectDirectoryStatusLists = ["directories"];
 const appProcessingJobLists = ["resultArtifactFileIds"];
 const appProcessingConfigLists = ["categories"];
 const appProcessingJobListLists = ["jobs", "jobs[].resultArtifactFileIds"];
+const importDetailLists = [
+    "rows",
+    "rows[].raw{}",
+    "rows[].mapped{}",
+    "rows[].errors",
+    "headers",
+    "mapping{}",
+    "schema",
+];
+const importSummaryLists = ["headers", "mapping{}", "schema"];
+const queryResultLists = ["hits"];
+const listPdfTemplatesResponseLists = ["templates"];
 /** Apps, their auth projects, environments, sign-in domains, releases, people and directories. */
 export class AuthProjectCalls {
     constructor(request) {
@@ -444,6 +476,215 @@ export class AuthProjectCalls {
      */
     async deleteEnvironmentDevSession(environmentId, clientId, options) {
         return this.request("DELETE", apiPath("/admin/environments/{environmentId}/dev-sessions/{clientId}", { environmentId, clientId }), undefined, options);
+    }
+    /**
+     * Verify a customer API key against an environment.
+     * @param environmentId The project environment UUID.
+     */
+    async verifyEnvironmentApiKey(environmentId, body, options) {
+        return fillLists(await this.request("POST", apiPath("/admin/environments/{environmentId}/api-keys/verify", { environmentId }), body, options), verifyKeyResponseLists);
+    }
+    /**
+     * List feature flags for an environment.
+     * @param environmentId The project environment UUID.
+     */
+    async listEnvironmentFeatureFlags(environmentId, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/environments/{environmentId}/feature-flags", { environmentId }), undefined, options), featureFlagListResponseLists);
+    }
+    /**
+     * Create or update a feature flag.
+     * @param environmentId The project environment UUID.
+     * @param flagKey Feature flag key slug within the environment.
+     */
+    async upsertEnvironmentFeatureFlag(environmentId, flagKey, body, options) {
+        return fillLists(await this.request("PUT", apiPath("/admin/environments/{environmentId}/feature-flags/{flagKey}", { environmentId, flagKey }), body, options), featureFlagLists);
+    }
+    /**
+     * Delete a feature flag.
+     * @param environmentId The project environment UUID.
+     * @param flagKey Feature flag key slug within the environment.
+     */
+    async deleteEnvironmentFeatureFlag(environmentId, flagKey, options) {
+        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/feature-flags/{flagKey}", { environmentId, flagKey }), undefined, options);
+    }
+    /**
+     * List application plans for an environment.
+     * @param environmentId The project environment UUID.
+     */
+    async listEnvironmentPlans(environmentId, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/environments/{environmentId}/plans", { environmentId }), undefined, options), appPlanListResponseLists);
+    }
+    /**
+     * Create or update an application plan.
+     * @param environmentId The project environment UUID.
+     * @param planKey Plan key slug within the environment.
+     */
+    async upsertEnvironmentPlan(environmentId, planKey, body, options) {
+        return fillLists(await this.request("PUT", apiPath("/admin/environments/{environmentId}/plans/{planKey}", { environmentId, planKey }), body, options), appPlanLists);
+    }
+    /**
+     * Delete an application plan.
+     * @param environmentId The project environment UUID.
+     * @param planKey Plan key slug within the environment.
+     */
+    async deleteEnvironmentPlan(environmentId, planKey, options) {
+        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/plans/{planKey}", { environmentId, planKey }), undefined, options);
+    }
+    /**
+     * Create a customer API key for an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    async createEnvironmentOrgApiKey(environmentId, organisationId, body, options) {
+        return fillLists(await this.request("POST", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/api-keys", {
+            environmentId,
+            organisationId,
+        }), body, options), createdKeyResponseLists);
+    }
+    /**
+     * List customer API keys for an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    async listEnvironmentOrgApiKeys(environmentId, organisationId, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/api-keys", {
+            environmentId,
+            organisationId,
+        }), undefined, options), keyListResponseLists);
+    }
+    /**
+     * Revoke a customer API key immediately.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     * @param keyId Customer API key UUID to revoke.
+     */
+    async revokeEnvironmentOrgApiKey(environmentId, organisationId, keyId, options) {
+        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}", {
+            environmentId,
+            organisationId,
+            keyId,
+        }), undefined, options);
+    }
+    /**
+     * List organisation-scoped application audit events.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    async listEnvironmentOrgAuditEvents(environmentId, organisationId, query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/audit-events", { environmentId, organisationId }, query), undefined, options), orgAuditListResponseLists);
+    }
+    /**
+     * Check an organisation's feature and limit entitlements.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    async checkEnvironmentOrgEntitlement(environmentId, organisationId, body, options) {
+        return this.request("POST", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/entitlements/check", {
+            environmentId,
+            organisationId,
+        }), body, options);
+    }
+    /**
+     * Evaluate all feature flags for an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    async listEnvironmentOrgFeatureFlags(environmentId, organisationId, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/feature-flags", {
+            environmentId,
+            organisationId,
+        }), undefined, options), orgFeatureFlagsResponseLists);
+    }
+    /**
+     * Invite a member to an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    async createEnvironmentOrgInvitation(environmentId, organisationId, body, options) {
+        return fillLists(await this.request("POST", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/invitations", {
+            environmentId,
+            organisationId,
+        }), body, options), orgInvitationCreatedLists);
+    }
+    /**
+     * Revoke an open organisation invitation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     * @param invitationId Invitation UUID to revoke.
+     */
+    async revokeEnvironmentOrgInvitation(environmentId, organisationId, invitationId, options) {
+        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/invitations/{invitationId}", {
+            environmentId,
+            organisationId,
+            invitationId,
+        }), undefined, options);
+    }
+    /**
+     * List organisation members and open invitations.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    async listEnvironmentOrgMembers(environmentId, organisationId, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/members", {
+            environmentId,
+            organisationId,
+        }), undefined, options), orgMemberListResponseLists);
+    }
+    /**
+     * Remove a member from an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     * @param membershipId Membership UUID to remove.
+     */
+    async removeEnvironmentOrgMember(environmentId, organisationId, membershipId, options) {
+        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}", {
+            environmentId,
+            organisationId,
+            membershipId,
+        }), undefined, options);
+    }
+    /**
+     * Update a member's roles in an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     * @param membershipId Membership UUID to update.
+     */
+    async updateEnvironmentOrgMemberRoles(environmentId, organisationId, membershipId, body, options) {
+        return fillLists(await this.request("PUT", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}/roles", {
+            environmentId,
+            organisationId,
+            membershipId,
+        }), body, options), orgMemberRolesResponseLists);
+    }
+    /**
+     * Get an organisation's plan subscription.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    async getEnvironmentOrgPlan(environmentId, organisationId, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/plan", {
+            environmentId,
+            organisationId,
+        }), undefined, options), orgPlanViewLists);
+    }
+    /**
+     * Assign or upgrade an organisation's plan subscription.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    async upsertEnvironmentOrgPlan(environmentId, organisationId, body, options) {
+        return fillLists(await this.request("PUT", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/plan", {
+            environmentId,
+            organisationId,
+        }), body, options), orgPlanViewLists);
+    }
+    /**
+     * List organisations a principal belongs to.
+     * @param environmentId Project environment UUID.
+     * @param subject Application principal provider subject or UUID.
+     */
+    async listEnvironmentPrincipalOrganisations(environmentId, subject, options) {
+        return fillLists(await this.request("GET", apiPath("/admin/environments/{environmentId}/principals/{subject}/organisations", { environmentId, subject }), undefined, options), principalOrganisationsResponseLists);
     }
     /** Create an owned project and first environment. */
     async createProject(body, options) {
@@ -937,6 +1178,135 @@ export class AuthProjectCalls {
      */
     async getAppProcessingJob(environmentId, jobId, organisationId, options) {
         return fillLists(await this.request("GET", apiPath("/processing/environments/{environmentId}/jobs/{jobId}", { environmentId, jobId }, { organisationId }), undefined, options), appProcessingJobLists);
+    }
+    /**
+     * Upload and preview a validated CSV import batch.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     */
+    async createProcessingCsvImport(environmentId, organisationId, body, options) {
+        return fillLists(await this.request("POST", apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/imports", {
+            environmentId,
+            organisationId,
+        }), body, options), importDetailLists);
+    }
+    /**
+     * Get CSV import summary and paginated rows.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param importId CSV import batch UUID.
+     */
+    async getProcessingCsvImport(environmentId, organisationId, importId, query = {}, options) {
+        return fillLists(await this.request("GET", apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/imports/{importId}", { environmentId, organisationId, importId }, query), undefined, options), importDetailLists);
+    }
+    /**
+     * Commit a validated CSV import batch.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param importId CSV import batch UUID.
+     */
+    async commitProcessingCsvImport(environmentId, organisationId, importId, body, options) {
+        return this.request("POST", apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/imports/{importId}/commit", {
+            environmentId,
+            organisationId,
+            importId,
+        }), body, options);
+    }
+    /**
+     * Update CSV column mapping and re-validate all rows.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param importId CSV import batch UUID.
+     */
+    async updateProcessingCsvImportMapping(environmentId, organisationId, importId, body, options) {
+        return fillLists(await this.request("PUT", apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/imports/{importId}/mapping", {
+            environmentId,
+            organisationId,
+            importId,
+        }), body, options), importSummaryLists);
+    }
+    /**
+     * Repair bad CSV import rows and re-validate.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param importId CSV import batch UUID.
+     */
+    async patchProcessingCsvImportRows(environmentId, organisationId, importId, body, options) {
+        return fillLists(await this.request("PATCH", apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/imports/{importId}/rows", {
+            environmentId,
+            organisationId,
+            importId,
+        }), body, options), importSummaryLists);
+    }
+    /**
+     * Undo a committed CSV import batch.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param importId CSV import batch UUID.
+     */
+    async undoProcessingCsvImport(environmentId, organisationId, importId, options) {
+        return this.request("POST", apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/imports/{importId}/undo", {
+            environmentId,
+            organisationId,
+            importId,
+        }), undefined, options);
+    }
+    /**
+     * Batch index permission-scoped search documents.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     */
+    async indexProcessingSearchDocuments(environmentId, organisationId, body, options) {
+        return this.request("PUT", apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/search/documents", {
+            environmentId,
+            organisationId,
+        }), body, options);
+    }
+    /**
+     * Delete one indexed search document.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param docId Indexed document identifier.
+     */
+    async deleteProcessingSearchDocument(environmentId, organisationId, docId, options) {
+        return this.request("DELETE", apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/search/documents/{docId}", {
+            environmentId,
+            organisationId,
+            docId,
+        }), undefined, options);
+    }
+    /**
+     * Execute a permission-scoped typo-tolerant search query.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     */
+    async queryProcessingSearch(environmentId, organisationId, body, options) {
+        return fillLists(await this.request("POST", apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/search/query", {
+            environmentId,
+            organisationId,
+        }), body, options), queryResultLists);
+    }
+    /**
+     * Render a versioned HTML template to PDF via Gotenberg.
+     * @param environmentId Project environment UUID.
+     */
+    async renderProcessingPdf(environmentId, body, options) {
+        return this.request("POST", apiPath("/processing/environments/{environmentId}/pdf/render", { environmentId }), body, options);
+    }
+    /**
+     * Publish an immutable versioned HTML PDF template.
+     * @param environmentId Project environment UUID.
+     */
+    async publishProcessingPdfTemplate(environmentId, body, options) {
+        return this.request("POST", apiPath("/processing/environments/{environmentId}/pdf/templates", { environmentId }), body, options);
+    }
+    /**
+     * List published HTML PDF templates.
+     * @param environmentId Project environment UUID.
+     * @param templateKey Optional template key filter.
+     */
+    async listProcessingPdfTemplates(environmentId, templateKey, options) {
+        return fillLists(await this.request("GET", apiPath("/processing/environments/{environmentId}/pdf/templates", { environmentId }, { templateKey }), undefined, options), listPdfTemplatesResponseLists);
     }
     /**
      * Get environment processing status.

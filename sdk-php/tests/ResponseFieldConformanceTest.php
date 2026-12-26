@@ -38,6 +38,7 @@ final class ResponseFieldConformanceTest extends TestCase
         'notification-api GET /api/v1/campaign-email/archives/{companySlug}/export' => 'the method returns the raw JSON lines, not a decoded DTO',
         'files-api GET /api/v1/files/downloads/{grantToken}' => 'the method returns the raw binary download with its headers',
         'files-api GET /api/v1/files/organisations/{orgId}/export' => 'the method returns the raw tar.gz archive download with its headers',
+        'processing-api POST /api/v1/processing/environments/{environmentId}/organisations/{organisationId}/exports/csv' => 'the method returns raw text/csv bytes; the OpenAPI example describes a base64 JSON string',
     ];
 
     /** DTO properties named differently from the wire key they decode: "<DTO>.<property>" => wire key. */

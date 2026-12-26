@@ -200,7 +200,8 @@ test.describe("Custd App Starter shared task list", () => {
     await expect(page.getByRole("checkbox", { name: /Prepare quarterly compliance report/i })).toBeChecked();
 
     // 6. Switch to Organisation B (Beta Clinic, member role) and prove org A's tasks are NOT visible.
-    await page.getByLabel("Active organisation").selectOption("org-beta");
+    await page.getByRole("button", { name: "Active organisation" }).click();
+    await page.getByRole("option", { name: /Beta Clinic/i }).click();
     await expect(page.getByTestId("org-badge")).toContainText("Beta Clinic");
     await expect(page.getByTestId("role-badge")).toContainText("member");
     await expect(page.getByText("Prepare quarterly compliance report")).toHaveCount(0);

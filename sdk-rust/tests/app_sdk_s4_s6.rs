@@ -493,6 +493,9 @@ fn fake_custd_covers_auth_files_notifications_realtime_audit_usage_and_unsupport
             outcome: AppAuditOutcome::Success,
             occurred_at: "2026-12-25T12:00:00Z".to_owned(),
             resource_id: Some("doc-9".to_owned()),
+            actor_subject: None,
+            changed_fields: vec![],
+            organisation_id: None,
         }],
     };
     let w1 = audit.record_environment_events(&audit_batch).unwrap();

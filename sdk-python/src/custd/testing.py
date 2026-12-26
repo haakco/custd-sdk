@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from ._testing_steps_2_to_6 import FakeSteps2To6Router
 from .application_token_verifier import (
     APPLICATION_ACCESS_TOKEN_PURPOSE,
     APPLICATION_PRINCIPAL_KIND,
@@ -274,6 +275,11 @@ class FakeCustd:
         self.requests: list[FakeRecordedRequest] = []
         self.jwks_fetches: int = 0
         self._seq = 0
+        self._steps_2_to_6 = FakeSteps2To6Router(self.audit_events)
+
+    def add_org_member(self, organisation_id: str, member: dict[str, Any]) -> None:
+        """Seed an organisation member for Steps 2–6 team tests."""
+        self._steps_2_to_6.add_org_member(organisation_id, member)
 
     def environment(self) -> dict[str, str]:
         """Return ``CUSTD_*`` environment variables pointing at this fake."""
@@ -528,6 +534,7 @@ class FakeCustd:
             self._handle_realtime,
             self._handle_app_writes_and_authority,
             self._handle_roles_and_principals,
+            self._steps_2_to_6.handle,
         ):
             response = handler(upper, path, query, payload, lower_headers)
             if response is not None:

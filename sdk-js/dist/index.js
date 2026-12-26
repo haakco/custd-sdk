@@ -108,6 +108,7 @@ export { AppAuditClient, AppAuthorityClient, AppClient, AppProcessingClient, App
 export { AppFilesClient, DEFAULT_BULK_IMPORT_CONCURRENCY, } from "./app-files.js";
 export { APP_CHANNEL_WATCH_MODES, APP_LIVE_DEFAULT_INTERVAL_MS, APP_LIVE_PUSHED_INTERVAL_MS, watchChannel, } from "./app-live.js";
 export { APP_REALTIME_PATH, AppPushChannel, appRealtimeUrl, globalWebSocketFactory, } from "./app-push.js";
+export { AppApiKeysClient, AppEntitlementsClient, AppFeatureFlagsClient, AppImportsClient, AppInboxClient, AppJobsClient, AppPdfClient, AppSearchClient, AppTeamsClient, AppWebhooksClient, } from "./app-steps-2-to-6.js";
 export { APPLICATION_IDENTITY_SCOPES, parseApplicationIdentityClaims, readApplicationIdentityClaims, } from "./application-identity-claims.js";
 export { APPLICATION_TOKEN_ERROR_CODES, ApplicationTokenKeysUnavailableError, ApplicationTokenRefusedError, ApplicationTokenVerifier, applicationAudienceGroup, hasAllPermissions, hasAnyPermission, hasPermission, } from "./application-token-verifier.js";
 export { BackendLifecycleClient, createVerifiedOffboardingExportReceiver, } from "./backend-lifecycle.js";
@@ -905,7 +906,7 @@ class AdminNamespace {
         this.privacyErasures = new PrivacyErasureClient(request);
         this.timePlans = new TimePlanAdminClient(request);
         this.usage = new UsageAdminClient(request);
-        this.authProjects = new AuthProjectAdminClient(request);
+        this.authProjects = new AuthProjectAdminClient(request, respond);
         this.workflowTimings = new WorkflowTimingAdminClient(request);
         this.users = new AdminUserAdminClient(request);
         this.uncertaintyModels = new UncertaintyModelAdminClient(request);

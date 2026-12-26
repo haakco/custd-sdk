@@ -26,6 +26,7 @@ use crate::application_token_verifier::{
     encode_hex,
 };
 use crate::client::{ClientCredentials, CustdClient, CustdEnvironment};
+use crate::testing_steps_2_to_6::FakeSteps2To6State;
 use crate::transport::{HttpRequest, HttpResponse, HttpStream, Method, Transport, TransportError};
 use crate::{
     AppAuditEvent, AppAuditEventBatch, AppAuditOutcome, AppFileGrant, AppFileGrantRequest,
@@ -40,8 +41,8 @@ use crate::{
     ApplicationAuthorityDecision, ApplicationAuthorityRequest, AuditEvent, AuditEventOutcome,
     AuditListCursor, AuditListResponse, CapturedMessage, ClearCapturedMessagesResult,
     CreateAppNotificationTemplateRequest, ListCapturedMessagesResponse,
-    LookupIdempotencyKeysRequest, RenderedAppNotificationTemplate, UsageResponse, UsageRow,
-    UsageTotal,
+    LookupIdempotencyKeysRequest, OrgMember, RenderedAppNotificationTemplate, UsageResponse,
+    UsageRow, UsageTotal,
 };
 
 pub use crate::error::UnsupportedFakeRoute;
@@ -289,6 +290,7 @@ struct FakeState {
     realtime_changes: Vec<FakePublishedRealtimeChange>,
     audit_events: Vec<FakeRecordedAuditEvent>,
     usage_facts: Vec<FakeRecordedUsageFact>,
+    steps_2_to_6: FakeSteps2To6State,
 }
 
 impl FakeState {
@@ -312,6 +314,7 @@ impl FakeState {
             realtime_changes: Vec::new(),
             audit_events: Vec::new(),
             usage_facts: Vec::new(),
+            steps_2_to_6: FakeSteps2To6State::default(),
         }
     }
 
@@ -565,6 +568,15 @@ impl FakeCustd {
     /// Returns every usage fact recorded through this fake, oldest first.
     pub fn recorded_usage_facts(&self) -> Vec<FakeRecordedUsageFact> {
         self.state.lock().unwrap().usage_facts.clone()
+    }
+
+    /// Seeds an organisation member for Steps 2–6 team tests.
+    pub fn add_org_member(&self, org_id: &str, member: OrgMember) {
+        self.state
+            .lock()
+            .unwrap()
+            .steps_2_to_6
+            .add_org_member(org_id, member);
     }
 }
 
@@ -876,10 +888,23 @@ fn handle_fake_request(
             handle_usage_list(&guard, query.get("meter").map(String::as_str))
         }
 
-        _ => Err(TransportError::UnsupportedFakeRoute {
-            method: request.method.as_str().to_owned(),
-            path,
-        }),
+        _ => {
+            let audit_snapshot = guard.audit_events.clone();
+            if let Some(res) = guard.steps_2_to_6.dispatch(
+                request.method,
+                segments.as_slice(),
+                &query,
+                request,
+                &audit_snapshot,
+            ) {
+                res
+            } else {
+                Err(TransportError::UnsupportedFakeRoute {
+                    method: request.method.as_str().to_owned(),
+                    path,
+                })
+            }
+        }
     }
 }
 

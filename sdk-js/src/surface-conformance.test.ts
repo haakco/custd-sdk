@@ -25,6 +25,7 @@ import { measurementRows } from "./surface-rows-measurement.test-helper";
 import { notifyRows } from "./surface-rows-notify.test-helper";
 import { operatorRows } from "./surface-rows-operator.test-helper";
 import { publicRows } from "./surface-rows-public.test-helper";
+import { steps2To6Rows } from "./surface-rows-steps-2-to-6.test-helper";
 import { storefrontRows } from "./surface-rows-storefront.test-helper";
 import { telemetryRows } from "./surface-rows-telemetry.test-helper";
 import { wave2Rows } from "./surface-rows-wave2.test-helper";
@@ -3240,6 +3241,7 @@ const areas: RowArea[] = [
   notifyRows,
   operatorRows,
   publicRows,
+  steps2To6Rows,
   wave2Rows,
 ];
 const rows = areas.flatMap((area) => area.rows);

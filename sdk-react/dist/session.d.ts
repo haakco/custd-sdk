@@ -16,3 +16,5 @@ export type CustdSessionProviderProps = {
 /** Restores the session on mount (completing a sign-in redirect) and shares the client. */
 export declare function CustdSessionProvider({ client, children, onSignInComplete }: CustdSessionProviderProps): import("react").JSX.Element;
 export declare function useCustdSession(): CustdSession;
+/** The active browser sign-in session, or null outside `CustdSessionProvider`. */
+export declare function useOptionalCustdSession(): CustdSession | null;
