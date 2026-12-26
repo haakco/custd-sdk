@@ -650,6 +650,12 @@ export type AppHostingServer = {
    * 10 GiB steps, up to 1000 GiB). Add-only on a running environment. 0 to 1000.
    */
   extraStorageGib?: number;
+  /**
+   * The command that installs dependencies in the source root before the build, such as ["npx", "--yes",
+   * "pnpm@12.18.0", "install", "--frozen-lockfile"]; left out, Hosting runs the runtime's default install
+   * step. 1 to 32 items.
+   */
+  installCommand?: string[];
   /** The server package size. Left out, it is 1x. */
   packageSize?: AppHostingPackageSize;
   /**
@@ -777,6 +783,7 @@ const appHostingDeclarationResponseLists = [
   "declaration.server.runCommand",
   "declaration.server.buildCommand",
   "declaration.server.env",
+  "declaration.server.installCommand",
   "declaration.server.routes",
   "declaration.server.schedules",
   "declaration.server.schedules[].command",

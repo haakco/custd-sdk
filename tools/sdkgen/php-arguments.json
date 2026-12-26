@@ -9465,7 +9465,8 @@
     "sourceExclude",
     "routes",
     "extraStorageGib",
-    "branch"
+    "branch",
+    "installCommand"
   ],
   "AppHosting\\ServerResources": [
     "cpuRequestMillicores",

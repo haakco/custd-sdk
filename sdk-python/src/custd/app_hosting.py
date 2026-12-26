@@ -342,6 +342,10 @@ class AppHostingServer(TypedDict):
     # Extra two-copy NVMe storage added on top of the package's included storage, in whole GiB (rounded up to
     # 10 GiB steps, up to 1000 GiB). Add-only on a running environment. 0 to 1000.
     extraStorageGib: NotRequired[int]
+    # The command that installs dependencies in the source root before the build, such as ["npx", "--yes",
+    # "pnpm@12.18.0", "install", "--frozen-lockfile"]; left out, Hosting runs the runtime's default install
+    # step. 1 to 32 items.
+    installCommand: NotRequired[list[str]]
     # The server package size. Left out, it is 1x.
     packageSize: NotRequired[AppHostingPackageSize]
     # Path prefixes on the app's own domain proxied to this server, such as ["/api/"] for SPA + API or ["/"]

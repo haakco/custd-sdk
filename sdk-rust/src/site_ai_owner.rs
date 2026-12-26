@@ -51,6 +51,7 @@ pub fn redeem_site_ai_owner_handoff(
             ("X-Custd-Sdk", SDK_IDENTITY.to_owned()),
         ],
         body: Some(form_body(&[("code", &handoff.code)])),
+        timeout: None,
     };
     let response = UreqTransport::new()
         .send(&request)

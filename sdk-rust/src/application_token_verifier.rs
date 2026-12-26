@@ -666,6 +666,7 @@ impl ApplicationSigningKeys {
             url: self.url.clone(),
             headers: vec![("Accept", "application/json".to_owned())],
             body: None,
+            timeout: None,
         };
         let response = self.transport.send(&request).map_err(|err| err.message())?;
         if response.status != 200 {

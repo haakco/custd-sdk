@@ -300,6 +300,7 @@ describe("AppHostingClient bucket versioning and object recovery", () => {
       server: {
         repositorySelectionUuid: "sel-1",
         runtime: "node",
+        installCommand: ["npx", "--yes", "pnpm@12.18.0", "install", "--frozen-lockfile"],
         runCommand: ["node", "server.js"],
         healthPath: "/health",
         resources: { cpuRequestMillicores: 100, memoryRequestMib: 128 },
@@ -308,6 +309,7 @@ describe("AppHostingClient bucket versioning and object recovery", () => {
     };
     expect(decl.bucket?.versioning).toBe("enabled");
     expect(decl.bucket?.noncurrentRetentionDays).toBe(30);
+    expect(decl.server.installCommand).toHaveLength(5);
 
     expect(sent).toEqual([
       {

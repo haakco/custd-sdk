@@ -267,6 +267,8 @@ describe("watchChannel and grant-backed AppPushChannel", () => {
 
     socket.receive({ type: "refused", subscription: "c1", code: "grant_expired" });
     await vi.advanceTimersByTimeAsync(0);
+    expect(getGrant).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1000);
     expect(getGrant).toHaveBeenCalledTimes(2);
     const subscribes = socket.sent.filter((frame) => frame.type === "subscribe");
     expect(subscribes).toHaveLength(2);

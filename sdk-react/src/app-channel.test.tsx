@@ -32,7 +32,9 @@ function RunChannelView({
         {result.status === "live" || result.status === "checking"
           ? `${result.status}:${result.data.step}`
           : result.status === "error"
-            ? `error:${result.error.message}`
+            ? result.data
+              ? `error:${result.error.message}:${result.data.step}`
+              : `error:${result.error.message}`
             : result.status}
       </p>
       <button type="button" onClick={result.refresh}>
@@ -100,12 +102,40 @@ describe("useChannel", () => {
     expect(realtime.watchCount()).toBe(0);
   });
 
-  it("reports error on load failure, preserves previous data, and recovers on refresh", async () => {
+  it("stays loading while the initial load is pending", async () => {
+    const realtime = createFakeRealtimeChannel();
+    let resolveLoad!: (value: RunSnapshot) => void;
+    const load = vi.fn(
+      () =>
+        new Promise<RunSnapshot>((resolve) => {
+          resolveLoad = resolve;
+        }),
+    );
+
+    render(
+      <RunChannelView
+        channel="run.1"
+        load={load}
+        getGrant={async () => ({ token: "unused", expiresAt: "2026-12-15T18:00:00Z" })}
+        watchChannel={realtime.watchChannel}
+      />,
+    );
+
+    expect(screen.getByText(CUSTD_CHANNEL_STATUSES.loading)).toBeTruthy();
+
+    await act(async () => {
+      resolveLoad({ step: "loaded" });
+    });
+    await waitFor(() => expect(screen.getByText("live:loaded")).toBeTruthy());
+  });
+
+  it("reports error on load failure, preserves previous data across mode changes, and recovers on refresh", async () => {
     const realtime = createFakeRealtimeChannel();
     let failNext = true;
+    let step = "initial";
     const load = vi.fn(async () => {
       if (failNext) throw new Error("server down");
-      return { step: "recovered" };
+      return { step };
     });
 
     render(
@@ -119,6 +149,31 @@ describe("useChannel", () => {
     await waitFor(() => expect(screen.getByText("error:server down")).toBeTruthy());
 
     failNext = false;
+    step = "step 1";
+    fireEvent.click(screen.getByRole("button", { name: "retry" }));
+    await waitFor(() => expect(screen.getByText("live:step 1")).toBeTruthy());
+
+    // Subsequent refresh fails: preserves previous data and reports error.
+    failNext = true;
+    await act(async () => {
+      await realtime.emitChange("run.99", 2);
+    });
+    await waitFor(() => expect(screen.getByText("error:server down:step 1")).toBeTruthy());
+
+    // Subsequent realtime mode transitions (polling / live) must NOT overwrite status: "error".
+    act(() => {
+      realtime.setMode("polling", "run.99");
+    });
+    expect(screen.getByText("error:server down:step 1")).toBeTruthy();
+
+    act(() => {
+      realtime.setMode("live", "run.99");
+    });
+    expect(screen.getByText("error:server down:step 1")).toBeTruthy();
+
+    // Only a successful load clears the error state.
+    failNext = false;
+    step = "recovered";
     fireEvent.click(screen.getByRole("button", { name: "retry" }));
     await waitFor(() => expect(screen.getByText("live:recovered")).toBeTruthy());
   });

@@ -41,6 +41,7 @@ pub(crate) struct HttpRequest {
     pub url: String,
     pub headers: Vec<(&'static str, String)>,
     pub body: Option<Vec<u8>>,
+    pub timeout: Option<Duration>,
 }
 
 #[derive(Debug, Clone)]
@@ -169,35 +170,47 @@ impl UreqTransport {
             builder = builder.header(*name, value);
         }
         let result = match &request.body {
-            Some(body) => builder
-                .body(body.clone())
-                .map(|r| self.agent.run(self.configured(r, streaming))),
-            None => builder
-                .body(())
-                .map(|r| self.agent.run(self.configured(r, streaming))),
+            Some(body) => builder.body(body.clone()).map(|r| {
+                self.agent
+                    .run(self.configured(r, streaming, request.timeout))
+            }),
+            None => builder.body(()).map(|r| {
+                self.agent
+                    .run(self.configured(r, streaming, request.timeout))
+            }),
         };
         result
             .map_err(|error| TransportError::Failed(error.to_string()))?
             .map_err(classify)
     }
 
-    /// A streamed request trades the whole-exchange deadline for stall deadlines.
+    /// A streamed request trades the whole-exchange deadline for stall deadlines; a per-request
+    /// timeout overrides the agent's default whole-exchange deadline.
     fn configured<S: ureq::AsSendBody>(
         &self,
         request: ureq::http::Request<S>,
         streaming: bool,
+        timeout: Option<Duration>,
     ) -> ureq::http::Request<S> {
-        if !streaming {
-            return request;
+        if streaming {
+            return self
+                .agent
+                .configure_request(request)
+                .timeout_global(None)
+                .timeout_resolve(Some(STREAM_STALL_TIMEOUT))
+                .timeout_connect(Some(STREAM_STALL_TIMEOUT))
+                .timeout_recv_response(Some(STREAM_STALL_TIMEOUT))
+                .timeout_per_read(Some(STREAM_STALL_TIMEOUT))
+                .build();
         }
-        self.agent
-            .configure_request(request)
-            .timeout_global(None)
-            .timeout_resolve(Some(STREAM_STALL_TIMEOUT))
-            .timeout_connect(Some(STREAM_STALL_TIMEOUT))
-            .timeout_recv_response(Some(STREAM_STALL_TIMEOUT))
-            .timeout_per_read(Some(STREAM_STALL_TIMEOUT))
-            .build()
+        match timeout {
+            Some(limit) => self
+                .agent
+                .configure_request(request)
+                .timeout_global(Some(limit))
+                .build(),
+            None => request,
+        }
     }
 }
 

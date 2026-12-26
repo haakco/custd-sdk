@@ -513,6 +513,7 @@ fn oauth_request(method: Method, url: String, form: Option<Vec<u8>>) -> HttpRequ
         url,
         headers,
         body: form,
+        timeout: None,
     }
 }
 

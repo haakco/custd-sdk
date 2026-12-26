@@ -3,10 +3,14 @@
 mod support;
 
 use custd_sdk::{
-    AppRealtimeChange, AppRealtimeGrantRequest, AppRealtimePublishBatch, AppRealtimeState,
-    CustdClient,
+    APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT, AppRealtimeChange, AppRealtimeGrantRequest,
+    AppRealtimePublishBatch, AppRealtimeState, CustdClient, Error,
 };
 use serde_json::{Value, json};
+use std::net::TcpListener;
+use std::sync::mpsc;
+use std::thread;
+use std::time::{Duration, Instant};
 use support::{Answer, FakeServer, answer};
 
 fn fixture(key: &str) -> String {
@@ -107,4 +111,41 @@ fn app_realtime_routes_follow_wire_contract() {
     for (route, body) in expected {
         assert_eq!(sent(&server), (route.to_owned(), body));
     }
+}
+
+#[test]
+fn publish_app_realtime_changes_applies_short_default_timeout() {
+    assert_eq!(APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT, Duration::from_secs(2));
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let (release_tx, release_rx) = mpsc::channel::<()>();
+    let stalled = thread::spawn(move || {
+        let (_stream, _) = listener.accept().unwrap();
+        let _ = release_rx.recv_timeout(Duration::from_secs(10));
+    });
+
+    let client = CustdClient::new(base_url, "app-server-token");
+    let started = Instant::now();
+    let result = client.publish_app_realtime_changes(
+        "done-when",
+        &AppRealtimePublishBatch {
+            changes: vec![AppRealtimeChange {
+                channel: "run.42".to_owned(),
+                revision: 1,
+            }],
+        },
+    );
+    let elapsed = started.elapsed();
+    let _ = release_tx.send(());
+    stalled.join().unwrap();
+
+    assert!(
+        matches!(result, Err(Error::Transport(_))),
+        "expected transport timeout error, got {result:?}"
+    );
+    assert!(
+        elapsed < Duration::from_secs(5),
+        "expected publish to time out near 2s instead of 30s, took {elapsed:?}"
+    );
 }

@@ -47,6 +47,9 @@ final readonly class Server
      *     storage, in whole GiB (rounded up to 10 GiB steps, up to 1000 GiB). Add-only on a running
      *     environment. 0 to 1000.
      * @param string|null $branch Left out, the repository's default branch.
+     * @param list<string>|null $installCommand The command that installs dependencies in the source root before
+     *     the build, such as ["npx", "--yes", "pnpm@12.18.0", "install", "--frozen-lockfile"]; left out,
+     *     Hosting runs the runtime's default install step. 1 to 32 items.
      */
     public function __construct(
         public string $repositorySelectionUuid,
@@ -67,6 +70,7 @@ final readonly class Server
         public ?array $routes = null,
         public ?int $extraStorageGib = null,
         public ?string $branch = null,
+        public ?array $installCommand = null,
     ) {
     }
 
@@ -91,6 +95,7 @@ final readonly class Server
             Fields::optionalStrings($payload, 'routes'),
             Fields::optionalInteger($payload, 'extraStorageGib'),
             Fields::optionalString($payload, 'branch'),
+            Fields::optionalStrings($payload, 'installCommand'),
         );
     }
 
@@ -140,6 +145,9 @@ final readonly class Server
         }
         if ($this->branch !== null) {
             $body['branch'] = $this->branch;
+        }
+        if ($this->installCommand !== null) {
+            $body['installCommand'] = $this->installCommand;
         }
 
         return $body;

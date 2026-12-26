@@ -20,9 +20,12 @@ final readonly class AppRealtimeClient
     {
     }
 
-    public function publishChanges(string $slug, AppRealtimePublishBatch $batch): AppRealtimePublishResult
-    {
-        return $this->apps->publishRealtimeChanges($slug, $batch);
+    public function publishChanges(
+        string $slug,
+        AppRealtimePublishBatch $batch,
+        ?float $timeoutSeconds = null,
+    ): AppRealtimePublishResult {
+        return $this->apps->publishRealtimeChanges($slug, $batch, $timeoutSeconds);
     }
 
     public function createGrant(string $slug, AppRealtimeGrantRequest $request): AppRealtimeGrant

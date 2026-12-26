@@ -39,6 +39,8 @@ class AdminRequestOptions(TypedDict, total=False):
     # a machine caller; a human administrator's own token subject is the actor
     # and leaves it unset.
     owning_user_uuid: str
+    # Optional per-request timeout in seconds; overrides the client default when set.
+    timeout: float
 
 
 class Caller(Protocol):
@@ -74,7 +76,9 @@ class PublicCaller:
         sent = {"X-Custd-Sdk": IDENTITY, **(headers or {})}
         if isinstance(body, dict):
             sent["Content-Type"] = "application/json"
-        return self._transport(method, self._base_url + path, body, sent, self._timeout)
+        timeout = (options or {}).get("timeout")
+        effective_timeout = self._timeout if timeout is None else timeout
+        return self._transport(method, self._base_url + path, body, sent, effective_timeout)
 
 
 def send(

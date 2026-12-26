@@ -86,7 +86,7 @@ describe("AppPushChannel", () => {
     expect(socket.readyState).toBe(3);
   });
 
-  it("retries bounded times with fresh grants on 1008 before giving up, and resets after ready", async () => {
+  it("retries a refused connection quickly a few times, then slowly for as long as it is watched", async () => {
     let seq = 0;
     const getGrant = vi.fn(async () => {
       seq += 1;
@@ -96,45 +96,80 @@ describe("AppPushChannel", () => {
     const pushed = vi.fn();
     const stop = channel.watchChannel({ channel: "run.42", getGrant }, { changed: () => {}, pushed });
     await vi.advanceTimersByTimeAsync(0);
-    expect(sockets).toHaveLength(1);
-    expect(getGrant).toHaveBeenCalledTimes(1);
 
-    // First 1008 (e.g. expired grant / slow handshake): invalidates grant and retries with fresh grant.
-    sockets[0]?.open();
-    sockets[0]?.drop(1008);
-    expect(pushed).toHaveBeenLastCalledWith(false);
-    await vi.advanceTimersByTimeAsync(500);
-    expect(sockets).toHaveLength(2);
-    expect(getGrant).toHaveBeenCalledTimes(2);
-    sockets[1]?.open();
-    expect(sockets[1]?.sent[0]).toEqual({ type: "hello", mode: "app", grant: "v1.grant-2" });
+    // Three quick retries, each with a fresh grant.
+    const delays = [500, 1000, 2000];
+    for (const [index, delay] of delays.entries()) {
+      sockets[index]?.open();
+      expect(sockets[index]?.sent[0]).toEqual({ type: "hello", mode: "app", grant: `v1.grant-${index + 1}` });
+      sockets[index]?.drop(1008);
+      expect(pushed).toHaveBeenLastCalledWith(false);
+      await vi.advanceTimersByTimeAsync(delay);
+      expect(sockets).toHaveLength(index + 2);
+    }
 
-    // Handshake succeeds on retry -> resets the 1008 retry counter.
-    sockets[1]?.receive({ type: "ready", mode: "app", heartbeatSeconds: 25 });
-    await vi.advanceTimersByTimeAsync(0);
-    const sub = sockets[1]?.sent.find((f) => f.type === "subscribe") as Record<string, unknown>;
-    sockets[1]?.receive({ type: "subscribed", subscription: sub.subscription, channel: "run.42", revision: 1 });
-    await vi.advanceTimersByTimeAsync(0);
+    // Still refused: wait minutes (2 to 5, here the middle) between tries, and never stop.
+    for (let attempt = 4; attempt < 7; attempt += 1) {
+      sockets[attempt - 1]?.open();
+      sockets[attempt - 1]?.drop(1008);
+      await vi.advanceTimersByTimeAsync(209_999);
+      expect(sockets).toHaveLength(attempt);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sockets).toHaveLength(attempt + 1);
+    }
+
+    // The refusal was temporary: the watch goes live again by itself.
+    await handshake(sockets[6] as FakeWebSocket, 1);
     expect(pushed).toHaveBeenLastCalledWith(true);
 
-    // Now simulate persistent 1008 refusals: gets 3 retries with backoff, then gives up permanently.
-    sockets[1]?.drop(1008); // refusal #1 -> schedules retry 1 (500ms)
+    // A connection that stayed up starts the quick retries again.
+    await vi.advanceTimersByTimeAsync(10_000);
+    sockets[6]?.drop(1008);
     await vi.advanceTimersByTimeAsync(500);
-    expect(sockets).toHaveLength(3);
-    sockets[2]?.open();
-    sockets[2]?.drop(1008); // refusal #2 -> schedules retry 2 (1000ms)
-    await vi.advanceTimersByTimeAsync(1000);
+    expect(sockets).toHaveLength(8);
+    stop();
+  });
+
+  it("keeps backing off when connections are accepted and then refused on subscribe", async () => {
+    const channel = createChannel();
+    const target = (name: string) => ({ channel: name, getGrant: async () => makeGrant(`v1.${name}`, 300_000) });
+    const stopGood = channel.watchChannel(target("run.good"), { changed: () => {}, pushed: () => {} });
+    const stopBad = channel.watchChannel(target("run.bad"), { changed: () => {}, pushed: () => {} });
+    await vi.advanceTimersByTimeAsync(0);
+
+    // Every connection gets `ready` and one subscription before the server closes it.
+    for (let step = 0; step < 60; step += 1) {
+      const socket = sockets[sockets.length - 1] as FakeWebSocket;
+      if (socket.readyState === 0) {
+        await handshake(socket, 1);
+        socket.drop(1008);
+      }
+      await vi.advanceTimersByTimeAsync(1000);
+    }
     expect(sockets).toHaveLength(4);
-    sockets[3]?.open();
-    sockets[3]?.drop(1008); // refusal #3 -> schedules retry 3 (2000ms)
-    await vi.advanceTimersByTimeAsync(2000);
+    stopGood();
+    stopBad();
+  });
+
+  it("tries again at once when a new channel is watched during the slow retries", async () => {
+    const channel = createChannel();
+    const target = (name: string) => ({ channel: name, getGrant: async () => makeGrant(`v1.${name}`, 300_000) });
+    const stopRefused = channel.watchChannel(target("run.refused"), { changed: () => {}, pushed: () => {} });
+    await vi.advanceTimersByTimeAsync(0);
+    for (let index = 0; index < 4; index += 1) {
+      sockets[index]?.open();
+      sockets[index]?.drop(1008);
+      await vi.advanceTimersByTimeAsync(2000);
+    }
+    expect(sockets).toHaveLength(4);
+
+    const stopNew = channel.watchChannel(target("run.new"), { changed: () => {}, pushed: () => {} });
+    await vi.advanceTimersByTimeAsync(0);
     expect(sockets).toHaveLength(5);
     sockets[4]?.open();
-    sockets[4]?.drop(1008); // refusal #4 -> budget exhausted, permanently refused
-
-    await vi.advanceTimersByTimeAsync(120_000);
-    expect(sockets).toHaveLength(5);
-    stop();
+    expect(sockets[4]?.sent[0]).toMatchObject({ grant: "v1.run.new" });
+    stopRefused();
+    stopNew();
   });
 
   it("rotates past a channel whose grant fails so healthy channels still connect", async () => {
@@ -253,6 +288,286 @@ describe("AppPushChannel", () => {
     expect(sockets).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1);
     expect(sockets).toHaveLength(3);
+    stop();
+  });
+
+  it("ignores stale socket onopen and onmessage callbacks after disconnect and reconnect", async () => {
+    const channel = createChannel();
+    const changed = vi.fn();
+    const pushed = vi.fn();
+    const stop1 = channel.watchChannel(
+      { channel: "run.42", getGrant: async () => makeGrant("v1.grant-1", 60_000) },
+      { changed, pushed },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const oldSocket = sockets[0] as FakeWebSocket;
+    const oldOnOpen = oldSocket.onopen;
+    const oldOnMessage = oldSocket.onmessage;
+
+    // Disconnect detaches all handlers on the old socket.
+    stop1();
+    expect(oldSocket.onopen).toBeNull();
+    expect(oldSocket.onmessage).toBeNull();
+    expect(oldSocket.onclose).toBeNull();
+    expect(oldSocket.onerror).toBeNull();
+
+    // Start a fresh watch on a replacement socket.
+    const stop2 = channel.watchChannel(
+      { channel: "run.42", getGrant: async () => makeGrant("v1.grant-2", 60_000) },
+      { changed, pushed },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const newSocket = sockets[1] as FakeWebSocket;
+    expect(newSocket).toBeDefined();
+
+    // Invoking already-captured handlers from the old socket must be a no-op.
+    oldSocket.readyState = 1;
+    oldOnOpen?.({});
+    oldOnMessage?.({ data: JSON.stringify({ type: "ready", mode: "app", heartbeatSeconds: 25 }) });
+    oldOnMessage?.({
+      data: JSON.stringify({ type: "channel.changed", subscription: "c2", channel: "run.42", revision: 99 }),
+    });
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(oldSocket.sent).toHaveLength(0);
+    expect(newSocket.sent).toHaveLength(0);
+    expect(changed).not.toHaveBeenCalled();
+
+    // The replacement socket still handshakes cleanly.
+    await handshake(newSocket, 5);
+    expect(pushed).toHaveBeenLastCalledWith(true);
+    expect(changed).toHaveBeenLastCalledWith({ reason: "subscribed", revision: 5 });
+
+    stop2();
+  });
+
+  it("backs off on repeated grant_expired frames instead of spinning at 0ms", async () => {
+    let seq = 0;
+    const getGrant = vi.fn(async () => {
+      seq += 1;
+      return makeGrant(`v1.grant-${seq}`, 60_000);
+    });
+    const channel = createChannel();
+    const pushed = vi.fn();
+    const stop = channel.watchChannel({ channel: "run.42", getGrant }, { changed: () => {}, pushed });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const socket = sockets[0] as FakeWebSocket;
+    socket.open();
+    socket.receive({ type: "ready", mode: "app", heartbeatSeconds: 25 });
+    await vi.advanceTimersByTimeAsync(0);
+    const subscribes = () => socket.sent.filter((f) => f.type === "subscribe");
+    expect(subscribes()).toHaveLength(1);
+
+    // 1st grant_expired -> waits 1000ms (no 0ms spin).
+    socket.receive({ type: "refused", subscription: "c1", code: "grant_expired" });
+    expect(pushed).toHaveBeenLastCalledWith(false);
+    await vi.advanceTimersByTimeAsync(999);
+    expect(subscribes()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(subscribes()).toHaveLength(2);
+    expect(subscribes()[1]).toMatchObject({ grant: "v1.grant-2" });
+
+    // 2nd consecutive grant_expired -> waits 2000ms.
+    socket.receive({ type: "refused", subscription: "c1", code: "grant_expired" });
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(subscribes()).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(subscribes()).toHaveLength(3);
+
+    // 3rd consecutive grant_expired -> waits 4000ms.
+    socket.receive({ type: "refused", subscription: "c1", code: "grant_expired" });
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(subscribes()).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(subscribes()).toHaveLength(4);
+
+    // Subscribed with a non-expired grant resets the retry backoff to 1000ms.
+    socket.receive({ type: "subscribed", subscription: "c1", channel: "run.42", revision: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pushed).toHaveBeenLastCalledWith(true);
+
+    socket.receive({ type: "refused", subscription: "c1", code: "grant_expired" });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(subscribes()).toHaveLength(4);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(subscribes()).toHaveLength(5);
+
+    stop();
+  });
+
+  it("backs off renew when grants are already expired or clock-skewed until positive lifetime returns", async () => {
+    let seq = 0;
+    let ttlMs = -5_000;
+    const getGrant = vi.fn(async () => {
+      seq += 1;
+      return makeGrant(`v1.grant-${seq}`, ttlMs);
+    });
+    const channel = createChannel();
+    const stop = channel.watchChannel({ channel: "run.42", getGrant }, { changed: () => {}, pushed: () => {} });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const socket = sockets[0] as FakeWebSocket;
+    await handshake(socket, 1);
+    const renews = () => socket.sent.filter((f) => f.type === "renew");
+    expect(renews()).toHaveLength(0);
+
+    // First expired renew waits >= 1000ms instead of 0ms.
+    await vi.advanceTimersByTimeAsync(999);
+    expect(renews()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(renews()).toHaveLength(1);
+
+    // Still expired -> retry counter not reset -> waits 2000ms.
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(renews()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(renews()).toHaveLength(2);
+
+    // Still expired -> waits 4000ms; switch issuer to return a valid positive-TTL grant.
+    ttlMs = 100_000;
+    await vi.advanceTimersByTimeAsync(3999);
+    expect(renews()).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(renews()).toHaveLength(3);
+
+    // Positive remaining lifetime resets retry counter and schedules normal 80% renew (80_000ms).
+    await vi.advanceTimersByTimeAsync(79_999);
+    expect(renews()).toHaveLength(3);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(renews()).toHaveLength(4);
+
+    stop();
+  });
+
+  it("clears cached grants and reconnects with a fresh grant on 4001 without permanent refusal", async () => {
+    let seq = 0;
+    const getGrant = vi.fn(async () => {
+      seq += 1;
+      return makeGrant(`v1.grant-${seq}`, 300_000);
+    });
+    const channel = createChannel();
+    const pushed = vi.fn();
+    const stop = channel.watchChannel({ channel: "run.42", getGrant }, { changed: () => {}, pushed });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(sockets).toHaveLength(1);
+    sockets[0]?.open();
+    expect(sockets[0]?.sent[0]).toEqual({ type: "hello", mode: "app", grant: "v1.grant-1" });
+
+    // 4 consecutive 4001 closes must clear cached grants and keep reconnecting (not permanently refused).
+    const delays = [500, 1000, 2000, 4000];
+    for (let i = 0; i < delays.length; i += 1) {
+      sockets[i]?.drop(4001);
+      expect(pushed).toHaveBeenLastCalledWith(false);
+      await vi.advanceTimersByTimeAsync(delays[i] as number);
+      expect(sockets).toHaveLength(i + 2);
+      sockets[i + 1]?.open();
+      expect(sockets[i + 1]?.sent[0]).toEqual({ type: "hello", mode: "app", grant: `v1.grant-${i + 2}` });
+    }
+    expect(getGrant).toHaveBeenCalledTimes(5);
+
+    const lastSocket = sockets[4] as FakeWebSocket;
+    lastSocket.receive({ type: "ready", mode: "app", heartbeatSeconds: 25 });
+    await vi.advanceTimersByTimeAsync(0);
+    const sub = lastSocket.sent.find((f) => f.type === "subscribe") as Record<string, unknown>;
+    lastSocket.receive({ type: "subscribed", subscription: sub.subscription, channel: "run.42", revision: 1 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(pushed).toHaveBeenLastCalledWith(true);
+
+    stop();
+  });
+
+  it("reconnects with jittered backoff on 1013 without permanent refusal", async () => {
+    const channel = createChannel();
+    const pushed = vi.fn();
+    const stop = channel.watchChannel(
+      { channel: "run.42", getGrant: async () => makeGrant("v1.steady", 300_000) },
+      { changed: () => {}, pushed },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+
+    // 4 consecutive 1013 closes (> MAX_REFUSED_RETRIES) must keep reconnecting.
+    const delays = [500, 1000, 2000, 4000];
+    for (let i = 0; i < delays.length; i += 1) {
+      sockets[i]?.open();
+      sockets[i]?.drop(1013);
+      expect(pushed).toHaveBeenLastCalledWith(false);
+      await vi.advanceTimersByTimeAsync((delays[i] as number) - 1);
+      expect(sockets).toHaveLength(i + 1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(sockets).toHaveLength(i + 2);
+    }
+
+    await handshake(sockets[4] as FakeWebSocket, 1);
+    expect(pushed).toHaveBeenLastCalledWith(true);
+    stop();
+  });
+
+  it("retries grant_refused frames with bounded exponential backoff", async () => {
+    let seq = 0;
+    const getGrant = vi.fn(async () => {
+      seq += 1;
+      return makeGrant(`v1.grant-${seq}`, 60_000);
+    });
+    const channel = createChannel();
+    const pushed = vi.fn();
+    const stop = channel.watchChannel({ channel: "run.42", getGrant }, { changed: () => {}, pushed });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const socket = sockets[0] as FakeWebSocket;
+    socket.open();
+    socket.receive({ type: "ready", mode: "app", heartbeatSeconds: 25 });
+    await vi.advanceTimersByTimeAsync(0);
+    const subscribes = () => socket.sent.filter((f) => f.type === "subscribe");
+    expect(subscribes()).toHaveLength(1);
+
+    // 1st grant_refused -> 500ms (0.5 * 1000ms).
+    socket.receive({ type: "refused", subscription: "c1", code: "grant_refused" });
+    expect(pushed).toHaveBeenLastCalledWith(false);
+    await vi.advanceTimersByTimeAsync(499);
+    expect(subscribes()).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(subscribes()).toHaveLength(2);
+    expect(subscribes()[1]).toMatchObject({ grant: "v1.grant-2" });
+
+    // 2nd grant_refused -> 1000ms (0.5 * 2000ms).
+    socket.receive({ type: "refused", subscription: "c1", code: "grant_refused" });
+    await vi.advanceTimersByTimeAsync(999);
+    expect(subscribes()).toHaveLength(2);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(subscribes()).toHaveLength(3);
+    expect(subscribes()[2]).toMatchObject({ grant: "v1.grant-3" });
+
+    stop();
+  });
+
+  it("schedules a retry when renew grant fetch fails", async () => {
+    let call = 0;
+    const getGrant = vi.fn(async () => {
+      call += 1;
+      if (call === 2) throw new Error("temporary grant outage");
+      return makeGrant(`v1.grant-${call}`, 100_000);
+    });
+    const channel = createChannel();
+    const stop = channel.watchChannel({ channel: "run.42", getGrant }, { changed: () => {}, pushed: () => {} });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const socket = sockets[0] as FakeWebSocket;
+    await handshake(socket, 1);
+    const renews = () => socket.sent.filter((f) => f.type === "renew");
+
+    // Scheduled renew at 80_000ms fails grant fetch -> schedules retry after 500ms (0.5 * 1000ms).
+    await vi.advanceTimersByTimeAsync(80_000);
+    expect(getGrant).toHaveBeenCalledTimes(2);
+    expect(renews()).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(499);
+    expect(renews()).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(getGrant).toHaveBeenCalledTimes(3);
+    expect(renews()).toHaveLength(1);
+    expect(renews()[0]).toEqual({ type: "renew", grant: "v1.grant-3" });
+
     stop();
   });
 });

@@ -9,9 +9,10 @@ var __classPrivateFieldSet = (this && this.__classPrivateFieldSet) || function (
     if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot write private member to an object whose class did not declare it");
     return (kind === "a" ? f.call(receiver, value) : f ? f.value = value : state.set(receiver, value)), value;
 };
-var _MemoryNativeTokenStore_entries, _KeychainNativeTokenStore_instances, _KeychainNativeTokenStore_service, _KeychainNativeTokenStore_entry, _NativeSignIn_instances, _NativeSignIn_native, _NativeSignIn_store, _NativeSignIn_fetch, _NativeSignIn_now, _NativeSignIn_scopes, _NativeSignIn_timeoutMs, _NativeSignIn_refreshing, _NativeSignIn_account, _NativeSignIn_expiring, _NativeSignIn_refresh, _NativeSignIn_probeAccount, _NativeSignIn_wasRefreshedElsewhere, _NativeSignIn_storeToken, _NativeSignIn_probeStore, _NativeSignIn_signInBrowser, _NativeSignIn_getJson, _NativeSignIn_postForm;
+var _MemoryNativeTokenStore_entries, _KeychainNativeTokenStore_instances, _KeychainNativeTokenStore_service, _KeychainNativeTokenStore_entries, _NativeSignIn_instances, _NativeSignIn_native, _NativeSignIn_store, _NativeSignIn_fetch, _NativeSignIn_now, _NativeSignIn_scopes, _NativeSignIn_timeoutMs, _NativeSignIn_refreshing, _NativeSignIn_account, _NativeSignIn_expiring, _NativeSignIn_refresh, _NativeSignIn_probeAccount, _NativeSignIn_wasRefreshedElsewhere, _NativeSignIn_storeToken, _NativeSignIn_probeStore, _NativeSignIn_signInBrowser, _NativeSignIn_getJson, _NativeSignIn_postForm;
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
+import { CredentialEntries } from "./credential-entries.js";
 /** Tokens in process memory. Explicit opt-in only, for tests and embeddings that own storage. */
 export class MemoryNativeTokenStore {
     constructor() {
@@ -30,7 +31,8 @@ export class MemoryNativeTokenStore {
 _MemoryNativeTokenStore_entries = new WeakMap();
 /**
  * Tokens in the operating system's credential store (Keychain, Credential Manager, or the
- * Linux secret service) via `@napi-rs/keyring`, one entry per native client id.
+ * Linux secret service) via `@napi-rs/keyring`, one entry per native client id. A
+ * credential too large for one entry is split across several.
  */
 export class KeychainNativeTokenStore {
     constructor(service = "custd-sdk") {
@@ -39,27 +41,29 @@ export class KeychainNativeTokenStore {
         __classPrivateFieldSet(this, _KeychainNativeTokenStore_service, service, "f");
     }
     async load(account) {
-        const entry = await __classPrivateFieldGet(this, _KeychainNativeTokenStore_instances, "m", _KeychainNativeTokenStore_entry).call(this, account);
-        const encoded = entry.getPassword();
-        if (encoded === null)
+        const encoded = (await __classPrivateFieldGet(this, _KeychainNativeTokenStore_instances, "m", _KeychainNativeTokenStore_entries).call(this, account)).load();
+        if (encoded === undefined)
             return undefined;
         return JSON.parse(encoded);
     }
     async save(account, tokens) {
-        const entry = await __classPrivateFieldGet(this, _KeychainNativeTokenStore_instances, "m", _KeychainNativeTokenStore_entry).call(this, account);
-        entry.setPassword(JSON.stringify(tokens));
+        (await __classPrivateFieldGet(this, _KeychainNativeTokenStore_instances, "m", _KeychainNativeTokenStore_entries).call(this, account)).save(JSON.stringify(tokens));
     }
     async clear(account) {
-        const entry = await __classPrivateFieldGet(this, _KeychainNativeTokenStore_instances, "m", _KeychainNativeTokenStore_entry).call(this, account);
-        entry.deletePassword();
+        (await __classPrivateFieldGet(this, _KeychainNativeTokenStore_instances, "m", _KeychainNativeTokenStore_entries).call(this, account)).clear();
     }
 }
-_KeychainNativeTokenStore_service = new WeakMap(), _KeychainNativeTokenStore_instances = new WeakSet(), _KeychainNativeTokenStore_entry = async function _KeychainNativeTokenStore_entry(account) {
+_KeychainNativeTokenStore_service = new WeakMap(), _KeychainNativeTokenStore_instances = new WeakSet(), _KeychainNativeTokenStore_entries = async function _KeychainNativeTokenStore_entries(account) {
     const { Entry } = await import("@napi-rs/keyring");
-    return new Entry(__classPrivateFieldGet(this, _KeychainNativeTokenStore_service, "f"), account);
+    return new CredentialEntries((name) => new Entry(__classPrivateFieldGet(this, _KeychainNativeTokenStore_service, "f"), name), account);
 };
 const DEFAULT_SCOPES = ["openid", "profile", "offline_access"];
 const REFRESH_SKEW_MS = 30000;
+/**
+ * Larger than a real access token signed with a 4096-bit key, so the probe meets the same size
+ * limits as the credential it stands for.
+ */
+const PROBE_TOKEN_LENGTH = 4096;
 /**
  * A native sign-in session for one hosted app: its published native client plus the store
  * its tokens live in.
@@ -242,7 +246,7 @@ _NativeSignIn_native = new WeakMap(), _NativeSignIn_store = new WeakMap(), _Nati
 async function _NativeSignIn_probeStore() {
     const probeAccount = __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_probeAccount).call(this);
     await __classPrivateFieldGet(this, _NativeSignIn_store, "f").load(probeAccount);
-    const probe = { accessToken: "probe", expiresAtMs: 0 };
+    const probe = { accessToken: `probe${"-".repeat(PROBE_TOKEN_LENGTH)}`, expiresAtMs: 0 };
     await __classPrivateFieldGet(this, _NativeSignIn_store, "f").save(probeAccount, probe);
     await __classPrivateFieldGet(this, _NativeSignIn_store, "f").clear(probeAccount);
 }, _NativeSignIn_signInBrowser = async function _NativeSignIn_signInBrowser(announce) {

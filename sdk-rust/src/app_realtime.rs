@@ -4,12 +4,18 @@
 //! listen-only grants for its clients. Clients subscribe on Custd's realtime
 //! WebSocket using those grants and refetch from the app's own API when told.
 
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 use crate::Result;
 use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
+
+/// Default timeout for [`CustdClient::publish_app_realtime_changes`] so publishing never blocks
+/// an app's own write path.
+pub const APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT: Duration = Duration::from_secs(2);
 
 /// Health state of an app's realtime live updates.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -117,7 +123,8 @@ pub struct AppRealtimeStatus {
 
 impl CustdClient {
     /// Publish a batch of channel revision changes for the app. Call it with the
-    /// app's server credential holding `apps.realtime.publish`.
+    /// app's server credential holding `apps.realtime.publish`. Applies
+    /// [`APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT`] so publishing never blocks an app write.
     pub fn publish_app_realtime_changes(
         &self,
         environment_id: &str,
@@ -131,7 +138,12 @@ impl CustdClient {
             &[],
             None,
         );
-        self.call(Method::Post, &path, Some(batch))
+        self.call_with_timeout(
+            Method::Post,
+            &path,
+            Some(batch),
+            APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT,
+        )
     }
 
     /// Mint a short-lived listen-only grant for up to 16 channels. Call it with
@@ -166,5 +178,70 @@ impl CustdClient {
             None,
         );
         self.call(Method::Get, &path, NO_BODY)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::transport::{HttpRequest, HttpResponse, HttpStream, Transport, TransportError};
+    use std::sync::{Arc, Mutex};
+
+    struct TimeoutRecordingTransport {
+        timeouts: Mutex<Vec<Option<Duration>>>,
+        body: Vec<u8>,
+    }
+
+    impl Transport for TimeoutRecordingTransport {
+        fn send(&self, request: &HttpRequest) -> std::result::Result<HttpResponse, TransportError> {
+            self.timeouts.lock().unwrap().push(request.timeout);
+            Ok(HttpResponse {
+                status: 202,
+                headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+                body: self.body.clone(),
+            })
+        }
+
+        fn stream(&self, _: &HttpRequest) -> std::result::Result<HttpStream, TransportError> {
+            Err(TransportError::Failed("unused".to_owned()))
+        }
+    }
+
+    #[test]
+    fn publish_sets_two_second_request_timeout_while_grant_uses_default() {
+        let transport = Arc::new(TimeoutRecordingTransport {
+            timeouts: Mutex::new(Vec::new()),
+            body: br#"{"accepted":1,"token":"v1.g1","expiresAt":"2026-12-15T18:00:00Z"}"#.to_vec(),
+        });
+        let mut client = CustdClient::new("http://localhost:8080", "token");
+        client.transport = Arc::clone(&transport) as Arc<dyn Transport>;
+
+        let res = client
+            .publish_app_realtime_changes(
+                "env-1",
+                &AppRealtimePublishBatch {
+                    changes: vec![AppRealtimeChange {
+                        channel: "run.1".to_owned(),
+                        revision: 1,
+                    }],
+                },
+            )
+            .unwrap();
+        assert_eq!(res.accepted, 1);
+
+        let _grant = client
+            .create_app_realtime_grant(
+                "env-1",
+                &AppRealtimeGrantRequest {
+                    channels: vec!["run.1".to_owned()],
+                    ttl_seconds: 300,
+                },
+            )
+            .unwrap();
+
+        assert_eq!(
+            *transport.timeouts.lock().unwrap(),
+            vec![Some(APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT), None]
+        );
     }
 }

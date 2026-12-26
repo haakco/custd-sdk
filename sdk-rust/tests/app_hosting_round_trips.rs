@@ -1,6 +1,6 @@
-//! Decodes and round-trips AppHostingDatabaseExport with and without sourceLabel, capturedAt, and restorable.
+//! Decodes and round-trips app hosting types from the server examples: database exports and declarations.
 
-use custd_sdk::{AppHostingDatabaseExport, AppHostingDatabaseExportList};
+use custd_sdk::{AppHostingDatabaseExport, AppHostingDatabaseExportList, AppHostingDeclaration};
 use serde_json::Value;
 
 #[test]
@@ -34,4 +34,19 @@ fn database_export_without_new_fields_still_decodes_and_omits_them() {
     let obj = encoded.as_object().unwrap();
     assert!(!obj.contains_key("sourceLabel"));
     assert!(!obj.contains_key("capturedAt"));
+}
+
+#[test]
+fn declaration_keeps_the_install_command() {
+    let contents = include_str!("../../contract-fixtures/api/examples/declareAppHosting.json");
+    let fixture = serde_json::from_str::<Value>(contents).unwrap();
+    let declaration: AppHostingDeclaration =
+        serde_json::from_value(fixture["maximal"]["declaration"].clone()).unwrap();
+    assert_eq!(declaration.server.install_command, ["example"]);
+
+    let sent = serde_json::to_value(&declaration).unwrap();
+    assert_eq!(
+        sent["server"]["installCommand"],
+        serde_json::json!(["example"])
+    );
 }

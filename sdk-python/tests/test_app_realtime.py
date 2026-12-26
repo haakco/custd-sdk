@@ -9,6 +9,7 @@ from typing import Any
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
 
 from custd import (
+    APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT,
     APP_REALTIME_STATE_IDLE,
     APP_REALTIME_STATE_LIVE,
     CustdClient,
@@ -84,6 +85,54 @@ class AppRealtimeTests(unittest.TestCase):
                 ),
                 ("GET", "http://localhost:8080/api/v1/realtime/environments/done-when/status", None),
                 ("GET", "http://localhost:8080/api/v1/realtime/environments/done-when/status", None),
+            ],
+        )
+
+    def test_publish_applies_short_default_timeout_and_allows_override(self) -> None:
+        seen_timeouts: list[float] = []
+
+        def transport(
+            method: str,
+            url: str,
+            body: Any,
+            headers: dict[str, str],
+            timeout: float,
+        ) -> dict[str, Any]:
+            del method, url, body, headers
+            seen_timeouts.append(timeout)
+            return {"status": 202, "body": json.dumps(FIXTURE["publishResult"])}
+
+        client = CustdClient(
+            base_url="http://localhost:8080",
+            token="app-server-token",
+            timeout=15.0,
+            admin_transport=transport,
+        )
+        client.admin.auth_projects.publish_app_realtime_changes("done-when", FIXTURE["publishRequest"])
+        client.app.realtime.publish_changes("done-when", FIXTURE["publishRequest"])
+        client.admin.auth_projects.publish_app_realtime_changes("done-when", FIXTURE["publishRequest"], timeout=0.5)
+        client.admin.auth_projects.publish_app_realtime_changes(
+            "done-when", FIXTURE["publishRequest"], options={"timeout": 0.4}
+        )
+        client.admin.auth_projects.create_app_realtime_grant("done-when", FIXTURE["grantRequest"])
+
+        strict_client = CustdClient(
+            base_url="http://localhost:8080",
+            token="app-server-token",
+            timeout=0.75,
+            admin_transport=transport,
+        )
+        strict_client.admin.auth_projects.publish_app_realtime_changes("done-when", FIXTURE["publishRequest"])
+
+        self.assertEqual(
+            seen_timeouts,
+            [
+                APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT,
+                APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT,
+                0.5,
+                0.4,
+                15.0,
+                0.75,
             ],
         )
 

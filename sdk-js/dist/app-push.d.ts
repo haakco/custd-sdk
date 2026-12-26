@@ -45,6 +45,7 @@ export declare class AppPushChannel {
     private lastSeedName;
     private retries;
     private retryTimer;
+    private stableTimer;
     private connectingGrant;
     private nextName;
     constructor(url: string, createSocket: AppWebSocketFactory, random?: () => number);
@@ -64,11 +65,22 @@ export declare class AppPushChannel {
     private renewChannel;
     private ensureGrant;
     private scheduleRenew;
+    private scheduleExpiredGrantRetry;
     private scheduleRenewRetry;
     private scheduleGrantRetry;
     private closed;
     private scheduleReconnect;
+    private reconnectDelay;
+    /**
+     * Forgets earlier failures only once a subscribed connection has stayed open. A server that
+     * accepts a connection and then closes it would otherwise be retried at full speed for ever.
+     */
+    private startStableTimer;
+    private clearStableTimer;
+    private boundedBackoffDelay;
     private jitteredDelay;
+    private detachSocketHandlers;
+    private invalidateAllGrants;
     private clearRetry;
     private clearRenewTimer;
     private clearGrantRetryTimer;

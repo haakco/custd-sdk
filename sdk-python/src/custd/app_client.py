@@ -109,9 +109,13 @@ class AppRealtimeClient:
         slug: str,
         batch: AppRealtimePublishBatch,
         options: AdminRequestOptions | None = None,
+        *,
+        timeout: float | None = None,
     ) -> AppRealtimePublishResult:
         """Publish channel revision changes for the app."""
-        return self._client.admin.auth_projects.publish_app_realtime_changes(slug, batch, options=options)
+        return self._client.admin.auth_projects.publish_app_realtime_changes(
+            slug, batch, options=options, timeout=timeout
+        )
 
     def create_grant(
         self,

@@ -314,6 +314,7 @@ class NativeSignInTest(unittest.TestCase):
         inner = MemoryNativeTokenStore()
         saves: list[str] = []
         clears: list[str] = []
+        probe_sizes: list[int] = []
         concurrent: NativeStoredTokens = {
             "accessToken": "concurrent-login",
             "expiresAt": time.time() + 3600,
@@ -327,7 +328,8 @@ class NativeSignInTest(unittest.TestCase):
             def save(self, account: str, tokens: NativeStoredTokens) -> None:
                 saves.append(account)
                 inner.save(account, tokens)
-                if tokens["accessToken"] == "probe":
+                if tokens["accessToken"].startswith("probe"):
+                    probe_sizes.append(len(tokens["accessToken"]))
                     inner.save("native-client-1", concurrent)
 
             def clear(self, account: str) -> None:
@@ -341,6 +343,8 @@ class NativeSignInTest(unittest.TestCase):
         self.assertNotIn("native-client-1", saves)
         self.assertNotIn("native-client-1", clears)
         self.assertIsNone(inner.load("native-client-1-probe"))
+        # A token signed with a 4096-bit key is over 3000 characters.
+        self.assertGreaterEqual(probe_sizes[0], 4096)
 
     def test_sign_out_clears_the_stored_credential(self) -> None:
         store = MemoryNativeTokenStore()

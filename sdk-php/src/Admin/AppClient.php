@@ -22,13 +22,32 @@ final class AppClient
     use ApiClient;
     use AppClientOperations;
 
+    /** Default timeout (seconds) for publishRealtimeChanges so publishing never blocks an app write. */
+    public const APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_SECONDS = 2.0;
+
     /**
      * Publish channel revision changes for the app. Call it with the app's server credential holding
-     * apps.realtime.publish.
+     * apps.realtime.publish. Applies {@see APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_SECONDS} unless overridden.
      */
-    public function publishRealtimeChanges(string $environmentId, AppRealtimePublishBatch $batch): AppRealtimePublishResult
-    {
-        return AppRealtimePublishResult::fromPayload($this->http->object('POST', '/api/v1/realtime/environments/' . rawurlencode($environmentId) . '/changes', [], $batch->serialise()));
+    public function publishRealtimeChanges(
+        string $environmentId,
+        AppRealtimePublishBatch $batch,
+        ?float $timeoutSeconds = null,
+    ): AppRealtimePublishResult {
+        $timeout = $timeoutSeconds ?? self::APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_SECONDS;
+        if ($timeout <= 0.0) {
+            throw new \InvalidArgumentException('custd: publish timeout must be positive');
+        }
+
+        return AppRealtimePublishResult::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/realtime/environments/' . rawurlencode($environmentId) . '/changes',
+            [],
+            $batch->serialise(),
+            null,
+            [],
+            $timeout,
+        ));
     }
 
     /**

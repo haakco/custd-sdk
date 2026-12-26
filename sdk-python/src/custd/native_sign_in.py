@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Protocol, TypedDict, cast
 
+from .credential_entries import CredentialEntries
 from .shared_types import NativeSignInBlock
 
 __all__ = [
@@ -43,6 +44,9 @@ __all__ = [
 _DEFAULT_SCOPES = ("openid", "profile", "offline_access")
 _REFRESH_SKEW_SECONDS = 30
 _DEVICE_GRANT = "urn:ietf:params:oauth:grant-type:device_code"
+# Larger than a real access token signed with a 4096-bit key, so the probe meets the same size
+# limits as the credential it stands for.
+_PROBE_TOKEN_LENGTH = 4096
 
 
 class NativeStoredTokens(TypedDict):
@@ -93,7 +97,8 @@ class MemoryNativeTokenStore:
 class KeyringNativeTokenStore:
     """Tokens in the operating system's credential store via the ``keyring`` package.
 
-    One entry per native client id. Importing :mod:`keyring` is lazy: without the package
+    One entry per native client id; a credential too large for one entry is split across
+    several. Importing :mod:`keyring` is lazy: without the package
     (install the SDK's ``native`` extra) every operation raises a clear error instead of
     falling back to insecure storage.
     """
@@ -112,20 +117,20 @@ class KeyringNativeTokenStore:
             ) from error
         return keyring
 
+    def _entries(self, account: str) -> CredentialEntries:
+        return CredentialEntries(self._keyring(), self._service, account)
+
     def load(self, account: str) -> NativeStoredTokens | None:
-        encoded = self._keyring().get_password(self._service, account)
+        encoded = self._entries(account).load()
         if encoded is None:
             return None
         return cast(NativeStoredTokens, json.loads(encoded))
 
     def save(self, account: str, tokens: NativeStoredTokens) -> None:
-        self._keyring().set_password(self._service, account, json.dumps(tokens))
+        self._entries(account).save(json.dumps(tokens))
 
     def clear(self, account: str) -> None:
-        try:
-            self._keyring().delete_password(self._service, account)
-        except Exception:  # noqa: BLE001 - a missing entry is already signed out.
-            pass
+        self._entries(account).clear()
 
 
 def _copy_tokens(tokens: NativeStoredTokens) -> NativeStoredTokens:
@@ -358,7 +363,11 @@ class NativeSignIn:
         # Use a dedicated probe key so probing never touches or overwrites a live login.
         probe_account = self._probe_account
         self.store.load(probe_account)
-        probe: NativeStoredTokens = {"accessToken": "probe", "expiresAt": 0.0, "refreshToken": ""}
+        probe: NativeStoredTokens = {
+            "accessToken": "probe" + "-" * _PROBE_TOKEN_LENGTH,
+            "expiresAt": 0.0,
+            "refreshToken": "",
+        }
         self.store.save(probe_account, probe)
         self.store.clear(probe_account)
 

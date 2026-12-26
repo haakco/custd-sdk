@@ -8,6 +8,7 @@ use HaakCo\Custd\Admin\App\AppRealtimeChange;
 use HaakCo\Custd\Admin\App\AppRealtimeGrantRequest;
 use HaakCo\Custd\Admin\App\AppRealtimePublishBatch;
 use HaakCo\Custd\Admin\App\AppRealtimeState;
+use HaakCo\Custd\Admin\AppClient;
 use HaakCo\Custd\CustdClient;
 use PHPUnit\Framework\TestCase;
 
@@ -16,7 +17,7 @@ final class AppRealtimeClientTest extends TestCase
 {
     private const BASE = 'http://localhost:8080';
 
-    /** @var list<array{route: string, body: mixed}> */
+    /** @var list<array{route: string, body: mixed, timeout: ?float}> */
     private array $calls = [];
 
     public function testPublishesChangesCreatesGrantsAndReadsLiveAndIdleStatus(): void
@@ -67,12 +68,45 @@ final class AppRealtimeClientTest extends TestCase
             null,
             null,
         ], array_column($this->calls, 'body'));
+        self::assertSame([
+            AppClient::APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_SECONDS,
+            null,
+            null,
+            null,
+        ], array_column($this->calls, 'timeout'));
+    }
+
+    public function testPublishAppliesShortDefaultTimeoutAndAllowsOverride(): void
+    {
+        self::assertSame(2.0, AppClient::APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT_SECONDS);
+
+        $batch = new AppRealtimePublishBatch([new AppRealtimeChange('run.42', 1)]);
+        $this->client(202, self::fixture('publishResult'))
+            ->adminApps()
+            ->publishRealtimeChanges('done-when', $batch);
+        $this->client(202, self::fixture('publishResult'))
+            ->app()
+            ->realtime()
+            ->publishChanges('done-when', $batch);
+        $this->client(202, self::fixture('publishResult'))
+            ->adminApps()
+            ->publishRealtimeChanges('done-when', $batch, 0.5);
+
+        self::assertSame([2.0, 2.0, 0.5], array_column($this->calls, 'timeout'));
     }
 
     private function client(int $status, ?string $body): CustdClient
     {
-        $transport = function (string $method, string $url, mixed $sent) use ($status, $body): array {
-            $this->calls[] = ['route' => "{$method} {$url}", 'body' => $sent];
+        $transport = function (
+            string $method,
+            string $url,
+            mixed $sent,
+            string $token = '',
+            array $headers = [],
+            ?float $timeout = null,
+        ) use ($status, $body): array {
+            unset($token, $headers);
+            $this->calls[] = ['route' => "{$method} {$url}", 'body' => $sent, 'timeout' => $timeout];
 
             return ['status' => $status, 'headers' => ['content-type' => 'application/json'], 'body' => $body ?? ''];
         };

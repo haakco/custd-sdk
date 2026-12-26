@@ -521,7 +521,9 @@ impl TokenStore for ProbeTrackingStore {
     fn save(&self, account: &str, tokens: &StoredTokens) -> Result<()> {
         self.saves.lock().unwrap().push(account.to_owned());
         self.inner.save(account, tokens)?;
-        if tokens.access_token == "probe" {
+        if tokens.access_token.starts_with("probe") {
+            // A token signed with a 4096-bit key is over 3000 characters.
+            assert!(tokens.access_token.len() >= 4096, "probe is too small");
             (self.on_probe_save)(&self.inner);
         }
         Ok(())
@@ -590,44 +592,35 @@ fn probe_store_uses_dedicated_probe_account_and_preserves_concurrent_login() {
 }
 
 #[test]
-fn keyring_uses_real_os_backend_and_persists_across_separate_entries() {
-    let service = format!("custd-sdk-test-{}", std::process::id());
-    let account = "backend-persistence-check";
-    let entry1 = keyring::Entry::new(&service, account).expect("construct keyring entry");
+fn keyring_uses_a_real_os_backend() {
+    let entry = keyring::Entry::new("custd-sdk-test", "backend-check").unwrap();
     assert!(
-        entry1
+        entry
             .get_credential()
             .downcast_ref::<keyring::mock::MockCredential>()
             .is_none(),
         "keyring must have a real OS backend enabled rather than the in-memory mock store"
     );
+}
 
-    // When an OS keyring daemon/service is running, saving via one Entry instance must be
-    // readable through a second independent Entry instance (the mock store fails this because
-    // each Entry holds its own isolated memory). In headless Linux CI with no Secret Service
-    // daemon, saving fails closed with an error rather than silently losing the credential.
-    let store = KeyringTokenStore::with_service(service);
+#[test]
+#[ignore = "needs an unlocked operating system credential store; run with --ignored"]
+fn keyring_store_persists_a_large_credential() {
+    let service = format!("custd-sdk-test-{}", std::process::id());
+    let account = "persistence-check";
     let tokens = StoredTokens {
-        access_token: "at-keyring-roundtrip".into(),
+        access_token: "t".repeat(4096),
         refresh_token: Some("rt-keyring-roundtrip".into()),
         expires_at_unix: now_unix() + 3600,
     };
-    match store.save(account, &tokens) {
-        Ok(()) => {
-            let loaded = store
-                .load(account)
-                .expect("load from second Entry instance")
-                .expect("credential saved through first Entry must be visible to second Entry");
-            assert_eq!(loaded.access_token, tokens.access_token);
-            assert_eq!(loaded.refresh_token, tokens.refresh_token);
-            store.clear(account).expect("clean up test keyring entry");
-        }
-        Err(_) => {
-            // Headless environment without an unlocked OS credential store: fail closed.
-            assert!(
-                store.load(account).is_err() || store.load(account).unwrap().is_none(),
-                "unavailable OS store must not fabricate stored credentials"
-            );
-        }
-    }
+    KeyringTokenStore::with_service(service.clone())
+        .save(account, &tokens)
+        .expect("this machine has no unlocked credential store");
+
+    let store = KeyringTokenStore::with_service(service);
+    let loaded = store.load(account).unwrap().expect("saved credential");
+    assert_eq!(loaded.access_token, tokens.access_token);
+    assert_eq!(loaded.refresh_token, tokens.refresh_token);
+    store.clear(account).unwrap();
+    assert!(store.load(account).unwrap().is_none());
 }

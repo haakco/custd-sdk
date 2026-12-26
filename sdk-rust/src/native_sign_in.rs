@@ -16,6 +16,9 @@ use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+mod credential_entries;
+
+use credential_entries::CredentialEntries;
 use serde::{Deserialize, Serialize};
 
 use crate::browser_login::BrowserLogin;
@@ -25,6 +28,9 @@ use crate::transport::{Transport, UreqTransport};
 use crate::{Error, HostedAppSignIn, HostedNativeSignIn, Result};
 
 const DEFAULT_KEYRING_SERVICE: &str = "custd-sdk";
+/// Larger than a real access token signed with a 4096-bit key, so the probe meets the same size
+/// limits as the credential it stands for.
+const PROBE_TOKEN_LENGTH: usize = 4096;
 const REFRESH_SKEW: Duration = Duration::from_secs(30);
 const DEFAULT_SCOPES: [&str; 3] = ["openid", "profile", "offline_access"];
 
@@ -47,7 +53,8 @@ pub trait TokenStore: Send + Sync {
 }
 
 /// Tokens in the operating system's credential store (macOS Keychain, Windows Credential
-/// Manager, or the Linux secret service), one entry per native client id.
+/// Manager, or the Linux secret service), one entry per native client id. A
+/// credential too large for one entry is split across several.
 #[derive(Debug, Clone)]
 pub struct KeyringTokenStore {
     service: String,
@@ -70,46 +77,54 @@ impl KeyringTokenStore {
         Self { service }
     }
 
-    fn entry(account: &str, service: &str) -> Result<keyring::Entry> {
-        keyring::Entry::new(service, account)
-            .map_err(|error| Error::Transport(format!("open the credential store: {error}")))
+    fn entry(&self, account: &str) -> keyring::Result<keyring::Entry> {
+        keyring::Entry::new(&self.service, account)
+    }
+}
+
+impl CredentialEntries for KeyringTokenStore {
+    fn get(&self, account: &str) -> keyring::Result<Option<String>> {
+        match self.entry(account)?.get_password() {
+            Ok(value) => Ok(Some(value)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    fn set(&self, account: &str, value: &str) -> keyring::Result<()> {
+        self.entry(account)?.set_password(value)
+    }
+
+    fn remove(&self, account: &str) -> keyring::Result<()> {
+        match self.entry(account)?.delete_credential() {
+            Err(keyring::Error::NoEntry) => Ok(()),
+            result => result,
+        }
     }
 }
 
 impl TokenStore for KeyringTokenStore {
     fn load(&self, account: &str) -> Result<Option<StoredTokens>> {
-        let entry = Self::entry(account, &self.service)?;
-        match entry.get_password() {
-            Ok(encoded) => serde_json::from_str(&encoded)
-                .map(Some)
-                .map_err(|error| Error::Decode(format!("stored sign-in credential: {error}"))),
-            Err(keyring::Error::NoEntry) => Ok(None),
-            Err(error) => Err(Error::Transport(format!(
-                "read the credential store: {error}"
-            ))),
-        }
+        credential_entries::load(self, account)
+            .map_err(|error| Error::Transport(format!("read the credential store: {error}")))?
+            .map(|encoded| serde_json::from_str(&encoded))
+            .transpose()
+            .map_err(|error| Error::Decode(format!("stored sign-in credential: {error}")))
     }
 
     fn save(&self, account: &str, tokens: &StoredTokens) -> Result<()> {
         let encoded = serde_json::to_string(tokens)
             .map_err(|error| Error::InvalidInput(format!("encode sign-in credential: {error}")))?;
-        Self::entry(account, &self.service)?
-            .set_password(&encoded)
-            .map_err(|error| {
-                Error::Transport(format!(
-                    "store the sign-in credential in the operating system credential store: {error}"
-                ))
-            })
+        credential_entries::save(self, account, &encoded).map_err(|error| {
+            Error::Transport(format!(
+                "store the sign-in credential in the operating system credential store: {error}"
+            ))
+        })
     }
 
     fn clear(&self, account: &str) -> Result<()> {
-        match Self::entry(account, &self.service)?.delete_credential() {
-            Ok(()) => Ok(()),
-            Err(keyring::Error::NoEntry) => Ok(()),
-            Err(error) => Err(Error::Transport(format!(
-                "clear the credential store: {error}"
-            ))),
-        }
+        credential_entries::clear(self, account)
+            .map_err(|error| Error::Transport(format!("clear the credential store: {error}")))
     }
 }
 
@@ -406,7 +421,7 @@ impl NativeSignIn {
         let probe_account = self.probe_account();
         let _ = self.store.load(&probe_account)?;
         let probe = StoredTokens {
-            access_token: "probe".into(),
+            access_token: format!("probe{}", "-".repeat(PROBE_TOKEN_LENGTH)),
             refresh_token: None,
             expires_at_unix: 0,
         };
