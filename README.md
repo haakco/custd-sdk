@@ -756,6 +756,56 @@ const inventory = await client.admin.authProjects.listPrincipalSessions(
 Every response is a named typed DTO; no operation the Admin API does not expose is
 added, and the owning-user header is never sent unless the caller names it.
 
+## App-user gateway
+
+Custd's organisation, team, notification, plan and import APIs accept your server's credential and refuse an app user's
+token. The gateway lets your server offer them to the signed-in person. Mount it under `/api/custd`, the address the
+`@haakco/custd-react` screens call.
+
+It checks the person's token and takes the person, environment and organisation from it, never from the request. Only
+the routes below exist. Custd applies its role rules to every team change except withdrawing an invitation, which the
+gateway allows for administrators only.
+
+| Route under `/api/custd` | What it does |
+| --- | --- |
+| `GET /organisations` | The person's organisations, and `currentOrganisationId`. |
+| `GET /team/members` | Members and invitations. |
+| `POST /team/invitations`, `DELETE /team/invitations/{id}` | Invite, withdraw. The invite token is never sent to the browser. |
+| `PUT /team/members/{id}/roles`, `DELETE /team/members/{id}` | Change roles, remove. |
+| `GET /notifications/inbox`, `POST /notifications/inbox/{id}/read`, `POST /notifications/inbox/read-all` | The person's own inbox. |
+| `GET` and `PUT /notifications/preferences` | The person's own preferences. |
+| `GET /billing/plan`, `GET /billing/plans` | The organisation's plan and the plans on offer. Read-only: change a plan from your server. |
+| `POST /csv-imports`, `GET /csv-imports/{id}`, `PUT .../mapping`, `PATCH .../rows`, `POST .../commit`, `POST .../undo` | CSV import. |
+
+Administrators and members may import; set `roles` or `permissions` to change that. Your import callback receives the
+valid rows after a commit, at most 500 at a time. A retry repeats rows, so key what you store by import ID and row number.
+
+```go
+gateway, err := custd.NewAppUserGateway(client.App, custd.AppUserGatewayConfig{})
+mux.Handle(custd.AppUserGatewayPrefix+"/", http.StripPrefix(custd.AppUserGatewayPrefix, gateway))
+```
+
+In the other languages, pass the method, the path after the prefix, the query, the body and the bearer token to
+`handle`, and send back the status, headers and body it returns. `examples/app-starter` mounts it in all five, and
+turns imported rows into tasks.
+
+A token belongs to one organisation. To switch, the person signs in again and chooses the organisation on Custd's
+sign-in page; `CustdOrgSwitcher` starts that.
+
+## Checking calls from Custd
+
+Custd signs customer webhooks (`X-Custd-Webhook-Signature`) and scheduled jobs (`X-Custd-Job-Signature`). Check the
+signature against the raw body before you parse it: a parsed and re-encoded body no longer matches. A signature older
+than 5 minutes is refused.
+
+| Language | Call |
+| --- | --- |
+| Go | `custd.VerifySignature(custd.SignatureInput{Secret: secret, Header: header, Body: body})` |
+| JavaScript | `verifyCustdSignature({ secret, header, body })` |
+| Python | `verify_custd_signature(secret, header, body)` |
+| PHP | `CustdSignature::verify($secret, $header, $body)` |
+| Rust | `verify_custd_signature(secret, header, body)` |
+
 ## Audit Admin Readers
 
 Go, TypeScript, Python, and PHP expose the canonical admin audit readers:
