@@ -717,6 +717,15 @@ final class FakeSteps2To6Router
         if ($rest === 'search/documents' && $method === 'PUT') {
             $docs = is_array($payload['documents'] ?? null) ? $payload['documents'] : [];
             foreach ($docs as $d) {
+                if (is_array($d) && !is_array($d['requiredPermissions'] ?? null)) {
+                    return self::json(422, [
+                        'status' => 422,
+                        'code' => 'search_permissions_required',
+                        'detail' => 'every document must set requiredPermissions; use [] to show it to the whole organisation',
+                    ]);
+                }
+            }
+            foreach ($docs as $d) {
                 if (is_array($d) && is_string($d['docId'] ?? null)) {
                     $this->searchDocsByOrg[$orgId][$d['docId']] = $d;
                 }

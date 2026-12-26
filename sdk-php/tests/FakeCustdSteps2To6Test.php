@@ -234,6 +234,48 @@ final class FakeCustdSteps2To6Test extends TestCase
         }
     }
 
+    public function test_entitlements_report_an_outage_instead_of_an_expired_denial_and_stay_bounded(): void
+    {
+        $state = new class () {
+            public int $status = 200;
+            public int $calls = 0;
+            public float $now = 1000.0;
+        };
+        $client = new CustdClient('https://api.custd.test', 'tok', [
+            'environment_id' => 'env-1',
+            'admin_http_client' => static function () use ($state): array {
+                $state->calls++;
+
+                return [
+                    'status' => $state->status,
+                    'body' => $state->status === 200
+                        ? '{"allowed":false,"reason":"not_in_plan","planKey":"pro","status":"active","cacheTtlSeconds":60}'
+                        : '{"status":503}',
+                    'headers' => ['content-type' => 'application/json'],
+                ];
+            },
+        ]);
+        $entitlements = new AppEntitlementsClient($client->adminApps(), 'env-1', static fn (): float => $state->now);
+        $check = static fn (int $usage) => $entitlements->checkCached(
+            'org-1',
+            new EntitlementCheckRequest(limitKey: 'seats', currentUsage: $usage),
+        );
+
+        for ($usage = 0; $usage <= 10_000; $usage++) {
+            $check($usage);
+        }
+        $state->calls = 0;
+        $check(10_000);
+        self::assertSame(0, $state->calls);
+        $check(0);
+        self::assertSame(1, $state->calls);
+
+        $state->status = 503;
+        $state->now += 61.0;
+        $this->expectException(AdminProblemException::class);
+        $check(10_000);
+    }
+
     public function test_entitlements_cold_cache_fails_closed_on_503_and_network_error(): void
     {
         foreach (['503', 'network'] as $mode) {
