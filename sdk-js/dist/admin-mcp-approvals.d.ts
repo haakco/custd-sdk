@@ -55,6 +55,7 @@ export type MCPApprovalParty = {
 };
 /** Mcp approval proof start. */
 export type MCPApprovalProofStart = {
+    /** Secret: never log it. */
     confirmUrl: string;
     expiresAt: string;
 };

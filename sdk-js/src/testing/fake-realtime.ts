@@ -164,7 +164,21 @@ export class FakeWebSocket implements AppWebSocket {
   constructor(readonly url: string) {}
 
   send(data: string): void {
-    this.sent.push(JSON.parse(data) as Record<string, unknown>);
+    const frame = JSON.parse(data) as Record<string, unknown>;
+    this.sent.push(frame);
+    if (frame.type === "hello") {
+      const validAppGrant =
+        frame.mode === "app" &&
+        typeof frame.grant === "string" &&
+        frame.grant.trim() !== "" &&
+        frame.siteKey === undefined;
+      if (!validAppGrant) {
+        this.closeCode = 1008;
+        this.closeReason = "hello refused";
+        this.readyState = 3;
+        this.onclose?.({ code: 1008 });
+      }
+    }
   }
 
   close(code?: number, reason?: string): void {

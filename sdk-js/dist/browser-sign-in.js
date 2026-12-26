@@ -175,7 +175,6 @@ export class BrowserSignIn {
                 await this.refreshSession();
             }
             catch (error) {
-                this.storage.removeItem(this.storageKey("session"));
                 this.setState({ status: SIGN_IN_STATUSES.error, error: toSignInError(error) });
             }
         }
@@ -257,12 +256,34 @@ export class BrowserSignIn {
         }
     }
     async exchangeRefreshToken() {
-        const refreshToken = this.currentSession()?.refreshToken;
-        if (!refreshToken)
+        const initial = this.currentSession();
+        const refreshToken = initial?.refreshToken;
+        if (!initial || !refreshToken) {
             throw new SignInError(SIGN_IN_ERROR_CODES.noRefreshToken, "session has no refresh token");
-        const session = await this.requestTokens({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: this.config.clientId }, refreshToken);
-        this.saveSession(session);
-        return session;
+        }
+        try {
+            const session = await this.requestTokens({ grant_type: "refresh_token", refresh_token: refreshToken, client_id: this.config.clientId }, refreshToken);
+            this.saveSession(session);
+            return session;
+        }
+        catch (error) {
+            if (isInvalidGrantSignInError(error)) {
+                const latest = this.currentSession();
+                if (latest && this.wasRefreshedElsewhere(initial, latest)) {
+                    this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+                    return latest;
+                }
+                if (latest?.refreshToken === refreshToken) {
+                    this.clearSession();
+                }
+            }
+            throw error;
+        }
+    }
+    wasRefreshedElsewhere(attempted, latest) {
+        if (latest.refreshToken !== undefined && latest.refreshToken !== attempted.refreshToken)
+            return true;
+        return latest.accessToken !== attempted.accessToken && latest.expiresAtMs - EXPIRY_SKEW_MS > this.now();
     }
     async requestTokens(form, previousRefreshToken) {
         const response = await this.fetchImpl(this.config.tokenEndpoint, {
@@ -410,6 +431,12 @@ function toSignInError(error) {
     if (error instanceof SignInError)
         return error;
     return new SignInError(SIGN_IN_ERROR_CODES.tokenRequestFailed, "sign-in request failed");
+}
+function isInvalidGrantSignInError(error) {
+    return (error instanceof SignInError &&
+        error.code === SIGN_IN_ERROR_CODES.tokenRequestFailed &&
+        error.oauthError === "invalid_grant" &&
+        (error.status === 400 || error.status === 401));
 }
 function defaultStorage() {
     if (typeof sessionStorage !== "undefined")

@@ -13,10 +13,12 @@ final readonly class AppCreateRequest
 {
     /**
      * @param string $name 1 to 200 characters.
+     * @param AppCreateRequestPurpose::*|null $purpose
      */
     public function __construct(
         public string $name,
         public ?bool $signIn = null,
+        public ?string $purpose = null,
     ) {
     }
 
@@ -28,6 +30,9 @@ final readonly class AppCreateRequest
         ];
         if ($this->signIn !== null) {
             $body['signIn'] = $this->signIn;
+        }
+        if ($this->purpose !== null) {
+            $body['purpose'] = $this->purpose;
         }
 
         return $body;

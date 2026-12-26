@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace HaakCo\LaravelCustd;
 
+use HaakCo\Custd\App\Client as AppClient;
+use HaakCo\Custd\Auth\ApplicationTokenVerifier;
+use HaakCo\Custd\Auth\ApplicationTokenVerifierConfig;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\FileQueueStore;
 use HaakCo\Custd\QueueStore;
@@ -25,6 +28,25 @@ final class CustdServiceProvider extends ServiceProvider
         });
 
         $this->app->alias("custd", CustdClient::class);
+
+        $this->app->singleton(AppClient::class, function (): AppClient {
+            return $this->app->make(CustdClient::class)->app();
+        });
+
+        $this->app->singleton(ApplicationTokenVerifier::class, function (): ApplicationTokenVerifier {
+            $config = $this->app["config"]->get("custd", []);
+            $appConfig = is_array($config["app"] ?? null) ? $config["app"] : [];
+            $jwksUrl = trim((string) ($appConfig["jwks_url"] ?? ""));
+
+            return new ApplicationTokenVerifier(new ApplicationTokenVerifierConfig(
+                issuer: (string) ($appConfig["issuer"] ?? ""),
+                audience: (string) ($appConfig["audience"] ?? ""),
+                environmentId: (string) ($appConfig["environment_id"] ?? ""),
+                jwksUrl: $jwksUrl !== "" ? $jwksUrl : null,
+                keyRefreshIntervalSeconds: (int) ($appConfig["key_refresh_interval_seconds"] ?? ApplicationTokenVerifierConfig::DEFAULT_KEY_REFRESH_INTERVAL_SECONDS),
+                leewaySeconds: (int) ($appConfig["leeway_seconds"] ?? ApplicationTokenVerifierConfig::DEFAULT_LEEWAY_SECONDS),
+            ));
+        });
 
         // Scoped, so the 20-error ceiling restarts for each request and each queued job.
         $this->app->scoped(
@@ -63,6 +85,26 @@ final class CustdServiceProvider extends ServiceProvider
             "queue" => $this->queueOptions($config["queue"] ?? []),
         ], static fn (?array $value): bool => $value !== null);
         $options["product"] = "laravel";
+
+        $appConfig = is_array($config["app"] ?? null) ? $config["app"] : [];
+        foreach ([
+            "environment_id" => "environment_id",
+            "issuer" => "issuer",
+            "audience" => "application_audience",
+            "native_audience" => "application_native_audience",
+            "jwks_url" => "jwks_url",
+        ] as $configKey => $optionKey) {
+            $value = trim((string) ($appConfig[$configKey] ?? ""));
+            if ($value !== "") {
+                $options[$optionKey] = $value;
+            }
+        }
+
+        $errorsConfig = is_array($config["errors"] ?? null) ? $config["errors"] : [];
+        $writeKey = trim((string) ($errorsConfig["write_key"] ?? ""));
+        if ($writeKey !== "") {
+            $options["error_write_key"] = $writeKey;
+        }
 
         return $options;
     }

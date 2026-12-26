@@ -9,7 +9,7 @@ var __classPrivateFieldSet = (this && this.__classPrivateFieldSet) || function (
     if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot write private member to an object whose class did not declare it");
     return (kind === "a" ? f.call(receiver, value) : f ? f.value = value : state.set(receiver, value)), value;
 };
-var _MemoryNativeTokenStore_entries, _KeychainNativeTokenStore_instances, _KeychainNativeTokenStore_service, _KeychainNativeTokenStore_entry, _NativeSignIn_instances, _NativeSignIn_native, _NativeSignIn_store, _NativeSignIn_fetch, _NativeSignIn_now, _NativeSignIn_scopes, _NativeSignIn_timeoutMs, _NativeSignIn_refreshing, _NativeSignIn_account, _NativeSignIn_expiring, _NativeSignIn_refresh, _NativeSignIn_storeToken, _NativeSignIn_probeStore, _NativeSignIn_signInBrowser, _NativeSignIn_getJson, _NativeSignIn_postForm;
+var _MemoryNativeTokenStore_entries, _KeychainNativeTokenStore_instances, _KeychainNativeTokenStore_service, _KeychainNativeTokenStore_entry, _NativeSignIn_instances, _NativeSignIn_native, _NativeSignIn_store, _NativeSignIn_fetch, _NativeSignIn_now, _NativeSignIn_scopes, _NativeSignIn_timeoutMs, _NativeSignIn_refreshing, _NativeSignIn_account, _NativeSignIn_expiring, _NativeSignIn_refresh, _NativeSignIn_wasRefreshedElsewhere, _NativeSignIn_storeToken, _NativeSignIn_probeStore, _NativeSignIn_signInBrowser, _NativeSignIn_getJson, _NativeSignIn_postForm;
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 /** Tokens in process memory. Explicit opt-in only, for tests and embeddings that own storage. */
@@ -108,10 +108,11 @@ export class NativeSignIn {
         const stored = await __classPrivateFieldGet(this, _NativeSignIn_store, "f").load(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this));
         if (stored?.refreshToken) {
             try {
-                return await __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_refresh).call(this, stored.refreshToken);
+                return await __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_refresh).call(this, stored);
             }
-            catch {
-                await __classPrivateFieldGet(this, _NativeSignIn_store, "f").clear(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this));
+            catch (error) {
+                if (!isInvalidGrantError(error))
+                    throw error;
             }
         }
         return __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_signInBrowser).call(this, announce);
@@ -174,16 +175,10 @@ export class NativeSignIn {
             throw new Error("custd: not signed in: call signIn first");
         if (!__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_expiring).call(this, stored))
             return stored.accessToken;
-        __classPrivateFieldSet(this, _NativeSignIn_refreshing, __classPrivateFieldGet(this, _NativeSignIn_refreshing, "f") ?? __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_refresh).call(this, stored.refreshToken).finally(() => {
+        __classPrivateFieldSet(this, _NativeSignIn_refreshing, __classPrivateFieldGet(this, _NativeSignIn_refreshing, "f") ?? __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_refresh).call(this, stored).finally(() => {
             __classPrivateFieldSet(this, _NativeSignIn_refreshing, undefined, "f");
         }), "f");
-        try {
-            return await __classPrivateFieldGet(this, _NativeSignIn_refreshing, "f");
-        }
-        catch (error) {
-            await __classPrivateFieldGet(this, _NativeSignIn_store, "f").clear(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this));
-            throw error;
-        }
+        return await __classPrivateFieldGet(this, _NativeSignIn_refreshing, "f");
     }
     /** Whether a credential is stored. It may still be expired; accessToken refreshes it. */
     async isSignedIn() {
@@ -198,16 +193,35 @@ _NativeSignIn_native = new WeakMap(), _NativeSignIn_store = new WeakMap(), _Nati
     return __classPrivateFieldGet(this, _NativeSignIn_native, "f").clientId;
 }, _NativeSignIn_expiring = function _NativeSignIn_expiring(stored) {
     return __classPrivateFieldGet(this, _NativeSignIn_now, "f").call(this) + REFRESH_SKEW_MS >= stored.expiresAtMs;
-}, _NativeSignIn_refresh = async function _NativeSignIn_refresh(refreshToken) {
+}, _NativeSignIn_refresh = async function _NativeSignIn_refresh(stored) {
+    const refreshToken = stored.refreshToken;
     if (!refreshToken)
         throw new Error("custd: not signed in: call signIn first");
-    const token = await __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_postForm).call(this, __classPrivateFieldGet(this, _NativeSignIn_native, "f").tokenEndpoint, {
-        grant_type: "refresh_token",
-        refresh_token: refreshToken,
-        client_id: __classPrivateFieldGet(this, _NativeSignIn_native, "f").clientId,
-    });
-    token.refresh_token ?? (token.refresh_token = refreshToken);
-    return __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_storeToken).call(this, token);
+    try {
+        const token = await __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_postForm).call(this, __classPrivateFieldGet(this, _NativeSignIn_native, "f").tokenEndpoint, {
+            grant_type: "refresh_token",
+            refresh_token: refreshToken,
+            client_id: __classPrivateFieldGet(this, _NativeSignIn_native, "f").clientId,
+        });
+        token.refresh_token ?? (token.refresh_token = refreshToken);
+        return __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_storeToken).call(this, token);
+    }
+    catch (error) {
+        if (isInvalidGrantError(error)) {
+            const latest = await __classPrivateFieldGet(this, _NativeSignIn_store, "f").load(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this));
+            if (latest && __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_wasRefreshedElsewhere).call(this, stored, latest)) {
+                return latest.accessToken;
+            }
+            if (latest?.refreshToken === refreshToken) {
+                await __classPrivateFieldGet(this, _NativeSignIn_store, "f").clear(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this));
+            }
+        }
+        throw error;
+    }
+}, _NativeSignIn_wasRefreshedElsewhere = function _NativeSignIn_wasRefreshedElsewhere(attempted, latest) {
+    if (latest.refreshToken !== undefined && latest.refreshToken !== attempted.refreshToken)
+        return true;
+    return latest.accessToken !== attempted.accessToken && !__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_expiring).call(this, latest);
 }, _NativeSignIn_storeToken = async function _NativeSignIn_storeToken(token) {
     const stored = {
         accessToken: token.access_token,
@@ -312,6 +326,7 @@ async function _NativeSignIn_probeStore() {
     if (!response.ok) {
         const error = new Error(`custd: HTTP ${response.status}: ${oauthErrorCodeFromBody(text)}`);
         error.bodyText = text;
+        error.status = response.status;
         throw error;
     }
     return JSON.parse(text);
@@ -337,4 +352,8 @@ function oauthErrorCodeFromBody(text) {
 function oauthErrorCode(error) {
     const body = error?.bodyText;
     return body ? oauthErrorCodeFromBody(body) : "";
+}
+function isInvalidGrantError(error) {
+    const status = error?.status;
+    return (status === 400 || status === 401) && oauthErrorCode(error) === "invalid_grant";
 }

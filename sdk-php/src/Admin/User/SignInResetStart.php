@@ -14,7 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class SignInResetStart
 {
     public function __construct(
-        public string $confirmUrl,
+        #[\SensitiveParameter] public string $confirmUrl,
         public string $expiresAt,
     ) {
     }
@@ -25,5 +25,15 @@ final readonly class SignInResetStart
             Fields::string($payload, 'confirmUrl'),
             Fields::string($payload, 'expiresAt'),
         );
+    }
+
+    /**
+     * Keeps secrets out of var_dump() and print_r().
+     *
+     * @return array<string, mixed>
+     */
+    public function __debugInfo(): array
+    {
+        return ['confirmUrl' => '<redacted>'] + get_object_vars($this);
     }
 }

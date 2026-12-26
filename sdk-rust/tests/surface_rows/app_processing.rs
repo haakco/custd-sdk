@@ -1,4 +1,4 @@
-//! Surface conformance rows for app asset processing (`/api/v1/app-processing/{slug}/...`).
+//! Surface conformance rows for app asset processing (`/api/v1/processing/environments/{environmentId}/...`).
 
 use custd_sdk::{
     AppProcessingConfig, AppProcessingCreateJobRequest, AppProcessingJob, AppProcessingJobList,
@@ -12,11 +12,11 @@ use crate::{Row, row};
 pub fn rows() -> Vec<Row> {
     vec![
         row(
-            "processing-api POST /api/v1/app-processing/{slug}/jobs",
-            "/api/v1/app-processing/meridian/jobs",
+            "processing-api POST /api/v1/processing/environments/{environmentId}/jobs",
+            "/api/v1/processing/environments/env-1/jobs",
             |c| {
                 let _ = c.custd.create_app_processing_job(
-                    "meridian",
+                    "env-1",
                     &AppProcessingCreateJobRequest {
                         file_id: "f-1".to_owned(),
                         organisation_id: "o-1".to_owned(),
@@ -30,11 +30,11 @@ pub fn rows() -> Vec<Row> {
             round_trip::<AppProcessingJob>,
         ),
         row(
-            "processing-api GET /api/v1/app-processing/{slug}/jobs",
-            "/api/v1/app-processing/meridian/jobs?organisationId=o-1&limit=10&offset=5",
+            "processing-api GET /api/v1/processing/environments/{environmentId}/jobs",
+            "/api/v1/processing/environments/env-1/jobs?organisationId=o-1&limit=10&offset=5",
             |c| {
                 let _ = c.custd.list_app_processing_jobs(
-                    "meridian",
+                    "env-1",
                     &AppProcessingJobListQuery {
                         organisation_id: Some("o-1".to_owned()),
                         limit: Some(10),
@@ -45,27 +45,27 @@ pub fn rows() -> Vec<Row> {
             round_trip::<AppProcessingJobList>,
         ),
         row(
-            "processing-api GET /api/v1/app-processing/{slug}/jobs/{jobId}",
-            "/api/v1/app-processing/meridian/jobs/j-1?organisationId=o-1",
+            "processing-api GET /api/v1/processing/environments/{environmentId}/jobs/{jobId}",
+            "/api/v1/processing/environments/env-1/jobs/j-1?organisationId=o-1",
             |c| {
-                let _ = c.custd.get_app_processing_job("meridian", "j-1", "o-1");
+                let _ = c.custd.get_app_processing_job("env-1", "j-1", "o-1");
             },
             round_trip::<AppProcessingJob>,
         ),
         row(
-            "processing-api GET /api/v1/app-processing/{slug}/status",
-            "/api/v1/app-processing/meridian/status",
+            "processing-api GET /api/v1/processing/environments/{environmentId}/status",
+            "/api/v1/processing/environments/env-1/status",
             |c| {
-                let _ = c.custd.get_app_processing_status("meridian");
+                let _ = c.custd.get_app_processing_status("env-1");
             },
             round_trip::<AppProcessingStatus>,
         ),
         row(
-            "processing-api POST /api/v1/app-processing/{slug}/candidates/merge",
-            "/api/v1/app-processing/meridian/candidates/merge",
+            "processing-api POST /api/v1/processing/environments/{environmentId}/candidates/merge",
+            "/api/v1/processing/environments/env-1/candidates/merge",
             |c| {
                 let _ = c.custd.merge_app_processing_candidates(
-                    "meridian",
+                    "env-1",
                     &AppProcessingMergeCandidatesRequest {
                         organisation_id: "o-1".to_owned(),
                         source_result_uuids: vec!["r-1".to_owned()],
@@ -79,19 +79,19 @@ pub fn rows() -> Vec<Row> {
             round_trip::<AppProcessingJob>,
         ),
         row(
-            "processing-api GET /api/v1/app-processing/{slug}/config",
-            "/api/v1/app-processing/meridian/config",
+            "processing-api GET /api/v1/processing/environments/{environmentId}/config",
+            "/api/v1/processing/environments/env-1/config",
             |c| {
-                let _ = c.custd.get_app_processing_config("meridian");
+                let _ = c.custd.get_app_processing_config("env-1");
             },
             round_trip::<AppProcessingConfig>,
         ),
         row(
-            "processing-api PUT /api/v1/app-processing/{slug}/config",
-            "/api/v1/app-processing/meridian/config",
+            "processing-api PUT /api/v1/processing/environments/{environmentId}/config",
+            "/api/v1/processing/environments/env-1/config",
             |c| {
                 let _ = c.custd.update_app_processing_config(
-                    "meridian",
+                    "env-1",
                     &UpdateAppProcessingConfigRequest {
                         vision_opted_in: true,
                         preferred_provider: None,
@@ -104,11 +104,11 @@ pub fn rows() -> Vec<Row> {
             round_trip::<AppProcessingConfig>,
         ),
         row(
-            "processing-api GET /api/v1/app-processing/{slug}/usage",
-            "/api/v1/app-processing/meridian/usage?month=2026-12&organisationId=o-1",
+            "processing-api GET /api/v1/processing/environments/{environmentId}/usage",
+            "/api/v1/processing/environments/env-1/usage?month=2026-12&organisationId=o-1",
             |c| {
                 let _ = c.custd.get_app_processing_usage(
-                    "meridian",
+                    "env-1",
                     &AppProcessingUsageQuery {
                         month: Some("2026-12".to_owned()),
                         organisation_id: Some("o-1".to_owned()),

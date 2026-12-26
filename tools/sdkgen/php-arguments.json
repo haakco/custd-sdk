@@ -50,7 +50,8 @@
   ],
   "Admin\\App\\AppCreateRequest": [
     "name",
-    "signIn"
+    "signIn",
+    "purpose"
   ],
   "Admin\\App\\AppCreation": [
     "app",
@@ -62,7 +63,8 @@
   ],
   "Admin\\App\\AppDeployCredentialSummary": [
     "clientId",
-    "createdAt"
+    "createdAt",
+    "expiresAt"
   ],
   "Admin\\App\\AppListResponse": [
     "apps",
@@ -89,12 +91,12 @@
     "principalId"
   ],
   "Admin\\App\\AppProcessingConfig": [
-    "appSlug",
     "visionOptedIn",
     "monthlyCapMicrosUsd",
     "platformMaxCapMicrosUsd",
     "categories",
     "currentMonthSpendMicrosUsd",
+    "environmentId",
     "preferredProvider",
     "preferredModel"
   ],
@@ -128,7 +130,6 @@
   ],
   "Admin\\App\\AppProcessingJob": [
     "jobId",
-    "appSlug",
     "status",
     "companyId",
     "projectId",
@@ -179,8 +180,8 @@
   ],
   "Admin\\App\\AppProcessingStatus": [
     "status",
-    "appSlug",
-    "workerCount"
+    "workerCount",
+    "environmentId"
   ],
   "Admin\\App\\AppProcessingUsage": [
     "monthKey",
@@ -201,7 +202,8 @@
     "scope",
     "environmentId",
     "scopes",
-    "services"
+    "services",
+    "expiresAt"
   ],
   "Admin\\App\\AppServerCredentialList": [
     "credentials"
@@ -262,13 +264,35 @@
     "clientSecret",
     "scope"
   ],
+  "Admin\\App\\DevSession": [
+    "apiAudience",
+    "apiUrl",
+    "clientId",
+    "clientSecret",
+    "environmentId",
+    "expiresAt",
+    "purpose",
+    "scopes",
+    "services",
+    "tokenUrl",
+    "applicationAudience",
+    "discovery",
+    "issuer"
+  ],
+  "Admin\\App\\DevSessionCreateRequest": [
+    "devOrigin",
+    "label",
+    "services",
+    "ttlHours"
+  ],
   "Admin\\App\\EnvironmentServerCredentialSummary": [
     "clientId",
     "createdAt",
     "app",
     "environmentId",
     "scopes",
-    "services"
+    "services",
+    "expiresAt"
   ],
   "Admin\\App\\HostedAppRemoval": [
     "environmentId",
@@ -277,6 +301,13 @@
     "filesKept",
     "environmentKept",
     "credentialsKept"
+  ],
+  "Admin\\App\\PurchaseHandoffCredentialList": [
+    "credentials"
+  ],
+  "Admin\\App\\PurchaseHandoffCredentialSummary": [
+    "clientId",
+    "createdAt"
   ],
   "Admin\\App\\ReleaseSummary": [
     "active",
@@ -745,7 +776,8 @@
     "name",
     "environmentSlug",
     "identityMode",
-    "audienceEntitlementMode"
+    "audienceEntitlementMode",
+    "purpose"
   ],
   "Admin\\AuthProject\\Creation": [
     "project",
@@ -779,11 +811,38 @@
     "brandPrivacyUrl",
     "accountReturnUrl",
     "accountReturnLabel",
-    "repository"
+    "repository",
+    "purpose"
   ],
   "Admin\\AuthProject\\DesiredStateRequest": [
     "desiredState",
     "expectedRevision"
+  ],
+  "Admin\\AuthProject\\DevSampleOrganisation": [
+    "created",
+    "identityPoolId",
+    "name",
+    "organisationId",
+    "people",
+    "slug"
+  ],
+  "Admin\\AuthProject\\DevSamplePeopleRequest": [
+    "reset"
+  ],
+  "Admin\\AuthProject\\DevSamplePeopleResponse": [
+    "environmentId",
+    "organisations",
+    "projectId",
+    "reset"
+  ],
+  "Admin\\AuthProject\\DevSamplePerson": [
+    "created",
+    "displayName",
+    "email",
+    "organisationId",
+    "organisationSlug",
+    "principalId",
+    "role"
   ],
   "Admin\\AuthProject\\DirectoryCapacity": [
     "declared",
@@ -843,7 +902,8 @@
     "slug",
     "name",
     "identityMode",
-    "audienceEntitlementMode"
+    "audienceEntitlementMode",
+    "purpose"
   ],
   "Admin\\AuthProject\\EnvironmentDeletion": [
     "released",
@@ -1231,6 +1291,7 @@
     "loginNote",
     "clientSync",
     "companyUuid",
+    "purpose",
     "companySlug",
     "brandLogoUrl",
     "hosting",
@@ -1245,7 +1306,8 @@
     "environmentSlug",
     "identityMode",
     "companyUuid",
-    "audienceEntitlementMode"
+    "audienceEntitlementMode",
+    "purpose"
   ],
   "Admin\\CampaignEmailRenderResult": [
     "companyUuid",
@@ -9058,6 +9120,32 @@
     "state",
     "cancelledAt"
   ],
+  "AppNotifications\\CapturedMessage": [
+    "channel",
+    "createdAt",
+    "environmentId",
+    "expiresAt",
+    "id",
+    "recipient",
+    "attachments",
+    "body",
+    "headers",
+    "htmlBody",
+    "metadata",
+    "sender",
+    "sourceKey",
+    "subject",
+    "templateKey",
+    "textBody"
+  ],
+  "AppNotifications\\CapturedMessageAttachment": [
+    "contentType",
+    "filename",
+    "sizeBytes"
+  ],
+  "AppNotifications\\ClearCapturedMessagesResult": [
+    "deletedCount"
+  ],
   "AppNotifications\\CreateTemplateRequest": [
     "templateKey",
     "channel",
@@ -9066,16 +9154,19 @@
     "subjectTemplate",
     "htmlTemplate"
   ],
+  "AppNotifications\\ListCapturedMessagesResponse": [
+    "messages"
+  ],
   "AppNotifications\\NotificationDeliveryStatus": [
     "messageUuid",
     "deliveryUuid",
     "sourceKey",
-    "appSlug",
     "channel",
     "state",
     "attemptCount",
     "createdAt",
     "updatedAt",
+    "environmentId",
     "scheduledAt",
     "sentAt",
     "cancelledAt",
@@ -9092,7 +9183,6 @@
   ],
   "AppNotifications\\NotificationTemplate": [
     "id",
-    "appSlug",
     "projectId",
     "environmentId",
     "templateKey",
@@ -9135,7 +9225,6 @@
   ],
   "AppNotifications\\SmsProviderView": [
     "id",
-    "appSlug",
     "projectId",
     "environmentId",
     "providerSlug",

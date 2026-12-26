@@ -111,6 +111,108 @@ pub struct ReportingPackAllocationTarget {
     pub weight: f64,
 }
 
+/// App audit event.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppAuditEvent {
+    /// The app's id for this event. Same content: duplicate; other content: 409.
+    pub event_id: String,
+    /// Lowercase dot-separated name, such as message.read. Stored as app.<action>.
+    /// At most 64 characters.
+    pub action: String,
+    /// Lowercase dot-separated name. Stored as app.<resourceType>.
+    /// At most 64 characters.
+    pub resource_type: String,
+    pub outcome: AppAuditOutcome,
+    /// When it happened. At most 31 days old and 5 minutes ahead.
+    pub occurred_at: String,
+    /// The app's id for the resource. No content or personal data.
+    /// At most 256 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_id: Option<String>,
+}
+
+/// App audit event batch.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppAuditEventBatch {
+    /// 1 to 100 items.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub events: Vec<AppAuditEvent>,
+}
+
+/// App audit event outcome.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppAuditOutcome {
+    #[serde(rename = "success")]
+    Success,
+    #[serde(rename = "failure")]
+    Failure,
+    #[serde(rename = "denied")]
+    Denied,
+}
+
+impl AppAuditOutcome {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Success => "success",
+            Self::Failure => "failure",
+            Self::Denied => "denied",
+        }
+    }
+}
+
+/// App principal authority request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPrincipalAuthorityRequest {
+    /// The organisation the principal acts in.
+    pub organisation_id: String,
+    /// The application principal, as its tokens name it.
+    pub principal_id: String,
+}
+
+/// App principal authority response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppPrincipalAuthorityDecision {
+    pub authorized: bool,
+    pub reason: String,
+}
+
+/// App usage batch.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppUsageBatch {
+    /// 1 to 200 items.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub facts: Vec<AppUsageFact>,
+}
+
+/// App usage fact.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppUsageFact {
+    /// The app's own id for this fact. A replay with the same values is a duplicate.
+    /// At least 1.
+    pub sequence: i64,
+    /// Lowercase name, such as messages_processed. Shown as app.<slug>.<meter>.
+    /// At most 64 characters.
+    pub meter: String,
+    /// Unit of the quantity, such as count or bytes. Fixed per meter by its first fact.
+    /// At most 32 characters.
+    pub unit: String,
+    /// 1 to 1000000000.
+    pub quantity: i64,
+    /// When it was measured. At most 31 days old and 5 minutes ahead.
+    pub occurred_at: String,
+}
+
+/// App write result.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppWriteResult {
+    pub recorded: i64,
+    pub duplicates: i64,
+}
+
 /// Application profile field editable by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum AuthProjectProfileFieldEditableBy {
@@ -827,6 +929,61 @@ pub struct DataSpaceEntitlementState {
     pub active_data_spaces: i64,
     pub max_active_data_spaces: i64,
     pub max_active_producers_per_data_space: i64,
+}
+
+/// Discovery document.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostedAppDiscovery {
+    pub api_base_url: String,
+    pub host: String,
+    pub site_uuid: String,
+    pub browser_key: String,
+    pub environment: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub capabilities: Vec<String>,
+    pub identity_mode: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub allowed_origins: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_server_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_sign_in: Option<HostedNativeSignIn>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_view_schema_version: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sign_in: Option<HostedAppSignIn>,
+}
+
+/// Discovery native sign in.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostedNativeSignIn {
+    pub issuer: String,
+    pub authorization_endpoint: String,
+    pub token_endpoint: String,
+    pub end_session_endpoint: String,
+    pub device_endpoint: String,
+    pub client_id: String,
+    pub audience: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub redirect_uris: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub custom_scheme: Option<String>,
+}
+
+/// Discovery sign in.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HostedAppSignIn {
+    pub issuer: String,
+    pub authorization_endpoint: String,
+    pub token_endpoint: String,
+    pub end_session_endpoint: String,
+    pub client_id: String,
+    pub audience: String,
+    pub redirect_uri: String,
+    pub post_logout_redirect_uri: String,
 }
 
 /// Duration forecast definition.
@@ -3856,6 +4013,8 @@ pub struct EnvironmentServerCredential {
     pub app: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub environment_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
     #[serde(
         default,
         deserialize_with = "null_as_empty",
@@ -3878,6 +4037,7 @@ impl fmt::Debug for EnvironmentServerCredential {
             .field("scope", &self.scope)
             .field("app", &self.app)
             .field("environment_id", &self.environment_id)
+            .field("expires_at", &self.expires_at)
             .field("scopes", &self.scopes)
             .field("services", &self.services)
             .finish()
@@ -3912,6 +4072,8 @@ pub struct EnvironmentServerCredentialSummary {
     pub app: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub environment_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
     #[serde(
         default,
         deserialize_with = "null_as_empty",

@@ -48,6 +48,7 @@ clients:
   managed_audit: {client: CustdClient, file: managed_audit}
   apps: {client: CustdClient, file: apps}
   environment_server_credentials: {client: CustdClient, file: environment_server_credentials}
+  environment_runtime: {client: CustdClient, file: environment_runtime}
   environment_policy: {client: CustdClient, file: environment_policy}
   auth_projects: {client: CustdClient, file: auth_projects}
   auth_project_domains: {client: CustdClient, file: auth_project_domains}
@@ -326,10 +327,25 @@ operations:
   listMonitoringAlerts: {method: list_ingest_monitoring_alerts, wrap: {type: IngestMonitoringAlertList, field: alerts}}
   getMonitoringSummary: {method: get_ingest_monitoring_summary, text: [counters]}
   reportMobileError: {method: capture_mobile_error}
-  getAppNotificationDeliveryStatus: {method: get_app_notification_status}
-  listAppProcessingJobs: {query: AppProcessingJobListQuery}
-  getAppProcessingJob: {args: [slug, job_id, organisation_id!]}
-  getAppProcessingUsage: {query: AppProcessingUsageQuery}
+  cancelEnvironmentNotification: {method: cancel_app_notification}
+  getEnvironmentNotificationDeliveryStatus: {method: get_app_notification_status}
+  previewEnvironmentNotificationTemplate: {method: preview_app_notification_template}
+  sendEnvironmentNotification: {method: send_app_notification}
+  getEnvironmentSMSProvider: {method: get_app_sms_provider}
+  upsertEnvironmentSMSProvider: {method: upsert_app_sms_provider}
+  createEnvironmentNotificationTemplate: {method: create_app_notification_template}
+  listEnvironmentNotificationTemplates: {method: list_app_notification_templates}
+  getEnvironmentNotificationTemplate: {method: get_app_notification_template}
+  previewEnvironmentNotificationTemplateByKey: {method: preview_app_notification_template_by_key}
+  getEnvironmentNotificationTemplateVersion: {method: get_app_notification_template_version}
+  mergeProcessingCandidates: {method: merge_app_processing_candidates}
+  getProcessingConfig: {method: get_app_processing_config}
+  updateProcessingConfig: {method: update_app_processing_config}
+  createProcessingJob: {method: create_app_processing_job}
+  listProcessingJobs: {method: list_app_processing_jobs, query: AppProcessingJobListQuery}
+  getProcessingJob: {method: get_app_processing_job, args: [environment_id, job_id, organisation_id!]}
+  getProcessingStatus: {method: get_app_processing_status}
+  getProcessingUsage: {method: get_app_processing_usage, query: AppProcessingUsageQuery}
   listProjectSecrets: {args: [project_id, env_id, company_id]}
   putProjectSecret: {args: [project_id, env_id, name, company_id, request]}
   deleteProjectSecret: {args: [project_id, env_id, secret_id, company_id]}
@@ -879,7 +895,6 @@ types:
   admin-api:PublishCampaignEmailRevisionRequest: CampaignEmailRevisionPublishRequest
   admin-api:PublishedVersion: TimePlanPublishedVersion
   admin-api:PublishedVersionDetails: TimePlanPublishedVersionDetails
-  admin-api:PurchaseHandoffCredentialSummary: AppDeployCredentialSummary
   admin-api:PutNotificationDestinationEventSlug: NotificationDestinationEventSlug
   admin-api:Quantity: AppItemQuantity
   admin-api:QueryRequest: ReportingQueryRequest

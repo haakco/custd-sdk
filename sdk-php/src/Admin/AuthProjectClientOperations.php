@@ -31,6 +31,8 @@ use HaakCo\Custd\Admin\AuthProject\CreateRequest;
 use HaakCo\Custd\Admin\AuthProject\Creation;
 use HaakCo\Custd\Admin\AuthProject\DeletionSite;
 use HaakCo\Custd\Admin\AuthProject\DesiredStateRequest;
+use HaakCo\Custd\Admin\AuthProject\DevSamplePeopleRequest;
+use HaakCo\Custd\Admin\AuthProject\DevSamplePeopleResponse;
 use HaakCo\Custd\Admin\AuthProject\DirectoryRequest;
 use HaakCo\Custd\Admin\AuthProject\DirectoryStatus;
 use HaakCo\Custd\Admin\AuthProject\EnvironmentAccountWebhook;
@@ -327,6 +329,23 @@ trait AuthProjectClientOperations
         return EnvironmentDeletionPreview::fromPayload($this->http->object(
             'GET',
             '/api/v1/admin/auth-projects/' . Path::segment($projectId) . '/environments/' . Path::segment($environmentId) . '/deletion-preview',
+            headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
+        ));
+    }
+
+    /**
+     * Seed or reset sample organisations and accounts in a development environment.
+     */
+    public function seedAuthProjectDevSamplePeople(
+        string $projectId,
+        string $environmentId,
+        DevSamplePeopleRequest $request = new DevSamplePeopleRequest(),
+        ?RequestOptions $options = null,
+    ): DevSamplePeopleResponse {
+        return DevSamplePeopleResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/auth-projects/' . Path::segment($projectId) . '/environments/' . Path::segment($environmentId) . '/dev-sample-people',
+            body: $request->serialise(),
             headers: ['X-Custd-Owning-User-UUID' => $options?->owningUserUuid],
         ));
     }

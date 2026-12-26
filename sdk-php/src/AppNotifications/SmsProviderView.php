@@ -15,7 +15,6 @@ final readonly class SmsProviderView
 {
     public function __construct(
         public string $id,
-        public string $appSlug,
         public string $projectId,
         public string $environmentId,
         public string $providerSlug,
@@ -35,7 +34,6 @@ final readonly class SmsProviderView
     {
         return new self(
             Fields::string($payload, 'id'),
-            Fields::string($payload, 'appSlug'),
             Fields::string($payload, 'projectId'),
             Fields::string($payload, 'environmentId'),
             Fields::string($payload, 'providerSlug'),

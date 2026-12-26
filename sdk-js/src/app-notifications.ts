@@ -45,7 +45,7 @@ export type AppNotificationDeliveryStatus = {
   messageUuid: string;
   deliveryUuid: string;
   sourceKey: string;
-  appSlug: string;
+  environmentId: string;
   channel: string;
   state: string;
   attemptCount: number;
@@ -74,7 +74,6 @@ export type AppNotificationTemplate = {
   bodyTemplate: string;
   declaredVariables: string[];
   id: string;
-  appSlug: string;
   projectId: string;
   environmentId: string;
   digestSha256: string;
@@ -92,7 +91,6 @@ export type AppSmsProviderView = {
   dailyCap: number;
   enabled: boolean;
   id: string;
-  appSlug: string;
   projectId: string;
   environmentId: string;
   createdAt: string;
@@ -108,6 +106,38 @@ export type PreviewAppNotificationTemplateRequest = {
   /** Values for the template's declared variables, by name. */
   variables?: Record<string, unknown>;
   version?: number;
+};
+
+/** Captured message. */
+export type CapturedMessage = {
+  id: string;
+  environmentId: string;
+  channel: string;
+  recipient: string;
+  createdAt: string;
+  expiresAt: string;
+  attachments?: CapturedMessageAttachment[];
+  body?: string;
+  headers?: Record<string, unknown>;
+  htmlBody?: string;
+  metadata?: Record<string, unknown>;
+  sender?: string;
+  sourceKey?: string;
+  subject?: string;
+  templateKey?: string;
+  textBody?: string;
+};
+
+/** Captured message attachment. */
+export type CapturedMessageAttachment = {
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+};
+
+/** Clear captured messages result. */
+export type ClearCapturedMessagesResult = {
+  deletedCount: number;
 };
 
 /** Create app template request. */
@@ -135,6 +165,14 @@ export type ListAppNotificationTemplatesResponse = {
   templates: AppNotificationTemplate[];
 };
 
+/** Optional channel filter. */
+export type ListCapturedMessagesChannel = "email" | "sms";
+
+/** List captured messages response. */
+export type ListCapturedMessagesResponse = {
+  messages: CapturedMessage[];
+};
+
 /** Rendered app template. */
 export type RenderedAppNotificationTemplate = {
   channel: string;
@@ -155,46 +193,117 @@ export type UpsertAppSmsProviderRequest = {
   senderId?: string;
 };
 
+/** What `listCapturedMessages` asks for. */
+export type ListCapturedMessagesQuery = {
+  /** Optional channel filter. */
+  channel?: ListCapturedMessagesChannel;
+  /** Optional recipient filter. */
+  recipient?: string;
+  /** Optional RFC3339 lower bound on createdAt. */
+  since?: string;
+  /** Maximum messages to return (1-200, default 50). */
+  limit?: number;
+};
+
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
+const listCapturedMessagesResponseLists = ["messages", "messages[].attachments"];
+const capturedMessageLists = ["attachments"];
 const appNotificationDeliveryStatusLists = ["attempts"];
 const appNotificationTemplateLists = ["declaredVariables"];
 const listAppNotificationTemplatesResponseLists = ["templates", "templates[].declaredVariables"];
 
-/** Notifications an application sends, their templates and text message provider. */
+/** Notifications an environment sends, their templates, captured messages and text message provider. */
 export class AppNotificationsClient {
   constructor(private readonly request: ApiRequester) {}
 
   /**
-   * Cancel a scheduled app notification.
-   * @param slug Hosted app slug.
+   * Cancel a scheduled environment notification.
+   * @param environmentId Project environment UUID.
    */
   async cancelAppNotification(
-    slug: string,
+    environmentId: string,
     body: CancelAppNotificationRequest,
     options?: RequestOptions,
   ): Promise<CancelAppNotificationResult> {
     return this.request<CancelAppNotificationResult>(
       "POST",
-      apiPath("/v1/app-notifications/{slug}/cancel", { slug }),
+      apiPath("/v1/notifications/environments/{environmentId}/cancel", { environmentId }),
       body,
       options,
     );
   }
 
   /**
-   * Get app notification delivery status.
-   * @param slug Hosted app slug.
-   * @param sourceKey Idempotent app notification source key.
+   * List messages captured in a development environment.
+   * @param environmentId Development environment UUID.
+   */
+  async listCapturedMessages(
+    environmentId: string,
+    query: ListCapturedMessagesQuery = {},
+    options?: RequestOptions,
+  ): Promise<ListCapturedMessagesResponse> {
+    return fillLists(
+      await this.request<ListCapturedMessagesResponse>(
+        "GET",
+        apiPath("/v1/notifications/environments/{environmentId}/captured-messages", { environmentId }, query),
+        undefined,
+        options,
+      ),
+      listCapturedMessagesResponseLists,
+    );
+  }
+
+  /**
+   * Clear all captured messages in a development environment.
+   * @param environmentId Project environment UUID.
+   */
+  async clearCapturedMessages(environmentId: string, options?: RequestOptions): Promise<ClearCapturedMessagesResult> {
+    return this.request<ClearCapturedMessagesResult>(
+      "DELETE",
+      apiPath("/v1/notifications/environments/{environmentId}/captured-messages", { environmentId }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Get one captured development message.
+   * @param environmentId Development environment UUID.
+   * @param messageId Captured message UUID.
+   */
+  async getCapturedMessage(
+    environmentId: string,
+    messageId: string,
+    options?: RequestOptions,
+  ): Promise<CapturedMessage> {
+    return fillLists(
+      await this.request<CapturedMessage>(
+        "GET",
+        apiPath("/v1/notifications/environments/{environmentId}/captured-messages/{messageId}", {
+          environmentId,
+          messageId,
+        }),
+        undefined,
+        options,
+      ),
+      capturedMessageLists,
+    );
+  }
+
+  /**
+   * Get environment notification delivery status.
+   * @param environmentId Project environment UUID.
+   * @param sourceKey Idempotent notification source key.
    */
   async getAppNotificationStatus(
-    slug: string,
+    environmentId: string,
     sourceKey: string,
     options?: RequestOptions,
   ): Promise<AppNotificationDeliveryStatus> {
     return fillLists(
       await this.request<AppNotificationDeliveryStatus>(
         "GET",
-        apiPath("/v1/app-notifications/{slug}/deliveries/{sourceKey}", { slug, sourceKey }),
+        apiPath("/v1/notifications/environments/{environmentId}/deliveries/{sourceKey}", { environmentId, sourceKey }),
         undefined,
         options,
       ),
@@ -203,82 +312,82 @@ export class AppNotificationsClient {
   }
 
   /**
-   * Preview rendering an app notification template.
-   * @param slug Hosted app slug.
+   * Preview rendering a notification template.
+   * @param environmentId Project environment UUID.
    */
   async previewAppNotificationTemplate(
-    slug: string,
+    environmentId: string,
     body: PreviewAppNotificationTemplateRequest,
     options?: RequestOptions,
   ): Promise<RenderedAppNotificationTemplate> {
     return this.request<RenderedAppNotificationTemplate>(
       "POST",
-      apiPath("/v1/app-notifications/{slug}/preview", { slug }),
+      apiPath("/v1/notifications/environments/{environmentId}/preview", { environmentId }),
       body,
       options,
     );
   }
 
   /**
-   * Send or schedule an app notification.
-   * @param slug Hosted app slug.
+   * Send or schedule an environment notification.
+   * @param environmentId Project environment UUID.
    */
   async sendAppNotification(
-    slug: string,
+    environmentId: string,
     body: SendAppNotificationRequest,
     options?: RequestOptions,
   ): Promise<SendAppNotificationResult> {
     return this.request<SendAppNotificationResult>(
       "POST",
-      apiPath("/v1/app-notifications/{slug}/send", { slug }),
+      apiPath("/v1/notifications/environments/{environmentId}/send", { environmentId }),
       body,
       options,
     );
   }
 
   /**
-   * Get BulkSMS provider settings for an app.
-   * @param slug Hosted app slug.
+   * Get BulkSMS provider settings for an environment.
+   * @param environmentId Project environment UUID.
    */
-  async getAppSmsProvider(slug: string, options?: RequestOptions): Promise<AppSmsProviderView> {
+  async getAppSmsProvider(environmentId: string, options?: RequestOptions): Promise<AppSmsProviderView> {
     return this.request<AppSmsProviderView>(
       "GET",
-      apiPath("/v1/app-notifications/{slug}/sms-provider", { slug }),
+      apiPath("/v1/notifications/environments/{environmentId}/sms-provider", { environmentId }),
       undefined,
       options,
     );
   }
 
   /**
-   * Configure BulkSMS provider settings for an app.
-   * @param slug Hosted app slug.
+   * Configure BulkSMS provider settings for an environment.
+   * @param environmentId Project environment UUID.
    */
   async upsertAppSmsProvider(
-    slug: string,
+    environmentId: string,
     body: UpsertAppSmsProviderRequest,
     options?: RequestOptions,
   ): Promise<AppSmsProviderView> {
     return this.request<AppSmsProviderView>(
       "PUT",
-      apiPath("/v1/app-notifications/{slug}/sms-provider", { slug }),
+      apiPath("/v1/notifications/environments/{environmentId}/sms-provider", { environmentId }),
       body,
       options,
     );
   }
 
   /**
-   * Create an immutable app notification template version.
-   * @param slug Hosted app slug.
+   * Create an immutable notification template version.
+   * @param environmentId Project environment UUID.
    */
   async createAppNotificationTemplate(
-    slug: string,
+    environmentId: string,
     body: CreateAppNotificationTemplateRequest,
     options?: RequestOptions,
   ): Promise<AppNotificationTemplate> {
     return fillLists(
       await this.request<AppNotificationTemplate>(
         "POST",
-        apiPath("/v1/app-notifications/{slug}/templates", { slug }),
+        apiPath("/v1/notifications/environments/{environmentId}/templates", { environmentId }),
         body,
         options,
       ),
@@ -287,17 +396,17 @@ export class AppNotificationsClient {
   }
 
   /**
-   * List app notification templates.
-   * @param slug Hosted app slug.
+   * List notification templates for an environment.
+   * @param environmentId Project environment UUID.
    */
   async listAppNotificationTemplates(
-    slug: string,
+    environmentId: string,
     options?: RequestOptions,
   ): Promise<ListAppNotificationTemplatesResponse> {
     return fillLists(
       await this.request<ListAppNotificationTemplatesResponse>(
         "GET",
-        apiPath("/v1/app-notifications/{slug}/templates", { slug }),
+        apiPath("/v1/notifications/environments/{environmentId}/templates", { environmentId }),
         undefined,
         options,
       ),
@@ -306,13 +415,13 @@ export class AppNotificationsClient {
   }
 
   /**
-   * Get an app notification template.
-   * @param slug Hosted app slug.
+   * Get a notification template.
+   * @param environmentId Project environment UUID.
    * @param templateKey Template key.
    * @param version Optional immutable template version; omit for latest.
    */
   async getAppNotificationTemplate(
-    slug: string,
+    environmentId: string,
     templateKey: string,
     version?: number,
     options?: RequestOptions,
@@ -320,7 +429,11 @@ export class AppNotificationsClient {
     return fillLists(
       await this.request<AppNotificationTemplate>(
         "GET",
-        apiPath("/v1/app-notifications/{slug}/templates/{templateKey}", { slug, templateKey }, { version }),
+        apiPath(
+          "/v1/notifications/environments/{environmentId}/templates/{templateKey}",
+          { environmentId, templateKey },
+          { version },
+        ),
         undefined,
         options,
       ),
@@ -329,32 +442,35 @@ export class AppNotificationsClient {
   }
 
   /**
-   * Preview rendering an app notification template by key.
-   * @param slug Hosted app slug.
+   * Preview rendering a notification template by key.
+   * @param environmentId Project environment UUID.
    * @param templateKey Template key.
    */
   async previewAppNotificationTemplateByKey(
-    slug: string,
+    environmentId: string,
     templateKey: string,
     body: PreviewAppNotificationTemplateRequest,
     options?: RequestOptions,
   ): Promise<RenderedAppNotificationTemplate> {
     return this.request<RenderedAppNotificationTemplate>(
       "POST",
-      apiPath("/v1/app-notifications/{slug}/templates/{templateKey}/preview", { slug, templateKey }),
+      apiPath("/v1/notifications/environments/{environmentId}/templates/{templateKey}/preview", {
+        environmentId,
+        templateKey,
+      }),
       body,
       options,
     );
   }
 
   /**
-   * Get a specific app notification template version.
-   * @param slug Hosted app slug.
+   * Get a specific notification template version.
+   * @param environmentId Project environment UUID.
    * @param templateKey Template key.
    * @param version Immutable template version number.
    */
   async getAppNotificationTemplateVersion(
-    slug: string,
+    environmentId: string,
     templateKey: string,
     version: number,
     options?: RequestOptions,
@@ -362,8 +478,8 @@ export class AppNotificationsClient {
     return fillLists(
       await this.request<AppNotificationTemplate>(
         "GET",
-        apiPath("/v1/app-notifications/{slug}/templates/{templateKey}/versions/{version}", {
-          slug,
+        apiPath("/v1/notifications/environments/{environmentId}/templates/{templateKey}/versions/{version}", {
+          environmentId,
           templateKey,
           version,
         }),

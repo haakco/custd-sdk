@@ -214,6 +214,8 @@ pub struct AuthProjectCreateRequest {
     pub environment_slug: String,
     pub identity_mode: AuthProjectCreateRequestIdentityMode,
     pub audience_entitlement_mode: AuthProjectCreateRequestAudienceEntitlementMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<AuthProjectCreateRequestPurpose>,
 }
 
 /// Auth project create request identity mode.
@@ -231,6 +233,25 @@ impl AuthProjectCreateRequestIdentityMode {
         match self {
             Self::Isolated => "isolated",
             Self::Shared => "shared",
+        }
+    }
+}
+
+/// Auth project create request purpose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthProjectCreateRequestPurpose {
+    #[serde(rename = "development")]
+    Development,
+    #[serde(rename = "production")]
+    Production,
+}
+
+impl AuthProjectCreateRequestPurpose {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Development => "development",
+            Self::Production => "production",
         }
     }
 }
@@ -304,6 +325,27 @@ pub struct AuthProjectEnvironmentCreateRequest {
     pub name: String,
     pub identity_mode: AuthProjectCreateRequestIdentityMode,
     pub audience_entitlement_mode: AuthProjectCreateRequestAudienceEntitlementMode,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<AuthProjectEnvironmentCreateRequestPurpose>,
+}
+
+/// Auth project environment create request purpose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthProjectEnvironmentCreateRequestPurpose {
+    #[serde(rename = "development")]
+    Development,
+    #[serde(rename = "production")]
+    Production,
+}
+
+impl AuthProjectEnvironmentCreateRequestPurpose {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Development => "development",
+            Self::Production => "production",
+        }
+    }
 }
 
 /// Auth project environment deletion.
@@ -408,8 +450,28 @@ pub struct AuthProjectSummary {
     pub name: String,
     pub environment_id: String,
     pub environment_slug: String,
+    pub purpose: AuthProjectSummaryPurpose,
     pub identity_mode: AuthProjectCreateRequestIdentityMode,
     pub audience_entitlement_mode: AuthProjectCreateRequestAudienceEntitlementMode,
+}
+
+/// Auth project summary purpose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthProjectSummaryPurpose {
+    #[serde(rename = "development")]
+    Development,
+    #[serde(rename = "production")]
+    Production,
+}
+
+impl AuthProjectSummaryPurpose {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Development => "development",
+            Self::Production => "production",
+        }
+    }
 }
 
 /// Capability.
@@ -595,6 +657,8 @@ pub struct AuthProjectDesiredState {
     /// policy; [] clears it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile_fields: Option<Vec<AuthProjectProfileField>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub purpose: Option<AuthProjectDesiredStatePurpose>,
     /// The app's source repository as owner/name, with more segments for hosts that nest groups.
     /// Omitted or null keeps the stored repository; "" clears it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -669,12 +733,75 @@ impl AuthProjectBrandPalette {
     }
 }
 
+/// Desired state purpose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthProjectDesiredStatePurpose {
+    #[serde(rename = "development")]
+    Development,
+    #[serde(rename = "production")]
+    Production,
+}
+
+impl AuthProjectDesiredStatePurpose {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Development => "development",
+            Self::Production => "production",
+        }
+    }
+}
+
 /// Desired state request.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthProjectDesiredStateRequest {
     pub desired_state: AuthProjectDesiredState,
     pub expected_revision: i64,
+}
+
+/// Dev sample organisation.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DevSampleOrganisation {
+    pub organisation_id: String,
+    pub slug: String,
+    pub name: String,
+    pub identity_pool_id: String,
+    pub created: bool,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub people: Vec<DevSamplePerson>,
+}
+
+/// Dev sample people request.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct DevSamplePeopleRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reset: Option<bool>,
+}
+
+/// Dev sample people response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DevSamplePeopleResponse {
+    pub project_id: String,
+    pub environment_id: String,
+    pub reset: bool,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub organisations: Vec<DevSampleOrganisation>,
+}
+
+/// Dev sample person.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DevSamplePerson {
+    pub principal_id: String,
+    pub email: String,
+    pub display_name: String,
+    pub role: String,
+    pub organisation_id: String,
+    pub organisation_slug: String,
+    pub created: bool,
 }
 
 /// Environment account webhook.
@@ -922,6 +1049,7 @@ pub struct AuthProjectStatus {
     pub company_uuid: Option<String>,
     pub project_id: String,
     pub environment_id: String,
+    pub purpose: AuthProjectStatusPurpose,
     pub revision: i64,
     pub desired: AuthProjectDesiredState,
     pub reconciled: bool,
@@ -940,6 +1068,25 @@ pub struct AuthProjectStatus {
     pub hosting: Option<AuthProjectHostingStatus>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub recommendations: Option<Vec<String>>,
+}
+
+/// Status purpose.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AuthProjectStatusPurpose {
+    #[serde(rename = "development")]
+    Development,
+    #[serde(rename = "production")]
+    Production,
+}
+
+impl AuthProjectStatusPurpose {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Development => "development",
+            Self::Production => "production",
+        }
+    }
 }
 
 impl CustdClient {
@@ -1243,6 +1390,26 @@ impl CustdClient {
             &path,
             &given_headers(&[(OWNING_USER, self.owning_user())]),
             NO_BODY,
+        )
+    }
+
+    /// Seed or reset sample organisations and accounts in a development environment.
+    pub fn seed_auth_project_dev_sample_people(
+        &self,
+        project_id: &str,
+        environment_id: &str,
+        request: &DevSamplePeopleRequest,
+    ) -> Result<DevSamplePeopleResponse> {
+        let path = format!(
+            "/api/v1/admin/auth-projects/{}/environments/{}/dev-sample-people",
+            path_value(project_id)?,
+            path_value(environment_id)?
+        );
+        self.call_with_headers(
+            Method::Post,
+            &path,
+            &given_headers(&[(OWNING_USER, self.owning_user())]),
+            Some(request),
         )
     }
 

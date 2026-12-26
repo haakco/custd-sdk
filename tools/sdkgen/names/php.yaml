@@ -46,6 +46,7 @@ clients:
   managed_audit: {client: Admin\ManagedAuditClient, file: Admin/ManagedAuditClientOperations, namespace: Provisioning}
   apps: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
   environment_server_credentials: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
+  environment_runtime: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
   environment_policy: {client: Admin\EnvironmentPolicyClient, file: Admin/EnvironmentPolicyClientOperations, namespace: Admin\EnvironmentPolicy}
   auth_projects: {client: Admin\AuthProjectClient, file: Admin/AuthProjectClientOperations, namespace: Admin\AuthProject, options: {class: Admin\AuthProject\RequestOptions, headers: {X-Custd-Owning-User-UUID: owningUserUuid, Idempotency-Key: idempotencyKey}}}
   auth_project_domains: {client: Admin\AuthProjectClient, file: Admin/AuthProjectClientOperations, namespace: Admin\AuthProject, options: {class: Admin\AuthProject\RequestOptions, headers: {X-Custd-Owning-User-UUID: owningUserUuid, Idempotency-Key: idempotencyKey}}}
@@ -936,14 +937,22 @@ operations:
   getSystemMonitoringSummary: {method: systemMonitoringSummary}
   getCurrentAccount: {method: getAccount}
   reportMobileError: {method: submitMobileError, args: [mobileKey, report=body], check: {assertMobileKey: [mobileKey]}}
-  getAppNotificationDeliveryStatus: {method: getAppNotificationStatus}
-  getAppSMSProvider: {method: getAppSmsProvider}
-  upsertAppSMSProvider: {method: upsertAppSmsProvider}
-  mergeAppProcessingCandidates: {method: mergeProcessingCandidates}
-  createAppProcessingJob: {method: createProcessingJob}
-  listAppProcessingJobs: {method: listProcessingJobs}
-  getAppProcessingJob: {method: getProcessingJob}
-  getAppProcessingStatus: {method: getProcessingStatus}
+  recordEnvironmentAuditEvents: {args: [environmentId, batch=body]}
+  recordEnvironmentUsage: {args: [environmentId, batch=body]}
+  cancelEnvironmentNotification: {method: cancelAppNotification}
+  getEnvironmentNotificationDeliveryStatus: {method: getAppNotificationStatus}
+  previewEnvironmentNotificationTemplate: {method: previewAppNotificationTemplate}
+  sendEnvironmentNotification: {method: sendAppNotification}
+  getEnvironmentSMSProvider: {method: getAppSmsProvider}
+  upsertEnvironmentSMSProvider: {method: upsertAppSmsProvider}
+  createEnvironmentNotificationTemplate: {method: createAppNotificationTemplate}
+  listEnvironmentNotificationTemplates: {method: listAppNotificationTemplates}
+  getEnvironmentNotificationTemplate: {method: getAppNotificationTemplate}
+  previewEnvironmentNotificationTemplateByKey: {method: previewAppNotificationTemplateByKey}
+  getEnvironmentNotificationTemplateVersion: {method: getAppNotificationTemplateVersion}
+  getProcessingConfig: {method: getAppProcessingConfig}
+  updateProcessingConfig: {method: updateAppProcessingConfig}
+  getProcessingUsage: {method: getAppProcessingUsage}
   registerEventSchema: {method: register}
   listEventSchemas: {method: list, wrap: {class: Schemas\EventTypeList, field: eventTypes}}
   dryRunEventSchema: {method: dryRun}
@@ -1515,8 +1524,6 @@ types:
   admin-api:PublishedVersion: Admin\TimePlan\Version
   admin-api:PublishedVersionDetails: Admin\TimePlanOperations\PublishedVersionDetails
   admin-api:PurchaseHandoffCredential: Admin\App\DeployCredential
-  admin-api:PurchaseHandoffCredentialList: Admin\App\AppDeployCredentialList
-  admin-api:PurchaseHandoffCredentialSummary: Admin\App\AppDeployCredentialSummary
   admin-api:PutNotificationDestinationEventSlug: Admin\Notification\NotificationDestinationEvent
   admin-api:QuantityKind: Admin\Uncertainty\ModelQuantityKind
   admin-api:QueryRequest: Admin\ReportingPack\QueryHint

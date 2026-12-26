@@ -14,6 +14,7 @@ use HaakCo\Custd\Fields;
 final readonly class Status
 {
     /**
+     * @param StatusPurpose::* $purpose
      * @param list<string> $recommendations
      */
     public function __construct(
@@ -25,8 +26,9 @@ final readonly class Status
         public string $reconcileNote,
         public bool $loginReady,
         public string $loginNote,
-        public ?ClientSyncStatus $clientSync = null,
-        public ?string $companyUuid = null,
+        public ?ClientSyncStatus $clientSync,
+        public ?string $companyUuid,
+        public string $purpose,
         public ?string $companySlug = null,
         public ?string $brandLogoUrl = null,
         public ?HostingStatus $hosting = null,
@@ -48,6 +50,7 @@ final readonly class Status
             Fields::string($payload, 'loginNote'),
             isset($payload->clientSync) ? ClientSyncStatus::fromPayload(Fields::object($payload, 'clientSync')) : null,
             Fields::optionalString($payload, 'companyUuid'),
+            Fields::string($payload, 'purpose'),
             Fields::optionalString($payload, 'companySlug'),
             Fields::optionalString($payload, 'brandLogoUrl'),
             isset($payload->hosting) ? HostingStatus::fromPayload(Fields::object($payload, 'hosting')) : null,

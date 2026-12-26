@@ -157,6 +157,7 @@ export declare class BrowserSignIn {
     /** Opens settings after the sign-in it asked for; a refusal leaves the person on the app page. */
     private reopenAccountSettings;
     private exchangeRefreshToken;
+    private wasRefreshedElsewhere;
     private requestTokens;
     private sessionFromTokenResponse;
     /** A redirect back to the app while this tab has a sign-in in progress. */

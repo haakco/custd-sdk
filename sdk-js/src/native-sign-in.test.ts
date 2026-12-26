@@ -126,4 +126,81 @@ describe("NativeSignIn", () => {
     const session = new NativeSignIn({ native: native(), store });
     await expect(session.signIn(() => undefined)).rejects.toThrow(/keychain unavailable/);
   });
+
+  it("preserves stored tokens on transient network errors and 503 during refresh", async () => {
+    const store = new MemoryNativeTokenStore();
+    const now = 1_000_000;
+    const initial: NativeStoredTokens = { accessToken: "expiring", refreshToken: "rt-1", expiresAtMs: now - 1000 };
+    await store.save(CLIENT_ID, initial);
+
+    const networkErrorFetch = vi.fn(async () => {
+      throw new TypeError("network down");
+    });
+    const sessionNetwork = new NativeSignIn({
+      native: native(),
+      store,
+      fetch: networkErrorFetch as typeof fetch,
+      now: () => now,
+    });
+    await expect(sessionNetwork.accessToken()).rejects.toThrow(/network down/);
+    expect(await store.load(CLIENT_ID)).toEqual(initial);
+
+    const unavailableFetch = vi.fn(
+      async () => new Response(JSON.stringify({ error: "temporarily_unavailable" }), { status: 503 }),
+    );
+    const session503 = new NativeSignIn({
+      native: native(),
+      store,
+      fetch: unavailableFetch as typeof fetch,
+      now: () => now,
+    });
+    await expect(session503.accessToken()).rejects.toThrow(/503/);
+    expect(await store.load(CLIENT_ID)).toEqual(initial);
+    await expect(
+      session503.signIn(() => {
+        throw new Error("browser must not open on transient 503");
+      }),
+    ).rejects.toThrow(/503/);
+    expect(await store.load(CLIENT_ID)).toEqual(initial);
+  });
+
+  it("clears stored tokens on invalid_grant when the stored refresh token still matches", async () => {
+    const store = new MemoryNativeTokenStore();
+    const now = 1_000_000;
+    await store.save(CLIENT_ID, { accessToken: "expiring", refreshToken: "rt-revoked", expiresAtMs: now - 1000 });
+
+    const fetchFn = vi.fn(
+      async () =>
+        new Response(JSON.stringify({ error: "invalid_grant" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        }),
+    );
+    const session = new NativeSignIn({ native: native(), store, fetch: fetchFn as typeof fetch, now: () => now });
+    await expect(session.accessToken()).rejects.toThrow(/invalid_grant/);
+    expect(await store.load(CLIENT_ID)).toBeUndefined();
+  });
+
+  it("keeps and returns the newer stored token on invalid_grant when another process already rotated it", async () => {
+    const store = new MemoryNativeTokenStore();
+    const now = 1_000_000;
+    await store.save(CLIENT_ID, { accessToken: "old-at", refreshToken: "rt-1", expiresAtMs: now - 1000 });
+    const rotated: NativeStoredTokens = {
+      accessToken: "fresh-at-from-peer",
+      refreshToken: "rt-2",
+      expiresAtMs: now + 3_600_000,
+    };
+
+    const fetchFn = vi.fn(async () => {
+      await store.save(CLIENT_ID, rotated);
+      return new Response(JSON.stringify({ error: "invalid_grant" }), {
+        status: 400,
+        headers: { "Content-Type": "application/json" },
+      });
+    });
+    const session = new NativeSignIn({ native: native(), store, fetch: fetchFn as typeof fetch, now: () => now });
+
+    await expect(session.accessToken()).resolves.toBe("fresh-at-from-peer");
+    expect(await store.load(CLIENT_ID)).toEqual(rotated);
+  });
 });

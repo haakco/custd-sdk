@@ -315,7 +315,6 @@ export class BrowserSignIn {
       try {
         await this.refreshSession();
       } catch (error) {
-        this.storage.removeItem(this.storageKey("session"));
         this.setState({ status: SIGN_IN_STATUSES.error, error: toSignInError(error) });
       }
     } else if (!session || session.expiresAtMs <= this.now()) {
@@ -398,14 +397,36 @@ export class BrowserSignIn {
   }
 
   private async exchangeRefreshToken(): Promise<SignInSession> {
-    const refreshToken = this.currentSession()?.refreshToken;
-    if (!refreshToken) throw new SignInError(SIGN_IN_ERROR_CODES.noRefreshToken, "session has no refresh token");
-    const session = await this.requestTokens(
-      { grant_type: "refresh_token", refresh_token: refreshToken, client_id: this.config.clientId },
-      refreshToken,
-    );
-    this.saveSession(session);
-    return session;
+    const initial = this.currentSession();
+    const refreshToken = initial?.refreshToken;
+    if (!initial || !refreshToken) {
+      throw new SignInError(SIGN_IN_ERROR_CODES.noRefreshToken, "session has no refresh token");
+    }
+    try {
+      const session = await this.requestTokens(
+        { grant_type: "refresh_token", refresh_token: refreshToken, client_id: this.config.clientId },
+        refreshToken,
+      );
+      this.saveSession(session);
+      return session;
+    } catch (error) {
+      if (isInvalidGrantSignInError(error)) {
+        const latest = this.currentSession();
+        if (latest && this.wasRefreshedElsewhere(initial, latest)) {
+          this.setState({ status: SIGN_IN_STATUSES.signedIn, session: latest });
+          return latest;
+        }
+        if (latest?.refreshToken === refreshToken) {
+          this.clearSession();
+        }
+      }
+      throw error;
+    }
+  }
+
+  private wasRefreshedElsewhere(attempted: SignInSession, latest: SignInSession): boolean {
+    if (latest.refreshToken !== undefined && latest.refreshToken !== attempted.refreshToken) return true;
+    return latest.accessToken !== attempted.accessToken && latest.expiresAtMs - EXPIRY_SKEW_MS > this.now();
   }
 
   private async requestTokens(form: Record<string, string>, previousRefreshToken?: string): Promise<SignInSession> {
@@ -581,6 +602,15 @@ function isSession(value: unknown): value is SignInSession {
 function toSignInError(error: unknown): SignInError {
   if (error instanceof SignInError) return error;
   return new SignInError(SIGN_IN_ERROR_CODES.tokenRequestFailed, "sign-in request failed");
+}
+
+function isInvalidGrantSignInError(error: unknown): error is SignInError {
+  return (
+    error instanceof SignInError &&
+    error.code === SIGN_IN_ERROR_CODES.tokenRequestFailed &&
+    error.oauthError === "invalid_grant" &&
+    (error.status === 400 || error.status === 401)
+  );
 }
 
 function defaultStorage(): SignInStorage {

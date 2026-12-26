@@ -1,26 +1,52 @@
 declare module "node:fs" {
   export function existsSync(path: string): boolean;
   export function existsSync(path: URL): boolean;
+  export function mkdirSync(path: string, options?: { recursive?: boolean; mode?: number }): string | undefined;
+  export function mkdtempSync(prefix: string): string;
   export function readFileSync(path: URL): Buffer;
   export function readFileSync(path: URL, encoding: string): string;
   export function readFileSync(path: string, encoding: string): string;
   export function readFileSync(path: string): Buffer;
+  export function renameSync(oldPath: string, newPath: string): void;
+  export function rmSync(path: string, options?: { recursive?: boolean; force?: boolean }): void;
+  export function symlinkSync(target: string, path: string): void;
+  export function unlinkSync(path: string): void;
+  export function writeFileSync(path: string, data: string | Uint8Array, options?: { mode?: number }): void;
+}
+
+declare module "node:os" {
+  export function tmpdir(): string;
 }
 
 declare module "node:path" {
   export function basename(path: string): string;
   export function dirname(path: string): string;
+  export function join(...paths: string[]): string;
   export function resolve(...paths: string[]): string;
 }
 
 declare module "node:crypto" {
+  export interface KeyObject {
+    export(options: { format: "jwk" }): Record<string, unknown>;
+  }
   export function createHash(algorithm: string): {
     update(data: string | Uint8Array): {
       digest(encoding: "hex" | "base64" | "base64url"): string;
       digest(): Uint8Array;
     };
   };
+  export function createPublicKey(key: { key: Record<string, unknown>; format: "jwk" }): KeyObject;
+  export function generateKeyPairSync(
+    type: "rsa",
+    options: { modulusLength: number; publicExponent?: number },
+  ): { publicKey: KeyObject; privateKey: KeyObject };
   export function randomBytes(size: number): Uint8Array & { toString(encoding: string): string };
+  export function sign(
+    algorithm: string,
+    data: Uint8Array,
+    key: KeyObject,
+  ): Uint8Array & { toString(encoding: string): string };
+  export function verify(algorithm: string, data: Uint8Array, key: KeyObject, signature: Uint8Array): boolean;
 }
 
 declare module "node:net" {

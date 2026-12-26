@@ -9,9 +9,8 @@ const GRANT_REUSE_MARGIN_MS = 1000;
 /** The server refused the hello or the frame: retrying cannot help until the page reloads. */
 const CLOSE_REFUSED = 1008;
 export class AppPushChannel {
-    constructor(url, siteKey, createSocket, random = Math.random) {
+    constructor(url, createSocket, random = Math.random) {
         this.url = url;
-        this.siteKey = siteKey;
         this.createSocket = createSocket;
         this.random = random;
         this.entries = new Map();
@@ -21,17 +20,6 @@ export class AppPushChannel {
         this.connectingGrant = false;
         this.nextName = 0;
     }
-    /** Starts pushing changes for one watched item read; the returned function stops it. */
-    watch(target, events) {
-        this.nextName += 1;
-        const entry = { kind: "item", name: `w${this.nextName}`, target, events };
-        this.entries.set(entry.name, entry);
-        if (this.ready)
-            this.subscribeItem(entry);
-        else
-            this.connect();
-        return () => this.unwatch(entry);
-    }
     /**
      * Starts pushing changes for one app realtime channel using a short-lived grant; the returned
      * function stops it and closes the socket when no watches remain.
@@ -39,7 +27,6 @@ export class AppPushChannel {
     watchChannel(target, events) {
         this.nextName += 1;
         const entry = {
-            kind: "channel",
             name: `c${this.nextName}`,
             target,
             events,
@@ -53,42 +40,18 @@ export class AppPushChannel {
             this.connect();
         return () => this.unwatch(entry);
     }
-    /**
-     * Resubscribes every item read whose signed-in user's token changed since it subscribed, so a
-     * sign-in, refresh or sign-out does not leave the server checking a token the page dropped.
-     */
-    refreshCredentials() {
-        if (!this.ready)
-            return;
-        for (const entry of this.entries.values()) {
-            if (entry.kind !== "item")
-                continue;
-            if (entry.target.userToken() === entry.sentUserToken)
-                continue;
-            this.sendFrame({ type: "unsubscribe", subscription: entry.name });
-            this.subscribeItem(entry);
-        }
-    }
     unwatch(entry) {
         if (!this.entries.delete(entry.name))
             return;
-        if (entry.kind === "channel") {
-            entry.active = false;
-            this.clearChannelTimers(entry);
-        }
+        entry.active = false;
+        this.clearChannelTimers(entry);
         if (this.ready)
             this.sendFrame({ type: "unsubscribe", subscription: entry.name });
         if (this.entries.size === 0)
             this.disconnect();
     }
     connect() {
-        if (this.socket || this.retryTimer || this.refused || this.entries.size === 0)
-            return;
-        if (this.siteKey) {
-            this.openSocket({ type: "hello", mode: "app", siteKey: this.siteKey });
-            return;
-        }
-        if (this.connectingGrant)
+        if (this.socket || this.retryTimer || this.refused || this.entries.size === 0 || this.connectingGrant)
             return;
         const seed = this.firstChannelEntry();
         if (!seed)
@@ -98,8 +61,13 @@ export class AppPushChannel {
             this.connectingGrant = false;
             if (this.entries.size === 0 || this.socket || this.refused)
                 return;
+            if (!seed.active) {
+                this.connect();
+                return;
+            }
             if (!grant) {
-                seed.events.pushed(false);
+                for (const entry of this.entries.values())
+                    entry.events.pushed(false);
                 this.scheduleReconnect();
                 return;
             }
@@ -113,6 +81,8 @@ export class AppPushChannel {
         }
         catch {
             this.refused = true;
+            for (const entry of this.entries.values())
+                entry.events.pushed(false);
             return;
         }
         this.socket = socket;
@@ -128,7 +98,7 @@ export class AppPushChannel {
         this.socket = undefined;
         this.ready = false;
         this.retries = 0;
-        socket?.close(1000, "no watched reads");
+        socket?.close(1000, "no watched channels");
     }
     receive(data) {
         const frame = parseFrame(data);
@@ -138,39 +108,14 @@ export class AppPushChannel {
             this.ready = true;
             this.retries = 0;
             for (const entry of this.entries.values()) {
-                if (entry.kind === "item")
-                    this.subscribeItem(entry);
-                else
-                    void this.subscribeChannel(entry);
+                void this.subscribeChannel(entry);
             }
             return;
         }
         const entry = typeof frame.subscription === "string" ? this.entries.get(frame.subscription) : undefined;
         if (!entry)
             return;
-        if (entry.kind === "item") {
-            this.receiveItemFrame(entry, frame);
-        }
-        else {
-            this.receiveChannelFrame(entry, frame);
-        }
-    }
-    receiveItemFrame(entry, frame) {
-        if (frame.type === "subscribed") {
-            entry.events.pushed(true);
-            entry.events.changed();
-        }
-        else if (frame.type === "item.changed") {
-            entry.events.changed();
-        }
-        else if (frame.type === "refused") {
-            // A user token that rotated since it subscribed is tried once more with the new one;
-            // otherwise the read's own poll reports why, and it keeps polling on its timer.
-            if (entry.target.userToken() !== entry.sentUserToken)
-                this.subscribeItem(entry);
-            else
-                entry.events.pushed(false);
-        }
+        this.receiveChannelFrame(entry, frame);
     }
     receiveChannelFrame(entry, frame) {
         const revision = typeof frame.revision === "number" ? frame.revision : undefined;
@@ -196,16 +141,6 @@ export class AppPushChannel {
                 this.scheduleGrantRetry(entry);
             }
         }
-    }
-    subscribeItem(entry) {
-        entry.sentUserToken = entry.target.userToken();
-        this.sendFrame({
-            type: "subscribe",
-            subscription: entry.name,
-            linkToken: entry.target.linkToken,
-            userToken: entry.sentUserToken,
-            item: entry.target.item,
-        });
     }
     async subscribeChannel(entry, forceFresh = false) {
         this.clearGrantRetryTimer(entry);
@@ -238,7 +173,6 @@ export class AppPushChannel {
         entry.grantRetries = 0;
         this.sendFrame({
             type: "renew",
-            subscription: entry.name,
             grant: grant.token,
         });
         this.scheduleRenew(entry);
@@ -304,8 +238,7 @@ export class AppPushChannel {
         this.socket = undefined;
         this.ready = false;
         for (const entry of this.entries.values()) {
-            if (entry.kind === "channel")
-                this.clearChannelTimers(entry);
+            this.clearChannelTimers(entry);
             entry.events.pushed(false);
         }
         if (code === CLOSE_REFUSED) {
@@ -350,8 +283,7 @@ export class AppPushChannel {
     }
     firstChannelEntry() {
         for (const entry of this.entries.values()) {
-            if (entry.kind === "channel")
-                return entry;
+            return entry;
         }
         return undefined;
     }

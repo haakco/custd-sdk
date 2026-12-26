@@ -4,7 +4,7 @@ use std::io;
 use std::io::Read;
 use std::time::Duration;
 
-use crate::SDK_IDENTITY;
+use crate::{Error, SDK_IDENTITY, UnsupportedFakeRoute};
 
 /// The largest answer read into memory: the Go SDK's limit for binary admin answers. Streamed
 /// downloads are not held in memory and have no cap.
@@ -21,6 +21,18 @@ pub(crate) enum Method {
     Put,
     Patch,
     Delete,
+}
+
+impl Method {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Method::Get => "GET",
+            Method::Post => "POST",
+            Method::Put => "PUT",
+            Method::Patch => "PATCH",
+            Method::Delete => "DELETE",
+        }
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -88,12 +100,27 @@ fn first_header<'a>(headers: &'a [(String, String)], name: &str) -> Option<&'a s
 pub(crate) enum TransportError {
     PreSend(String),
     Failed(String),
+    UnsupportedFakeRoute { method: String, path: String },
 }
 
 impl TransportError {
-    pub fn message(&self) -> &str {
+    pub fn message(&self) -> String {
         match self {
-            TransportError::PreSend(message) | TransportError::Failed(message) => message,
+            TransportError::PreSend(message) | TransportError::Failed(message) => message.clone(),
+            TransportError::UnsupportedFakeRoute { method, path } => {
+                format!("unsupported fake route: {method} {path}")
+            }
+        }
+    }
+
+    pub fn into_error(self) -> Error {
+        match self {
+            TransportError::PreSend(message) | TransportError::Failed(message) => {
+                Error::Transport(message)
+            }
+            TransportError::UnsupportedFakeRoute { method, path } => {
+                Error::UnsupportedFakeRoute(UnsupportedFakeRoute { method, path })
+            }
         }
     }
 }
@@ -113,10 +140,14 @@ pub(crate) struct UreqTransport {
 
 impl UreqTransport {
     pub fn new() -> Self {
+        Self::with_timeout(REQUEST_TIMEOUT)
+    }
+
+    pub fn with_timeout(timeout: Duration) -> Self {
         let config = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .max_redirects(0)
-            .timeout_global(Some(REQUEST_TIMEOUT))
+            .timeout_global(Some(timeout))
             .user_agent(SDK_IDENTITY)
             .build();
         Self {
@@ -257,4 +288,27 @@ pub(crate) fn form_body(fields: &[(&str, &str)]) -> Vec<u8> {
         .collect::<Vec<_>>()
         .join("&")
         .into_bytes()
+}
+
+/// Reports whether `raw` is an `https://` URL with a host, or an `http://` URL targeting
+/// `localhost`, `host.docker.internal`, or a loopback IP address.
+pub(crate) fn is_secure_or_local_http(raw: &str) -> bool {
+    let Ok(parsed) = url::Url::parse(raw) else {
+        return false;
+    };
+    let Some(host) = parsed.host() else {
+        return false;
+    };
+    match parsed.scheme() {
+        "https" => true,
+        "http" => match host {
+            url::Host::Domain(domain) => {
+                domain.eq_ignore_ascii_case("localhost")
+                    || domain.eq_ignore_ascii_case("host.docker.internal")
+            }
+            url::Host::Ipv4(ip) => ip.is_loopback(),
+            url::Host::Ipv6(ip) => ip.is_loopback(),
+        },
+        _ => false,
+    }
 }

@@ -134,6 +134,13 @@ const environmentServerCredentialLists = ["scopes", "services"];
 const environmentServerCredentialListLists = ["credentials", "credentials[].scopes", "credentials[].services"];
 const environmentServerCredentialSummaryLists = ["scopes", "services"];
 const appServerCredentialScopeAuditLists = ["problems", "problems[].scopes"];
+const devSessionLists = [
+    "services",
+    "scopes",
+    "discovery.capabilities",
+    "discovery.allowedOrigins",
+    "discovery.nativeSignIn.redirectUris",
+];
 const authProjectListResponseLists = ["projects", "emptyProjects"];
 const authProjectDeletionLists = ["hosting", "deletedLinkedSites", "activeSites"];
 const authProjectDeletionPreviewLists = ["managedSites", "linkedSites"];
@@ -143,6 +150,7 @@ const authProjectCapabilityLists = ["identityModes", "registrationPolicies", "pr
 const authProjectClientSyncReportLists = ["clients"];
 const authProjectEnvironmentDeletionLists = ["deletedLinkedSites", "activeSites"];
 const authProjectEnvironmentDeletionPreviewLists = ["managedSites", "linkedSites"];
+const devSamplePeopleResponseLists = ["organisations", "organisations[].people"];
 const authProjectPreviewLists = ["changes", "sideEffects"];
 const authProjectStatusLists = [
     "desired.audiences",
@@ -401,6 +409,42 @@ export class AuthProjectCalls {
             clientId,
         }), undefined, options), environmentServerCredentialLists);
     }
+    /**
+     * Record an environment's audit events.
+     * @param environmentId The project environment UUID.
+     */
+    async recordEnvironmentAuditEvents(environmentId, body, options) {
+        return this.request("POST", apiPath("/admin/environments/{environmentId}/audit-events", { environmentId }), body, options);
+    }
+    /**
+     * Record an environment's usage.
+     * @param environmentId The project environment UUID.
+     */
+    async recordEnvironmentUsage(environmentId, body, options) {
+        return this.request("POST", apiPath("/admin/environments/{environmentId}/usage", { environmentId }), body, options);
+    }
+    /**
+     * Check a principal's authority for an environment.
+     * @param environmentId The project environment UUID.
+     */
+    async checkEnvironmentPrincipalAuthority(environmentId, body, options) {
+        return this.request("POST", apiPath("/admin/environments/{environmentId}/principal-authority", { environmentId }), body, options);
+    }
+    /**
+     * Open a short-lived local development session for a development environment.
+     * @param environmentId The project environment UUID.
+     */
+    async createEnvironmentDevSession(environmentId, body, options) {
+        return fillLists(await this.request("POST", apiPath("/admin/environments/{environmentId}/dev-sessions", { environmentId }), body, options), devSessionLists);
+    }
+    /**
+     * Revoke a local development session credential.
+     * @param environmentId The project environment UUID.
+     * @param clientId The dev-session credential's client id.
+     */
+    async deleteEnvironmentDevSession(environmentId, clientId, options) {
+        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/dev-sessions/{clientId}", { environmentId, clientId }), undefined, options);
+    }
     /** Create an owned project and first environment. */
     async createProject(body, options) {
         return this.request("POST", "/admin/auth-projects", body, requireIdempotencyKey(options));
@@ -485,6 +529,13 @@ export class AuthProjectCalls {
             projectId,
             environmentId,
         }), undefined, options), authProjectEnvironmentDeletionPreviewLists);
+    }
+    /** Seed or reset sample organisations and accounts in a development environment. */
+    async seedAuthProjectDevSamplePeople(projectId, environmentId, body, options) {
+        return fillLists(await this.request("POST", apiPath("/admin/auth-projects/{projectId}/environments/{environmentId}/dev-sample-people", {
+            projectId,
+            environmentId,
+        }), body, options), devSamplePeopleResponseLists);
     }
     /** Delete one linked site and keep its environment. */
     async deleteEnvironmentLinkedSite(projectId, environmentId, siteUuid, options) {
@@ -844,61 +895,61 @@ export class AuthProjectCalls {
     }
     /**
      * Record split-selection candidate merge.
-     * @param slug Hosted app slug.
+     * @param environmentId Project environment UUID.
      */
-    async mergeAppProcessingCandidates(slug, body, options) {
-        return fillLists(await this.request("POST", apiPath("/app-processing/{slug}/candidates/merge", { slug }), body, options), appProcessingJobLists);
+    async mergeAppProcessingCandidates(environmentId, body, options) {
+        return fillLists(await this.request("POST", apiPath("/processing/environments/{environmentId}/candidates/merge", { environmentId }), body, options), appProcessingJobLists);
     }
     /**
-     * Get app processing configuration.
-     * @param slug Hosted app slug.
+     * Get environment processing configuration.
+     * @param environmentId Project environment UUID.
      */
-    async getAppProcessingConfig(slug, options) {
-        return fillLists(await this.request("GET", apiPath("/app-processing/{slug}/config", { slug }), undefined, options), appProcessingConfigLists);
+    async getAppProcessingConfig(environmentId, options) {
+        return fillLists(await this.request("GET", apiPath("/processing/environments/{environmentId}/config", { environmentId }), undefined, options), appProcessingConfigLists);
     }
     /**
-     * Update app processing configuration.
-     * @param slug Hosted app slug.
+     * Update environment processing configuration.
+     * @param environmentId Project environment UUID.
      */
-    async updateAppProcessingConfig(slug, body, options) {
-        return fillLists(await this.request("PUT", apiPath("/app-processing/{slug}/config", { slug }), body, options), appProcessingConfigLists);
+    async updateAppProcessingConfig(environmentId, body, options) {
+        return fillLists(await this.request("PUT", apiPath("/processing/environments/{environmentId}/config", { environmentId }), body, options), appProcessingConfigLists);
     }
     /**
      * Enqueue an asset processing job.
-     * @param slug Hosted app slug.
+     * @param environmentId Project environment UUID.
      */
-    async createAppProcessingJob(slug, body, options) {
-        return fillLists(await this.request("POST", apiPath("/app-processing/{slug}/jobs", { slug }), body, options), appProcessingJobLists);
+    async createAppProcessingJob(environmentId, body, options) {
+        return fillLists(await this.request("POST", apiPath("/processing/environments/{environmentId}/jobs", { environmentId }), body, options), appProcessingJobLists);
     }
     /**
      * List asset processing jobs.
-     * @param slug Hosted app slug.
+     * @param environmentId Project environment UUID.
      * @param organisationId Owning organisation UUID.
      */
-    async listAppProcessingJobs(slug, organisationId, options) {
-        return fillLists(await this.request("GET", apiPath("/app-processing/{slug}/jobs", { slug }, { organisationId, limit: options?.limit, offset: options?.offset }), undefined, options), appProcessingJobListLists);
+    async listAppProcessingJobs(environmentId, organisationId, options) {
+        return fillLists(await this.request("GET", apiPath("/processing/environments/{environmentId}/jobs", { environmentId }, { organisationId, limit: options?.limit, offset: options?.offset }), undefined, options), appProcessingJobListLists);
     }
     /**
      * Get asset processing job.
-     * @param slug Hosted app slug.
+     * @param environmentId Project environment UUID.
      * @param jobId Processing job UUID.
      * @param organisationId Owning organisation UUID.
      */
-    async getAppProcessingJob(slug, jobId, organisationId, options) {
-        return fillLists(await this.request("GET", apiPath("/app-processing/{slug}/jobs/{jobId}", { slug, jobId }, { organisationId }), undefined, options), appProcessingJobLists);
+    async getAppProcessingJob(environmentId, jobId, organisationId, options) {
+        return fillLists(await this.request("GET", apiPath("/processing/environments/{environmentId}/jobs/{jobId}", { environmentId, jobId }, { organisationId }), undefined, options), appProcessingJobLists);
     }
     /**
-     * Get app processing status.
-     * @param slug Hosted app slug.
+     * Get environment processing status.
+     * @param environmentId Project environment UUID.
      */
-    async getAppProcessingStatus(slug, options) {
-        return this.request("GET", apiPath("/app-processing/{slug}/status", { slug }), undefined, options);
+    async getAppProcessingStatus(environmentId, options) {
+        return this.request("GET", apiPath("/processing/environments/{environmentId}/status", { environmentId }), undefined, options);
     }
     /**
-     * Get app processing monthly usage.
-     * @param slug Hosted app slug.
+     * Get environment processing monthly usage.
+     * @param environmentId Project environment UUID.
      */
-    async getAppProcessingUsage(slug, query = {}, options) {
-        return this.request("GET", apiPath("/app-processing/{slug}/usage", { slug }, query), undefined, options);
+    async getAppProcessingUsage(environmentId, query = {}, options) {
+        return this.request("GET", apiPath("/processing/environments/{environmentId}/usage", { environmentId }, query), undefined, options);
     }
 }

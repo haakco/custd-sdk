@@ -56,64 +56,72 @@ class AppProcessingTests(unittest.TestCase):
         )
         org_id = FIXTURE["createJobRequest"]["organisationId"]
 
-        created = client.admin.auth_projects.create_app_processing_job("meridian", FIXTURE["createJobRequest"])
+        created = client.admin.auth_projects.create_app_processing_job("env-1", FIXTURE["createJobRequest"])
         self.assertEqual(created["jobId"], "job-1")
 
-        listed = client.admin.auth_projects.list_app_processing_jobs("meridian", org_id)
+        listed = client.admin.auth_projects.list_app_processing_jobs("env-1", org_id)
         self.assertEqual(len(listed["jobs"]), 1)
 
-        fetched = client.admin.auth_projects.get_app_processing_job("meridian", "job-1", org_id)
+        fetched = client.admin.auth_projects.get_app_processing_job("env-1", "job-1", org_id)
         self.assertEqual(fetched["jobId"], "job-1")
 
-        status = client.admin.auth_projects.get_app_processing_status("meridian")
+        status = client.admin.auth_projects.get_app_processing_status("env-1")
         self.assertEqual(status["workerCount"], 2)
 
         merged = client.admin.auth_projects.merge_app_processing_candidates(
-            "meridian", FIXTURE["mergeCandidatesRequest"]
+            "env-1", FIXTURE["mergeCandidatesRequest"]
         )
         self.assertEqual(merged["jobId"], "merged-1")
         self.assertEqual(merged["engineUsed"], "tesseract")
         self.assertEqual(merged["fallbackReason"], "vision_not_opted_in")
         self.assertEqual(merged["classificationStatus"], "not_opted_in")
 
-        config = client.admin.auth_projects.get_app_processing_config("meridian")
+        config = client.admin.auth_projects.get_app_processing_config("env-1")
         self.assertTrue(config["visionOptedIn"])
 
         updated_config = client.admin.auth_projects.update_app_processing_config(
-            "meridian", FIXTURE["updateConfigRequest"]
+            "env-1", FIXTURE["updateConfigRequest"]
         )
         self.assertEqual(updated_config["preferredModel"], "gpt-4o-mini")
 
         usage = client.admin.auth_projects.get_app_processing_usage(
-            "meridian", month="2026-12", organisation_id=org_id
+            "env-1", month="2026-12", organisation_id=org_id
         )
         self.assertEqual(usage["visionJobsCount"], 3)
 
         self.assertEqual(
             [(m, u, b) for m, u, b, _ in recorded],
             [
-                ("POST", "http://localhost:8080/api/v1/app-processing/meridian/jobs", FIXTURE["createJobRequest"]),
-                ("GET", f"http://localhost:8080/api/v1/app-processing/meridian/jobs?organisationId={org_id}", None),
-                (
-                    "GET",
-                    f"http://localhost:8080/api/v1/app-processing/meridian/jobs/job-1?organisationId={org_id}",
-                    None,
-                ),
-                ("GET", "http://localhost:8080/api/v1/app-processing/meridian/status", None),
                 (
                     "POST",
-                    "http://localhost:8080/api/v1/app-processing/meridian/candidates/merge",
+                    "http://localhost:8080/api/v1/processing/environments/env-1/jobs",
+                    FIXTURE["createJobRequest"],
+                ),
+                (
+                    "GET",
+                    f"http://localhost:8080/api/v1/processing/environments/env-1/jobs?organisationId={org_id}",
+                    None,
+                ),
+                (
+                    "GET",
+                    f"http://localhost:8080/api/v1/processing/environments/env-1/jobs/job-1?organisationId={org_id}",
+                    None,
+                ),
+                ("GET", "http://localhost:8080/api/v1/processing/environments/env-1/status", None),
+                (
+                    "POST",
+                    "http://localhost:8080/api/v1/processing/environments/env-1/candidates/merge",
                     FIXTURE["mergeCandidatesRequest"],
                 ),
-                ("GET", "http://localhost:8080/api/v1/app-processing/meridian/config", None),
+                ("GET", "http://localhost:8080/api/v1/processing/environments/env-1/config", None),
                 (
                     "PUT",
-                    "http://localhost:8080/api/v1/app-processing/meridian/config",
+                    "http://localhost:8080/api/v1/processing/environments/env-1/config",
                     FIXTURE["updateConfigRequest"],
                 ),
                 (
                     "GET",
-                    f"http://localhost:8080/api/v1/app-processing/meridian/usage?month=2026-12&organisationId={org_id}",
+                    f"http://localhost:8080/api/v1/processing/environments/env-1/usage?month=2026-12&organisationId={org_id}",
                     None,
                 ),
             ],

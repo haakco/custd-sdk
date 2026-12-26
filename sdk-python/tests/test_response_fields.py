@@ -35,6 +35,8 @@ FREE_FORM: dict[str, str] = {
     "AppProcessingJob.extractedMetadata": "the description leaves it open: facts read from the document, by its type",
     "PredictionVersion.definition": "the description leaves it open: the rules differ by kind of prediction",
     "TelemetrySavedQuery.filter": "SavedQuery.Filter is map[string]any: the saved search's own filter",
+    "CapturedMessage.headers": "captured notification headers map[string]any",
+    "CapturedMessage.metadata": "captured notification metadata map[string]any",
 }
 
 # DTO fields the server sends that the maximal example cannot show. Each is reported to the

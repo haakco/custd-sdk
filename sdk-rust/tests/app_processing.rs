@@ -102,32 +102,37 @@ fn app_processing_routes_follow_wire_contract() {
         Some("not_opted_in")
     );
 
-    assert_eq!(sent(&server).0, "POST /api/v1/app-processing/meridian/jobs");
+    assert_eq!(
+        sent(&server).0,
+        "POST /api/v1/processing/environments/meridian/jobs"
+    );
     assert_eq!(
         sent(&server),
         (
-            format!("GET /api/v1/app-processing/meridian/jobs?organisationId={org_id}"),
+            format!("GET /api/v1/processing/environments/meridian/jobs?organisationId={org_id}"),
             Value::Null
         )
     );
     assert_eq!(
         sent(&server),
         (
-            format!("GET /api/v1/app-processing/meridian/jobs/job-1?organisationId={org_id}"),
+            format!(
+                "GET /api/v1/processing/environments/meridian/jobs/job-1?organisationId={org_id}"
+            ),
             Value::Null
         )
     );
     assert_eq!(
         sent(&server),
         (
-            "GET /api/v1/app-processing/meridian/status".to_owned(),
+            "GET /api/v1/processing/environments/meridian/status".to_owned(),
             Value::Null
         )
     );
     assert_eq!(
         sent(&server),
         (
-            "POST /api/v1/app-processing/meridian/candidates/merge".to_owned(),
+            "POST /api/v1/processing/environments/meridian/candidates/merge".to_owned(),
             json!({
                 "organisationId": org_id,
                 "sourceResultUuids": ["r1", "r2"],
@@ -241,20 +246,22 @@ fn app_processing_config_usage_and_filtered_jobs() {
 
     assert_eq!(
         sent(&server).0,
-        "GET /api/v1/app-processing/meridian/config"
+        "GET /api/v1/processing/environments/meridian/config"
     );
     assert_eq!(
         sent(&server).0,
-        "PUT /api/v1/app-processing/meridian/config"
-    );
-    assert_eq!(
-        sent(&server).0,
-        format!("GET /api/v1/app-processing/meridian/usage?month=2026-12&organisationId={org_id}")
+        "PUT /api/v1/processing/environments/meridian/config"
     );
     assert_eq!(
         sent(&server).0,
         format!(
-            "GET /api/v1/app-processing/meridian/jobs?organisationId={org_id}&limit=10&offset=0"
+            "GET /api/v1/processing/environments/meridian/usage?month=2026-12&organisationId={org_id}"
+        )
+    );
+    assert_eq!(
+        sent(&server).0,
+        format!(
+            "GET /api/v1/processing/environments/meridian/jobs?organisationId={org_id}&limit=10&offset=0"
         )
     );
 }

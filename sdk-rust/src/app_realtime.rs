@@ -1,4 +1,4 @@
-//! App realtime live updates server routes (`/api/v1/app-realtime/{slug}/...`).
+//! App realtime live updates server routes (`/api/v1/realtime/environments/{environmentId}/...`).
 //!
 //! The app server publishes channel revision changes and mints short-lived
 //! listen-only grants for its clients. Clients subscribe on Custd's realtime
@@ -120,11 +120,14 @@ impl CustdClient {
     /// app's server credential holding `apps.realtime.publish`.
     pub fn publish_app_realtime_changes(
         &self,
-        slug: &str,
+        environment_id: &str,
         batch: &AppRealtimePublishBatch,
     ) -> Result<AppRealtimePublishResult> {
         let path = api_path(
-            format!("/api/v1/app-realtime/{}/changes", path_value(slug)?),
+            format!(
+                "/api/v1/realtime/environments/{}/changes",
+                path_value(environment_id)?
+            ),
             &[],
             None,
         );
@@ -136,23 +139,29 @@ impl CustdClient {
     /// grant to the client.
     pub fn create_app_realtime_grant(
         &self,
-        slug: &str,
+        environment_id: &str,
         request: &AppRealtimeGrantRequest,
     ) -> Result<AppRealtimeGrant> {
         let path = api_path(
-            format!("/api/v1/app-realtime/{}/grants", path_value(slug)?),
+            format!(
+                "/api/v1/realtime/environments/{}/grants",
+                path_value(environment_id)?
+            ),
             &[],
             None,
         );
         self.call(Method::Post, &path, Some(request))
     }
 
-    /// Read visible realtime live-update state for the app. Callable with an app
+    /// Read visible realtime live-update state for the environment. Callable with an app
     /// server credential holding `apps.realtime.publish` or by a signed-in member
     /// allowed to read the app.
-    pub fn get_app_realtime_status(&self, slug: &str) -> Result<AppRealtimeStatus> {
+    pub fn get_app_realtime_status(&self, environment_id: &str) -> Result<AppRealtimeStatus> {
         let path = api_path(
-            format!("/api/v1/app-realtime/{}/status", path_value(slug)?),
+            format!(
+                "/api/v1/realtime/environments/{}/status",
+                path_value(environment_id)?
+            ),
             &[],
             None,
         );

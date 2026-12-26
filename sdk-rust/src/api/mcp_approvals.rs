@@ -119,11 +119,20 @@ pub struct MCPApprovalParty {
 }
 
 /// Mcp approval proof start.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MCPApprovalProofStart {
     pub confirm_url: String,
     pub expires_at: String,
+}
+
+impl fmt::Debug for MCPApprovalProofStart {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("MCPApprovalProofStart")
+            .field("confirm_url", &"<redacted>")
+            .field("expires_at", &self.expires_at)
+            .finish()
+    }
 }
 
 /// Mcp approval request.

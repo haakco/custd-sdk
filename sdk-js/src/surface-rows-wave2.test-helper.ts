@@ -10,7 +10,6 @@ const environmentId = "environment-1";
 const organisationId = "organisation-1";
 const secretId = "secret-1";
 const bindingId = "binding-1";
-const slug = "meridian";
 const templateKey = "appointment_reminder";
 const sourceKey = "appt-123";
 const bytes = new Uint8Array([1, 2, 3]);
@@ -156,12 +155,12 @@ export const wave2Rows: RowArea = {
       call: (c) => c.custd.files.revokeBucketCredential(envId, bucketId, credentialId),
     },
 
-    // --- App Notifications (11 ops) ---
+    // --- App Notifications (16 ops) ---
     {
-      id: "notification-api POST /v1/app-notifications/{slug}/templates",
-      params: { slug },
+      id: "notification-api POST /v1/notifications/environments/{environmentId}/templates",
+      params: { environmentId },
       call: (c) =>
-        c.custd.appNotifications.createAppNotificationTemplate(slug, {
+        c.custd.appNotifications.createAppNotificationTemplate(environmentId, {
           bodyTemplate: "example",
           channel: "example",
           declaredVariables: ["example"],
@@ -171,51 +170,51 @@ export const wave2Rows: RowArea = {
         }),
     },
     {
-      id: "notification-api GET /v1/app-notifications/{slug}/templates",
-      params: { slug },
-      call: (c) => c.custd.appNotifications.listAppNotificationTemplates(slug),
+      id: "notification-api GET /v1/notifications/environments/{environmentId}/templates",
+      params: { environmentId },
+      call: (c) => c.custd.appNotifications.listAppNotificationTemplates(environmentId),
     },
     {
-      id: "notification-api GET /v1/app-notifications/{slug}/templates/{templateKey}",
-      params: { slug, templateKey },
+      id: "notification-api GET /v1/notifications/environments/{environmentId}/templates/{templateKey}",
+      params: { environmentId, templateKey },
       query: { version: "1" },
-      call: (c) => c.custd.appNotifications.getAppNotificationTemplate(slug, templateKey, 1),
+      call: (c) => c.custd.appNotifications.getAppNotificationTemplate(environmentId, templateKey, 1),
     },
     {
-      id: "notification-api GET /v1/app-notifications/{slug}/templates/{templateKey}/versions/{version}",
-      params: { slug, templateKey, version: "2" },
-      call: (c) => c.custd.appNotifications.getAppNotificationTemplateVersion(slug, templateKey, 2),
+      id: "notification-api GET /v1/notifications/environments/{environmentId}/templates/{templateKey}/versions/{version}",
+      params: { environmentId, templateKey, version: "2" },
+      call: (c) => c.custd.appNotifications.getAppNotificationTemplateVersion(environmentId, templateKey, 2),
     },
     {
-      id: "notification-api POST /v1/app-notifications/{slug}/preview",
-      params: { slug },
+      id: "notification-api POST /v1/notifications/environments/{environmentId}/preview",
+      params: { environmentId },
       call: (c) =>
-        c.custd.appNotifications.previewAppNotificationTemplate(slug, {
+        c.custd.appNotifications.previewAppNotificationTemplate(environmentId, {
           templateKey: "example",
           variables: {},
           version: 1,
         }),
     },
     {
-      id: "notification-api POST /v1/app-notifications/{slug}/templates/{templateKey}/preview",
-      params: { slug, templateKey },
+      id: "notification-api POST /v1/notifications/environments/{environmentId}/templates/{templateKey}/preview",
+      params: { environmentId, templateKey },
       call: (c) =>
-        c.custd.appNotifications.previewAppNotificationTemplateByKey(slug, templateKey, {
+        c.custd.appNotifications.previewAppNotificationTemplateByKey(environmentId, templateKey, {
           templateKey: "example",
           variables: {},
           version: 1,
         }),
     },
     {
-      id: "notification-api GET /v1/app-notifications/{slug}/sms-provider",
-      params: { slug },
-      call: (c) => c.custd.appNotifications.getAppSmsProvider(slug),
+      id: "notification-api GET /v1/notifications/environments/{environmentId}/sms-provider",
+      params: { environmentId },
+      call: (c) => c.custd.appNotifications.getAppSmsProvider(environmentId),
     },
     {
-      id: "notification-api PUT /v1/app-notifications/{slug}/sms-provider",
-      params: { slug },
+      id: "notification-api PUT /v1/notifications/environments/{environmentId}/sms-provider",
+      params: { environmentId },
       call: (c) =>
-        c.custd.appNotifications.upsertAppSmsProvider(slug, {
+        c.custd.appNotifications.upsertAppSmsProvider(environmentId, {
           apiBaseUrl: "example",
           dailyCap: 1,
           enabled: true,
@@ -227,10 +226,10 @@ export const wave2Rows: RowArea = {
         }),
     },
     {
-      id: "notification-api POST /v1/app-notifications/{slug}/send",
-      params: { slug },
+      id: "notification-api POST /v1/notifications/environments/{environmentId}/send",
+      params: { environmentId },
       call: (c) =>
-        c.custd.appNotifications.sendAppNotification(slug, {
+        c.custd.appNotifications.sendAppNotification(environmentId, {
           recipientEmail: "example",
           recipientPhone: "example",
           scheduledAt: "2026-11-20T06:00:00Z",
@@ -241,14 +240,36 @@ export const wave2Rows: RowArea = {
         }),
     },
     {
-      id: "notification-api POST /v1/app-notifications/{slug}/cancel",
-      params: { slug },
-      call: (c) => c.custd.appNotifications.cancelAppNotification(slug, { sourceKey }),
+      id: "notification-api POST /v1/notifications/environments/{environmentId}/cancel",
+      params: { environmentId },
+      call: (c) => c.custd.appNotifications.cancelAppNotification(environmentId, { sourceKey }),
     },
     {
-      id: "notification-api GET /v1/app-notifications/{slug}/deliveries/{sourceKey}",
-      params: { slug, sourceKey },
-      call: (c) => c.custd.appNotifications.getAppNotificationStatus(slug, sourceKey),
+      id: "notification-api GET /v1/notifications/environments/{environmentId}/deliveries/{sourceKey}",
+      params: { environmentId, sourceKey },
+      call: (c) => c.custd.appNotifications.getAppNotificationStatus(environmentId, sourceKey),
+    },
+    {
+      id: "notification-api GET /v1/notifications/environments/{environmentId}/captured-messages",
+      params: { environmentId },
+      query: { channel: "email", recipient: "a@example.com", since: "2026-12-01T00:00:00Z", limit: "20" },
+      call: (c) =>
+        c.custd.appNotifications.listCapturedMessages(environmentId, {
+          channel: "email",
+          recipient: "a@example.com",
+          since: "2026-12-01T00:00:00Z",
+          limit: 20,
+        }),
+    },
+    {
+      id: "notification-api GET /v1/notifications/environments/{environmentId}/captured-messages/{messageId}",
+      params: { environmentId, messageId: "msg-1" },
+      call: (c) => c.custd.appNotifications.getCapturedMessage(environmentId, "msg-1"),
+    },
+    {
+      id: "notification-api DELETE /v1/notifications/environments/{environmentId}/captured-messages",
+      params: { environmentId },
+      call: (c) => c.custd.appNotifications.clearCapturedMessages(environmentId),
     },
 
     // --- Project Secrets (5 ops) ---
@@ -302,10 +323,10 @@ export const wave2Rows: RowArea = {
 
     // --- App Processing (8 ops) ---
     {
-      id: "processing-api POST /api/v1/app-processing/{slug}/jobs",
-      params: { slug },
+      id: "processing-api POST /api/v1/processing/environments/{environmentId}/jobs",
+      params: { environmentId },
       call: (c) =>
-        c.custd.admin.authProjects.createAppProcessingJob(slug, {
+        c.custd.admin.authProjects.createAppProcessingJob(environmentId, {
           fileId: "example",
           mode: "auto",
           modelKey: "example",
@@ -315,27 +336,27 @@ export const wave2Rows: RowArea = {
         }),
     },
     {
-      id: "processing-api GET /api/v1/app-processing/{slug}/jobs",
-      params: { slug },
+      id: "processing-api GET /api/v1/processing/environments/{environmentId}/jobs",
+      params: { environmentId },
       query: { organisationId: orgId, limit: "20", offset: "10" },
-      call: (c) => c.custd.admin.authProjects.listAppProcessingJobs(slug, orgId, { limit: 20, offset: 10 }),
+      call: (c) => c.custd.admin.authProjects.listAppProcessingJobs(environmentId, orgId, { limit: 20, offset: 10 }),
     },
     {
-      id: "processing-api GET /api/v1/app-processing/{slug}/jobs/{jobId}",
-      params: { slug, jobId: "job-1" },
+      id: "processing-api GET /api/v1/processing/environments/{environmentId}/jobs/{jobId}",
+      params: { environmentId, jobId: "job-1" },
       query: { organisationId: orgId },
-      call: (c) => c.custd.admin.authProjects.getAppProcessingJob(slug, "job-1", orgId),
+      call: (c) => c.custd.admin.authProjects.getAppProcessingJob(environmentId, "job-1", orgId),
     },
     {
-      id: "processing-api GET /api/v1/app-processing/{slug}/status",
-      params: { slug },
-      call: (c) => c.custd.admin.authProjects.getAppProcessingStatus(slug),
+      id: "processing-api GET /api/v1/processing/environments/{environmentId}/status",
+      params: { environmentId },
+      call: (c) => c.custd.admin.authProjects.getAppProcessingStatus(environmentId),
     },
     {
-      id: "processing-api POST /api/v1/app-processing/{slug}/candidates/merge",
-      params: { slug },
+      id: "processing-api POST /api/v1/processing/environments/{environmentId}/candidates/merge",
+      params: { environmentId },
       call: (c) =>
-        c.custd.admin.authProjects.mergeAppProcessingCandidates(slug, {
+        c.custd.admin.authProjects.mergeAppProcessingCandidates(environmentId, {
           descriptionCandidateId: "example",
           descriptionOverride: "example",
           organisationId: "example",
@@ -345,15 +366,15 @@ export const wave2Rows: RowArea = {
         }),
     },
     {
-      id: "processing-api GET /api/v1/app-processing/{slug}/config",
-      params: { slug },
-      call: (c) => c.custd.admin.authProjects.getAppProcessingConfig(slug),
+      id: "processing-api GET /api/v1/processing/environments/{environmentId}/config",
+      params: { environmentId },
+      call: (c) => c.custd.admin.authProjects.getAppProcessingConfig(environmentId),
     },
     {
-      id: "processing-api PUT /api/v1/app-processing/{slug}/config",
-      params: { slug },
+      id: "processing-api PUT /api/v1/processing/environments/{environmentId}/config",
+      params: { environmentId },
       call: (c) =>
-        c.custd.admin.authProjects.updateAppProcessingConfig(slug, {
+        c.custd.admin.authProjects.updateAppProcessingConfig(environmentId, {
           categories: [{ label: "example", slug: "example" }],
           monthlyCapMicrosUsd: 1,
           preferredModel: "example",
@@ -362,10 +383,68 @@ export const wave2Rows: RowArea = {
         }),
     },
     {
-      id: "processing-api GET /api/v1/app-processing/{slug}/usage",
-      params: { slug },
+      id: "processing-api GET /api/v1/processing/environments/{environmentId}/usage",
+      params: { environmentId },
       query: { month: "2026-12", organisationId: orgId },
-      call: (c) => c.custd.admin.authProjects.getAppProcessingUsage(slug, { month: "2026-12", organisationId: orgId }),
+      call: (c) =>
+        c.custd.admin.authProjects.getAppProcessingUsage(environmentId, { month: "2026-12", organisationId: orgId }),
+    },
+
+    // --- Environment runtime, dev helpers, approvals & sign-in reset (12 ops) ---
+    {
+      id: "admin-api POST /api/v1/admin/environments/{environmentId}/audit-events",
+      params: { environmentId },
+      call: (c) =>
+        c.custd.admin.authProjects.recordEnvironmentAuditEvents(environmentId, {
+          events: [
+            {
+              eventId: "evt-1",
+              action: "task.created",
+              resourceType: "task",
+              outcome: "success",
+              occurredAt: "2026-12-01T00:00:00Z",
+            },
+          ],
+        }),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/environments/{environmentId}/usage",
+      params: { environmentId },
+      call: (c) =>
+        c.custd.admin.authProjects.recordEnvironmentUsage(environmentId, {
+          facts: [{ sequence: 1, meter: "tasks", unit: "count", quantity: 1, occurredAt: "2026-12-01T00:00:00Z" }],
+        }),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/environments/{environmentId}/principal-authority",
+      params: { environmentId },
+      call: (c) =>
+        c.custd.admin.authProjects.checkEnvironmentPrincipalAuthority(environmentId, {
+          organisationId: orgId,
+          principalId: "user-1",
+        }),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/environments/{environmentId}/dev-sessions",
+      params: { environmentId },
+      call: (c) =>
+        c.custd.admin.authProjects.createEnvironmentDevSession(environmentId, {
+          label: "local",
+          services: ["files", "notifications"],
+          ttlHours: 8,
+          devOrigin: "http://localhost:5173",
+        }),
+    },
+    {
+      id: "admin-api DELETE /api/v1/admin/environments/{environmentId}/dev-sessions/{clientId}",
+      params: { environmentId, clientId: "client-1" },
+      response: noContent,
+      call: (c) => c.custd.admin.authProjects.deleteEnvironmentDevSession(environmentId, "client-1"),
+    },
+    {
+      id: "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/dev-sample-people",
+      params: { projectId, environmentId },
+      call: (c) => c.custd.admin.authProjects.seedAuthProjectDevSamplePeople(projectId, environmentId, { reset: true }),
     },
 
     // --- Auth Takeover (4 ops) ---

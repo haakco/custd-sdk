@@ -172,11 +172,11 @@ export class AuthProjectAdminClient extends AuthProjectCalls {
    * is passed so publishing never blocks an app write.
    */
   async publishAppRealtimeChanges(
-    slug: string,
+    environmentId: string,
     batch: AppRealtimePublishBatch,
     options?: RequestOptions,
   ): Promise<AppRealtimePublishResult> {
-    const path = apiPath("/app-realtime/{slug}/changes", { slug });
+    const path = apiPath("/realtime/environments/{environmentId}/changes", { environmentId });
     if (options?.signal) {
       return this.request<AppRealtimePublishResult>("POST", path, batch, options);
     }
@@ -197,19 +197,29 @@ export class AuthProjectAdminClient extends AuthProjectCalls {
    * credential holding `apps.realtime.publish` and hand the grant to the client.
    */
   createAppRealtimeGrant(
-    slug: string,
+    environmentId: string,
     request: AppRealtimeGrantRequest,
     options?: RequestOptions,
   ): Promise<AppRealtimeGrant> {
-    return this.request<AppRealtimeGrant>("POST", apiPath("/app-realtime/{slug}/grants", { slug }), request, options);
+    return this.request<AppRealtimeGrant>(
+      "POST",
+      apiPath("/realtime/environments/{environmentId}/grants", { environmentId }),
+      request,
+      options,
+    );
   }
 
   /**
    * Read visible realtime live-update state for the app. Callable with an app server credential
    * holding `apps.realtime.publish` or by a signed-in member allowed to read the app.
    */
-  getAppRealtimeStatus(slug: string, options?: RequestOptions): Promise<AppRealtimeStatus> {
-    return this.request<AppRealtimeStatus>("GET", apiPath("/app-realtime/{slug}/status", { slug }), undefined, options);
+  getAppRealtimeStatus(environmentId: string, options?: RequestOptions): Promise<AppRealtimeStatus> {
+    return this.request<AppRealtimeStatus>(
+      "GET",
+      apiPath("/realtime/environments/{environmentId}/status", { environmentId }),
+      undefined,
+      options,
+    );
   }
 
   /** Upload or replace the realm's brand logo. The server checks the image format from its bytes. */

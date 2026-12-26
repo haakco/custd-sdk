@@ -41,6 +41,7 @@ final readonly class DesiredState
      *     keeps it, and an empty string clears it.
      * @param string|null $repository The app's source repository as owner/name, with more segments for hosts
      *     that nest groups. Omitted or null keeps the stored repository; "" clears it.
+     * @param DesiredStatePurpose::*|null $purpose
      */
     public function __construct(
         public string $identityMode,
@@ -63,6 +64,7 @@ final readonly class DesiredState
         public ?string $accountReturnUrl = null,
         public ?string $accountReturnLabel = null,
         public ?string $repository = null,
+        public ?string $purpose = null,
     ) {
         $this->assertValid();
     }
@@ -90,6 +92,7 @@ final readonly class DesiredState
             Fields::optionalString($payload, 'accountReturnUrl'),
             Fields::optionalString($payload, 'accountReturnLabel'),
             Fields::optionalString($payload, 'repository'),
+            Fields::optionalString($payload, 'purpose'),
         );
     }
 
@@ -151,6 +154,9 @@ final readonly class DesiredState
         }
         if ($this->repository !== null) {
             $body['repository'] = $this->repository;
+        }
+        if ($this->purpose !== null) {
+            $body['purpose'] = $this->purpose;
         }
 
         return $body;

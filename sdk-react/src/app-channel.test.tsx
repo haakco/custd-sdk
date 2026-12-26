@@ -175,6 +175,14 @@ describe("useChannel", () => {
     });
 
     await waitFor(() => expect(screen.getByText("live:initial")).toBeTruthy());
+    expect(socket.sent[0]).toEqual({ type: "hello", mode: "app", grant: "v1.provider-grant" });
+    expect("siteKey" in (socket.sent[0] ?? {})).toBe(false);
+    expect(socket.sent[1]).toEqual({
+      type: "subscribe",
+      subscription: "c1",
+      channel: "run.7",
+      grant: "v1.provider-grant",
+    });
 
     step = "pushed-update";
     await act(async () => {

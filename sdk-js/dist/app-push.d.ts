@@ -15,19 +15,6 @@ export type AppWebSocket = {
 };
 /** Builds a socket for a URL; `globalThis.WebSocket` is the default. */
 export type AppWebSocketFactory = (url: string) => AppWebSocket;
-/** What one watched item read sends when it subscribes. Tokens are read at every (re)subscribe. */
-export type AppPushTarget = {
-    linkToken?: string;
-    item?: string;
-    userToken: () => string | undefined;
-};
-/** What the channel tells a watched item read. */
-export type AppPushEvents = {
-    /** The item changed, or the subscription (re)started: poll now. */
-    changed: () => void;
-    /** Push is carrying this read (true) or not (false); while false the read polls on its timer. */
-    pushed: (on: boolean) => void;
-};
 /** What one watched app realtime channel supplies to subscribe and renew its grant. */
 export type AppChannelPushTarget = {
     channel: string;
@@ -46,7 +33,6 @@ export type AppChannelPushEvents = {
 export declare const APP_REALTIME_PATH = "/api/v1/realtime";
 export declare class AppPushChannel {
     private readonly url;
-    private readonly siteKey;
     private readonly createSocket;
     private readonly random;
     private readonly entries;
@@ -57,27 +43,18 @@ export declare class AppPushChannel {
     private retryTimer;
     private connectingGrant;
     private nextName;
-    constructor(url: string, siteKey: string | undefined, createSocket: AppWebSocketFactory, random?: () => number);
-    /** Starts pushing changes for one watched item read; the returned function stops it. */
-    watch(target: AppPushTarget, events: AppPushEvents): () => void;
+    constructor(url: string, createSocket: AppWebSocketFactory, random?: () => number);
     /**
      * Starts pushing changes for one app realtime channel using a short-lived grant; the returned
      * function stops it and closes the socket when no watches remain.
      */
     watchChannel(target: AppChannelPushTarget, events: AppChannelPushEvents): () => void;
-    /**
-     * Resubscribes every item read whose signed-in user's token changed since it subscribed, so a
-     * sign-in, refresh or sign-out does not leave the server checking a token the page dropped.
-     */
-    refreshCredentials(): void;
     private unwatch;
     private connect;
     private openSocket;
     private disconnect;
     private receive;
-    private receiveItemFrame;
     private receiveChannelFrame;
-    private subscribeItem;
     private subscribeChannel;
     private renewChannel;
     private ensureGrant;

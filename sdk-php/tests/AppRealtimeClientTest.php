@@ -54,7 +54,7 @@ final class AppRealtimeClientTest extends TestCase
         self::assertSame(AppRealtimeState::IDLE, $idle->state);
         self::assertNull($idle->lastPublishedAt);
 
-        $realtime = self::BASE . '/api/v1/app-realtime';
+        $realtime = self::BASE . '/api/v1/realtime/environments';
         self::assertSame([
             "POST {$realtime}/done%20when/changes",
             "POST {$realtime}/done-when/grants",

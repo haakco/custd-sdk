@@ -72,10 +72,18 @@ class AppRealtimeTests(unittest.TestCase):
         self.assertEqual(
             [(m, u, b) for m, u, b, _ in recorded],
             [
-                ("POST", "http://localhost:8080/api/v1/app-realtime/done%20when/changes", FIXTURE["publishRequest"]),
-                ("POST", "http://localhost:8080/api/v1/app-realtime/done-when/grants", FIXTURE["grantRequest"]),
-                ("GET", "http://localhost:8080/api/v1/app-realtime/done-when/status", None),
-                ("GET", "http://localhost:8080/api/v1/app-realtime/done-when/status", None),
+                (
+                    "POST",
+                    "http://localhost:8080/api/v1/realtime/environments/done%20when/changes",
+                    FIXTURE["publishRequest"],
+                ),
+                (
+                    "POST",
+                    "http://localhost:8080/api/v1/realtime/environments/done-when/grants",
+                    FIXTURE["grantRequest"],
+                ),
+                ("GET", "http://localhost:8080/api/v1/realtime/environments/done-when/status", None),
+                ("GET", "http://localhost:8080/api/v1/realtime/environments/done-when/status", None),
             ],
         )
 

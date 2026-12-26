@@ -1,50 +1,10 @@
 import { type ApiRequester, type RequestOptions } from "./request.js";
-import type { SiteReport, SiteStatusPage } from "./shared-types.js";
+import type { AppDiscoveryDocument, SiteReport, SiteStatusPage } from "./shared-types.js";
 /** Auth domain monitoring inventory. */
 export type AuthDomainMonitoringInventory = {
     hosts: string[];
     retiredHosts: string[];
     pausedHosts: string[];
-};
-/** Discovery document. */
-export type AppDiscoveryDocument = {
-    apiBaseUrl: string;
-    host: string;
-    siteUuid: string;
-    browserKey: string;
-    environment: string;
-    capabilities: string[];
-    identityMode: AppDiscoveryDocumentIdentityMode;
-    allowedOrigins: string[];
-    appServerUrl?: string;
-    nativeSignIn?: AppDiscoveryNativeSignIn;
-    pageViewSchemaVersion?: string;
-    signIn?: AppDiscoverySignIn;
-};
-/** Discovery document identity mode. */
-export type AppDiscoveryDocumentIdentityMode = "cookieless" | "extended";
-/** Discovery native sign in. */
-export type AppDiscoveryNativeSignIn = {
-    issuer: string;
-    authorizationEndpoint: string;
-    tokenEndpoint: string;
-    endSessionEndpoint: string;
-    deviceEndpoint: string;
-    clientId: string;
-    audience: string;
-    redirectUris: string[];
-    customScheme?: string;
-};
-/** Discovery sign in. */
-export type AppDiscoverySignIn = {
-    issuer: string;
-    authorizationEndpoint: string;
-    tokenEndpoint: string;
-    endSessionEndpoint: string;
-    clientId: string;
-    audience: string;
-    redirectUri: string;
-    postLogoutRedirectUri: string;
 };
 /** Site status subscription request. */
 export type SiteStatusSubscriptionRequest = {

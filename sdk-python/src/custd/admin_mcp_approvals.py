@@ -110,7 +110,7 @@ class MCPApprovalList(TypedDict):
 class MCPApprovalProofStart(TypedDict):
     """Mcp approval proof start."""
 
-    confirmUrl: str
+    confirmUrl: Annotated[str, SECRET]
     expiresAt: str
 
 
