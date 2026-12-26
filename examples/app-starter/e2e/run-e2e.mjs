@@ -103,10 +103,12 @@ async function readRequestBody(req) {
 }
 
 function seedFakeCustd(fake) {
-  // Custd's team list names members by subject only: it returns no name or email.
+  // Custd's team list gives each member's sign-in address and no name.
   fake.addOrgMember("org-alpha", {
     membershipId: "mem-alpha-admin",
     subject: "user-alpha-admin",
+    email: "alpha-admin@example.test",
+    emailVerified: true,
     role: "administrator",
     roles: ["administrator"],
     permissions: ["tasks:write", "tasks:delete", "team:manage"],
@@ -115,6 +117,8 @@ function seedFakeCustd(fake) {
   fake.addOrgMember("org-alpha", {
     membershipId: "mem-alpha-member",
     subject: "user-alpha-member",
+    email: "alpha-member@example.test",
+    emailVerified: true,
     role: "member",
     roles: ["member"],
     permissions: ["tasks:write"],
@@ -123,6 +127,8 @@ function seedFakeCustd(fake) {
   fake.addOrgMember("org-beta", {
     membershipId: "mem-beta-admin",
     subject: "user-beta-admin",
+    email: "beta-admin@example.test",
+    emailVerified: true,
     role: "administrator",
     roles: ["administrator"],
     permissions: ["tasks:write", "tasks:delete", "team:manage"],
@@ -131,6 +137,8 @@ function seedFakeCustd(fake) {
   fake.addOrgMember("org-beta", {
     membershipId: "mem-beta-member",
     subject: "user-beta-member",
+    email: "beta-member@example.test",
+    emailVerified: true,
     role: "member",
     roles: ["member"],
     permissions: ["tasks:write"],

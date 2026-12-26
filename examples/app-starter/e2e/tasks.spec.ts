@@ -119,7 +119,7 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
     await expect(page.getByText("Ada Lovelace")).toHaveCount(0);
     await expect(page.getByText("Alan Turing")).toHaveCount(0);
     if (!IS_LIVE_MODE) {
-      await expect(page.getByText("user-alpha-admin (you)")).toBeVisible();
+      await expect(page.getByText("alpha-admin@example.test (you)")).toBeVisible();
 
       const invitee = `invitee-${uniqueSuffix}@example.test`;
       await page.getByLabel("Colleague email").fill(invitee);
@@ -128,7 +128,7 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
       await withdraw.click();
       await expect(withdraw).toHaveCount(0);
 
-      const memberRole = page.getByLabel("Role for user-alpha-member");
+      const memberRole = page.getByLabel("Role for alpha-member@example.test");
       await memberRole.selectOption("administrator");
       await expect(memberRole).toBeEnabled();
       await page.getByRole("tab", { name: "Notifications" }).click();
@@ -199,8 +199,8 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
 
         // Org B member sees Org B's real team members and NOT Org A's.
         await betaPage.getByRole("tab", { name: "Team" }).click();
-        await expect(betaPage.getByText("user-beta-member (you)")).toBeVisible();
-        await expect(betaPage.getByText("user-alpha-admin")).toHaveCount(0);
+        await expect(betaPage.getByText("beta-member@example.test (you)")).toBeVisible();
+        await expect(betaPage.getByText("alpha-admin@example.test")).toHaveCount(0);
 
         betaErrors.assertClean();
       } finally {
