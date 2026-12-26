@@ -16,6 +16,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import math
 import secrets
 import threading
 import time
@@ -23,11 +24,13 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from collections.abc import Callable
+from contextlib import AbstractContextManager
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from typing import Any, Protocol, TypedDict, cast
+from typing import Any, Protocol, TypedDict, cast, runtime_checkable
 
 from .credential_entries import CredentialEntries
+from .credential_lock import credential_lock, lock_path
 from .shared_types import NativeSignInBlock
 
 __all__ = [
@@ -36,6 +39,7 @@ __all__ = [
     "NativeDeviceInstructions",
     "NativeSignIn",
     "NativeStoredTokens",
+    "NativeTokenLocker",
     "NativeTokenStore",
     "Opener",
 ]
@@ -70,6 +74,21 @@ class NativeTokenStore(Protocol):
 
     def clear(self, account: str) -> None:
         """Remove the stored credential, if any."""
+        ...
+
+
+@runtime_checkable
+class NativeTokenLocker(Protocol):
+    """A token store whose logins other processes can reach.
+
+    :class:`NativeSignIn` locks a store without this method inside the process only.
+    """
+
+    def lock_account(self, account: str) -> AbstractContextManager[None]:
+        """Hold the account's lock, after waiting a bounded time for it.
+
+        The lock must not outlive a process that dies.
+        """
         ...
 
 
@@ -121,16 +140,57 @@ class KeyringNativeTokenStore:
         return CredentialEntries(self._keyring(), self._service, account)
 
     def load(self, account: str) -> NativeStoredTokens | None:
+        """Read the stored tokens.
+
+        A credential that cannot be read counts as signed out: the next sign-in replaces it.
+        """
         encoded = self._entries(account).load()
-        if encoded is None:
-            return None
-        return cast(NativeStoredTokens, json.loads(encoded))
+        return None if encoded is None else _decode_tokens(encoded)
 
     def save(self, account: str, tokens: NativeStoredTokens) -> None:
-        self._entries(account).save(json.dumps(tokens))
+        self._entries(account).save(_encode_tokens(tokens))
 
     def clear(self, account: str) -> None:
         self._entries(account).clear()
+
+    def lock_account(self, account: str) -> AbstractContextManager[None]:
+        """Hold the lock that every Custd SDK on this machine shares for the account."""
+        return credential_lock(f"{self._service}\n{account}", lock_path(self._service, account))
+
+
+def _encode_tokens(tokens: NativeStoredTokens) -> str:
+    """Write the format every SDK shares; expiresAt is in whole Unix seconds."""
+    stored: dict[str, str | int] = {"accessToken": tokens["accessToken"]}
+    if tokens.get("refreshToken"):
+        stored["refreshToken"] = tokens["refreshToken"]
+    stored["expiresAt"] = int(tokens["expiresAt"])
+    return json.dumps(stored)
+
+
+def _decode_tokens(encoded: str) -> NativeStoredTokens | None:
+    """Read the shared format and what each SDK stored up to v3.203.0.
+
+    JavaScript kept milliseconds, this SDK kept fractions of a second and Rust used its own
+    names. Returns None for a credential that cannot be read.
+    """
+    try:
+        stored = json.loads(encoded)
+    except ValueError:
+        return None
+    if not isinstance(stored, dict):
+        return None
+    access_token = stored.get("accessToken", stored.get("access_token"))
+    refresh_token = stored.get("refreshToken", stored.get("refresh_token")) or ""
+    expires_at = stored.get("expiresAt", stored.get("expires_at_unix"))
+    if expires_at is None and isinstance(stored.get("expiresAtMs"), int | float):
+        expires_at = stored["expiresAtMs"] / 1000
+    if not isinstance(access_token, str) or not access_token or not isinstance(refresh_token, str):
+        return None
+    if not isinstance(expires_at, int | float) or not math.isfinite(expires_at):
+        return None
+    return NativeStoredTokens(
+        accessToken=access_token, expiresAt=float(math.floor(expires_at)), refreshToken=refresh_token
+    )
 
 
 def _copy_tokens(tokens: NativeStoredTokens) -> NativeStoredTokens:
@@ -164,6 +224,11 @@ class _OAuthHTTPError(RuntimeError):
         super().__init__(f"custd: HTTP {status}: {text}")
 
 
+class _NotSignedInError(RuntimeError):
+    def __init__(self) -> None:
+        super().__init__("custd: not signed in: call sign_in first")
+
+
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req: Any, fp: Any, code: Any, msg: Any, headers: Any, newurl: Any) -> None:
         return None
@@ -183,7 +248,6 @@ class NativeSignIn:
     scopes: tuple[str, ...] = _DEFAULT_SCOPES
     timeout: float = 180.0
     _now: Callable[[], float] = field(default=time.time, repr=False)
-    _refresh_lock: threading.Lock = field(default_factory=threading.Lock, repr=False)
 
     @classmethod
     def open(
@@ -215,6 +279,12 @@ class NativeSignIn:
     def _probe_account(self) -> str:
         return f"{self._account}-probe"
 
+    def _lock(self) -> AbstractContextManager[None]:
+        """The stored login's lock. It must not be held while a person is signing in."""
+        if isinstance(self.store, NativeTokenLocker):
+            return self.store.lock_account(self._account)
+        return credential_lock(self._account)
+
     def sign_in(self, announce: Callable[[str], None]) -> str:
         """Ensure a usable session exists and return the access token.
 
@@ -222,12 +292,14 @@ class NativeSignIn:
         browser flow run — ``announce`` receives the authorization URL to open. With no
         browser available, call :meth:`sign_in_device` instead.
         """
-        self._probe_store()
-        with self._refresh_lock:
+        with self._lock():
+            self._probe_store()
             stored = self.store.load(self._account)
             if stored is not None and stored.get("refreshToken"):
                 try:
                     return self._refresh_or_recover(stored)
+                except _NotSignedInError:
+                    pass
                 except _OAuthHTTPError as error:
                     if not _is_invalid_grant(error):
                         raise
@@ -235,7 +307,8 @@ class NativeSignIn:
 
     def sign_in_device(self, announce: Callable[[NativeDeviceInstructions], None]) -> str:
         """Device-code sign-in (RFC 8628) for machines with no browser."""
-        self._probe_store()
+        with self._lock():
+            self._probe_store()
         metadata = self._get_json(f"{self.native['issuer'].rstrip('/')}/.well-known/openid-configuration")
         endpoint = self.native.get("deviceEndpoint") or metadata.get("device_authorization_endpoint")
         if not endpoint:
@@ -267,7 +340,6 @@ class NativeSignIn:
                         "client_id": self._account,
                     },
                 )
-                return self._store_token(token)
             except RuntimeError as error:
                 code = _oauth_error_code(error)
                 if code == "authorization_pending":
@@ -280,6 +352,8 @@ class NativeSignIn:
                     raise RuntimeError("custd: device sign-in expired; start again with a new code") from error
                 else:
                     raise
+            else:
+                return self._store_sign_in(token)
             if self._now() > deadline:
                 raise RuntimeError("custd: device sign-in expired; start again with a new code")
             time.sleep(interval)
@@ -288,13 +362,13 @@ class NativeSignIn:
         """The current access token, refreshed first when it is expired or about to be."""
         stored = self.store.load(self._account)
         if stored is None:
-            raise RuntimeError("custd: not signed in: call sign_in first")
+            raise _NotSignedInError
         if not self._expiring(stored):
             return stored["accessToken"]
-        with self._refresh_lock:
+        with self._lock():
             stored = self.store.load(self._account)
             if stored is None:
-                raise RuntimeError("custd: not signed in: call sign_in first")
+                raise _NotSignedInError
             if not self._expiring(stored):
                 return stored["accessToken"]
             return self._refresh_or_recover(stored)
@@ -305,25 +379,38 @@ class NativeSignIn:
 
     def sign_out(self) -> None:
         """Sign out: clear the stored credential."""
-        self.store.clear(self._account)
+        with self._lock():
+            self.store.clear(self._account)
 
     def _expiring(self, stored: NativeStoredTokens) -> bool:
         return self._now() + _REFRESH_SKEW_SECONDS >= float(stored["expiresAt"])
 
     def _refresh_or_recover(self, stored: NativeStoredTokens) -> str:
+        """Exchange the stored login's refresh token, with the lock held.
+
+        The answer is saved only over that same login: a version of this SDK without the lock may
+        have signed out or signed in meanwhile.
+        """
         attempted_refresh = stored.get("refreshToken", "")
         try:
-            return self._refresh(attempted_refresh)
-        except Exception as error:
+            token = self._refresh(attempted_refresh)
+        except _OAuthHTTPError as error:
             if not _is_invalid_grant(error):
                 raise
-            reloaded = self.store.load(self._account)
-            recovered = self._recovered_access_token(stored, attempted_refresh, reloaded)
+            latest = self.store.load(self._account)
+            recovered = self._recovered_access_token(stored, attempted_refresh, latest)
             if recovered is not None:
                 return recovered
-            if reloaded is not None and reloaded.get("refreshToken", "") == attempted_refresh:
+            if latest is not None and latest.get("refreshToken", "") == attempted_refresh:
                 self.store.clear(self._account)
             raise
+        latest = self.store.load(self._account)
+        if latest is not None and latest.get("refreshToken", "") == attempted_refresh:
+            return self._store_token(token)
+        recovered = self._recovered_access_token(stored, attempted_refresh, latest)
+        if recovered is None:
+            raise _NotSignedInError
+        return recovered
 
     def _recovered_access_token(
         self,
@@ -340,15 +427,20 @@ class NativeSignIn:
             return reloaded["accessToken"]
         return None
 
-    def _refresh(self, refresh_token: str) -> str:
+    def _refresh(self, refresh_token: str) -> dict[str, Any]:
         if not refresh_token:
-            raise RuntimeError("custd: not signed in: call sign_in first")
+            raise _NotSignedInError
         token = self._post_form(
             self.native["tokenEndpoint"],
             {"grant_type": "refresh_token", "refresh_token": refresh_token, "client_id": self._account},
         )
         token.setdefault("refresh_token", refresh_token)
-        return self._store_token(token)
+        return token
+
+    def _store_sign_in(self, token: dict[str, Any]) -> str:
+        """Store the login of a finished browser or device sign-in."""
+        with self._lock():
+            return self._store_token(token)
 
     def _store_token(self, token: dict[str, Any]) -> str:
         stored: NativeStoredTokens = {
@@ -433,7 +525,7 @@ class NativeSignIn:
                     "redirect_uri": redirect_uri,
                 },
             )
-            return self._store_token(token)
+            return self._store_sign_in(token)
         finally:
             server.shutdown()
             server.server_close()
