@@ -18,7 +18,7 @@ use HaakCo\Custd\Analytics\Telemetry\MetricLabelsResponse;
 use HaakCo\Custd\Analytics\Telemetry\MetricListResponse;
 use HaakCo\Custd\Analytics\Telemetry\MetricQuery;
 use HaakCo\Custd\Analytics\Telemetry\MetricSeriesResponse;
-use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthQuery;
+use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthLookup;
 use HaakCo\Custd\Analytics\Telemetry\RuntimeHealthResponse;
 use HaakCo\Custd\Analytics\Telemetry\SavedQuery;
 use HaakCo\Custd\Analytics\Telemetry\SavedQueryListResponse;
@@ -100,14 +100,14 @@ trait ReadClientOperations
     }
 
     /**
-     * Get route runtime health and coverage.
+     * Look up how routes run and how much of that is known.
      */
-    public function telemetryRuntimeHealth(?RuntimeHealthQuery $query = null): RuntimeHealthResponse
+    public function telemetryRuntimeHealth(RuntimeHealthLookup $request): RuntimeHealthResponse
     {
         return RuntimeHealthResponse::fromPayload($this->http->object(
-            'GET',
-            '/api/v1/telemetry/health',
-            ['service' => $query?->serviceName, 'route' => $query?->route, 'windowHours' => $query?->windowHours],
+            'POST',
+            '/api/v1/telemetry/health/lookup',
+            body: $request->serialise(),
         ));
     }
 

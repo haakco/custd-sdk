@@ -27,7 +27,7 @@ fn base_event() -> ErrorCaptureEvent {
         frames: vec![ErrorCaptureFrame {
             filename: "main.rs".to_owned(),
             lineno: 12,
-            colno: None,
+            ..Default::default()
         }],
         mode: ErrorCaptureMode::Handled,
         environment: "production".to_owned(),
@@ -67,6 +67,30 @@ fn burst_of_20_succeeds_21st_limited_and_refills_over_time() {
     assert!(
         matches!(limited_again, Error::RateLimited(_)),
         "{limited_again}"
+    );
+}
+
+#[test]
+fn a_frame_sends_its_function_and_own_code_mark_only_when_set() {
+    let server = FakeServer::start(vec![answer(202, "{}")]);
+    let collector = SiteCollector::new(&server.base_url, WRITE_KEY, "https://app.example").unwrap();
+    let mut event = base_event();
+    event.frames.push(ErrorCaptureFrame {
+        filename: "src/store.rs".to_owned(),
+        lineno: 7,
+        colno: None,
+        function: Some("Store::pay".to_owned()),
+        in_app: Some(true),
+    });
+    collector.capture_error(&event).unwrap();
+
+    let payload = envelope_payload(&server.next().body);
+    assert_eq!(
+        payload["exception"]["values"][0]["stacktrace"]["frames"],
+        json!([
+            {"filename": "main.rs", "lineno": 12},
+            {"filename": "src/store.rs", "lineno": 7, "function": "Store::pay", "in_app": true},
+        ])
     );
 }
 

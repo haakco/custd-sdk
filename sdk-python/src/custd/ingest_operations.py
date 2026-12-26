@@ -6,7 +6,7 @@ generated-data cleanup jobs. ``client.admin.get_account`` reads the caller's acc
 
 The module functions are the credential-free collector routes: ``collect_event`` and
 ``collect_events`` send browser events with a Site's public write key, ``ErrorCaptureClient``
-relays allowlisted error metadata to the Sentry-compatible envelope route,
+sends an exception or relays allowlisted error metadata to the Sentry-compatible envelope route,
 ``MobileErrorCaptureClient`` sends a mobile app's errors from before sign-in, and
 ``read_shared_site_report`` and ``read_auth_domain_monitoring_inventory`` read with a share token
 or a monitoring key as their only authority.
@@ -25,6 +25,7 @@ from collections.abc import Callable, Mapping
 from datetime import UTC, datetime
 from typing import Any, Literal, NotRequired, Self, TypedDict, cast
 
+from ._error_frames import FrameReader
 from ._wire import PUBLIC_TIMEOUT_SECONDS, PublicCaller, answer, decode, send
 from .client import EventEnvelope, apply_environment_label, prepare_event, validate_event
 from .errors import RequestError, RetryableError, ValidationError
@@ -75,6 +76,10 @@ class ErrorCaptureFrame(TypedDict):
     filename: str
     lineno: int
     colno: NotRequired[int]
+    # The function with its class, such as Store.pay.
+    function: NotRequired[str]
+    # True for the application's own code, false for a dependency. Left out when the sender cannot tell.
+    in_app: NotRequired[bool]
 
 
 class ErrorCaptureEvent(TypedDict):
@@ -182,7 +187,8 @@ def _collect(
 
 
 DEFAULT_CUSTD_API_URL = "https://api.custd.com"
-ERROR_CAPTURE_PLATFORMS = ("javascript", "go")
+ERROR_CAPTURE_PLATFORMS = ("javascript", "go", "python")
+_CAPTURE_MAX_FRAMES = 24
 ERROR_CAPTURE_MODES = ("handled", "unhandled")
 ERROR_CAPTURE_MAX_CAPTURES = 20
 ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE = 20
@@ -195,7 +201,9 @@ _CAPTURE_KEY = re.compile(r"^site_pk_[A-Za-z0-9_-]{32,128}$")
 _CAPTURE_ENVIRONMENT = re.compile(r"^[a-zA-Z0-9._-]{1,64}$")
 _CAPTURE_RELEASE = re.compile(r"^[a-zA-Z0-9@._+-]{1,200}$")
 _CAPTURE_TYPE = re.compile(r"^[A-Za-z_$][A-Za-z0-9_$.]{0,127}$")
-_CAPTURE_FILENAME = re.compile(r"^[A-Za-z0-9_.+\[\]-]{1,128}\.(go|[cm]?js|jsx|tsx?|bundle)$")
+_CAPTURE_FILENAME = re.compile(r"(?:[A-Za-z0-9_.+\[\]-]+/)*[A-Za-z0-9_.+\[\]-]{1,128}\.(go|py|[cm]?js|jsx|tsx?|bundle)")
+_CAPTURE_MAX_FILENAME_LENGTH = 256
+_CAPTURE_FUNCTION = re.compile(r"[A-Za-z0-9_.$*/#<>(){}\[\]-]{1,200}")
 _CAPTURE_ID = re.compile(r"^[a-f0-9]{32}$")
 _CAPTURE_CORRELATION = re.compile(r"^[0-7][0-9A-HJKMNP-TV-Z]{25}$")
 _CAPTURE_USER_KEY_HASH = re.compile(r"^[a-f0-9]{64}$")
@@ -286,6 +294,9 @@ class ErrorCaptureClient:
     to scrubbed, capped error messages with ``include_error_message=True``. The client uses a
     thread-safe refilling 20-capture burst bucket with at most four concurrent sends, never retries,
     and reports capture failures as outcomes rather than exceptions.
+
+    ``repo_root`` is the application's folder on this machine: file paths are sent relative to it, and
+    never in full. ``repo_path`` is where that folder lies in the repository, when it is not its root.
     """
 
     def __init__(
@@ -299,6 +310,8 @@ class ErrorCaptureClient:
         refill_per_minute: int = ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE,
         now: Callable[[], float] | None = None,
         transport: AdminTransport | None = None,
+        repo_root: str | None = None,
+        repo_path: str | None = None,
     ) -> None:
         self._base_url = base_url.rstrip("/")
         assert_secure_or_local_http(self._base_url, "base_url")
@@ -313,6 +326,7 @@ class ErrorCaptureClient:
         self._environment = environment
         self._release = release
         self._include_error_message = include_error_message
+        self._frames = FrameReader(repo_root, repo_path)
         self._transport = transport or default_admin_transport
         self._now: Callable[[], float] = now or time.monotonic
         self._refill_per_second = rate / 60.0
@@ -331,6 +345,8 @@ class ErrorCaptureClient:
         refill_per_minute: int = ERROR_CAPTURE_DEFAULT_REFILL_PER_MINUTE,
         now: Callable[[], float] | None = None,
         transport: AdminTransport | None = None,
+        repo_root: str | None = None,
+        repo_path: str | None = None,
     ) -> Self:
         """Build a client from ``CUSTD_ERROR_WRITE_KEY`` and ``CUSTD_API_URL`` environment variables."""
         write_key = os.environ.get("CUSTD_ERROR_WRITE_KEY", "").strip()
@@ -347,6 +363,8 @@ class ErrorCaptureClient:
             refill_per_minute=refill_per_minute,
             now=now,
             transport=transport,
+            repo_root=repo_root,
+            repo_path=repo_path,
         )
 
     def _try_acquire(self) -> bool:
@@ -368,6 +386,21 @@ class ErrorCaptureClient:
     def _release_slot(self) -> None:
         with self._lock:
             self._concurrent -= 1
+
+    def capture_exception(self, error: BaseException, *, mode: str = "handled") -> ErrorCaptureResult:
+        """Send one exception's type and code locations, never its arguments or local variables."""
+        name = type(error).__name__
+        return self.capture_event(
+            ErrorCaptureEvent(
+                platform="python",
+                exceptionType=name if _CAPTURE_TYPE.fullmatch(name) else "Exception",
+                frames=[frame for frame in self._frames.read(error.__traceback__) if _valid_frame(frame)][
+                    -_CAPTURE_MAX_FRAMES:
+                ],
+                mode=mode,
+                message=_error_text(error) if self._include_error_message else "",
+            )
+        )
 
     def capture_event(self, event: ErrorCaptureEvent) -> ErrorCaptureResult:
         """Validate the relayed metadata and post it as one envelope with this client's Site key."""
@@ -426,6 +459,13 @@ class ErrorCaptureClient:
         return "\n".join(lines).encode("utf-8")
 
 
+def _error_text(error: BaseException) -> str:
+    try:
+        return str(error)
+    except Exception:  # an exception's own __str__ must not replace the error being reported
+        return ""
+
+
 def _valid_capture(event: ErrorCaptureEvent) -> bool:
     optional = (
         (event.get("release"), _CAPTURE_RELEASE),
@@ -439,18 +479,29 @@ def _valid_capture(event: ErrorCaptureEvent) -> bool:
         or not _CAPTURE_TYPE.match(str(event.get("exceptionType", "")))
         or not _CAPTURE_ENVIRONMENT.match(str(event.get("environment", "")))
         or any(value and not pattern.match(str(value)) for value, pattern in optional)
-        or len(event.get("frames", [])) > 24
+        or len(event.get("frames", [])) > _CAPTURE_MAX_FRAMES
         or not isinstance(event.get("message") or "", str)
     ):
         return False
     return all(_valid_frame(cast(dict[str, Any], frame)) for frame in event.get("frames", []))
 
 
+def _safe_frame_path(path: str) -> bool:
+    return (
+        len(path) <= _CAPTURE_MAX_FILENAME_LENGTH
+        and ".." not in path.split("/")
+        and bool(_CAPTURE_FILENAME.fullmatch(path))
+    )
+
+
 def _valid_frame(frame: dict[str, Any]) -> bool:
     lineno = frame.get("lineno")
     colno = frame.get("colno", 0)
+    function = frame.get("function")
     return (
-        bool(_CAPTURE_FILENAME.match(str(frame.get("filename", ""))))
+        _safe_frame_path(str(frame.get("filename", "")))
+        and (function is None or (isinstance(function, str) and bool(_CAPTURE_FUNCTION.fullmatch(function))))
+        and isinstance(frame.get("in_app", False), bool)
         and isinstance(lineno, int)
         and 1 <= lineno <= 1_000_000
         and isinstance(colno, int)

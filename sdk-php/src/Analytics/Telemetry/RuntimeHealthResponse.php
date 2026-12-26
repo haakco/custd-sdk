@@ -9,27 +9,22 @@ namespace HaakCo\Custd\Analytics\Telemetry;
 use HaakCo\Custd\Fields;
 
 /**
- * Envelope runtime health.
+ * Runtime health response.
  */
 final readonly class RuntimeHealthResponse
 {
+    /**
+     * @param list<RuntimeHealth> $routes
+     */
     public function __construct(
-        public RuntimeHealth $data,
-        public int $count,
-        public bool $hasMore,
-        public string $source,
-        public ?string $cursor = null,
+        public array $routes,
     ) {
     }
 
     public static function fromPayload(\stdClass $payload): self
     {
         return new self(
-            RuntimeHealth::fromPayload(Fields::object($payload, 'data')),
-            Fields::integer($payload, 'count'),
-            Fields::boolean($payload, 'hasMore'),
-            Fields::string($payload, 'source'),
-            Fields::optionalString($payload, 'cursor'),
+            array_map(RuntimeHealth::fromPayload(...), Fields::objects($payload, 'routes')),
         );
     }
 }

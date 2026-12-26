@@ -69,6 +69,8 @@ export interface ErrorFrame {
     function?: string;
     lineno: number;
     colno?: number;
+    /** True for the application's own code, false for a dependency. Left out when the SDK cannot tell. */
+    in_app?: boolean;
 }
 /** Sanitized app-to-server relay contract. Credentials and raw error content never enter it; a scrubbed message is opt-in. */
 export interface ErrorCaptureEvent {
@@ -121,6 +123,11 @@ export declare class ErrorCaptureClient {
     private deliver;
     private sendEnvelope;
 }
+/**
+ * The function of one stack line, as V8, Hermes, Firefox and Safari write it: `Case.close`. It leaves out the marks of
+ * a constructor, an async call and an alias. Undefined for an anonymous function.
+ */
+export declare function stackLineFunction(line: string): string | undefined;
 /** Install once at the application boundary; close it when that application unmounts. */
 export declare function installBrowserErrorCapture(client: Pick<ErrorCaptureClient, "captureException">): () => void;
 export type NativeErrorHandler = (error: unknown, fatal?: boolean) => void;

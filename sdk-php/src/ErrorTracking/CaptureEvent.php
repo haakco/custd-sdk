@@ -73,7 +73,7 @@ final readonly class CaptureEvent
 
     private static function frame(mixed $frame): CaptureFrame
     {
-        if (! is_array($frame) || array_diff(array_keys($frame), ['filename', 'function', 'lineno', 'colno']) !== []) {
+        if (! is_array($frame) || array_diff(array_keys($frame), ['filename', 'function', 'lineno', 'colno', 'in_app']) !== []) {
             throw new \InvalidArgumentException('custd: invalid error capture frame');
         }
 
@@ -82,6 +82,7 @@ final readonly class CaptureEvent
             $frame['lineno'] ?? null,
             $frame['colno'] ?? null,
             $frame['function'] ?? null,
+            $frame['in_app'] ?? null,
         );
     }
 }

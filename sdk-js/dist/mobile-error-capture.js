@@ -1,3 +1,4 @@
+import { stackLineFunction } from "./error-capture.js";
 const MOBILE_ERROR_INTAKE_PATH = "/api/v1/errors/mobile/intake";
 const MOBILE_KEY_HEADER = "X-Custd-Mobile-Key";
 const DEFAULT_TIMEOUT_MS = 2000;
@@ -224,6 +225,10 @@ function parseStackLine(line) {
         if (Number.isInteger(colno) && colno >= 0) {
             frame.colno = colno;
         }
+    }
+    const name = stackLineFunction(line);
+    if (name !== undefined && FUNCTION_PATTERN.test(name)) {
+        frame.function = name;
     }
     return frame;
 }

@@ -1386,6 +1386,7 @@ export * from "./generated.js";
 export * from "./ingest-operations.js";
 export * from "./measurement.js";
 export { buildAllowlistedMobileErrorPayload, extractMobileErrorFrames, installReactNativeErrorCapture, MobileErrorCaptureClient, } from "./mobile-error-capture.js";
+export * from "./oauth-purposes.js";
 export * from "./public-reads-constants.js";
 export { resourceUsageDelayMs, resourceUsageIntervalMs, watchResourceUsage, } from "./resource-usage.js";
 export { SiteAIOwnerSession } from "./site-ai-owner.js";

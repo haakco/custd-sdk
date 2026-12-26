@@ -24,6 +24,10 @@ final readonly class SpanRecord
         public ?int $httpStatus = null,
         public ?string $dbSystem = null,
         public ?string $dbSqlShape = null,
+        public ?string $codeFunction = null,
+        public ?int $codeLine = null,
+        public ?string $codePath = null,
+        public ?string $commitSha = null,
     ) {
     }
 
@@ -40,6 +44,10 @@ final readonly class SpanRecord
             Fields::optionalInteger($payload, 'httpStatus'),
             Fields::optionalString($payload, 'dbSystem'),
             Fields::optionalString($payload, 'dbSqlShape'),
+            Fields::optionalString($payload, 'codeFunction'),
+            Fields::optionalInteger($payload, 'codeLine'),
+            Fields::optionalString($payload, 'codePath'),
+            Fields::optionalString($payload, 'commitSha'),
         );
     }
 }

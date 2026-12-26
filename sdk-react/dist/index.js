@@ -79,5 +79,6 @@ export { SiteLighthousePanel } from "./site-lighthouse-panel.js";
 export { SiteStatusPageView } from "./site-status-page.js";
 export { SiteUptimePanel } from "./site-uptime-panel.js";
 export { CUSTD_DEFAULT_ADMIN_ROLE, CUSTD_DEFAULT_TEAM_ROLES, CustdOrgSwitcher, CustdTeamManager, createOrganisationsFetcher, createTeamHandlers, } from "./teams.js";
+export { telemetryRuntimeHealthQueryKey, useTelemetryRuntimeHealth } from "./telemetry-runtime-health.js";
 export { telemetrySystemUsageQueryKeys, useTelemetrySystemLive, useTelemetrySystemUsage, } from "./telemetry-system-usage.js";
 export { DailyUptimeChart, UptimeResponseChart, } from "./uptime-charts.js";

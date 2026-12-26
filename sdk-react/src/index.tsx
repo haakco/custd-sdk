@@ -343,6 +343,7 @@ export {
   createOrganisationsFetcher,
   createTeamHandlers,
 } from "./teams.js";
+export { telemetryRuntimeHealthQueryKey, useTelemetryRuntimeHealth } from "./telemetry-runtime-health.js";
 export {
   telemetrySystemUsageQueryKeys,
   useTelemetrySystemLive,

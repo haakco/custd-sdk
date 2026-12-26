@@ -971,7 +971,7 @@ operations:
   # telemetry
   getTelemetryDependencies: {method: TelemetryDependencies, args: [TelemetryDependenciesOptions]}
   countTelemetryEvents: {method: TelemetryEventCount}
-  getTelemetryRuntimeHealth: {method: TelemetryRuntimeHealth, args: [TelemetryRuntimeHealthOptions]}
+  getTelemetryRuntimeHealth: {method: TelemetryRuntimeHealth}
   listTelemetryMetrics: {args: [TelemetryMetricListOptions]}
   listTelemetryMetricLabels: {args: [TelemetryMetricLabelsOptions]}
   listTelemetrySystems: {args: [TelemetrySystemListOptions]}
@@ -2514,7 +2514,6 @@ types:
   analytics-api:EnvelopeListSavedQuery: TelemetrySavedQueryListEnvelope
   analytics-api:EnvelopeListServiceDependency: TelemetryServiceDependencyListEnvelope
   analytics-api:EnvelopeListTraceSummary: TelemetryTraceSummaryListEnvelope
-  analytics-api:EnvelopeRuntimeHealth: TelemetryRuntimeHealthEnvelope
   analytics-api:EnvelopeTraceDetail: TelemetryTraceDetailEnvelope
   analytics-api:ExecutiveReportDefinitionComparisonBasis: ExecutiveComparisonBasis
   analytics-api:ExecutiveReportDefinitionRecipe: ExecutiveRecipe
@@ -2598,7 +2597,12 @@ types:
   analytics-api:RunRequest: UncertaintyRunRequest
   analytics-api:RunSummary: UncertaintyRunSummary
   analytics-api:RunSummaryTrigger: UncertaintyRunTrigger
+  analytics-api:RouteKey: TelemetryRoute
   analytics-api:RuntimeHealth: TelemetryRuntimeHealth
+  analytics-api:RuntimeHealthLookup: TelemetryRuntimeHealthLookup
+  analytics-api:RuntimeHealthTelemetryCoverage: TelemetryCoverage
+  analytics-api:RuntimeHealthResponse: TelemetryRuntimeHealthResponse
+  analytics-api:SlowSQLShape: TelemetrySlowSQL
   analytics-api:SavedQuery: TelemetrySavedQuery
   analytics-api:SavedQueryRequest: TelemetrySavedQueryRequest
   analytics-api:SavedQueryRequestSignalKind: {name: TelemetrySignalKind, prefix: TelemetrySignal}
@@ -2801,7 +2805,7 @@ types:
   ingest-api:EventBatchResponse: {name: SendEventsResponse, by_hand: "adds the accepted event ids"}
   ingest-api:EventBatchResult: EventIngestResult
   ingest-api:FieldError: {name: IngestFieldError, by_hand: "part of Problem"}
-  ingest-api:Frame: ErrorCaptureFrame
+  ingest-api:Frame: {name: ErrorCaptureFrame, by_hand: "also marks own code, for the envelope route"}
   ingest-api:Framing: ParserPreviewFraming
   ingest-api:FramingType:
     name: ParserFramingType

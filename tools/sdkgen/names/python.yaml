@@ -1745,8 +1745,12 @@ types:
   analytics-api:ContextWindowRequest: {takes: {window: timedelta}, name: TelemetryLogContextRequest}
   analytics-api:EnvelopeListServiceDependency: TelemetryDependenciesResponse
   analytics-api:ServiceDependency: TelemetryServiceDependency
-  analytics-api:EnvelopeRuntimeHealth: TelemetryRuntimeHealthResponse
+  analytics-api:RouteKey: TelemetryRoute
   analytics-api:RuntimeHealth: TelemetryRuntimeHealth
+  analytics-api:RuntimeHealthLookup: TelemetryRuntimeHealthLookup
+  analytics-api:RuntimeHealthTelemetryCoverage: TelemetryCoverage
+  analytics-api:RuntimeHealthResponse: TelemetryRuntimeHealthResponse
+  analytics-api:SlowSQLShape: TelemetrySlowSQL
   analytics-api:IncidentContext: TelemetryIncidentContext
   analytics-api:IncidentRequest: TelemetryIncidentRequest
   analytics-api:SourceNote: TelemetrySourceNote

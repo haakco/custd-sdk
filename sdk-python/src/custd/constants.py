@@ -36,6 +36,9 @@ __all__ = [
     "AUTH_DOMAIN_IMAGE_OVERRIDE_NOT_FOUND_CODE",
     "AUTH_DOMAIN_IMAGE_OVERRIDE_SPENT_CODE",
     "AUTH_DOMAIN_LIMIT_REACHED_CODE",
+    "OAUTH_PURPOSE_PROTECTED_DOMAINS",
+    "OAUTH_PURPOSE_SITE_INSIGHTS",
+    "OAUTH_PURPOSE_TELEMETRY",
     "AUTH_DOMAIN_NOT_BOUND_CODE",
     "AUTH_DOMAIN_PAUSED_CODE",
     "AUTH_DOMAIN_RETIRED_CODE",
@@ -452,6 +455,17 @@ ADMIN_USER_ROLE_TENANT_OWNER: AdminUserRoleSlug = "tenant_owner"
 ADMIN_USER_ROLE_TENANT_ADMIN: AdminUserRoleSlug = "tenant_admin"
 ADMIN_USER_ROLE_TENANT_INGEST_MANAGER: AdminUserRoleSlug = "tenant_ingest_manager"
 ADMIN_USER_ROLE_TENANT_ANALYST: AdminUserRoleSlug = "tenant_analyst"
+
+# OAuth clients
+# What a client is created for: pass one as ``purposeProfile`` in place of roles and scopes.
+OAUTH_PURPOSE_SITE_INSIGHTS = "site_insights"
+"""Manages one existing Site's Site Insights domains. Needs ``siteUuid``."""
+OAUTH_PURPOSE_TELEMETRY = "telemetry"
+"""Can only send the telemetry of one existing Site. Needs ``siteUuid``.
+
+Custd takes the Site from the credential, so the telemetry itself need not name one."""
+OAUTH_PURPOSE_PROTECTED_DOMAINS = "protected_domains"
+"""Lets a hosting platform sync protected domain names. Only platform operators may create one."""
 
 # Sign-in domains
 # Problem codes the sign-in domain calls answer with.
