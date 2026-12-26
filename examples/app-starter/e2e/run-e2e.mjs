@@ -103,11 +103,10 @@ async function readRequestBody(req) {
 }
 
 function seedFakeCustd(fake) {
+  // Custd's team list names members by subject only: it returns no name or email.
   fake.addOrgMember("org-alpha", {
     membershipId: "mem-alpha-admin",
     subject: "user-alpha-admin",
-    displayName: "Alpha Admin",
-    email: "alpha-admin@example.test",
     role: "administrator",
     roles: ["administrator"],
     permissions: ["tasks:write", "tasks:delete", "team:manage"],
@@ -116,8 +115,6 @@ function seedFakeCustd(fake) {
   fake.addOrgMember("org-alpha", {
     membershipId: "mem-alpha-member",
     subject: "user-alpha-member",
-    displayName: "Alpha Member",
-    email: "alpha-member@example.test",
     role: "member",
     roles: ["member"],
     permissions: ["tasks:write"],
@@ -126,8 +123,6 @@ function seedFakeCustd(fake) {
   fake.addOrgMember("org-beta", {
     membershipId: "mem-beta-admin",
     subject: "user-beta-admin",
-    displayName: "Beta Admin",
-    email: "beta-admin@example.test",
     role: "administrator",
     roles: ["administrator"],
     permissions: ["tasks:write", "tasks:delete", "team:manage"],
@@ -136,8 +131,6 @@ function seedFakeCustd(fake) {
   fake.addOrgMember("org-beta", {
     membershipId: "mem-beta-member",
     subject: "user-beta-member",
-    displayName: "Beta Member",
-    email: "beta-member@example.test",
     role: "member",
     roles: ["member"],
     permissions: ["tasks:write"],
@@ -170,13 +163,13 @@ function seedFakeCustd(fake) {
   seedJson("PUT", `/api/v1/admin/environments/${envId}/organisations/org-alpha/plan`, {
     planKey: "starter",
     status: "trialing",
-    trialEndsAt: "2027-01-15",
-    currentPeriodEnd: "2027-01-31",
+    trialEndsAt: "2027-01-15T00:00:00Z",
+    currentPeriodEnd: "2027-01-31T00:00:00Z",
   });
   seedJson("PUT", `/api/v1/admin/environments/${envId}/organisations/org-beta/plan`, {
     planKey: "growth",
     status: "active",
-    currentPeriodEnd: "2027-01-31",
+    currentPeriodEnd: "2027-01-31T00:00:00Z",
   });
   seedJson("POST", `/v1/notifications/environments/${envId}/notify`, {
     organisationId: "org-alpha",
@@ -335,7 +328,9 @@ async function main() {
             server: STARTER_SERVER,
             environmentId: fake.environmentId,
             backendHealth,
-            sentNotifications: fake.sentNotifications,
+            reminders: fake.requests
+              .filter((request) => request.method === "POST" && request.path.endsWith("/notify"))
+              .map((request) => request.json),
             requestsCount: fake.requests.length,
           }),
         );

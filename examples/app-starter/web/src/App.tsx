@@ -10,23 +10,15 @@ import {
 } from "@haakco/custd-react";
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import {
-  commitCustdCsvImport,
   createTask,
-  type CustdOrgContext,
-  decodeTokenClaimsHint,
   deleteTask,
   fetchMe,
   getAttachmentDownloadUrl,
   listTasks,
   notifyTaskByEmail,
-  patchCustdCsvRows,
   type PrincipalProfile,
   type TaskItem,
   toggleTaskComplete,
-  undoCustdCsvImport,
-  updateCustdCsvMapping,
-  upgradeCustdOrganisationPlan,
-  uploadCustdCsvImport,
   uploadTaskAttachment,
 } from "./api.js";
 
@@ -36,7 +28,6 @@ export function App() {
   const hosted = useCustdHostedApp();
   const session = useOptionalCustdSession();
 
-  const [selectedOrgId, setSelectedOrgId] = useState<string>("");
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("tasks");
   const [profile, setProfile] = useState<PrincipalProfile | null>(null);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
@@ -45,44 +36,18 @@ export function App() {
   const [statusMessage, setStatusMessage] = useState<string>("");
   const [errorMessage, setErrorMessage] = useState<string>("");
   const [busy, setBusy] = useState<boolean>(false);
-  const [billingRevision, setBillingRevision] = useState<number>(0);
 
   const accessToken = session?.status === "signed_in" ? session.session?.accessToken : undefined;
-  const tokenClaims = useMemo(() => decodeTokenClaimsHint(accessToken), [accessToken]);
-
-  const custdApiBase = useMemo(() => {
-    if (hosted.status === "ready") {
-      return hosted.app.discovery.apiBaseUrl.replace(/\/+$/, "");
-    }
-    return "/__custd";
-  }, [hosted]);
-
-  const environmentId =
-    profile?.environmentId ||
-    tokenClaims.environmentId ||
-    (hosted.status === "ready" ? hosted.app.discovery.environment : "");
-
-  const subject = profile?.subject || tokenClaims.subject || "";
-  const activeOrgId = selectedOrgId || profile?.organisationId || tokenClaims.organisationId || "";
 
   const auth = useMemo(() => (accessToken ? { accessToken } : null), [accessToken]);
 
+  // Every Custd screen below calls this app's own /api/custd, which the server answers through Custd's gateway.
   const custdEndpointOptions = useMemo(
     () => ({
       headers: (): Record<string, string> => (accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     }),
     [accessToken],
   );
-
-  const custdOrgContext = useMemo<CustdOrgContext | null>(() => {
-    if (!accessToken || !environmentId || !activeOrgId) return null;
-    return {
-      apiBaseUrl: custdApiBase,
-      environmentId,
-      organisationId: activeOrgId,
-      accessToken,
-    };
-  }, [accessToken, custdApiBase, environmentId, activeOrgId]);
 
   const loadWorkspace = useCallback(async () => {
     if (!auth) return;
@@ -91,7 +56,6 @@ export function App() {
       const [me, items] = await Promise.all([fetchMe(auth), listTasks(auth)]);
       setProfile(me);
       setTasks(items);
-      setSelectedOrgId((current) => current || me.organisationId);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Unable to load tasks");
     }
@@ -162,15 +126,11 @@ export function App() {
   }
 
   const isAdmin = profile?.role === "administrator" || Boolean(profile?.roles.includes("administrator"));
-  const encodedEnv = encodeURIComponent(environmentId);
-  const encodedOrg = encodeURIComponent(activeOrgId);
-  const encodedSubject = encodeURIComponent(subject);
-
-  const organisationsEndpoint = `${custdApiBase}/api/v1/admin/environments/${encodedEnv}/principals/${encodedSubject}/organisations`;
-  const teamEndpoint = `${custdApiBase}/api/v1/admin/environments/${encodedEnv}/organisations/${encodedOrg}`;
-  const billingPlanEndpoint = `${custdApiBase}/api/v1/admin/environments/${encodedEnv}/organisations/${encodedOrg}/plan`;
-  const inboxEndpoint = `${custdApiBase}/v1/notifications/environments/${encodedEnv}/inbox/${encodedSubject}`;
-  const preferencesEndpoint = `${custdApiBase}/v1/notifications/environments/${encodedEnv}/preferences/${encodedSubject}`;
+  function openTab(tab: WorkspaceTab) {
+    setActiveTab(tab);
+    // An import adds or removes tasks on the server.
+    if (tab === "tasks") void loadWorkspace();
+  }
 
   async function handleCreate(event: FormEvent) {
     event.preventDefault();
@@ -254,18 +214,6 @@ export function App() {
     }
   }
 
-  async function handleUpgradePlan(currentPlanKey: string) {
-    if (!custdOrgContext) return;
-    setErrorMessage("");
-    try {
-      const nextPlanKey = await upgradeCustdOrganisationPlan(custdOrgContext, currentPlanKey);
-      setBillingRevision((rev) => rev + 1);
-      setStatusMessage(`Updated organisation plan to ${nextPlanKey}.`);
-    } catch (err) {
-      setErrorMessage(err instanceof Error ? err.message : "Could not update organisation plan");
-    }
-  }
-
   return (
     <main className="shell">
       <header className="topbar">
@@ -273,7 +221,7 @@ export function App() {
           <h1>Shared Tasks</h1>
           <div className="badges">
             <span className="badge" data-testid="org-badge">
-              {profile?.organisationName || activeOrgId || "Loading organisation…"}
+              {profile?.organisationName || profile?.organisationId || "Loading organisation…"}
             </span>
             <span className="badge badge-role" data-testid="role-badge">
               {profile?.role ?? "member"}
@@ -281,26 +229,8 @@ export function App() {
           </div>
         </div>
         <div className="topbar-actions">
-          {environmentId && subject && activeOrgId && (
-            <>
-              <CustdOrgSwitcher
-                key={`${environmentId}:${subject}:orgs`}
-                endpoint={organisationsEndpoint}
-                endpointOptions={custdEndpointOptions}
-                currentOrganisationId={activeOrgId}
-                onSwitch={(organisationId) => {
-                  setSelectedOrgId(organisationId);
-                  setStatusMessage(`Selected organisation ${organisationId}.`);
-                }}
-                label="Active organisation"
-              />
-              <CustdNotificationInbox
-                key={`${environmentId}:${subject}:inbox`}
-                endpoint={inboxEndpoint}
-                endpointOptions={custdEndpointOptions}
-              />
-            </>
-          )}
+          <CustdOrgSwitcher endpointOptions={custdEndpointOptions} />
+          <CustdNotificationInbox endpointOptions={custdEndpointOptions} />
           {session?.status === "signed_in" && (
             <button type="button" className="secondary-btn" onClick={() => void session.signOut()}>
               Sign out
@@ -325,7 +255,7 @@ export function App() {
             role="tab"
             aria-selected={activeTab === tab.id}
             className={activeTab === tab.id ? "tab-btn tab-btn-active" : "tab-btn"}
-            onClick={() => setActiveTab(tab.id)}
+            onClick={() => openTab(tab.id)}
           >
             {tab.label}
           </button>
@@ -435,44 +365,22 @@ export function App() {
         </>
       )}
 
-      {activeTab === "team" && environmentId && activeOrgId && (
+      {activeTab === "team" && (
         <CustdTeamManager
-          key={`${environmentId}:${activeOrgId}:team`}
-          endpoint={teamEndpoint}
           endpointOptions={custdEndpointOptions}
-          currentSubject={subject}
+          currentSubject={profile?.subject}
           assignableRoles={isAdmin ? ["member", "administrator"] : []}
         />
       )}
 
-      {activeTab === "preferences" && environmentId && subject && (
-        <CustdNotificationPreferences
-          key={`${environmentId}:${subject}:prefs`}
-          endpoint={preferencesEndpoint}
-          endpointOptions={custdEndpointOptions}
-        />
+      {activeTab === "preferences" && <CustdNotificationPreferences endpointOptions={custdEndpointOptions} />}
+
+      {activeTab === "import" && (
+        <CustdCsvImporter title="Import tasks from CSV" endpointOptions={custdEndpointOptions} />
       )}
 
-      {activeTab === "import" && custdOrgContext && (
-        <CustdCsvImporter
-          key={`${environmentId}:${activeOrgId}:import`}
-          title="Import tasks from CSV"
-          onUpload={(file) => uploadCustdCsvImport(custdOrgContext, file)}
-          onUpdateMapping={(importId, mapping) => updateCustdCsvMapping(custdOrgContext, importId, mapping)}
-          onPatchRows={(importId, patches) => patchCustdCsvRows(custdOrgContext, importId, patches)}
-          onCommit={(importId) => commitCustdCsvImport(custdOrgContext, importId)}
-          onUndo={(importId) => undoCustdCsvImport(custdOrgContext, importId)}
-        />
-      )}
-
-      {activeTab === "billing" && environmentId && activeOrgId && (
-        <CustdBillingPlanScreen
-          key={`${environmentId}:${activeOrgId}:billing:${billingRevision}`}
-          endpoint={billingPlanEndpoint}
-          endpointOptions={custdEndpointOptions}
-          usage={{ tasks: tasks.length }}
-          onUpgrade={isAdmin ? handleUpgradePlan : undefined}
-        />
+      {activeTab === "billing" && (
+        <CustdBillingPlanScreen endpointOptions={custdEndpointOptions} usage={{ tasks: tasks.length }} />
       )}
     </main>
   );

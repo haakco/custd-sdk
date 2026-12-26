@@ -8,6 +8,9 @@ use App\Services\MemoryTaskStore;
 use App\Services\PostgresTaskStore;
 use App\Services\TaskService;
 use App\Services\TaskStore;
+use HaakCo\Custd\App\AppUserGateway;
+use HaakCo\Custd\App\AppUserGatewayImports;
+use HaakCo\Custd\App\AppUserImportField;
 use HaakCo\Custd\CustdClient;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\ServiceProvider;
@@ -34,5 +37,15 @@ final class AppServiceProvider extends ServiceProvider
                 $app->make(TaskStore::class),
             ),
         );
+
+        $this->app->singleton(AppUserGateway::class, static function ($app): AppUserGateway {
+            $tasks = $app->make(TaskService::class);
+
+            return new AppUserGateway($app->make(CustdClient::class)->app(), new AppUserGatewayImports(
+                fields: [new AppUserImportField('title', 'string', required: true, label: 'Task title')],
+                onCommitted: $tasks->createImportedTasks(...),
+                onUndone: $tasks->deleteImportedTasks(...),
+            ));
+        });
     }
 }

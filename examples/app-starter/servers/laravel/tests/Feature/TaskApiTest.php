@@ -139,10 +139,7 @@ final class TaskApiTest extends TestCase
 
         $notifyRes = $this->withToken($adminA)
             ->postJson("/api/tasks/{$taskId}/notify", ['recipientEmail' => 'ops@alpha.test']);
-        $notifyRes->assertStatus(202)->assertJson([
-            'sourceKey' => "task-reminder:{$taskId}:ops@alpha.test",
-        ]);
-        $this->assertCount(2, $this->fake->sentNotifications());
+        $notifyRes->assertStatus(202)->assertJson(['status' => 'queued']);
 
         // 6. Organisation B cannot see, toggle, patch, remind, notify, or delete Organisation A's task.
         $this->withToken($memberB)
@@ -175,5 +172,30 @@ final class TaskApiTest extends TestCase
             ->getJson('/api/tasks')
             ->assertOk()
             ->assertExactJson(['tasks' => []]);
+    }
+
+    public function testImportedRowsBecomeTasksOnceAndUndoRemovesThem(): void
+    {
+        $this->withToken($this->fake->mintToken(new FakeTokenOptions(
+            subject: 'user-alpha',
+            organisationId: 'org-alpha',
+            role: 'member',
+            roles: ['member'],
+        )));
+
+        $importId = $this->postJson('/api/custd/csv-imports', [
+            'filename' => 't.csv',
+            'csvContent' => "title\nPack boxes\nCall the bank\n",
+        ])->assertCreated()->json('importId');
+        $this->postJson("/api/custd/csv-imports/{$importId}/commit", ['skipInvalid' => true])->assertOk();
+        $this->postJson("/api/custd/csv-imports/{$importId}/commit", ['skipInvalid' => true])->assertOk();
+
+        $tasks = $this->getJson('/api/tasks')->assertOk()->json('tasks');
+        $this->assertEqualsCanonicalizing(['Pack boxes', 'Call the bank'], array_column($tasks, 'title'));
+        $this->assertSame(['org-alpha', 'org-alpha'], array_column($tasks, 'organisationId'));
+        $this->assertSame(['user-alpha', 'user-alpha'], array_column($tasks, 'createdBy'));
+
+        $this->post("/api/custd/csv-imports/{$importId}/undo")->assertOk();
+        $this->getJson('/api/tasks')->assertOk()->assertExactJson(['tasks' => []]);
     }
 }

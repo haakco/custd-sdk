@@ -35,6 +35,16 @@ async function signInIfNeeded(page: Page) {
   await expect(taskInput).toBeVisible({ timeout: 15_000 });
 }
 
+/** Collects browser calls that skip the app server and reach Custd's server-only APIs. */
+function trackDirectCustdCalls(page: Page) {
+  const direct: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (/^\/__custd\/(api\/v1\/(admin|processing)|v1\/notifications)\//.test(pathname)) direct.push(pathname);
+  });
+  return direct;
+}
+
 test.describe("Custd App Starter end-to-end (real server, zero route mocks)", () => {
   test("signs in, persists tasks across reload, attaches file, sends reminder, views real Custd screens, and enforces org isolation", async ({
     page,
@@ -42,6 +52,7 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
     baseURL,
   }) => {
     const errors = trackPageErrors(page);
+    const directCustdCalls = trackDirectCustdCalls(page);
     const uniqueSuffix = Date.now().toString(36);
     const taskTitle = `Quarterly compliance report ${uniqueSuffix}`;
 
@@ -80,13 +91,11 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
       const stateRes = await page.request.get("/__e2e/state");
       expect(stateRes.ok()).toBe(true);
       const state = (await stateRes.json()) as {
-        sentNotifications: Array<{ recipientEmail?: string; variables?: { taskTitle?: string } }>;
+        reminders: Array<{ recipientEmail?: string; title?: string; templateKey?: string }>;
       };
-      expect(
-        state.sentNotifications.some(
-          (n) => n.recipientEmail === "ops@alpha.example" && n.variables?.taskTitle === taskTitle,
-        ),
-      ).toBe(true);
+      const reminder = state.reminders.find((sent) => sent.title === `Reminder: ${taskTitle}`);
+      expect(reminder?.recipientEmail).toBe("ops@alpha.example");
+      expect(reminder?.templateKey).toBeUndefined();
     }
 
     // 5. Toggle task completion and verify persistence across reload.
@@ -97,7 +106,7 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
     await page.reload();
     await expect(page.getByRole("checkbox", { name: taskTitle })).toBeChecked();
 
-    // 6. Inspect real Notification Inbox loaded from /__custd.
+    // 6. Inspect real Notification Inbox loaded through the app's /api/custd.
     const inboxTrigger = page.getByRole("button", { name: /Notifications/i }).first();
     await inboxTrigger.click();
     if (!IS_LIVE_MODE) {
@@ -105,32 +114,64 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
     }
     await page.keyboard.press("Escape");
 
-    // 7. Inspect real Team screen loaded from /__custd (zero hardcoded mock people).
+    // 7. Inspect real Team screen loaded through the app's /api/custd (zero hardcoded mock people).
     await page.getByRole("tab", { name: "Team" }).click();
     await expect(page.getByText("Ada Lovelace")).toHaveCount(0);
     await expect(page.getByText("Alan Turing")).toHaveCount(0);
     if (!IS_LIVE_MODE) {
-      await expect(page.getByText("alpha-admin@example.test")).toBeVisible();
-      await expect(page.getByText("alpha-member@example.test")).toBeVisible();
+      await expect(page.getByText("user-alpha-admin (you)")).toBeVisible();
+
+      const invitee = `invitee-${uniqueSuffix}@example.test`;
+      await page.getByLabel("Colleague email").fill(invitee);
+      await page.getByRole("button", { name: "Send invite" }).click();
+      const withdraw = page.getByRole("button", { name: `Withdraw invitation to ${invitee}` });
+      await withdraw.click();
+      await expect(withdraw).toHaveCount(0);
+
+      const memberRole = page.getByLabel("Role for user-alpha-member");
+      await memberRole.selectOption("administrator");
+      await expect(memberRole).toBeEnabled();
+      await page.getByRole("tab", { name: "Notifications" }).click();
+      await page.getByRole("tab", { name: "Team" }).click();
+      await expect(memberRole).toHaveValue("administrator");
+      await memberRole.selectOption("member");
+      await expect(memberRole).toBeEnabled();
     }
 
-    // 8. Inspect real Notification Preferences tab loaded from /__custd.
+    // 8. Inspect real Notification Preferences tab loaded through the app's /api/custd.
     await page.getByRole("tab", { name: "Notifications" }).click();
     await expect(page.getByRole("heading", { name: /Notification preferences/i })).toBeVisible();
 
-    // 9. Inspect real Plan & Billing tab loaded from /__custd.
+    // 9. Inspect real Plan & Billing tab loaded through the app's /api/custd.
     await page.getByRole("tab", { name: "Plan & Billing" }).click();
     await expect(page.getByRole("heading", { name: /Plan & billing/i })).toBeVisible();
     if (!IS_LIVE_MODE) {
       await expect(page.getByText("Starter Plan")).toBeVisible();
+
+      // 10. Import tasks from CSV: the valid rows become real tasks.
+      const importedTitle = `Imported task ${uniqueSuffix}`;
+      await page.getByRole("tab", { name: /Import/i }).click();
+      await page.getByLabel("Choose CSV file").setInputFiles({
+        name: "tasks.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(`Name,Owner\n${importedTitle},Ada\n,Grace\n`),
+      });
+      await page.getByLabel("Task title (required)").selectOption("Name");
+      await page.getByRole("button", { name: "Apply mapping" }).click();
+      await page.getByRole("button", { name: "Commit import (1 valid)" }).click();
+      await expect(page.getByText("Committed 1 rows (1 skipped).")).toBeVisible();
+      await page.getByRole("tab", { name: "Tasks" }).click();
+      await expect(page.getByText(importedTitle, { exact: true })).toBeVisible();
+      await page.locator("li.task-item", { hasText: importedTitle }).getByRole("button", { name: "Delete" }).click();
+      await expect(page.getByText(importedTitle, { exact: true })).toHaveCount(0);
     }
 
-    // 10. Clean up the test task so repeated runs stay tidy.
+    // 11. Clean up the test task so repeated runs stay tidy.
     await page.getByRole("tab", { name: "Tasks" }).click();
     await page.locator("li.task-item", { hasText: taskTitle }).getByRole("button", { name: "Delete" }).click();
     await expect(page.getByText(taskTitle, { exact: true })).toHaveCount(0);
 
-    // 11. In harness mode, verify strict multi-tenant org isolation in a separate signed-in browser context.
+    // 12. In harness mode, verify strict multi-tenant org isolation in a separate signed-in browser context.
     if (!IS_LIVE_MODE && baseURL) {
       const orgATaskTitle = `Org A private task ${uniqueSuffix}`;
       await page.getByLabel("New task title").fill(orgATaskTitle);
@@ -158,8 +199,8 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
 
         // Org B member sees Org B's real team members and NOT Org A's.
         await betaPage.getByRole("tab", { name: "Team" }).click();
-        await expect(betaPage.getByText("beta-member@example.test")).toBeVisible();
-        await expect(betaPage.getByText("alpha-admin@example.test")).toHaveCount(0);
+        await expect(betaPage.getByText("user-beta-member (you)")).toBeVisible();
+        await expect(betaPage.getByText("user-alpha-admin")).toHaveCount(0);
 
         betaErrors.assertClean();
       } finally {
@@ -171,6 +212,7 @@ test.describe("Custd App Starter end-to-end (real server, zero route mocks)", ()
       await expect(page.getByText(orgATaskTitle, { exact: true })).toHaveCount(0);
     }
 
+    expect(directCustdCalls).toEqual([]);
     errors.assertClean();
   });
 
