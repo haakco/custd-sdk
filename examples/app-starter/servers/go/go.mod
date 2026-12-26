@@ -3,7 +3,7 @@ module github.com/haakco/custd-app-starter-go
 go 1.27.0
 
 require (
-	github.com/haakco/custd-sdk-go/v3 v3.204.0
+	github.com/haakco/custd-sdk-go/v3 v3.205.0
 	github.com/jackc/pgx/v5 v5.7.5
 )
 
