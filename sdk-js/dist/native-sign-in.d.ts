@@ -31,7 +31,8 @@ export declare class MemoryNativeTokenStore implements NativeTokenStore {
 }
 /**
  * Tokens in the operating system's credential store (Keychain, Credential Manager, or the
- * Linux secret service) via `@napi-rs/keyring`, one entry per native client id.
+ * Linux secret service) via `@napi-rs/keyring`, one entry per native client id. A
+ * credential too large for one entry is split across several.
  */
 export declare class KeychainNativeTokenStore implements NativeTokenStore {
     #private;
