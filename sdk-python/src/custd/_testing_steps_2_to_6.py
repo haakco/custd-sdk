@@ -570,6 +570,12 @@ class FakeSteps2To6Router:
             org_id, rest = urllib.parse.unquote(m.group(2)), m.group(3)
             if rest == "search/documents" and method == "PUT":
                 docs = list(body.get("documents") or [])
+                if any(d.get("requiredPermissions") is None for d in docs):
+                    return _problem(
+                        422,
+                        "search_permissions_required",
+                        "every document must set requiredPermissions; use [] to show it to the whole organisation",
+                    )
                 store = self.search_docs_by_org.setdefault(org_id, {})
                 for d in docs:
                     store[str(d["docId"])] = dict(d)

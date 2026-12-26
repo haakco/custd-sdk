@@ -187,6 +187,9 @@ class AppApiKeysClient:
         )
 
 
+_MAX_CACHED_ENTITLEMENTS = 10_000
+
+
 @dataclass(frozen=True, slots=True)
 class _EntitlementCacheEntry:
     response: EntitlementCheckResponse
@@ -272,9 +275,9 @@ class AppEntitlementsClient:
 
         On non-429 4xx HTTP errors (for example 401/403 revoked keys) or local validation errors,
         never serves cached data and raises immediately. On transient availability failures
-        (network errors, timeouts, HTTP 429 or 5xx), returns a previously cached decision with
-        ``reason="stale_cache_unavailable"`` if one exists, or fails closed by raising on a cold
-        cache miss.
+        (network errors, timeouts, HTTP 429 or 5xx), returns a previously cached allow with
+        ``reason="stale_cache_unavailable"``. Without one it raises: an expired denial says nothing
+        about now. The cache holds at most 10,000 decisions.
         """
         _require_env(self._environment_id, "entitlements.check")
         key = "|".join(
@@ -299,14 +302,23 @@ class AppEntitlementsClient:
                 with self._lock:
                     self._cache.pop(key, None)
                 raise
-            if cached is not None:
+            if cached is not None and cached.response["allowed"]:
                 return {**cached.response, "reason": "stale_cache_unavailable"}
             raise
         ttl = int(response.get("cacheTtlSeconds", 0))
         if ttl > 0:
-            with self._lock:
-                self._cache[key] = _EntitlementCacheEntry(response=response, expires_at=now + ttl)
+            self._remember(key, _EntitlementCacheEntry(response=response, expires_at=now + ttl), now)
         return response
+
+    def _remember(self, key: str, entry: _EntitlementCacheEntry, now: float) -> None:
+        """Make room by dropping expired decisions, then the oldest one."""
+        with self._lock:
+            self._cache.pop(key, None)
+            if len(self._cache) >= _MAX_CACHED_ENTITLEMENTS:
+                self._cache = {k: v for k, v in self._cache.items() if now < v.expires_at}
+            if len(self._cache) >= _MAX_CACHED_ENTITLEMENTS:
+                del self._cache[next(iter(self._cache))]
+            self._cache[key] = entry
 
     def may(self, organisation_id: str, feature: str, options: AdminRequestOptions | None = None) -> bool:
         """Return whether an organisation is entitled to ``feature`` using :meth:`check_cached`."""

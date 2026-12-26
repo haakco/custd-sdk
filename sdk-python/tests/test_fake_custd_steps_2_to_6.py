@@ -168,6 +168,7 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
                 admin_transport=transport,
                 environment_id="env-1",
             )
+
             def _now(_clock: list[float] = clock) -> float:
                 return _clock[0]
 
@@ -220,6 +221,7 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
                 admin_transport=transport,
                 environment_id="env-1",
             )
+
             def _now(_clock: list[float] = clock) -> float:
                 return _clock[0]
 
@@ -235,6 +237,42 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
             self.assertTrue(stale["allowed"])
             self.assertEqual(stale["reason"], "stale_cache_unavailable")
             self.assertTrue(client.app.entitlements.may("org-1", "sso"))
+
+    def test_entitlements_report_an_outage_instead_of_an_expired_denial_and_stay_bounded(self) -> None:
+        clock = [1000.0]
+        answers = {"status": 200, "calls": 0}
+
+        def transport(*_args: Any, **_kwargs: Any) -> Any:
+            answers["calls"] += 1
+            decision = {"allowed": False, "reason": "not_in_plan", "planKey": "pro", "cacheTtlSeconds": 60}
+            body = {**decision, "status": "active"} if answers["status"] == 200 else {"status": 503}
+            headers = {"content-type": "application/json"}
+            return {"status": answers["status"], "body": json.dumps(body), "headers": headers}
+
+        client = CustdClient(
+            base_url="https://api.custd.test", token="fake-token", admin_transport=transport, environment_id="env-1"
+        )
+        entitlements = client.app.entitlements
+        entitlements._now = lambda: clock[0]
+
+        for usage in range(10_001):
+            entitlements.check_cached("org-1", {"limitKey": "seats", "currentUsage": usage})
+        self.assertEqual(len(entitlements._cache), 10_000)
+        answers["calls"] = 0
+        entitlements.check_cached("org-1", {"limitKey": "seats", "currentUsage": 10_000})
+        self.assertEqual(answers["calls"], 0)
+
+        answers["status"] = 503
+        clock[0] += 61.0
+        with self.assertRaises(RequestError):
+            entitlements.check_cached("org-1", {"limitKey": "seats", "currentUsage": 10_000})
+
+    def test_search_refuses_a_document_that_does_not_say_who_may_see_it(self) -> None:
+        search = FakeCustd().client().app.search
+        document: Any = {"docId": "d1", "entityType": "note", "title": "Plan", "body": "Text"}
+        with self.assertRaises(RequestError) as refused:
+            search.index_documents("org-1", {"documents": [document]})
+        self.assertEqual(refused.exception.status, 422)
 
     def test_entitlements_cold_cache_fails_closed_on_503_and_network_error(self) -> None:
         for mode in ("503", "network"):
