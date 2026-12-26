@@ -56,12 +56,13 @@ final readonly class AppTeamsClient
         );
     }
 
-    public function removeMember(string $organisationId, string $membershipId): void
+    public function removeMember(string $organisationId, string $membershipId, ?string $actorSubject = null): void
     {
         $this->apps->removeEnvironmentOrgMember(
             $this->requireEnv('teams.removeMember'),
             $organisationId,
             $membershipId,
+            $actorSubject,
         );
     }
 

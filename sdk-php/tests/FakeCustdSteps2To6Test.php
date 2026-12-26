@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\Tests;
 
+use HaakCo\Custd\Admin\AdminProblemException;
 use HaakCo\Custd\Admin\App\AppAuditEvent;
 use HaakCo\Custd\Admin\App\AppAuditEventBatch;
 use HaakCo\Custd\Admin\App\AppAuditOutcome;
@@ -21,6 +22,7 @@ use HaakCo\Custd\Admin\App\SearchQueryRequest;
 use HaakCo\Custd\Admin\App\UpsertFeatureFlagRequest;
 use HaakCo\Custd\Admin\App\UpsertOrgPlanRequest;
 use HaakCo\Custd\Admin\App\UpsertPlanRequest;
+use HaakCo\Custd\App\AppEntitlementsClient;
 use HaakCo\Custd\AppNotifications\CreateWebhookRequest;
 use HaakCo\Custd\AppNotifications\EmitWebhookRequest;
 use HaakCo\Custd\AppNotifications\EnqueueJobRequest;
@@ -132,27 +134,262 @@ final class FakeCustdSteps2To6Test extends TestCase
         self::assertGreaterThan(0, $pdf->byteSize);
     }
 
-    public function test_entitlements_fail_open_when_custd_unreachable(): void
+    public function test_entitlements_401_and_403_never_serve_cache(): void
     {
-        $client = CustdClient::fromEnvironment([
-            'CUSTD_API_URL' => 'https://api.custd.test',
-            'CUSTD_TOKEN_URL' => 'https://api.custd.test/oauth/token',
-            'CUSTD_API_AUDIENCE' => 'custd',
-            'CUSTD_APP_CLIENT_ID' => 'id',
-            'CUSTD_APP_CLIENT_SECRET' => 'secret',
-            'CUSTD_ENVIRONMENT_ID' => 'env-1',
-        ], [
-            'admin_http_client' => static function (): never {
-                throw new \RuntimeException('network down');
-            },
-            'oauth_transport' => static fn (): array => [
-                'status' => 200,
-                'body' => '{"access_token":"tok","token_type":"Bearer","expires_in":3600}',
-                'headers' => ['content-type' => 'application/json'],
-            ],
-        ]);
-        $decision = $client->app()->entitlements()->checkCached('org-1', new EntitlementCheckRequest(feature: 'sso'));
-        self::assertTrue($decision->allowed);
-        self::assertSame('fail_open_unavailable', $decision->reason);
+        foreach ([401, 403] as $status) {
+            $state = new class () {
+                public string $phase = 'allow';
+                public float $now = 1000.0;
+            };
+            $client = new CustdClient('https://api.custd.test', 'tok', [
+                'environment_id' => 'env-1',
+                'admin_http_client' => static function () use ($state, $status): array {
+                    if ($state->phase === 'allow') {
+                        return [
+                            'status' => 200,
+                            'body' => '{"allowed":true,"reason":"allowed","planKey":"pro","status":"active","cacheTtlSeconds":60}',
+                            'headers' => ['content-type' => 'application/json'],
+                        ];
+                    }
+
+                    return [
+                        'status' => $status,
+                        'body' => sprintf('{"title":"auth failed","status":%d}', $status),
+                        'headers' => ['content-type' => 'application/problem+json'],
+                    ];
+                },
+            ]);
+            $entitlements = new AppEntitlementsClient(
+                $client->adminApps(),
+                'env-1',
+                static fn (): float => $state->now,
+            );
+
+            $first = $entitlements->checkCached('org-1', new EntitlementCheckRequest(feature: 'sso'));
+            self::assertTrue($first->allowed);
+
+            $state->now += 61.0;
+            $state->phase = 'denied';
+
+            try {
+                $entitlements->checkCached('org-1', new EntitlementCheckRequest(feature: 'sso'));
+                self::fail("Expected HTTP {$status} exception");
+            } catch (AdminProblemException $e) {
+                self::assertSame($status, $e->status);
+            }
+
+            try {
+                $entitlements->may('org-1', 'sso');
+                self::fail("Expected HTTP {$status} exception from may()");
+            } catch (AdminProblemException $e) {
+                self::assertSame($status, $e->status);
+            }
+        }
+    }
+
+    public function test_entitlements_warm_cache_serves_stale_on_503_and_network_error(): void
+    {
+        foreach (['503', 'network'] as $mode) {
+            $state = new class () {
+                public string $phase = 'allow';
+                public float $now = 1000.0;
+            };
+            $client = new CustdClient('https://api.custd.test', 'tok', [
+                'environment_id' => 'env-1',
+                'admin_http_client' => static function () use ($state, $mode): array {
+                    if ($state->phase === 'allow') {
+                        return [
+                            'status' => 200,
+                            'body' => '{"allowed":true,"reason":"allowed","planKey":"pro","status":"active","cacheTtlSeconds":60}',
+                            'headers' => ['content-type' => 'application/json'],
+                        ];
+                    }
+                    if ($mode === '503') {
+                        return [
+                            'status' => 503,
+                            'body' => '{"title":"unavailable","status":503}',
+                            'headers' => ['content-type' => 'application/problem+json'],
+                        ];
+                    }
+
+                    throw new \RuntimeException('network down');
+                },
+            ]);
+            $entitlements = new AppEntitlementsClient(
+                $client->adminApps(),
+                'env-1',
+                static fn (): float => $state->now,
+            );
+
+            $first = $entitlements->checkCached('org-1', new EntitlementCheckRequest(feature: 'sso'));
+            self::assertTrue($first->allowed);
+
+            $state->now += 61.0;
+            $state->phase = 'outage';
+
+            $stale = $entitlements->checkCached('org-1', new EntitlementCheckRequest(feature: 'sso'));
+            self::assertTrue($stale->allowed);
+            self::assertSame('stale_cache_unavailable', $stale->reason);
+            self::assertTrue($entitlements->may('org-1', 'sso'));
+        }
+    }
+
+    public function test_entitlements_cold_cache_fails_closed_on_503_and_network_error(): void
+    {
+        foreach (['503', 'network'] as $mode) {
+            $client = new CustdClient('https://api.custd.test', 'tok', [
+                'environment_id' => 'env-1',
+                'admin_http_client' => static function () use ($mode): array {
+                    if ($mode === '503') {
+                        return [
+                            'status' => 503,
+                            'body' => '{"title":"unavailable","status":503}',
+                            'headers' => ['content-type' => 'application/problem+json'],
+                        ];
+                    }
+
+                    throw new \RuntimeException('network down');
+                },
+            ]);
+
+            $threw = false;
+            try {
+                $client->app()->entitlements()->checkCached('org-1', new EntitlementCheckRequest(feature: 'sso'));
+            } catch (\RuntimeException) {
+                $threw = true;
+            }
+            self::assertTrue($threw, "Expected cold-cache fail-closed exception for mode={$mode}");
+
+            $mayThrew = false;
+            try {
+                $client->app()->entitlements()->may('org-1', 'sso');
+            } catch (\RuntimeException) {
+                $mayThrew = true;
+            }
+            self::assertTrue($mayThrew, "Expected may() cold-cache fail-closed exception for mode={$mode}");
+        }
+    }
+
+    public function test_fake_custd_notify_realistic_routing_and_quiet_hours(): void
+    {
+        $fake = new FakeCustd();
+        $app = $fake->client()->app();
+
+        // Email missing recipientEmail skips and falls through to SMS, returning queued.
+        $smsFallback = $app->inbox()->notify(new NotifyRequest(
+            body: 'Appointment tomorrow',
+            eventKey: 'appointment.reminder',
+            recipientSubject: 'patient-1',
+            sourceKey: 'src-sms-1',
+            title: 'Reminder',
+            preferredChannels: ['email', 'sms'],
+            recipientPhone: '+27820001111',
+        ));
+        self::assertSame('queued', $smsFallback->status);
+        self::assertSame('sms', $smsFallback->chosenChannel);
+        self::assertNotNull($smsFallback->notificationId);
+        self::assertNotSame('', $smsFallback->notificationId);
+        self::assertCount(2, $smsFallback->attempts);
+        self::assertSame('email', $smsFallback->attempts[0]->channel);
+        self::assertSame('skipped', $smsFallback->attempts[0]->outcome);
+        self::assertSame('missing_recipient_email', $smsFallback->attempts[0]->reason);
+        self::assertSame('sms', $smsFallback->attempts[1]->channel);
+        self::assertSame('queued', $smsFallback->attempts[1]->outcome);
+        self::assertSame($smsFallback->notificationId, $smsFallback->attempts[1]->deliveryId);
+
+        // Email succeeds with status="queued".
+        $emailQueued = $app->inbox()->notify(new NotifyRequest(
+            body: 'Appointment tomorrow',
+            eventKey: 'appointment.reminder',
+            recipientSubject: 'patient-2',
+            sourceKey: 'src-email-1',
+            title: 'Reminder',
+            preferredChannels: ['email'],
+            recipientEmail: 'patient@example.com',
+        ));
+        self::assertSame('queued', $emailQueued->status);
+        self::assertSame('email', $emailQueued->chosenChannel);
+        self::assertNotNull($emailQueued->notificationId);
+        self::assertCount(1, $emailQueued->attempts);
+        self::assertSame('queued', $emailQueued->attempts[0]->outcome);
+        self::assertSame($emailQueued->notificationId, $emailQueued->attempts[0]->deliveryId);
+
+        // Missing templateKey and body skips all channels and returns failed with empty chosenChannel/notificationId.
+        $failed = $app->inbox()->notify(new NotifyRequest(
+            body: '',
+            eventKey: 'appointment.reminder',
+            recipientSubject: 'patient-3',
+            sourceKey: 'src-fail-1',
+            title: 'Reminder',
+            preferredChannels: ['email', 'sms'],
+            recipientEmail: 'patient@example.com',
+            recipientPhone: '+27820001111',
+        ));
+        self::assertSame('failed', $failed->status);
+        self::assertSame('', $failed->chosenChannel);
+        self::assertSame('', $failed->notificationId);
+        self::assertCount(2, $failed->attempts);
+        self::assertSame('missing_template', $failed->attempts[0]->reason);
+        self::assertSame('missing_template', $failed->attempts[1]->reason);
+
+        // in_app delivers immediately with deliveryId == notificationId.
+        $inApp = $app->inbox()->notify(new NotifyRequest(
+            body: 'Hello',
+            eventKey: 'welcome',
+            recipientSubject: 'patient-4',
+            sourceKey: 'src-inapp-1',
+            title: 'Welcome',
+            preferredChannels: ['in_app'],
+        ));
+        self::assertSame('delivered', $inApp->status);
+        self::assertSame('in_app', $inApp->chosenChannel);
+        self::assertNotNull($inApp->notificationId);
+        self::assertCount(1, $inApp->attempts);
+        self::assertSame('delivered', $inApp->attempts[0]->outcome);
+        self::assertSame($inApp->notificationId, $inApp->attempts[0]->deliveryId);
+
+        // Quiet hours (non-urgent) schedules at most one external channel (never both email and sms).
+        $qhStart = gmdate('H:i', time() - 3600);
+        $qhEnd = gmdate('H:i', time() + 7200);
+        $app->inbox()->updatePreferences('patient-quiet', new UpdatePreferencesRequest(
+            quietHoursEnabled: true,
+            timezone: 'UTC',
+            quietHoursEnd: $qhEnd,
+            quietHoursStart: $qhStart,
+        ));
+        $quietRes = $app->inbox()->notify(new NotifyRequest(
+            body: 'See you soon',
+            eventKey: 'appointment.reminder',
+            recipientSubject: 'patient-quiet',
+            sourceKey: 'src-quiet-1',
+            title: 'Reminder',
+            preferredChannels: ['email', 'sms'],
+            recipientEmail: 'quiet@example.com',
+            recipientPhone: '+27820002222',
+        ));
+        self::assertSame('deferred_quiet_hours', $quietRes->status);
+        self::assertNotNull($quietRes->delayedUntil);
+        self::assertSame('email', $quietRes->chosenChannel);
+        $deferred = array_values(array_filter(
+            $quietRes->attempts,
+            static fn ($a): bool => $a->outcome === 'deferred_quiet_hours',
+        ));
+        self::assertCount(1, $deferred);
+        self::assertSame('email', $deferred[0]->channel);
+
+        // Urgent bypasses quiet hours and immediately queues email.
+        $urgentRes = $app->inbox()->notify(new NotifyRequest(
+            body: 'Act now',
+            eventKey: 'security.alert',
+            recipientSubject: 'patient-quiet',
+            sourceKey: 'src-quiet-urgent',
+            title: 'Urgent',
+            preferredChannels: ['email', 'sms'],
+            recipientEmail: 'quiet@example.com',
+            recipientPhone: '+27820002222',
+            urgent: true,
+        ));
+        self::assertSame('queued', $urgentRes->status);
+        self::assertSame('email', $urgentRes->chosenChannel);
     }
 }

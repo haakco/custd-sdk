@@ -234,4 +234,36 @@ describe("ApplicationTokenVerifier key rotation, cooldown, and middleware", () =
     );
     expect(res503.statusCode).toBe(503);
   });
+
+  it("coalesces concurrent cold-start verify calls onto the in-flight JWKS fetch", async () => {
+    let jwksReads = 0;
+    let releaseFetch!: () => void;
+    const fetchGate = new Promise<void>((resolve) => {
+      releaseFetch = resolve;
+    });
+    const verifier = new ApplicationTokenVerifier({
+      issuer: fixture.issuer,
+      audience: fixture.audience,
+      environmentId: fixture.environmentId,
+      leewaySeconds: fixture.leewaySeconds,
+      now: () => fixture.nowUnix * 1000,
+      fetch: async () => {
+        jwksReads += 1;
+        await fetchGate;
+        return new Response(JSON.stringify(fixture.jwks), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      },
+    });
+
+    const first = verifier.verify(fixture.cases.valid.token);
+    const second = verifier.verify(fixture.cases.valid.token);
+    releaseFetch();
+
+    const [p1, p2] = await Promise.all([first, second]);
+    expect(p1.subject).toBe(fixture.cases.valid.expectedPrincipal?.subject);
+    expect(p2.subject).toBe(fixture.cases.valid.expectedPrincipal?.subject);
+    expect(jwksReads).toBe(1);
+  });
 });

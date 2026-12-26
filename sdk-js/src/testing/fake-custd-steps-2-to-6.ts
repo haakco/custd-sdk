@@ -33,7 +33,9 @@ import type {
   EnqueueJobRequest,
   InAppNotification,
   NotificationPreferences,
+  NotifyAttempt,
   NotifyRequest,
+  NotifyResult,
   UpdatePreferencesRequest,
   UpdateWebhookRequest,
   WebhookDelivery,
@@ -395,28 +397,7 @@ export class FakeSteps2To6Router {
     const envId = parts[0];
     if (parts.length === 2 && parts[1] === "notify" && request.method === "POST") {
       const body = (request.json ?? {}) as NotifyRequest;
-      const id = this.nextId("01950000-0000-7000-8900");
-      const item: InAppNotification = {
-        id,
-        environmentId: envId,
-        organisationId: body.organisationId,
-        recipientSubject: body.recipientSubject,
-        eventKey: body.eventKey,
-        title: body.title,
-        body: body.body,
-        actionUrl: body.actionUrl,
-        urgent: body.urgent ?? false,
-        createdAt: this.nowIso(),
-      };
-      const list = this.inboxBySub.get(body.recipientSubject) ?? [];
-      list.push(item);
-      this.inboxBySub.set(body.recipientSubject, list);
-      return json(200, {
-        status: "delivered",
-        chosenChannel: "in_app",
-        notificationId: id,
-        attempts: [{ channel: "in_app", outcome: "delivered" }],
-      });
+      return json(200, this.routeNotify(envId, body));
     }
     if (parts.length === 3 && parts[1] === "inbox" && request.method === "GET") {
       const list = this.inboxBySub.get(parts[2]) ?? [];
@@ -514,6 +495,120 @@ export class FakeSteps2To6Router {
       return this.handleWebhooks(request, envId, parts[2], parts.slice(4));
     }
     return null;
+  }
+
+  private routeNotify(envId: string, req: NotifyRequest): NotifyResult {
+    const channels = resolveCandidateChannels(req.preferredChannels);
+    const prefs = this.prefsBySub.get(req.recipientSubject);
+    const quiet = quietHoursWindow(prefs, this.now());
+    if (quiet.active && !req.urgent && hasExternalChannel(channels)) {
+      return this.deferNotifyForQuietHours(envId, req, prefs, channels, quiet.delayedUntilIso);
+    }
+    return this.dispatchNotifyImmediate(envId, req, prefs, channels);
+  }
+
+  private deferNotifyForQuietHours(
+    envId: string,
+    req: NotifyRequest,
+    prefs: NotificationPreferences | undefined,
+    channels: string[],
+    delayedUntil: string,
+  ): NotifyResult {
+    const attempts: NotifyAttempt[] = [];
+    let chosenChannel = "";
+    let notificationId = "";
+    let externalScheduled = false;
+    let inAppDelivered = false;
+
+    for (const ch of channels) {
+      if (!channelEnabled(prefs, ch)) {
+        attempts.push({ channel: ch, outcome: "skipped", reason: "disabled_by_preference" });
+        continue;
+      }
+      if (ch === "in_app") {
+        const itemId = this.insertInApp(envId, req);
+        inAppDelivered = true;
+        notificationId = itemId;
+        if (!chosenChannel) chosenChannel = "in_app";
+        attempts.push({ channel: "in_app", outcome: "delivered", deliveryId: itemId });
+        continue;
+      }
+      if (ch === "email" || ch === "sms") {
+        if (externalScheduled) continue;
+        const reason = externalPrereqFailure(req, ch);
+        if (reason) {
+          attempts.push({ channel: ch, outcome: "skipped", reason });
+          continue;
+        }
+        const deliveryId = this.nextId("01950000-0000-7000-8900");
+        externalScheduled = true;
+        if (!chosenChannel) chosenChannel = ch;
+        if (!notificationId) notificationId = deliveryId;
+        attempts.push({ channel: ch, outcome: "deferred_quiet_hours", reason: "quiet_hours", deliveryId });
+        continue;
+      }
+      attempts.push({ channel: ch, outcome: "skipped", reason: "unsupported_channel" });
+    }
+
+    if (externalScheduled) {
+      return { status: "deferred_quiet_hours", chosenChannel, notificationId, delayedUntil, attempts };
+    }
+    if (inAppDelivered) {
+      return { status: "delivered", chosenChannel: "in_app", notificationId, attempts };
+    }
+    return { status: "failed", chosenChannel: "", notificationId: "", attempts };
+  }
+
+  private dispatchNotifyImmediate(
+    envId: string,
+    req: NotifyRequest,
+    prefs: NotificationPreferences | undefined,
+    channels: string[],
+  ): NotifyResult {
+    const attempts: NotifyAttempt[] = [];
+    for (const ch of channels) {
+      if (!channelEnabled(prefs, ch)) {
+        attempts.push({ channel: ch, outcome: "skipped", reason: "disabled_by_preference" });
+        continue;
+      }
+      if (ch === "in_app") {
+        const itemId = this.insertInApp(envId, req);
+        attempts.push({ channel: "in_app", outcome: "delivered", deliveryId: itemId });
+        return { status: "delivered", chosenChannel: "in_app", notificationId: itemId, attempts };
+      }
+      if (ch === "email" || ch === "sms") {
+        const reason = externalPrereqFailure(req, ch);
+        if (reason) {
+          attempts.push({ channel: ch, outcome: "skipped", reason });
+          continue;
+        }
+        const deliveryId = this.nextId("01950000-0000-7000-8900");
+        attempts.push({ channel: ch, outcome: "queued", deliveryId });
+        return { status: "queued", chosenChannel: ch, notificationId: deliveryId, attempts };
+      }
+      attempts.push({ channel: ch, outcome: "skipped", reason: "unsupported_channel" });
+    }
+    return { status: "failed", chosenChannel: "", notificationId: "", attempts };
+  }
+
+  private insertInApp(envId: string, req: NotifyRequest): string {
+    const id = this.nextId("01950000-0000-7000-8900");
+    const item: InAppNotification = {
+      id,
+      environmentId: envId,
+      organisationId: req.organisationId,
+      recipientSubject: req.recipientSubject,
+      eventKey: req.eventKey,
+      title: req.title,
+      body: req.body,
+      actionUrl: req.actionUrl,
+      urgent: req.urgent ?? false,
+      createdAt: this.nowIso(),
+    };
+    const list = this.inboxBySub.get(req.recipientSubject) ?? [];
+    list.push(item);
+    this.inboxBySub.set(req.recipientSubject, list);
+    return id;
   }
 
   private handleWebhooks(
@@ -800,4 +895,97 @@ export class FakeSteps2To6Router {
     }
     return null;
   }
+}
+
+function resolveCandidateChannels(preferred: string[] | undefined): string[] {
+  const out: string[] = [];
+  for (const raw of preferred ?? []) {
+    const ch = raw.trim();
+    if (ch && !out.includes(ch)) out.push(ch);
+  }
+  return out.length > 0 ? out : ["in_app", "email", "sms"];
+}
+
+function hasExternalChannel(channels: string[]): boolean {
+  return channels.includes("email") || channels.includes("sms");
+}
+
+function channelEnabled(prefs: NotificationPreferences | undefined, ch: string): boolean {
+  if (!prefs?.channelPrefs || !(ch in prefs.channelPrefs)) {
+    return ch !== "push";
+  }
+  return prefs.channelPrefs[ch];
+}
+
+function externalPrereqFailure(req: NotifyRequest, ch: string): string {
+  if (ch === "email") {
+    if (!(req.recipientEmail ?? "").trim()) return "missing_recipient_email";
+    if (!(req.templateKey ?? "").trim() && !(req.body ?? "").trim()) return "missing_template";
+    return "";
+  }
+  if (ch === "sms") {
+    if (!(req.recipientPhone ?? "").trim()) return "missing_recipient_phone";
+    if (!(req.templateKey ?? "").trim() && !(req.body ?? "").trim()) return "missing_template";
+    return "";
+  }
+  return "unsupported_channel";
+}
+
+function parseClockMinutes(raw: string | undefined): number | null {
+  const trimmed = (raw ?? "").trim();
+  if (!/^\d{2}:\d{2}$/.test(trimmed)) return null;
+  const hour = Number(trimmed.slice(0, 2));
+  const minute = Number(trimmed.slice(3, 5));
+  if (hour < 0 || hour > 23 || minute < 0 || minute > 59) return null;
+  return hour * 60 + minute;
+}
+
+function localClockMinutes(nowMs: number, timezone: string | undefined): number {
+  const tz = (timezone ?? "").trim() || "UTC";
+  try {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: tz,
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    }).formatToParts(new Date(nowMs));
+    const hour = Number(parts.find((p) => p.type === "hour")?.value ?? "0") % 24;
+    const minute = Number(parts.find((p) => p.type === "minute")?.value ?? "0");
+    return hour * 60 + minute;
+  } catch {
+    const d = new Date(nowMs);
+    return d.getUTCHours() * 60 + d.getUTCMinutes();
+  }
+}
+
+function quietHoursWindow(
+  prefs: NotificationPreferences | undefined,
+  nowMs: number,
+): { active: boolean; delayedUntilIso: string } {
+  if (!prefs?.quietHoursEnabled) {
+    return { active: false, delayedUntilIso: "" };
+  }
+  const startRaw = (prefs.quietHoursStart ?? "").trim();
+  const endRaw = (prefs.quietHoursEnd ?? "").trim();
+  if (!startRaw || !endRaw) {
+    return { active: true, delayedUntilIso: new Date(nowMs + 8 * 3600 * 1000).toISOString() };
+  }
+  const startMins = parseClockMinutes(startRaw);
+  const endMins = parseClockMinutes(endRaw);
+  if (startMins === null || endMins === null || startMins === endMins) {
+    return { active: false, delayedUntilIso: "" };
+  }
+  const nowMins = localClockMinutes(nowMs, prefs.timezone);
+  let remainingMins: number | null = null;
+  if (startMins < endMins) {
+    if (nowMins >= startMins && nowMins < endMins) remainingMins = endMins - nowMins;
+  } else if (nowMins >= startMins) {
+    remainingMins = 1440 - nowMins + endMins;
+  } else if (nowMins < endMins) {
+    remainingMins = endMins - nowMins;
+  }
+  if (remainingMins === null) {
+    return { active: false, delayedUntilIso: "" };
+  }
+  return { active: true, delayedUntilIso: new Date(nowMs + remainingMins * 60 * 1000).toISOString() };
 }

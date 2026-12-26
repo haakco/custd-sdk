@@ -12,16 +12,18 @@ namespace HaakCo\Custd\Admin\App;
 final readonly class OrgMemberRolesUpdateRequest
 {
     /**
-     * @param list<string>|null $actorPermissions Calling end-user permissions.
-     * @param string|null $actorRole Calling end-user role for escalation checks.
+     * @param list<string>|null $actorPermissions Optional permissions narrowing DB authority.
+     * @param string|null $actorRole Optional end-user role to narrow DB authority.
      * @param string|null $role Primary role to assign.
      * @param list<string>|null $roles Role slugs to assign to the member.
+     * @param string|null $actorSubject Acting end-user subject (required for machine calls).
      */
     public function __construct(
         public ?array $actorPermissions = null,
         public ?string $actorRole = null,
         public ?string $role = null,
         public ?array $roles = null,
+        public ?string $actorSubject = null,
     ) {
     }
 
@@ -41,6 +43,9 @@ final readonly class OrgMemberRolesUpdateRequest
         }
         if ($this->roles !== null) {
             $body['roles'] = $this->roles;
+        }
+        if ($this->actorSubject !== null) {
+            $body['actorSubject'] = $this->actorSubject;
         }
 
         return $body;

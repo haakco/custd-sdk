@@ -56,11 +56,11 @@ pub fn rows() -> Vec<Row> {
         ),
         bodiless(
             "admin-api DELETE /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}",
-            "/api/v1/admin/environments/env-1/organisations/org-1/members/mem-1",
+            "/api/v1/admin/environments/env-1/organisations/org-1/members/mem-1?actorSubject=u1",
             |c| {
-                let _ = c
-                    .custd
-                    .remove_environment_org_member("env-1", "org-1", "mem-1");
+                let _ =
+                    c.custd
+                        .remove_environment_org_member("env-1", "org-1", "mem-1", Some("u1"));
             },
         ),
         bodiless(

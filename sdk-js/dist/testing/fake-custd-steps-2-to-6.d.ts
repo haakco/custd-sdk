@@ -26,6 +26,10 @@ export declare class FakeSteps2To6Router {
     handleAdminEnvironment(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse | null;
     private handleAdminOrg;
     handleNotifications(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse | null;
+    private routeNotify;
+    private deferNotifyForQuietHours;
+    private dispatchNotifyImmediate;
+    private insertInApp;
     private handleWebhooks;
     handleProcessing(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse | null;
     private handlePdf;

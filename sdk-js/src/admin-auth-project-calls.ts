@@ -1669,10 +1669,12 @@ export type OrgInvitation = {
 export type OrgInvitationCreateRequest = {
   /** Email address to invite. */
   email: string;
-  /** Calling end-user permissions. */
+  /** Optional permissions narrowing DB authority. */
   actorPermissions?: string[];
-  /** Calling end-user role for escalation checks. */
+  /** Optional end-user role to narrow DB authority. */
   actorRole?: string;
+  /** Acting end-user subject (required for machine calls). */
+  actorSubject?: string;
   /** 300 to 2592000. */
   expiresInSeconds?: number;
   /** Primary role slug to grant. */
@@ -1718,10 +1720,12 @@ export type OrgMemberRolesResponse = {
 
 /** Org member roles update request. */
 export type OrgMemberRolesUpdateRequest = {
-  /** Calling end-user permissions. */
+  /** Optional permissions narrowing DB authority. */
   actorPermissions?: string[];
-  /** Calling end-user role for escalation checks. */
+  /** Optional end-user role to narrow DB authority. */
   actorRole?: string;
+  /** Acting end-user subject (required for machine calls). */
+  actorSubject?: string;
   /** Primary role to assign. */
   role?: string;
   /** Role slugs to assign to the member. */
@@ -3527,20 +3531,22 @@ export class AuthProjectCalls {
    * @param environmentId Project environment UUID.
    * @param organisationId Organisation UUID within the environment.
    * @param membershipId Membership UUID to remove.
+   * @param actorSubject Acting end-user subject (required for machine calls). At most 512 characters.
    */
   async removeEnvironmentOrgMember(
     environmentId: string,
     organisationId: string,
     membershipId: string,
+    actorSubject?: string,
     options?: RequestOptions,
   ): Promise<void> {
     return this.request<void>(
       "DELETE",
-      apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}", {
-        environmentId,
-        organisationId,
-        membershipId,
-      }),
+      apiPath(
+        "/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}",
+        { environmentId, organisationId, membershipId },
+        { actorSubject },
+      ),
       undefined,
       options,
     );

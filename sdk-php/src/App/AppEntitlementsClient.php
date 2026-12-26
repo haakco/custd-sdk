@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace HaakCo\Custd\App;
 
+use HaakCo\Custd\Admin\AdminProblemException;
+use HaakCo\Custd\Admin\AdminWorkflowException;
 use HaakCo\Custd\Admin\App\AppPlan;
 use HaakCo\Custd\Admin\App\AppPlanListResponse;
 use HaakCo\Custd\Admin\App\EntitlementCheckRequest;
@@ -14,7 +16,7 @@ use HaakCo\Custd\Admin\App\UpsertPlanRequest;
 use HaakCo\Custd\Admin\AppClient as AdminAppClient;
 
 /**
- * Plans, organisation subscriptions, and cached fail-open entitlement checks.
+ * Plans, organisation subscriptions, and cached entitlement checks.
  */
 final class AppEntitlementsClient
 {
@@ -76,14 +78,17 @@ final class AppEntitlementsClient
     }
 
     /**
-     * Cached fail-open entitlement check honoring cacheTtlSeconds.
-     * If Custd is slow or unreachable, returns stale cached decision or fails open
-     * so a paying customer is never locked out.
+     * Cached entitlement check honoring cacheTtlSeconds.
+     * On non-429 4xx HTTP errors (for example 401/403 revoked keys) or local validation errors,
+     * never serves cache and throws immediately. On transient availability failures (network
+     * errors, timeouts, HTTP 429 or 5xx), returns a previously cached decision with reason
+     * "stale_cache_unavailable" if one exists, or fails closed by throwing on a cold cache miss.
      */
     public function checkCached(
         string $organisationId,
         EntitlementCheckRequest $request = new EntitlementCheckRequest(),
     ): EntitlementCheckResponse {
+        $this->requireEnv('entitlements.check');
         $key = implode('|', [
             $this->environmentId,
             $organisationId,
@@ -100,18 +105,26 @@ final class AppEntitlementsClient
 
         try {
             $response = $this->check($organisationId, $request);
-        } catch (\Throwable) {
+        } catch (\Throwable $error) {
+            if (!self::isTransientEntitlementError($error)) {
+                unset($this->cache[$key]);
+                throw $error;
+            }
             if ($cached !== null) {
-                return $cached['response'];
+                $stale = $cached['response'];
+
+                return new EntitlementCheckResponse(
+                    allowed: $stale->allowed,
+                    cacheTtlSeconds: $stale->cacheTtlSeconds,
+                    planKey: $stale->planKey,
+                    reason: 'stale_cache_unavailable',
+                    status: $stale->status,
+                    limit: $stale->limit,
+                    remaining: $stale->remaining,
+                );
             }
 
-            return new EntitlementCheckResponse(
-                allowed: true,
-                cacheTtlSeconds: 0,
-                planKey: '',
-                reason: 'fail_open_unavailable',
-                status: 'unknown',
-            );
+            throw $error;
         }
 
         if ($response->cacheTtlSeconds > 0) {
@@ -129,6 +142,22 @@ final class AppEntitlementsClient
     public function clearCache(): void
     {
         $this->cache = [];
+    }
+
+    private static function isTransientEntitlementError(\Throwable $error): bool
+    {
+        if ($error instanceof \InvalidArgumentException) {
+            return false;
+        }
+        if ($error instanceof AdminProblemException || $error instanceof AdminWorkflowException) {
+            return $error->status === 429 || $error->status >= 500;
+        }
+        $code = (int) $error->getCode();
+        if ($code >= 400 && $code < 600) {
+            return $code === 429 || $code >= 500;
+        }
+
+        return true;
     }
 
     private function requireEnv(string $operation): string

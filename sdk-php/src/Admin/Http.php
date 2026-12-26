@@ -237,7 +237,7 @@ final class Http
                 throw $problemError;
             }
             $message = self::errorMessage($result["body"], $status);
-            throw new \RuntimeException("custd: {$message}");
+            throw new \RuntimeException("custd: {$message}", $status);
         }
         if ($status === 204 || $result["body"] === "") {
             return null;

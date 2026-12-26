@@ -78,10 +78,19 @@ impl AppTeamsClient {
         )
     }
 
-    pub fn remove_member(&self, organisation_id: &str, membership_id: &str) -> Result<()> {
+    pub fn remove_member(
+        &self,
+        organisation_id: &str,
+        membership_id: &str,
+        actor_subject: Option<&str>,
+    ) -> Result<()> {
         let env_id = require_env(&self.environment_id, "teams.remove_member")?;
-        self.client
-            .remove_environment_org_member(env_id, organisation_id, membership_id)
+        self.client.remove_environment_org_member(
+            env_id,
+            organisation_id,
+            membership_id,
+            actor_subject,
+        )
     }
 
     pub fn list_principal_organisations(
@@ -143,7 +152,7 @@ pub(crate) struct EntitlementCacheEntry {
 
 pub(crate) type EntitlementCache = Arc<Mutex<HashMap<String, EntitlementCacheEntry>>>;
 
-/// Plans, org subscriptions, and cached fail-open entitlement checks.
+/// Plans, org subscriptions, and cached entitlement checks.
 #[derive(Debug, Clone)]
 pub struct AppEntitlementsClient {
     pub(crate) client: CustdClient,
@@ -194,17 +203,21 @@ impl AppEntitlementsClient {
             .check_environment_org_entitlement(env_id, organisation_id, request)
     }
 
-    /// Cached fail-open entitlement check honoring `cache_ttl_seconds`.
-    /// When Custd is slow or unreachable, returns stale cached decision or fails open
-    /// (`allowed: true, reason: "fail_open_unavailable"`) so paying customers are never locked out.
+    /// Cached entitlement check honoring `cache_ttl_seconds`.
+    /// On non-429 4xx HTTP errors (for example 401/403 revoked keys) or local input errors, never
+    /// serves cached data and returns the error immediately. On transient availability failures
+    /// (network errors, timeouts, HTTP 429 or 5xx), returns a previously cached decision with
+    /// `reason == "stale_cache_unavailable"` if one exists, or fails closed by returning the error
+    /// on a cold cache miss.
     pub fn check_cached(
         &self,
         organisation_id: &str,
         request: &EntitlementCheckRequest,
-    ) -> EntitlementCheckResponse {
+    ) -> Result<EntitlementCheckResponse> {
+        let env_id = require_env(&self.environment_id, "entitlements.check")?;
         let key = format!(
             "{}|{}|{}|{}|{:?}|{:?}",
-            self.environment_id.as_deref().unwrap_or(""),
+            env_id,
             organisation_id,
             request.feature.as_deref().unwrap_or(""),
             request.limit_key.as_deref().unwrap_or(""),
@@ -221,7 +234,7 @@ impl AppEntitlementsClient {
         if let Some(entry) = &cached
             && now < entry.expires_at
         {
-            return entry.response.clone();
+            return Ok(entry.response.clone());
         }
         match self.check(organisation_id, request) {
             Ok(resp) => {
@@ -235,39 +248,52 @@ impl AppEntitlementsClient {
                         },
                     );
                 }
-                resp
+                Ok(resp)
             }
-            Err(_) => {
-                if let Some(entry) = cached {
-                    return entry.response;
+            Err(err) => {
+                if !is_transient_entitlement_error(&err) {
+                    self.cache
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .remove(&key);
+                    return Err(err);
                 }
-                EntitlementCheckResponse {
-                    allowed: true,
-                    reason: "fail_open_unavailable".to_owned(),
-                    plan_key: String::new(),
-                    status: "unknown".to_owned(),
-                    cache_ttl_seconds: 0,
-                    limit: None,
-                    remaining: None,
+                if let Some(mut entry) = cached {
+                    entry.response.reason = "stale_cache_unavailable".to_owned();
+                    return Ok(entry.response);
                 }
+                Err(err)
             }
         }
     }
 
-    /// Fail-open cached boolean entitlement check for one feature key.
-    pub fn may(&self, organisation_id: &str, feature: &str) -> bool {
-        self.check_cached(
-            organisation_id,
-            &EntitlementCheckRequest {
-                feature: Some(feature.to_owned()),
-                ..EntitlementCheckRequest::default()
-            },
-        )
-        .allowed
+    /// Cached boolean entitlement check for one feature key using [`Self::check_cached`].
+    pub fn may(&self, organisation_id: &str, feature: &str) -> Result<bool> {
+        Ok(self
+            .check_cached(
+                organisation_id,
+                &EntitlementCheckRequest {
+                    feature: Some(feature.to_owned()),
+                    ..EntitlementCheckRequest::default()
+                },
+            )?
+            .allowed)
     }
 
     pub fn clear_cache(&self) {
         self.cache.lock().unwrap_or_else(|e| e.into_inner()).clear();
+    }
+}
+
+fn is_transient_entitlement_error(err: &Error) -> bool {
+    match err {
+        Error::Api(api) => api.status == 429 || api.status >= 500,
+        Error::Transport(_) | Error::RateLimited(_) => true,
+        Error::Decode(_)
+        | Error::InvalidResponse(_)
+        | Error::InvalidInput(_)
+        | Error::DeviceLogin(_)
+        | Error::UnsupportedFakeRoute(_) => false,
     }
 }
 
@@ -655,5 +681,166 @@ impl AppPdfClient {
     pub fn render(&self, request: &RenderPDFRequest) -> Result<RenderPDFResponse> {
         let env_id = require_env(&self.environment_id, "pdf.render")?;
         self.client.render_processing_pdf(env_id, request)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::{Arc, Mutex};
+    use std::time::{Duration, Instant};
+
+    use crate::client::CustdClient;
+    use crate::transport::{HttpRequest, HttpResponse, HttpStream, Transport, TransportError};
+    use crate::{EntitlementCheckRequest, Error};
+
+    struct PhaseTransport {
+        phase: Arc<Mutex<&'static str>>,
+        fail_status: Option<u16>,
+        calls: Arc<AtomicUsize>,
+    }
+
+    impl Transport for PhaseTransport {
+        fn send(
+            &self,
+            _request: &HttpRequest,
+        ) -> std::result::Result<HttpResponse, TransportError> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            let phase = *self.phase.lock().unwrap_or_else(|e| e.into_inner());
+            if phase == "allow" {
+                return Ok(HttpResponse {
+                    status: 200,
+                    headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+                    body: br#"{"allowed":true,"reason":"allowed","planKey":"pro","status":"active","cacheTtlSeconds":60}"#.to_vec(),
+                });
+            }
+            if let Some(status) = self.fail_status {
+                return Ok(HttpResponse {
+                    status,
+                    headers: vec![(
+                        "content-type".to_owned(),
+                        "application/problem+json".to_owned(),
+                    )],
+                    body: format!(r#"{{"title":"error","status":{status}}}"#).into_bytes(),
+                });
+            }
+            Err(TransportError::Failed("network down".to_owned()))
+        }
+
+        fn stream(
+            &self,
+            _request: &HttpRequest,
+        ) -> std::result::Result<HttpStream, TransportError> {
+            Err(TransportError::Failed(
+                "stream unused in unit test".to_owned(),
+            ))
+        }
+    }
+
+    fn client_with_transport(transport: PhaseTransport) -> CustdClient {
+        let mut client = CustdClient::new("https://api.custd.test", "tok");
+        client.transport = Arc::new(transport);
+        client
+    }
+
+    fn expire_all(entitlements: &super::AppEntitlementsClient) {
+        let past = Instant::now() - Duration::from_secs(1);
+        for entry in entitlements
+            .cache
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values_mut()
+        {
+            entry.expires_at = past;
+        }
+    }
+
+    #[test]
+    fn entitlements_401_and_403_never_serve_cache() {
+        for status in [401u16, 403u16] {
+            let phase = Arc::new(Mutex::new("allow"));
+            let transport = PhaseTransport {
+                phase: Arc::clone(&phase),
+                fail_status: Some(status),
+                calls: Arc::new(AtomicUsize::new(0)),
+            };
+            let client = client_with_transport(transport);
+            let entitlements = client.app().with_environment_id("env-1").entitlements();
+
+            let req = EntitlementCheckRequest {
+                feature: Some("sso".to_owned()),
+                ..EntitlementCheckRequest::default()
+            };
+            let first = entitlements
+                .check_cached("org-1", &req)
+                .expect("warm cache");
+            assert!(first.allowed);
+
+            expire_all(&entitlements);
+            *phase.lock().unwrap_or_else(|e| e.into_inner()) = "denied";
+
+            let err = entitlements
+                .check_cached("org-1", &req)
+                .expect_err("must return error on 401/403 even with prior cached allow");
+            assert!(matches!(err, Error::Api(ref api) if api.status == status));
+            let may_err = entitlements
+                .may("org-1", "sso")
+                .expect_err("may must fail closed on 401/403");
+            assert!(matches!(may_err, Error::Api(ref api) if api.status == status));
+        }
+    }
+
+    #[test]
+    fn entitlements_warm_cache_serves_stale_on_503_and_network_error() {
+        for fail_status in [Some(503u16), None] {
+            let phase = Arc::new(Mutex::new("allow"));
+            let transport = PhaseTransport {
+                phase: Arc::clone(&phase),
+                fail_status,
+                calls: Arc::new(AtomicUsize::new(0)),
+            };
+            let client = client_with_transport(transport);
+            let entitlements = client.app().with_environment_id("env-1").entitlements();
+
+            let req = EntitlementCheckRequest {
+                feature: Some("sso".to_owned()),
+                ..EntitlementCheckRequest::default()
+            };
+            let first = entitlements
+                .check_cached("org-1", &req)
+                .expect("warm cache");
+            assert!(first.allowed);
+
+            expire_all(&entitlements);
+            *phase.lock().unwrap_or_else(|e| e.into_inner()) = "outage";
+
+            let stale = entitlements
+                .check_cached("org-1", &req)
+                .expect("warm cache should serve stale_cache_unavailable");
+            assert!(stale.allowed);
+            assert_eq!(stale.reason, "stale_cache_unavailable");
+            assert!(entitlements.may("org-1", "sso").expect("may stale cache"));
+        }
+    }
+
+    #[test]
+    fn entitlements_cold_cache_fails_closed_on_503_and_network_error() {
+        for fail_status in [Some(503u16), None] {
+            let phase = Arc::new(Mutex::new("outage"));
+            let transport = PhaseTransport {
+                phase: Arc::clone(&phase),
+                fail_status,
+                calls: Arc::new(AtomicUsize::new(0)),
+            };
+            let client = client_with_transport(transport);
+            let entitlements = client.app().with_environment_id("env-1").entitlements();
+
+            let req = EntitlementCheckRequest {
+                feature: Some("sso".to_owned()),
+                ..EntitlementCheckRequest::default()
+            };
+            assert!(entitlements.check_cached("org-1", &req).is_err());
+            assert!(entitlements.may("org-1", "sso").is_err());
+        }
     }
 }

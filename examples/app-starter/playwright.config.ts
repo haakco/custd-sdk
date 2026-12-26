@@ -1,15 +1,45 @@
-import { defineConfig, devices } from "@playwright/test";
+import type { PlaywrightTestConfig } from "@playwright/test";
 
-export default defineConfig({
+const baseURL = process.env.STARTER_BASE_URL ?? process.env.APP_BASE_URL ?? "http://127.0.0.1:4300";
+const isLiveMode = process.env.STARTER_E2E_MODE === "live";
+
+const config: PlaywrightTestConfig = {
   testDir: "./e2e",
-  timeout: 30_000,
-  fullyParallel: true,
+  timeout: 45_000,
+  fullyParallel: false,
+  workers: 1,
   use: {
-    baseURL: process.env.APP_BASE_URL ?? "http://127.0.0.1:4173",
+    baseURL,
     trace: "on-first-retry",
   },
+  ...(isLiveMode
+    ? {}
+    : {
+        webServer: {
+          command: "node ./e2e/run-e2e.mjs",
+          url: `${baseURL}/healthz`,
+          reuseExistingServer: !process.env.CI,
+          timeout: 60_000,
+        },
+      }),
   projects: [
-    { name: "desktop", use: { ...devices["Desktop Chrome"] } },
-    { name: "mobile", use: { ...devices["Pixel 7"] } },
+    {
+      name: "desktop",
+      use: {
+        browserName: "chromium",
+        viewport: { width: 1280, height: 720 },
+      },
+    },
+    {
+      name: "mobile",
+      use: {
+        browserName: "chromium",
+        viewport: { width: 412, height: 915 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
   ],
-});
+};
+
+export default config;

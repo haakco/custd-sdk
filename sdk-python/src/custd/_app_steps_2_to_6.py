@@ -73,6 +73,7 @@ from .app_notifications import (
     UpdateWebhookResponse,
     WebhookDelivery,
 )
+from .errors import RequestError, ValidationError
 
 if TYPE_CHECKING:
     from .client import CustdClient
@@ -133,13 +134,19 @@ class AppTeamsClient:
         )
 
     def remove_member(
-        self, organisation_id: str, membership_id: str, options: AdminRequestOptions | None = None
+        self,
+        organisation_id: str,
+        membership_id: str,
+        *,
+        actor_subject: str | None = None,
+        options: AdminRequestOptions | None = None,
     ) -> None:
         self._client.admin.auth_projects.remove_environment_org_member(
             _require_env(self._environment_id, "teams.remove_member"),
             organisation_id,
             membership_id,
             options=options,
+            actor_subject=actor_subject,
         )
 
     def list_principal_organisations(
@@ -186,8 +193,16 @@ class _EntitlementCacheEntry:
     expires_at: float
 
 
+def _is_transient_entitlement_error(exc: Exception) -> bool:
+    if isinstance(exc, (ValueError, ValidationError)):
+        return False
+    if isinstance(exc, RequestError):
+        return exc.unavailable
+    return True
+
+
 class AppEntitlementsClient:
-    """Plans, organisation plan assignments, and cached fail-open entitlement checks."""
+    """Plans, organisation plan assignments, and cached entitlement checks."""
 
     def __init__(
         self,
@@ -253,11 +268,15 @@ class AppEntitlementsClient:
         request: EntitlementCheckRequest,
         options: AdminRequestOptions | None = None,
     ) -> EntitlementCheckResponse:
-        """Cached fail-open entitlement check honoring ``cacheTtlSeconds``.
+        """Cached entitlement check honoring ``cacheTtlSeconds``.
 
-        When Custd is unreachable or errors, returns a stale cached decision or fails open
-        (``allowed=True, reason="fail_open_unavailable"``) so paying customers are never locked out.
+        On non-429 4xx HTTP errors (for example 401/403 revoked keys) or local validation errors,
+        never serves cached data and raises immediately. On transient availability failures
+        (network errors, timeouts, HTTP 429 or 5xx), returns a previously cached decision with
+        ``reason="stale_cache_unavailable"`` if one exists, or fails closed by raising on a cold
+        cache miss.
         """
+        _require_env(self._environment_id, "entitlements.check")
         key = "|".join(
             [
                 self._environment_id,
@@ -275,16 +294,14 @@ class AppEntitlementsClient:
             return cached.response
         try:
             response = self.check(organisation_id, request, options=options)
-        except Exception:
+        except Exception as exc:
+            if not _is_transient_entitlement_error(exc):
+                with self._lock:
+                    self._cache.pop(key, None)
+                raise
             if cached is not None:
-                return cached.response
-            return {
-                "allowed": True,
-                "reason": "fail_open_unavailable",
-                "planKey": "",
-                "status": "unknown",
-                "cacheTtlSeconds": 0,
-            }
+                return {**cached.response, "reason": "stale_cache_unavailable"}
+            raise
         ttl = int(response.get("cacheTtlSeconds", 0))
         if ttl > 0:
             with self._lock:
