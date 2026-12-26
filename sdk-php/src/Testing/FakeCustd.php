@@ -402,6 +402,9 @@ final class FakeCustd
         }
         $this->requests[] = new FakeRecordedRequest($upper, $url, $path, $lowerHeaders, $body);
 
+        if (self::refusesApplicationUser($path, $lowerHeaders['authorization'] ?? '')) {
+            return self::problemResponse(401, 'unauthorized', 'caller token is invalid or withdrawn');
+        }
         if ($upper === 'GET' && $path === '/.well-known/jwks.json') {
             $this->jwksFetches++;
 
@@ -423,6 +426,20 @@ final class FakeCustd
         }
 
         throw new FakeCustdUnsupportedRouteException($upper, $path);
+    }
+
+    /** Mirrors real Custd: these routes refuse an app user's own token and accept only a server credential. */
+    private static function refusesApplicationUser(string $path, string $authorization): bool
+    {
+        $parts = explode('.', $authorization);
+        if (preg_match('#^/(api/v1/admin|v1/notifications|api/v1/processing)/#', $path) !== 1 || count($parts) !== 3) {
+            return false;
+        }
+        $claims = json_decode((string) base64_decode(strtr($parts[1], '-_', '+/'), true), true);
+
+        return is_array($claims)
+            && is_array($claims['ext'] ?? null)
+            && ($claims['ext']['principal_kind'] ?? null) === 'application';
     }
 
     /**
