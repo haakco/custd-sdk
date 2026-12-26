@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { CredentialEntries } from "./credential-entries.js";
+import { credentialLockPath, lockCredential } from "./credential-lock.js";
 
 // Native sign-in for a hosted app's desktop and CLI clients, in Node only (import from
 // `@haakco/custd-sdk/native`; the browser entry never loads this module).
@@ -40,6 +41,13 @@ export interface NativeTokenStore {
   load(account: string): Promise<NativeStoredTokens | undefined>;
   save(account: string, tokens: NativeStoredTokens): Promise<void>;
   clear(account: string): Promise<void>;
+  /**
+   * Waits a bounded time for the account's lock and resolves with the function that releases it.
+   * {@link NativeSignIn} holds it while it reads the login, exchanges its refresh token and saves
+   * the answer. A store that other processes can reach offers it, and the lock must not outlive a
+   * process that dies; a store without it is locked inside this process only.
+   */
+  lockAccount?(account: string): Promise<() => void>;
 }
 
 /** Tokens in process memory. Explicit opt-in only, for tests and embeddings that own storage. */
@@ -78,17 +86,55 @@ export class KeychainNativeTokenStore implements NativeTokenStore {
 
   async load(account: string): Promise<NativeStoredTokens | undefined> {
     const encoded = (await this.#entries(account)).load();
-    if (encoded === undefined) return undefined;
-    return JSON.parse(encoded) as NativeStoredTokens;
+    return encoded === undefined ? undefined : decodeTokens(encoded);
   }
 
   async save(account: string, tokens: NativeStoredTokens): Promise<void> {
-    (await this.#entries(account)).save(JSON.stringify(tokens));
+    (await this.#entries(account)).save(encodeTokens(tokens));
   }
 
   async clear(account: string): Promise<void> {
     (await this.#entries(account)).clear();
   }
+
+  /** The lock that every Custd SDK on this machine shares for the account. */
+  lockAccount(account: string): Promise<() => void> {
+    return lockCredential(`${this.#service}\n${account}`, credentialLockPath(this.#service, account));
+  }
+}
+
+/** The format every Custd SDK shares; expiresAt is in whole Unix seconds. */
+function encodeTokens({ accessToken, refreshToken, expiresAtMs }: NativeStoredTokens): string {
+  return JSON.stringify({
+    accessToken,
+    refreshToken: refreshToken || undefined,
+    expiresAt: Math.floor(expiresAtMs / 1000),
+  });
+}
+
+/**
+ * Reads the shared format and what each SDK stored up to v3.203.0: this one kept milliseconds,
+ * Python kept fractions of a second and Rust used its own names. A credential that cannot be read
+ * counts as signed out: the next sign-in replaces it.
+ */
+function decodeTokens(encoded: string): NativeStoredTokens | undefined {
+  let stored: Record<string, unknown> | null;
+  try {
+    stored = JSON.parse(encoded) as Record<string, unknown> | null;
+  } catch {
+    return undefined;
+  }
+  const accessToken = stored?.accessToken ?? stored?.access_token;
+  const refreshToken = stored?.refreshToken ?? stored?.refresh_token;
+  const expiresAtMs = stored?.expiresAtMs;
+  const expiresAt =
+    stored?.expiresAt ?? stored?.expires_at_unix ?? (typeof expiresAtMs === "number" ? expiresAtMs / 1000 : undefined);
+  if (typeof accessToken !== "string" || accessToken === "" || typeof expiresAt !== "number") return undefined;
+  return {
+    accessToken,
+    refreshToken: typeof refreshToken === "string" && refreshToken !== "" ? refreshToken : undefined,
+    expiresAtMs: Math.floor(expiresAt) * 1000,
+  };
 }
 
 /** What a device-code sign-in shows the person: where to approve and the code to enter. */
@@ -110,6 +156,8 @@ export type NativeSignInConfig = {
 
 const DEFAULT_SCOPES = ["openid", "profile", "offline_access"];
 const REFRESH_SKEW_MS = 30_000;
+/** Bounds how long a refresh can hold the stored login's lock. */
+const TOKEN_REQUEST_TIMEOUT_MS = 30_000;
 /**
  * Larger than a real access token signed with a 4096-bit key, so the probe meets the same size
  * limits as the credential it stands for.
@@ -133,7 +181,6 @@ export class NativeSignIn {
   readonly #now: () => number;
   readonly #scopes: string[];
   readonly #timeoutMs: number;
-  #refreshing: Promise<string> | undefined;
 
   constructor(config: NativeSignInConfig) {
     this.#native = config.native;
@@ -168,21 +215,23 @@ export class NativeSignIn {
    * call {@link NativeSignIn.signInDevice} instead.
    */
   async signIn(announce: (authorizationUrl: string) => void): Promise<string> {
-    await this.#probeStore();
-    const stored = await this.#store.load(this.#account());
-    if (stored?.refreshToken) {
+    const accessToken = await this.#locked(async () => {
+      await this.#probeStore();
+      const stored = await this.#store.load(this.#account());
+      if (!stored?.refreshToken) return undefined;
       try {
-        return await this.#refresh(stored);
+        return await this.#refresh(stored, stored.refreshToken);
       } catch (error) {
-        if (!isInvalidGrantError(error)) throw error;
+        if (isInvalidGrantError(error)) return undefined;
+        throw error;
       }
-    }
-    return this.#signInBrowser(announce);
+    });
+    return accessToken ?? this.#signInBrowser(announce);
   }
 
   /** Device-code sign-in (RFC 8628) for machines with no browser. */
   async signInDevice(announce: (instructions: NativeDeviceInstructions) => void): Promise<string> {
-    await this.#probeStore();
+    await this.#locked(() => this.#probeStore());
     const metadata = await this.#getJson<{ device_authorization_endpoint?: string }>(
       `${trimSlash(this.#native.issuer)}/.well-known/openid-configuration`,
     );
@@ -213,7 +262,7 @@ export class NativeSignIn {
           device_code: authorization.device_code,
           client_id: this.#native.clientId,
         });
-        return this.#storeToken(token);
+        return this.#locked(() => this.#storeToken(token));
       } catch (error) {
         const code = oauthErrorCode(error);
         if (code === "authorization_pending") {
@@ -236,12 +285,10 @@ export class NativeSignIn {
   /** The current access token, refreshed first when it is expired or about to be. */
   async accessToken(): Promise<string> {
     const stored = await this.#store.load(this.#account());
-    if (!stored) throw new Error("custd: not signed in: call signIn first");
-    if (!this.#expiring(stored)) return stored.accessToken;
-    this.#refreshing ??= this.#refresh(stored).finally(() => {
-      this.#refreshing = undefined;
-    });
-    return await this.#refreshing;
+    if (stored && !this.#expiring(stored)) return stored.accessToken;
+    const accessToken = stored && (await this.#locked(() => this.#refreshLatest()));
+    if (!accessToken) throw new Error("custd: not signed in: call signIn first");
+    return accessToken;
   }
 
   /** Whether a credential is stored. It may still be expired; accessToken refreshes it. */
@@ -251,7 +298,18 @@ export class NativeSignIn {
 
   /** Signs out: clears the stored credential. */
   async signOut(): Promise<void> {
-    await this.#store.clear(this.#account());
+    await this.#locked(() => this.#store.clear(this.#account()));
+  }
+
+  async #locked<T>(work: () => Promise<T>): Promise<T> {
+    // Runs the work with the stored login's lock. Never held while a person is signing in.
+    const account = this.#account();
+    const release = await (this.#store.lockAccount?.(account) ?? lockCredential(account));
+    try {
+      return await work();
+    } finally {
+      release();
+    }
   }
 
   #account(): string {
@@ -262,29 +320,38 @@ export class NativeSignIn {
     return this.#now() + REFRESH_SKEW_MS >= stored.expiresAtMs;
   }
 
-  async #refresh(stored: NativeStoredTokens): Promise<string> {
-    const refreshToken = stored.refreshToken;
-    if (!refreshToken) throw new Error("custd: not signed in: call signIn first");
+  async #refreshLatest(): Promise<string | undefined> {
+    // Another session may have refreshed or signed out while this one waited for the lock.
+    const stored = await this.#store.load(this.#account());
+    if (!stored || !this.#expiring(stored)) return stored?.accessToken;
+    return stored.refreshToken ? this.#refresh(stored, stored.refreshToken) : undefined;
+  }
+
+  async #refresh(stored: NativeStoredTokens, refreshToken: string): Promise<string | undefined> {
+    // Exchanges the stored login's refresh token, with the lock held. The answer is saved only over
+    // that same login: a version of this SDK without the lock may have signed out or signed in
+    // meanwhile. Resolves with undefined when that left no usable login.
+    let token: TokenResponse | undefined;
+    let refusal: unknown;
     try {
-      const token = await this.#postForm<TokenResponse>(this.#native.tokenEndpoint, {
+      token = await this.#postForm<TokenResponse>(this.#native.tokenEndpoint, {
         grant_type: "refresh_token",
         refresh_token: refreshToken,
         client_id: this.#native.clientId,
       });
-      token.refresh_token ??= refreshToken;
-      return this.#storeToken(token);
     } catch (error) {
-      if (isInvalidGrantError(error)) {
-        const latest = await this.#store.load(this.#account());
-        if (latest && this.#wasRefreshedElsewhere(stored, latest)) {
-          return latest.accessToken;
-        }
-        if (latest?.refreshToken === refreshToken) {
-          await this.#store.clear(this.#account());
-        }
-      }
-      throw error;
+      if (!isInvalidGrantError(error)) throw error;
+      refusal = error;
     }
+    const latest = await this.#store.load(this.#account());
+    const unchanged = latest?.refreshToken === refreshToken;
+    if (token && unchanged) {
+      return this.#storeToken({ ...token, refresh_token: token.refresh_token ?? refreshToken });
+    }
+    if (latest && this.#wasRefreshedElsewhere(stored, latest)) return latest.accessToken;
+    if (token) return undefined;
+    if (unchanged) await this.#store.clear(this.#account());
+    throw refusal;
   }
 
   #probeAccount(): string {
@@ -327,6 +394,7 @@ export class NativeSignIn {
       resolveCallback = resolve;
       rejectCallback = reject;
     });
+    let timer: ReturnType<typeof setTimeout> | undefined;
     const server = createServer((request, response) => {
       const url = new URL(request.url ?? "/", "http://localhost");
       if (url.pathname !== "/callback") {
@@ -334,7 +402,7 @@ export class NativeSignIn {
         return;
       }
       if (url.searchParams.get("state") !== expectedState) {
-        rejectCallback(new Error("custd: sign-in callback state does not match"));
+        // Any page on this machine can call this address, so it must not end the sign-in.
         response.writeHead(400).end("sign-in failed");
         return;
       }
@@ -368,12 +436,11 @@ export class NativeSignIn {
         audience: this.#native.audience,
       });
       announce(`${this.#native.authorizationEndpoint}?${query.toString()}`);
-      const code = await Promise.race([
-        callback,
-        sleep(this.#timeoutMs).then((): string => {
-          throw new Error("custd: browser sign-in timed out waiting for the callback");
-        }),
-      ]);
+      timer = setTimeout(
+        () => rejectCallback(new Error("custd: browser sign-in timed out waiting for the callback")),
+        this.#timeoutMs,
+      );
+      const code = await callback;
       if (code === "") throw new Error("custd: sign-in callback carried no code");
       const token = await this.#postForm<TokenResponse>(this.#native.tokenEndpoint, {
         grant_type: "authorization_code",
@@ -382,8 +449,9 @@ export class NativeSignIn {
         client_id: this.#native.clientId,
         redirect_uri: redirectUri,
       });
-      return await this.#storeToken(token);
+      return await this.#locked(() => this.#storeToken(token));
     } finally {
+      clearTimeout(timer);
       server.close();
     }
   }
@@ -399,6 +467,7 @@ export class NativeSignIn {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
       body: new URLSearchParams(form).toString(),
+      signal: AbortSignal.timeout(TOKEN_REQUEST_TIMEOUT_MS),
     });
     const text = await response.text();
     if (!response.ok) {

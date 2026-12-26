@@ -1,7 +1,8 @@
 #![cfg(feature = "realtime")]
 
 use custd_sdk::{
-    AppRealtimeGrant, ChannelChange, RealtimeChannelConfig, RealtimeChannelSubscriber,
+    AppRealtimeGrant, ChannelChange, RealtimeChannelConfig, RealtimeChannelState,
+    RealtimeChannelSubscriber,
 };
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
@@ -802,4 +803,181 @@ async fn expired_and_repeated_grant_expired_enforce_spin_backoff() {
 
     subscriber.close().await;
     server.await.unwrap();
+}
+
+/// Lets the client settle, then moves its clock on.
+async fn skip(duration: Duration) {
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    tokio::time::pause();
+    tokio::time::advance(duration).await;
+    tokio::time::resume();
+}
+
+/// Accepts one connection up to a live subscription at `revision`; returns the subscribe frame.
+async fn accept_live(listener: &TcpListener, revision: i64) -> (WebSocketStream<TcpStream>, Value) {
+    let mut ws = accept_ready(listener).await;
+    let subscribe = read_json(&mut ws).await;
+    send_json(
+        &mut ws,
+        json!({"type": "subscribed", "subscription": "s1", "revision": revision}),
+    )
+    .await;
+    (ws, subscribe)
+}
+
+#[tokio::test]
+async fn unread_changes_block_neither_pings_nor_close_and_the_newest_is_kept() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/api/v1/realtime", listener.local_addr().unwrap());
+    let mut subscriber = spawn_with_counted_grants(url, "run.busy");
+    let (mut ws, _) = accept_live(&listener, 1).await;
+    for revision in 2..=200 {
+        send_json(
+            &mut ws,
+            json!({"type": "channel.changed", "subscription": "s1", "channel": "run.busy", "revision": revision}),
+        )
+        .await;
+    }
+    ws.send(Message::Ping("still there".into())).await.unwrap();
+    let answer = tokio::time::timeout(Duration::from_secs(2), ws.next()).await;
+    assert!(
+        matches!(answer, Ok(Some(Ok(Message::Pong(_))))),
+        "unread changes stopped the subscriber: {answer:?}"
+    );
+
+    let mut newest = None;
+    while newest != Some(200) {
+        let change = tokio::time::timeout(Duration::from_secs(2), subscriber.recv()).await;
+        newest = change
+            .expect("the newest change was lost")
+            .unwrap()
+            .revision;
+    }
+
+    for revision in 201..=400 {
+        send_json(
+            &mut ws,
+            json!({"type": "channel.changed", "subscription": "s1", "channel": "run.busy", "revision": revision}),
+        )
+        .await;
+    }
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    tokio::time::timeout(Duration::from_secs(3), subscriber.close())
+        .await
+        .expect("close must not wait for unread changes");
+}
+
+#[tokio::test]
+async fn a_connection_that_goes_silent_is_replaced() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/api/v1/realtime", listener.local_addr().unwrap());
+    let subscriber = spawn_with_counted_grants(url, "run.silent");
+    let accept = || tokio::time::timeout(Duration::from_secs(3), listener.accept());
+
+    // The server accepts the connection and never answers the upgrade.
+    let _no_upgrade = accept().await.unwrap().unwrap();
+    skip(Duration::from_secs(16)).await;
+
+    // The server never sends `ready`.
+    let (stream, _) = accept().await.expect("no upgrade: no new try").unwrap();
+    let mut no_ready = accept_async(stream).await.unwrap();
+    read_json(&mut no_ready).await;
+    skip(Duration::from_secs(16)).await;
+
+    // The server goes away after `subscribed`; it announces a heartbeat every 25 seconds.
+    let (mut ws, _) = accept_live(&listener, 1).await;
+    skip(Duration::from_secs(50)).await;
+    ws.send(Message::Ping("heartbeat".into())).await.unwrap();
+    skip(Duration::from_secs(50)).await;
+    assert!(
+        tokio::time::timeout(Duration::from_millis(300), listener.accept())
+            .await
+            .is_err(),
+        "a connection with heartbeats must stay"
+    );
+    skip(Duration::from_secs(20)).await;
+    accept_live(&listener, 2).await;
+    subscriber.close().await;
+}
+
+#[tokio::test]
+async fn a_grant_request_that_never_answers_is_tried_again() {
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&calls);
+    let config = RealtimeChannelConfig::new("ws://127.0.0.1:9/api/v1/realtime", "run.hung");
+    let subscriber = RealtimeChannelSubscriber::spawn(config, move || {
+        counted.fetch_add(1, Ordering::SeqCst);
+        std::future::pending::<Result<AppRealtimeGrant, String>>()
+    });
+    skip(Duration::from_secs(16)).await;
+    skip(Duration::from_secs(2)).await;
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(calls.load(Ordering::SeqCst), 2);
+    subscriber.close().await;
+}
+
+#[tokio::test]
+async fn subscription_limit_keeps_the_grant_and_waits_minutes() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/api/v1/realtime", listener.local_addr().unwrap());
+    let subscriber = spawn_with_counted_grants(url, "run.limit");
+    let mut ws = accept_ready(&listener).await;
+    read_json(&mut ws).await;
+    send_json(
+        &mut ws,
+        json!({"type": "refused", "subscription": "s1", "code": "subscription_limit"}),
+    )
+    .await;
+    assert_eq!(read_json(&mut ws).await["type"], "unsubscribe");
+    skip(Duration::from_secs(110)).await;
+    let early = tokio::time::timeout(Duration::from_millis(300), listener.accept()).await;
+    assert!(early.is_err(), "the next try must wait minutes");
+
+    skip(Duration::from_secs(200)).await;
+    let (_ws, subscribe) = accept_live(&listener, 1).await;
+    assert_eq!(subscribe["grant"], "v1.g1", "the grant is still good");
+    subscriber.close().await;
+}
+
+#[tokio::test]
+async fn state_follows_the_connection_without_reading_changes() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/api/v1/realtime", listener.local_addr().unwrap());
+    let subscriber = spawn_with_counted_grants(url, "run.state");
+    let mut states = subscriber.state_changes();
+    assert_eq!(subscriber.state(), RealtimeChannelState::Connecting);
+
+    let (mut ws, _) = accept_live(&listener, 1).await;
+    wait_for_state(&mut states, RealtimeChannelState::Live).await;
+    send_json(
+        &mut ws,
+        json!({"type": "refused", "subscription": "s1", "code": "grant_refused"}),
+    )
+    .await;
+    wait_for_state(&mut states, RealtimeChannelState::Down).await;
+    read_json(&mut ws).await;
+    send_json(&mut ws, json!({"type": "subscribed", "subscription": "s1"})).await;
+    wait_for_state(&mut states, RealtimeChannelState::Live).await;
+
+    drop(ws);
+    wait_for_state(&mut states, RealtimeChannelState::Down).await;
+    let (_ws, _) = accept_live(&listener, 2).await;
+    wait_for_state(&mut states, RealtimeChannelState::Live).await;
+    assert_eq!(subscriber.state(), RealtimeChannelState::Live);
+
+    subscriber.close().await;
+    assert_eq!(*states.borrow(), RealtimeChannelState::Down);
+}
+
+async fn wait_for_state(
+    states: &mut tokio::sync::watch::Receiver<RealtimeChannelState>,
+    want: RealtimeChannelState,
+) {
+    tokio::time::timeout(
+        Duration::from_secs(3),
+        states.wait_for(|state| *state == want),
+    )
+    .await
+    .unwrap_or_else(|_| panic!("never {want:?}"))
+    .unwrap();
 }

@@ -19,6 +19,8 @@ const MIN_REFUSED_RETRY_MS = 2 * 60000;
 const MAX_REFUSED_RETRY_MS = 5 * 60000;
 /** How long a subscribed connection must stay open before its earlier failures are forgotten. */
 const STABLE_CONNECTION_MS = 10000;
+/** How long a grant request, or a new connection until the server's `ready`, may take. */
+const ANSWER_TIMEOUT_MS = 15000;
 export class AppPushChannel {
     constructor(url, createSocket, random = Math.random) {
         this.url = url;
@@ -30,6 +32,7 @@ export class AppPushChannel {
         this.refusedRetries = 0;
         this.forceFreshHello = false;
         this.retries = 0;
+        this.maxSubscriptions = Number.POSITIVE_INFINITY;
         this.connectingGrant = false;
         this.nextName = 0;
     }
@@ -44,8 +47,13 @@ export class AppPushChannel {
             target,
             events,
             grantRetries: 0,
+            hasPlace: false,
+            limitedUntil: 0,
             active: true,
         };
+        // Only limited channels were left, so the reconnect was waiting for them.
+        if (this.limitedForMs() > 0)
+            this.clearRetry();
         this.entries.set(entry.name, entry);
         if (this.refused) {
             this.refused = false;
@@ -58,7 +66,7 @@ export class AppPushChannel {
             this.clearRetry();
         }
         if (this.ready)
-            void this.subscribeChannel(entry);
+            this.fillPlaces();
         else
             this.connect();
         return () => this.unwatch(entry);
@@ -72,6 +80,8 @@ export class AppPushChannel {
             this.sendFrame({ type: "unsubscribe", subscription: entry.name });
         if (this.entries.size === 0)
             this.disconnect();
+        else if (this.ready)
+            this.fillPlaces();
     }
     connect() {
         if (this.socket || this.retryTimer || this.refused || this.entries.size === 0 || this.connectingGrant)
@@ -125,6 +135,10 @@ export class AppPushChannel {
             return;
         }
         this.socket = socket;
+        this.readyTimer = setTimeout(() => {
+            this.closed(socket, CLOSE_TRY_AGAIN_LATER);
+            socket.close();
+        }, ANSWER_TIMEOUT_MS);
         socket.onopen = () => {
             if (this.socket !== socket)
                 return;
@@ -141,6 +155,7 @@ export class AppPushChannel {
     disconnect() {
         this.clearRetry();
         this.clearStableTimer();
+        this.clearReadyTimer();
         this.connectingGrant = false;
         const socket = this.socket;
         this.socket = undefined;
@@ -162,9 +177,14 @@ export class AppPushChannel {
         if (frame.type === "ready") {
             this.ready = true;
             this.forceFreshHello = false;
-            for (const entry of this.entries.values()) {
-                void this.subscribeChannel(entry);
-            }
+            this.clearReadyTimer();
+            this.maxSubscriptions =
+                typeof frame.maxSubscriptions === "number" && frame.maxSubscriptions > 0
+                    ? frame.maxSubscriptions
+                    : Number.POSITIVE_INFINITY;
+            for (const entry of this.entries.values())
+                entry.hasPlace = false;
+            this.fillPlaces();
             return;
         }
         const entry = typeof frame.subscription === "string" ? this.entries.get(frame.subscription) : undefined;
@@ -186,6 +206,18 @@ export class AppPushChannel {
         else if (frame.type === "channel.changed") {
             entry.events.changed({ reason: "pushed", revision });
         }
+        else if (frame.type === "refused" && frame.code === "duplicate_subscription") {
+            entry.events.pushed(true);
+            this.scheduleRenew(entry);
+        }
+        else if (frame.type === "refused" && frame.code === "subscription_limit") {
+            // The grant is good, and another channel would be refused as well: only waiting helps.
+            this.clearRenewTimer(entry);
+            entry.hasPlace = false;
+            entry.limitedUntil = Date.now() + this.slowRetryDelay();
+            entry.events.pushed(false);
+            this.scheduleLimitedRetry(entry);
+        }
         else if (frame.type === "refused") {
             this.clearRenewTimer(entry);
             entry.grant = undefined;
@@ -199,10 +231,32 @@ export class AppPushChannel {
             }
         }
     }
+    /** Subscribes waiting channels while the connection has places; the rest keep polling. */
+    fillPlaces() {
+        let used = [...this.entries.values()].filter((entry) => entry.hasPlace).length;
+        for (const entry of this.entries.values()) {
+            if (entry.hasPlace || entry.grantRetryTimer !== undefined)
+                continue;
+            if (entry.limitedUntil > Date.now()) {
+                entry.events.pushed(false);
+                this.scheduleLimitedRetry(entry);
+            }
+            else if (used < this.maxSubscriptions) {
+                used += 1;
+                entry.hasPlace = true;
+                void this.subscribeChannel(entry);
+            }
+            else {
+                entry.events.pushed(false);
+            }
+        }
+    }
     async subscribeChannel(entry, forceFresh = false) {
         this.clearGrantRetryTimer(entry);
+        const socket = this.socket;
         const grant = await this.ensureGrant(entry, forceFresh);
-        if (!entry.active || !this.ready)
+        // A newer connection subscribes the channel itself.
+        if (!entry.active || !this.ready || this.socket !== socket)
             return;
         if (!grant) {
             entry.events.pushed(false);
@@ -219,8 +273,9 @@ export class AppPushChannel {
     async renewChannel(entry) {
         if (!entry.active || !this.ready)
             return;
+        const socket = this.socket;
         const grant = await this.ensureGrant(entry, true);
-        if (!entry.active || !this.ready)
+        if (!entry.active || !this.ready || this.socket !== socket)
             return;
         if (!grant) {
             // Keep polling/retrying grant fetch before expiry; if it expires, `grant_expired` also recovers.
@@ -242,8 +297,7 @@ export class AppPushChannel {
         }
         if (entry.grantInFlight)
             return entry.grantInFlight;
-        const promise = entry.target
-            .getGrant()
+        const promise = withinTime(ANSWER_TIMEOUT_MS, () => entry.target.getGrant())
             .then((grant) => {
             if (entry.active)
                 entry.grant = grant;
@@ -298,16 +352,25 @@ export class AppPushChannel {
             void this.renewChannel(entry);
         }, delay);
     }
+    /** Gives the channel's place to a waiting one and asks for it again, with a new grant, later. */
     scheduleGrantRetry(entry) {
         this.clearGrantRetryTimer(entry);
         if (!entry.active || !this.ready)
             return;
-        const delay = this.jitteredDelay(entry.grantRetries);
+        entry.grant = undefined;
+        entry.hasPlace = false;
+        this.schedulePlaceRetry(entry, this.jitteredDelay(entry.grantRetries));
         entry.grantRetries += 1;
+        this.fillPlaces();
+    }
+    scheduleLimitedRetry(entry) {
+        this.schedulePlaceRetry(entry, entry.limitedUntil - Date.now());
+    }
+    schedulePlaceRetry(entry, delay) {
         entry.grantRetryTimer = setTimeout(() => {
             entry.grantRetryTimer = undefined;
-            if (entry.active && this.ready)
-                void this.subscribeChannel(entry, true);
+            if (this.ready)
+                this.fillPlaces();
         }, delay);
     }
     closed(socket, code) {
@@ -319,6 +382,7 @@ export class AppPushChannel {
         this.helloEntry = undefined;
         this.ready = false;
         this.clearStableTimer();
+        this.clearReadyTimer();
         for (const entry of this.entries.values()) {
             this.clearChannelTimers(entry);
             entry.events.pushed(false);
@@ -348,9 +412,17 @@ export class AppPushChannel {
         }, delay);
     }
     reconnectDelay() {
-        if (this.refusedRetries <= MAX_REFUSED_RETRIES)
-            return this.jitteredDelay(this.retries);
+        const delay = this.refusedRetries <= MAX_REFUSED_RETRIES ? this.jitteredDelay(this.retries) : this.slowRetryDelay();
+        return Math.max(delay, this.limitedForMs());
+    }
+    slowRetryDelay() {
         return MIN_REFUSED_RETRY_MS + Math.floor(this.random() * (MAX_REFUSED_RETRY_MS - MIN_REFUSED_RETRY_MS));
+    }
+    /** How long no channel may subscribe; the server closes a connection without subscriptions. */
+    limitedForMs() {
+        if (this.entries.size === 0)
+            return 0;
+        return Math.min(...[...this.entries.values()].map((entry) => entry.limitedUntil)) - Date.now();
     }
     /**
      * Forgets earlier failures only once a subscribed connection has stayed open. A server that
@@ -369,6 +441,11 @@ export class AppPushChannel {
         if (this.stableTimer !== undefined)
             clearTimeout(this.stableTimer);
         this.stableTimer = undefined;
+    }
+    clearReadyTimer() {
+        if (this.readyTimer !== undefined)
+            clearTimeout(this.readyTimer);
+        this.readyTimer = undefined;
     }
     boundedBackoffDelay(attempt) {
         return Math.min(MIN_RETRY_MS * 2 ** Math.min(attempt, 30), MAX_RETRY_MS);
@@ -435,6 +512,13 @@ export function appRealtimeUrl(apiBaseUrl) {
 export function globalWebSocketFactory() {
     const WebSocketClass = globalThis.WebSocket;
     return WebSocketClass ? (url) => new WebSocketClass(url) : undefined;
+}
+/** Runs the work and rejects when it throws, fails or takes too long. */
+export function withinTime(limitMs, work) {
+    return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`custd: no answer after ${limitMs} ms`)), limitMs);
+        new Promise((settle) => settle(work())).then(resolve, reject).finally(() => clearTimeout(timer));
+    });
 }
 function parseFrame(data) {
     if (typeof data !== "string")

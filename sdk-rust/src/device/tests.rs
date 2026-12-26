@@ -125,7 +125,7 @@ fn run(
 ) -> (Result<DeviceToken>, FakeTransport, FakeClock) {
     let transport = FakeTransport::new(answers);
     let clock = FakeClock::new();
-    let result = login().run_with(&transport, &clock, |_| {});
+    let result = login().run_with(&transport, &clock, None, |_| {});
     (result, transport, clock)
 }
 
@@ -145,7 +145,7 @@ fn polls_at_the_provider_pace_until_approved() {
     let clock = FakeClock::new();
     let mut shown = None;
     let token = login()
-        .run_with(&transport, &clock, |i| shown = Some(i.clone()))
+        .run_with(&transport, &clock, None, |i| shown = Some(i.clone()))
         .unwrap();
 
     assert_eq!(token.access_token, "at-1");

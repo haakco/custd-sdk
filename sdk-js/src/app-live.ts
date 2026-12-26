@@ -1,6 +1,12 @@
 import type { AppRealtimeGrant } from "./admin-app-realtime.js";
 import type { AppItemError } from "./app-items.js";
-import { AppPushChannel, type AppWebSocketFactory, appRealtimeUrl, globalWebSocketFactory } from "./app-push.js";
+import {
+  AppPushChannel,
+  type AppWebSocketFactory,
+  appRealtimeUrl,
+  globalWebSocketFactory,
+  withinTime,
+} from "./app-push.js";
 
 // Realtime channel watching with automatic polling fallback. Push replaces the fast polling timer
 // while keeping a slow safety poll; whenever the socket is down or grant issuance fails, polling
@@ -63,6 +69,7 @@ export const APP_LIVE_DEFAULT_INTERVAL_MS = 5000;
 /** The safety poll interval while pushed changes carry a watch. */
 export const APP_LIVE_PUSHED_INTERVAL_MS = 60_000;
 const DEFAULT_MAX_BACKOFF_MS = 60_000;
+const DEFAULT_LOAD_TIMEOUT_MS = 30_000;
 
 function pageHidden(): boolean {
   return globalThis.document?.hidden === true;
@@ -112,8 +119,11 @@ export type WatchChannelOptions = {
   channel: string;
   /** Fetches a short-lived listen-only grant from the app's own API. */
   getGrant: () => Promise<AppRealtimeGrant>;
-  /** Called whenever the channel may have changed (push, reconnect, safety poll, or fallback poll). */
-  onChange: (event: AppChannelChangeEvent) => void | Promise<void>;
+  /**
+   * Called whenever the channel may have changed (push, reconnect, safety poll, or fallback poll).
+   * `watchChannel` aborts the signal when the load takes longer than `loadTimeoutMs` or the watch stops.
+   */
+  onChange: (event: AppChannelChangeEvent, signal?: AbortSignal) => void | Promise<void>;
   /** Optional listener notified when delivery mode switches between push (`live`) and polling (`polling`). */
   onStateChange?: (state: AppChannelWatchState) => void;
   /** Realtime WebSocket URL (`wss://.../api/v1/realtime`). Overrides `apiBaseUrl`. */
@@ -130,6 +140,8 @@ export type WatchChannelOptions = {
   safetyPollIntervalMs?: number;
   /** Longest wait between retries when `onChange` rejects. Default 60000ms. */
   maxBackoffMs?: number;
+  /** How long `onChange` may take before it counts as failed and is retried. Default 30000ms. */
+  loadTimeoutMs?: number;
   /** Optional RNG for jittered reconnect/grant-retry backoff (deterministic tests). */
   random?: () => number;
 };
@@ -145,6 +157,7 @@ export function watchChannel(options: WatchChannelOptions): AppChannelWatchHandl
   const pollIntervalMs = options.pollIntervalMs ?? APP_LIVE_DEFAULT_INTERVAL_MS;
   const safetyPollIntervalMs = options.safetyPollIntervalMs ?? APP_LIVE_PUSHED_INTERVAL_MS;
   const maxBackoffMs = options.maxBackoffMs ?? DEFAULT_MAX_BACKOFF_MS;
+  const loadTimeoutMs = options.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS;
   const pushChannel = resolveChannelPush(options);
 
   let stopped = false;
@@ -153,6 +166,7 @@ export function watchChannel(options: WatchChannelOptions): AppChannelWatchHandl
   let lastRevision: number | undefined;
   let failures = 0;
   let inFlight = false;
+  let loading: AbortController | undefined;
   let pending: { reason: AppChannelChangeReason; revision?: number } | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
 
@@ -170,7 +184,8 @@ export function watchChannel(options: WatchChannelOptions): AppChannelWatchHandl
   const schedule = () => {
     clearTimer();
     if (stopped || pageHidden()) return;
-    const interval = pushed ? Math.max(safetyPollIntervalMs, pollIntervalMs) : pollIntervalMs;
+    // A failed load is retried from the poll interval: push says nothing about a load that is due.
+    const interval = pushed && failures === 0 ? Math.max(safetyPollIntervalMs, pollIntervalMs) : pollIntervalMs;
     const delay = Math.min(interval * 2 ** failures, Math.max(maxBackoffMs, interval));
     const reason: AppChannelChangeReason = pushed ? "safety_poll" : "poll";
     timer = setTimeout(() => {
@@ -187,12 +202,15 @@ export function watchChannel(options: WatchChannelOptions): AppChannelWatchHandl
     }
     clearTimer();
     inFlight = true;
+    const controller = new AbortController();
+    loading = controller;
+    const event: AppChannelChangeEvent =
+      revision === undefined ? { channel: options.channel, reason } : { channel: options.channel, reason, revision };
     try {
-      await options.onChange(
-        revision === undefined ? { channel: options.channel, reason } : { channel: options.channel, reason, revision },
-      );
+      await withinTime(loadTimeoutMs, () => options.onChange(event, controller.signal));
       failures = 0;
-    } catch {
+    } catch (error) {
+      controller.abort(error);
       failures += 1;
     } finally {
       inFlight = false;
@@ -267,6 +285,7 @@ export function watchChannel(options: WatchChannelOptions): AppChannelWatchHandl
       if (stopped) return;
       stopped = true;
       clearTimer();
+      if (inFlight) loading?.abort();
       globalThis.document?.removeEventListener("visibilitychange", onVisibility);
       globalThis.removeEventListener?.("online", onOnline);
       stopPush?.();

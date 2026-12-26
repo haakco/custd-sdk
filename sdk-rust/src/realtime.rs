@@ -2,7 +2,8 @@
 //!
 //! Connects with a listen-only grant (`{"type":"hello","mode":"app","grant":"..."}`), subscribes to
 //! a named channel, renews the grant automatically at ~80% of its lifetime, recovers from
-//! `grant_expired`, and reconnects with full-jittered exponential backoff.
+//! `grant_expired`, and reconnects with full-jittered exponential backoff. A connection that goes
+//! silent is replaced too.
 
 use std::future::Future;
 use std::time::{Duration, SystemTime};
@@ -10,7 +11,7 @@ use std::time::{Duration, SystemTime};
 use futures_util::{SinkExt, StreamExt};
 use ring::rand::{SecureRandom, SystemRandom};
 use serde::{Deserialize, Serialize};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio_tungstenite::connect_async;
 use tokio_tungstenite::tungstenite::Message;
 use tokio_tungstenite::tungstenite::protocol::CloseFrame;
@@ -37,6 +38,13 @@ const MAX_REFUSED_RETRY_MS: u64 = 5 * 60_000;
 const STABLE_SUBSCRIPTION: Duration = Duration::from_secs(10);
 const GRANT_REUSE_MARGIN: Duration = Duration::from_secs(1);
 const MIN_SPIN_BACKOFF_MS: u64 = 1000;
+/// How long a grant request, connecting, the server's `ready` or one write may take.
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(15);
+const CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+/// The server's ping interval when `ready` names none.
+const DEFAULT_HEARTBEAT_SECONDS: u64 = 25;
+/// Unread changes to keep. Past this the newest change replaces the one before it.
+const MAX_UNREAD_CHANGES: usize = 64;
 
 /// Derives the `ws://` or `wss://` realtime WebSocket URL from a Custd API base URL.
 pub fn app_realtime_url(api_base_url: &str) -> Result<String> {
@@ -93,9 +101,22 @@ impl RealtimeChannelConfig {
     }
 }
 
+/// Whether changes are arriving, from [`RealtimeChannelSubscriber::state`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RealtimeChannelState {
+    /// The first connection is being made.
+    Connecting,
+    /// The channel is subscribed: changes arrive as they happen.
+    Live,
+    /// The connection, the grant or the subscription failed, or the subscriber stopped. It keeps
+    /// trying until it is closed; poll until it is live again.
+    Down,
+}
+
 /// Background WebSocket subscriber for one Custd app realtime channel.
 pub struct RealtimeChannelSubscriber {
     changes: mpsc::Receiver<ChannelChange>,
+    state: watch::Receiver<RealtimeChannelState>,
     shutdown_tx: Option<oneshot::Sender<()>>,
     task: Option<tokio::task::JoinHandle<()>>,
 }
@@ -111,17 +132,40 @@ impl RealtimeChannelSubscriber {
         Fut: Future<Output = std::result::Result<AppRealtimeGrant, E>> + Send + 'static,
         E: std::fmt::Display + Send + 'static,
     {
-        let (tx, rx) = mpsc::channel(64);
+        let (tx, rx) = mpsc::channel(MAX_UNREAD_CHANGES);
+        let (state_tx, state) = watch::channel(RealtimeChannelState::Connecting);
         let (shutdown_tx, shutdown_rx) = oneshot::channel();
-        let task = tokio::spawn(run_subscriber(config, get_grant, tx, shutdown_rx));
+        let task = tokio::spawn(run_subscriber(
+            config,
+            get_grant,
+            tx,
+            StateReporter(state_tx),
+            shutdown_rx,
+        ));
         Self {
             changes: rx,
+            state,
             shutdown_tx: Some(shutdown_tx),
             task: Some(task),
         }
     }
 
+    /// The state right now.
+    pub fn state(&self) -> RealtimeChannelState {
+        *self.state.borrow()
+    }
+
+    /// Watches the state apart from [`recv`](Self::recv), so both fit in one `tokio::select!`.
+    ///
+    /// Only the newest state is kept, so a slow reader never holds the subscriber up. Its
+    /// `changed()` fails once the subscriber has stopped.
+    pub fn state_changes(&self) -> watch::Receiver<RealtimeChannelState> {
+        self.state.clone()
+    }
+
     /// Receives the next channel change notification, or `None` once the subscriber stops.
+    ///
+    /// A reader that falls far behind misses revisions in between, never the newest one.
     pub async fn recv(&mut self) -> Option<ChannelChange> {
         self.changes.recv().await
     }
@@ -141,6 +185,52 @@ impl Drop for RealtimeChannelSubscriber {
     fn drop(&mut self) {
         if let Some(tx) = self.shutdown_tx.take() {
             let _ = tx.send(());
+        }
+    }
+}
+
+/// Publishes the state and, when the background task ends for any reason, `Down`.
+struct StateReporter(watch::Sender<RealtimeChannelState>);
+
+impl StateReporter {
+    fn set(&self, state: RealtimeChannelState) {
+        self.0.send_if_modified(|current| {
+            let changed = *current != state;
+            *current = state;
+            changed
+        });
+    }
+}
+
+impl Drop for StateReporter {
+    fn drop(&mut self) {
+        self.set(RealtimeChannelState::Down);
+    }
+}
+
+/// Hands changes to the reader without ever waiting for it.
+struct ChangeQueue {
+    tx: mpsc::Sender<ChannelChange>,
+    /// The newest change, while the reader is too far behind to take it.
+    overflow: Option<ChannelChange>,
+}
+
+impl ChangeQueue {
+    fn push(&mut self, change: ChannelChange) {
+        if self.overflow.is_some() {
+            self.overflow = Some(change);
+        } else if let Err(mpsc::error::TrySendError::Full(change)) = self.tx.try_send(change) {
+            self.overflow = Some(change);
+        }
+    }
+
+    /// Delivers the overflow once the reader has room; waits forever when there is none.
+    async fn flush(&mut self) {
+        if self.overflow.is_none() {
+            std::future::pending::<()>().await;
+        }
+        if let (Ok(permit), Some(change)) = (self.tx.reserve().await, self.overflow.take()) {
+            permit.send(change);
         }
     }
 }
@@ -170,12 +260,15 @@ struct ServerFrame {
     channel: Option<String>,
     revision: Option<i64>,
     code: Option<String>,
+    #[serde(rename = "heartbeatSeconds")]
+    heartbeat_seconds: Option<u64>,
 }
 
 async fn run_subscriber<F, Fut, E>(
     config: RealtimeChannelConfig,
     get_grant: F,
     changes_tx: mpsc::Sender<ChannelChange>,
+    state: StateReporter,
     mut shutdown_rx: oneshot::Receiver<()>,
 ) where
     F: Fn() -> Fut + Send + Sync + 'static,
@@ -183,12 +276,17 @@ async fn run_subscriber<F, Fut, E>(
     E: std::fmt::Display + Send + 'static,
 {
     let rng = SystemRandom::new();
+    let mut changes = ChangeQueue {
+        tx: changes_tx,
+        overflow: None,
+    };
     let mut cached_grant: Option<AppRealtimeGrant> = None;
     let mut connect_attempts: u32 = 0;
     let mut refused_retries: u32 = 0;
+    let mut grant_retries: u32 = 0;
 
     loop {
-        if shutdown_rx.try_recv().is_ok() || changes_tx.is_closed() {
+        if shutdown_rx.try_recv().is_ok() || changes.tx.is_closed() {
             return;
         }
 
@@ -202,6 +300,7 @@ async fn run_subscriber<F, Fut, E>(
                     g
                 }
                 FetchOutcome::Failed => {
+                    state.set(RealtimeChannelState::Down);
                     let delay = jittered_backoff(
                         &rng,
                         config.min_retry_ms,
@@ -220,12 +319,13 @@ async fn run_subscriber<F, Fut, E>(
         let connect_result = tokio::select! {
             biased;
             _ = &mut shutdown_rx => return,
-            res = connect_async(&config.url) => res,
+            res = tokio::time::timeout(ANSWER_TIMEOUT, connect_async(&config.url)) => res,
         };
 
         let (mut ws, _) = match connect_result {
-            Ok(pair) => pair,
-            Err(_) => {
+            Ok(Ok(pair)) => pair,
+            Ok(Err(_)) | Err(_) => {
+                state.set(RealtimeChannelState::Down);
                 let delay = jittered_backoff(
                     &rng,
                     config.min_retry_ms,
@@ -251,6 +351,7 @@ async fn run_subscriber<F, Fut, E>(
         .await
         .is_err()
         {
+            state.set(RealtimeChannelState::Down);
             let delay = jittered_backoff(
                 &rng,
                 config.min_retry_ms,
@@ -265,7 +366,9 @@ async fn run_subscriber<F, Fut, E>(
         }
 
         let mut subscribed = false;
-        let mut grant_retries: u32 = 0;
+        let mut limited = false;
+        let mut idle_limit: Option<Duration> = None;
+        let mut silent_until = tokio::time::Instant::now() + ANSWER_TIMEOUT;
         let mut grant_expired_retries: u32 = 0;
         let mut stable_deadline: Option<tokio::time::Instant> = None;
         let mut zero_remaining_retries: u32 = 0;
@@ -287,6 +390,7 @@ async fn run_subscriber<F, Fut, E>(
                     stable_deadline = None;
                     connect_attempts = 0;
                     refused_retries = 0;
+                    grant_retries = 0;
                     grant_expired_retries = 0;
                 }
                 () = renew_fut => {
@@ -367,7 +471,11 @@ async fn run_subscriber<F, Fut, E>(
                         }
                     }
                 }
+                () = changes.flush() => {}
                 msg = ws.next() => {
+                    if let Some(limit) = idle_limit {
+                        silent_until = tokio::time::Instant::now() + limit;
+                    }
                     match msg {
                         Some(Ok(Message::Text(text))) => {
                             let Ok(frame) = serde_json::from_str::<ServerFrame>(&text) else {
@@ -375,6 +483,9 @@ async fn run_subscriber<F, Fut, E>(
                             };
                             match frame.frame_type.as_deref() {
                                 Some("ready") => {
+                                    let limit = idle_limit_for(frame.heartbeat_seconds);
+                                    idle_limit = Some(limit);
+                                    silent_until = tokio::time::Instant::now() + limit;
                                     if send_json(
                                         &mut ws,
                                         &ClientFrame::Subscribe {
@@ -393,7 +504,6 @@ async fn run_subscriber<F, Fut, E>(
                                     subscribed = true;
                                     stable_deadline =
                                         Some(tokio::time::Instant::now() + STABLE_SUBSCRIPTION);
-                                    grant_retries = 0;
                                     subscribe_retry_deadline = None;
                                     renew_deadline = Some(next_renew_instant(
                                         &active_grant,
@@ -402,31 +512,28 @@ async fn run_subscriber<F, Fut, E>(
                                         config.max_retry_ms,
                                         &mut zero_remaining_retries,
                                     ));
-                                    if changes_tx
-                                        .send(ChannelChange {
-                                            channel: config.channel.clone(),
-                                            revision: frame.revision,
-                                        })
-                                        .await
-                                        .is_err()
-                                    {
-                                        return;
-                                    }
+                                    state.set(RealtimeChannelState::Live);
+                                    changes.push(ChannelChange {
+                                        channel: config.channel.clone(),
+                                        revision: frame.revision,
+                                    });
                                 }
                                 Some("channel.changed") if frame.subscription.as_deref() == Some(SUBSCRIPTION_ID) => {
                                     let channel = frame.channel.unwrap_or_else(|| config.channel.clone());
-                                    if changes_tx
-                                        .send(ChannelChange {
-                                            channel,
-                                            revision: frame.revision,
-                                        })
-                                        .await
-                                        .is_err()
-                                    {
-                                        return;
-                                    }
+                                    changes.push(ChannelChange {
+                                        channel,
+                                        revision: frame.revision,
+                                    });
                                 }
                                 Some("refused") if frame.subscription.as_deref() == Some(SUBSCRIPTION_ID) => {
+                                    state.set(RealtimeChannelState::Down);
+                                    if frame.code.as_deref() == Some("subscription_limit") {
+                                        // The grant is good; only waiting for another
+                                        // subscriber to leave helps.
+                                        limited = true;
+                                        close_gracefully(&mut ws).await;
+                                        break;
+                                    }
                                     subscribed = false;
                                     stable_deadline = None;
                                     renew_deadline = None;
@@ -513,10 +620,13 @@ async fn run_subscriber<F, Fut, E>(
                         Some(Err(_)) | None => break,
                     }
                 }
+                // Last, so a message that already arrived counts before the connection is given up.
+                () = tokio::time::sleep_until(silent_until) => break,
             }
         }
 
-        let delay = if refused_retries > MAX_REFUSED_RETRIES {
+        state.set(RealtimeChannelState::Down);
+        let delay = if limited || refused_retries > MAX_REFUSED_RETRIES {
             slow_retry_delay(&rng)
         } else {
             jittered_backoff(
@@ -544,19 +654,31 @@ async fn close_gracefully<S>(ws: &mut S)
 where
     S: SinkExt<Message> + Unpin,
 {
-    let _ = send_json(
-        ws,
-        &ClientFrame::Unsubscribe {
-            subscription: SUBSCRIPTION_ID,
-        },
-    )
-    .await;
-    let _ = ws
-        .send(Message::Close(Some(CloseFrame {
-            code: CloseCode::Normal,
-            reason: "subscriber closed".into(),
-        })))
+    let goodbye = async {
+        let _ = send_json(
+            ws,
+            &ClientFrame::Unsubscribe {
+                subscription: SUBSCRIPTION_ID,
+            },
+        )
         .await;
+        let _ = ws
+            .send(Message::Close(Some(CloseFrame {
+                code: CloseCode::Normal,
+                reason: "subscriber closed".into(),
+            })))
+            .await;
+    };
+    // Dropping the connection ends it as well, so a peer that stopped reading holds nothing up.
+    let _ = tokio::time::timeout(CLOSE_TIMEOUT, goodbye).await;
+}
+
+/// How long the server may stay silent: two missed heartbeats and some slack.
+fn idle_limit_for(heartbeat_seconds: Option<u64>) -> Duration {
+    let heartbeat = heartbeat_seconds
+        .filter(|seconds| *seconds > 0)
+        .unwrap_or(DEFAULT_HEARTBEAT_SECONDS);
+    Duration::from_secs(heartbeat.min(3600)) * 5 / 2
 }
 
 enum FetchOutcome {
@@ -576,9 +698,9 @@ where
     tokio::select! {
         biased;
         _ = shutdown_rx => FetchOutcome::Shutdown,
-        res = get_grant() => match res {
-            Ok(grant) => FetchOutcome::Grant(grant),
-            Err(_) => FetchOutcome::Failed,
+        res = tokio::time::timeout(ANSWER_TIMEOUT, get_grant()) => match res {
+            Ok(Ok(grant)) => FetchOutcome::Grant(grant),
+            Ok(Err(_)) | Err(_) => FetchOutcome::Failed,
         }
     }
 }
@@ -597,7 +719,11 @@ where
     T: Serialize,
 {
     let text = serde_json::to_string(frame).map_err(|_| ())?;
-    ws.send(Message::Text(text.into())).await.map_err(|_| ())
+    let send = ws.send(Message::Text(text.into()));
+    match tokio::time::timeout(ANSWER_TIMEOUT, send).await {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(_)) | Err(_) => Err(()),
+    }
 }
 
 fn valid_cached_grant(cached: &Option<AppRealtimeGrant>) -> Option<AppRealtimeGrant> {

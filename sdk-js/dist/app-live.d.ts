@@ -103,8 +103,11 @@ export type WatchChannelOptions = {
     channel: string;
     /** Fetches a short-lived listen-only grant from the app's own API. */
     getGrant: () => Promise<AppRealtimeGrant>;
-    /** Called whenever the channel may have changed (push, reconnect, safety poll, or fallback poll). */
-    onChange: (event: AppChannelChangeEvent) => void | Promise<void>;
+    /**
+     * Called whenever the channel may have changed (push, reconnect, safety poll, or fallback poll).
+     * `watchChannel` aborts the signal when the load takes longer than `loadTimeoutMs` or the watch stops.
+     */
+    onChange: (event: AppChannelChangeEvent, signal?: AbortSignal) => void | Promise<void>;
     /** Optional listener notified when delivery mode switches between push (`live`) and polling (`polling`). */
     onStateChange?: (state: AppChannelWatchState) => void;
     /** Realtime WebSocket URL (`wss://.../api/v1/realtime`). Overrides `apiBaseUrl`. */
@@ -121,6 +124,8 @@ export type WatchChannelOptions = {
     safetyPollIntervalMs?: number;
     /** Longest wait between retries when `onChange` rejects. Default 60000ms. */
     maxBackoffMs?: number;
+    /** How long `onChange` may take before it counts as failed and is retried. Default 30000ms. */
+    loadTimeoutMs?: number;
     /** Optional RNG for jittered reconnect/grant-retry backoff (deterministic tests). */
     random?: () => number;
 };
