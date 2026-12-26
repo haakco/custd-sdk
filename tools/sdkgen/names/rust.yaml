@@ -1542,6 +1542,7 @@ types:
   processing-api:AppProcessingUsageResponse: AppProcessingUsage
   processing-api:CreateJobRequest: AppProcessingCreateJobRequest
   processing-api:CreateJobRequestMode: AppProcessingMode
+  processing-api:Document: {maybe: [requiredPermissions]}
   processing-api:DocumentCategory: AppProcessingCategory
   processing-api:JobConfigSummary: AppProcessingConfigSummary
   processing-api:JobRecord: {name: AppProcessingJob, as: {mode: String}}

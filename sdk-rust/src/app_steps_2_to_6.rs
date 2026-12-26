@@ -144,6 +144,8 @@ impl AppApiKeysClient {
     }
 }
 
+const MAX_CACHED_ENTITLEMENTS: usize = 10_000;
+
 #[derive(Debug, Clone)]
 pub(crate) struct EntitlementCacheEntry {
     pub(crate) response: EntitlementCheckResponse,
@@ -206,9 +208,9 @@ impl AppEntitlementsClient {
     /// Cached entitlement check honoring `cache_ttl_seconds`.
     /// On non-429 4xx HTTP errors (for example 401/403 revoked keys) or local input errors, never
     /// serves cached data and returns the error immediately. On transient availability failures
-    /// (network errors, timeouts, HTTP 429 or 5xx), returns a previously cached decision with
-    /// `reason == "stale_cache_unavailable"` if one exists, or fails closed by returning the error
-    /// on a cold cache miss.
+    /// (network errors, timeouts, HTTP 429 or 5xx), returns a previously cached allow with
+    /// `reason == "stale_cache_unavailable"`. Without one it returns the error: an expired denial
+    /// says nothing about now. The cache holds at most 10,000 decisions.
     pub fn check_cached(
         &self,
         organisation_id: &str,
@@ -240,13 +242,11 @@ impl AppEntitlementsClient {
             Ok(resp) => {
                 if resp.cache_ttl_seconds > 0 {
                     let ttl = Duration::from_secs(resp.cache_ttl_seconds as u64);
-                    self.cache.lock().unwrap_or_else(|e| e.into_inner()).insert(
-                        key,
-                        EntitlementCacheEntry {
-                            response: resp.clone(),
-                            expires_at: now + ttl,
-                        },
-                    );
+                    let entry = EntitlementCacheEntry {
+                        response: resp.clone(),
+                        expires_at: now + ttl,
+                    };
+                    self.remember(key, entry, now);
                 }
                 Ok(resp)
             }
@@ -258,13 +258,28 @@ impl AppEntitlementsClient {
                         .remove(&key);
                     return Err(err);
                 }
-                if let Some(mut entry) = cached {
+                if let Some(mut entry) = cached.filter(|entry| entry.response.allowed) {
                     entry.response.reason = "stale_cache_unavailable".to_owned();
                     return Ok(entry.response);
                 }
                 Err(err)
             }
         }
+    }
+
+    /// Makes room by dropping expired decisions, then the one that expires first.
+    fn remember(&self, key: String, entry: EntitlementCacheEntry, now: Instant) {
+        let mut cache = self.cache.lock().unwrap_or_else(|e| e.into_inner());
+        if cache.len() >= MAX_CACHED_ENTITLEMENTS && !cache.contains_key(&key) {
+            cache.retain(|_, old| now < old.expires_at);
+        }
+        if cache.len() >= MAX_CACHED_ENTITLEMENTS && !cache.contains_key(&key) {
+            let first = cache.iter().min_by_key(|(_, old)| old.expires_at);
+            if let Some(first) = first.map(|(key, _)| key.clone()) {
+                cache.remove(&first);
+            }
+        }
+        cache.insert(key, entry);
     }
 
     /// Cached boolean entitlement check for one feature key using [`Self::check_cached`].
@@ -707,6 +722,13 @@ mod tests {
         ) -> std::result::Result<HttpResponse, TransportError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
             let phase = *self.phase.lock().unwrap_or_else(|e| e.into_inner());
+            if phase == "deny" {
+                return Ok(HttpResponse {
+                    status: 200,
+                    headers: vec![("content-type".to_owned(), "application/json".to_owned())],
+                    body: br#"{"allowed":false,"reason":"not_in_plan","planKey":"pro","status":"active","cacheTtlSeconds":60}"#.to_vec(),
+                });
+            }
             if phase == "allow" {
                 return Ok(HttpResponse {
                     status: 200,
@@ -821,6 +843,39 @@ mod tests {
             assert_eq!(stale.reason, "stale_cache_unavailable");
             assert!(entitlements.may("org-1", "sso").expect("may stale cache"));
         }
+    }
+
+    #[test]
+    fn entitlements_report_an_outage_instead_of_an_expired_denial_and_stay_bounded() {
+        let phase = Arc::new(Mutex::new("deny"));
+        let calls = Arc::new(AtomicUsize::new(0));
+        let client = client_with_transport(PhaseTransport {
+            phase: Arc::clone(&phase),
+            fail_status: Some(503),
+            calls: Arc::clone(&calls),
+        });
+        let entitlements = client.app().with_environment_id("env-1").entitlements();
+        let check = |usage: i64| {
+            let request = EntitlementCheckRequest {
+                limit_key: Some("seats".to_owned()),
+                current_usage: Some(usage),
+                ..EntitlementCheckRequest::default()
+            };
+            entitlements.check_cached("org-1", &request)
+        };
+
+        for usage in 0..=10_000 {
+            check(usage).expect("denial");
+        }
+        assert_eq!(entitlements.cache.lock().unwrap().len(), 10_000);
+        calls.store(0, Ordering::SeqCst);
+        check(10_000).expect("cached denial");
+        assert_eq!(calls.load(Ordering::SeqCst), 0);
+
+        expire_all(&entitlements);
+        *phase.lock().unwrap() = "outage";
+        let err = check(10_000).expect_err("an expired denial must not be served");
+        assert!(matches!(err, Error::Api(ref api) if api.status == 503));
     }
 
     #[test]

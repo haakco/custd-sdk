@@ -668,7 +668,7 @@ pub fn rows() -> Vec<Row> {
                             entity_type: "invoice".to_owned(),
                             title: "Inv".to_owned(),
                             body: "Total".to_owned(),
-                            required_permissions: vec![],
+                            required_permissions: Some(vec![]),
                             metadata: None,
                             updated_at: None,
                         }],

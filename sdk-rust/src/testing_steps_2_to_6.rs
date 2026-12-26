@@ -1184,6 +1184,17 @@ impl FakeSteps2To6State {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
+                if req
+                    .documents
+                    .iter()
+                    .any(|d| d.required_permissions.is_none())
+                {
+                    let detail = "every document must set requiredPermissions; use [] to show it to the whole organisation";
+                    return Some(json_resp(
+                        422,
+                        &json!({ "status": 422, "code": "search_permissions_required", "detail": detail }),
+                    ));
+                }
                 let count = req.documents.len() as i64;
                 let store = self
                     .search_docs_by_org
@@ -1220,6 +1231,7 @@ impl FakeSteps2To6State {
                                     || req.entity_types.contains(&d.entity_type))
                                     && d.required_permissions
                                         .iter()
+                                        .flatten()
                                         .all(|p| req.caller_permissions.contains(p))
                                     && (needle.is_empty()
                                         || format!("{} {}", d.title, d.body)

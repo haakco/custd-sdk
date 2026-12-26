@@ -150,8 +150,8 @@ pub struct Document {
     pub entity_type: String,
     pub title: String,
     pub body: String,
-    #[serde(default, deserialize_with = "null_as_empty")]
-    pub required_permissions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub required_permissions: Option<Vec<String>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]

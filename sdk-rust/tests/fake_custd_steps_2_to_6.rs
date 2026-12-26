@@ -262,7 +262,7 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
                     entity_type: "invoice".to_owned(),
                     title: "Acme Invoice".to_owned(),
                     body: "Total $50".to_owned(),
-                    required_permissions: vec!["billing.read".to_owned()],
+                    required_permissions: Some(vec!["billing.read".to_owned()]),
                     metadata: None,
                     updated_at: None,
                 }],
@@ -524,4 +524,27 @@ fn fake_custd_notify_realistic_routing_and_quiet_hours() {
         .expect("urgent notify");
     assert_eq!(urgent_res.status, "queued");
     assert_eq!(urgent_res.chosen_channel.as_deref(), Some("email"));
+}
+
+#[test]
+fn search_refuses_a_document_that_does_not_say_who_may_see_it() {
+    let fake = FakeCustd::new();
+    let search = fake.client().app().search();
+    let index = |required_permissions| {
+        let document = Document {
+            doc_id: "d1".to_owned(),
+            required_permissions,
+            ..Document::default()
+        };
+        search.index_documents(
+            "org-1",
+            &IndexSearchDocumentsRequest {
+                documents: vec![document],
+            },
+        )
+    };
+
+    let refused = index(None).expect_err("undeclared permissions");
+    assert!(matches!(refused, custd_sdk::Error::Api(ref api) if api.status == 422));
+    index(Some(vec![])).expect("visible to the whole organisation");
 }
