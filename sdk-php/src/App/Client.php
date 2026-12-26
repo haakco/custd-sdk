@@ -23,6 +23,16 @@ final readonly class Client
     public AppAuditClient $audit;
     public AppUsageClient $usage;
     public AppAuthorityClient $authority;
+    public AppTeamsClient $teams;
+    public AppApiKeysClient $apiKeys;
+    public AppEntitlementsClient $entitlements;
+    public AppFeatureFlagsClient $featureFlags;
+    public AppInboxClient $inbox;
+    public AppWebhooksClient $webhooks;
+    public AppJobsClient $jobs;
+    public AppSearchClient $search;
+    public AppImportsClient $imports;
+    public AppPdfClient $pdf;
 
     /**
      * @param null|callable(string):array{status:int, body:string} $jwksHttpClient
@@ -44,6 +54,16 @@ final readonly class Client
         $this->audit = new AppAuditClient($adminApps, $this->environmentId);
         $this->usage = new AppUsageClient($adminApps, $this->environmentId);
         $this->authority = new AppAuthorityClient($client, $this->environmentId);
+        $this->teams = new AppTeamsClient($adminApps, $this->environmentId);
+        $this->apiKeys = new AppApiKeysClient($adminApps, $this->environmentId);
+        $this->entitlements = new AppEntitlementsClient($adminApps, $this->environmentId);
+        $this->featureFlags = new AppFeatureFlagsClient($adminApps, $this->environmentId);
+        $this->inbox = new AppInboxClient($this->notifications, $this->environmentId);
+        $this->webhooks = new AppWebhooksClient($this->notifications, $this->environmentId);
+        $this->jobs = new AppJobsClient($this->notifications, $this->environmentId);
+        $this->search = new AppSearchClient($adminApps, $this->environmentId);
+        $this->imports = new AppImportsClient($adminApps, $this->environmentId);
+        $this->pdf = new AppPdfClient($adminApps, $this->environmentId);
     }
 
     public function environmentId(): string
@@ -84,6 +104,56 @@ final readonly class Client
     public function authority(): AppAuthorityClient
     {
         return $this->authority;
+    }
+
+    public function teams(): AppTeamsClient
+    {
+        return $this->teams;
+    }
+
+    public function apiKeys(): AppApiKeysClient
+    {
+        return $this->apiKeys;
+    }
+
+    public function entitlements(): AppEntitlementsClient
+    {
+        return $this->entitlements;
+    }
+
+    public function featureFlags(): AppFeatureFlagsClient
+    {
+        return $this->featureFlags;
+    }
+
+    public function inbox(): AppInboxClient
+    {
+        return $this->inbox;
+    }
+
+    public function webhooks(): AppWebhooksClient
+    {
+        return $this->webhooks;
+    }
+
+    public function jobs(): AppJobsClient
+    {
+        return $this->jobs;
+    }
+
+    public function search(): AppSearchClient
+    {
+        return $this->search;
+    }
+
+    public function imports(): AppImportsClient
+    {
+        return $this->imports;
+    }
+
+    public function pdf(): AppPdfClient
+    {
+        return $this->pdf;
     }
 
     /**

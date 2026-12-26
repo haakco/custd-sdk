@@ -2377,3 +2377,4 @@ handwritten:
   collectEventBatch: Sends a browser write key and origin instead of the client token, and checks the answer for each event.
   downloadFileByGrant: Reads the file and its name from the bytes and headers of the answer.
   exportOrganisationFiles: Reads the archive and its name from the bytes and headers of the answer.
+  exportProcessingCSV: Returns raw text/csv bytes (OpenAPI currently describes base64 JSON string).

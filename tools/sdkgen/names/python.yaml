@@ -2270,3 +2270,4 @@ handwritten:
   downloadFileByGrant: 'a download: checks and returns bytes'
   exportOrganisationFiles: 'a download: checks and returns bytes'
   downloadErrorIssueExport: 'a download: checks and returns bytes'
+  exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)

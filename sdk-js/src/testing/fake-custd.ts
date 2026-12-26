@@ -11,6 +11,7 @@ import type {
   AppPrincipalAuthorityDecision,
   AppPrincipalAuthorityRequest,
   AppUsageFact,
+  OrgMember,
 } from "../admin-auth-project-calls.js";
 import type { AppFileRecord } from "../app-files-calls.js";
 import type { SendAppNotificationRequest } from "../app-notifications.js";
@@ -26,6 +27,7 @@ import {
   type HostedAppErrorCapture,
   type HostedAppOptions,
 } from "../hosted-app.js";
+import { FakeSteps2To6Router } from "./fake-custd-steps-2-to-6.js";
 import { FakeCustdProblem } from "./fake-results.js";
 
 export const FAKE_CUSTD_ORIGIN = "https://app.custd.test";
@@ -267,6 +269,7 @@ export class FakeCustd {
   private readonly realtimeAccepted = new Map<string, number>();
   private readonly auditSeen = new Set<string>();
   private readonly usageSeen = new Set<string>();
+  private readonly steps2To6: FakeSteps2To6Router;
 
   constructor(options: FakeCustdOptions = {}) {
     this.origin = (options.origin ?? FAKE_CUSTD_ORIGIN).replace(/\/+$/, "");
@@ -280,6 +283,12 @@ export class FakeCustd {
     this.keyId = options.keyId ?? "fake-custd-key-1";
     this.now = options.now ?? Date.now;
     this.capabilities = options.capabilities ?? Object.values(HOSTED_APP_CAPABILITIES);
+    this.steps2To6 = new FakeSteps2To6Router(this.now, () => this.auditEvents);
+  }
+
+  /** Seeds an organisation member for Steps 2–6 team tests. */
+  addOrgMember(orgId: string, member: OrgMember): void {
+    this.steps2To6.addOrgMember(orgId, member);
   }
 
   discovery(): HostedAppDiscovery {
@@ -563,13 +572,13 @@ export class FakeCustd {
       return this.handleFiles(request, url);
     }
     if (path.startsWith("/v1/notifications/environments/")) {
-      return this.handleNotifications(request);
+      return this.handleNotifications(request, url);
     }
     if (path.startsWith("/api/v1/realtime/environments/")) {
       return this.handleRealtime(request);
     }
     if (path.startsWith("/api/v1/processing/environments/")) {
-      return this.handleProcessing(request);
+      return this.handleProcessing(request, url);
     }
     if (
       method === "POST" &&
@@ -584,6 +593,10 @@ export class FakeCustd {
       path.endsWith("/usage")
     ) {
       return this.handleUsage(request);
+    }
+    if (path.startsWith("/api/v1/admin/environments/")) {
+      const handled = this.steps2To6.handleAdminEnvironment(request, url);
+      if (handled) return handled;
     }
     return this.unsupportedRoute(method, path);
   }
@@ -823,7 +836,7 @@ export class FakeCustd {
     };
   }
 
-  private handleNotifications(request: FakeCustdRecordedRequest): FakeCustdResponse {
+  private handleNotifications(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse {
     const parts = splitPath(request.path.slice("/v1/notifications/environments/".length));
     if (parts.length < 2) {
       return this.unsupportedRoute(request.method, request.path);
@@ -950,15 +963,15 @@ export class FakeCustd {
       }
       return json(200, { deletedCount });
     }
-    return this.unsupportedRoute(request.method, request.path);
+    return this.steps2To6.handleNotifications(request, url) ?? this.unsupportedRoute(request.method, request.path);
   }
 
-  private handleProcessing(request: FakeCustdRecordedRequest): FakeCustdResponse {
+  private handleProcessing(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse {
     const parts = splitPath(request.path.slice("/api/v1/processing/environments/".length));
     if (parts.length === 2 && parts[1] === "status" && request.method === "GET") {
       return json(200, { environmentId: parts[0], status: "ready", workerCount: 1 });
     }
-    return this.unsupportedRoute(request.method, request.path);
+    return this.steps2To6.handleProcessing(request, url) ?? this.unsupportedRoute(request.method, request.path);
   }
 
   private handleRealtime(request: FakeCustdRecordedRequest): FakeCustdResponse {

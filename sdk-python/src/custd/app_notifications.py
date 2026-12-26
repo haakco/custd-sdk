@@ -20,6 +20,9 @@ from .shared_types import (
 # Optional channel filter.
 ListCapturedMessagesChannel = Literal["email", "sms"]
 
+# Optional status filter.
+ListDurableJobsStatus = Literal["queued", "running", "completed", "needs_attention", "cancelled"]
+
 
 class CancelAppNotificationRequest(TypedDict):
     """App notification cancel request."""
@@ -183,6 +186,134 @@ class CreateAppNotificationTemplateRequest(TypedDict):
     subjectTemplate: NotRequired[str]
 
 
+class CreateWebhookRequest(TypedDict):
+    """Create webhook request."""
+
+    url: str
+    events: list[str]
+    enabled: NotRequired[bool]
+
+
+class CreateWebhookResponse(TypedDict):
+    """Create webhook response."""
+
+    signingSecret: Annotated[str, SECRET]
+    id: str
+    environmentId: str
+    organisationId: str
+    url: str
+    events: list[str]
+    enabled: bool
+    createdAt: str
+    updatedAt: str
+
+
+class CustomerWebhook(TypedDict):
+    """Customer webhook."""
+
+    id: str
+    environmentId: str
+    organisationId: str
+    url: str
+    events: list[str]
+    enabled: bool
+    createdAt: str
+    updatedAt: str
+
+
+class DurableJob(TypedDict):
+    """Durable job."""
+
+    id: str
+    environmentId: str
+    createdAt: str
+    updatedAt: str
+    jobKey: str
+    targetUrl: str
+    status: str
+    attempts: int
+    maxAttempts: int
+    runAfter: str
+    completedAt: NotRequired[str]
+    idempotencyKey: NotRequired[str]
+    lastError: NotRequired[str]
+    organisationId: NotRequired[str]
+    output: NotRequired[dict[str, Any]]
+    payload: NotRequired[dict[str, Any]]
+
+
+class EmitWebhookRequest(TypedDict):
+    """Emit webhook request."""
+
+    eventType: str
+    payload: dict[str, Any]
+    eventId: NotRequired[str]
+
+
+class WebhookDelivery(TypedDict):
+    """Webhook delivery."""
+
+    id: str
+    environmentId: str
+    organisationId: str
+    webhookId: str
+    eventType: str
+    eventId: str
+    status: str
+    attempts: int
+    createdAt: str
+    deliveredAt: NotRequired[str]
+    lastError: NotRequired[str]
+    lastStatusCode: NotRequired[int]
+    nextAttemptAt: NotRequired[str]
+    payload: NotRequired[dict[str, Any]]
+
+
+class EmitWebhookResponse(TypedDict):
+    """Emit webhook response."""
+
+    eventId: str
+    matchedCount: int
+    deliveries: list[WebhookDelivery]
+
+
+class EnqueueJobRequest(TypedDict):
+    """Enqueue job request."""
+
+    jobKey: str
+    targetUrl: str
+    idempotencyKey: NotRequired[str]
+    maxAttempts: NotRequired[int]
+    organisationId: NotRequired[str]
+    payload: NotRequired[dict[str, Any]]
+    runAfter: NotRequired[str]
+
+
+class InAppNotification(TypedDict):
+    """In app notification."""
+
+    id: str
+    environmentId: str
+    recipientSubject: str
+    eventKey: str
+    title: str
+    body: str
+    urgent: bool
+    createdAt: str
+    actionUrl: NotRequired[str]
+    archivedAt: NotRequired[str]
+    metadata: NotRequired[dict[str, Any]]
+    organisationId: NotRequired[str]
+    readAt: NotRequired[str]
+
+
+class InboxResponse(TypedDict):
+    """Inbox response."""
+
+    items: list[InAppNotification]
+    unreadCount: int
+
+
 class AppNotificationTemplateList(TypedDict):
     """List app templates response."""
 
@@ -195,6 +326,96 @@ class ListCapturedMessagesResponse(TypedDict):
     messages: list[CapturedMessage]
 
 
+class ListDeliveriesResponse(TypedDict):
+    """List deliveries response."""
+
+    deliveries: list[WebhookDelivery]
+
+
+class ListJobsResponse(TypedDict):
+    """List jobs response."""
+
+    jobs: list[DurableJob]
+
+
+class ListWebhooksResponse(TypedDict):
+    """List webhooks response."""
+
+    webhooks: list[CustomerWebhook]
+
+
+class MarkAllReadRequest(TypedDict):
+    """Mark all read request."""
+
+    organisationId: NotRequired[str]
+
+
+class MarkAllReadResult(TypedDict):
+    """Mark all read result."""
+
+    updatedCount: int
+    readAt: str
+
+
+class MarkReadResult(TypedDict):
+    """Mark read result."""
+
+    notificationId: str
+    readAt: str
+
+
+class NotificationPreferences(TypedDict):
+    """Notification preferences."""
+
+    environmentId: str
+    recipientSubject: str
+    locale: str
+    channelPrefs: dict[str, bool]
+    updatedAt: str
+    quietHoursEnabled: bool
+    timezone: str
+    quietHoursEnd: NotRequired[str]
+    quietHoursStart: NotRequired[str]
+
+
+class NotifyAttempt(TypedDict):
+    """Notify attempt."""
+
+    channel: str
+    outcome: str
+    deliveryId: NotRequired[str]
+    reason: NotRequired[str]
+
+
+class NotifyRequest(TypedDict):
+    """Notify request."""
+
+    sourceKey: str
+    recipientSubject: str
+    eventKey: str
+    title: str
+    body: str
+    actionUrl: NotRequired[str]
+    metadata: NotRequired[dict[str, Any]]
+    organisationId: NotRequired[str]
+    preferredChannels: NotRequired[list[str]]
+    recipientEmail: NotRequired[str]
+    recipientPhone: NotRequired[str]
+    templateKey: NotRequired[str]
+    urgent: NotRequired[bool]
+    variables: NotRequired[dict[str, Any]]
+
+
+class NotifyResult(TypedDict):
+    """Notify result."""
+
+    status: str
+    attempts: list[NotifyAttempt]
+    chosenChannel: NotRequired[str]
+    delayedUntil: NotRequired[str]
+    notificationId: NotRequired[str]
+
+
 class RenderedAppNotificationTemplate(TypedDict):
     """Rendered app template."""
 
@@ -202,6 +423,40 @@ class RenderedAppNotificationTemplate(TypedDict):
     text: str
     html: NotRequired[str]
     subject: NotRequired[str]
+
+
+class UpdatePreferencesRequest(TypedDict):
+    """Update preferences request."""
+
+    quietHoursEnabled: bool
+    timezone: str
+    channelPrefs: NotRequired[dict[str, bool]]
+    locale: NotRequired[str]
+    quietHoursEnd: NotRequired[str]
+    quietHoursStart: NotRequired[str]
+
+
+class UpdateWebhookRequest(TypedDict):
+    """Update webhook request."""
+
+    enabled: NotRequired[bool]
+    events: NotRequired[list[str]]
+    rotateSecret: NotRequired[bool]
+    url: NotRequired[str]
+
+
+class UpdateWebhookResponse(TypedDict):
+    """Update webhook response."""
+
+    id: str
+    environmentId: str
+    organisationId: str
+    url: str
+    events: list[str]
+    enabled: bool
+    createdAt: str
+    updatedAt: str
+    signingSecret: NotRequired[Annotated[str, SECRET]]
 
 
 class UpsertAppSMSProviderRequest(TypedDict):
@@ -319,6 +574,396 @@ class AppNotificationsClient:
                 self._api,
                 "GET",
                 f"/v1/notifications/environments/{segment(environment_id)}/deliveries/{segment(source_key)}",
+                options=options,
+            ),
+        )
+
+    def list_recipient_inbox(
+        self,
+        environment_id: str,
+        recipient_subject: str,
+        options: AdminRequestOptions | None = None,
+        *,
+        organisation_id: str | None = None,
+        unread_only: bool | None = None,
+        limit: int | None = None,
+    ) -> InboxResponse:
+        """List in-app notifications and unread count for a recipient.
+
+        ``environment_id``: Project environment UUID.
+        ``recipient_subject``: Recipient subject identifier.
+        ``organisation_id``: Optional organisation UUID filter.
+        ``unread_only``: Return only unread notifications when true.
+        ``limit``: Maximum inbox items to return (1-200, default 50).
+        """
+        return decode(
+            InboxResponse,
+            send(
+                self._api,
+                "GET",
+                f"/v1/notifications/environments/{segment(environment_id)}/inbox/{segment(recipient_subject)}",
+                query={"organisationId": organisation_id, "unreadOnly": unread_only, "limit": limit},
+                options=options,
+            ),
+        )
+
+    def mark_all_inbox_notifications_read(
+        self,
+        environment_id: str,
+        recipient_subject: str,
+        request: MarkAllReadRequest,
+        options: AdminRequestOptions | None = None,
+        *,
+        organisation_id: str | None = None,
+    ) -> MarkAllReadResult:
+        """Mark all unread in-app notifications as read for a recipient.
+
+        ``environment_id``: Project environment UUID.
+        ``recipient_subject``: Recipient subject identifier.
+        ``organisation_id``: Optional organisation UUID filter.
+        """
+        return decode(
+            MarkAllReadResult,
+            send(
+                self._api,
+                "POST",
+                f"/v1/notifications/environments/{segment(environment_id)}/inbox/{segment(recipient_subject)}/read-all",
+                query={"organisationId": organisation_id},
+                body=request,
+                options=options,
+            ),
+        )
+
+    def mark_inbox_notification_read(
+        self,
+        environment_id: str,
+        recipient_subject: str,
+        notification_id: str,
+        options: AdminRequestOptions | None = None,
+    ) -> MarkReadResult:
+        """Mark one in-app notification as read.
+
+        ``environment_id``: Project environment UUID.
+        ``recipient_subject``: Recipient subject identifier.
+        ``notification_id``: In-app notification UUID.
+        """
+        return decode(
+            MarkReadResult,
+            send(
+                self._api,
+                "POST",
+                f"/v1/notifications/environments/{segment(environment_id)}/inbox/{segment(recipient_subject)}/{segment(notification_id)}/read",
+                options=options,
+            ),
+        )
+
+    def enqueue_durable_job(
+        self, environment_id: str, request: EnqueueJobRequest, options: AdminRequestOptions | None = None
+    ) -> DurableJob:
+        """Enqueue an immediate or delayed durable single-step job.
+
+        ``environment_id``: Project environment UUID.
+        """
+        return decode(
+            DurableJob,
+            send(
+                self._api,
+                "POST",
+                f"/v1/notifications/environments/{segment(environment_id)}/jobs",
+                body=request,
+                options=options,
+            ),
+        )
+
+    def list_durable_jobs(
+        self,
+        environment_id: str,
+        options: AdminRequestOptions | None = None,
+        *,
+        status: ListDurableJobsStatus | None = None,
+        organisation_id: str | None = None,
+        job_key: str | None = None,
+        limit: int | None = None,
+    ) -> ListJobsResponse:
+        """List durable jobs for an environment.
+
+        ``environment_id``: Project environment UUID.
+        ``status``: Optional status filter.
+        ``organisation_id``: Optional organisation UUID filter.
+        ``job_key``: Optional jobKey filter.
+        ``limit``: Maximum jobs to return (1-200, default 50).
+        """
+        return decode(
+            ListJobsResponse,
+            send(
+                self._api,
+                "GET",
+                f"/v1/notifications/environments/{segment(environment_id)}/jobs",
+                query={"status": status, "organisationId": organisation_id, "jobKey": job_key, "limit": limit},
+                options=options,
+            ),
+        )
+
+    def get_durable_job(
+        self, environment_id: str, job_id: str, options: AdminRequestOptions | None = None
+    ) -> DurableJob:
+        """Get a durable job by ID.
+
+        ``environment_id``: Project environment UUID.
+        ``job_id``: Durable job UUID.
+        """
+        return decode(
+            DurableJob,
+            send(
+                self._api,
+                "GET",
+                f"/v1/notifications/environments/{segment(environment_id)}/jobs/{segment(job_id)}",
+                options=options,
+            ),
+        )
+
+    def cancel_durable_job(
+        self, environment_id: str, job_id: str, options: AdminRequestOptions | None = None
+    ) -> DurableJob:
+        """Cancel a queued or needs_attention durable job.
+
+        ``environment_id``: Project environment UUID.
+        ``job_id``: Durable job UUID.
+        """
+        return decode(
+            DurableJob,
+            send(
+                self._api,
+                "POST",
+                f"/v1/notifications/environments/{segment(environment_id)}/jobs/{segment(job_id)}/cancel",
+                options=options,
+            ),
+        )
+
+    def retry_durable_job(
+        self, environment_id: str, job_id: str, options: AdminRequestOptions | None = None
+    ) -> DurableJob:
+        """Reset a needs_attention durable job back to queued immediately.
+
+        ``environment_id``: Project environment UUID.
+        ``job_id``: Durable job UUID.
+        """
+        return decode(
+            DurableJob,
+            send(
+                self._api,
+                "POST",
+                f"/v1/notifications/environments/{segment(environment_id)}/jobs/{segment(job_id)}/retry",
+                options=options,
+            ),
+        )
+
+    def notify_recipient(
+        self, environment_id: str, request: NotifyRequest, options: AdminRequestOptions | None = None
+    ) -> NotifyResult:
+        """Route a notification to a person honouring preferences, quiet hours, and fallback.
+
+        ``environment_id``: Project environment UUID.
+        """
+        return decode(
+            NotifyResult,
+            send(
+                self._api,
+                "POST",
+                f"/v1/notifications/environments/{segment(environment_id)}/notify",
+                body=request,
+                options=options,
+            ),
+        )
+
+    def create_customer_webhook(
+        self,
+        environment_id: str,
+        organisation_id: str,
+        request: CreateWebhookRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> CreateWebhookResponse:
+        """Create an organisation customer webhook and return its signing secret once.
+
+        ``environment_id``: Project environment UUID.
+        ``organisation_id``: Organisation UUID.
+        """
+        return decode(
+            CreateWebhookResponse,
+            send(
+                self._api,
+                "POST",
+                f"/v1/notifications/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/webhooks",
+                body=request,
+                options=options,
+            ),
+        )
+
+    def list_customer_webhooks(
+        self, environment_id: str, organisation_id: str, options: AdminRequestOptions | None = None
+    ) -> ListWebhooksResponse:
+        """List customer webhooks for an organisation.
+
+        ``environment_id``: Project environment UUID.
+        ``organisation_id``: Organisation UUID.
+        """
+        return decode(
+            ListWebhooksResponse,
+            send(
+                self._api,
+                "GET",
+                f"/v1/notifications/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/webhooks",
+                options=options,
+            ),
+        )
+
+    def replay_customer_webhook_delivery(
+        self, environment_id: str, organisation_id: str, delivery_id: str, options: AdminRequestOptions | None = None
+    ) -> WebhookDelivery:
+        """Re-queue a customer webhook delivery immediately.
+
+        ``environment_id``: Project environment UUID.
+        ``organisation_id``: Organisation UUID.
+        ``delivery_id``: Customer webhook delivery UUID.
+        """
+        return decode(
+            WebhookDelivery,
+            send(
+                self._api,
+                "POST",
+                f"/v1/notifications/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/webhooks/deliveries/{segment(delivery_id)}/replay",
+                options=options,
+            ),
+        )
+
+    def emit_customer_webhook_event(
+        self,
+        environment_id: str,
+        organisation_id: str,
+        request: EmitWebhookRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> EmitWebhookResponse:
+        """Emit a signed event to matching enabled organisation customer webhooks.
+
+        ``environment_id``: Project environment UUID.
+        ``organisation_id``: Organisation UUID.
+        """
+        return decode(
+            EmitWebhookResponse,
+            send(
+                self._api,
+                "POST",
+                f"/v1/notifications/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/webhooks/emit",
+                body=request,
+                options=options,
+            ),
+        )
+
+    def update_customer_webhook(
+        self,
+        environment_id: str,
+        organisation_id: str,
+        webhook_id: str,
+        request: UpdateWebhookRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> UpdateWebhookResponse:
+        """Update a customer webhook or rotate its signing secret.
+
+        ``environment_id``: Project environment UUID.
+        ``organisation_id``: Organisation UUID.
+        ``webhook_id``: Customer webhook UUID.
+        """
+        return decode(
+            UpdateWebhookResponse,
+            send(
+                self._api,
+                "PATCH",
+                f"/v1/notifications/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/webhooks/{segment(webhook_id)}",
+                body=request,
+                options=options,
+            ),
+        )
+
+    def delete_customer_webhook(
+        self, environment_id: str, organisation_id: str, webhook_id: str, options: AdminRequestOptions | None = None
+    ) -> None:
+        """Delete an organisation customer webhook.
+
+        ``environment_id``: Project environment UUID.
+        ``organisation_id``: Organisation UUID.
+        ``webhook_id``: Customer webhook UUID.
+        """
+        send(
+            self._api,
+            "DELETE",
+            f"/v1/notifications/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/webhooks/{segment(webhook_id)}",
+            options=options,
+        )
+
+    def list_customer_webhook_deliveries(
+        self,
+        environment_id: str,
+        organisation_id: str,
+        webhook_id: str,
+        options: AdminRequestOptions | None = None,
+        *,
+        limit: int | None = None,
+    ) -> ListDeliveriesResponse:
+        """List durable deliveries for one customer webhook.
+
+        ``environment_id``: Project environment UUID.
+        ``organisation_id``: Organisation UUID.
+        ``webhook_id``: Customer webhook UUID.
+        ``limit``: Maximum deliveries to return (1-200, default 50).
+        """
+        return decode(
+            ListDeliveriesResponse,
+            send(
+                self._api,
+                "GET",
+                f"/v1/notifications/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/webhooks/{segment(webhook_id)}/deliveries",
+                query={"limit": limit},
+                options=options,
+            ),
+        )
+
+    def get_notification_preferences(
+        self, environment_id: str, recipient_subject: str, options: AdminRequestOptions | None = None
+    ) -> NotificationPreferences:
+        """Get a recipient's notification preferences and quiet hours.
+
+        ``environment_id``: Project environment UUID.
+        ``recipient_subject``: Recipient subject identifier.
+        """
+        return decode(
+            NotificationPreferences,
+            send(
+                self._api,
+                "GET",
+                f"/v1/notifications/environments/{segment(environment_id)}/preferences/{segment(recipient_subject)}",
+                options=options,
+            ),
+        )
+
+    def update_notification_preferences(
+        self,
+        environment_id: str,
+        recipient_subject: str,
+        request: UpdatePreferencesRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> NotificationPreferences:
+        """Update a recipient's notification preferences and quiet hours.
+
+        ``environment_id``: Project environment UUID.
+        ``recipient_subject``: Recipient subject identifier.
+        """
+        return decode(
+            NotificationPreferences,
+            send(
+                self._api,
+                "PUT",
+                f"/v1/notifications/environments/{segment(environment_id)}/preferences/{segment(recipient_subject)}",
+                body=request,
                 options=options,
             ),
         )

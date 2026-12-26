@@ -1045,13 +1045,13 @@ pub struct AuthProjectSocialSignInStatus {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AuthProjectStatus {
-    #[serde(default)]
-    pub company_uuid: Option<String>,
     pub project_id: String,
     pub environment_id: String,
     pub purpose: AuthProjectStatusPurpose,
     pub revision: i64,
     pub desired: AuthProjectDesiredState,
+    #[serde(default)]
+    pub company_uuid: Option<String>,
     pub reconciled: bool,
     pub reconcile_note: String,
     pub login_ready: bool,

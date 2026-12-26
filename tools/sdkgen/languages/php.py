@@ -124,8 +124,8 @@ class Php:
         listed = f.type.kind == "list"
         reader = {"string": "strings", "datetime": "strings", "enum": "strings", "integer": "integers", "number": "numbers",
                   "ref": "objects", "any": "values", "map": "rows"} if listed else \
-            {"string": "stringMap", "datetime": "stringMap", "enum": "stringMap", "integer": "integerMap", "ref": "objectMap",
-             "any": "map", "map": "objectMap", "list": "listMap"}
+            {"string": "stringMap", "datetime": "stringMap", "enum": "stringMap", "integer": "integerMap",
+             "boolean": "booleanMap", "ref": "objectMap", "any": "map", "map": "objectMap", "list": "listMap"}
         if item.kind not in reader:
             raise Unsupported(f"PHP cannot read {f.wire}, a {f.type.kind} of {item.kind}")
         # An optional list or map that cannot be null is empty when the server leaves it out.

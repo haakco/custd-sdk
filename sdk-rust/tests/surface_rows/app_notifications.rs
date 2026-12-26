@@ -188,6 +188,9 @@ pub fn rows() -> Vec<Row> {
                             outcome: AppAuditOutcome::Success,
                             occurred_at: "2026-12-01T00:00:00Z".to_owned(),
                             resource_id: None,
+                            actor_subject: None,
+                            changed_fields: vec![],
+                            organisation_id: None,
                         }],
                     },
                 );

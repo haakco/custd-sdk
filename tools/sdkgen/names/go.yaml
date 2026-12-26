@@ -2947,3 +2947,4 @@ handwritten:
   collectEvent: "event pipeline: fills defaults, validates, compresses and checks each result"
   collectEventBatch: "event pipeline: fills defaults, validates, compresses and checks each result"
   reportMobileError: "error capture: site key, blanked message, acceptance check"
+  exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)

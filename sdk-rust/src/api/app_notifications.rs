@@ -5,6 +5,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 
+use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -261,6 +262,179 @@ pub struct CreateAppNotificationTemplateRequest {
     pub subject_template: Option<String>,
 }
 
+/// Create webhook request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct CreateWebhookRequest {
+    pub url: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub events: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+}
+
+/// Create webhook response.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateWebhookResponse {
+    pub signing_secret: String,
+    pub id: String,
+    pub environment_id: String,
+    pub organisation_id: String,
+    pub url: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub events: Vec<String>,
+    pub enabled: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+impl fmt::Debug for CreateWebhookResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CreateWebhookResponse")
+            .field("signing_secret", &"<redacted>")
+            .field("id", &self.id)
+            .field("environment_id", &self.environment_id)
+            .field("organisation_id", &self.organisation_id)
+            .field("url", &self.url)
+            .field("events", &self.events)
+            .field("enabled", &self.enabled)
+            .field("created_at", &self.created_at)
+            .field("updated_at", &self.updated_at)
+            .finish()
+    }
+}
+
+/// Customer webhook.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CustomerWebhook {
+    pub id: String,
+    pub environment_id: String,
+    pub organisation_id: String,
+    pub url: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub events: Vec<String>,
+    pub enabled: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// Durable job.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DurableJob {
+    pub id: String,
+    pub environment_id: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub job_key: String,
+    pub target_url: String,
+    pub status: String,
+    pub attempts: i64,
+    pub max_attempts: i64,
+    pub run_after: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub completed_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organisation_id: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub output: BTreeMap<String, Value>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub payload: BTreeMap<String, Value>,
+}
+
+/// Emit webhook request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmitWebhookRequest {
+    pub event_type: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub payload: BTreeMap<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub event_id: Option<String>,
+}
+
+/// Emit webhook response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EmitWebhookResponse {
+    pub event_id: String,
+    pub matched_count: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub deliveries: Vec<WebhookDelivery>,
+}
+
+/// Enqueue job request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EnqueueJobRequest {
+    pub job_key: String,
+    pub target_url: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub idempotency_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_attempts: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organisation_id: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub payload: BTreeMap<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub run_after: Option<String>,
+}
+
+/// In app notification.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InAppNotification {
+    pub id: String,
+    pub environment_id: String,
+    pub recipient_subject: String,
+    pub event_key: String,
+    pub title: String,
+    pub body: String,
+    pub urgent: bool,
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub archived_at: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub metadata: BTreeMap<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organisation_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub read_at: Option<String>,
+}
+
+/// Inbox response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InboxResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub items: Vec<InAppNotification>,
+    pub unread_count: i64,
+}
+
 /// List app templates response.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct AppNotificationTemplateList {
@@ -294,6 +468,165 @@ pub struct ListCapturedMessagesResponse {
     pub messages: Vec<CapturedMessage>,
 }
 
+/// List deliveries response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ListDeliveriesResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub deliveries: Vec<WebhookDelivery>,
+}
+
+/// Optional status filter.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum ListDurableJobsStatus {
+    #[serde(rename = "queued")]
+    Queued,
+    #[serde(rename = "running")]
+    Running,
+    #[serde(rename = "completed")]
+    Completed,
+    #[serde(rename = "needs_attention")]
+    NeedsAttention,
+    #[serde(rename = "cancelled")]
+    Cancelled,
+}
+
+impl ListDurableJobsStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Queued => "queued",
+            Self::Running => "running",
+            Self::Completed => "completed",
+            Self::NeedsAttention => "needs_attention",
+            Self::Cancelled => "cancelled",
+        }
+    }
+}
+
+/// List jobs response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ListJobsResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub jobs: Vec<DurableJob>,
+}
+
+/// List webhooks response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct ListWebhooksResponse {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub webhooks: Vec<CustomerWebhook>,
+}
+
+/// Mark all read request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkAllReadRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organisation_id: Option<String>,
+}
+
+/// Mark all read result.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkAllReadResult {
+    pub updated_count: i64,
+    pub read_at: String,
+}
+
+/// Mark read result.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct MarkReadResult {
+    pub notification_id: String,
+    pub read_at: String,
+}
+
+/// Notification preferences.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotificationPreferences {
+    pub environment_id: String,
+    pub recipient_subject: String,
+    pub locale: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub channel_prefs: BTreeMap<String, bool>,
+    pub updated_at: String,
+    pub quiet_hours_enabled: bool,
+    pub timezone: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quiet_hours_end: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quiet_hours_start: Option<String>,
+}
+
+/// Notify attempt.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotifyAttempt {
+    pub channel: String,
+    pub outcome: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+}
+
+/// Notify request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotifyRequest {
+    pub source_key: String,
+    pub recipient_subject: String,
+    pub event_key: String,
+    pub title: String,
+    pub body: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub action_url: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub metadata: BTreeMap<String, Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organisation_id: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub preferred_channels: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipient_email: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recipient_phone: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub urgent: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub variables: BTreeMap<String, Value>,
+}
+
+/// Notify result.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NotifyResult {
+    pub status: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub attempts: Vec<NotifyAttempt>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chosen_channel: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delayed_until: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub notification_id: Option<String>,
+}
+
 /// Rendered app template.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub struct RenderedAppNotificationTemplate {
@@ -303,6 +636,77 @@ pub struct RenderedAppNotificationTemplate {
     pub html: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<String>,
+}
+
+/// Update preferences request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdatePreferencesRequest {
+    pub quiet_hours_enabled: bool,
+    pub timezone: String,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub channel_prefs: BTreeMap<String, bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub locale: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quiet_hours_end: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quiet_hours_start: Option<String>,
+}
+
+/// Update webhook request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateWebhookRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub enabled: Option<bool>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub events: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotate_secret: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub url: Option<String>,
+}
+
+/// Update webhook response.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateWebhookResponse {
+    pub id: String,
+    pub environment_id: String,
+    pub organisation_id: String,
+    pub url: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub events: Vec<String>,
+    pub enabled: bool,
+    pub created_at: String,
+    pub updated_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signing_secret: Option<String>,
+}
+
+impl fmt::Debug for UpdateWebhookResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("UpdateWebhookResponse")
+            .field("id", &self.id)
+            .field("environment_id", &self.environment_id)
+            .field("organisation_id", &self.organisation_id)
+            .field("url", &self.url)
+            .field("events", &self.events)
+            .field("enabled", &self.enabled)
+            .field("created_at", &self.created_at)
+            .field("updated_at", &self.updated_at)
+            .field("signing_secret", &"<redacted>")
+            .finish()
+    }
 }
 
 /// Upsert app sms provider request.
@@ -323,6 +727,35 @@ pub struct UpsertAppSMSProviderRequest {
     pub rotate_callback: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sender_id: Option<String>,
+}
+
+/// Webhook delivery.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebhookDelivery {
+    pub id: String,
+    pub environment_id: String,
+    pub organisation_id: String,
+    pub webhook_id: String,
+    pub event_type: String,
+    pub event_id: String,
+    pub status: String,
+    pub attempts: i64,
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivered_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_error: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_status_code: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub next_attempt_at: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub payload: BTreeMap<String, Value>,
 }
 
 impl CustdClient {
@@ -402,6 +835,292 @@ impl CustdClient {
             path_value(source_key)?
         );
         self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// List in-app notifications and unread count for a recipient.
+    pub fn list_recipient_inbox(
+        &self,
+        environment_id: &str,
+        recipient_subject: &str,
+        organisation_id: Option<&str>,
+        unread_only: Option<bool>,
+        limit: Option<i64>,
+    ) -> Result<InboxResponse> {
+        let path = api_path(
+            format!(
+                "/v1/notifications/environments/{}/inbox/{}",
+                path_value(environment_id)?,
+                path_value(recipient_subject)?
+            ),
+            &[
+                ("organisationId", organisation_id.map(str::to_owned)),
+                ("unreadOnly", unread_only.map(|v| v.to_string())),
+                ("limit", limit.map(|v| v.to_string())),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Mark all unread in-app notifications as read for a recipient.
+    pub fn mark_all_inbox_notifications_read(
+        &self,
+        environment_id: &str,
+        recipient_subject: &str,
+        request: &MarkAllReadRequest,
+        organisation_id: Option<&str>,
+    ) -> Result<MarkAllReadResult> {
+        let path = api_path(
+            format!(
+                "/v1/notifications/environments/{}/inbox/{}/read-all",
+                path_value(environment_id)?,
+                path_value(recipient_subject)?
+            ),
+            &[("organisationId", organisation_id.map(str::to_owned))],
+            None,
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Mark one in-app notification as read.
+    pub fn mark_inbox_notification_read(
+        &self,
+        environment_id: &str,
+        recipient_subject: &str,
+        notification_id: &str,
+    ) -> Result<MarkReadResult> {
+        let path = format!(
+            "/v1/notifications/environments/{}/inbox/{}/{}/read",
+            path_value(environment_id)?,
+            path_value(recipient_subject)?,
+            path_value(notification_id)?
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Enqueue an immediate or delayed durable single-step job.
+    pub fn enqueue_durable_job(
+        &self,
+        environment_id: &str,
+        request: &EnqueueJobRequest,
+    ) -> Result<DurableJob> {
+        let path = format!(
+            "/v1/notifications/environments/{}/jobs",
+            path_value(environment_id)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List durable jobs for an environment.
+    pub fn list_durable_jobs(
+        &self,
+        environment_id: &str,
+        status: Option<ListDurableJobsStatus>,
+        organisation_id: Option<&str>,
+        job_key: Option<&str>,
+        limit: Option<i64>,
+    ) -> Result<ListJobsResponse> {
+        let path = api_path(
+            format!(
+                "/v1/notifications/environments/{}/jobs",
+                path_value(environment_id)?
+            ),
+            &[
+                ("status", status.map(|v| v.as_str().to_owned())),
+                ("organisationId", organisation_id.map(str::to_owned)),
+                ("jobKey", job_key.map(str::to_owned)),
+                ("limit", limit.map(|v| v.to_string())),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Get a durable job by ID.
+    pub fn get_durable_job(&self, environment_id: &str, job_id: &str) -> Result<DurableJob> {
+        let path = format!(
+            "/v1/notifications/environments/{}/jobs/{}",
+            path_value(environment_id)?,
+            path_value(job_id)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Cancel a queued or needs_attention durable job.
+    pub fn cancel_durable_job(&self, environment_id: &str, job_id: &str) -> Result<DurableJob> {
+        let path = format!(
+            "/v1/notifications/environments/{}/jobs/{}/cancel",
+            path_value(environment_id)?,
+            path_value(job_id)?
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Reset a needs_attention durable job back to queued immediately.
+    pub fn retry_durable_job(&self, environment_id: &str, job_id: &str) -> Result<DurableJob> {
+        let path = format!(
+            "/v1/notifications/environments/{}/jobs/{}/retry",
+            path_value(environment_id)?,
+            path_value(job_id)?
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Route a notification to a person honouring preferences, quiet hours, and fallback.
+    pub fn notify_recipient(
+        &self,
+        environment_id: &str,
+        request: &NotifyRequest,
+    ) -> Result<NotifyResult> {
+        let path = format!(
+            "/v1/notifications/environments/{}/notify",
+            path_value(environment_id)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Create an organisation customer webhook and return its signing secret once.
+    pub fn create_customer_webhook(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        request: &CreateWebhookRequest,
+    ) -> Result<CreateWebhookResponse> {
+        let path = format!(
+            "/v1/notifications/environments/{}/organisations/{}/webhooks",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List customer webhooks for an organisation.
+    pub fn list_customer_webhooks(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+    ) -> Result<ListWebhooksResponse> {
+        let path = format!(
+            "/v1/notifications/environments/{}/organisations/{}/webhooks",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Re-queue a customer webhook delivery immediately.
+    pub fn replay_customer_webhook_delivery(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        delivery_id: &str,
+    ) -> Result<WebhookDelivery> {
+        let path = format!(
+            "/v1/notifications/environments/{}/organisations/{}/webhooks/deliveries/{}/replay",
+            path_value(environment_id)?,
+            path_value(organisation_id)?,
+            path_value(delivery_id)?
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Emit a signed event to matching enabled organisation customer webhooks.
+    pub fn emit_customer_webhook_event(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        request: &EmitWebhookRequest,
+    ) -> Result<EmitWebhookResponse> {
+        let path = format!(
+            "/v1/notifications/environments/{}/organisations/{}/webhooks/emit",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Update a customer webhook or rotate its signing secret.
+    pub fn update_customer_webhook(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        webhook_id: &str,
+        request: &UpdateWebhookRequest,
+    ) -> Result<UpdateWebhookResponse> {
+        let path = format!(
+            "/v1/notifications/environments/{}/organisations/{}/webhooks/{}",
+            path_value(environment_id)?,
+            path_value(organisation_id)?,
+            path_value(webhook_id)?
+        );
+        self.call(Method::Patch, &path, Some(request))
+    }
+
+    /// Delete an organisation customer webhook.
+    pub fn delete_customer_webhook(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        webhook_id: &str,
+    ) -> Result<()> {
+        let path = format!(
+            "/v1/notifications/environments/{}/organisations/{}/webhooks/{}",
+            path_value(environment_id)?,
+            path_value(organisation_id)?,
+            path_value(webhook_id)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
+    }
+
+    /// List durable deliveries for one customer webhook.
+    pub fn list_customer_webhook_deliveries(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        webhook_id: &str,
+        limit: Option<i64>,
+    ) -> Result<ListDeliveriesResponse> {
+        let path = api_path(
+            format!(
+                "/v1/notifications/environments/{}/organisations/{}/webhooks/{}/deliveries",
+                path_value(environment_id)?,
+                path_value(organisation_id)?,
+                path_value(webhook_id)?
+            ),
+            &[("limit", limit.map(|v| v.to_string()))],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Get a recipient's notification preferences and quiet hours.
+    pub fn get_notification_preferences(
+        &self,
+        environment_id: &str,
+        recipient_subject: &str,
+    ) -> Result<NotificationPreferences> {
+        let path = format!(
+            "/v1/notifications/environments/{}/preferences/{}",
+            path_value(environment_id)?,
+            path_value(recipient_subject)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Update a recipient's notification preferences and quiet hours.
+    pub fn update_notification_preferences(
+        &self,
+        environment_id: &str,
+        recipient_subject: &str,
+        request: &UpdatePreferencesRequest,
+    ) -> Result<NotificationPreferences> {
+        let path = format!(
+            "/v1/notifications/environments/{}/preferences/{}",
+            path_value(environment_id)?,
+            path_value(recipient_subject)?
+        );
+        self.call(Method::Put, &path, Some(request))
     }
 
     /// Preview rendering a notification template.

@@ -1,7 +1,19 @@
 import { type AppRealtimeGrant, type AppRealtimeGrantRequest, type AppRealtimePublishBatch, type AppRealtimePublishResult, type AppRealtimeStatus } from "./admin-app-realtime.js";
 import type { AppReleaseUploadedFile, AuthProjectBrandLogo, ClientReleaseUploadedFile } from "./admin-auth-project-calls.js";
 import { AuthProjectCalls, type AuthProjectClientSyncReport, type AuthProjectDesiredStateRequest, type AuthProjectOperation, type AuthProjectStatus, type PrincipalImportRequest, type PrincipalImportResponse, type PrincipalImportRow } from "./admin-auth-project-calls.js";
-import { type RequestOptions } from "./request.js";
+import { type ApiRequester, type ApiResponder, type RequestOptions } from "./request.js";
+/** Request to export rows as formula-safe RFC-4180 CSV. */
+export type ProcessingCsvExportRequest = {
+    filename?: string;
+    columns: string[];
+    rows: Record<string, unknown>[];
+    neutralizeFormulas: boolean;
+};
+/** Exported CSV text and its response content type. */
+export type ProcessingCsvExportResult = {
+    contentType: string;
+    csv: string;
+};
 export type ApplicationIdentityTraitValue = string | number | boolean | null | ApplicationIdentityTraitValue[] | {
     [name: string]: ApplicationIdentityTraitValue;
 };
@@ -67,6 +79,10 @@ export declare class AuthProjectRealmProvisionError extends Error {
  * the option unset.
  */
 export declare class AuthProjectAdminClient extends AuthProjectCalls {
+    private readonly respond?;
+    constructor(request: ApiRequester, respond?: ApiResponder | undefined);
+    /** Export rows as RFC-4180 CSV with optional formula neutralization. */
+    exportProcessingCsv(environmentId: string, organisationId: string, body: ProcessingCsvExportRequest, options?: RequestOptions): Promise<ProcessingCsvExportResult>;
     /** Import people, given as rows or as CSV text that `parsePrincipalImportCsv` reads. */
     importApplicationPrincipals(projectId: string, environmentId: string, people: PrincipalImportRequest | string, options?: RequestOptions): Promise<PrincipalImportResponse>;
     /**

@@ -1,10 +1,11 @@
 import type { AppRealtimeGrant, AppRealtimeGrantRequest, AppRealtimePublishBatch, AppRealtimePublishResult, AppRealtimeStatus } from "./admin-app-realtime.js";
 import type { AdminAuditNamespace } from "./admin-audit.js";
-import type { AppAuditEventBatch, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppProcessingConfig, AppProcessingCreateJobRequest, AppProcessingJob, AppProcessingJobList, AppProcessingListJobsOptions, AppProcessingMergeCandidatesRequest, AppProcessingStatus, AppProcessingUsage, AppProcessingUsageQuery, AppUsageBatch, AppWriteResult, UpdateAppProcessingConfigRequest } from "./admin-auth-project-calls.js";
+import type { AppAuditEventBatch, AppPrincipalAuthorityDecision, AppPrincipalAuthorityRequest, AppProcessingConfig, AppProcessingCreateJobRequest, AppProcessingJob, AppProcessingJobList, AppProcessingListJobsOptions, AppProcessingMergeCandidatesRequest, AppProcessingStatus, AppProcessingUsage, AppProcessingUsageQuery, AppUsageBatch, AppWriteResult, ListEnvironmentOrgAuditEventsQuery, OrgAuditListResponse, UpdateAppProcessingConfigRequest } from "./admin-auth-project-calls.js";
 import type { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import type { UsageAdminClient, UsageQuery, UsageReport } from "./admin-usage.js";
 import type { AppFilesClient } from "./app-files.js";
 import type { AppNotificationsClient } from "./app-notifications.js";
+import { AppApiKeysClient, AppEntitlementsClient, AppFeatureFlagsClient, AppImportsClient, AppInboxClient, AppJobsClient, AppPdfClient, AppSearchClient, AppTeamsClient, AppWebhooksClient } from "./app-steps-2-to-6.js";
 import { ApplicationTokenVerifier, type ApplicationTokenVerifierConfig } from "./application-token-verifier.js";
 import type { ApiRequester, RequestOptions } from "./request.js";
 /** Online authority check request for one application access token. Never log this value. */
@@ -63,6 +64,7 @@ export declare class AppAuditClient {
     recordEventsForEnvironment(environmentId: string, batch: AppAuditEventBatch, options?: RequestOptions): Promise<AppWriteResult>;
     listEvents(...args: Parameters<AdminAuditNamespace["listEvents"]>): ReturnType<AdminAuditNamespace["listEvents"]>;
     getEvent(...args: Parameters<AdminAuditNamespace["getEvent"]>): ReturnType<AdminAuditNamespace["getEvent"]>;
+    listOrgEvents(organisationId: string, query?: ListEnvironmentOrgAuditEventsQuery, options?: RequestOptions): Promise<OrgAuditListResponse>;
 }
 export declare class AppUsageClient {
     private readonly environmentId;
@@ -98,6 +100,16 @@ export declare class AppClient {
     readonly audit: AppAuditClient;
     readonly usage: AppUsageClient;
     readonly authority: AppAuthorityClient;
+    readonly teams: AppTeamsClient;
+    readonly apiKeys: AppApiKeysClient;
+    readonly entitlements: AppEntitlementsClient;
+    readonly featureFlags: AppFeatureFlagsClient;
+    readonly inbox: AppInboxClient;
+    readonly webhooks: AppWebhooksClient;
+    readonly jobs: AppJobsClient;
+    readonly search: AppSearchClient;
+    readonly imports: AppImportsClient;
+    readonly pdf: AppPdfClient;
     private readonly fetchImpl;
     constructor(deps: AppClientDeps);
     /**

@@ -175,18 +175,69 @@ export {
   type UseChannelOptions,
   useChannel,
 } from "./app-channel.js";
+export {
+  type AppEndpointOptions,
+  fetchAppJson,
+} from "./app-endpoint.js";
 export { appHostingUsageQueryKeys, useAppHostingUsage, useAppHostingUsageLive } from "./app-hosting-usage.js";
 export {
   ArrivalHistogram,
   type ArrivalHistogramLabels,
   type ArrivalHistogramProps,
 } from "./arrival-histogram.js";
+export {
+  type CustdBillingPlan,
+  type CustdBillingPlanData,
+  CustdBillingPlanScreen,
+  type CustdBillingPlanScreenProps,
+  type CustdBillingSubscription,
+  type CustdBillingSubscriptionStatus,
+  type CustdBillingUsageMetric,
+  createBillingPlanFetcher,
+} from "./billing-plan.js";
 export { ConvergenceStory, type ConvergenceStoryLabels, type ConvergenceStoryProps } from "./convergence-story.js";
+export {
+  type CustdCsvCommitResult,
+  type CustdCsvFieldSchema,
+  CustdCsvImporter,
+  type CustdCsvImporterProps,
+  type CustdCsvImportHandlers,
+  type CustdCsvImportRow,
+  type CustdCsvImportSession,
+  type CustdCsvRowError,
+  type CustdCsvRowPatch,
+  type CustdCsvUndoResult,
+  createCsvImportHandlers,
+} from "./csv-importer.js";
 export {
   CUSTD_CURRENT_APP_PROFILE_QUERY_KEY,
   type UseCurrentAppProfileOptions,
   useCurrentAppProfile,
 } from "./current-app-profile.js";
+export {
+  CUSTD_DEFAULT_API_KEY_SCOPES,
+  CUSTD_DEFAULT_WEBHOOK_EVENTS,
+  type CustdApiKeyHandlers,
+  CustdApiKeyManager,
+  type CustdApiKeyManagerProps,
+  type CustdApiKeyRecord,
+  type CustdAuditEvent,
+  type CustdAuditFilter,
+  CustdAuditLogViewer,
+  type CustdAuditLogViewerProps,
+  type CustdCreateApiKeyInput,
+  type CustdCreateApiKeyResult,
+  type CustdCreateWebhookInput,
+  type CustdUpdateWebhookInput,
+  type CustdWebhookDelivery,
+  type CustdWebhookEndpoint,
+  type CustdWebhookHandlers,
+  CustdWebhookManager,
+  type CustdWebhookManagerProps,
+  createApiKeyHandlers,
+  createAuditLogFetcher,
+  createWebhookHandlers,
+} from "./developer-tools.js";
 export { ForecastChart, type ForecastChartLabels, type ForecastChartProps } from "./forecast-chart.js";
 export type {
   ArrivalHistogramBin,
@@ -205,6 +256,7 @@ export {
   type CustdHostedAppProviderProps,
   type CustdHostedAppState,
   useCustdHostedApp,
+  useOptionalCustdHostedApp,
 } from "./hosted-app.js";
 export {
   machineAccessQueryKeys,
@@ -237,6 +289,21 @@ export {
   parseModelValue,
 } from "./model-shorthand.js";
 export {
+  CUSTD_DEFAULT_NOTIFICATION_CHANNELS,
+  type CustdInboxNotification,
+  type CustdInboxPage,
+  type CustdNotificationChannelOption,
+  CustdNotificationInbox,
+  type CustdNotificationInboxHandlers,
+  type CustdNotificationInboxProps,
+  CustdNotificationPreferences,
+  type CustdNotificationPreferencesData,
+  type CustdNotificationPreferencesHandlers,
+  type CustdNotificationPreferencesProps,
+  createNotificationInboxHandlers,
+  createNotificationPreferencesHandlers,
+} from "./notifications.js";
+export {
   QuantityHistogram,
   type QuantityHistogramLabels,
   type QuantityHistogramProps,
@@ -248,10 +315,34 @@ export {
   type SensitivityViewLabels,
   type SensitivityViewProps,
 } from "./sensitivity-view.js";
-export { type CustdSession, CustdSessionProvider, type CustdSessionProviderProps, useCustdSession } from "./session.js";
+export {
+  type CustdSession,
+  CustdSessionProvider,
+  type CustdSessionProviderProps,
+  useCustdSession,
+  useOptionalCustdSession,
+} from "./session.js";
 export { SiteLighthousePanel, type SiteLighthousePanelProps } from "./site-lighthouse-panel.js";
 export { SiteStatusPageView, type SiteStatusPageViewProps } from "./site-status-page.js";
 export { SiteUptimePanel, type SiteUptimePanelProps } from "./site-uptime-panel.js";
+export {
+  CUSTD_DEFAULT_ADMIN_ROLE,
+  CUSTD_DEFAULT_TEAM_ROLES,
+  type CustdInviteMemberInput,
+  type CustdInviteMemberResult,
+  type CustdOrganisationMembership,
+  CustdOrgSwitcher,
+  type CustdOrgSwitcherProps,
+  type CustdRoleOption,
+  type CustdTeamHandlers,
+  type CustdTeamInvitation,
+  CustdTeamManager,
+  type CustdTeamManagerProps,
+  type CustdTeamMember,
+  type CustdTeamRoster,
+  createOrganisationsFetcher,
+  createTeamHandlers,
+} from "./teams.js";
 export { telemetryRuntimeHealthQueryKey, useTelemetryRuntimeHealth } from "./telemetry-runtime-health.js";
 export {
   telemetrySystemUsageQueryKeys,

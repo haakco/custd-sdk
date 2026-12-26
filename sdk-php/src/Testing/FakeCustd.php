@@ -67,12 +67,20 @@ final class FakeCustd
 
     private int $jwksFetches = 0;
     private int $sequence = 0;
+    private readonly FakeSteps2To6Router $steps2To6;
 
     public function __construct(?FakeCustdConfig $config = null)
     {
         $this->config = $config ?? new FakeCustdConfig();
         $this->activeKid = 'fake-key-1';
         $this->keys[$this->activeKid] = self::generateRsaKey();
+        $this->steps2To6 = new FakeSteps2To6Router();
+    }
+
+    /** @param array<string, mixed> $member */
+    public function addOrgMember(string $organisationId, array $member): void
+    {
+        $this->steps2To6->addOrgMember($organisationId, $member);
     }
 
     public function config(): FakeCustdConfig
@@ -407,7 +415,8 @@ final class FakeCustd
             ?? $this->handleNotifications($upper, $path, $body)
             ?? $this->handleRealtime($upper, $path, $body)
             ?? $this->handleAppWritesAndAuthority($upper, $path, $body)
-            ?? $this->handleRolesAndPrincipals($upper, $path, $body);
+            ?? $this->handleRolesAndPrincipals($upper, $path, $body)
+            ?? $this->steps2To6->handle($upper, $path, $query, $body, $this->auditEvents);
 
         if ($response !== null) {
             return $response;

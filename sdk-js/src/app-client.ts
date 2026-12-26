@@ -21,12 +21,26 @@ import type {
   AppProcessingUsageQuery,
   AppUsageBatch,
   AppWriteResult,
+  ListEnvironmentOrgAuditEventsQuery,
+  OrgAuditListResponse,
   UpdateAppProcessingConfigRequest,
 } from "./admin-auth-project-calls.js";
 import type { AuthProjectAdminClient } from "./admin-auth-projects.js";
 import type { UsageAdminClient, UsageQuery, UsageReport } from "./admin-usage.js";
 import type { AppFilesClient } from "./app-files.js";
 import type { AppNotificationsClient } from "./app-notifications.js";
+import {
+  AppApiKeysClient,
+  AppEntitlementsClient,
+  AppFeatureFlagsClient,
+  AppImportsClient,
+  AppInboxClient,
+  AppJobsClient,
+  AppPdfClient,
+  AppSearchClient,
+  AppTeamsClient,
+  AppWebhooksClient,
+} from "./app-steps-2-to-6.js";
 import { ApplicationTokenVerifier, type ApplicationTokenVerifierConfig } from "./application-token-verifier.js";
 import type { ApiRequester, RequestOptions } from "./request.js";
 
@@ -183,6 +197,18 @@ export class AppAuditClient {
   getEvent(...args: Parameters<AdminAuditNamespace["getEvent"]>): ReturnType<AdminAuditNamespace["getEvent"]> {
     return this.audit.getEvent(...args);
   }
+
+  listOrgEvents(
+    organisationId: string,
+    query: ListEnvironmentOrgAuditEventsQuery = {},
+    options?: RequestOptions,
+  ): Promise<OrgAuditListResponse> {
+    const envId = this.environmentId.trim();
+    if (!envId) {
+      throw new Error("custd: environmentId is required for org audit events");
+    }
+    return this.authProjects.listEnvironmentOrgAuditEvents(envId, organisationId, query, options);
+  }
 }
 
 export class AppUsageClient {
@@ -270,6 +296,16 @@ export class AppClient {
   readonly audit: AppAuditClient;
   readonly usage: AppUsageClient;
   readonly authority: AppAuthorityClient;
+  readonly teams: AppTeamsClient;
+  readonly apiKeys: AppApiKeysClient;
+  readonly entitlements: AppEntitlementsClient;
+  readonly featureFlags: AppFeatureFlagsClient;
+  readonly inbox: AppInboxClient;
+  readonly webhooks: AppWebhooksClient;
+  readonly jobs: AppJobsClient;
+  readonly search: AppSearchClient;
+  readonly imports: AppImportsClient;
+  readonly pdf: AppPdfClient;
 
   private readonly fetchImpl: typeof fetch;
 
@@ -286,6 +322,16 @@ export class AppClient {
     this.audit = new AppAuditClient(this.environmentId, deps.authProjects, deps.audit);
     this.usage = new AppUsageClient(this.environmentId, deps.authProjects, deps.usage);
     this.authority = new AppAuthorityClient(this.environmentId, deps.authProjects, deps.checkApplicationAuthority);
+    this.teams = new AppTeamsClient(this.environmentId, deps.authProjects);
+    this.apiKeys = new AppApiKeysClient(this.environmentId, deps.authProjects);
+    this.entitlements = new AppEntitlementsClient(this.environmentId, deps.authProjects);
+    this.featureFlags = new AppFeatureFlagsClient(this.environmentId, deps.authProjects);
+    this.inbox = new AppInboxClient(this.environmentId, deps.notifications);
+    this.webhooks = new AppWebhooksClient(this.environmentId, deps.notifications);
+    this.jobs = new AppJobsClient(this.environmentId, deps.notifications);
+    this.search = new AppSearchClient(this.environmentId, deps.authProjects);
+    this.imports = new AppImportsClient(this.environmentId, deps.authProjects);
+    this.pdf = new AppPdfClient(this.environmentId, deps.authProjects);
     this.fetchImpl = deps.fetch;
   }
 

@@ -1,7 +1,61 @@
-//! App asset processing routes (`/api/v1/app-processing/{slug}/...`) and deterministic
-//! line-level three-way merge helpers.
+//! App asset processing routes (`/api/v1/app-processing/{slug}/...`), formula-safe CSV export,
+//! and deterministic line-level three-way merge helpers.
+
+use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
+
+use crate::api_path::path_value;
+use crate::client::CustdClient;
+use crate::transport::Method;
+use crate::{Error, Result};
+
+/// Request to export rows as formula-safe RFC-4180 CSV.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProcessingCsvExportRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub filename: Option<String>,
+    pub columns: Vec<String>,
+    pub rows: Vec<BTreeMap<String, Value>>,
+    pub neutralize_formulas: bool,
+}
+
+/// Exported CSV text and response content type.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcessingCsvExportResult {
+    pub content_type: String,
+    pub csv: String,
+}
+
+impl CustdClient {
+    /// Export rows as RFC-4180 CSV with optional formula neutralization.
+    pub fn export_processing_csv(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        request: &ProcessingCsvExportRequest,
+    ) -> Result<ProcessingCsvExportResult> {
+        let path = format!(
+            "/api/v1/processing/environments/{}/organisations/{}/exports/csv",
+            path_value(environment_id)?,
+            path_value(organisation_id)?,
+        );
+        let payload = serde_json::to_vec(request)
+            .map_err(|err| Error::InvalidInput(format!("encode csv export request: {err}")))?;
+        let response = self.send_bytes(Method::Post, &path, Some(("application/json", payload)))?;
+        let content_type = response
+            .headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
+            .map(|(_, v)| v.clone())
+            .unwrap_or_else(|| "text/csv; charset=utf-8".to_owned());
+        let csv = String::from_utf8(response.body)
+            .map_err(|err| Error::InvalidInput(format!("decode csv export utf-8: {err}")))?;
+        Ok(ProcessingCsvExportResult { content_type, csv })
+    }
+}
 
 /// Strategy controlling conflict resolution during [`three_way_merge`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]

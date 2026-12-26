@@ -96,6 +96,317 @@ trait ClientOperations
     }
 
     /**
+     * List in-app notifications and unread count for a recipient.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $recipientSubject Recipient subject identifier.
+     * @param string|null $organisationId Optional organisation UUID filter.
+     * @param bool|null $unreadOnly Return only unread notifications when true.
+     * @param int|null $limit Maximum inbox items to return (1-200, default 50).
+     */
+    public function listRecipientInbox(
+        string $environmentId,
+        string $recipientSubject,
+        ?string $organisationId = null,
+        ?bool $unreadOnly = null,
+        ?int $limit = null,
+    ): InboxResponse {
+        return InboxResponse::fromPayload($this->http->object(
+            'GET',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/inbox/' . Path::segment($recipientSubject),
+            ['organisationId' => $organisationId, 'unreadOnly' => $unreadOnly, 'limit' => $limit],
+        ));
+    }
+
+    /**
+     * Mark all unread in-app notifications as read for a recipient.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $recipientSubject Recipient subject identifier.
+     * @param string|null $organisationId Optional organisation UUID filter.
+     */
+    public function markAllInboxNotificationsRead(
+        string $environmentId,
+        string $recipientSubject,
+        MarkAllReadRequest $request = new MarkAllReadRequest(),
+        ?string $organisationId = null,
+    ): MarkAllReadResult {
+        return MarkAllReadResult::fromPayload($this->http->object(
+            'POST',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/inbox/' . Path::segment($recipientSubject) . '/read-all',
+            ['organisationId' => $organisationId],
+            $request->serialise(),
+        ));
+    }
+
+    /**
+     * Mark one in-app notification as read.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $recipientSubject Recipient subject identifier.
+     * @param string $notificationId In-app notification UUID.
+     */
+    public function markInboxNotificationRead(
+        string $environmentId,
+        string $recipientSubject,
+        string $notificationId,
+    ): MarkReadResult {
+        return MarkReadResult::fromPayload($this->http->object(
+            'POST',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/inbox/' . Path::segment($recipientSubject) . '/' . Path::segment($notificationId) . '/read',
+        ));
+    }
+
+    /**
+     * Enqueue an immediate or delayed durable single-step job.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function enqueueDurableJob(string $environmentId, EnqueueJobRequest $request): DurableJob
+    {
+        return DurableJob::fromPayload($this->http->object(
+            'POST',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/jobs',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List durable jobs for an environment.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param ListDurableJobsStatus::*|null $status Optional status filter.
+     * @param string|null $organisationId Optional organisation UUID filter.
+     * @param string|null $jobKey Optional jobKey filter.
+     * @param int|null $limit Maximum jobs to return (1-200, default 50).
+     */
+    public function listDurableJobs(
+        string $environmentId,
+        ?string $status = null,
+        ?string $organisationId = null,
+        ?string $jobKey = null,
+        ?int $limit = null,
+    ): ListJobsResponse {
+        return ListJobsResponse::fromPayload($this->http->object(
+            'GET',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/jobs',
+            ['status' => $status, 'organisationId' => $organisationId, 'jobKey' => $jobKey, 'limit' => $limit],
+        ));
+    }
+
+    /**
+     * Get a durable job by ID.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $jobId Durable job UUID.
+     */
+    public function getDurableJob(string $environmentId, string $jobId): DurableJob
+    {
+        return DurableJob::fromPayload($this->http->object(
+            'GET',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/jobs/' . Path::segment($jobId),
+        ));
+    }
+
+    /**
+     * Cancel a queued or needs_attention durable job.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $jobId Durable job UUID.
+     */
+    public function cancelDurableJob(string $environmentId, string $jobId): DurableJob
+    {
+        return DurableJob::fromPayload($this->http->object(
+            'POST',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/jobs/' . Path::segment($jobId) . '/cancel',
+        ));
+    }
+
+    /**
+     * Reset a needs_attention durable job back to queued immediately.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $jobId Durable job UUID.
+     */
+    public function retryDurableJob(string $environmentId, string $jobId): DurableJob
+    {
+        return DurableJob::fromPayload($this->http->object(
+            'POST',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/jobs/' . Path::segment($jobId) . '/retry',
+        ));
+    }
+
+    /**
+     * Route a notification to a person honouring preferences, quiet hours, and fallback.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function notifyRecipient(string $environmentId, NotifyRequest $request): NotifyResult
+    {
+        return NotifyResult::fromPayload($this->http->object(
+            'POST',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/notify',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Create an organisation customer webhook and return its signing secret once.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID.
+     */
+    public function createCustomerWebhook(
+        string $environmentId,
+        string $organisationId,
+        CreateWebhookRequest $request,
+    ): CreateWebhookResponse {
+        return CreateWebhookResponse::fromPayload($this->http->object(
+            'POST',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/webhooks',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List customer webhooks for an organisation.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID.
+     */
+    public function listCustomerWebhooks(string $environmentId, string $organisationId): ListWebhooksResponse
+    {
+        return ListWebhooksResponse::fromPayload($this->http->object(
+            'GET',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/webhooks',
+        ));
+    }
+
+    /**
+     * Re-queue a customer webhook delivery immediately.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID.
+     * @param string $deliveryId Customer webhook delivery UUID.
+     */
+    public function replayCustomerWebhookDelivery(
+        string $environmentId,
+        string $organisationId,
+        string $deliveryId,
+    ): WebhookDelivery {
+        return WebhookDelivery::fromPayload($this->http->object(
+            'POST',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/webhooks/deliveries/' . Path::segment($deliveryId) . '/replay',
+        ));
+    }
+
+    /**
+     * Emit a signed event to matching enabled organisation customer webhooks.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID.
+     */
+    public function emitCustomerWebhookEvent(
+        string $environmentId,
+        string $organisationId,
+        EmitWebhookRequest $request,
+    ): EmitWebhookResponse {
+        return EmitWebhookResponse::fromPayload($this->http->object(
+            'POST',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/webhooks/emit',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Update a customer webhook or rotate its signing secret.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID.
+     * @param string $webhookId Customer webhook UUID.
+     */
+    public function updateCustomerWebhook(
+        string $environmentId,
+        string $organisationId,
+        string $webhookId,
+        UpdateWebhookRequest $request = new UpdateWebhookRequest(),
+    ): UpdateWebhookResponse {
+        return UpdateWebhookResponse::fromPayload($this->http->object(
+            'PATCH',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/webhooks/' . Path::segment($webhookId),
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Delete an organisation customer webhook.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID.
+     * @param string $webhookId Customer webhook UUID.
+     */
+    public function deleteCustomerWebhook(string $environmentId, string $organisationId, string $webhookId): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/webhooks/' . Path::segment($webhookId),
+        );
+    }
+
+    /**
+     * List durable deliveries for one customer webhook.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID.
+     * @param string $webhookId Customer webhook UUID.
+     * @param int|null $limit Maximum deliveries to return (1-200, default 50).
+     */
+    public function listCustomerWebhookDeliveries(
+        string $environmentId,
+        string $organisationId,
+        string $webhookId,
+        ?int $limit = null,
+    ): ListDeliveriesResponse {
+        return ListDeliveriesResponse::fromPayload($this->http->object(
+            'GET',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/webhooks/' . Path::segment($webhookId) . '/deliveries',
+            ['limit' => $limit],
+        ));
+    }
+
+    /**
+     * Get a recipient's notification preferences and quiet hours.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $recipientSubject Recipient subject identifier.
+     */
+    public function getNotificationPreferences(string $environmentId, string $recipientSubject): NotificationPreferences
+    {
+        return NotificationPreferences::fromPayload($this->http->object(
+            'GET',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/preferences/' . Path::segment($recipientSubject),
+        ));
+    }
+
+    /**
+     * Update a recipient's notification preferences and quiet hours.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $recipientSubject Recipient subject identifier.
+     */
+    public function updateNotificationPreferences(
+        string $environmentId,
+        string $recipientSubject,
+        UpdatePreferencesRequest $request,
+    ): NotificationPreferences {
+        return NotificationPreferences::fromPayload($this->http->object(
+            'PUT',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/preferences/' . Path::segment($recipientSubject),
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
      * Preview rendering a notification template.
      *
      * @param string $environmentId Project environment UUID.

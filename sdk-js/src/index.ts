@@ -113,6 +113,8 @@ export {
   type AuthProjectRealmProvisionReceipt,
   type AuthProjectRealmProvisionRequest,
   type AuthProjectRealmStep,
+  type ProcessingCsvExportRequest,
+  type ProcessingCsvExportResult,
   parsePrincipalImportCsv,
 } from "./admin-auth-projects.js";
 export { CampaignContactCSVImportError } from "./admin-campaign-email.js";
@@ -293,6 +295,18 @@ export {
   appRealtimeUrl,
   globalWebSocketFactory,
 } from "./app-push.js";
+export {
+  AppApiKeysClient,
+  AppEntitlementsClient,
+  AppFeatureFlagsClient,
+  AppImportsClient,
+  AppInboxClient,
+  AppJobsClient,
+  AppPdfClient,
+  AppSearchClient,
+  AppTeamsClient,
+  AppWebhooksClient,
+} from "./app-steps-2-to-6.js";
 export {
   APPLICATION_IDENTITY_SCOPES,
   type ApplicationIdentityAddressClaim,
@@ -1783,7 +1797,7 @@ class AdminNamespace {
     this.privacyErasures = new PrivacyErasureClient(request);
     this.timePlans = new TimePlanAdminClient(request);
     this.usage = new UsageAdminClient(request);
-    this.authProjects = new AuthProjectAdminClient(request);
+    this.authProjects = new AuthProjectAdminClient(request, respond);
     this.workflowTimings = new WorkflowTimingAdminClient(request);
     this.users = new AdminUserAdminClient(request);
     this.uncertaintyModels = new UncertaintyModelAdminClient(request);

@@ -52,6 +52,7 @@ mod app_item_runs;
 mod app_models;
 mod app_processing;
 mod app_realtime;
+mod app_steps_2_to_6;
 mod app_story;
 mod application_token_verifier;
 mod auth_domains;
@@ -86,6 +87,7 @@ mod storefront;
 mod support_desk;
 mod support_sorting;
 pub mod testing;
+mod testing_steps_2_to_6;
 mod transport;
 mod uploads;
 mod wire;
@@ -190,12 +192,18 @@ pub use app_item_runs::{
     AppModelInputOverride, AppModelVersionRequest,
 };
 pub use app_processing::{
-    ProcessingMergeResult, ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
+    ProcessingCsvExportRequest, ProcessingCsvExportResult, ProcessingMergeResult,
+    ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
 };
 pub use app_realtime::{
     AppRealtimeChange, AppRealtimeGrant, AppRealtimeGrantRequest, AppRealtimeLimits,
     AppRealtimePublishBatch, AppRealtimePublishResult, AppRealtimeState, AppRealtimeStatus,
     AppRealtimeWindowCounts,
+};
+pub use app_steps_2_to_6::{
+    AppApiKeysClient, AppEntitlementsClient, AppFeatureFlagsClient, AppImportsClient,
+    AppInboxClient, AppJobsClient, AppPdfClient, AppSearchClient, AppTeamsClient,
+    AppWebhooksClient,
 };
 pub use auth_domains::{
     AUTH_DOMAIN_BUSY_CODE, AUTH_DOMAIN_CONFLICT_CODE, AUTH_DOMAIN_IMAGE_OVERRIDE_ACTIVE_CODE,

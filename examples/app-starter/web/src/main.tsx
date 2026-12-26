@@ -1,3 +1,4 @@
+import "@haakco/custd-react/app-components.css";
 import { CustdHostedAppProvider } from "@haakco/custd-react";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";

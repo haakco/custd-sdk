@@ -1608,3 +1608,4 @@ handwritten:
   setAuthProjectBrandFavicon: file upload
   initializeCurrentAppProfilePhoto: file upload
   updateCurrentAppProfilePhoto: file upload
+  exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)

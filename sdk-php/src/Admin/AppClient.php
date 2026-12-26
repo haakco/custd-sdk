@@ -9,6 +9,9 @@ use HaakCo\Custd\Admin\App\AppRealtimeGrantRequest;
 use HaakCo\Custd\Admin\App\AppRealtimePublishBatch;
 use HaakCo\Custd\Admin\App\AppRealtimePublishResult;
 use HaakCo\Custd\Admin\App\AppRealtimeStatus;
+use HaakCo\Custd\Admin\App\ProcessingCsvExportRequest;
+use HaakCo\Custd\Admin\App\ProcessingCsvExportResult;
+use HaakCo\Custd\Path;
 
 /**
  * AppClient creates and operates the tenant's hosted applications: their sign-in, deploy and server credentials and
@@ -44,5 +47,33 @@ final class AppClient
     public function getRealtimeStatus(string $environmentId): AppRealtimeStatus
     {
         return AppRealtimeStatus::fromPayload($this->http->object('GET', '/api/v1/realtime/environments/' . rawurlencode($environmentId) . '/status', [], null));
+    }
+
+    /**
+     * Export rows as RFC-4180 CSV with optional formula neutralization.
+     */
+    public function exportProcessingCSV(
+        string $environmentId,
+        string $organisationId,
+        ProcessingCsvExportRequest $request,
+    ): ProcessingCsvExportResult {
+        $path = '/api/v1/processing/environments/' . Path::segment($environmentId)
+            . '/organisations/' . Path::segment($organisationId) . '/exports/csv';
+        $response = $this->http->exchange(
+            'POST',
+            $path,
+            json_encode($request->serialise(), JSON_THROW_ON_ERROR),
+            ['Content-Type' => 'application/json'],
+        );
+        $csv = Http::successBody($response) ?? '';
+        $contentType = 'text/csv; charset=utf-8';
+        foreach ($response['headers'] as $name => $value) {
+            if (strtolower($name) === 'content-type') {
+                $contentType = $value;
+                break;
+            }
+        }
+
+        return new ProcessingCsvExportResult($contentType, $csv);
     }
 }

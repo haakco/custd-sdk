@@ -1,7 +1,7 @@
 import { BrowserSignIn, SIGN_IN_STATUSES, type SignInStorage } from "@haakco/custd-sdk";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { CustdSessionProvider, useCustdSession } from "./session.js";
+import { CustdSessionProvider, useCustdSession, useOptionalCustdSession } from "./session.js";
 
 function storageWith(entries: Record<string, string>): SignInStorage {
   const items = new Map(Object.entries(entries));
@@ -37,6 +37,11 @@ function SessionStatus() {
   );
 }
 
+function OptionalStatus() {
+  const session = useOptionalCustdSession();
+  return <p>{session ? session.status : "none"}</p>;
+}
+
 describe("useCustdSession", () => {
   it("renders the client's stored session as signed in", () => {
     const stored = JSON.stringify({ accessToken: "a", tokenType: "bearer", expiresAtMs: 9e15, scopes: ["openid"] });
@@ -61,5 +66,9 @@ describe("useCustdSession", () => {
 
   it("refuses use outside the provider", () => {
     expect(() => renderToStaticMarkup(<SessionStatus />)).toThrow(/CustdSessionProvider/);
+  });
+
+  it("returns null from useOptionalCustdSession outside the provider", () => {
+    expect(renderToStaticMarkup(<OptionalStatus />)).toBe("<p>none</p>");
   });
 });

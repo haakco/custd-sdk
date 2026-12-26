@@ -37,6 +37,11 @@ FREE_FORM: dict[str, str] = {
     "TelemetrySavedQuery.filter": "SavedQuery.Filter is map[string]any: the saved search's own filter",
     "CapturedMessage.headers": "captured notification headers map[string]any",
     "CapturedMessage.metadata": "captured notification metadata map[string]any",
+    "InAppNotification.metadata": "in-app notification metadata map[string]any",
+    "DurableJob.output": "durable job execution output map[string]any",
+    "DurableJob.payload": "durable job caller payload map[string]any",
+    "WebhookDelivery.payload": "customer webhook event payload map[string]any",
+    "RowRecord.mapped": "mapped CSV row field values map[string]any",
 }
 
 # DTO fields the server sends that the maximal example cannot show. Each is reported to the
@@ -53,6 +58,9 @@ UNCHECKED_BODY: dict[str, str] = {
     ),
     "admin-api GET /api/v1/error-issues/exports/{exportUuid}/download": (
         "the method streams raw JSON or CSV export bytes, not a JSON document"
+    ),
+    "processing-api POST /api/v1/processing/environments/{environmentId}/organisations/{organisationId}/exports/csv": (
+        "the method returns raw text/csv bytes; the OpenAPI example describes a base64 JSON string"
     ),
 }
 
