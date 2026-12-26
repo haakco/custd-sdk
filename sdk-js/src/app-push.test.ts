@@ -1,49 +1,21 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AppPushChannel, type AppWebSocket } from "./app-push";
+import type { AppRealtimeGrant } from "./admin-app-realtime";
+import { AppPushChannel } from "./app-push";
+import { FakeWebSocket } from "./testing/fake-realtime";
 
-const SITE_KEY = `site_pk_${"a".repeat(32)}`;
-const SHARE = "s".repeat(43);
-const ITEM_UUID = "11111111-2222-4333-8444-555555555555";
-
-/** A socket the test drives: it opens, delivers server frames and closes when told. */
-class FakeSocket implements AppWebSocket {
-  readyState = 0;
-  onopen: ((event: unknown) => void) | null = null;
-  onmessage: ((event: { data: unknown }) => void) | null = null;
-  onclose: ((event: { code: number }) => void) | null = null;
-  onerror: ((event: unknown) => void) | null = null;
-  readonly sent: Record<string, unknown>[] = [];
-
-  constructor(readonly url: string) {}
-
-  send(data: string): void {
-    this.sent.push(JSON.parse(data) as Record<string, unknown>);
-  }
-
-  close(): void {
-    this.readyState = 3;
-  }
-
-  open(): void {
-    this.readyState = 1;
-    this.onopen?.({});
-  }
-
-  receive(frame: Record<string, unknown>): void {
-    this.onmessage?.({ data: JSON.stringify(frame) });
-  }
-
-  drop(code: number): void {
-    this.readyState = 3;
-    this.onclose?.({ code });
-  }
+function makeGrant(token: string, ttlMs: number): AppRealtimeGrant {
+  return {
+    token,
+    expiresAt: new Date(Date.now() + ttlMs).toISOString(),
+  };
 }
 
 describe("AppPushChannel", () => {
-  let sockets: FakeSocket[];
+  let sockets: FakeWebSocket[];
 
   beforeEach(() => {
     vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-15T18:00:00Z"));
     sockets = [];
   });
 
@@ -54,9 +26,8 @@ describe("AppPushChannel", () => {
   function createChannel(random = () => 0.5) {
     return new AppPushChannel(
       "wss://api.custd.com/api/v1/realtime",
-      SITE_KEY,
       (url) => {
-        const socket = new FakeSocket(url);
+        const socket = new FakeWebSocket(url);
         sockets.push(socket);
         return socket;
       },
@@ -64,61 +35,66 @@ describe("AppPushChannel", () => {
     );
   }
 
-  function connect(socket: FakeSocket) {
+  async function handshake(socket: FakeWebSocket, revision = 1): Promise<Record<string, unknown>> {
     socket.open();
     socket.receive({ type: "ready", mode: "app", heartbeatSeconds: 25 });
+    await vi.advanceTimersByTimeAsync(0);
     const subscribe = socket.sent.find((frame) => frame.type === "subscribe") as Record<string, unknown>;
-    socket.receive({ type: "subscribed", subscription: subscribe.subscription, itemUuid: ITEM_UUID, revision: 1 });
+    socket.receive({ type: "subscribed", subscription: subscribe.subscription, channel: subscribe.channel, revision });
+    await vi.advanceTimersByTimeAsync(0);
     return subscribe;
   }
 
-  it("sends hello and subscribe frames, relays changes, and reports pushed state", () => {
+  it("sends grant hello, subscribe, renew without subscription, and unsubscribe frames", async () => {
+    let seq = 0;
+    const getGrant = vi.fn(async () => {
+      seq += 1;
+      return makeGrant(`v1.grant-${seq}`, 100_000);
+    });
     const channel = createChannel();
     const changed = vi.fn();
     const pushed = vi.fn();
-    const stop = channel.watch({ linkToken: SHARE, userToken: () => undefined }, { changed, pushed });
+    const stop = channel.watchChannel({ channel: "run.42", getGrant }, { changed, pushed });
 
-    const socket = sockets[0] as FakeSocket;
+    await vi.advanceTimersByTimeAsync(0);
+    const socket = sockets[0] as FakeWebSocket;
     expect(socket.url).toBe("wss://api.custd.com/api/v1/realtime");
-    const subscribe = connect(socket);
-    expect(socket.sent[0]).toEqual({ type: "hello", mode: "app", siteKey: SITE_KEY });
-    expect(subscribe).toMatchObject({ type: "subscribe", linkToken: SHARE });
+    const subscribe = await handshake(socket, 1);
+    expect(socket.sent[0]).toEqual({ type: "hello", mode: "app", grant: "v1.grant-1" });
+    expect("siteKey" in socket.sent[0]).toBe(false);
+    expect(subscribe).toEqual({
+      type: "subscribe",
+      subscription: "c1",
+      channel: "run.42",
+      grant: "v1.grant-1",
+    });
     expect(pushed).toHaveBeenLastCalledWith(true);
-    expect(changed).toHaveBeenCalledTimes(1);
+    expect(changed).toHaveBeenCalledWith({ reason: "subscribed", revision: 1 });
 
-    socket.receive({ type: "item.changed", subscription: subscribe.subscription, itemUuid: ITEM_UUID, revision: 2 });
-    expect(changed).toHaveBeenCalledTimes(2);
+    socket.receive({ type: "channel.changed", subscription: "c1", channel: "run.42", revision: 2 });
+    expect(changed).toHaveBeenLastCalledWith({ reason: "pushed", revision: 2 });
+
+    await vi.advanceTimersByTimeAsync(80_000);
+    expect(socket.sent[socket.sent.length - 1]).toEqual({
+      type: "renew",
+      grant: "v1.grant-2",
+    });
+    expect("subscription" in socket.sent[socket.sent.length - 1]).toBe(false);
 
     stop();
-    expect(socket.sent[socket.sent.length - 1]).toMatchObject({ type: "unsubscribe" });
+    expect(socket.sent[socket.sent.length - 1]).toEqual({ type: "unsubscribe", subscription: "c1" });
     expect(socket.readyState).toBe(3);
-  });
-
-  it("resubscribes with the signed-in user's new token after a refusal or refreshCredentials", () => {
-    let token = "user-1";
-    const channel = createChannel();
-    const pushed = vi.fn();
-    const stop = channel.watch({ linkToken: SHARE, userToken: () => token }, { changed: () => {}, pushed });
-    const socket = sockets[0] as FakeSocket;
-    const subscribe = connect(socket);
-    const subscribes = () => socket.sent.filter((frame) => frame.type === "subscribe");
-
-    token = "user-2";
-    socket.receive({ type: "refused", subscription: subscribe.subscription, code: "user_refused" });
-    expect(subscribes().map((frame) => frame.userToken)).toEqual(["user-1", "user-2"]);
-
-    token = "user-3";
-    channel.refreshCredentials();
-    expect(socket.sent.slice(-2).map((frame) => frame.type)).toEqual(["unsubscribe", "subscribe"]);
-    expect(subscribes().map((frame) => frame.userToken)).toEqual(["user-1", "user-2", "user-3"]);
-    stop();
   });
 
   it("stops reconnecting when the server refuses push", async () => {
     const channel = createChannel();
     const pushed = vi.fn();
-    const stop = channel.watch({ linkToken: SHARE, userToken: () => undefined }, { changed: () => {}, pushed });
-    const socket = sockets[0] as FakeSocket;
+    const stop = channel.watchChannel(
+      { channel: "run.42", getGrant: async () => makeGrant("v1.bad", 60_000) },
+      { changed: () => {}, pushed },
+    );
+    await vi.advanceTimersByTimeAsync(0);
+    const socket = sockets[0] as FakeWebSocket;
     socket.open();
     socket.drop(1008);
     expect(pushed).toHaveBeenLastCalledWith(false);
@@ -129,16 +105,17 @@ describe("AppPushChannel", () => {
 
   it("waits a random part of the capped backoff before each reconnect", async () => {
     const channel = createChannel();
-    const stop = channel.watch(
-      { linkToken: SHARE, userToken: () => undefined },
+    const stop = channel.watchChannel(
+      { channel: "run.42", getGrant: async () => makeGrant("v1.steady", 300_000) },
       { changed: () => {}, pushed: () => {} },
     );
-    (sockets[0] as FakeSocket).drop(1006);
+    await vi.advanceTimersByTimeAsync(0);
+    (sockets[0] as FakeWebSocket).drop(1006);
     await vi.advanceTimersByTimeAsync(499);
     expect(sockets).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(1);
     expect(sockets).toHaveLength(2);
-    (sockets[1] as FakeSocket).drop(1006);
+    (sockets[1] as FakeWebSocket).drop(1006);
     await vi.advanceTimersByTimeAsync(999);
     expect(sockets).toHaveLength(2);
     await vi.advanceTimersByTimeAsync(1);

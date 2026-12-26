@@ -191,6 +191,146 @@ final class NativeSignInTest extends TestCase
         self::assertCount(1, $refreshCalls);
     }
 
+    public function testAccessTokenPreservesStoredTokensOnNetworkError(): void
+    {
+        $store = new MemoryNativeTokenStore();
+        $store->save('native-client-1', new NativeStoredTokens('stale', 'refresh-0', 1.0));
+        $transport = static function (string $method, string $url, mixed $body, string $bearer, array $headers): array {
+            throw new \RuntimeException('custd: token request failed: Connection timed out');
+        };
+        $entry = $this->session($store, $transport);
+
+        try {
+            $entry->accessToken();
+            self::fail('network error should have been thrown');
+        } catch (\RuntimeException $error) {
+            self::assertStringContainsString('Connection timed out', $error->getMessage());
+        }
+
+        self::assertTrue($entry->isSignedIn());
+        $loaded = $store->load('native-client-1');
+        self::assertNotNull($loaded);
+        self::assertSame('refresh-0', $loaded->refreshToken);
+        self::assertSame('stale', $loaded->accessToken);
+    }
+
+    public function testAccessTokenAndSignInPreserveStoredTokensOn503(): void
+    {
+        $store = new MemoryNativeTokenStore();
+        $store->save('native-client-1', new NativeStoredTokens('stale', 'refresh-0', 1.0));
+        $transport = static fn (string $method, string $url, mixed $body, string $bearer, array $headers): array => [
+            'status' => 503,
+            'body' => '{"error":"temporarily_unavailable"}',
+        ];
+        $entry = $this->session($store, $transport);
+
+        try {
+            $entry->accessToken();
+            self::fail('503 should have been thrown');
+        } catch (\RuntimeException $error) {
+            self::assertStringContainsString('HTTP 503', $error->getMessage());
+        }
+
+        $loaded = $store->load('native-client-1');
+        self::assertNotNull($loaded);
+        self::assertSame('refresh-0', $loaded->refreshToken);
+
+        $announced = [];
+        try {
+            $entry->signIn(static function (NativeDeviceInstructions $i) use (&$announced): void {
+                $announced[] = $i;
+            });
+            self::fail('503 during signIn refresh should have been thrown');
+        } catch (\RuntimeException $error) {
+            self::assertStringContainsString('HTTP 503', $error->getMessage());
+        }
+
+        self::assertSame([], $announced);
+        $loadedAfterSignIn = $store->load('native-client-1');
+        self::assertNotNull($loadedAfterSignIn);
+        self::assertSame('refresh-0', $loadedAfterSignIn->refreshToken);
+    }
+
+    public function testAccessTokenClearsStoredTokensOnInvalidGrantWhenUnchanged(): void
+    {
+        $polls = [];
+        $calls = [];
+        $transport = $this->fakeTransport($polls, $calls);
+        $store = new MemoryNativeTokenStore();
+        $store->save('native-client-1', new NativeStoredTokens('stale', 'refresh-dead', 1.0));
+        $entry = $this->session($store, $transport);
+
+        try {
+            $entry->accessToken();
+            self::fail('invalid_grant should have been thrown');
+        } catch (\RuntimeException $error) {
+            self::assertStringContainsString('invalid_grant', $error->getMessage());
+        }
+
+        self::assertFalse($entry->isSignedIn());
+        self::assertNull($store->load('native-client-1'));
+    }
+
+    public function testAccessTokenReturnsReloadedTokenOnInvalidGrantWhenRotatedByAnotherProcess(): void
+    {
+        $store = new MemoryNativeTokenStore();
+        $store->save('native-client-1', new NativeStoredTokens('stale', 'refresh-dead', 1.0));
+        $transport = static function (string $method, string $url, mixed $body, string $bearer, array $headers) use ($store): array {
+            $store->save('native-client-1', new NativeStoredTokens('access-from-other-process', 'refresh-rotated', 4600.0));
+
+            return ['status' => 400, 'body' => '{"error":"invalid_grant"}'];
+        };
+        $entry = $this->session($store, $transport);
+
+        self::assertSame('access-from-other-process', $entry->accessToken());
+        $loaded = $store->load('native-client-1');
+        self::assertNotNull($loaded);
+        self::assertSame('refresh-rotated', $loaded->refreshToken);
+        self::assertSame('access-from-other-process', $loaded->accessToken);
+    }
+
+    public function testAccessTokenReturnsReloadedTokenOnInvalidGrantWhenAccessTokenIsNowFresh(): void
+    {
+        $store = new MemoryNativeTokenStore();
+        $store->save('native-client-1', new NativeStoredTokens('stale', 'refresh-dead', 1.0));
+        $transport = static function (string $method, string $url, mixed $body, string $bearer, array $headers) use ($store): array {
+            $store->save('native-client-1', new NativeStoredTokens('fresh-access-same-refresh', 'refresh-dead', 4600.0));
+
+            return ['status' => 400, 'body' => '{"error":"invalid_grant"}'];
+        };
+        $entry = $this->session($store, $transport);
+
+        self::assertSame('fresh-access-same-refresh', $entry->accessToken());
+        $loaded = $store->load('native-client-1');
+        self::assertNotNull($loaded);
+        self::assertSame('refresh-dead', $loaded->refreshToken);
+        self::assertSame('fresh-access-same-refresh', $loaded->accessToken);
+    }
+
+    public function testSignInReturnsReloadedTokenOnInvalidGrantWhenRotatedByAnotherProcess(): void
+    {
+        $store = new MemoryNativeTokenStore();
+        $store->save('native-client-1', new NativeStoredTokens('stale', 'refresh-dead', 1.0));
+        $transport = static function (string $method, string $url, mixed $body, string $bearer, array $headers) use ($store): array {
+            $store->save('native-client-1', new NativeStoredTokens('access-from-other-process', 'refresh-rotated', 4600.0));
+
+            return ['status' => 400, 'body' => '{"error":"invalid_grant"}'];
+        };
+        $announced = [];
+        $entry = $this->session($store, $transport);
+
+        $token = $entry->signIn(static function (NativeDeviceInstructions $i) use (&$announced): void {
+            $announced[] = $i;
+        });
+
+        self::assertSame('access-from-other-process', $token);
+        self::assertSame([], $announced);
+        $loaded = $store->load('native-client-1');
+        self::assertNotNull($loaded);
+        self::assertSame('refresh-rotated', $loaded->refreshToken);
+        self::assertSame('access-from-other-process', $loaded->accessToken);
+    }
+
     public function testSignOutClearsTheStoredCredential(): void
     {
         $polls = [];

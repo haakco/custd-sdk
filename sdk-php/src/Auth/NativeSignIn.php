@@ -99,9 +99,11 @@ final class NativeSignIn
         $stored = $this->store->load($this->account());
         if ($stored !== null && $stored->refreshToken !== '') {
             try {
-                return $this->refresh($stored->refreshToken);
-            } catch (\RuntimeException) {
-                $this->store->clear($this->account());
+                return $this->refreshOrRecover($stored);
+            } catch (NativeOAuthHttpException $error) {
+                if (!self::isInvalidGrant($error)) {
+                    throw $error;
+                }
             }
         }
 
@@ -177,13 +179,8 @@ final class NativeSignIn
         if (!$this->expiring($stored)) {
             return $stored->accessToken;
         }
-        try {
-            return $this->refresh($stored->refreshToken);
-        } catch (\RuntimeException $error) {
-            $this->store->clear($this->account());
 
-            throw $error;
-        }
+        return $this->refreshOrRecover($stored);
     }
 
     /** Whether a credential is stored. It may still be expired; accessToken() refreshes it. */
@@ -211,6 +208,52 @@ final class NativeSignIn
     private function expiring(NativeStoredTokens $stored): bool
     {
         return $this->now() + self::REFRESH_SKEW_SECONDS >= $stored->expiresAt;
+    }
+
+    private function refreshOrRecover(NativeStoredTokens $stored): string
+    {
+        $attemptedRefresh = $stored->refreshToken;
+        try {
+            return $this->refresh($attemptedRefresh);
+        } catch (\Throwable $error) {
+            if (!self::isInvalidGrant($error)) {
+                throw $error;
+            }
+            $reloaded = $this->store->load($this->account());
+            $recovered = $this->recoveredAccessToken($stored, $attemptedRefresh, $reloaded);
+            if ($recovered !== null) {
+                return $recovered;
+            }
+            if ($reloaded !== null && $reloaded->refreshToken === $attemptedRefresh) {
+                $this->store->clear($this->account());
+            }
+
+            throw $error;
+        }
+    }
+
+    private function recoveredAccessToken(
+        NativeStoredTokens $attempted,
+        string $attemptedRefresh,
+        ?NativeStoredTokens $reloaded,
+    ): ?string {
+        if ($reloaded === null || $reloaded->accessToken === '') {
+            return null;
+        }
+        if ($reloaded->refreshToken !== $attemptedRefresh) {
+            return $reloaded->accessToken;
+        }
+        if (
+            !$this->expiring($reloaded) && (
+                $this->expiring($attempted)
+                || $reloaded->accessToken !== $attempted->accessToken
+                || $reloaded->expiresAt !== $attempted->expiresAt
+            )
+        ) {
+            return $reloaded->accessToken;
+        }
+
+        return null;
     }
 
     private function refresh(string $refreshToken): string
@@ -281,27 +324,41 @@ final class NativeSignIn
         return Fields::jsonObject(json_decode($body, false, flags: JSON_THROW_ON_ERROR), 'POST ' . $endpoint . ' response');
     }
 
-    private static function httpError(int $status, string $body): \RuntimeException
+    private static function httpError(int $status, string $body): NativeOAuthHttpException
     {
-        return new \RuntimeException('custd: HTTP ' . $status . ': ' . self::oauthErrorText($body));
+        $oauthError = self::oauthErrorField($body);
+        $text = $oauthError !== '' ? $oauthError : trim($body);
+
+        return new NativeOAuthHttpException($status, $oauthError, 'custd: HTTP ' . $status . ': ' . $text);
     }
 
     private static function oauthErrorCode(\RuntimeException $error): string
     {
+        if ($error instanceof NativeOAuthHttpException) {
+            return $error->oauthError;
+        }
         $message = $error->getMessage();
         $position = strrpos($message, ': ');
 
         return $position === false ? $message : substr($message, $position + 2);
     }
 
-    private static function oauthErrorText(string $body): string
+    private static function isInvalidGrant(\Throwable $error): bool
+    {
+        return $error instanceof NativeOAuthHttpException
+            && $error->status >= 400
+            && $error->status < 500
+            && $error->oauthError === 'invalid_grant';
+    }
+
+    private static function oauthErrorField(string $body): string
     {
         $decoded = json_decode($body, true);
         if (is_array($decoded) && is_string($decoded['error'] ?? null)) {
-            return $decoded['error'];
+            return trim($decoded['error']);
         }
 
-        return trim($body);
+        return '';
     }
 
     /**

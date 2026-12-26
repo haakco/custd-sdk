@@ -318,6 +318,7 @@ export class FakeCustd {
     return {
       discoveryUrl: `${this.origin}${HOSTED_APP_DISCOVERY_PATH}`,
       fetch: this.fetch,
+      webSocket: null,
       signInStorage: memorySignInStorage(),
       createTracker: () => this.recordingTracker(),
       startErrorCapture: () => ({ client: this.recordingErrorCapture(), uninstall: () => {} }),

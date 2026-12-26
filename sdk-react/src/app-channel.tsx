@@ -49,8 +49,6 @@ export type UseChannelOptions<T> = {
   realtimeUrl?: string;
   /** Custd API base URL; derives `realtimeUrl` when `realtimeUrl` is not set. */
   apiBaseUrl?: string;
-  /** Optional Site key for browser hello; defaults to the provider's hosted app Site key. */
-  siteKey?: string;
   /** Optional shared `AppPushChannel`. Defaults to the provider's hosted app push channel. */
   pushChannel?: AppPushChannel;
   /** Optional WebSocket factory; pass `null` to stay on polling only. */
@@ -87,8 +85,6 @@ export function useChannel<T>(
 
   const resolvedApiBaseUrl =
     options.apiBaseUrl ?? (hosted?.status === HOSTED_APP_STATUSES.ready ? hosted.app.discovery.apiBaseUrl : undefined);
-  const resolvedSiteKey =
-    options.siteKey ?? (hosted?.status === HOSTED_APP_STATUSES.ready ? hosted.app.discovery.browserKey : undefined);
   const resolvedPushChannel =
     options.pushChannel ??
     (options.webSocket === undefined && options.realtimeUrl === undefined && options.apiBaseUrl === undefined
@@ -144,7 +140,6 @@ export function useChannel<T>(
       getGrant: () => getGrantRef.current(),
       realtimeUrl: options.realtimeUrl,
       apiBaseUrl: resolvedApiBaseUrl,
-      siteKey: resolvedSiteKey,
       pushChannel: resolvedPushChannel,
       webSocket: options.webSocket,
       pollIntervalMs: options.pollIntervalMs,
@@ -214,7 +209,6 @@ export function useChannel<T>(
     watchImpl,
     options.realtimeUrl,
     resolvedApiBaseUrl,
-    resolvedSiteKey,
     resolvedPushChannel,
     options.webSocket,
     options.pollIntervalMs,

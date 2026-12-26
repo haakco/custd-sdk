@@ -47,8 +47,6 @@ export type UseChannelOptions<T> = {
     realtimeUrl?: string;
     /** Custd API base URL; derives `realtimeUrl` when `realtimeUrl` is not set. */
     apiBaseUrl?: string;
-    /** Optional Site key for browser hello; defaults to the provider's hosted app Site key. */
-    siteKey?: string;
     /** Optional shared `AppPushChannel`. Defaults to the provider's hosted app push channel. */
     pushChannel?: AppPushChannel;
     /** Optional WebSocket factory; pass `null` to stay on polling only. */

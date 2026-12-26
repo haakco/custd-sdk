@@ -118,7 +118,20 @@ export class FakeWebSocket {
         this.sent = [];
     }
     send(data) {
-        this.sent.push(JSON.parse(data));
+        const frame = JSON.parse(data);
+        this.sent.push(frame);
+        if (frame.type === "hello") {
+            const validAppGrant = frame.mode === "app" &&
+                typeof frame.grant === "string" &&
+                frame.grant.trim() !== "" &&
+                frame.siteKey === undefined;
+            if (!validAppGrant) {
+                this.closeCode = 1008;
+                this.closeReason = "hello refused";
+                this.readyState = 3;
+                this.onclose?.({ code: 1008 });
+            }
+        }
     }
     close(code, reason) {
         this.readyState = 3;
