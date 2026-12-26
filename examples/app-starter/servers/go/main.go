@@ -481,7 +481,9 @@ func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request, p custd
 }
 
 func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
-	var body struct{ Title string `json:"title"` }
+	var body struct {
+		Title string `json:"title"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.Title) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "title_required"})
 		return
@@ -652,7 +654,9 @@ func (s *Server) handleRemindTask(w http.ResponseWriter, r *http.Request, p cust
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
 	}
-	var body struct{ RecipientEmail string `json:"recipientEmail"` }
+	var body struct {
+		RecipientEmail string `json:"recipientEmail"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.RecipientEmail) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "recipient_email_required"})
 		return
@@ -679,7 +683,9 @@ func (s *Server) handleNotifyTask(w http.ResponseWriter, r *http.Request, p cust
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
 	}
-	var body struct{ RecipientEmail string `json:"recipientEmail"` }
+	var body struct {
+		RecipientEmail string `json:"recipientEmail"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.RecipientEmail) == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "recipient_email_required"})
 		return
@@ -733,12 +739,14 @@ func main() {
 	if err != nil {
 		log.Fatalf("NewServer: %v", err)
 	}
+	host := strings.TrimSpace(os.Getenv("HOST"))
 	port := strings.TrimSpace(os.Getenv("PORT"))
 	if port == "" {
 		port = "8080"
 	}
+	addr := host + ":" + port
 	httpServer := &http.Server{
-		Addr:              ":" + port,
+		Addr:              addr,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
@@ -749,7 +757,7 @@ func main() {
 		_ = httpServer.Shutdown(shutdownCtx)
 	}()
 
-	log.Printf("app-starter Go server listening on :%s (storage=%s)", port, store.StorageName())
+	log.Printf("app-starter Go server listening on %s (storage=%s)", addr, store.StorageName())
 	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("ListenAndServe: %v", err)
 	}

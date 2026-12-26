@@ -28,11 +28,21 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     fake.addOrgMember(orgId, {
       membershipId: "mem-1",
       subject: "user-1",
-      role: "owner",
-      roles: ["owner"],
-      permissions: ["team.manage"],
+      role: "administrator",
+      roles: ["administrator"],
+      permissions: ["team.manage", "read"],
       joinedAt: "2026-01-01T00:00:00Z",
       email: "ada@example.com",
+      emailVerified: true,
+    });
+    fake.addOrgMember(orgId, {
+      membershipId: "mem-2",
+      subject: "user-2",
+      role: "member",
+      roles: ["member"],
+      permissions: ["read"],
+      joinedAt: "2026-01-02T00:00:00Z",
+      email: "grace@example.com",
       emailVerified: true,
     });
     const actorSubject = "user-1";
@@ -43,13 +53,16 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     });
     expect(inv.inviteToken).toBeTruthy();
     const members = await client.app.teams.listMembers(orgId);
-    expect(members.members).toMatchObject([{ email: "ada@example.com", emailVerified: true }]);
+    expect(members.members).toMatchObject([
+      { email: "ada@example.com", emailVerified: true },
+      { email: "grace@example.com", emailVerified: true },
+    ]);
     expect(members.invitations).toHaveLength(1);
-    await client.app.teams.updateMemberRoles(orgId, "mem-1", { role: "admin", actorSubject });
+    await client.app.teams.updateMemberRoles(orgId, "mem-2", { role: "viewer", actorSubject });
     const orgs = await client.app.teams.listPrincipalOrganisations("user-1");
     expect(orgs.organisations).toHaveLength(1);
     await client.app.teams.revokeInvitation(orgId, inv.invitation.invitationId, actorSubject);
-    await client.app.teams.removeMember(orgId, "mem-1", actorSubject);
+    await client.app.teams.removeMember(orgId, "mem-2", actorSubject);
 
     // Step 3: Notification Centre
     const notif = await client.app.inbox.notify({
@@ -329,6 +342,148 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     ).rejects.toMatchObject(refused);
     const created = await apiKeys.create("org-1", { name: "CI", scopes: ["read"], actorSubject: "user-1" });
     expect(created.key.createdBy).toBe("user-1");
+    await apiKeys.revoke("org-1", created.key.id, "user-1");
+  });
+
+  it("enforces G7 team-write authorization and built-in role rank bounds in FakeCustd", async () => {
+    const fake = new FakeCustd();
+    const orgId = "org-g7";
+    const seedMember = (
+      membershipId: string,
+      subject: string,
+      role: string,
+      permissions: string[],
+      roles: string[] = [role],
+    ) => {
+      fake.addOrgMember(orgId, {
+        membershipId,
+        subject,
+        role,
+        roles,
+        permissions,
+        joinedAt: "2026-01-01T00:00:00Z",
+        emailVerified: true,
+      });
+    };
+
+    seedMember("mem-admin", "sub-admin", "administrator", []);
+    seedMember("mem-admin-2", "sub-admin-2", "administrator", []);
+    seedMember("mem-mgr", "sub-mgr", "member", ["team.manage"]);
+    seedMember("mem-member", "sub-member", "member", ["read"]);
+    seedMember("mem-viewer", "sub-viewer", "viewer", []);
+    seedMember("mem-viewer-2", "sub-viewer-2", "viewer", []);
+    seedMember("mem-target-member", "sub-target-member", "member", []);
+    seedMember("mem-target-viewer", "sub-target-viewer", "viewer", []);
+
+    const { teams } = clientOf(fake).app;
+    const refused = { status: 403, code: "privilege_escalation_refused" };
+
+    // Seed pending invitations via administrator so non-admins can be tested against revoking them.
+    const adminInv = await teams.createInvitation(orgId, {
+      email: "admin-invitee@example.com",
+      role: "administrator",
+      actorSubject: "sub-admin",
+    });
+    const memberInv = await teams.createInvitation(orgId, {
+      email: "member-invitee@example.com",
+      role: "member",
+      actorSubject: "sub-admin",
+    });
+    const viewerInv = await teams.createInvitation(orgId, {
+      email: "viewer-invitee@example.com",
+      role: "viewer",
+      actorSubject: "sub-admin",
+    });
+
+    // 1. Viewer without team.manage is refused on all 4 team writes, even targeting a viewer.
+    await expect(
+      teams.createInvitation(orgId, { email: "v@example.com", role: "viewer", actorSubject: "sub-viewer" }),
+    ).rejects.toMatchObject(refused);
+    await expect(teams.revokeInvitation(orgId, viewerInv.invitation.invitationId, "sub-viewer")).rejects.toMatchObject(
+      refused,
+    );
+    await expect(
+      teams.updateMemberRoles(orgId, "mem-viewer-2", { role: "viewer", actorSubject: "sub-viewer" }),
+    ).rejects.toMatchObject(refused);
+    await expect(teams.removeMember(orgId, "mem-viewer-2", "sub-viewer")).rejects.toMatchObject(refused);
+
+    // 2. Member without team.manage is refused on all 4 team writes targeting member or viewer.
+    await expect(
+      teams.createInvitation(orgId, { email: "m@example.com", role: "member", actorSubject: "sub-member" }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      teams.createInvitation(orgId, { email: "v2@example.com", role: "viewer", actorSubject: "sub-member" }),
+    ).rejects.toMatchObject(refused);
+    await expect(teams.revokeInvitation(orgId, memberInv.invitation.invitationId, "sub-member")).rejects.toMatchObject(
+      refused,
+    );
+    await expect(teams.revokeInvitation(orgId, viewerInv.invitation.invitationId, "sub-member")).rejects.toMatchObject(
+      refused,
+    );
+    await expect(
+      teams.updateMemberRoles(orgId, "mem-target-member", { role: "viewer", actorSubject: "sub-member" }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      teams.updateMemberRoles(orgId, "mem-target-viewer", { role: "member", actorSubject: "sub-member" }),
+    ).rejects.toMatchObject(refused);
+    await expect(teams.removeMember(orgId, "mem-target-member", "sub-member")).rejects.toMatchObject(refused);
+    await expect(teams.removeMember(orgId, "mem-target-viewer", "sub-member")).rejects.toMatchObject(refused);
+
+    // 3. Non-member actorSubject is refused on all 4 team writes.
+    await expect(
+      teams.createInvitation(orgId, { email: "x@example.com", role: "viewer", actorSubject: "sub-outsider" }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      teams.revokeInvitation(orgId, viewerInv.invitation.invitationId, "sub-outsider"),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      teams.updateMemberRoles(orgId, "mem-target-viewer", { role: "viewer", actorSubject: "sub-outsider" }),
+    ).rejects.toMatchObject(refused);
+    await expect(teams.removeMember(orgId, "mem-target-viewer", "sub-outsider")).rejects.toMatchObject(refused);
+
+    // 4. Member WITH team.manage is allowed on member/viewer, refused on administrator.
+    const mgrViewerInv = await teams.createInvitation(orgId, {
+      email: "mgr-v@example.com",
+      role: "viewer",
+      actorSubject: "sub-mgr",
+    });
+    const mgrMemberInv = await teams.createInvitation(orgId, {
+      email: "mgr-m@example.com",
+      role: "member",
+      actorSubject: "sub-mgr",
+    });
+    await teams.revokeInvitation(orgId, mgrViewerInv.invitation.invitationId, "sub-mgr");
+    await teams.revokeInvitation(orgId, mgrMemberInv.invitation.invitationId, "sub-mgr");
+    await teams.updateMemberRoles(orgId, "mem-target-viewer", { role: "member", actorSubject: "sub-mgr" });
+    await teams.updateMemberRoles(orgId, "mem-target-member", { role: "viewer", actorSubject: "sub-mgr" });
+    await teams.removeMember(orgId, "mem-target-viewer", "sub-mgr");
+    await teams.removeMember(orgId, "mem-target-member", "sub-mgr");
+
+    await expect(
+      teams.createInvitation(orgId, { email: "escalate@example.com", role: "administrator", actorSubject: "sub-mgr" }),
+    ).rejects.toMatchObject(refused);
+    await expect(teams.revokeInvitation(orgId, adminInv.invitation.invitationId, "sub-mgr")).rejects.toMatchObject(
+      refused,
+    );
+    await expect(
+      teams.updateMemberRoles(orgId, "mem-viewer-2", { role: "administrator", actorSubject: "sub-mgr" }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      teams.updateMemberRoles(orgId, "mem-admin-2", { role: "member", actorSubject: "sub-mgr" }),
+    ).rejects.toMatchObject(refused);
+    await expect(teams.removeMember(orgId, "mem-admin-2", "sub-mgr")).rejects.toMatchObject(refused);
+
+    // 5. Administrator is allowed on all team writes, including targeting another administrator.
+    const adminCreated = await teams.createInvitation(orgId, {
+      email: "new-admin@example.com",
+      role: "administrator",
+      actorSubject: "sub-admin",
+    });
+    await teams.revokeInvitation(orgId, adminCreated.invitation.invitationId, "sub-admin");
+    await teams.revokeInvitation(orgId, adminInv.invitation.invitationId, "sub-admin");
+    await teams.updateMemberRoles(orgId, "mem-admin-2", { role: "member", actorSubject: "sub-admin" });
+    await teams.updateMemberRoles(orgId, "mem-admin-2", { role: "administrator", actorSubject: "sub-admin" });
+    await teams.removeMember(orgId, "mem-admin-2", "sub-admin");
   });
 
   it("keeps a plan that an organisation is on, and rotates the job signing secret", async () => {

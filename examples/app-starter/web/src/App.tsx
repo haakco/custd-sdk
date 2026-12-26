@@ -180,7 +180,9 @@ export function App() {
     setErrorMessage("");
     try {
       const downloadUrl = await getAttachmentDownloadUrl(auth, task.id);
-      window.open(downloadUrl, "_blank", "noopener,noreferrer");
+      const apiBase = hosted.status === "ready" ? hosted.app.discovery.apiBaseUrl.replace(/\/+$/, "") : "";
+      const resolvedUrl = downloadUrl.startsWith("/") && apiBase ? `${apiBase}${downloadUrl}` : downloadUrl;
+      window.open(resolvedUrl, "_blank", "noopener,noreferrer");
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Could not issue download link");
     }

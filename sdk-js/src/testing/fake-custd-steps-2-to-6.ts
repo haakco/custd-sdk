@@ -223,8 +223,10 @@ export class FakeSteps2To6Router {
   }
 
   /**
-   * A server must name the person acting on members, invitations and keys. A key cannot do more than a
-   * seeded member holds; a person this fake was not told about is trusted.
+   * A server must name the person acting on members, invitations and keys. Team writes require an
+   * active organisation member who can manage the team (administrator or holding `team.manage` /
+   * `*`), bounded by their highest built-in role rank. A key cannot do more than a seeded member
+   * holds; a person this fake was not told about is trusted for keys.
    */
   private refuseActor(
     request: FakeCustdRecordedRequest,
@@ -237,11 +239,93 @@ export class FakeSteps2To6Router {
     const subject = (body.actorSubject ?? url.searchParams.get("actorSubject") ?? "").trim();
     if (!subject) return problem(403, "privilege_escalation_refused", "actorSubject is required", request);
     const actor = [...(this.membersByOrg.get(orgId)?.values() ?? [])].find((member) => member.subject === subject);
-    if (sub[0] !== "api-keys" || !actor || actor.permissions.includes("*")) return null;
-    const exceeds = (body.scopes ?? []).some((scope) => !actor.permissions.includes(scope));
-    return exceeds
-      ? problem(403, "privilege_escalation_refused", "A key cannot do more than the person creating it.", request)
-      : null;
+    if (sub[0] === "api-keys") {
+      if (!actor || (actor.permissions ?? []).includes("*")) return null;
+      const exceeds = (body.scopes ?? []).some((scope) => !(actor.permissions ?? []).includes(scope));
+      return exceeds
+        ? problem(403, "privilege_escalation_refused", "A key cannot do more than the person creating it.", request)
+        : null;
+    }
+    return this.refuseTeamWrite(request, orgId, sub, actor);
+  }
+
+  private refuseTeamWrite(
+    request: FakeCustdRecordedRequest,
+    orgId: string,
+    sub: string[],
+    actor: OrgMember | undefined,
+  ): FakeCustdResponse | null {
+    if (!actor) {
+      return problem(
+        403,
+        "privilege_escalation_refused",
+        "Actor must be an active member of this organisation.",
+        request,
+      );
+    }
+    if (!canManageTeam(actor)) {
+      return problem(
+        403,
+        "privilege_escalation_refused",
+        "Actor is not permitted to manage this organisation's team.",
+        request,
+      );
+    }
+    if (isAdministrator(actor)) return null;
+    return this.refuseTeamPrivilegeEscalation(request, orgId, sub, actor);
+  }
+
+  private refuseTeamPrivilegeEscalation(
+    request: FakeCustdRecordedRequest,
+    orgId: string,
+    sub: string[],
+    actor: OrgMember,
+  ): FakeCustdResponse | null {
+    if (sub.length === 1 && sub[0] === "invitations" && request.method === "POST") {
+      const body = (request.json ?? {}) as OrgInvitationCreateRequest;
+      const requested = collectRequestedRoles(body.role, body.roles);
+      if (exceedsActorRank(actor, requested)) {
+        return problem(403, "privilege_escalation_refused", "Cannot invite a role that outranks the actor.", request);
+      }
+      return null;
+    }
+    if (sub.length === 2 && sub[0] === "invitations" && request.method === "DELETE") {
+      const target = this.invitesByOrg.get(orgId)?.get(sub[1]);
+      if (target && exceedsActorRank(actor, collectRoles(target.role, target.roles))) {
+        return problem(
+          403,
+          "privilege_escalation_refused",
+          "Cannot revoke an invitation that outranks the actor.",
+          request,
+        );
+      }
+      return null;
+    }
+    if (sub.length === 3 && sub[0] === "members" && sub[2] === "roles" && request.method === "PUT") {
+      const target = this.membersByOrg.get(orgId)?.get(sub[1]);
+      if (target && exceedsActorRank(actor, collectRoles(target.role, target.roles))) {
+        return problem(
+          403,
+          "privilege_escalation_refused",
+          "Cannot update roles of a member who outranks the actor.",
+          request,
+        );
+      }
+      const body = (request.json ?? {}) as OrgMemberRolesUpdateRequest;
+      const requested = collectRequestedRoles(body.role, body.roles);
+      if (exceedsActorRank(actor, requested)) {
+        return problem(403, "privilege_escalation_refused", "Cannot grant a role that outranks the actor.", request);
+      }
+      return null;
+    }
+    if (sub.length === 2 && sub[0] === "members" && request.method === "DELETE") {
+      const target = this.membersByOrg.get(orgId)?.get(sub[1]);
+      if (target && exceedsActorRank(actor, collectRoles(target.role, target.roles))) {
+        return problem(403, "privilege_escalation_refused", "Cannot remove a member who outranks the actor.", request);
+      }
+      return null;
+    }
+    return null;
   }
 
   private handleAdminOrg(
@@ -281,7 +365,7 @@ export class FakeSteps2To6Router {
       const nowIso = this.nowIso();
       const exp = new Date(this.now() + 72 * 3600 * 1000).toISOString();
       const id = this.nextId("01950000-0000-7000-8500");
-      const role = body.role || "member";
+      const role = body.role || body.roles?.[0] || "member";
       const invitation: OrgInvitation = {
         invitationId: id,
         email: body.email,
@@ -1068,4 +1152,60 @@ function quietHoursWindow(
     return { active: false, delayedUntilIso: "" };
   }
   return { active: true, delayedUntilIso: new Date(nowMs + remainingMins * 60 * 1000).toISOString() };
+}
+
+function builtInRoleRank(role: string | undefined): number {
+  switch ((role ?? "").trim().toLowerCase()) {
+    case "viewer":
+      return 1;
+    case "member":
+      return 2;
+    case "administrator":
+      return 3;
+    default:
+      return 0;
+  }
+}
+
+function collectRoles(role: string | undefined, roles: string[] | undefined): string[] {
+  const out: string[] = [];
+  const primary = (role ?? "").trim().toLowerCase();
+  if (primary) out.push(primary);
+  for (const item of roles ?? []) {
+    const clean = item.trim().toLowerCase();
+    if (clean && !out.includes(clean)) out.push(clean);
+  }
+  return out;
+}
+
+function collectRequestedRoles(role: string | undefined, roles: string[] | undefined): string[] {
+  const collected = collectRoles(role, roles);
+  return collected.length > 0 ? collected : ["member"];
+}
+
+function highestBuiltInRoleRank(role: string | undefined, roles: string[] | undefined): number {
+  let best = 0;
+  for (const item of collectRoles(role, roles)) {
+    const rank = builtInRoleRank(item);
+    if (rank > best) best = rank;
+  }
+  return best;
+}
+
+function isAdministrator(member: OrgMember): boolean {
+  return collectRoles(member.role, member.roles).includes("administrator");
+}
+
+function canManageTeam(member: OrgMember): boolean {
+  if (isAdministrator(member)) return true;
+  const perms = member.permissions ?? [];
+  return perms.includes("team.manage") || perms.includes("*");
+}
+
+function exceedsActorRank(actor: OrgMember, targetRoles: string[]): boolean {
+  const actorRank = highestBuiltInRoleRank(actor.role, actor.roles);
+  return targetRoles.some((role) => {
+    const rank = builtInRoleRank(role);
+    return rank > 0 && rank > actorRank;
+  });
 }

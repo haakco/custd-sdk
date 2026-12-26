@@ -111,7 +111,7 @@ function seedFakeCustd(fake) {
     emailVerified: true,
     role: "administrator",
     roles: ["administrator"],
-    permissions: ["tasks:write", "tasks:delete", "team:manage"],
+    permissions: ["tasks:write", "tasks:delete", "team.manage"],
     joinedAt: "2026-12-01T00:00:00Z",
   });
   fake.addOrgMember("org-alpha", {
@@ -131,7 +131,7 @@ function seedFakeCustd(fake) {
     emailVerified: true,
     role: "administrator",
     roles: ["administrator"],
-    permissions: ["tasks:write", "tasks:delete", "team:manage"],
+    permissions: ["tasks:write", "tasks:delete", "team.manage"],
     joinedAt: "2026-12-01T00:00:00Z",
   });
   fake.addOrgMember("org-beta", {

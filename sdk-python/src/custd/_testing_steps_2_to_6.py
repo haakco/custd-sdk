@@ -31,6 +31,58 @@ def _problem(status: int, code: str, detail: str) -> TransportResult:
     }
 
 
+_BUILT_IN_ROLE_RANK: dict[str, int] = {
+    "viewer": 1,
+    "member": 2,
+    "administrator": 3,
+}
+
+
+def _built_in_role_rank(role: Any) -> int:
+    return _BUILT_IN_ROLE_RANK.get(str(role or "").strip().lower(), 0)
+
+
+def _member_roles(record: dict[str, Any]) -> list[str]:
+    out: list[str] = []
+    primary = str(record.get("role") or "").strip().lower()
+    if primary:
+        out.append(primary)
+    raw_roles = record.get("roles")
+    if isinstance(raw_roles, list):
+        for role in raw_roles:
+            clean = str(role or "").strip().lower()
+            if clean and clean not in out:
+                out.append(clean)
+    return out
+
+
+def _requested_roles(body: dict[str, Any]) -> list[str]:
+    roles = _member_roles(body)
+    return roles if roles else ["member"]
+
+
+def _highest_built_in_rank(roles: list[str]) -> int:
+    return max((_built_in_role_rank(role) for role in roles), default=0)
+
+
+def _exceeds_built_in_rank(roles: list[str], actor_rank: int) -> bool:
+    return any(_built_in_role_rank(role) > actor_rank for role in roles)
+
+
+def _is_administrator(actor: dict[str, Any]) -> bool:
+    return "administrator" in _member_roles(actor)
+
+
+def _can_manage_team(actor: dict[str, Any]) -> bool:
+    if _is_administrator(actor):
+        return True
+    raw_perms = actor.get("permissions")
+    if not isinstance(raw_perms, list):
+        return False
+    perms = {str(perm or "").strip() for perm in raw_perms}
+    return "team.manage" in perms or "*" in perms
+
+
 def _first_query(query: dict[str, list[str]], key: str) -> str:
     vals = query.get(key)
     return vals[0] if vals else ""
@@ -192,8 +244,8 @@ class FakeSteps2To6Router:
     ) -> str | None:
         """Why Custd would refuse who is acting, or None.
 
-        A server must name the person acting on members, invitations and keys. A key cannot do more than a
-        seeded member holds; a person this fake was not told about is trusted.
+        Team writes require an active organisation member who can manage the team and stays within their
+        built-in role rank. API key writes require a named actor and stay within a seeded member's permissions.
         """
         area = rest.split("/")[0]
         if method == "GET" or area not in ("members", "invitations", "api-keys"):
@@ -203,10 +255,45 @@ class FakeSteps2To6Router:
             return "actorSubject is required"
         members = self.members_by_org.get(org_id, {}).values()
         actor = next((member for member in members if member["subject"] == subject), None)
-        if area != "api-keys" or actor is None or "*" in actor["permissions"]:
+        if area == "api-keys":
+            if actor is None or _is_administrator(actor) or "*" in actor["permissions"]:
+                return None
+            exceeds = set(body.get("scopes") or []) - set(actor["permissions"])
+            return "a key cannot do more than the person creating it" if exceeds else None
+        return self._refused_team_write(method, org_id, rest, body, actor)
+
+    def _refused_team_write(
+        self, method: str, org_id: str, rest: str, body: dict[str, Any], actor: dict[str, Any] | None
+    ) -> str | None:
+        if actor is None:
+            return "actor is not an active member of this organisation"
+        if not _can_manage_team(actor):
+            return "actor is not permitted to manage organisation team"
+        if _is_administrator(actor):
             return None
-        exceeds = set(body.get("scopes") or []) - set(actor["permissions"])
-        return "a key cannot do more than the person creating it" if exceeds else None
+        actor_rank = _highest_built_in_rank(_member_roles(actor))
+        if rest == "invitations" and method == "POST":
+            if _exceeds_built_in_rank(_requested_roles(body), actor_rank):
+                return "cannot grant a role above actor authority"
+            return None
+        if (m := re.fullmatch(r"invitations/([^/]+)", rest)) and method == "DELETE":
+            inv = self.invites_by_org.get(org_id, {}).get(urllib.parse.unquote(m.group(1)))
+            if inv is not None and _exceeds_built_in_rank(_member_roles(inv), actor_rank):
+                return "cannot act on an invitation above actor authority"
+            return None
+        if (m := re.fullmatch(r"members/([^/]+)/roles", rest)) and method == "PUT":
+            mem = self.members_by_org.get(org_id, {}).get(urllib.parse.unquote(m.group(1)))
+            if mem is not None and _exceeds_built_in_rank(_member_roles(mem), actor_rank):
+                return "cannot act on a member above actor authority"
+            if _exceeds_built_in_rank(_requested_roles(body), actor_rank):
+                return "cannot grant a role above actor authority"
+            return None
+        if (m := re.fullmatch(r"members/([^/]+)", rest)) and method == "DELETE":
+            mem = self.members_by_org.get(org_id, {}).get(urllib.parse.unquote(m.group(1)))
+            if mem is not None and _exceeds_built_in_rank(_member_roles(mem), actor_rank):
+                return "cannot act on a member above actor authority"
+            return None
+        return None
 
     def _handle_admin_org(
         self,
@@ -245,12 +332,13 @@ class FakeSteps2To6Router:
         if rest == "invitations" and method == "POST":
             inv_id = self._next_id("01950000-0000-7000-8500")
             exp = _iso_utc(datetime.now(UTC) + timedelta(hours=72))
-            role = str(body.get("role") or "member")
+            roles = list(body.get("roles") or ([body["role"]] if body.get("role") else ["member"]))
+            role = str(body.get("role") or (roles[0] if roles else "member"))
             inv = {
                 "invitationId": inv_id,
                 "email": str(body.get("email") or ""),
                 "role": role,
-                "roles": list(body.get("roles") or [role]),
+                "roles": roles,
                 "state": "pending",
                 "expiresAt": exp,
                 "createdAt": now_iso,

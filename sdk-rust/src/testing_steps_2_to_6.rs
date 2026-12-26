@@ -331,15 +331,17 @@ impl FakeSteps2To6State {
     }
 
     /// Why Custd would refuse who is acting. A server must name the person acting on members,
-    /// invitations and keys. A key cannot do more than a seeded member holds; a person this fake was
-    /// not told about is trusted.
+    /// invitations and keys. Team writes enforce active membership, `team.manage` / administrator
+    /// authorization and built-in role rank bounds; API key writes bound requested scopes against
+    /// a seeded member's permissions without requiring `team.manage`.
     fn refused_actor(
         &self,
         org_id: &str,
-        area: &str,
+        rest: &[&str],
         query: &HashMap<String, String>,
         request: &HttpRequest,
     ) -> Option<&'static str> {
+        let area = rest.first().copied().unwrap_or_default();
         if request.method == Method::Get || !["members", "invitations", "api-keys"].contains(&area)
         {
             return None;
@@ -355,16 +357,88 @@ impl FakeSteps2To6State {
         }
         let actor = self
             .members_by_org
-            .get(org_id)?
-            .values()
-            .find(|m| m.subject == subject)?;
-        let holds = |scope: &str| actor.permissions.iter().any(|p| p == "*" || p == scope);
-        let exceeds = body["scopes"]
-            .as_array()?
-            .iter()
-            .filter_map(Value::as_str)
-            .any(|scope| !holds(scope));
-        exceeds.then_some("a key cannot do more than the person creating it")
+            .get(org_id)
+            .and_then(|members| members.values().find(|m| m.subject == subject));
+        if area == "api-keys" {
+            let actor = actor?;
+            let holds = |scope: &str| actor.permissions.iter().any(|p| p == "*" || p == scope);
+            let exceeds = body["scopes"]
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_str)
+                .any(|scope| !holds(scope));
+            return exceeds.then_some("a key cannot do more than the person creating it");
+        }
+        self.refused_team_write(org_id, rest, request.method, &body, actor)
+    }
+
+    fn refused_team_write(
+        &self,
+        org_id: &str,
+        rest: &[&str],
+        method: Method,
+        body: &Value,
+        actor: Option<&OrgMember>,
+    ) -> Option<&'static str> {
+        let Some(actor) = actor else {
+            return Some("actor is not an active member of this organisation");
+        };
+        if !can_manage_team(actor) {
+            return Some("actor is not allowed to manage the team");
+        }
+        if is_administrator(actor) {
+            return None;
+        }
+        let actor_rank = highest_built_in_role_rank(&actor.role, &actor.roles);
+        let exceeds_roles = |roles: &[String]| {
+            roles
+                .iter()
+                .map(|r| built_in_role_rank(r))
+                .any(|rank| rank > 0 && rank > actor_rank)
+        };
+        match (method, rest) {
+            (Method::Post, ["invitations"]) => {
+                let requested = requested_roles_from_body(body);
+                exceeds_roles(&requested)
+                    .then_some("cannot grant a role higher than the actor holds")
+            }
+            (Method::Delete, ["invitations", inv_id]) => {
+                let target_rank = self
+                    .invites_by_org
+                    .get(org_id)
+                    .and_then(|m| m.get(*inv_id))
+                    .map(|inv| highest_built_in_role_rank(&inv.role, &inv.roles))
+                    .unwrap_or(0);
+                (target_rank > actor_rank).then_some(
+                    "cannot revoke an invitation with a higher role than the actor holds",
+                )
+            }
+            (Method::Put, ["members", mem_id, "roles"]) => {
+                let target_rank = self
+                    .members_by_org
+                    .get(org_id)
+                    .and_then(|m| m.get(*mem_id))
+                    .map(|m| highest_built_in_role_rank(&m.role, &m.roles))
+                    .unwrap_or(0);
+                if target_rank > actor_rank {
+                    return Some("cannot modify a member with a higher role than the actor holds");
+                }
+                let requested = requested_roles_from_body(body);
+                exceeds_roles(&requested)
+                    .then_some("cannot grant a role higher than the actor holds")
+            }
+            (Method::Delete, ["members", mem_id]) => {
+                let target_rank = self
+                    .members_by_org
+                    .get(org_id)
+                    .and_then(|m| m.get(*mem_id))
+                    .map(|m| highest_built_in_role_rank(&m.role, &m.roles))
+                    .unwrap_or(0);
+                (target_rank > actor_rank)
+                    .then_some("cannot remove a member with a higher role than the actor holds")
+            }
+            _ => None,
+        }
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -378,8 +452,7 @@ impl FakeSteps2To6State {
         request: &HttpRequest,
         audit_events: &[FakeRecordedAuditEvent],
     ) -> Option<std::result::Result<HttpResponse, TransportError>> {
-        let area = rest.first().copied().unwrap_or_default();
-        if let Some(refusal) = self.refused_actor(org_id, area, query, request) {
+        if let Some(refusal) = self.refused_actor(org_id, rest, query, request) {
             return Some(problem(403, "privilege_escalation_refused", refusal));
         }
         match (method, rest) {
@@ -447,7 +520,10 @@ impl FakeSteps2To6State {
                     Err(e) => return Some(Err(e)),
                 };
                 let id = self.next_id("01950000-0000-7000-8500");
-                let role = req.role.unwrap_or_else(|| "member".to_owned());
+                let role = req
+                    .role
+                    .or_else(|| req.roles.first().cloned())
+                    .unwrap_or_else(|| "member".to_owned());
                 let roles = if req.roles.is_empty() {
                     vec![role.clone()]
                 } else {
@@ -1795,6 +1871,60 @@ fn external_prereq_failure(req: &NotifyRequest, ch: &str) -> Option<&'static str
         }
         _ => Some("unsupported_channel"),
     }
+}
+
+fn built_in_role_rank(role: &str) -> u8 {
+    match role.trim().to_ascii_lowercase().as_str() {
+        "viewer" => 1,
+        "member" => 2,
+        "administrator" => 3,
+        _ => 0,
+    }
+}
+
+fn highest_built_in_role_rank(primary: &str, roles: &[String]) -> u8 {
+    roles
+        .iter()
+        .map(|r| built_in_role_rank(r))
+        .fold(built_in_role_rank(primary), u8::max)
+}
+
+fn is_administrator(member: &OrgMember) -> bool {
+    member.role.trim().eq_ignore_ascii_case("administrator")
+        || member
+            .roles
+            .iter()
+            .any(|r| r.trim().eq_ignore_ascii_case("administrator"))
+}
+
+fn can_manage_team(member: &OrgMember) -> bool {
+    is_administrator(member)
+        || member
+            .permissions
+            .iter()
+            .any(|p| matches!(p.trim(), "team.manage" | "*"))
+}
+
+fn requested_roles_from_body(body: &Value) -> Vec<String> {
+    let mut roles = Vec::new();
+    if let Some(role) = body["role"].as_str().map(str::trim)
+        && !role.is_empty()
+    {
+        roles.push(role.to_owned());
+    }
+    if let Some(arr) = body["roles"].as_array() {
+        for item in arr {
+            if let Some(role) = item.as_str().map(str::trim)
+                && !role.is_empty()
+            {
+                roles.push(role.to_owned());
+            }
+        }
+    }
+    if roles.is_empty() {
+        roles.push("member".to_owned());
+    }
+    roles
 }
 
 fn parse_clock(raw: &str) -> Option<(u32, u32)> {

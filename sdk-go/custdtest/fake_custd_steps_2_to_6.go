@@ -131,24 +131,159 @@ func (f *FakeCustd) handleDeletePlan(w http.ResponseWriter, planKey string) {
 	w.WriteHeader(http.StatusNoContent)
 }
 
+type fakeOrgWriteRequest struct {
+	ActorSubject string   `json:"actorSubject"`
+	Role         string   `json:"role"`
+	Roles        []string `json:"roles"`
+	Scopes       []string `json:"scopes"`
+}
+
 // refusedActor says why Custd would refuse who is acting. A server must name the person acting on
-// members, invitations and keys. A key cannot do more than a seeded member holds; a person this fake
-// was not told about is trusted.
+// members, invitations and keys. Team writes enforce active membership, team-management authority,
+// and non-administrator privilege-escalation bounds; API keys stay bounded by member permissions.
 func (f *FakeCustd) refusedActor(r *http.Request, orgID string, sub []string, body []byte) string {
 	if r.Method == http.MethodGet || !slices.Contains([]string{"members", "invitations", "api-keys"}, sub[0]) {
 		return ""
 	}
-	var req struct {
-		ActorSubject string   `json:"actorSubject"`
-		Scopes       []string `json:"scopes"`
-	}
+	var req fakeOrgWriteRequest
 	_ = json.Unmarshal(body, &req)
 	subject := strings.TrimSpace(cmp.Or(req.ActorSubject, r.URL.Query().Get("actorSubject")))
 	if subject == "" {
 		return "actorSubject is required"
 	}
-	if sub[0] == "api-keys" && f.exceedsMember(orgID, subject, req.Scopes) {
-		return "a key cannot do more than the person creating it"
+	if sub[0] == "api-keys" {
+		if f.exceedsMember(orgID, subject, req.Scopes) {
+			return "a key cannot do more than the person creating it"
+		}
+		return ""
+	}
+	return f.refusedTeamWrite(r.Method, orgID, sub, subject, &req)
+}
+
+func (f *FakeCustd) refusedTeamWrite(method, orgID string, sub []string, subject string, req *fakeOrgWriteRequest) string {
+	if !isTeamWriteRoute(method, sub) {
+		return ""
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	actor, ok := f.findOrgMemberLocked(orgID, subject)
+	if !ok {
+		return "actor is not an active member of organisation"
+	}
+	if !canManageTeam(actor) {
+		return "actor may not manage team"
+	}
+	if isTeamAdministrator(actor) {
+		return ""
+	}
+	actorRank := highestBuiltInRoleRank(actor.Role, actor.Roles)
+	return f.refusedTeamPrivilegeEscalationLocked(method, orgID, sub, actorRank, req)
+}
+
+func isTeamWriteRoute(method string, sub []string) bool {
+	switch {
+	case len(sub) == 1 && sub[0] == "invitations" && method == http.MethodPost:
+		return true
+	case len(sub) == 2 && sub[0] == "invitations" && method == http.MethodDelete:
+		return true
+	case len(sub) == 3 && sub[0] == "members" && sub[2] == "roles" && method == http.MethodPut:
+		return true
+	case len(sub) == 2 && sub[0] == "members" && method == http.MethodDelete:
+		return true
+	default:
+		return false
+	}
+}
+
+func (f *FakeCustd) findOrgMemberLocked(orgID, subject string) (custd.OrgMember, bool) {
+	for _, member := range f.s26.membersByOrg[orgID] {
+		if member.Subject == subject {
+			return member, true
+		}
+	}
+	return custd.OrgMember{}, false
+}
+
+func builtInRoleRank(role string) int {
+	switch strings.ToLower(strings.TrimSpace(role)) {
+	case "viewer":
+		return 1
+	case "member":
+		return 2
+	case "administrator":
+		return 3
+	default:
+		return 0
+	}
+}
+
+func highestBuiltInRoleRank(primary string, roles []string) int {
+	best := builtInRoleRank(primary)
+	for _, role := range roles {
+		if rank := builtInRoleRank(role); rank > best {
+			best = rank
+		}
+	}
+	return best
+}
+
+func isTeamAdministrator(member custd.OrgMember) bool {
+	return highestBuiltInRoleRank(member.Role, member.Roles) >= builtInRoleRank("administrator")
+}
+
+func canManageTeam(member custd.OrgMember) bool {
+	if isTeamAdministrator(member) {
+		return true
+	}
+	for _, perm := range member.Permissions {
+		switch strings.TrimSpace(perm) {
+		case "team.manage", "*":
+			return true
+		}
+	}
+	return false
+}
+
+func effectiveInviteRoles(role string, roles []string) (string, []string) {
+	resolvedRoles := roles
+	if len(resolvedRoles) == 0 && role != "" {
+		resolvedRoles = []string{role}
+	}
+	resolvedRole := role
+	if resolvedRole == "" && len(resolvedRoles) > 0 {
+		resolvedRole = resolvedRoles[0]
+	}
+	if resolvedRole == "" {
+		resolvedRole = "member"
+		resolvedRoles = []string{resolvedRole}
+	}
+	return resolvedRole, resolvedRoles
+}
+
+func (f *FakeCustd) refusedTeamPrivilegeEscalationLocked(
+	method, orgID string, sub []string, actorRank int, req *fakeOrgWriteRequest,
+) string {
+	switch {
+	case len(sub) == 1 && sub[0] == "invitations" && method == http.MethodPost:
+		role, roles := effectiveInviteRoles(req.Role, req.Roles)
+		if highestBuiltInRoleRank(role, roles) > actorRank {
+			return "cannot grant a role above actor authority"
+		}
+	case len(sub) == 2 && sub[0] == "invitations" && method == http.MethodDelete:
+		if inv, ok := f.s26.invitesByOrg[orgID][sub[1]]; ok && highestBuiltInRoleRank(inv.Role, inv.Roles) > actorRank {
+			return "cannot revoke an invitation above actor authority"
+		}
+	case len(sub) == 3 && sub[0] == "members" && sub[2] == "roles" && method == http.MethodPut:
+		if target, ok := f.s26.membersByOrg[orgID][sub[1]]; ok && highestBuiltInRoleRank(target.Role, target.Roles) > actorRank {
+			return "cannot modify a member above actor authority"
+		}
+		if highestBuiltInRoleRank(req.Role, req.Roles) > actorRank {
+			return "cannot grant a role above actor authority"
+		}
+	case len(sub) == 2 && sub[0] == "members" && method == http.MethodDelete:
+		if target, ok := f.s26.membersByOrg[orgID][sub[1]]; ok && highestBuiltInRoleRank(target.Role, target.Roles) > actorRank {
+			return "cannot remove a member above actor authority"
+		}
 	}
 	return ""
 }
@@ -263,14 +398,7 @@ func (f *FakeCustd) handleCreateOrgInvite(w http.ResponseWriter, orgID string, b
 	now := f.now().UTC()
 	exp := now.Add(72 * time.Hour)
 	id := f.nextUUIDLocked("01950000-0000-7000-8500")
-	role := req.Role
-	if role == "" {
-		role = "member"
-	}
-	roles := req.Roles
-	if len(roles) == 0 {
-		roles = []string{role}
-	}
+	role, roles := effectiveInviteRoles(req.Role, req.Roles)
 	inv := custd.OrgInvitation{
 		InvitationID: id,
 		Email:        req.Email,

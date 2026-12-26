@@ -27,11 +27,24 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
         OrgMember {
             membership_id: "mem-1".to_owned(),
             subject: "user-1".to_owned(),
-            role: "owner".to_owned(),
-            roles: vec!["owner".to_owned()],
-            permissions: vec!["team.manage".to_owned()],
+            role: "administrator".to_owned(),
+            roles: vec!["administrator".to_owned()],
+            permissions: vec!["team.manage".to_owned(), "read".to_owned()],
             joined_at: "2026-01-01T00:00:00Z".to_owned(),
             email: Some("ada@example.com".to_owned()),
+            email_verified: true,
+        },
+    );
+    fake.add_org_member(
+        org_id,
+        OrgMember {
+            membership_id: "mem-2".to_owned(),
+            subject: "user-2".to_owned(),
+            role: "member".to_owned(),
+            roles: vec!["member".to_owned()],
+            permissions: vec!["read".to_owned()],
+            joined_at: "2026-01-01T00:00:00Z".to_owned(),
+            email: Some("grace@example.com".to_owned()),
             email_verified: true,
         },
     );
@@ -49,15 +62,15 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
         .expect("create invitation");
     assert!(!inv.invite_token.is_empty());
     let members = app.teams().list_members(org_id).expect("list members");
-    assert_eq!(members.members.len(), 1);
-    assert!(members.members[0].email_verified);
+    assert_eq!(members.members.len(), 2);
+    assert!(members.members.iter().all(|m| m.email_verified));
     assert_eq!(members.invitations.len(), 1);
     app.teams()
         .update_member_roles(
             org_id,
-            "mem-1",
+            "mem-2",
             &OrgMemberRolesUpdateRequest {
-                role: Some("admin".to_owned()),
+                role: Some("administrator".to_owned()),
                 actor_subject: Some("user-1".to_owned()),
                 ..OrgMemberRolesUpdateRequest::default()
             },
@@ -72,7 +85,7 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
         .revoke_invitation(org_id, &inv.invitation.invitation_id, "user-1")
         .expect("revoke invite");
     app.teams()
-        .remove_member(org_id, "mem-1", "user-1")
+        .remove_member(org_id, "mem-2", "user-1")
         .expect("remove member");
 
     // Step 3: Notification Centre
@@ -642,4 +655,414 @@ fn a_plan_in_use_stays_and_the_job_secret_rotates() {
         app.jobs().signing_secret().expect("secret").signing_secret,
         rotated
     );
+}
+
+fn assert_privilege_refused<T: std::fmt::Debug>(result: custd_sdk::Result<T>, context: &str) {
+    match result {
+        Err(custd_sdk::Error::Api(api)) => {
+            assert_eq!(api.status, 403, "{context}: expected 403, got {api:?}");
+            assert_eq!(
+                api.code(),
+                Some("privilege_escalation_refused"),
+                "{context}: expected privilege_escalation_refused, got {api:?}"
+            );
+        }
+        other => panic!("{context}: expected 403 Api error, got {other:?}"),
+    }
+}
+
+fn seed_member(
+    fake: &FakeCustd,
+    org_id: &str,
+    membership_id: &str,
+    subject: &str,
+    role: &str,
+    permissions: &[&str],
+) {
+    fake.add_org_member(
+        org_id,
+        OrgMember {
+            membership_id: membership_id.to_owned(),
+            subject: subject.to_owned(),
+            role: role.to_owned(),
+            roles: vec![role.to_owned()],
+            permissions: permissions.iter().map(|p| (*p).to_owned()).collect(),
+            ..OrgMember::default()
+        },
+    );
+}
+
+#[test]
+fn team_write_authorization_refuses_viewer_member_without_manage_and_non_member() {
+    let fake = FakeCustd::new();
+    let org_id = "org-1";
+    seed_member(&fake, org_id, "mem-admin", "admin-1", "administrator", &[]);
+    seed_member(&fake, org_id, "mem-viewer", "viewer-1", "viewer", &[]);
+    seed_member(
+        &fake,
+        org_id,
+        "mem-viewer-target",
+        "viewer-2",
+        "viewer",
+        &[],
+    );
+    seed_member(&fake, org_id, "mem-plain", "member-1", "member", &["read"]);
+    seed_member(&fake, org_id, "mem-target", "member-2", "member", &["read"]);
+
+    let app = fake.client().app();
+    let teams = app.teams();
+
+    let viewer_inv = teams
+        .create_invitation(
+            org_id,
+            &OrgInvitationCreateRequest {
+                email: "viewer-pending@example.com".to_owned(),
+                role: Some("viewer".to_owned()),
+                actor_subject: Some("admin-1".to_owned()),
+                ..OrgInvitationCreateRequest::default()
+            },
+        )
+        .expect("admin creates viewer invite");
+    let member_inv = teams
+        .create_invitation(
+            org_id,
+            &OrgInvitationCreateRequest {
+                email: "member-pending@example.com".to_owned(),
+                role: Some("member".to_owned()),
+                actor_subject: Some("admin-1".to_owned()),
+                ..OrgInvitationCreateRequest::default()
+            },
+        )
+        .expect("admin creates member invite");
+
+    // Viewer is refused on all 4 team write operations even targeting viewer.
+    assert_privilege_refused(
+        teams.create_invitation(
+            org_id,
+            &OrgInvitationCreateRequest {
+                email: "v@example.com".to_owned(),
+                role: Some("viewer".to_owned()),
+                actor_subject: Some("viewer-1".to_owned()),
+                ..OrgInvitationCreateRequest::default()
+            },
+        ),
+        "viewer invite viewer",
+    );
+    assert_privilege_refused(
+        teams.revoke_invitation(org_id, &viewer_inv.invitation.invitation_id, "viewer-1"),
+        "viewer revoke viewer invite",
+    );
+    assert_privilege_refused(
+        teams.update_member_roles(
+            org_id,
+            "mem-viewer-target",
+            &OrgMemberRolesUpdateRequest {
+                role: Some("viewer".to_owned()),
+                actor_subject: Some("viewer-1".to_owned()),
+                ..OrgMemberRolesUpdateRequest::default()
+            },
+        ),
+        "viewer update viewer roles",
+    );
+    assert_privilege_refused(
+        teams.remove_member(org_id, "mem-viewer-target", "viewer-1"),
+        "viewer remove viewer",
+    );
+
+    // Member without team.manage is refused on all 4 team write operations for member and viewer.
+    for (label, role, target_mem, target_inv) in [
+        (
+            "viewer",
+            "viewer",
+            "mem-viewer-target",
+            viewer_inv.invitation.invitation_id.as_str(),
+        ),
+        (
+            "member",
+            "member",
+            "mem-target",
+            member_inv.invitation.invitation_id.as_str(),
+        ),
+    ] {
+        assert_privilege_refused(
+            teams.create_invitation(
+                org_id,
+                &OrgInvitationCreateRequest {
+                    email: format!("new-{label}@example.com"),
+                    role: Some(role.to_owned()),
+                    actor_subject: Some("member-1".to_owned()),
+                    ..OrgInvitationCreateRequest::default()
+                },
+            ),
+            &format!("plain member invite {label}"),
+        );
+        assert_privilege_refused(
+            teams.revoke_invitation(org_id, target_inv, "member-1"),
+            &format!("plain member revoke {label} invite"),
+        );
+        assert_privilege_refused(
+            teams.update_member_roles(
+                org_id,
+                target_mem,
+                &OrgMemberRolesUpdateRequest {
+                    role: Some(role.to_owned()),
+                    actor_subject: Some("member-1".to_owned()),
+                    ..OrgMemberRolesUpdateRequest::default()
+                },
+            ),
+            &format!("plain member update {label} roles"),
+        );
+        assert_privilege_refused(
+            teams.remove_member(org_id, target_mem, "member-1"),
+            &format!("plain member remove {label}"),
+        );
+    }
+
+    // Plain member can still create and revoke API keys bounded by their own permissions.
+    let key = app
+        .api_keys()
+        .create(
+            org_id,
+            &CreateKeyRequest {
+                name: "Member Key".to_owned(),
+                scopes: vec!["read".to_owned()],
+                actor_subject: Some("member-1".to_owned()),
+                ..CreateKeyRequest::default()
+            },
+        )
+        .expect("member without team.manage creates scoped api key");
+    app.api_keys()
+        .revoke(org_id, &key.key.id, "member-1")
+        .expect("member without team.manage revokes api key");
+
+    // Non-member actorSubject is refused on all 4 team write operations.
+    assert_privilege_refused(
+        teams.create_invitation(
+            org_id,
+            &OrgInvitationCreateRequest {
+                email: "ghost@example.com".to_owned(),
+                role: Some("viewer".to_owned()),
+                actor_subject: Some("outsider-1".to_owned()),
+                ..OrgInvitationCreateRequest::default()
+            },
+        ),
+        "non-member invite",
+    );
+    assert_privilege_refused(
+        teams.revoke_invitation(org_id, &viewer_inv.invitation.invitation_id, "outsider-1"),
+        "non-member revoke invite",
+    );
+    assert_privilege_refused(
+        teams.update_member_roles(
+            org_id,
+            "mem-viewer-target",
+            &OrgMemberRolesUpdateRequest {
+                role: Some("viewer".to_owned()),
+                actor_subject: Some("outsider-1".to_owned()),
+                ..OrgMemberRolesUpdateRequest::default()
+            },
+        ),
+        "non-member update roles",
+    );
+    assert_privilege_refused(
+        teams.remove_member(org_id, "mem-viewer-target", "outsider-1"),
+        "non-member remove member",
+    );
+}
+
+#[test]
+fn team_write_authorization_bounds_member_with_team_manage_and_allows_administrator() {
+    let fake = FakeCustd::new();
+    let org_id = "org-1";
+    seed_member(
+        &fake,
+        org_id,
+        "mem-admin-1",
+        "admin-1",
+        "administrator",
+        &[],
+    );
+    seed_member(
+        &fake,
+        org_id,
+        "mem-admin-2",
+        "admin-2",
+        "administrator",
+        &[],
+    );
+    seed_member(
+        &fake,
+        org_id,
+        "mem-mgr",
+        "manager-1",
+        "member",
+        &["team.manage"],
+    );
+    seed_member(&fake, org_id, "mem-viewer", "viewer-1", "viewer", &[]);
+    seed_member(&fake, org_id, "mem-peer", "peer-1", "member", &[]);
+
+    let app = fake.client().app();
+    let teams = app.teams();
+
+    // Admin creates an administrator invitation to test rank bound on revoke.
+    let admin_inv = teams
+        .create_invitation(
+            org_id,
+            &OrgInvitationCreateRequest {
+                email: "future-admin@example.com".to_owned(),
+                role: Some("administrator".to_owned()),
+                actor_subject: Some("admin-1".to_owned()),
+                ..OrgInvitationCreateRequest::default()
+            },
+        )
+        .expect("admin invites administrator");
+
+    // Member WITH team.manage is allowed on invite/revoke/update/remove for viewer and member.
+    let inv_viewer = teams
+        .create_invitation(
+            org_id,
+            &OrgInvitationCreateRequest {
+                email: "new-viewer@example.com".to_owned(),
+                role: Some("viewer".to_owned()),
+                actor_subject: Some("manager-1".to_owned()),
+                ..OrgInvitationCreateRequest::default()
+            },
+        )
+        .expect("manager invites viewer");
+    let inv_member = teams
+        .create_invitation(
+            org_id,
+            &OrgInvitationCreateRequest {
+                email: "new-member@example.com".to_owned(),
+                role: Some("member".to_owned()),
+                actor_subject: Some("manager-1".to_owned()),
+                ..OrgInvitationCreateRequest::default()
+            },
+        )
+        .expect("manager invites member");
+    teams
+        .revoke_invitation(org_id, &inv_viewer.invitation.invitation_id, "manager-1")
+        .expect("manager revokes viewer invite");
+    teams
+        .revoke_invitation(org_id, &inv_member.invitation.invitation_id, "manager-1")
+        .expect("manager revokes member invite");
+    teams
+        .update_member_roles(
+            org_id,
+            "mem-viewer",
+            &OrgMemberRolesUpdateRequest {
+                role: Some("member".to_owned()),
+                actor_subject: Some("manager-1".to_owned()),
+                ..OrgMemberRolesUpdateRequest::default()
+            },
+        )
+        .expect("manager promotes viewer to member");
+    teams
+        .update_member_roles(
+            org_id,
+            "mem-peer",
+            &OrgMemberRolesUpdateRequest {
+                role: Some("viewer".to_owned()),
+                actor_subject: Some("manager-1".to_owned()),
+                ..OrgMemberRolesUpdateRequest::default()
+            },
+        )
+        .expect("manager demotes member to viewer");
+    teams
+        .remove_member(org_id, "mem-viewer", "manager-1")
+        .expect("manager removes member");
+    teams
+        .remove_member(org_id, "mem-peer", "manager-1")
+        .expect("manager removes viewer");
+
+    // Member WITH team.manage is refused on inviting, revoking, promoting to, modifying, or removing administrator.
+    assert_privilege_refused(
+        teams.create_invitation(
+            org_id,
+            &OrgInvitationCreateRequest {
+                email: "escalated@example.com".to_owned(),
+                role: Some("administrator".to_owned()),
+                actor_subject: Some("manager-1".to_owned()),
+                ..OrgInvitationCreateRequest::default()
+            },
+        ),
+        "manager invite administrator",
+    );
+    assert_privilege_refused(
+        teams.create_invitation(
+            org_id,
+            &OrgInvitationCreateRequest {
+                email: "escalated-multi@example.com".to_owned(),
+                roles: vec!["member".to_owned(), "administrator".to_owned()],
+                actor_subject: Some("manager-1".to_owned()),
+                ..OrgInvitationCreateRequest::default()
+            },
+        ),
+        "manager invite administrator via roles",
+    );
+    assert_privilege_refused(
+        teams.revoke_invitation(org_id, &admin_inv.invitation.invitation_id, "manager-1"),
+        "manager revoke administrator invite",
+    );
+    assert_privilege_refused(
+        teams.update_member_roles(
+            org_id,
+            "mem-mgr",
+            &OrgMemberRolesUpdateRequest {
+                role: Some("administrator".to_owned()),
+                actor_subject: Some("manager-1".to_owned()),
+                ..OrgMemberRolesUpdateRequest::default()
+            },
+        ),
+        "manager promote self to administrator",
+    );
+    assert_privilege_refused(
+        teams.update_member_roles(
+            org_id,
+            "mem-admin-2",
+            &OrgMemberRolesUpdateRequest {
+                role: Some("member".to_owned()),
+                actor_subject: Some("manager-1".to_owned()),
+                ..OrgMemberRolesUpdateRequest::default()
+            },
+        ),
+        "manager demote administrator",
+    );
+    assert_privilege_refused(
+        teams.remove_member(org_id, "mem-admin-2", "manager-1"),
+        "manager remove administrator",
+    );
+
+    // Administrator (even with empty permissions) is allowed on all team writes including administrator targets.
+    teams
+        .revoke_invitation(org_id, &admin_inv.invitation.invitation_id, "admin-1")
+        .expect("admin revokes administrator invite");
+    teams
+        .update_member_roles(
+            org_id,
+            "mem-admin-2",
+            &OrgMemberRolesUpdateRequest {
+                role: Some("member".to_owned()),
+                actor_subject: Some("admin-1".to_owned()),
+                ..OrgMemberRolesUpdateRequest::default()
+            },
+        )
+        .expect("admin updates administrator roles");
+    teams
+        .update_member_roles(
+            org_id,
+            "mem-mgr",
+            &OrgMemberRolesUpdateRequest {
+                role: Some("administrator".to_owned()),
+                actor_subject: Some("admin-1".to_owned()),
+                ..OrgMemberRolesUpdateRequest::default()
+            },
+        )
+        .expect("admin promotes member to administrator");
+    teams
+        .remove_member(org_id, "mem-admin-2", "admin-1")
+        .expect("admin removes member");
+    teams
+        .remove_member(org_id, "mem-mgr", "admin-1")
+        .expect("admin removes administrator");
 }

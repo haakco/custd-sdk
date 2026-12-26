@@ -23,6 +23,7 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
         app = fake.client().app
         attempts = {
             "invite": lambda: app.teams.create_invitation("org-1", {"email": "a@example.com"}),
+            "revoke": lambda: app.teams.revoke_invitation("org-1", "inv-1", actor_subject=""),
             "roles": lambda: app.teams.update_member_roles("org-1", "mem-1", {"role": "member"}),
             "remove": lambda: app.teams.remove_member("org-1", "mem-1", actor_subject=""),
             "key": lambda: app.api_keys.create("org-1", {"name": "CI", "scopes": ["read"]}),
@@ -61,8 +62,18 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
             {
                 "membershipId": "mem-1",
                 "subject": "user-1",
-                "role": "owner",
+                "role": "administrator",
                 "email": "ada@example.com",
+                "emailVerified": True,
+            },
+        )
+        fake.add_org_member(
+            org_id,
+            {
+                "membershipId": "mem-2",
+                "subject": "user-2",
+                "role": "member",
+                "email": "bob@example.com",
                 "emailVerified": True,
             },
         )
@@ -71,13 +82,13 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
         )
         self.assertTrue(inv["inviteToken"])
         members = client.app.teams.list_members(org_id)
-        self.assertEqual([member.get("email") for member in members["members"]], ["ada@example.com"])
+        self.assertEqual([member.get("email") for member in members["members"]], ["ada@example.com", "bob@example.com"])
         self.assertEqual(len(members["invitations"]), 1)
-        client.app.teams.update_member_roles(org_id, "mem-1", {"role": "admin", "actorSubject": "user-1"})
+        client.app.teams.update_member_roles(org_id, "mem-2", {"role": "viewer", "actorSubject": "user-1"})
         orgs = client.app.teams.list_principal_organisations("user-1")
         self.assertEqual(len(orgs["organisations"]), 1)
         client.app.teams.revoke_invitation(org_id, inv["invitation"]["invitationId"], actor_subject="user-1")
-        client.app.teams.remove_member(org_id, "mem-1", actor_subject="user-1")
+        client.app.teams.remove_member(org_id, "mem-2", actor_subject="user-1")
 
         # Step 3: Notification Centre
         notif = client.app.inbox.notify(
@@ -481,6 +492,180 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
         )
         self.assertEqual(urgent_res["status"], "queued")
         self.assertEqual(urgent_res.get("chosenChannel"), "email")
+
+    def _assert_team_write_refused(self, attempt: Any) -> None:
+        with self.assertRaises(RequestError) as refused:
+            attempt()
+        self.assertEqual(refused.exception.status, 403)
+        self.assertEqual(refused.exception.code, "privilege_escalation_refused")
+
+    def test_team_writes_refuse_viewer_and_unprivileged_member_and_non_member(self) -> None:
+        fake = FakeCustd()
+        org_id = "org-1"
+        fake.add_org_member(org_id, {"membershipId": "mem-admin", "subject": "admin-1", "role": "administrator"})
+        fake.add_org_member(
+            org_id,
+            {"membershipId": "mem-member", "subject": "member-1", "role": "member", "permissions": ["read"]},
+        )
+        fake.add_org_member(org_id, {"membershipId": "mem-member-2", "subject": "member-2", "role": "member"})
+        fake.add_org_member(org_id, {"membershipId": "mem-viewer", "subject": "viewer-1", "role": "viewer"})
+        fake.add_org_member(org_id, {"membershipId": "mem-viewer-2", "subject": "viewer-2", "role": "viewer"})
+        fake.add_org_member("org-other", {"membershipId": "mem-other", "subject": "outsider", "role": "administrator"})
+        app = fake.client().app
+
+        viewer_inv = app.teams.create_invitation(
+            org_id, {"email": "v@example.com", "role": "viewer", "actorSubject": "admin-1"}
+        )["invitation"]["invitationId"]
+        member_inv = app.teams.create_invitation(
+            org_id, {"email": "m@example.com", "role": "member", "actorSubject": "admin-1"}
+        )["invitation"]["invitationId"]
+
+        # Viewer without team.manage is refused on all team writes even against viewers.
+        viewer_attempts = {
+            "viewer invite viewer": lambda: app.teams.create_invitation(
+                org_id, {"email": "v2@example.com", "role": "viewer", "actorSubject": "viewer-1"}
+            ),
+            "viewer revoke viewer": lambda: app.teams.revoke_invitation(org_id, viewer_inv, actor_subject="viewer-1"),
+            "viewer update viewer": lambda: app.teams.update_member_roles(
+                org_id, "mem-viewer-2", {"role": "viewer", "actorSubject": "viewer-1"}
+            ),
+            "viewer remove viewer": lambda: app.teams.remove_member(org_id, "mem-viewer-2", actor_subject="viewer-1"),
+        }
+        for name, attempt in viewer_attempts.items():
+            with self.subTest(name):
+                self._assert_team_write_refused(attempt)
+
+        # Member without team.manage is refused on all team writes against members and viewers.
+        member_attempts = {
+            "member invite member": lambda: app.teams.create_invitation(
+                org_id, {"email": "m2@example.com", "role": "member", "actorSubject": "member-1"}
+            ),
+            "member invite viewer": lambda: app.teams.create_invitation(
+                org_id, {"email": "v3@example.com", "role": "viewer", "actorSubject": "member-1"}
+            ),
+            "member revoke member": lambda: app.teams.revoke_invitation(org_id, member_inv, actor_subject="member-1"),
+            "member revoke viewer": lambda: app.teams.revoke_invitation(org_id, viewer_inv, actor_subject="member-1"),
+            "member update member": lambda: app.teams.update_member_roles(
+                org_id, "mem-member-2", {"role": "viewer", "actorSubject": "member-1"}
+            ),
+            "member update viewer": lambda: app.teams.update_member_roles(
+                org_id, "mem-viewer-2", {"role": "member", "actorSubject": "member-1"}
+            ),
+            "member remove member": lambda: app.teams.remove_member(org_id, "mem-member-2", actor_subject="member-1"),
+            "member remove viewer": lambda: app.teams.remove_member(org_id, "mem-viewer-2", actor_subject="member-1"),
+        }
+        for name, attempt in member_attempts.items():
+            with self.subTest(name):
+                self._assert_team_write_refused(attempt)
+
+        # API keys remain allowed for regular members bounded by their permissions (no team.manage required).
+        key = app.api_keys.create(org_id, {"name": "Read key", "scopes": ["read"], "actorSubject": "member-1"})
+        self.assertEqual(key["key"]["createdBy"], "member-1")
+        app.api_keys.revoke(org_id, key["key"]["id"], actor_subject="member-1")
+
+        # Non-member actorSubject (including admin of another org) is refused on all team writes.
+        for actor in ("unknown-user", "outsider"):
+            non_member_attempts = {
+                f"{actor} invite": lambda a=actor: app.teams.create_invitation(
+                    org_id, {"email": "x@example.com", "role": "viewer", "actorSubject": a}
+                ),
+                f"{actor} revoke": lambda a=actor: app.teams.revoke_invitation(org_id, viewer_inv, actor_subject=a),
+                f"{actor} update": lambda a=actor: app.teams.update_member_roles(
+                    org_id, "mem-viewer-2", {"role": "viewer", "actorSubject": a}
+                ),
+                f"{actor} remove": lambda a=actor: app.teams.remove_member(org_id, "mem-viewer-2", actor_subject=a),
+            }
+            for name, attempt in non_member_attempts.items():
+                with self.subTest(name):
+                    self._assert_team_write_refused(attempt)
+
+    def test_team_writes_member_with_team_manage_bounded_by_role_rank(self) -> None:
+        fake = FakeCustd()
+        org_id = "org-1"
+        fake.add_org_member(org_id, {"membershipId": "mem-admin", "subject": "admin-1", "role": "administrator"})
+        fake.add_org_member(
+            org_id,
+            {"membershipId": "mem-mgr", "subject": "mgr-1", "role": "member", "permissions": ["team.manage"]},
+        )
+        fake.add_org_member(org_id, {"membershipId": "mem-peer", "subject": "peer-1", "role": "member"})
+        fake.add_org_member(org_id, {"membershipId": "mem-viewer", "subject": "viewer-1", "role": "viewer"})
+        app = fake.client().app
+
+        admin_inv = app.teams.create_invitation(
+            org_id, {"email": "boss@example.com", "role": "administrator", "actorSubject": "admin-1"}
+        )["invitation"]["invitationId"]
+
+        # Allowed: invite/revoke/update/remove member and viewer.
+        m_inv = app.teams.create_invitation(
+            org_id, {"email": "m@example.com", "role": "member", "actorSubject": "mgr-1"}
+        )["invitation"]["invitationId"]
+        v_inv = app.teams.create_invitation(
+            org_id, {"email": "v@example.com", "role": "viewer", "actorSubject": "mgr-1"}
+        )["invitation"]["invitationId"]
+        app.teams.revoke_invitation(org_id, m_inv, actor_subject="mgr-1")
+        app.teams.revoke_invitation(org_id, v_inv, actor_subject="mgr-1")
+
+        app.teams.update_member_roles(org_id, "mem-viewer", {"role": "member", "actorSubject": "mgr-1"})
+        app.teams.update_member_roles(org_id, "mem-peer", {"role": "viewer", "actorSubject": "mgr-1"})
+        app.teams.remove_member(org_id, "mem-viewer", actor_subject="mgr-1")
+        app.teams.remove_member(org_id, "mem-peer", actor_subject="mgr-1")
+
+        # Refused: inviting or modifying an administrator (or granting administrator role).
+        fake.add_org_member(org_id, {"membershipId": "mem-target", "subject": "target-1", "role": "member"})
+        escalation_attempts = {
+            "invite admin role": lambda: app.teams.create_invitation(
+                org_id, {"email": "a@example.com", "role": "administrator", "actorSubject": "mgr-1"}
+            ),
+            "invite admin in roles": lambda: app.teams.create_invitation(
+                org_id,
+                {
+                    "email": "a2@example.com",
+                    "role": "member",
+                    "roles": ["member", "administrator"],
+                    "actorSubject": "mgr-1",
+                },
+            ),
+            "revoke admin invitation": lambda: app.teams.revoke_invitation(org_id, admin_inv, actor_subject="mgr-1"),
+            "promote member to admin": lambda: app.teams.update_member_roles(
+                org_id, "mem-target", {"role": "administrator", "actorSubject": "mgr-1"}
+            ),
+            "demote admin": lambda: app.teams.update_member_roles(
+                org_id, "mem-admin", {"role": "member", "actorSubject": "mgr-1"}
+            ),
+            "remove admin": lambda: app.teams.remove_member(org_id, "mem-admin", actor_subject="mgr-1"),
+        }
+        for name, attempt in escalation_attempts.items():
+            with self.subTest(name):
+                self._assert_team_write_refused(attempt)
+
+    def test_team_writes_administrator_allowed_on_all_writes(self) -> None:
+        fake = FakeCustd()
+        org_id = "org-1"
+        fake.add_org_member(org_id, {"membershipId": "mem-admin", "subject": "admin-1", "role": "administrator"})
+        fake.add_org_member(
+            org_id,
+            {
+                "membershipId": "mem-admin-2",
+                "subject": "admin-2",
+                "role": "member",
+                "roles": ["member", "administrator"],
+            },
+        )
+        fake.add_org_member(org_id, {"membershipId": "mem-member", "subject": "member-1", "role": "member"})
+        app = fake.client().app
+
+        admin_inv = app.teams.create_invitation(
+            org_id, {"email": "new-admin@example.com", "role": "administrator", "actorSubject": "admin-1"}
+        )["invitation"]["invitationId"]
+        app.teams.revoke_invitation(org_id, admin_inv, actor_subject="admin-2")
+
+        updated = app.teams.update_member_roles(
+            org_id, "mem-member", {"role": "administrator", "actorSubject": "admin-1"}
+        )
+        self.assertEqual(updated["role"], "administrator")
+        app.teams.update_member_roles(org_id, "mem-member", {"role": "viewer", "actorSubject": "admin-2"})
+        app.teams.remove_member(org_id, "mem-member", actor_subject="admin-1")
+        app.teams.remove_member(org_id, "mem-admin-2", actor_subject="admin-1")
 
 
 if __name__ == "__main__":
