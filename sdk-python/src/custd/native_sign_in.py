@@ -206,6 +206,10 @@ class NativeSignIn:
     def _account(self) -> str:
         return self.native["clientId"]
 
+    @property
+    def _probe_account(self) -> str:
+        return f"{self._account}-probe"
+
     def sign_in(self, announce: Callable[[str], None]) -> str:
         """Ensure a usable session exists and return the access token.
 
@@ -214,13 +218,14 @@ class NativeSignIn:
         browser available, call :meth:`sign_in_device` instead.
         """
         self._probe_store()
-        stored = self.store.load(self._account)
-        if stored is not None and stored.get("refreshToken"):
-            try:
-                return self._refresh_or_recover(stored)
-            except _OAuthHTTPError as error:
-                if not _is_invalid_grant(error):
-                    raise
+        with self._refresh_lock:
+            stored = self.store.load(self._account)
+            if stored is not None and stored.get("refreshToken"):
+                try:
+                    return self._refresh_or_recover(stored)
+                except _OAuthHTTPError as error:
+                    if not _is_invalid_grant(error):
+                        raise
         return self._sign_in_browser(announce)
 
     def sign_in_device(self, announce: Callable[[NativeDeviceInstructions], None]) -> str:
@@ -323,13 +328,10 @@ class NativeSignIn:
     ) -> str | None:
         if reloaded is None or not reloaded.get("accessToken"):
             return None
-        if reloaded.get("refreshToken", "") != attempted_refresh:
+        reloaded_refresh = reloaded.get("refreshToken", "")
+        if reloaded_refresh and reloaded_refresh != attempted_refresh:
             return reloaded["accessToken"]
-        if not self._expiring(reloaded) and (
-            self._expiring(attempted)
-            or reloaded["accessToken"] != attempted.get("accessToken", "")
-            or reloaded["expiresAt"] != attempted.get("expiresAt", 0.0)
-        ):
+        if not self._expiring(reloaded) and reloaded["accessToken"] != attempted.get("accessToken", ""):
             return reloaded["accessToken"]
         return None
 
@@ -353,14 +355,12 @@ class NativeSignIn:
         return stored["accessToken"]
 
     def _probe_store(self) -> None:
-        # Read first, prove a write lands, then restore — probing never eats a live session.
-        previous = self.store.load(self._account)
+        # Use a dedicated probe key so probing never touches or overwrites a live login.
+        probe_account = self._probe_account
+        self.store.load(probe_account)
         probe: NativeStoredTokens = {"accessToken": "probe", "expiresAt": 0.0, "refreshToken": ""}
-        self.store.save(self._account, probe)
-        if previous is not None:
-            self.store.save(self._account, previous)
-        else:
-            self.store.clear(self._account)
+        self.store.save(probe_account, probe)
+        self.store.clear(probe_account)
 
     def _sign_in_browser(self, announce: Callable[[str], None]) -> str:
         outcome: dict[str, str] = {}

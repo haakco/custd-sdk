@@ -290,6 +290,58 @@ class NativeSignInTest(unittest.TestCase):
         self.assertEqual([], announced)
         self.assertEqual(rotated, store.load("native-client-1"))
 
+    def test_sign_in_clears_revoked_unexpired_credential_and_reopens_browser(self) -> None:
+        store = MemoryNativeTokenStore()
+        store.save(
+            "native-client-1",
+            {"accessToken": "revoked-unexpired", "expiresAt": time.time() + 3600, "refreshToken": "refresh-dead"},
+        )
+        opener = FakeOpener()
+        announced: list[str] = []
+
+        def announce(url: str) -> None:
+            announced.append(url)
+            self.assertIsNone(store.load("native-client-1"))
+            query = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            redirect = query["redirect_uri"][0] + "?code=code-1&state=" + query["state"][0]
+            urllib.request.urlopen(redirect, timeout=5).read()
+
+        token = session(store, opener).sign_in(announce)
+        self.assertEqual("access-1", token)
+        self.assertEqual(1, len(announced))
+
+    def test_probe_store_uses_dedicated_probe_account_and_preserves_concurrent_login(self) -> None:
+        inner = MemoryNativeTokenStore()
+        saves: list[str] = []
+        clears: list[str] = []
+        concurrent: NativeStoredTokens = {
+            "accessToken": "concurrent-login",
+            "expiresAt": time.time() + 3600,
+            "refreshToken": "refresh-concurrent",
+        }
+
+        class TrackingStore:
+            def load(self, account: str) -> NativeStoredTokens | None:
+                return inner.load(account)
+
+            def save(self, account: str, tokens: NativeStoredTokens) -> None:
+                saves.append(account)
+                inner.save(account, tokens)
+                if tokens["accessToken"] == "probe":
+                    inner.save("native-client-1", concurrent)
+
+            def clear(self, account: str) -> None:
+                clears.append(account)
+                inner.clear(account)
+
+        entry = session(TrackingStore(), FakeOpener())
+        entry._probe_store()
+
+        self.assertEqual(concurrent, inner.load("native-client-1"))
+        self.assertNotIn("native-client-1", saves)
+        self.assertNotIn("native-client-1", clears)
+        self.assertIsNone(inner.load("native-client-1-probe"))
+
     def test_sign_out_clears_the_stored_credential(self) -> None:
         store = MemoryNativeTokenStore()
         store.save(

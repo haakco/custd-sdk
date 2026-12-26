@@ -203,4 +203,67 @@ describe("NativeSignIn", () => {
     await expect(session.accessToken()).resolves.toBe("fresh-at-from-peer");
     expect(await store.load(CLIENT_ID)).toEqual(rotated);
   });
+
+  it("clears a revoked unexpired credential and opens the browser on invalid_grant during signIn", async () => {
+    const store = new MemoryNativeTokenStore();
+    const now = 1_000_000;
+    await store.save(CLIENT_ID, {
+      accessToken: "at-revoked-unexpired",
+      refreshToken: "rt-revoked",
+      expiresAtMs: now + 3_600_000,
+    });
+    const fetchFn = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      const params = new URLSearchParams(String(init?.body ?? ""));
+      if (params.get("grant_type") === "refresh_token") {
+        return new Response(JSON.stringify({ error: "invalid_grant" }), {
+          status: 400,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      return tokenResponse("at-browser-fresh", "rt-browser-fresh");
+    });
+    const session = new NativeSignIn({ native: native(), store, fetch: fetchFn as typeof fetch, now: () => now });
+    let browserOpened = false;
+    const access = await session.signIn((authorizationUrl) => {
+      browserOpened = true;
+      const parsed = new URL(authorizationUrl);
+      const redirect = parsed.searchParams.get("redirect_uri") ?? "";
+      void fetch(`${redirect}?code=code-1&state=${parsed.searchParams.get("state")}`);
+    });
+    expect(browserOpened).toBe(true);
+    expect(access).toBe("at-browser-fresh");
+    expect((await store.load(CLIENT_ID))?.refreshToken).toBe("rt-browser-fresh");
+  });
+
+  it("probes storage on a dedicated probe key so a concurrent login on the real key is never overwritten", async () => {
+    const inner = new MemoryNativeTokenStore();
+    const saves: string[] = [];
+    const clears: string[] = [];
+    const concurrent: NativeStoredTokens = {
+      accessToken: "at-concurrent",
+      refreshToken: "rt-concurrent",
+      expiresAtMs: Date.now() + 3_600_000,
+    };
+    const trackingStore = {
+      load: (account: string) => inner.load(account),
+      save: async (account: string, tokens: NativeStoredTokens) => {
+        saves.push(account);
+        await inner.save(account, tokens);
+        if (tokens.accessToken === "probe") {
+          await inner.save(CLIENT_ID, concurrent);
+        }
+      },
+      clear: async (account: string) => {
+        clears.push(account);
+        await inner.clear(account);
+      },
+    };
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ error: "server_error" }), { status: 500 }));
+    const session = new NativeSignIn({ native: native(), store: trackingStore, fetch: fetchFn as typeof fetch });
+    await expect(session.signInDevice(() => undefined)).rejects.toThrow(/500/);
+    expect(await inner.load(CLIENT_ID)).toEqual(concurrent);
+    expect(saves).not.toContain(CLIENT_ID);
+    expect(clears).not.toContain(CLIENT_ID);
+    expect(await inner.load(`${CLIENT_ID}-probe`)).toBeUndefined();
+  });
 });

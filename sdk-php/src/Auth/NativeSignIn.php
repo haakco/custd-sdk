@@ -200,6 +200,11 @@ final class NativeSignIn
         return $this->registration->clientId;
     }
 
+    private function probeAccount(): string
+    {
+        return $this->account() . '-probe';
+    }
+
     private function now(): float
     {
         return ($this->clock)();
@@ -240,16 +245,10 @@ final class NativeSignIn
         if ($reloaded === null || $reloaded->accessToken === '') {
             return null;
         }
-        if ($reloaded->refreshToken !== $attemptedRefresh) {
+        if ($reloaded->refreshToken !== '' && $reloaded->refreshToken !== $attemptedRefresh) {
             return $reloaded->accessToken;
         }
-        if (
-            !$this->expiring($reloaded) && (
-                $this->expiring($attempted)
-                || $reloaded->accessToken !== $attempted->accessToken
-                || $reloaded->expiresAt !== $attempted->expiresAt
-            )
-        ) {
+        if (!$this->expiring($reloaded) && $reloaded->accessToken !== $attempted->accessToken) {
             return $reloaded->accessToken;
         }
 
@@ -284,14 +283,11 @@ final class NativeSignIn
 
     private function probeStore(): void
     {
-        // Read first, prove a write lands, then restore — probing never eats a live session.
-        $previous = $this->store->load($this->account());
-        $this->store->save($this->account(), new NativeStoredTokens('probe', '', 0.0));
-        if ($previous !== null) {
-            $this->store->save($this->account(), $previous);
-        } else {
-            $this->store->clear($this->account());
-        }
+        // Use a dedicated probe key so probing never touches or overwrites a live login.
+        $probeAccount = $this->probeAccount();
+        $this->store->load($probeAccount);
+        $this->store->save($probeAccount, new NativeStoredTokens('probe', '', 0.0));
+        $this->store->clear($probeAccount);
     }
 
     private function getJson(string $url): \stdClass

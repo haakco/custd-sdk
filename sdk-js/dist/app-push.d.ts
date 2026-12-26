@@ -37,8 +37,12 @@ export declare class AppPushChannel {
     private readonly random;
     private readonly entries;
     private socket;
+    private helloEntry;
     private ready;
     private refused;
+    private refusedRetries;
+    private forceFreshHello;
+    private lastSeedName;
     private retries;
     private retryTimer;
     private connectingGrant;
@@ -51,6 +55,7 @@ export declare class AppPushChannel {
     watchChannel(target: AppChannelPushTarget, events: AppChannelPushEvents): () => void;
     private unwatch;
     private connect;
+    private acquireHelloGrant;
     private openSocket;
     private disconnect;
     private receive;
@@ -68,7 +73,7 @@ export declare class AppPushChannel {
     private clearRenewTimer;
     private clearGrantRetryTimer;
     private clearChannelTimers;
-    private firstChannelEntry;
+    private orderedEntries;
     private sendFrame;
 }
 /** The realtime URL for an API origin: the same host, over ws(s). */
