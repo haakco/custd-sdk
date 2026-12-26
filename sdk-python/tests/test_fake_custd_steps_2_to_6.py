@@ -17,23 +17,67 @@ from custd.testing import FakeCustd
 
 
 class TestFakeCustdSteps2To6(unittest.TestCase):
+    def test_an_organisation_change_that_names_nobody_is_refused(self) -> None:
+        fake = FakeCustd()
+        fake.add_org_member("org-1", {"membershipId": "mem-1", "subject": "user-1", "permissions": ["read"]})
+        app = fake.client().app
+        attempts = {
+            "invite": lambda: app.teams.create_invitation("org-1", {"email": "a@example.com"}),
+            "roles": lambda: app.teams.update_member_roles("org-1", "mem-1", {"role": "member"}),
+            "remove": lambda: app.teams.remove_member("org-1", "mem-1", actor_subject=""),
+            "key": lambda: app.api_keys.create("org-1", {"name": "CI", "scopes": ["read"]}),
+            "key scope": lambda: app.api_keys.create(
+                "org-1", {"name": "CI", "scopes": ["read", "write"], "actorSubject": "user-1"}
+            ),
+        }
+        for name, attempt in attempts.items():
+            with self.subTest(name), self.assertRaises(RequestError) as refused:
+                attempt()
+            self.assertEqual(refused.exception.status, 403)
+        created = app.api_keys.create("org-1", {"name": "CI", "scopes": ["read"], "actorSubject": "user-1"})
+        self.assertEqual(created["key"]["createdBy"], "user-1")
+
+    def test_a_plan_in_use_stays_and_the_job_secret_rotates(self) -> None:
+        app = FakeCustd().client().app
+        app.entitlements.upsert_plan("pro", {"name": "Pro", "features": [], "limits": {}})
+        app.entitlements.upsert_org_plan("org-1", {"planKey": "pro"})
+        with self.assertRaises(RequestError) as refused:
+            app.entitlements.delete_plan("pro")
+        self.assertEqual(refused.exception.status, 409)
+
+        before = app.jobs.signing_secret()
+        rotated = app.jobs.rotate_signing_secret()
+        self.assertNotEqual(rotated["signingSecret"], before["signingSecret"])
+        self.assertEqual(app.jobs.signing_secret(), rotated)
+
     def test_steps_2_to_6_end_to_end(self) -> None:
         fake = FakeCustd()
         client = fake.client()
         org_id = "org-1"
 
         # Step 2: Teams
-        fake.add_org_member(org_id, {"membershipId": "mem-1", "subject": "user-1", "role": "owner"})
-        inv = client.app.teams.create_invitation(org_id, {"email": "new@example.com", "role": "member"})
+        fake.add_org_member(
+            org_id,
+            {
+                "membershipId": "mem-1",
+                "subject": "user-1",
+                "role": "owner",
+                "email": "ada@example.com",
+                "emailVerified": True,
+            },
+        )
+        inv = client.app.teams.create_invitation(
+            org_id, {"email": "new@example.com", "role": "member", "actorSubject": "user-1"}
+        )
         self.assertTrue(inv["inviteToken"])
         members = client.app.teams.list_members(org_id)
-        self.assertEqual(len(members["members"]), 1)
+        self.assertEqual([member.get("email") for member in members["members"]], ["ada@example.com"])
         self.assertEqual(len(members["invitations"]), 1)
-        client.app.teams.update_member_roles(org_id, "mem-1", {"role": "admin"})
+        client.app.teams.update_member_roles(org_id, "mem-1", {"role": "admin", "actorSubject": "user-1"})
         orgs = client.app.teams.list_principal_organisations("user-1")
         self.assertEqual(len(orgs["organisations"]), 1)
-        client.app.teams.revoke_invitation(org_id, inv["invitation"]["invitationId"])
-        client.app.teams.remove_member(org_id, "mem-1")
+        client.app.teams.revoke_invitation(org_id, inv["invitation"]["invitationId"], actor_subject="user-1")
+        client.app.teams.remove_member(org_id, "mem-1", actor_subject="user-1")
 
         # Step 3: Notification Centre
         notif = client.app.inbox.notify(
@@ -55,10 +99,12 @@ class TestFakeCustdSteps2To6(unittest.TestCase):
         self.assertTrue(prefs["quietHoursEnabled"])
 
         # Step 4: API Keys, Org Audit, Webhooks, Durable Jobs
-        created_key = client.app.api_keys.create(org_id, {"name": "CI", "scopes": ["read"]})
+        created_key = client.app.api_keys.create(
+            org_id, {"name": "CI", "scopes": ["read"], "actorSubject": "user-1"}
+        )
         self.assertTrue(created_key["rawKey"])
         self.assertTrue(client.app.api_keys.verify(created_key["rawKey"])["valid"])
-        client.app.api_keys.revoke(org_id, created_key["key"]["id"])
+        client.app.api_keys.revoke(org_id, created_key["key"]["id"], actor_subject="user-1")
         self.assertFalse(client.app.api_keys.verify(created_key["rawKey"])["valid"])
 
         client.app.audit.record_environment_events(

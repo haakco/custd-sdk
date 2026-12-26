@@ -1170,11 +1170,11 @@ class CreateKeyRequest(TypedDict):
 
     # Human-readable key name. 1 to 128 characters.
     name: str
-    # Optional creator subject or label. At most 128 characters.
-    createdBy: NotRequired[str]
+    # Acting user; required for machines. At most 512 characters.
+    actorSubject: NotRequired[str]
     # Optional UTC expiration timestamp.
     expiresAt: NotRequired[str]
-    # Optional application scopes granted. At most 32 items.
+    # Scopes, each a permission the actor holds. At most 32 items.
     scopes: NotRequired[list[str]]
 
 
@@ -1867,10 +1867,14 @@ class OrgMember(TypedDict):
 
     membershipId: str
     subject: str
+    # Whether the member proved they own it. Never match on an unverified one.
+    emailVerified: bool
     role: str
     roles: list[str]
     permissions: list[str]
     joinedAt: str
+    # Primary sign-in address. Absent when the directory holds none.
+    email: NotRequired[str]
 
 
 class OrgMemberListResponse(TypedDict):
@@ -3248,18 +3252,26 @@ class AuthProjectCalls:
         )
 
     def revoke_environment_org_api_key(
-        self, environment_id: str, organisation_id: str, key_id: str, options: AdminRequestOptions | None = None
+        self,
+        environment_id: str,
+        organisation_id: str,
+        key_id: str,
+        options: AdminRequestOptions | None = None,
+        *,
+        actor_subject: str | None = None,
     ) -> None:
         """Revoke a customer API key immediately.
 
         ``environment_id``: Project environment UUID.
         ``organisation_id``: Organisation UUID within the environment.
         ``key_id``: Customer API key UUID to revoke.
+        ``actor_subject``: Acting end-user subject (required for machine calls). At most 512 characters.
         """
         send(
             self._api,
             "DELETE",
             f"/api/v1/admin/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/api-keys/{segment(key_id)}",
+            query={"actorSubject": actor_subject},
             options=options,
         )
 
@@ -3274,13 +3286,13 @@ class AuthProjectCalls:
         resource_type: str | None = None,
         limit: int | None = None,
     ) -> OrgAuditListResponse:
-        """List organisation-scoped application audit events.
+        """List an organisation's audit events.
 
         ``environment_id``: Project environment UUID.
         ``organisation_id``: Organisation UUID within the environment.
         ``actor_subject``: Optional pseudonymous end-user actor subject filter. At most 128 characters.
-        ``action``: Optional app action filter. At most 64 characters.
-        ``resource_type``: Optional app resourceType filter. At most 64 characters.
+        ``action``: Optional action: the app's own, or Custd's (org_member.remove). At most 64 characters.
+        ``resource_type``: Optional resource type: the app's own, or Custd's (org_member). At most 64 characters.
         ``limit``: Maximum events to return (default 50, max 200). 1 to 200.
         """
         return decode(
@@ -3359,18 +3371,26 @@ class AuthProjectCalls:
         )
 
     def revoke_environment_org_invitation(
-        self, environment_id: str, organisation_id: str, invitation_id: str, options: AdminRequestOptions | None = None
+        self,
+        environment_id: str,
+        organisation_id: str,
+        invitation_id: str,
+        options: AdminRequestOptions | None = None,
+        *,
+        actor_subject: str | None = None,
     ) -> None:
         """Revoke an open organisation invitation.
 
         ``environment_id``: Project environment UUID.
         ``organisation_id``: Organisation UUID within the environment.
         ``invitation_id``: Invitation UUID to revoke.
+        ``actor_subject``: Acting end-user subject (required for machine calls). At most 512 characters.
         """
         send(
             self._api,
             "DELETE",
             f"/api/v1/admin/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/invitations/{segment(invitation_id)}",
+            query={"actorSubject": actor_subject},
             options=options,
         )
 

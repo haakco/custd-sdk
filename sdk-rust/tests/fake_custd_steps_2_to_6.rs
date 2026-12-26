@@ -31,6 +31,8 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
             roles: vec!["owner".to_owned()],
             permissions: vec!["team.manage".to_owned()],
             joined_at: "2026-01-01T00:00:00Z".to_owned(),
+            email: Some("ada@example.com".to_owned()),
+            email_verified: true,
         },
     );
     let inv = app
@@ -40,6 +42,7 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
             &OrgInvitationCreateRequest {
                 email: "new@example.com".to_owned(),
                 role: Some("member".to_owned()),
+                actor_subject: Some("user-1".to_owned()),
                 ..OrgInvitationCreateRequest::default()
             },
         )
@@ -47,6 +50,7 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
     assert!(!inv.invite_token.is_empty());
     let members = app.teams().list_members(org_id).expect("list members");
     assert_eq!(members.members.len(), 1);
+    assert!(members.members[0].email_verified);
     assert_eq!(members.invitations.len(), 1);
     app.teams()
         .update_member_roles(
@@ -54,6 +58,7 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
             "mem-1",
             &OrgMemberRolesUpdateRequest {
                 role: Some("admin".to_owned()),
+                actor_subject: Some("user-1".to_owned()),
                 ..OrgMemberRolesUpdateRequest::default()
             },
         )
@@ -64,10 +69,10 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
         .expect("list principal orgs");
     assert_eq!(orgs.organisations.len(), 1);
     app.teams()
-        .revoke_invitation(org_id, &inv.invitation.invitation_id)
+        .revoke_invitation(org_id, &inv.invitation.invitation_id, "user-1")
         .expect("revoke invite");
     app.teams()
-        .remove_member(org_id, "mem-1", None)
+        .remove_member(org_id, "mem-1", "user-1")
         .expect("remove member");
 
     // Step 3: Notification Centre
@@ -115,6 +120,7 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
             &CreateKeyRequest {
                 name: "CI".to_owned(),
                 scopes: vec!["read".to_owned()],
+                actor_subject: Some("user-1".to_owned()),
                 ..CreateKeyRequest::default()
             },
         )
@@ -127,7 +133,7 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
             .valid
     );
     app.api_keys()
-        .revoke(org_id, &created_key.key.id)
+        .revoke(org_id, &created_key.key.id, "user-1")
         .expect("revoke");
     assert!(
         !app.api_keys()
@@ -547,4 +553,93 @@ fn search_refuses_a_document_that_does_not_say_who_may_see_it() {
     let refused = index(None).expect_err("undeclared permissions");
     assert!(matches!(refused, custd_sdk::Error::Api(ref api) if api.status == 422));
     index(Some(vec![])).expect("visible to the whole organisation");
+}
+
+fn refused_status<T>(result: custd_sdk::Result<T>) -> u16 {
+    match result {
+        Err(custd_sdk::Error::Api(api)) => api.status,
+        _ => 0,
+    }
+}
+
+#[test]
+fn an_organisation_change_that_names_nobody_is_refused() {
+    let fake = FakeCustd::new();
+    fake.add_org_member(
+        "org-1",
+        OrgMember {
+            membership_id: "mem-1".to_owned(),
+            subject: "user-1".to_owned(),
+            role: "member".to_owned(),
+            permissions: vec!["read".to_owned()],
+            ..OrgMember::default()
+        },
+    );
+    let app = fake.client().app();
+    let create_key = |scopes: &[&str], actor: Option<&str>| {
+        app.api_keys().create(
+            "org-1",
+            &CreateKeyRequest {
+                name: "CI".to_owned(),
+                scopes: scopes.iter().map(|s| (*s).to_owned()).collect(),
+                actor_subject: actor.map(str::to_owned),
+                ..CreateKeyRequest::default()
+            },
+        )
+    };
+    let invitation = OrgInvitationCreateRequest {
+        email: "a@example.com".to_owned(),
+        ..OrgInvitationCreateRequest::default()
+    };
+    let roles = OrgMemberRolesUpdateRequest {
+        role: Some("member".to_owned()),
+        ..OrgMemberRolesUpdateRequest::default()
+    };
+    let statuses = [
+        refused_status(app.teams().create_invitation("org-1", &invitation)),
+        refused_status(app.teams().update_member_roles("org-1", "mem-1", &roles)),
+        refused_status(app.teams().remove_member("org-1", "mem-1", "")),
+        refused_status(create_key(&["read"], None)),
+        refused_status(create_key(&["read", "write"], Some("user-1"))),
+    ];
+    assert_eq!(statuses, [403; 5]);
+    let created = create_key(&["read"], Some("user-1")).expect("create key");
+    assert_eq!(created.key.created_by, "user-1");
+}
+
+#[test]
+fn a_plan_in_use_stays_and_the_job_secret_rotates() {
+    let app = FakeCustd::new().client().app();
+    let entitlements = app.entitlements();
+    entitlements
+        .upsert_plan(
+            "pro",
+            &UpsertPlanRequest {
+                name: "Pro".to_owned(),
+                ..UpsertPlanRequest::default()
+            },
+        )
+        .expect("upsert plan");
+    entitlements
+        .upsert_org_plan(
+            "org-1",
+            &UpsertOrgPlanRequest {
+                plan_key: "pro".to_owned(),
+                ..UpsertOrgPlanRequest::default()
+            },
+        )
+        .expect("assign plan");
+    assert_eq!(refused_status(entitlements.delete_plan("pro")), 409);
+
+    let before = app.jobs().signing_secret().expect("secret").signing_secret;
+    let rotated = app
+        .jobs()
+        .rotate_signing_secret()
+        .expect("rotate")
+        .signing_secret;
+    assert_ne!(before, rotated);
+    assert_eq!(
+        app.jobs().signing_secret().expect("secret").signing_secret,
+        rotated
+    );
 }

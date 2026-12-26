@@ -58,6 +58,8 @@ pub(crate) struct FakeSteps2To6State {
     search_docs_by_org: HashMap<String, HashMap<String, Document>>,
     imports_by_org: HashMap<String, HashMap<String, ImportDetail>>,
     pdf_templates: Vec<TemplateRecord>,
+    /// Set once rotated.
+    job_signing_secret: Option<String>,
 }
 
 const NOW_ISO: &str = "2026-01-01T00:00:00Z";
@@ -67,6 +69,11 @@ impl FakeSteps2To6State {
     fn next_id(&mut self, prefix: &str) -> String {
         self.seq += 1;
         format!("{prefix}-{:012}", self.seq)
+    }
+
+    fn job_secret_resp(&self) -> std::result::Result<HttpResponse, TransportError> {
+        let secret = self.job_signing_secret.as_deref().unwrap_or("jobsec_fake");
+        json_resp(200, &json!({ "signingSecret": secret }))
     }
 
     pub(crate) fn add_org_member(&mut self, org_id: &str, mut member: OrgMember) {
@@ -198,6 +205,13 @@ impl FakeSteps2To6State {
                 Some(json_resp(200, &plan))
             }
             (Method::Delete, ["api", "v1", "admin", "environments", _, "plans", plan_key]) => {
+                if self.org_plans.values().any(|sub| sub.plan_key == *plan_key) {
+                    return Some(problem(
+                        409,
+                        "plan_in_use",
+                        "an organisation is on this plan",
+                    ));
+                }
                 self.plans.remove(*plan_key);
                 Some(no_content())
             }
@@ -316,6 +330,43 @@ impl FakeSteps2To6State {
         }
     }
 
+    /// Why Custd would refuse who is acting. A server must name the person acting on members,
+    /// invitations and keys. A key cannot do more than a seeded member holds; a person this fake was
+    /// not told about is trusted.
+    fn refused_actor(
+        &self,
+        org_id: &str,
+        area: &str,
+        query: &HashMap<String, String>,
+        request: &HttpRequest,
+    ) -> Option<&'static str> {
+        if request.method == Method::Get || !["members", "invitations", "api-keys"].contains(&area)
+        {
+            return None;
+        }
+        let body: Value = parse_json(request).unwrap_or_default();
+        let subject = body["actorSubject"]
+            .as_str()
+            .or_else(|| query.get("actorSubject").map(String::as_str))
+            .unwrap_or_default()
+            .trim();
+        if subject.is_empty() {
+            return Some("actorSubject is required");
+        }
+        let actor = self
+            .members_by_org
+            .get(org_id)?
+            .values()
+            .find(|m| m.subject == subject)?;
+        let holds = |scope: &str| actor.permissions.iter().any(|p| p == "*" || p == scope);
+        let exceeds = body["scopes"]
+            .as_array()?
+            .iter()
+            .filter_map(Value::as_str)
+            .any(|scope| !holds(scope));
+        exceeds.then_some("a key cannot do more than the person creating it")
+    }
+
     #[allow(clippy::too_many_arguments)]
     fn dispatch_admin_org(
         &mut self,
@@ -327,6 +378,10 @@ impl FakeSteps2To6State {
         request: &HttpRequest,
         audit_events: &[FakeRecordedAuditEvent],
     ) -> Option<std::result::Result<HttpResponse, TransportError>> {
+        let area = rest.first().copied().unwrap_or_default();
+        if let Some(refusal) = self.refused_actor(org_id, area, query, request) {
+            return Some(problem(403, "privilege_escalation_refused", refusal));
+        }
         match (method, rest) {
             (Method::Get, ["members"]) => Some(json_resp(
                 200,
@@ -440,7 +495,7 @@ impl FakeSteps2To6State {
                     name: req.name,
                     key_prefix: raw_key[..12].to_owned(),
                     scopes: req.scopes,
-                    created_by: req.created_by.unwrap_or_default(),
+                    created_by: req.actor_subject.unwrap_or_default(),
                     expires_at: req.expires_at,
                     revoked_at: None,
                     last_used_at: None,
@@ -826,6 +881,32 @@ impl FakeSteps2To6State {
                     jobs: self.jobs.values().cloned().collect(),
                 },
             )),
+            (
+                Method::Get,
+                [
+                    "v1",
+                    "notifications",
+                    "environments",
+                    _,
+                    "jobs",
+                    "signing-secret",
+                ],
+            ) => Some(self.job_secret_resp()),
+            (
+                Method::Post,
+                [
+                    "v1",
+                    "notifications",
+                    "environments",
+                    _,
+                    "jobs",
+                    "signing-secret",
+                    "rotate",
+                ],
+            ) => {
+                self.job_signing_secret = Some(format!("jobsec_{}", self.next_id("rotated")));
+                Some(self.job_secret_resp())
+            }
             (Method::Get, ["v1", "notifications", "environments", _, "jobs", job_id]) => {
                 match self.jobs.get(*job_id) {
                     Some(j) => Some(json_resp(200, j)),
@@ -1190,10 +1271,7 @@ impl FakeSteps2To6State {
                     .any(|d| d.required_permissions.is_none())
                 {
                     let detail = "every document must set requiredPermissions; use [] to show it to the whole organisation";
-                    return Some(json_resp(
-                        422,
-                        &json!({ "status": 422, "code": "search_permissions_required", "detail": detail }),
-                    ));
+                    return Some(problem(422, "search_permissions_required", detail));
                 }
                 let count = req.documents.len() as i64;
                 let store = self
@@ -1808,8 +1886,16 @@ fn no_content() -> std::result::Result<HttpResponse, TransportError> {
 }
 
 fn not_found(detail: &str) -> std::result::Result<HttpResponse, TransportError> {
+    problem(404, "not_found", detail)
+}
+
+fn problem(
+    status: u16,
+    code: &str,
+    detail: &str,
+) -> std::result::Result<HttpResponse, TransportError> {
     json_resp(
-        404,
-        &json!({ "status": 404, "code": "not_found", "detail": detail }),
+        status,
+        &json!({ "status": status, "code": code, "detail": detail }),
     )
 }

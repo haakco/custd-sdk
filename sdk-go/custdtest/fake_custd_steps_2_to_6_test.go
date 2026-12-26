@@ -20,28 +20,29 @@ func TestFakeCustdSteps2To6EndToEnd(t *testing.T) {
 	// Step 2: Teams
 	fake.AddOrgMember(orgID, custd.OrgMember{
 		MembershipID: "mem-1", Subject: "user-1", Role: "owner", Roles: []string{"owner"},
+		Email: "ada@example.com", EmailVerified: true,
 	})
 	inv, err := client.App.Teams.CreateInvitation(ctx, orgID, custd.OrgInvitationCreateRequest{
-		Email: "new@example.com", Role: "member",
+		Email: "new@example.com", Role: "member", ActorSubject: "user-1",
 	})
 	if err != nil || inv.InviteToken == "" {
 		t.Fatalf("create invitation failed: %v", err)
 	}
 	members, err := client.App.Teams.ListMembers(ctx, orgID)
-	if err != nil || len(members.Members) != 1 || len(members.Invitations) != 1 {
+	if err != nil || len(members.Members) != 1 || !members.Members[0].EmailVerified || len(members.Invitations) != 1 {
 		t.Fatalf("list members unexpected: %+v err=%v", members, err)
 	}
-	if _, err := client.App.Teams.UpdateMemberRoles(ctx, orgID, "mem-1", custd.OrgMemberRolesUpdateRequest{Role: "admin"}); err != nil {
+	if _, err := client.App.Teams.UpdateMemberRoles(ctx, orgID, "mem-1", custd.OrgMemberRolesUpdateRequest{Role: "admin", ActorSubject: "user-1"}); err != nil {
 		t.Fatalf("update member roles: %v", err)
 	}
 	orgs, err := client.App.Teams.ListPrincipalOrganisations(ctx, "user-1")
 	if err != nil || len(orgs.Organisations) != 1 {
 		t.Fatalf("list principal orgs: %+v err=%v", orgs, err)
 	}
-	if err := client.App.Teams.RevokeInvitation(ctx, orgID, inv.Invitation.InvitationID); err != nil {
+	if err := client.App.Teams.RevokeInvitation(ctx, orgID, inv.Invitation.InvitationID, "user-1"); err != nil {
 		t.Fatalf("revoke invitation: %v", err)
 	}
-	if err := client.App.Teams.RemoveMember(ctx, orgID, "mem-1", ""); err != nil {
+	if err := client.App.Teams.RemoveMember(ctx, orgID, "mem-1", "user-1"); err != nil {
 		t.Fatalf("remove member: %v", err)
 	}
 
@@ -73,7 +74,9 @@ func TestFakeCustdSteps2To6EndToEnd(t *testing.T) {
 	}
 
 	// Step 4: Customer API Keys, Org Audit, Webhooks, Durable Jobs
-	createdKey, err := client.App.APIKeys.Create(ctx, orgID, custd.CreateKeyRequest{Name: "CI", Scopes: []string{"read"}})
+	createdKey, err := client.App.APIKeys.Create(ctx, orgID, custd.CreateKeyRequest{
+		Name: "CI", Scopes: []string{"read"}, ActorSubject: "user-1",
+	})
 	if err != nil || createdKey.RawKey == "" {
 		t.Fatalf("create api key: %v", err)
 	}
@@ -81,7 +84,7 @@ func TestFakeCustdSteps2To6EndToEnd(t *testing.T) {
 	if err != nil || !verified.Valid {
 		t.Fatalf("verify api key: %+v err=%v", verified, err)
 	}
-	if err := client.App.APIKeys.Revoke(ctx, orgID, createdKey.Key.ID); err != nil {
+	if err := client.App.APIKeys.Revoke(ctx, orgID, createdKey.Key.ID, "user-1"); err != nil {
 		t.Fatalf("revoke api key: %v", err)
 	}
 	if v2, _ := client.App.APIKeys.Verify(ctx, createdKey.RawKey); v2.Valid {
@@ -377,5 +380,54 @@ func TestSearchRefusesADocumentThatDoesNotSayWhoMaySeeIt(t *testing.T) {
 	}
 	if err := index([]string{}); err != nil {
 		t.Fatalf("a document for the whole organisation: %v", err)
+	}
+}
+
+func TestFakeCustdRefusesAnOrganisationChangeThatNamesNobody(t *testing.T) {
+	fake := NewFakeCustd()
+	fake.AddOrgMember("org-1", custd.OrgMember{MembershipID: "mem-1", Subject: "user-1", Role: "member", Permissions: []string{"read"}})
+	app, ctx := fake.Client().App, t.Context()
+
+	_, inviteErr := app.Teams.CreateInvitation(ctx, "org-1", custd.OrgInvitationCreateRequest{Email: "a@example.com"})
+	_, rolesErr := app.Teams.UpdateMemberRoles(ctx, "org-1", "mem-1", custd.OrgMemberRolesUpdateRequest{Role: "member"})
+	_, keyErr := app.APIKeys.Create(ctx, "org-1", custd.CreateKeyRequest{Name: "CI", Scopes: []string{"read"}})
+	_, scopeErr := app.APIKeys.Create(ctx, "org-1", custd.CreateKeyRequest{
+		Name: "CI", Scopes: []string{"read", "write"}, ActorSubject: "user-1",
+	})
+	for name, err := range map[string]error{
+		"invite": inviteErr, "roles": rolesErr, "key": keyErr, "key scope": scopeErr,
+		"remove": app.Teams.RemoveMember(ctx, "org-1", "mem-1", ""),
+	} {
+		var apiErr *custd.RequestError
+		if !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusForbidden {
+			t.Errorf("%s: got %v, want a 403", name, err)
+		}
+	}
+	created, err := app.APIKeys.Create(ctx, "org-1", custd.CreateKeyRequest{Name: "CI", Scopes: []string{"read"}, ActorSubject: "user-1"})
+	if err != nil || created.Key.CreatedBy != "user-1" {
+		t.Fatalf("create key: %+v err=%v", created, err)
+	}
+}
+
+func TestFakeCustdKeepsAPlanInUseAndRotatesTheJobSecret(t *testing.T) {
+	app, ctx := NewFakeCustd().Client().App, t.Context()
+	if _, err := app.Entitlements.UpsertPlan(ctx, "pro", custd.UpsertPlanRequest{Name: "Pro"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.Entitlements.UpsertOrgPlan(ctx, "org-1", custd.UpsertOrgPlanRequest{PlanKey: "pro"}); err != nil {
+		t.Fatal(err)
+	}
+	var apiErr *custd.RequestError
+	if err := app.Entitlements.DeletePlan(ctx, "pro"); !errors.As(err, &apiErr) || apiErr.StatusCode != http.StatusConflict {
+		t.Fatalf("delete plan in use: %v", err)
+	}
+	before, beforeErr := app.Jobs.SigningSecret(ctx)
+	rotated, rotateErr := app.Jobs.RotateSigningSecret(ctx)
+	after, afterErr := app.Jobs.SigningSecret(ctx)
+	if err := errors.Join(beforeErr, rotateErr, afterErr); err != nil {
+		t.Fatal(err)
+	}
+	if rotated.SigningSecret == before.SigningSecret || after.SigningSecret != rotated.SigningSecret {
+		t.Fatal("rotating did not replace the signing secret")
 	}
 }

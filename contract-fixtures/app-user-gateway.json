@@ -152,7 +152,9 @@
                 "permissions": [
                   "team.manage"
                 ],
-                "joinedAt": "2026-12-01T00:00:00Z"
+                "joinedAt": "2026-12-01T00:00:00Z",
+                "email": "ada@example.test",
+                "emailVerified": true
               }
             ],
             "invitations": [
@@ -187,7 +189,9 @@
               "permissions": [
                 "team.manage"
               ],
-              "joinedAt": "2026-12-01T00:00:00Z"
+              "joinedAt": "2026-12-01T00:00:00Z",
+              "email": "ada@example.test",
+              "emailVerified": true
             }
           ],
           "invitations": [
@@ -332,7 +336,7 @@
       }
     },
     {
-      "name": "lets an administrator revoke an invitation",
+      "name": "withdraws an invitation as the signed-in person",
       "role": "administrator",
       "request": {
         "method": "DELETE",
@@ -342,6 +346,9 @@
         {
           "method": "DELETE",
           "path": "/api/v1/admin/environments/01a104c3-fd1a-7f1e-8cf4-442b200c62dc/organisations/0190f1a2-0000-7000-8000-0000000000bb/invitations/0190f1a2-0000-7000-8000-0000000000e1",
+          "query": {
+            "actorSubject": "0190f1a2-0000-7000-8000-000000000001"
+          },
           "status": 204
         }
       ],
@@ -350,13 +357,27 @@
       }
     },
     {
-      "name": "does not let a member revoke an invitation",
+      "name": "passes on Custd's refusal to let a member withdraw a stronger invitation",
       "role": "member",
       "request": {
         "method": "DELETE",
         "path": "/team/invitations/0190f1a2-0000-7000-8000-0000000000e1"
       },
-      "upstream": [],
+      "upstream": [
+        {
+          "method": "DELETE",
+          "path": "/api/v1/admin/environments/01a104c3-fd1a-7f1e-8cf4-442b200c62dc/organisations/0190f1a2-0000-7000-8000-0000000000bb/invitations/0190f1a2-0000-7000-8000-0000000000e1",
+          "query": {
+            "actorSubject": "0190f1a2-0000-7000-8000-000000000001"
+          },
+          "status": 403,
+          "response": {
+            "status": 403,
+            "code": "privilege_escalation_refused",
+            "detail": "cannot act on a role above your own"
+          }
+        }
+      ],
       "response": {
         "status": 403,
         "body": {

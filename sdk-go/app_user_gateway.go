@@ -317,10 +317,7 @@ func (g *AppUserGateway) teamRoutes() []gatewayRoute {
 		}},
 		{method: http.MethodPost, path: "/team/invitations", status: http.StatusCreated, run: g.invite},
 		{method: http.MethodDelete, path: "/team/invitations/*", run: func(ctx context.Context, call *gatewayCall) (any, error) {
-			if !holdsGatewayRole(&call.principal, gatewayAdministratorRole) {
-				return nil, refuseGateway(http.StatusForbidden, gatewayPrivilegeRefused)
-			}
-			return nil, teams.RevokeInvitation(ctx, call.principal.OrganisationID, call.id)
+			return nil, teams.RevokeInvitation(ctx, call.principal.OrganisationID, call.id, call.principal.Subject)
 		}},
 		{method: http.MethodPut, path: "/team/members/*/roles", status: http.StatusOK, run: g.updateRoles},
 		{method: http.MethodDelete, path: "/team/members/*", run: func(ctx context.Context, call *gatewayCall) (any, error) {

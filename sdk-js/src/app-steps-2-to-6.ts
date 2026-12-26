@@ -64,6 +64,7 @@ import type {
   NotificationPreferences,
   NotifyRequest,
   NotifyResult,
+  SigningSecretResponse,
   UpdatePreferencesRequest,
   UpdateWebhookRequest,
   UpdateWebhookResponse,
@@ -106,11 +107,18 @@ export class AppTeamsClient {
     );
   }
 
-  revokeInvitation(organisationId: string, invitationId: string, options?: RequestOptions): Promise<void> {
+  /** actorSubject is the signed-in person withdrawing it: Custd refuses a server that names nobody. */
+  revokeInvitation(
+    organisationId: string,
+    invitationId: string,
+    actorSubject: string,
+    options?: RequestOptions,
+  ): Promise<void> {
     return this.authProjects.revokeEnvironmentOrgInvitation(
       requireEnv(this.environmentId, "teams.revokeInvitation"),
       organisationId,
       invitationId,
+      actorSubject,
       options,
     );
   }
@@ -130,10 +138,11 @@ export class AppTeamsClient {
     );
   }
 
+  /** actorSubject is the signed-in person removing them: Custd refuses a server that names nobody. */
   removeMember(
     organisationId: string,
     membershipId: string,
-    actorSubject?: string,
+    actorSubject: string,
     options?: RequestOptions,
   ): Promise<void> {
     return this.authProjects.removeEnvironmentOrgMember(
@@ -177,11 +186,13 @@ export class AppApiKeysClient {
     );
   }
 
-  revoke(organisationId: string, keyId: string, options?: RequestOptions): Promise<void> {
+  /** actorSubject is the signed-in person revoking it: Custd refuses a server that names nobody. */
+  revoke(organisationId: string, keyId: string, actorSubject: string, options?: RequestOptions): Promise<void> {
     return this.authProjects.revokeEnvironmentOrgApiKey(
       requireEnv(this.environmentId, "apiKeys.revoke"),
       organisationId,
       keyId,
+      actorSubject,
       options,
     );
   }
@@ -567,6 +578,18 @@ export class AppJobsClient {
 
   retry(jobId: string, options?: RequestOptions): Promise<DurableJob> {
     return this.notifications.retryDurableJob(requireEnv(this.environmentId, "jobs.retry"), jobId, options);
+  }
+
+  /** The secret that signs X-Custd-Job-Signature. Keep it on your server. */
+  signingSecret(options?: RequestOptions): Promise<SigningSecretResponse> {
+    return this.notifications.getDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.signingSecret"), options);
+  }
+
+  rotateSigningSecret(options?: RequestOptions): Promise<SigningSecretResponse> {
+    return this.notifications.rotateDurableJobSigningSecret(
+      requireEnv(this.environmentId, "jobs.rotateSigningSecret"),
+      options,
+    );
   }
 }
 

@@ -32,17 +32,24 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
       roles: ["owner"],
       permissions: ["team.manage"],
       joinedAt: "2026-01-01T00:00:00Z",
+      email: "ada@example.com",
+      emailVerified: true,
     });
-    const inv = await client.app.teams.createInvitation(orgId, { email: "new@example.com", role: "member" });
+    const actorSubject = "user-1";
+    const inv = await client.app.teams.createInvitation(orgId, {
+      email: "new@example.com",
+      role: "member",
+      actorSubject,
+    });
     expect(inv.inviteToken).toBeTruthy();
     const members = await client.app.teams.listMembers(orgId);
-    expect(members.members).toHaveLength(1);
+    expect(members.members).toMatchObject([{ email: "ada@example.com", emailVerified: true }]);
     expect(members.invitations).toHaveLength(1);
-    await client.app.teams.updateMemberRoles(orgId, "mem-1", { role: "admin" });
+    await client.app.teams.updateMemberRoles(orgId, "mem-1", { role: "admin", actorSubject });
     const orgs = await client.app.teams.listPrincipalOrganisations("user-1");
     expect(orgs.organisations).toHaveLength(1);
-    await client.app.teams.revokeInvitation(orgId, inv.invitation.invitationId);
-    await client.app.teams.removeMember(orgId, "mem-1");
+    await client.app.teams.revokeInvitation(orgId, inv.invitation.invitationId, actorSubject);
+    await client.app.teams.removeMember(orgId, "mem-1", actorSubject);
 
     // Step 3: Notification Centre
     const notif = await client.app.inbox.notify({
@@ -62,10 +69,10 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     expect(prefs.quietHoursEnabled).toBe(true);
 
     // Step 4: Customer API Keys, Org Audit, Webhooks, Durable Jobs
-    const createdKey = await client.app.apiKeys.create(orgId, { name: "CI", scopes: ["read"] });
+    const createdKey = await client.app.apiKeys.create(orgId, { name: "CI", scopes: ["read"], actorSubject });
     expect(createdKey.rawKey).toBeTruthy();
     expect((await client.app.apiKeys.verify(createdKey.rawKey)).valid).toBe(true);
-    await client.app.apiKeys.revoke(orgId, createdKey.key.id);
+    await client.app.apiKeys.revoke(orgId, createdKey.key.id, actorSubject);
     expect((await client.app.apiKeys.verify(createdKey.rawKey)).valid).toBe(false);
 
     await client.app.audit.recordEnvironmentEvents({
@@ -297,6 +304,43 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("refuses an organisation change that names nobody, and a key that outranks its creator", async () => {
+    const fake = new FakeCustd();
+    fake.addOrgMember("org-1", {
+      membershipId: "mem-1",
+      subject: "user-1",
+      role: "member",
+      roles: ["member"],
+      permissions: ["read"],
+      joinedAt: "2026-01-01T00:00:00Z",
+      emailVerified: false,
+    });
+    const { teams, apiKeys } = clientOf(fake).app;
+    const refused = { status: 403, code: "privilege_escalation_refused" };
+
+    await expect(teams.createInvitation("org-1", { email: "a@example.com" })).rejects.toMatchObject(refused);
+    await expect(teams.updateMemberRoles("org-1", "mem-1", { role: "member" })).rejects.toMatchObject(refused);
+    await expect(teams.removeMember("org-1", "mem-1", "")).rejects.toMatchObject(refused);
+    await expect(apiKeys.create("org-1", { name: "CI", scopes: ["read"] })).rejects.toMatchObject(refused);
+    await expect(
+      apiKeys.create("org-1", { name: "CI", scopes: ["read", "write"], actorSubject: "user-1" }),
+    ).rejects.toMatchObject(refused);
+    const created = await apiKeys.create("org-1", { name: "CI", scopes: ["read"], actorSubject: "user-1" });
+    expect(created.key.createdBy).toBe("user-1");
+  });
+
+  it("keeps a plan that an organisation is on, and rotates the job signing secret", async () => {
+    const { entitlements, jobs } = clientOf(new FakeCustd()).app;
+    await entitlements.upsertPlan("pro", { name: "Pro", features: [], limits: {} });
+    await entitlements.upsertOrgPlan("org-1", { planKey: "pro" });
+    await expect(entitlements.deletePlan("pro")).rejects.toMatchObject({ status: 409, code: "plan_in_use" });
+
+    const before = await jobs.signingSecret();
+    const rotated = await jobs.rotateSigningSecret();
+    expect(rotated.signingSecret).not.toBe(before.signingSecret);
+    expect(await jobs.signingSecret()).toEqual(rotated);
   });
 
   it("refuses a search document that does not say who may see it", async () => {

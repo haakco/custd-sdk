@@ -16,12 +16,14 @@ export class AppTeamsClient {
     createInvitation(organisationId, body, options) {
         return this.authProjects.createEnvironmentOrgInvitation(requireEnv(this.environmentId, "teams.createInvitation"), organisationId, body, options);
     }
-    revokeInvitation(organisationId, invitationId, options) {
-        return this.authProjects.revokeEnvironmentOrgInvitation(requireEnv(this.environmentId, "teams.revokeInvitation"), organisationId, invitationId, options);
+    /** actorSubject is the signed-in person withdrawing it: Custd refuses a server that names nobody. */
+    revokeInvitation(organisationId, invitationId, actorSubject, options) {
+        return this.authProjects.revokeEnvironmentOrgInvitation(requireEnv(this.environmentId, "teams.revokeInvitation"), organisationId, invitationId, actorSubject, options);
     }
     updateMemberRoles(organisationId, membershipId, body, options) {
         return this.authProjects.updateEnvironmentOrgMemberRoles(requireEnv(this.environmentId, "teams.updateMemberRoles"), organisationId, membershipId, body, options);
     }
+    /** actorSubject is the signed-in person removing them: Custd refuses a server that names nobody. */
     removeMember(organisationId, membershipId, actorSubject, options) {
         return this.authProjects.removeEnvironmentOrgMember(requireEnv(this.environmentId, "teams.removeMember"), organisationId, membershipId, actorSubject, options);
     }
@@ -40,8 +42,9 @@ export class AppApiKeysClient {
     list(organisationId, options) {
         return this.authProjects.listEnvironmentOrgApiKeys(requireEnv(this.environmentId, "apiKeys.list"), organisationId, options);
     }
-    revoke(organisationId, keyId, options) {
-        return this.authProjects.revokeEnvironmentOrgApiKey(requireEnv(this.environmentId, "apiKeys.revoke"), organisationId, keyId, options);
+    /** actorSubject is the signed-in person revoking it: Custd refuses a server that names nobody. */
+    revoke(organisationId, keyId, actorSubject, options) {
+        return this.authProjects.revokeEnvironmentOrgApiKey(requireEnv(this.environmentId, "apiKeys.revoke"), organisationId, keyId, actorSubject, options);
     }
     verify(rawKey, options) {
         return this.authProjects.verifyEnvironmentApiKey(requireEnv(this.environmentId, "apiKeys.verify"), { key: rawKey }, options);
@@ -246,6 +249,13 @@ export class AppJobsClient {
     }
     retry(jobId, options) {
         return this.notifications.retryDurableJob(requireEnv(this.environmentId, "jobs.retry"), jobId, options);
+    }
+    /** The secret that signs X-Custd-Job-Signature. Keep it on your server. */
+    signingSecret(options) {
+        return this.notifications.getDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.signingSecret"), options);
+    }
+    rotateSigningSecret(options) {
+        return this.notifications.rotateDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.rotateSigningSecret"), options);
     }
 }
 export class AppSearchClient {

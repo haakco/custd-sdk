@@ -212,8 +212,7 @@ export class AppUserGateway {
         method: "DELETE",
         path: "/team/invitations/*",
         run: async ({ principal, id }) => {
-          if (!holdsRole(principal, ADMINISTRATOR_ROLE)) throw new GatewayRefusal(403, "privilege_escalation_refused");
-          await teams.revokeInvitation(principal.organisationId, id);
+          await teams.revokeInvitation(principal.organisationId, id, principal.subject);
         },
       },
       {

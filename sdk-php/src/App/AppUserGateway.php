@@ -147,10 +147,11 @@ final readonly class AppUserGateway
 
     private function revokeInvitation(AppUserGatewayCall $call): null
     {
-        if (!in_array(self::ADMINISTRATOR_ROLE, [$call->principal->role, ...$call->principal->roles], true)) {
-            throw new AppUserGatewayRefusal(403, 'privilege_escalation_refused');
-        }
-        $this->app->teams->revokeInvitation($call->principal->organisationId, $call->id);
+        $this->app->teams->revokeInvitation(
+            $call->principal->organisationId,
+            $call->id,
+            $call->principal->subject,
+        );
 
         return null;
     }

@@ -257,9 +257,9 @@ class AppUserGateway:
         return {"invitation": created["invitation"], "expiresAt": created["expiresAt"]}
 
     def _revoke_invitation(self, call: _Call) -> None:
-        if not _holds_role(call.principal, _ADMINISTRATOR_ROLE):
-            raise _Refusal(403, "privilege_escalation_refused")
-        self._app.teams.revoke_invitation(call.principal.organisation_id, call.id)
+        self._app.teams.revoke_invitation(
+            call.principal.organisation_id, call.id, actor_subject=call.principal.subject
+        )
 
     def _update_roles(self, call: _Call) -> Any:
         request: OrgMemberRolesUpdateRequest = {"actorSubject": call.principal.subject}

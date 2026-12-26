@@ -2,6 +2,7 @@ package custdtest
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/base64"
 	"encoding/csv"
 	"encoding/json"
@@ -46,6 +47,7 @@ type fakeSteps2To6State struct {
 	searchDocsByOrg map[string]map[string]custd.Document
 	importsByOrg    map[string]map[string]*fakeCSVImport
 	pdfTemplates    []custd.TemplateRecord
+	jobSecret       string
 }
 
 func newFakeSteps2To6State() *fakeSteps2To6State {
@@ -64,6 +66,7 @@ func newFakeSteps2To6State() *fakeSteps2To6State {
 		jobs:            make(map[string]*custd.DurableJob),
 		searchDocsByOrg: make(map[string]map[string]custd.Document),
 		importsByOrg:    make(map[string]map[string]*fakeCSVImport),
+		jobSecret:       "jobsec_fake",
 	}
 }
 
@@ -96,10 +99,7 @@ func (f *FakeCustd) handleAdminEnvironmentSteps2To5(w http.ResponseWriter, r *ht
 	case len(parts) == 3 && parts[1] == "plans" && r.Method == http.MethodPut:
 		f.handleUpsertPlan(w, envID, parts[2], body)
 	case len(parts) == 3 && parts[1] == "plans" && r.Method == http.MethodDelete:
-		f.mu.Lock()
-		delete(f.s26.plans, parts[2])
-		f.mu.Unlock()
-		w.WriteHeader(http.StatusNoContent)
+		f.handleDeletePlan(w, parts[2])
 	case len(parts) == 2 && parts[1] == "feature-flags" && r.Method == http.MethodGet:
 		f.handleListFeatureFlags(w, envID)
 	case len(parts) == 3 && parts[1] == "feature-flags" && r.Method == http.MethodPut:
@@ -118,7 +118,59 @@ func (f *FakeCustd) handleAdminEnvironmentSteps2To5(w http.ResponseWriter, r *ht
 	}
 }
 
+func (f *FakeCustd) handleDeletePlan(w http.ResponseWriter, planKey string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, subscription := range f.s26.orgPlans {
+		if subscription.PlanKey == planKey {
+			writeProblem(w, http.StatusConflict, "plan_in_use", "an organisation is on this plan", http.MethodDelete, planKey)
+			return
+		}
+	}
+	delete(f.s26.plans, planKey)
+	w.WriteHeader(http.StatusNoContent)
+}
+
+// refusedActor says why Custd would refuse who is acting. A server must name the person acting on
+// members, invitations and keys. A key cannot do more than a seeded member holds; a person this fake
+// was not told about is trusted.
+func (f *FakeCustd) refusedActor(r *http.Request, orgID string, sub []string, body []byte) string {
+	if r.Method == http.MethodGet || !slices.Contains([]string{"members", "invitations", "api-keys"}, sub[0]) {
+		return ""
+	}
+	var req struct {
+		ActorSubject string   `json:"actorSubject"`
+		Scopes       []string `json:"scopes"`
+	}
+	_ = json.Unmarshal(body, &req)
+	subject := strings.TrimSpace(cmp.Or(req.ActorSubject, r.URL.Query().Get("actorSubject")))
+	if subject == "" {
+		return "actorSubject is required"
+	}
+	if sub[0] == "api-keys" && f.exceedsMember(orgID, subject, req.Scopes) {
+		return "a key cannot do more than the person creating it"
+	}
+	return ""
+}
+
+func (f *FakeCustd) exceedsMember(orgID, subject string, scopes []string) bool {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, member := range f.s26.membersByOrg[orgID] {
+		if member.Subject == subject {
+			held := member.Permissions
+			return !slices.Contains(held, "*") &&
+				slices.ContainsFunc(scopes, func(scope string) bool { return !slices.Contains(held, scope) })
+		}
+	}
+	return false
+}
+
 func (f *FakeCustd) handleAdminOrgSteps2To5(w http.ResponseWriter, r *http.Request, envID, orgID string, sub []string, body []byte) {
+	if refusal := f.refusedActor(r, orgID, sub, body); refusal != "" {
+		writeProblem(w, http.StatusForbidden, "privilege_escalation_refused", refusal, r.Method, r.URL.Path)
+		return
+	}
 	switch {
 	case len(sub) == 1 && sub[0] == "members" && r.Method == http.MethodGet:
 		f.handleListOrgMembers(w, envID, orgID)
@@ -279,7 +331,7 @@ func (f *FakeCustd) handleCreateAPIKey(w http.ResponseWriter, envID, orgID strin
 		Name:           req.Name,
 		KeyPrefix:      raw[:12],
 		Scopes:         slices.Clone(req.Scopes),
-		CreatedBy:      req.CreatedBy,
+		CreatedBy:      req.ActorSubject,
 		ExpiresAt:      req.ExpiresAt,
 		CreatedAt:      now,
 	}
@@ -588,6 +640,10 @@ func (f *FakeCustd) handleNotificationsSteps3To4(w http.ResponseWriter, r *http.
 		f.handleEnqueueJob(w, envID, body)
 	case len(parts) == 2 && parts[1] == "jobs" && r.Method == http.MethodGet:
 		f.handleListJobs(w)
+	case len(parts) == 3 && parts[1] == "jobs" && parts[2] == "signing-secret" && r.Method == http.MethodGet:
+		f.handleJobSigningSecret(w, false)
+	case len(parts) == 4 && parts[1] == "jobs" && parts[2] == "signing-secret" && parts[3] == "rotate" && r.Method == http.MethodPost:
+		f.handleJobSigningSecret(w, true)
 	case len(parts) == 3 && parts[1] == "jobs" && r.Method == http.MethodGet:
 		f.handleGetJob(w, parts[2])
 	case len(parts) == 4 && parts[1] == "jobs" && parts[3] == "cancel" && r.Method == http.MethodPost:
@@ -1000,6 +1056,15 @@ func (f *FakeCustd) handleListJobs(w http.ResponseWriter) {
 		jobs = append(jobs, *j)
 	}
 	writeJSON(w, http.StatusOK, custd.ListJobsResponse{Jobs: jobs})
+}
+
+func (f *FakeCustd) handleJobSigningSecret(w http.ResponseWriter, rotate bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if rotate {
+		f.s26.jobSecret = "jobsec_" + f.nextUUIDLocked("rotated")
+	}
+	writeJSON(w, http.StatusOK, custd.SigningSecretResponse{SigningSecret: f.s26.jobSecret})
 }
 
 func (f *FakeCustd) handleGetJob(w http.ResponseWriter, jobID string) {

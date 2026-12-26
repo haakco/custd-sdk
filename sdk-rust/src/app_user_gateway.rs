@@ -270,15 +270,12 @@ impl AppUserGateway {
             Route::Roster => to_json(&teams.list_members(organisation)?),
             Route::Invite => self.invite(call),
             Route::RevokeInvitation => {
-                if !holds_role(call.principal, ADMINISTRATOR_ROLE) {
-                    return Err(Refusal::new(403, "privilege_escalation_refused"));
-                }
-                teams.revoke_invitation(organisation, call.id)?;
+                teams.revoke_invitation(organisation, call.id, subject)?;
                 Ok(None)
             }
             Route::UpdateRoles => self.update_roles(call),
             Route::RemoveMember => {
-                teams.remove_member(organisation, call.id, Some(subject))?;
+                teams.remove_member(organisation, call.id, subject)?;
                 Ok(None)
             }
             Route::Inbox => to_json(&inbox.list(

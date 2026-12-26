@@ -763,13 +763,12 @@ token. The gateway lets your server offer them to the signed-in person. Mount it
 `@haakco/custd-react` screens call.
 
 It checks the person's token and takes the person, environment and organisation from it, never from the request. Only
-the routes below exist. Custd applies its role rules to every team change except withdrawing an invitation, which the
-gateway allows for administrators only.
+the routes below exist. Custd applies its role rules to every team change, using what that person holds.
 
 | Route under `/api/custd` | What it does |
 | --- | --- |
 | `GET /organisations` | The person's organisations, and `currentOrganisationId`. |
-| `GET /team/members` | Members and invitations. |
+| `GET /team/members` | Members with their sign-in address, and invitations. |
 | `POST /team/invitations`, `DELETE /team/invitations/{id}` | Invite, withdraw. The invite token is never sent to the browser. |
 | `PUT /team/members/{id}/roles`, `DELETE /team/members/{id}` | Change roles, remove. |
 | `GET /notifications/inbox`, `POST /notifications/inbox/{id}/read`, `POST /notifications/inbox/read-all` | The person's own inbox. |
@@ -789,14 +788,25 @@ In the other languages, pass the method, the path after the prefix, the query, t
 `handle`, and send back the status, headers and body it returns. `examples/app-starter` mounts it in all five, and
 turns imported rows into tasks.
 
+A member's `email` is absent when Custd's sign-in directory holds none, so fall back to `subject`. Never match a person
+by an address whose `emailVerified` is false: anyone can type someone else's address. Match people by `subject`.
+
 A token belongs to one organisation. To switch, the person signs in again and chooses the organisation on Custd's
 sign-in page; `CustdOrgSwitcher` starts that.
+
+### Changing teams and API keys from your own server code
+
+Custd refuses a server that does not say who is acting (403 `privilege_escalation_refused`). Pass the signed-in person's
+subject: `actorSubject` in the request when you invite, change roles or create an API key, and as an argument when you
+withdraw an invitation, remove a member or revoke a key. A key's scopes cannot exceed what that person holds.
 
 ## Checking calls from Custd
 
 Custd signs customer webhooks (`X-Custd-Webhook-Signature`) and scheduled jobs (`X-Custd-Job-Signature`). Check the
 signature against the raw body before you parse it: a parsed and re-encoded body no longer matches. A signature older
-than 5 minutes is refused.
+than 5 minutes is refused. A webhook's secret comes back when you create the webhook. The job secret is one per
+environment: read it with `signingSecret` on the app's jobs client and replace it with `rotateSigningSecret`
+(`signing_secret` and `rotate_signing_secret` in Python and Rust).
 
 | Language | Call |
 | --- | --- |

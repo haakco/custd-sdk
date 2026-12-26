@@ -557,16 +557,13 @@ export class AuthProjectCalls {
      * @param environmentId Project environment UUID.
      * @param organisationId Organisation UUID within the environment.
      * @param keyId Customer API key UUID to revoke.
+     * @param actorSubject Acting end-user subject (required for machine calls). At most 512 characters.
      */
-    async revokeEnvironmentOrgApiKey(environmentId, organisationId, keyId, options) {
-        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}", {
-            environmentId,
-            organisationId,
-            keyId,
-        }), undefined, options);
+    async revokeEnvironmentOrgApiKey(environmentId, organisationId, keyId, actorSubject, options) {
+        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}", { environmentId, organisationId, keyId }, { actorSubject }), undefined, options);
     }
     /**
-     * List organisation-scoped application audit events.
+     * List an organisation's audit events.
      * @param environmentId Project environment UUID.
      * @param organisationId Organisation UUID within the environment.
      */
@@ -611,13 +608,10 @@ export class AuthProjectCalls {
      * @param environmentId Project environment UUID.
      * @param organisationId Organisation UUID within the environment.
      * @param invitationId Invitation UUID to revoke.
+     * @param actorSubject Acting end-user subject (required for machine calls). At most 512 characters.
      */
-    async revokeEnvironmentOrgInvitation(environmentId, organisationId, invitationId, options) {
-        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/invitations/{invitationId}", {
-            environmentId,
-            organisationId,
-            invitationId,
-        }), undefined, options);
+    async revokeEnvironmentOrgInvitation(environmentId, organisationId, invitationId, actorSubject, options) {
+        return this.request("DELETE", apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/invitations/{invitationId}", { environmentId, organisationId, invitationId }, { actorSubject }), undefined, options);
     }
     /**
      * List organisation members and open invitations.

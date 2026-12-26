@@ -57,6 +57,7 @@ class FakeSteps2To6Router:
         self.search_docs_by_org: dict[str, dict[str, dict[str, Any]]] = {}
         self.imports_by_org: dict[str, dict[str, dict[str, Any]]] = {}
         self.pdf_templates: list[dict[str, Any]] = []
+        self.job_signing_secret = "jobsec_fake"
 
     def _next_id(self, prefix: str) -> str:
         self._seq += 1
@@ -67,6 +68,7 @@ class FakeSteps2To6Router:
         entry.setdefault("joinedAt", _iso_utc(datetime.now(UTC)))
         entry.setdefault("roles", [entry.get("role", "member")])
         entry.setdefault("permissions", [])
+        entry.setdefault("emailVerified", False)
         self.members_by_org.setdefault(org_id, {})[str(entry["membershipId"])] = entry
 
     def handle(
@@ -134,6 +136,8 @@ class FakeSteps2To6Router:
                 self.plans[plan_key] = plan
                 return _json_response(200, plan)
             if method == "DELETE":
+                if any(sub["planKey"] == plan_key for sub in self.org_plans.values()):
+                    return _problem(409, "plan_in_use", "an organisation is on this plan")
                 self.plans.pop(plan_key, None)
                 return {"status": 204, "body": "", "headers": {}}
         if m := re.fullmatch(r"/api/v1/admin/environments/([^/]+)/feature-flags", path):
@@ -183,6 +187,27 @@ class FakeSteps2To6Router:
             return self._handle_admin_org(method, env_id, org_id, rest, query, body, now_iso)
         return None
 
+    def _refused_actor(
+        self, method: str, org_id: str, rest: str, query: dict[str, list[str]], body: dict[str, Any]
+    ) -> str | None:
+        """Why Custd would refuse who is acting, or None.
+
+        A server must name the person acting on members, invitations and keys. A key cannot do more than a
+        seeded member holds; a person this fake was not told about is trusted.
+        """
+        area = rest.split("/")[0]
+        if method == "GET" or area not in ("members", "invitations", "api-keys"):
+            return None
+        subject = str(body.get("actorSubject") or _first_query(query, "actorSubject") or "").strip()
+        if not subject:
+            return "actorSubject is required"
+        members = self.members_by_org.get(org_id, {}).values()
+        actor = next((member for member in members if member["subject"] == subject), None)
+        if area != "api-keys" or actor is None or "*" in actor["permissions"]:
+            return None
+        exceeds = set(body.get("scopes") or []) - set(actor["permissions"])
+        return "a key cannot do more than the person creating it" if exceeds else None
+
     def _handle_admin_org(
         self,
         method: str,
@@ -193,6 +218,8 @@ class FakeSteps2To6Router:
         body: dict[str, Any],
         now_iso: str,
     ) -> TransportResult | None:
+        if refusal := self._refused_actor(method, org_id, rest, query, body):
+            return _problem(403, "privilege_escalation_refused", refusal)
         if rest == "members" and method == "GET":
             return _json_response(
                 200,
@@ -245,7 +272,7 @@ class FakeSteps2To6Router:
                 "name": str(body.get("name") or ""),
                 "keyPrefix": raw[:12],
                 "scopes": list(body.get("scopes") or []),
-                "createdBy": str(body.get("createdBy") or ""),
+                "createdBy": str(body.get("actorSubject") or ""),
                 "createdAt": now_iso,
             }
             entry = {"summary": summary, "rawKey": raw, "revoked": False}
@@ -432,6 +459,11 @@ class FakeSteps2To6Router:
                 return _json_response(201, job)
             if method == "GET":
                 return _json_response(200, {"jobs": list(self.jobs.values())})
+        if m := re.fullmatch(r"/v1/notifications/environments/[^/]+/jobs/signing-secret(/rotate)?", path):
+            if method == ("POST" if m.group(1) else "GET"):
+                if m.group(1):
+                    self.job_signing_secret = f"jobsec_{self._next_id('rotated')}"
+                return _json_response(200, {"signingSecret": self.job_signing_secret})
         if m := re.fullmatch(r"/v1/notifications/environments/([^/]+)/jobs/([^/]+)", path):
             if method == "GET":
                 job_opt = self.jobs.get(urllib.parse.unquote(m.group(2)))

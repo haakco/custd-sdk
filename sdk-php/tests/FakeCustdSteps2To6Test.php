@@ -34,6 +34,56 @@ use PHPUnit\Framework\TestCase;
 
 final class FakeCustdSteps2To6Test extends TestCase
 {
+    public function test_an_organisation_change_that_names_nobody_is_refused(): void
+    {
+        $fake = new FakeCustd();
+        $fake->addOrgMember('org-1', ['membershipId' => 'mem-1', 'subject' => 'user-1', 'permissions' => ['read']]);
+        $app = $fake->client()->app();
+        $attempts = [
+            fn () => $app->teams()->createInvitation('org-1', new OrgInvitationCreateRequest(email: 'a@example.com')),
+            fn () => $app->teams()->updateMemberRoles('org-1', 'mem-1', new OrgMemberRolesUpdateRequest(role: 'member')),
+            fn () => $app->teams()->removeMember('org-1', 'mem-1', ''),
+            fn () => $app->apiKeys()->create('org-1', new CreateKeyRequest(name: 'CI', scopes: ['read'])),
+            fn () => $app->apiKeys()->create(
+                'org-1',
+                new CreateKeyRequest(name: 'CI', scopes: ['read', 'write'], actorSubject: 'user-1'),
+            ),
+        ];
+        foreach ($attempts as $attempt) {
+            self::assertSame(403, self::refusedStatus($attempt));
+        }
+        $created = $app->apiKeys()->create(
+            'org-1',
+            new CreateKeyRequest(name: 'CI', scopes: ['read'], actorSubject: 'user-1'),
+        );
+        self::assertSame('user-1', $created->key->createdBy);
+    }
+
+    public function test_a_plan_in_use_stays_and_the_job_secret_rotates(): void
+    {
+        $app = (new FakeCustd())->client()->app();
+        $app->entitlements()->upsertPlan('pro', new UpsertPlanRequest(name: 'Pro', features: [], limits: []));
+        $app->entitlements()->upsertOrgPlan('org-1', new UpsertOrgPlanRequest(planKey: 'pro'));
+        self::assertSame(409, self::refusedStatus(fn () => $app->entitlements()->deletePlan('pro')));
+
+        $before = $app->jobs()->signingSecret()->signingSecret;
+        $rotated = $app->jobs()->rotateSigningSecret()->signingSecret;
+        self::assertNotSame($before, $rotated);
+        self::assertSame($rotated, $app->jobs()->signingSecret()->signingSecret);
+    }
+
+    /** @param \Closure(): mixed $attempt */
+    private static function refusedStatus(\Closure $attempt): int
+    {
+        try {
+            $attempt();
+        } catch (AdminProblemException $refused) {
+            return $refused->status;
+        }
+
+        return 0;
+    }
+
     public function test_steps_2_to_6_end_to_end(): void
     {
         $fake = new FakeCustd();
@@ -42,17 +92,25 @@ final class FakeCustdSteps2To6Test extends TestCase
         $orgId = 'org-1';
 
         // Step 2: Teams
-        $fake->addOrgMember($orgId, ['membershipId' => 'mem-1', 'subject' => 'user-1', 'role' => 'owner']);
-        $inv = $app->teams()->createInvitation($orgId, new OrgInvitationCreateRequest(email: 'new@example.com', role: 'member'));
+        $fake->addOrgMember($orgId, [
+            'membershipId' => 'mem-1',
+            'subject' => 'user-1',
+            'role' => 'owner',
+            'email' => 'ada@example.com',
+            'emailVerified' => true,
+        ]);
+        $inv = $app->teams()->createInvitation($orgId, new OrgInvitationCreateRequest(email: 'new@example.com', role: 'member', actorSubject: 'user-1'));
         self::assertNotSame('', $inv->inviteToken);
         $members = $app->teams()->listMembers($orgId);
         self::assertCount(1, $members->members);
+        self::assertSame('ada@example.com', $members->members[0]->email);
+        self::assertTrue($members->members[0]->emailVerified);
         self::assertCount(1, $members->invitations);
-        $app->teams()->updateMemberRoles($orgId, 'mem-1', new OrgMemberRolesUpdateRequest(role: 'admin'));
+        $app->teams()->updateMemberRoles($orgId, 'mem-1', new OrgMemberRolesUpdateRequest(role: 'admin', actorSubject: 'user-1'));
         $orgs = $app->teams()->listPrincipalOrganisations('user-1');
         self::assertCount(1, $orgs->organisations);
-        $app->teams()->revokeInvitation($orgId, $inv->invitation->invitationId);
-        $app->teams()->removeMember($orgId, 'mem-1');
+        $app->teams()->revokeInvitation($orgId, $inv->invitation->invitationId, 'user-1');
+        $app->teams()->removeMember($orgId, 'mem-1', 'user-1');
 
         // Step 3: Notification Centre
         $notif = $app->inbox()->notify(new NotifyRequest(
@@ -72,10 +130,10 @@ final class FakeCustdSteps2To6Test extends TestCase
         self::assertTrue($prefs->quietHoursEnabled);
 
         // Step 4: API Keys, Org Audit, Webhooks, Durable Jobs
-        $createdKey = $app->apiKeys()->create($orgId, new CreateKeyRequest(name: 'CI', scopes: ['read']));
+        $createdKey = $app->apiKeys()->create($orgId, new CreateKeyRequest(name: 'CI', scopes: ['read'], actorSubject: 'user-1'));
         self::assertNotSame('', $createdKey->rawKey);
         self::assertTrue($app->apiKeys()->verify($createdKey->rawKey)->valid);
-        $app->apiKeys()->revoke($orgId, $createdKey->key->id);
+        $app->apiKeys()->revoke($orgId, $createdKey->key->id, 'user-1');
         self::assertFalse($app->apiKeys()->verify($createdKey->rawKey)->valid);
 
         $app->audit()->recordEnvironmentEvents(new AppAuditEventBatch([

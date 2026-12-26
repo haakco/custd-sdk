@@ -44,13 +44,14 @@ func (c *AppTeamsClient) CreateInvitation(
 	return c.client.Admin.AuthProjects.CreateEnvironmentOrgInvitation(ctx, envID, organisationID, req, AuthProjectRequestOptions{})
 }
 
-// RevokeInvitation revokes a pending organisation invitation.
-func (c *AppTeamsClient) RevokeInvitation(ctx context.Context, organisationID, invitationID string) error {
+// RevokeInvitation revokes a pending organisation invitation. actorSubject is the signed-in person
+// withdrawing it: Custd refuses a server that names nobody.
+func (c *AppTeamsClient) RevokeInvitation(ctx context.Context, organisationID, invitationID, actorSubject string) error {
 	envID, err := requireEnvID(c.environmentID, "teams revoke invitation")
 	if err != nil {
 		return err
 	}
-	return c.client.Admin.AuthProjects.RevokeEnvironmentOrgInvitation(ctx, envID, organisationID, invitationID, AuthProjectRequestOptions{})
+	return c.client.Admin.AuthProjects.RevokeEnvironmentOrgInvitation(ctx, envID, organisationID, invitationID, actorSubject, AuthProjectRequestOptions{})
 }
 
 // UpdateMemberRoles updates a member's roles with escalation guardrails.
@@ -64,7 +65,8 @@ func (c *AppTeamsClient) UpdateMemberRoles(
 	return c.client.Admin.AuthProjects.UpdateEnvironmentOrgMemberRoles(ctx, envID, organisationID, membershipID, req, AuthProjectRequestOptions{})
 }
 
-// RemoveMember removes a member from an organisation (protecting the last owner).
+// RemoveMember removes a member from an organisation (protecting the last owner). actorSubject is the
+// signed-in person removing them: Custd refuses a server that names nobody.
 func (c *AppTeamsClient) RemoveMember(ctx context.Context, organisationID, membershipID, actorSubject string) error {
 	envID, err := requireEnvID(c.environmentID, "teams remove member")
 	if err != nil {
@@ -108,13 +110,14 @@ func (c *AppAPIKeysClient) List(ctx context.Context, organisationID string) (*Ke
 	return c.client.Admin.AuthProjects.ListEnvironmentOrgAPIKeys(ctx, envID, organisationID, AuthProjectRequestOptions{})
 }
 
-// Revoke revokes a customer API key.
-func (c *AppAPIKeysClient) Revoke(ctx context.Context, organisationID, keyID string) error {
+// Revoke revokes a customer API key. actorSubject is the signed-in person revoking it: Custd refuses a
+// server that names nobody.
+func (c *AppAPIKeysClient) Revoke(ctx context.Context, organisationID, keyID, actorSubject string) error {
 	envID, err := requireEnvID(c.environmentID, "api keys revoke")
 	if err != nil {
 		return err
 	}
-	return c.client.Admin.AuthProjects.RevokeEnvironmentOrgAPIKey(ctx, envID, organisationID, keyID, AuthProjectRequestOptions{})
+	return c.client.Admin.AuthProjects.RevokeEnvironmentOrgAPIKey(ctx, envID, organisationID, keyID, actorSubject, AuthProjectRequestOptions{})
 }
 
 // Verify verifies a raw customer API key.
@@ -577,6 +580,24 @@ func (c *AppJobsClient) Retry(ctx context.Context, jobID string) (*DurableJob, e
 		return nil, err
 	}
 	return c.client.AppNotifications.RetryDurableJob(ctx, envID, jobID)
+}
+
+// SigningSecret returns the secret that signs X-Custd-Job-Signature. Keep it on your server.
+func (c *AppJobsClient) SigningSecret(ctx context.Context) (*SigningSecretResponse, error) {
+	envID, err := requireEnvID(c.environmentID, "jobs signing secret")
+	if err != nil {
+		return nil, err
+	}
+	return c.client.AppNotifications.GetDurableJobSigningSecret(ctx, envID)
+}
+
+// RotateSigningSecret replaces the secret that signs X-Custd-Job-Signature.
+func (c *AppJobsClient) RotateSigningSecret(ctx context.Context) (*SigningSecretResponse, error) {
+	envID, err := requireEnvID(c.environmentID, "jobs rotate signing secret")
+	if err != nil {
+		return nil, err
+	}
+	return c.client.AppNotifications.RotateDurableJobSigningSecret(ctx, envID)
 }
 
 // AppSearchClient indexes, deletes, and queries org-scoped full-text search documents.

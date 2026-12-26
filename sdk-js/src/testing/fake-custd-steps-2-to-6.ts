@@ -89,6 +89,7 @@ export class FakeSteps2To6Router {
   private readonly searchDocsByOrg = new Map<string, Map<string, SearchDocument>>();
   private readonly importsByOrg = new Map<string, Map<string, ImportDetail>>();
   private readonly pdfTemplates: TemplateRecord[] = [];
+  private jobSigningSecret = "jobsec_fake";
   private seq = 0;
 
   constructor(
@@ -159,6 +160,9 @@ export class FakeSteps2To6Router {
       return json(200, plan);
     }
     if (parts.length === 3 && parts[1] === "plans" && request.method === "DELETE") {
+      if ([...this.orgPlans.values()].some((subscription) => subscription.planKey === parts[2])) {
+        return problem(409, "plan_in_use", "An organisation is on this plan.", request);
+      }
       this.plans.delete(parts[2]);
       return noContent();
     }
@@ -218,6 +222,28 @@ export class FakeSteps2To6Router {
     return null;
   }
 
+  /**
+   * A server must name the person acting on members, invitations and keys. A key cannot do more than a
+   * seeded member holds; a person this fake was not told about is trusted.
+   */
+  private refuseActor(
+    request: FakeCustdRecordedRequest,
+    url: URL,
+    orgId: string,
+    sub: string[],
+  ): FakeCustdResponse | null {
+    if (request.method === "GET" || !["members", "invitations", "api-keys"].includes(sub[0])) return null;
+    const body = (request.json ?? {}) as { actorSubject?: string; scopes?: string[] };
+    const subject = (body.actorSubject ?? url.searchParams.get("actorSubject") ?? "").trim();
+    if (!subject) return problem(403, "privilege_escalation_refused", "actorSubject is required", request);
+    const actor = [...(this.membersByOrg.get(orgId)?.values() ?? [])].find((member) => member.subject === subject);
+    if (sub[0] !== "api-keys" || !actor || actor.permissions.includes("*")) return null;
+    const exceeds = (body.scopes ?? []).some((scope) => !actor.permissions.includes(scope));
+    return exceeds
+      ? problem(403, "privilege_escalation_refused", "A key cannot do more than the person creating it.", request)
+      : null;
+  }
+
   private handleAdminOrg(
     request: FakeCustdRecordedRequest,
     url: URL,
@@ -225,6 +251,8 @@ export class FakeSteps2To6Router {
     orgId: string,
     sub: string[],
   ): FakeCustdResponse | null {
+    const refusal = this.refuseActor(request, url, orgId, sub);
+    if (refusal) return refusal;
     if (sub.length === 1 && sub[0] === "members" && request.method === "GET") {
       return json(200, {
         environmentId: envId,
@@ -286,7 +314,7 @@ export class FakeSteps2To6Router {
         name: body.name,
         keyPrefix: rawKey.slice(0, 12),
         scopes: body.scopes ?? [],
-        createdBy: body.createdBy ?? "",
+        createdBy: body.actorSubject ?? "",
         expiresAt: body.expiresAt,
         createdAt: this.nowIso(),
       };
@@ -483,6 +511,19 @@ export class FakeSteps2To6Router {
     }
     if (parts.length === 2 && parts[1] === "jobs" && request.method === "GET") {
       return json(200, { jobs: [...this.jobs.values()] });
+    }
+    if (parts.length === 3 && parts[1] === "jobs" && parts[2] === "signing-secret" && request.method === "GET") {
+      return json(200, { signingSecret: this.jobSigningSecret });
+    }
+    if (
+      parts.length === 4 &&
+      parts[1] === "jobs" &&
+      parts[2] === "signing-secret" &&
+      parts[3] === "rotate" &&
+      request.method === "POST"
+    ) {
+      this.jobSigningSecret = `jobsec_${this.nextId("rotated")}`;
+      return json(200, { signingSecret: this.jobSigningSecret });
     }
     if (parts.length === 3 && parts[1] === "jobs" && request.method === "GET") {
       const job = this.jobs.get(parts[2]);

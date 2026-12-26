@@ -18,7 +18,7 @@ use crate::{
     OrgMemberRolesResponse, OrgMemberRolesUpdateRequest, OrgPlanView, PatchCSVRowsRequest,
     PrincipalOrganisationsResponse, ProcessingCsvExportRequest, ProcessingCsvExportResult,
     PublishPDFTemplateRequest, QueryResult, RenderPDFRequest, RenderPDFResponse, Result,
-    SearchQueryRequest, TemplateRecord, UndoResult, UpdateCSVMappingRequest,
+    SearchQueryRequest, SigningSecretResponse, TemplateRecord, UndoResult, UpdateCSVMappingRequest,
     UpdatePreferencesRequest, UpdateWebhookRequest, UpdateWebhookResponse,
     UpsertFeatureFlagRequest, UpsertOrgPlanRequest, UpsertPlanRequest, VerifyKeyRequest,
     VerifyKeyResponse, WebhookDelivery,
@@ -57,10 +57,20 @@ impl AppTeamsClient {
             .create_environment_org_invitation(env_id, organisation_id, request)
     }
 
-    pub fn revoke_invitation(&self, organisation_id: &str, invitation_id: &str) -> Result<()> {
+    /// `actor_subject` is the signed-in person acting: Custd refuses a server that names nobody.
+    pub fn revoke_invitation(
+        &self,
+        organisation_id: &str,
+        invitation_id: &str,
+        actor_subject: &str,
+    ) -> Result<()> {
         let env_id = require_env(&self.environment_id, "teams.revoke_invitation")?;
-        self.client
-            .revoke_environment_org_invitation(env_id, organisation_id, invitation_id)
+        self.client.revoke_environment_org_invitation(
+            env_id,
+            organisation_id,
+            invitation_id,
+            Some(actor_subject),
+        )
     }
 
     pub fn update_member_roles(
@@ -78,18 +88,19 @@ impl AppTeamsClient {
         )
     }
 
+    /// `actor_subject` is the signed-in person acting: Custd refuses a server that names nobody.
     pub fn remove_member(
         &self,
         organisation_id: &str,
         membership_id: &str,
-        actor_subject: Option<&str>,
+        actor_subject: &str,
     ) -> Result<()> {
         let env_id = require_env(&self.environment_id, "teams.remove_member")?;
         self.client.remove_environment_org_member(
             env_id,
             organisation_id,
             membership_id,
-            actor_subject,
+            Some(actor_subject),
         )
     }
 
@@ -127,10 +138,15 @@ impl AppApiKeysClient {
             .list_environment_org_api_keys(env_id, organisation_id)
     }
 
-    pub fn revoke(&self, organisation_id: &str, key_id: &str) -> Result<()> {
+    /// `actor_subject` is the signed-in person acting: Custd refuses a server that names nobody.
+    pub fn revoke(&self, organisation_id: &str, key_id: &str, actor_subject: &str) -> Result<()> {
         let env_id = require_env(&self.environment_id, "api_keys.revoke")?;
-        self.client
-            .revoke_environment_org_api_key(env_id, organisation_id, key_id)
+        self.client.revoke_environment_org_api_key(
+            env_id,
+            organisation_id,
+            key_id,
+            Some(actor_subject),
+        )
     }
 
     pub fn verify(&self, raw_key: &str) -> Result<VerifyKeyResponse> {
@@ -545,6 +561,17 @@ impl AppJobsClient {
     pub fn retry(&self, job_id: &str) -> Result<DurableJob> {
         let env_id = require_env(&self.environment_id, "jobs.retry")?;
         self.client.retry_durable_job(env_id, job_id)
+    }
+
+    /// The secret that signs `X-Custd-Job-Signature`. Keep it on your server.
+    pub fn signing_secret(&self) -> Result<SigningSecretResponse> {
+        let env_id = require_env(&self.environment_id, "jobs.signing_secret")?;
+        self.client.get_durable_job_signing_secret(env_id)
+    }
+
+    pub fn rotate_signing_secret(&self) -> Result<SigningSecretResponse> {
+        let env_id = require_env(&self.environment_id, "jobs.rotate_signing_secret")?;
+        self.client.rotate_durable_job_signing_secret(env_id)
     }
 }
 
