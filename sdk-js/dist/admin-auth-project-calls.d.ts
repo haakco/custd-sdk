@@ -6,13 +6,19 @@ export type AuthProjectDirectoryAction = "enable" | "pause" | "resume" | "releas
 export type AppAuditEvent = {
     /** The app's id for this event. Same content: duplicate; other content: 409. */
     eventId: string;
-    /** Lowercase dot-separated name, such as message.read. Stored as app.<action>. At most 64 characters. */
+    /** Lowercase dot-separated name. Stored as app.<action>. At most 64 characters. */
     action: string;
     /** Lowercase dot-separated name. Stored as app.<resourceType>. At most 64 characters. */
     resourceType: string;
     outcome: AppAuditOutcome;
     /** When it happened. At most 31 days old and 5 minutes ahead. */
     occurredAt: string;
+    /** Optional pseudonymous end-user subject id (no PII). At most 128 characters. */
+    actorSubject?: string;
+    /** Optional changed field names only. No values or PII. At most 32 items. */
+    changedFields?: string[];
+    /** Optional organisation UUID for org-scoped audit reads. */
+    organisationId?: string;
     /** The app's id for the resource. No content or personal data. At most 256 characters. */
     resourceId?: string;
 };
@@ -106,6 +112,27 @@ export type AppOverview = {
     ownerLinks: number;
     shareLinks: number;
     latestRelease?: AppReleaseSummary;
+};
+/** App plan. */
+export type AppPlan = {
+    id: string;
+    environmentId: string;
+    planKey: string;
+    name: string;
+    features: string[];
+    limits: Record<string, number>;
+    createdAt: string;
+    updatedAt: string;
+    trialDays: number;
+    monthlyPriceCents: number;
+    currency: string;
+    gracePeriodDays: number;
+    failedPaymentAction: string;
+};
+/** App plan list response. */
+export type AppPlanListResponse = {
+    environmentId: string;
+    plans: AppPlan[];
 };
 /** App principal authority request. */
 export type AppPrincipalAuthorityRequest = {
@@ -935,12 +962,29 @@ export type CreateClientReleaseRequest = {
     files: ClientReleaseFile[];
     minimumVersion?: string;
 };
+/** Create key request. */
+export type CreateKeyRequest = {
+    /** Human-readable key name. 1 to 128 characters. */
+    name: string;
+    /** Optional creator subject or label. At most 128 characters. */
+    createdBy?: string;
+    /** Optional UTC expiration timestamp. */
+    expiresAt?: string;
+    /** Optional application scopes granted. At most 32 items. */
+    scopes?: string[];
+};
 /** Create release request. */
 export type AppReleaseCreateRequest = {
     files: AppReleaseFile[];
     /** At most 200 characters. */
     label?: string;
     routing?: AppReleaseRouting;
+};
+/** Created key response. */
+export type CreatedKeyResponse = {
+    key: KeySummary;
+    /** Secret: never log it. */
+    rawKey: string;
 };
 /** Deploy credential. */
 export type AppDeployCredential = {
@@ -1055,13 +1099,13 @@ export type DevSession = {
     /** Secret: never log it. */
     clientSecret: string;
     expiresAt: string;
-    tokenUrl: string;
-    apiUrl: string;
-    apiAudience: string;
     environmentId: string;
     purpose: string;
     services: string[];
     scopes: string[];
+    tokenUrl: string;
+    apiUrl: string;
+    apiAudience: string;
     applicationAudience?: string;
     discovery?: AppDiscoveryDocument;
     issuer?: string;
@@ -1111,6 +1155,27 @@ export type AuthProjectDirectoryView = {
 };
 /** Directory view state. */
 export type AuthProjectDirectoryViewState = "draft" | "provisioning" | "ready" | "paused" | "failed" | "released";
+/** Entitlement check request. */
+export type EntitlementCheckRequest = {
+    /** Current usage count for limitKey. At least 0. */
+    currentUsage?: number;
+    /** Optional feature or feature-flag key to check. */
+    feature?: string;
+    /** Optional numeric limit key to check. */
+    limitKey?: string;
+    /** True for mutating checks subject to read_only. */
+    writeOperation?: boolean;
+};
+/** Entitlement check response. */
+export type EntitlementCheckResponse = {
+    allowed: boolean;
+    reason: string;
+    planKey: string;
+    status: string;
+    cacheTtlSeconds: number;
+    limit?: number;
+    remaining?: number;
+};
 /** Environment account webhook. */
 export type EnvironmentAccountWebhook = {
     id: string;
@@ -1193,6 +1258,30 @@ export type EnvironmentRoleList = {
 export type EnvironmentRoleUpdateRequest = {
     name: string;
     permissions?: string[];
+};
+/** Evaluated feature flag. */
+export type EvaluatedFeatureFlag = {
+    flagKey: string;
+    enabled: boolean;
+    source: string;
+    description: string;
+};
+/** Feature flag. */
+export type FeatureFlag = {
+    id: string;
+    environmentId: string;
+    flagKey: string;
+    description: string;
+    defaultEnabled: boolean;
+    orgOverrides: Record<string, boolean>;
+    rolloutPercent: number;
+    createdAt: string;
+    updatedAt: string;
+};
+/** Feature flag list response. */
+export type FeatureFlagListResponse = {
+    environmentId: string;
+    flags: FeatureFlag[];
 };
 /** Header rule. */
 export type AppReleaseHeaderRule = {
@@ -1280,6 +1369,26 @@ export type AuthProjectInvitation = {
     acceptedPrincipalId: string | null;
     delivered?: boolean;
 };
+/** Key list response. */
+export type KeyListResponse = {
+    environmentId: string;
+    organisationId: string;
+    keys: KeySummary[];
+};
+/** Key summary. */
+export type KeySummary = {
+    id: string;
+    environmentId: string;
+    organisationId: string;
+    name: string;
+    keyPrefix: string;
+    scopes: string[];
+    createdBy: string;
+    createdAt: string;
+    expiresAt?: string;
+    lastUsedAt?: string;
+    revokedAt?: string;
+};
 /** Membership roles assignment. */
 export type MembershipRolesAssignment = {
     projectId: string;
@@ -1312,6 +1421,115 @@ export type AuthProjectOperation = {
     idempotencyKey: string;
     appliedAt: string;
     replayed: boolean;
+};
+/** Org audit event. */
+export type OrgAuditEvent = {
+    eventId: string;
+    action: string;
+    resourceType: string;
+    outcome: string;
+    createdAt: string;
+    actorSubject?: string;
+    changedFields?: string[];
+    occurredAt?: string;
+    resourceId?: string;
+};
+/** Org audit list response. */
+export type OrgAuditListResponse = {
+    environmentId: string;
+    organisationId: string;
+    events: OrgAuditEvent[];
+};
+/** Org feature flags response. */
+export type OrgFeatureFlagsResponse = {
+    environmentId: string;
+    organisationId: string;
+    flags: EvaluatedFeatureFlag[];
+};
+/** Org invitation. */
+export type OrgInvitation = {
+    invitationId: string;
+    email: string;
+    role: string;
+    roles: string[];
+    state: string;
+    expiresAt: string;
+    createdAt: string;
+};
+/** Org invitation create request. */
+export type OrgInvitationCreateRequest = {
+    /** Email address to invite. */
+    email: string;
+    /** Calling end-user permissions. */
+    actorPermissions?: string[];
+    /** Calling end-user role for escalation checks. */
+    actorRole?: string;
+    /** 300 to 2592000. */
+    expiresInSeconds?: number;
+    /** Primary role slug to grant. */
+    role?: string;
+    /** Optional list of role slugs to grant. */
+    roles?: string[];
+};
+/** Org invitation created. */
+export type OrgInvitationCreated = {
+    invitation: OrgInvitation;
+    /** Secret: never log it. */
+    inviteToken: string;
+    expiresAt: string;
+};
+/** Org member. */
+export type OrgMember = {
+    membershipId: string;
+    subject: string;
+    role: string;
+    roles: string[];
+    permissions: string[];
+    joinedAt: string;
+};
+/** Org member list response. */
+export type OrgMemberListResponse = {
+    environmentId: string;
+    organisationId: string;
+    members: OrgMember[];
+    invitations: OrgInvitation[];
+};
+/** Org member roles response. */
+export type OrgMemberRolesResponse = {
+    membershipId: string;
+    organisationId: string;
+    role: string;
+    roles: string[];
+    permissions: string[];
+};
+/** Org member roles update request. */
+export type OrgMemberRolesUpdateRequest = {
+    /** Calling end-user permissions. */
+    actorPermissions?: string[];
+    /** Calling end-user role for escalation checks. */
+    actorRole?: string;
+    /** Primary role to assign. */
+    role?: string;
+    /** Role slugs to assign to the member. */
+    roles?: string[];
+};
+/** Org plan view. */
+export type OrgPlanView = {
+    subscription: OrgSubscription;
+    plan?: AppPlan;
+};
+/** Org subscription. */
+export type OrgSubscription = {
+    id: string;
+    environmentId: string;
+    organisationId: string;
+    planKey: string;
+    status: string;
+    createdAt: string;
+    updatedAt: string;
+    currentPeriodEnd?: string;
+    graceEndsAt?: string;
+    trialEndsAt?: string;
 };
 /** Organisation policy update request. */
 export type OrganisationPolicyUpdateRequest = {
@@ -1373,6 +1591,21 @@ export type PrincipalImportRowResult = {
 };
 /** Principal import row result status. */
 export type PrincipalImportRowStatus = "created" | "linked" | "refused";
+/** Principal organisation. */
+export type PrincipalOrganisation = {
+    organisationId: string;
+    slug: string;
+    name: string;
+    role: string;
+    roles: string[];
+    permissions: string[];
+};
+/** Principal organisations response. */
+export type PrincipalOrganisationsResponse = {
+    environmentId: string;
+    subject: string;
+    organisations: PrincipalOrganisation[];
+};
 /** Profile field. */
 export type AuthProjectProfileField = {
     key: string;
@@ -1575,12 +1808,12 @@ export type AuthProjectSocialSignInStatus = {
 };
 /** Status. */
 export type AuthProjectStatus = {
-    companyUuid: string | null;
     projectId: string;
     environmentId: string;
     purpose: AuthProjectStatusPurpose;
     revision: number;
     desired: AuthProjectDesiredState;
+    companyUuid: string | null;
     reconciled: boolean;
     reconcileNote: string;
     loginReady: boolean;
@@ -1599,6 +1832,59 @@ export type AppReleaseUploadedFile = {
     path: string;
     size: number;
     sha256: string;
+};
+/** Upsert feature flag request. */
+export type UpsertFeatureFlagRequest = {
+    defaultEnabled?: boolean;
+    /** At most 500 characters. */
+    description?: string;
+    orgOverrides?: Record<string, boolean>;
+    /** 0 to 100. */
+    rolloutPercent?: number;
+};
+/** Upsert org plan request. */
+export type UpsertOrgPlanRequest = {
+    /** Plan key to assign to the organisation. */
+    planKey: string;
+    currentPeriodEnd?: string;
+    graceEndsAt?: string;
+    status?: UpsertOrgPlanRequestStatus;
+    trialEndsAt?: string;
+};
+/** Upsert org plan request status. */
+export type UpsertOrgPlanRequestStatus = "trialing" | "active" | "past_due" | "cancelled" | "read_only";
+/** Upsert plan request. */
+export type UpsertPlanRequest = {
+    /** Display name of the plan. 1 to 200 characters. */
+    name: string;
+    currency?: string;
+    failedPaymentAction?: UpsertPlanRequestFailedPaymentAction;
+    features?: string[];
+    /** 0 to 90. */
+    gracePeriodDays?: number;
+    limits?: Record<string, number>;
+    /** At least 0. */
+    monthlyPriceCents?: number;
+    /** 0 to 365. */
+    trialDays?: number;
+};
+/** Upsert plan request failed payment action. */
+export type UpsertPlanRequestFailedPaymentAction = "grace" | "downgrade" | "read_only";
+/** Verify key request. */
+export type VerifyKeyRequest = {
+    /** Raw customer API key to verify. 16 to 256 characters. Secret: never log it. */
+    key: string;
+};
+/** Verify key response. */
+export type VerifyKeyResponse = {
+    valid: boolean;
+    reason: string;
+    environmentId?: string;
+    expiresAt?: string;
+    keyId?: string;
+    name?: string;
+    organisationId?: string;
+    scopes?: string[];
 };
 /** App processing config response. */
 export type AppProcessingConfig = {
@@ -1620,6 +1906,42 @@ export type AppProcessingUsage = {
     fallbackJobsCount: number;
     visionJobsCount: number;
 };
+/** Artifact record. */
+export type ArtifactRecord = {
+    fileId: string;
+    currentVersionId: string;
+    originalFilename: string;
+    detectedContentType: string;
+    byteSize: number;
+    sha256Hex: string;
+};
+/** Cell error. */
+export type CellError = {
+    field: string;
+    code: string;
+    message: string;
+};
+/** Commit csv import request. */
+export type CommitCSVImportRequest = {
+    skipInvalid?: boolean;
+};
+/** Commit result. */
+export type CommitResult = {
+    importId: string;
+    batchId: string;
+    status: string;
+    committedRows: number;
+    skippedRows: number;
+    committedAt: string;
+};
+/** Create csv import request. */
+export type CreateCSVImportRequest = {
+    filename: string;
+    csvContent: string;
+    mapping?: Record<string, string>;
+    previewLimit?: number;
+    schema?: FieldRule[];
+};
 /** Create job request. */
 export type AppProcessingCreateJobRequest = {
     fileId: string;
@@ -1637,11 +1959,78 @@ export declare const APP_PROCESSING_MODES: {
 };
 /** Create job request mode. */
 export type AppProcessingMode = (typeof APP_PROCESSING_MODES)[keyof typeof APP_PROCESSING_MODES];
+/** Document. */
+export type Document = {
+    docId: string;
+    entityType: string;
+    title: string;
+    body: string;
+    requiredPermissions: string[];
+    metadata?: unknown;
+    updatedAt?: string;
+};
 /** Document category. */
 export type AppProcessingDocumentCategory = {
     slug: string;
     label: string;
     description?: string;
+};
+/** Field rule. */
+export type FieldRule = {
+    name: string;
+    type: string;
+    required?: boolean;
+};
+/** Hit. */
+export type Hit = {
+    docId: string;
+    entityType: string;
+    title: string;
+    snippet: string;
+    score: number;
+    updatedAt: string;
+    metadata?: unknown;
+};
+/** Import detail. */
+export type ImportDetail = {
+    rows: RowRecord[];
+    importId: string;
+    filename: string;
+    status: string;
+    headers: string[];
+    mapping: Record<string, string>;
+    schema: FieldRule[];
+    totalRows: number;
+    validRows: number;
+    errorRows: number;
+    createdAt: string;
+    updatedAt: string;
+    committedAt?: string;
+    undoneAt?: string;
+};
+/** Import summary. */
+export type ImportSummary = {
+    importId: string;
+    filename: string;
+    status: string;
+    headers: string[];
+    mapping: Record<string, string>;
+    schema: FieldRule[];
+    totalRows: number;
+    validRows: number;
+    errorRows: number;
+    createdAt: string;
+    updatedAt: string;
+    committedAt?: string;
+    undoneAt?: string;
+};
+/** Index search documents request. */
+export type IndexSearchDocumentsRequest = {
+    documents: Document[];
+};
+/** Index search documents response. */
+export type IndexSearchDocumentsResponse = {
+    indexed: number;
 };
 /** Job config summary. */
 export type AppProcessingJobConfigSummary = {
@@ -1700,6 +2089,10 @@ export type AppProcessingJob = {
 export type AppProcessingJobList = {
     jobs: AppProcessingJob[];
 };
+/** List pdf templates response. */
+export type ListPDFTemplatesResponse = {
+    templates: TemplateRecord[];
+};
 /** Merge candidates request. */
 export type AppProcessingMergeCandidatesRequest = {
     organisationId: string;
@@ -1709,11 +2102,83 @@ export type AppProcessingMergeCandidatesRequest = {
     textCandidateId?: string;
     textOverride?: string;
 };
+/** Patch csv rows request. */
+export type PatchCSVRowsRequest = {
+    rows: RowPatch[];
+};
+/** Publish pdf template request. */
+export type PublishPDFTemplateRequest = {
+    templateKey: string;
+    name: string;
+    htmlTemplate: string;
+};
+/** Query result. */
+export type QueryResult = {
+    hits: Hit[];
+    total: number;
+};
+/** Render pdf request. */
+export type RenderPDFRequest = {
+    templateKey: string;
+    data?: Record<string, unknown>;
+    filename?: string;
+    organisationId?: string;
+    responseFormat?: string;
+    storeInFiles?: boolean;
+    title?: string;
+    version?: number;
+};
+/** Render pdf response. */
+export type RenderPDFResponse = {
+    templateKey: string;
+    version: number;
+    filename: string;
+    contentType: string;
+    byteSize: number;
+    file?: ArtifactRecord;
+    pdfBase64?: string;
+};
+/** Row patch. */
+export type RowPatch = {
+    rowNumber: number;
+    values: Record<string, string>;
+};
+/** Row record. */
+export type RowRecord = {
+    rowNumber: number;
+    raw: Record<string, string>;
+    mapped: Record<string, unknown>;
+    errors: CellError[];
+    valid: boolean;
+};
+/** Search query request. */
+export type SearchQueryRequest = {
+    query: string;
+    callerPermissions?: string[];
+    entityTypes?: string[];
+    limit?: number;
+    offset?: number;
+};
 /** Status response. */
 export type AppProcessingStatus = {
     status: string;
     environmentId: string;
     workerCount: number;
+};
+/** Template record. */
+export type TemplateRecord = {
+    templateKey: string;
+    version: number;
+    name: string;
+    htmlTemplate: string;
+    createdAt: string;
+};
+/** Undo result. */
+export type UndoResult = {
+    importId: string;
+    status: string;
+    undoneRows: number;
+    undoneAt: string;
 };
 /** Update app processing config request. */
 export type UpdateAppProcessingConfigRequest = {
@@ -1722,6 +2187,22 @@ export type UpdateAppProcessingConfigRequest = {
     categories: AppProcessingDocumentCategory[];
     preferredModel?: string;
     preferredProvider?: string;
+};
+/** Update csv mapping request. */
+export type UpdateCSVMappingRequest = {
+    mapping: Record<string, string>;
+    schema?: FieldRule[];
+};
+/** What `listEnvironmentOrgAuditEvents` asks for. */
+export type ListEnvironmentOrgAuditEventsQuery = {
+    /** Optional pseudonymous end-user actor subject filter. At most 128 characters. */
+    actorSubject?: string;
+    /** Optional app action filter. At most 64 characters. */
+    action?: string;
+    /** Optional app resourceType filter. At most 64 characters. */
+    resourceType?: string;
+    /** Maximum events to return (default 50, max 200). 1 to 200. */
+    limit?: number;
 };
 /** What `listPrincipals` asks for. */
 export type ApplicationPrincipalListQuery = {
@@ -1744,6 +2225,15 @@ export type AppProcessingListJobsOptions = RequestOptions & {
     limit?: number;
     /** Result pagination offset. */
     offset?: number;
+};
+/** What `getProcessingCsvImport` asks for. */
+export type GetProcessingCsvImportQuery = {
+    /** Maximum rows returned. */
+    limit?: number;
+    /** Row pagination offset. */
+    offset?: number;
+    /** Return only rows with validation errors. */
+    onlyErrors?: boolean;
 };
 /** What `getAppProcessingUsage` asks for. */
 export type AppProcessingUsageQuery = {
@@ -1929,6 +2419,133 @@ export declare class AuthProjectCalls {
      * @param clientId The dev-session credential's client id.
      */
     deleteEnvironmentDevSession(environmentId: string, clientId: string, options?: RequestOptions): Promise<void>;
+    /**
+     * Verify a customer API key against an environment.
+     * @param environmentId The project environment UUID.
+     */
+    verifyEnvironmentApiKey(environmentId: string, body: VerifyKeyRequest, options?: RequestOptions): Promise<VerifyKeyResponse>;
+    /**
+     * List feature flags for an environment.
+     * @param environmentId The project environment UUID.
+     */
+    listEnvironmentFeatureFlags(environmentId: string, options?: RequestOptions): Promise<FeatureFlagListResponse>;
+    /**
+     * Create or update a feature flag.
+     * @param environmentId The project environment UUID.
+     * @param flagKey Feature flag key slug within the environment.
+     */
+    upsertEnvironmentFeatureFlag(environmentId: string, flagKey: string, body: UpsertFeatureFlagRequest, options?: RequestOptions): Promise<FeatureFlag>;
+    /**
+     * Delete a feature flag.
+     * @param environmentId The project environment UUID.
+     * @param flagKey Feature flag key slug within the environment.
+     */
+    deleteEnvironmentFeatureFlag(environmentId: string, flagKey: string, options?: RequestOptions): Promise<void>;
+    /**
+     * List application plans for an environment.
+     * @param environmentId The project environment UUID.
+     */
+    listEnvironmentPlans(environmentId: string, options?: RequestOptions): Promise<AppPlanListResponse>;
+    /**
+     * Create or update an application plan.
+     * @param environmentId The project environment UUID.
+     * @param planKey Plan key slug within the environment.
+     */
+    upsertEnvironmentPlan(environmentId: string, planKey: string, body: UpsertPlanRequest, options?: RequestOptions): Promise<AppPlan>;
+    /**
+     * Delete an application plan.
+     * @param environmentId The project environment UUID.
+     * @param planKey Plan key slug within the environment.
+     */
+    deleteEnvironmentPlan(environmentId: string, planKey: string, options?: RequestOptions): Promise<void>;
+    /**
+     * Create a customer API key for an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    createEnvironmentOrgApiKey(environmentId: string, organisationId: string, body: CreateKeyRequest, options?: RequestOptions): Promise<CreatedKeyResponse>;
+    /**
+     * List customer API keys for an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    listEnvironmentOrgApiKeys(environmentId: string, organisationId: string, options?: RequestOptions): Promise<KeyListResponse>;
+    /**
+     * Revoke a customer API key immediately.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     * @param keyId Customer API key UUID to revoke.
+     */
+    revokeEnvironmentOrgApiKey(environmentId: string, organisationId: string, keyId: string, options?: RequestOptions): Promise<void>;
+    /**
+     * List organisation-scoped application audit events.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    listEnvironmentOrgAuditEvents(environmentId: string, organisationId: string, query?: ListEnvironmentOrgAuditEventsQuery, options?: RequestOptions): Promise<OrgAuditListResponse>;
+    /**
+     * Check an organisation's feature and limit entitlements.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    checkEnvironmentOrgEntitlement(environmentId: string, organisationId: string, body: EntitlementCheckRequest, options?: RequestOptions): Promise<EntitlementCheckResponse>;
+    /**
+     * Evaluate all feature flags for an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    listEnvironmentOrgFeatureFlags(environmentId: string, organisationId: string, options?: RequestOptions): Promise<OrgFeatureFlagsResponse>;
+    /**
+     * Invite a member to an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    createEnvironmentOrgInvitation(environmentId: string, organisationId: string, body: OrgInvitationCreateRequest, options?: RequestOptions): Promise<OrgInvitationCreated>;
+    /**
+     * Revoke an open organisation invitation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     * @param invitationId Invitation UUID to revoke.
+     */
+    revokeEnvironmentOrgInvitation(environmentId: string, organisationId: string, invitationId: string, options?: RequestOptions): Promise<void>;
+    /**
+     * List organisation members and open invitations.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    listEnvironmentOrgMembers(environmentId: string, organisationId: string, options?: RequestOptions): Promise<OrgMemberListResponse>;
+    /**
+     * Remove a member from an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     * @param membershipId Membership UUID to remove.
+     */
+    removeEnvironmentOrgMember(environmentId: string, organisationId: string, membershipId: string, options?: RequestOptions): Promise<void>;
+    /**
+     * Update a member's roles in an organisation.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     * @param membershipId Membership UUID to update.
+     */
+    updateEnvironmentOrgMemberRoles(environmentId: string, organisationId: string, membershipId: string, body: OrgMemberRolesUpdateRequest, options?: RequestOptions): Promise<OrgMemberRolesResponse>;
+    /**
+     * Get an organisation's plan subscription.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    getEnvironmentOrgPlan(environmentId: string, organisationId: string, options?: RequestOptions): Promise<OrgPlanView>;
+    /**
+     * Assign or upgrade an organisation's plan subscription.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Organisation UUID within the environment.
+     */
+    upsertEnvironmentOrgPlan(environmentId: string, organisationId: string, body: UpsertOrgPlanRequest, options?: RequestOptions): Promise<OrgPlanView>;
+    /**
+     * List organisations a principal belongs to.
+     * @param environmentId Project environment UUID.
+     * @param subject Application principal provider subject or UUID.
+     */
+    listEnvironmentPrincipalOrganisations(environmentId: string, subject: string, options?: RequestOptions): Promise<PrincipalOrganisationsResponse>;
     /** Create an owned project and first environment. */
     createProject(body: AuthProjectCreateRequest, options?: RequestOptions): Promise<AuthProjectCreation>;
     /** List accessible project environments. */
@@ -2114,6 +2731,82 @@ export declare class AuthProjectCalls {
      * @param organisationId Owning organisation UUID.
      */
     getAppProcessingJob(environmentId: string, jobId: string, organisationId?: string, options?: RequestOptions): Promise<AppProcessingJob>;
+    /**
+     * Upload and preview a validated CSV import batch.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     */
+    createProcessingCsvImport(environmentId: string, organisationId: string, body: CreateCSVImportRequest, options?: RequestOptions): Promise<ImportDetail>;
+    /**
+     * Get CSV import summary and paginated rows.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param importId CSV import batch UUID.
+     */
+    getProcessingCsvImport(environmentId: string, organisationId: string, importId: string, query?: GetProcessingCsvImportQuery, options?: RequestOptions): Promise<ImportDetail>;
+    /**
+     * Commit a validated CSV import batch.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param importId CSV import batch UUID.
+     */
+    commitProcessingCsvImport(environmentId: string, organisationId: string, importId: string, body: CommitCSVImportRequest, options?: RequestOptions): Promise<CommitResult>;
+    /**
+     * Update CSV column mapping and re-validate all rows.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param importId CSV import batch UUID.
+     */
+    updateProcessingCsvImportMapping(environmentId: string, organisationId: string, importId: string, body: UpdateCSVMappingRequest, options?: RequestOptions): Promise<ImportSummary>;
+    /**
+     * Repair bad CSV import rows and re-validate.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param importId CSV import batch UUID.
+     */
+    patchProcessingCsvImportRows(environmentId: string, organisationId: string, importId: string, body: PatchCSVRowsRequest, options?: RequestOptions): Promise<ImportSummary>;
+    /**
+     * Undo a committed CSV import batch.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param importId CSV import batch UUID.
+     */
+    undoProcessingCsvImport(environmentId: string, organisationId: string, importId: string, options?: RequestOptions): Promise<UndoResult>;
+    /**
+     * Batch index permission-scoped search documents.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     */
+    indexProcessingSearchDocuments(environmentId: string, organisationId: string, body: IndexSearchDocumentsRequest, options?: RequestOptions): Promise<IndexSearchDocumentsResponse>;
+    /**
+     * Delete one indexed search document.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     * @param docId Indexed document identifier.
+     */
+    deleteProcessingSearchDocument(environmentId: string, organisationId: string, docId: string, options?: RequestOptions): Promise<void>;
+    /**
+     * Execute a permission-scoped typo-tolerant search query.
+     * @param environmentId Project environment UUID.
+     * @param organisationId Owning organisation UUID.
+     */
+    queryProcessingSearch(environmentId: string, organisationId: string, body: SearchQueryRequest, options?: RequestOptions): Promise<QueryResult>;
+    /**
+     * Render a versioned HTML template to PDF via Gotenberg.
+     * @param environmentId Project environment UUID.
+     */
+    renderProcessingPdf(environmentId: string, body: RenderPDFRequest, options?: RequestOptions): Promise<RenderPDFResponse>;
+    /**
+     * Publish an immutable versioned HTML PDF template.
+     * @param environmentId Project environment UUID.
+     */
+    publishProcessingPdfTemplate(environmentId: string, body: PublishPDFTemplateRequest, options?: RequestOptions): Promise<TemplateRecord>;
+    /**
+     * List published HTML PDF templates.
+     * @param environmentId Project environment UUID.
+     * @param templateKey Optional template key filter.
+     */
+    listProcessingPdfTemplates(environmentId: string, templateKey?: string, options?: RequestOptions): Promise<ListPDFTemplatesResponse>;
     /**
      * Get environment processing status.
      * @param environmentId Project environment UUID.

@@ -41,6 +41,24 @@ const environmentPath = "/admin/auth-projects/{projectId}/environments/{environm
  * the option unset.
  */
 export class AuthProjectAdminClient extends AuthProjectCalls {
+    constructor(request, respond) {
+        super(request);
+        this.respond = respond;
+    }
+    /** Export rows as RFC-4180 CSV with optional formula neutralization. */
+    async exportProcessingCsv(environmentId, organisationId, body, options) {
+        if (!this.respond) {
+            throw new Error("custd: AuthProjectAdminClient requires an ApiResponder for exportProcessingCsv");
+        }
+        const response = await this.respond("POST", apiPath("/processing/environments/{environmentId}/organisations/{organisationId}/exports/csv", {
+            environmentId,
+            organisationId,
+        }), body, options);
+        return {
+            contentType: response.headers.get("content-type") ?? "text/csv; charset=utf-8",
+            csv: await response.text(),
+        };
+    }
     /** Import people, given as rows or as CSV text that `parsePrincipalImportCsv` reads. */
     async importApplicationPrincipals(projectId, environmentId, people, options) {
         const body = typeof people === "string" ? { rows: parsePrincipalImportCsv(people) } : people;

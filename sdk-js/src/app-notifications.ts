@@ -150,6 +150,39 @@ export type CreateAppNotificationTemplateRequest = {
   subjectTemplate?: string;
 };
 
+/** Create webhook request. */
+export type CreateWebhookRequest = {
+  url: string;
+  events: string[];
+  enabled?: boolean;
+};
+
+/** Create webhook response. */
+export type CreateWebhookResponse = {
+  /** Secret: never log it. */
+  signingSecret: string;
+  id: string;
+  environmentId: string;
+  organisationId: string;
+  url: string;
+  events: string[];
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+/** Customer webhook. */
+export type CustomerWebhook = {
+  id: string;
+  environmentId: string;
+  organisationId: string;
+  url: string;
+  events: string[];
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
 /** Delivery attempt. */
 export type AppNotificationDeliveryAttempt = {
   attemptNumber: number;
@@ -158,6 +191,74 @@ export type AppNotificationDeliveryAttempt = {
   attemptedAt: string;
   errorClass?: string;
   providerStatus?: number;
+};
+
+/** Durable job. */
+export type DurableJob = {
+  id: string;
+  environmentId: string;
+  createdAt: string;
+  updatedAt: string;
+  jobKey: string;
+  targetUrl: string;
+  status: string;
+  attempts: number;
+  maxAttempts: number;
+  runAfter: string;
+  completedAt?: string;
+  idempotencyKey?: string;
+  lastError?: string;
+  organisationId?: string;
+  output?: Record<string, unknown>;
+  payload?: Record<string, unknown>;
+};
+
+/** Emit webhook request. */
+export type EmitWebhookRequest = {
+  eventType: string;
+  payload: Record<string, unknown>;
+  eventId?: string;
+};
+
+/** Emit webhook response. */
+export type EmitWebhookResponse = {
+  eventId: string;
+  matchedCount: number;
+  deliveries: WebhookDelivery[];
+};
+
+/** Enqueue job request. */
+export type EnqueueJobRequest = {
+  jobKey: string;
+  targetUrl: string;
+  idempotencyKey?: string;
+  maxAttempts?: number;
+  organisationId?: string;
+  payload?: Record<string, unknown>;
+  runAfter?: string;
+};
+
+/** In app notification. */
+export type InAppNotification = {
+  id: string;
+  environmentId: string;
+  recipientSubject: string;
+  eventKey: string;
+  title: string;
+  body: string;
+  urgent: boolean;
+  createdAt: string;
+  actionUrl?: string;
+  archivedAt?: string;
+  metadata?: Record<string, unknown>;
+  organisationId?: string;
+  readAt?: string;
+};
+
+/** Inbox response. */
+export type InboxResponse = {
+  items: InAppNotification[];
+  unreadCount: number;
 };
 
 /** List app templates response. */
@@ -173,12 +274,127 @@ export type ListCapturedMessagesResponse = {
   messages: CapturedMessage[];
 };
 
+/** List deliveries response. */
+export type ListDeliveriesResponse = {
+  deliveries: WebhookDelivery[];
+};
+
+/** Optional status filter. */
+export type ListDurableJobsStatus = "queued" | "running" | "completed" | "needs_attention" | "cancelled";
+
+/** List jobs response. */
+export type ListJobsResponse = {
+  jobs: DurableJob[];
+};
+
+/** List webhooks response. */
+export type ListWebhooksResponse = {
+  webhooks: CustomerWebhook[];
+};
+
+/** Mark all read request. */
+export type MarkAllReadRequest = {
+  organisationId?: string;
+};
+
+/** Mark all read result. */
+export type MarkAllReadResult = {
+  updatedCount: number;
+  readAt: string;
+};
+
+/** Mark read result. */
+export type MarkReadResult = {
+  notificationId: string;
+  readAt: string;
+};
+
+/** Notification preferences. */
+export type NotificationPreferences = {
+  environmentId: string;
+  recipientSubject: string;
+  locale: string;
+  channelPrefs: Record<string, boolean>;
+  updatedAt: string;
+  quietHoursEnabled: boolean;
+  timezone: string;
+  quietHoursEnd?: string;
+  quietHoursStart?: string;
+};
+
+/** Notify attempt. */
+export type NotifyAttempt = {
+  channel: string;
+  outcome: string;
+  deliveryId?: string;
+  reason?: string;
+};
+
+/** Notify request. */
+export type NotifyRequest = {
+  sourceKey: string;
+  recipientSubject: string;
+  eventKey: string;
+  title: string;
+  body: string;
+  actionUrl?: string;
+  metadata?: Record<string, unknown>;
+  organisationId?: string;
+  preferredChannels?: string[];
+  recipientEmail?: string;
+  recipientPhone?: string;
+  templateKey?: string;
+  urgent?: boolean;
+  variables?: Record<string, unknown>;
+};
+
+/** Notify result. */
+export type NotifyResult = {
+  status: string;
+  attempts: NotifyAttempt[];
+  chosenChannel?: string;
+  delayedUntil?: string;
+  notificationId?: string;
+};
+
 /** Rendered app template. */
 export type RenderedAppNotificationTemplate = {
   channel: string;
   text: string;
   html?: string;
   subject?: string;
+};
+
+/** Update preferences request. */
+export type UpdatePreferencesRequest = {
+  quietHoursEnabled: boolean;
+  timezone: string;
+  channelPrefs?: Record<string, boolean>;
+  locale?: string;
+  quietHoursEnd?: string;
+  quietHoursStart?: string;
+};
+
+/** Update webhook request. */
+export type UpdateWebhookRequest = {
+  enabled?: boolean;
+  events?: string[];
+  rotateSecret?: boolean;
+  url?: string;
+};
+
+/** Update webhook response. */
+export type UpdateWebhookResponse = {
+  id: string;
+  environmentId: string;
+  organisationId: string;
+  url: string;
+  events: string[];
+  enabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+  /** Secret: never log it. */
+  signingSecret?: string;
 };
 
 /** Upsert app sms provider request. */
@@ -193,6 +409,24 @@ export type UpsertAppSmsProviderRequest = {
   senderId?: string;
 };
 
+/** Webhook delivery. */
+export type WebhookDelivery = {
+  id: string;
+  environmentId: string;
+  organisationId: string;
+  webhookId: string;
+  eventType: string;
+  eventId: string;
+  status: string;
+  attempts: number;
+  createdAt: string;
+  deliveredAt?: string;
+  lastError?: string;
+  lastStatusCode?: number;
+  nextAttemptAt?: string;
+  payload?: Record<string, unknown>;
+};
+
 /** What `listCapturedMessages` asks for. */
 export type ListCapturedMessagesQuery = {
   /** Optional channel filter. */
@@ -205,10 +439,41 @@ export type ListCapturedMessagesQuery = {
   limit?: number;
 };
 
+/** What `listRecipientInbox` asks for. */
+export type ListRecipientInboxQuery = {
+  /** Optional organisation UUID filter. */
+  organisationId?: string;
+  /** Return only unread notifications when true. */
+  unreadOnly?: boolean;
+  /** Maximum inbox items to return (1-200, default 50). */
+  limit?: number;
+};
+
+/** What `listDurableJobs` asks for. */
+export type ListDurableJobsQuery = {
+  /** Optional status filter. */
+  status?: ListDurableJobsStatus;
+  /** Optional organisation UUID filter. */
+  organisationId?: string;
+  /** Optional jobKey filter. */
+  jobKey?: string;
+  /** Maximum jobs to return (1-200, default 50). */
+  limit?: number;
+};
+
 // Where answers hold lists. The server may send null for one; the caller gets an empty list.
 const listCapturedMessagesResponseLists = ["messages", "messages[].attachments"];
 const capturedMessageLists = ["attachments"];
 const appNotificationDeliveryStatusLists = ["attempts"];
+const inboxResponseLists = ["items"];
+const listJobsResponseLists = ["jobs"];
+const notifyResultLists = ["attempts"];
+const createWebhookResponseLists = ["events"];
+const listWebhooksResponseLists = ["webhooks", "webhooks[].events"];
+const emitWebhookResponseLists = ["deliveries"];
+const updateWebhookResponseLists = ["events"];
+const listDeliveriesResponseLists = ["deliveries"];
+const notificationPreferencesLists = ["channelPrefs{}"];
 const appNotificationTemplateLists = ["declaredVariables"];
 const listAppNotificationTemplatesResponseLists = ["templates", "templates[].declaredVariables"];
 
@@ -308,6 +573,403 @@ export class AppNotificationsClient {
         options,
       ),
       appNotificationDeliveryStatusLists,
+    );
+  }
+
+  /**
+   * List in-app notifications and unread count for a recipient.
+   * @param environmentId Project environment UUID.
+   * @param recipientSubject Recipient subject identifier.
+   */
+  async listRecipientInbox(
+    environmentId: string,
+    recipientSubject: string,
+    query: ListRecipientInboxQuery = {},
+    options?: RequestOptions,
+  ): Promise<InboxResponse> {
+    return fillLists(
+      await this.request<InboxResponse>(
+        "GET",
+        apiPath(
+          "/v1/notifications/environments/{environmentId}/inbox/{recipientSubject}",
+          { environmentId, recipientSubject },
+          query,
+        ),
+        undefined,
+        options,
+      ),
+      inboxResponseLists,
+    );
+  }
+
+  /**
+   * Mark all unread in-app notifications as read for a recipient.
+   * @param environmentId Project environment UUID.
+   * @param recipientSubject Recipient subject identifier.
+   * @param organisationId Optional organisation UUID filter.
+   */
+  async markAllInboxNotificationsRead(
+    environmentId: string,
+    recipientSubject: string,
+    body: MarkAllReadRequest,
+    organisationId?: string,
+    options?: RequestOptions,
+  ): Promise<MarkAllReadResult> {
+    return this.request<MarkAllReadResult>(
+      "POST",
+      apiPath(
+        "/v1/notifications/environments/{environmentId}/inbox/{recipientSubject}/read-all",
+        { environmentId, recipientSubject },
+        { organisationId },
+      ),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * Mark one in-app notification as read.
+   * @param environmentId Project environment UUID.
+   * @param recipientSubject Recipient subject identifier.
+   * @param notificationId In-app notification UUID.
+   */
+  async markInboxNotificationRead(
+    environmentId: string,
+    recipientSubject: string,
+    notificationId: string,
+    options?: RequestOptions,
+  ): Promise<MarkReadResult> {
+    return this.request<MarkReadResult>(
+      "POST",
+      apiPath("/v1/notifications/environments/{environmentId}/inbox/{recipientSubject}/{notificationId}/read", {
+        environmentId,
+        recipientSubject,
+        notificationId,
+      }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Enqueue an immediate or delayed durable single-step job.
+   * @param environmentId Project environment UUID.
+   */
+  async enqueueDurableJob(
+    environmentId: string,
+    body: EnqueueJobRequest,
+    options?: RequestOptions,
+  ): Promise<DurableJob> {
+    return this.request<DurableJob>(
+      "POST",
+      apiPath("/v1/notifications/environments/{environmentId}/jobs", { environmentId }),
+      body,
+      options,
+    );
+  }
+
+  /**
+   * List durable jobs for an environment.
+   * @param environmentId Project environment UUID.
+   */
+  async listDurableJobs(
+    environmentId: string,
+    query: ListDurableJobsQuery = {},
+    options?: RequestOptions,
+  ): Promise<ListJobsResponse> {
+    return fillLists(
+      await this.request<ListJobsResponse>(
+        "GET",
+        apiPath("/v1/notifications/environments/{environmentId}/jobs", { environmentId }, query),
+        undefined,
+        options,
+      ),
+      listJobsResponseLists,
+    );
+  }
+
+  /**
+   * Get a durable job by ID.
+   * @param environmentId Project environment UUID.
+   * @param jobId Durable job UUID.
+   */
+  async getDurableJob(environmentId: string, jobId: string, options?: RequestOptions): Promise<DurableJob> {
+    return this.request<DurableJob>(
+      "GET",
+      apiPath("/v1/notifications/environments/{environmentId}/jobs/{jobId}", { environmentId, jobId }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Cancel a queued or needs_attention durable job.
+   * @param environmentId Project environment UUID.
+   * @param jobId Durable job UUID.
+   */
+  async cancelDurableJob(environmentId: string, jobId: string, options?: RequestOptions): Promise<DurableJob> {
+    return this.request<DurableJob>(
+      "POST",
+      apiPath("/v1/notifications/environments/{environmentId}/jobs/{jobId}/cancel", { environmentId, jobId }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Reset a needs_attention durable job back to queued immediately.
+   * @param environmentId Project environment UUID.
+   * @param jobId Durable job UUID.
+   */
+  async retryDurableJob(environmentId: string, jobId: string, options?: RequestOptions): Promise<DurableJob> {
+    return this.request<DurableJob>(
+      "POST",
+      apiPath("/v1/notifications/environments/{environmentId}/jobs/{jobId}/retry", { environmentId, jobId }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Route a notification to a person honouring preferences, quiet hours, and fallback.
+   * @param environmentId Project environment UUID.
+   */
+  async notifyRecipient(environmentId: string, body: NotifyRequest, options?: RequestOptions): Promise<NotifyResult> {
+    return fillLists(
+      await this.request<NotifyResult>(
+        "POST",
+        apiPath("/v1/notifications/environments/{environmentId}/notify", { environmentId }),
+        body,
+        options,
+      ),
+      notifyResultLists,
+    );
+  }
+
+  /**
+   * Create an organisation customer webhook and return its signing secret once.
+   * @param environmentId Project environment UUID.
+   * @param organisationId Organisation UUID.
+   */
+  async createCustomerWebhook(
+    environmentId: string,
+    organisationId: string,
+    body: CreateWebhookRequest,
+    options?: RequestOptions,
+  ): Promise<CreateWebhookResponse> {
+    return fillLists(
+      await this.request<CreateWebhookResponse>(
+        "POST",
+        apiPath("/v1/notifications/environments/{environmentId}/organisations/{organisationId}/webhooks", {
+          environmentId,
+          organisationId,
+        }),
+        body,
+        options,
+      ),
+      createWebhookResponseLists,
+    );
+  }
+
+  /**
+   * List customer webhooks for an organisation.
+   * @param environmentId Project environment UUID.
+   * @param organisationId Organisation UUID.
+   */
+  async listCustomerWebhooks(
+    environmentId: string,
+    organisationId: string,
+    options?: RequestOptions,
+  ): Promise<ListWebhooksResponse> {
+    return fillLists(
+      await this.request<ListWebhooksResponse>(
+        "GET",
+        apiPath("/v1/notifications/environments/{environmentId}/organisations/{organisationId}/webhooks", {
+          environmentId,
+          organisationId,
+        }),
+        undefined,
+        options,
+      ),
+      listWebhooksResponseLists,
+    );
+  }
+
+  /**
+   * Re-queue a customer webhook delivery immediately.
+   * @param environmentId Project environment UUID.
+   * @param organisationId Organisation UUID.
+   * @param deliveryId Customer webhook delivery UUID.
+   */
+  async replayCustomerWebhookDelivery(
+    environmentId: string,
+    organisationId: string,
+    deliveryId: string,
+    options?: RequestOptions,
+  ): Promise<WebhookDelivery> {
+    return this.request<WebhookDelivery>(
+      "POST",
+      apiPath(
+        "/v1/notifications/environments/{environmentId}/organisations/{organisationId}/webhooks/deliveries/{deliveryId}/replay",
+        { environmentId, organisationId, deliveryId },
+      ),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * Emit a signed event to matching enabled organisation customer webhooks.
+   * @param environmentId Project environment UUID.
+   * @param organisationId Organisation UUID.
+   */
+  async emitCustomerWebhookEvent(
+    environmentId: string,
+    organisationId: string,
+    body: EmitWebhookRequest,
+    options?: RequestOptions,
+  ): Promise<EmitWebhookResponse> {
+    return fillLists(
+      await this.request<EmitWebhookResponse>(
+        "POST",
+        apiPath("/v1/notifications/environments/{environmentId}/organisations/{organisationId}/webhooks/emit", {
+          environmentId,
+          organisationId,
+        }),
+        body,
+        options,
+      ),
+      emitWebhookResponseLists,
+    );
+  }
+
+  /**
+   * Update a customer webhook or rotate its signing secret.
+   * @param environmentId Project environment UUID.
+   * @param organisationId Organisation UUID.
+   * @param webhookId Customer webhook UUID.
+   */
+  async updateCustomerWebhook(
+    environmentId: string,
+    organisationId: string,
+    webhookId: string,
+    body: UpdateWebhookRequest,
+    options?: RequestOptions,
+  ): Promise<UpdateWebhookResponse> {
+    return fillLists(
+      await this.request<UpdateWebhookResponse>(
+        "PATCH",
+        apiPath("/v1/notifications/environments/{environmentId}/organisations/{organisationId}/webhooks/{webhookId}", {
+          environmentId,
+          organisationId,
+          webhookId,
+        }),
+        body,
+        options,
+      ),
+      updateWebhookResponseLists,
+    );
+  }
+
+  /**
+   * Delete an organisation customer webhook.
+   * @param environmentId Project environment UUID.
+   * @param organisationId Organisation UUID.
+   * @param webhookId Customer webhook UUID.
+   */
+  async deleteCustomerWebhook(
+    environmentId: string,
+    organisationId: string,
+    webhookId: string,
+    options?: RequestOptions,
+  ): Promise<void> {
+    return this.request<void>(
+      "DELETE",
+      apiPath("/v1/notifications/environments/{environmentId}/organisations/{organisationId}/webhooks/{webhookId}", {
+        environmentId,
+        organisationId,
+        webhookId,
+      }),
+      undefined,
+      options,
+    );
+  }
+
+  /**
+   * List durable deliveries for one customer webhook.
+   * @param environmentId Project environment UUID.
+   * @param organisationId Organisation UUID.
+   * @param webhookId Customer webhook UUID.
+   * @param limit Maximum deliveries to return (1-200, default 50).
+   */
+  async listCustomerWebhookDeliveries(
+    environmentId: string,
+    organisationId: string,
+    webhookId: string,
+    limit?: number,
+    options?: RequestOptions,
+  ): Promise<ListDeliveriesResponse> {
+    return fillLists(
+      await this.request<ListDeliveriesResponse>(
+        "GET",
+        apiPath(
+          "/v1/notifications/environments/{environmentId}/organisations/{organisationId}/webhooks/{webhookId}/deliveries",
+          { environmentId, organisationId, webhookId },
+          { limit },
+        ),
+        undefined,
+        options,
+      ),
+      listDeliveriesResponseLists,
+    );
+  }
+
+  /**
+   * Get a recipient's notification preferences and quiet hours.
+   * @param environmentId Project environment UUID.
+   * @param recipientSubject Recipient subject identifier.
+   */
+  async getNotificationPreferences(
+    environmentId: string,
+    recipientSubject: string,
+    options?: RequestOptions,
+  ): Promise<NotificationPreferences> {
+    return fillLists(
+      await this.request<NotificationPreferences>(
+        "GET",
+        apiPath("/v1/notifications/environments/{environmentId}/preferences/{recipientSubject}", {
+          environmentId,
+          recipientSubject,
+        }),
+        undefined,
+        options,
+      ),
+      notificationPreferencesLists,
+    );
+  }
+
+  /**
+   * Update a recipient's notification preferences and quiet hours.
+   * @param environmentId Project environment UUID.
+   * @param recipientSubject Recipient subject identifier.
+   */
+  async updateNotificationPreferences(
+    environmentId: string,
+    recipientSubject: string,
+    body: UpdatePreferencesRequest,
+    options?: RequestOptions,
+  ): Promise<NotificationPreferences> {
+    return fillLists(
+      await this.request<NotificationPreferences>(
+        "PUT",
+        apiPath("/v1/notifications/environments/{environmentId}/preferences/{recipientSubject}", {
+          environmentId,
+          recipientSubject,
+        }),
+        body,
+        options,
+      ),
+      notificationPreferencesLists,
     );
   }
 

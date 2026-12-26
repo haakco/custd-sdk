@@ -1,12 +1,18 @@
 //! Shared wire DTOs for hosted-app items, link collections and conditional reads.
 
+use std::collections::HashMap;
 use std::fmt;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
 use crate::api_path::{api_path, path_value};
 use crate::app_models::AppUncertaintyModel;
+use crate::app_steps_2_to_6::{
+    AppApiKeysClient, AppEntitlementsClient, AppFeatureFlagsClient, AppImportsClient,
+    AppInboxClient, AppJobsClient, AppPdfClient, AppSearchClient, AppTeamsClient,
+    AppWebhooksClient, EntitlementCache,
+};
 use crate::application_token_verifier::{ApplicationTokenVerifier, ApplicationTokenVerifierConfig};
 use crate::client::CustdClient;
 use crate::wire::null_as_empty;
@@ -26,8 +32,8 @@ use crate::{
     AuditListResponse, BulkImportItem, BulkImportOptions, BulkImportResult, CapturedMessage,
     ClearCapturedMessagesResult, CreateAppNotificationTemplateRequest, Error,
     ListCapturedMessagesChannel, ListCapturedMessagesResponse, MeasurementProject,
-    MeasurementSeriesCreateRequest, MeasurementTargetCreateRequest, ProjectEstimateList,
-    RenderedAppNotificationTemplate, Result, UpdateAppProcessingConfigRequest,
+    MeasurementSeriesCreateRequest, MeasurementTargetCreateRequest, OrgAuditListResponse,
+    ProjectEstimateList, RenderedAppNotificationTemplate, Result, UpdateAppProcessingConfigRequest,
     UpsertAppSMSProviderRequest, UsageResponse,
 };
 
@@ -215,6 +221,7 @@ pub struct AppClient {
     environment_id: Option<String>,
     issuer: Option<String>,
     application_audience: Option<String>,
+    entitlements_cache: EntitlementCache,
 }
 
 impl AppClient {
@@ -229,6 +236,7 @@ impl AppClient {
             environment_id,
             issuer,
             application_audience,
+            entitlements_cache: Arc::new(Mutex::new(HashMap::new())),
         }
     }
 
@@ -298,6 +306,87 @@ impl AppClient {
     /// App usage metering and reconciled usage reads.
     pub fn usage(&self) -> AppUsageClient {
         AppUsageClient {
+            client: self.client.clone(),
+            environment_id: self.environment_id.clone(),
+        }
+    }
+
+    /// Organisation members, invitations, roles, and principal memberships.
+    pub fn teams(&self) -> AppTeamsClient {
+        AppTeamsClient {
+            client: self.client.clone(),
+            environment_id: self.environment_id.clone(),
+        }
+    }
+
+    /// Customer API keys for organisations.
+    pub fn api_keys(&self) -> AppApiKeysClient {
+        AppApiKeysClient {
+            client: self.client.clone(),
+            environment_id: self.environment_id.clone(),
+        }
+    }
+
+    /// Plans, org subscriptions, and cached fail-open entitlement checks.
+    pub fn entitlements(&self) -> AppEntitlementsClient {
+        AppEntitlementsClient {
+            client: self.client.clone(),
+            environment_id: self.environment_id.clone(),
+            cache: Arc::clone(&self.entitlements_cache),
+        }
+    }
+
+    /// Environment feature flags and per-organisation evaluation.
+    pub fn feature_flags(&self) -> AppFeatureFlagsClient {
+        AppFeatureFlagsClient {
+            client: self.client.clone(),
+            environment_id: self.environment_id.clone(),
+        }
+    }
+
+    /// Unified notification centre dispatch, in-app inbox, and preferences.
+    pub fn inbox(&self) -> AppInboxClient {
+        AppInboxClient {
+            client: self.client.clone(),
+            environment_id: self.environment_id.clone(),
+        }
+    }
+
+    /// Customer outbound webhooks and delivery replay.
+    pub fn webhooks(&self) -> AppWebhooksClient {
+        AppWebhooksClient {
+            client: self.client.clone(),
+            environment_id: self.environment_id.clone(),
+        }
+    }
+
+    /// Durable background jobs.
+    pub fn jobs(&self) -> AppJobsClient {
+        AppJobsClient {
+            client: self.client.clone(),
+            environment_id: self.environment_id.clone(),
+        }
+    }
+
+    /// Permission-filtered org-scoped full-text search.
+    pub fn search(&self) -> AppSearchClient {
+        AppSearchClient {
+            client: self.client.clone(),
+            environment_id: self.environment_id.clone(),
+        }
+    }
+
+    /// CSV import staging, mapping, patching, commit/undo, and formula-safe export.
+    pub fn imports(&self) -> AppImportsClient {
+        AppImportsClient {
+            client: self.client.clone(),
+            environment_id: self.environment_id.clone(),
+        }
+    }
+
+    /// Versioned HTML-to-PDF templates and rendering.
+    pub fn pdf(&self) -> AppPdfClient {
+        AppPdfClient {
             client: self.client.clone(),
             environment_id: self.environment_id.clone(),
         }
@@ -738,6 +827,29 @@ impl AppAuditClient {
         company_slug: Option<&str>,
     ) -> Result<AuditEvent> {
         self.client.get_audit_event(event_id, scope, company_slug)
+    }
+
+    pub fn list_org_events(
+        &self,
+        organisation_id: &str,
+        actor_subject: Option<&str>,
+        action: Option<&str>,
+        resource_type: Option<&str>,
+        limit: Option<i64>,
+    ) -> Result<OrgAuditListResponse> {
+        let Some(env_id) = self.environment_id.as_deref() else {
+            return Err(Error::InvalidInput(
+                "environment_id is required for org audit events".to_owned(),
+            ));
+        };
+        self.client.list_environment_org_audit_events(
+            env_id,
+            organisation_id,
+            actor_subject,
+            action,
+            resource_type,
+            limit,
+        )
     }
 }
 

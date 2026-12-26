@@ -1,5 +1,5 @@
 import type { AppRealtimeChange } from "../admin-app-realtime.js";
-import type { AppAuditEvent, AppPrincipalAuthorityDecision, AppUsageFact } from "../admin-auth-project-calls.js";
+import type { AppAuditEvent, AppPrincipalAuthorityDecision, AppUsageFact, OrgMember } from "../admin-auth-project-calls.js";
 import type { AppFileRecord } from "../app-files-calls.js";
 import type { BrowserSignIn, SignInSession, SignInStorage } from "../browser-sign-in.js";
 import type { CaptureExceptionRequest } from "../error-capture.js";
@@ -163,7 +163,10 @@ export declare class FakeCustd {
     private readonly realtimeAccepted;
     private readonly auditSeen;
     private readonly usageSeen;
+    private readonly steps2To6;
     constructor(options?: FakeCustdOptions);
+    /** Seeds an organisation member for Steps 2–6 team tests. */
+    addOrgMember(orgId: string, member: OrgMember): void;
     discovery(): HostedAppDiscovery;
     /** Options for `startHostedApp` (or `CustdHostedAppProvider`) that reach this fake. */
     hostedAppOptions(): HostedAppOptions;

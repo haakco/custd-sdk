@@ -1,3 +1,4 @@
+import { AppApiKeysClient, AppEntitlementsClient, AppFeatureFlagsClient, AppImportsClient, AppInboxClient, AppJobsClient, AppPdfClient, AppSearchClient, AppTeamsClient, AppWebhooksClient, } from "./app-steps-2-to-6.js";
 import { ApplicationTokenVerifier } from "./application-token-verifier.js";
 export class AppRealtimeClient {
     constructor(authProjects) {
@@ -67,6 +68,13 @@ export class AppAuditClient {
     getEvent(...args) {
         return this.audit.getEvent(...args);
     }
+    listOrgEvents(organisationId, query = {}, options) {
+        const envId = this.environmentId.trim();
+        if (!envId) {
+            throw new Error("custd: environmentId is required for org audit events");
+        }
+        return this.authProjects.listEnvironmentOrgAuditEvents(envId, organisationId, query, options);
+    }
 }
 export class AppUsageClient {
     constructor(environmentId, authProjects, usage) {
@@ -129,6 +137,16 @@ export class AppClient {
         this.audit = new AppAuditClient(this.environmentId, deps.authProjects, deps.audit);
         this.usage = new AppUsageClient(this.environmentId, deps.authProjects, deps.usage);
         this.authority = new AppAuthorityClient(this.environmentId, deps.authProjects, deps.checkApplicationAuthority);
+        this.teams = new AppTeamsClient(this.environmentId, deps.authProjects);
+        this.apiKeys = new AppApiKeysClient(this.environmentId, deps.authProjects);
+        this.entitlements = new AppEntitlementsClient(this.environmentId, deps.authProjects);
+        this.featureFlags = new AppFeatureFlagsClient(this.environmentId, deps.authProjects);
+        this.inbox = new AppInboxClient(this.environmentId, deps.notifications);
+        this.webhooks = new AppWebhooksClient(this.environmentId, deps.notifications);
+        this.jobs = new AppJobsClient(this.environmentId, deps.notifications);
+        this.search = new AppSearchClient(this.environmentId, deps.authProjects);
+        this.imports = new AppImportsClient(this.environmentId, deps.authProjects);
+        this.pdf = new AppPdfClient(this.environmentId, deps.authProjects);
         this.fetchImpl = deps.fetch;
     }
     /**

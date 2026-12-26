@@ -6,6 +6,7 @@
 import { createHash, generateKeyPairSync, sign as signBytes } from "node:crypto";
 import { applicationAudienceGroup } from "../application-token-verifier.js";
 import { HOSTED_APP_CAPABILITIES, HOSTED_APP_DISCOVERY_PATH, } from "../hosted-app.js";
+import { FakeSteps2To6Router } from "./fake-custd-steps-2-to-6.js";
 import { FakeCustdProblem } from "./fake-results.js";
 export const FAKE_CUSTD_ORIGIN = "https://app.custd.test";
 export const FAKE_CUSTD_SITE_KEY = "site_pk_fake";
@@ -143,6 +144,11 @@ export class FakeCustd {
         this.keyId = options.keyId ?? "fake-custd-key-1";
         this.now = options.now ?? Date.now;
         this.capabilities = options.capabilities ?? Object.values(HOSTED_APP_CAPABILITIES);
+        this.steps2To6 = new FakeSteps2To6Router(this.now, () => this.auditEvents);
+    }
+    /** Seeds an organisation member for Steps 2–6 team tests. */
+    addOrgMember(orgId, member) {
+        this.steps2To6.addOrgMember(orgId, member);
     }
     discovery() {
         return {
@@ -379,13 +385,13 @@ export class FakeCustd {
             return this.handleFiles(request, url);
         }
         if (path.startsWith("/v1/notifications/environments/")) {
-            return this.handleNotifications(request);
+            return this.handleNotifications(request, url);
         }
         if (path.startsWith("/api/v1/realtime/environments/")) {
             return this.handleRealtime(request);
         }
         if (path.startsWith("/api/v1/processing/environments/")) {
-            return this.handleProcessing(request);
+            return this.handleProcessing(request, url);
         }
         if (method === "POST" &&
             (path.startsWith("/api/v1/admin/apps/") || path.startsWith("/api/v1/admin/environments/")) &&
@@ -396,6 +402,11 @@ export class FakeCustd {
             (path.startsWith("/api/v1/admin/apps/") || path.startsWith("/api/v1/admin/environments/")) &&
             path.endsWith("/usage")) {
             return this.handleUsage(request);
+        }
+        if (path.startsWith("/api/v1/admin/environments/")) {
+            const handled = this.steps2To6.handleAdminEnvironment(request, url);
+            if (handled)
+                return handled;
         }
         return this.unsupportedRoute(method, path);
     }
@@ -615,7 +626,7 @@ export class FakeCustd {
             bodyBytes: new Uint8Array(stored.content),
         };
     }
-    handleNotifications(request) {
+    handleNotifications(request, url) {
         const parts = splitPath(request.path.slice("/v1/notifications/environments/".length));
         if (parts.length < 2) {
             return this.unsupportedRoute(request.method, request.path);
@@ -740,14 +751,14 @@ export class FakeCustd {
             }
             return json(200, { deletedCount });
         }
-        return this.unsupportedRoute(request.method, request.path);
+        return this.steps2To6.handleNotifications(request, url) ?? this.unsupportedRoute(request.method, request.path);
     }
-    handleProcessing(request) {
+    handleProcessing(request, url) {
         const parts = splitPath(request.path.slice("/api/v1/processing/environments/".length));
         if (parts.length === 2 && parts[1] === "status" && request.method === "GET") {
             return json(200, { environmentId: parts[0], status: "ready", workerCount: 1 });
         }
-        return this.unsupportedRoute(request.method, request.path);
+        return this.steps2To6.handleProcessing(request, url) ?? this.unsupportedRoute(request.method, request.path);
     }
     handleRealtime(request) {
         const parts = splitPath(request.path.slice("/api/v1/realtime/environments/".length));

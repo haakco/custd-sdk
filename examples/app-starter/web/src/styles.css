@@ -4,6 +4,15 @@
   line-height: 1.5;
   color: #111827;
   background-color: #f8fafc;
+  --custd-surface: #ffffff;
+  --custd-text: #111827;
+  --custd-border: #e2e8f0;
+  --custd-accent: #1d4ed8;
+  --custd-accent-text: #ffffff;
+  --custd-danger: #991b1b;
+  --custd-success: #065f46;
+  --custd-warning: #b45309;
+  --custd-radius: 0.75rem;
 }
 
 * {
@@ -57,12 +66,30 @@ body {
   color: #166534;
 }
 
-.controls {
+.topbar-actions {
   display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  min-width: 210px;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.5rem;
   max-width: 100%;
+}
+
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tab-btn {
+  background: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+}
+
+.tab-btn-active {
+  background: #1d4ed8;
+  color: #ffffff;
+  border-color: #1d4ed8;
 }
 
 .card {

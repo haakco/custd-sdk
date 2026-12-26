@@ -2,12 +2,13 @@
 //! Environment-scoped server writes, principal authority checks and developer sessions. A dev
 //! session client secret is returned only on create: store it and never log it.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
 use serde::de::IgnoredAny;
 use serde::{Deserialize, Serialize};
 
-use crate::api_path::{NO_BODY, path_value};
+use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::{CustdClient, OWNING_USER, given_headers};
 use crate::transport::Method;
 use crate::wire::null_as_empty;
@@ -16,6 +17,77 @@ use crate::{
     AppWriteResult, HostedAppDiscovery, Result,
 };
 
+/// App plan.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPlan {
+    pub id: String,
+    pub environment_id: String,
+    pub plan_key: String,
+    pub name: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub features: Vec<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub limits: BTreeMap<String, i64>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub trial_days: i64,
+    pub monthly_price_cents: i64,
+    pub currency: String,
+    pub grace_period_days: i64,
+    pub failed_payment_action: String,
+}
+
+/// App plan list response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppPlanListResponse {
+    pub environment_id: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub plans: Vec<AppPlan>,
+}
+
+/// Create key request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateKeyRequest {
+    /// Human-readable key name.
+    /// 1 to 128 characters.
+    pub name: String,
+    /// Optional creator subject or label.
+    /// At most 128 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created_by: Option<String>,
+    /// Optional UTC expiration timestamp.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    /// Optional application scopes granted.
+    /// At most 32 items.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub scopes: Vec<String>,
+}
+
+/// Created key response.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreatedKeyResponse {
+    pub key: KeySummary,
+    pub raw_key: String,
+}
+
+impl fmt::Debug for CreatedKeyResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("CreatedKeyResponse")
+            .field("key", &self.key)
+            .field("raw_key", &"<redacted>")
+            .finish()
+    }
+}
+
 /// Dev session.
 #[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -23,15 +95,15 @@ pub struct DevSession {
     pub client_id: String,
     pub client_secret: String,
     pub expires_at: String,
-    pub token_url: String,
-    pub api_url: String,
-    pub api_audience: String,
     pub environment_id: String,
     pub purpose: String,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub services: Vec<String>,
     #[serde(default, deserialize_with = "null_as_empty")]
     pub scopes: Vec<String>,
+    pub token_url: String,
+    pub api_url: String,
+    pub api_audience: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub application_audience: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -46,13 +118,13 @@ impl fmt::Debug for DevSession {
             .field("client_id", &self.client_id)
             .field("client_secret", &"<redacted>")
             .field("expires_at", &self.expires_at)
-            .field("token_url", &self.token_url)
-            .field("api_url", &self.api_url)
-            .field("api_audience", &self.api_audience)
             .field("environment_id", &self.environment_id)
             .field("purpose", &self.purpose)
             .field("services", &self.services)
             .field("scopes", &self.scopes)
+            .field("token_url", &self.token_url)
+            .field("api_url", &self.api_url)
+            .field("api_audience", &self.api_audience)
             .field("application_audience", &self.application_audience)
             .field("discovery", &self.discovery)
             .field("issuer", &self.issuer)
@@ -81,6 +153,489 @@ pub struct DevSessionCreateRequest {
     /// 1 to 24.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ttl_hours: Option<i64>,
+}
+
+/// Entitlement check request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntitlementCheckRequest {
+    /// Current usage count for limitKey.
+    /// At least 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_usage: Option<i64>,
+    /// Optional feature or feature-flag key to check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub feature: Option<String>,
+    /// Optional numeric limit key to check.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit_key: Option<String>,
+    /// True for mutating checks subject to read_only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub write_operation: Option<bool>,
+}
+
+/// Entitlement check response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EntitlementCheckResponse {
+    pub allowed: bool,
+    pub reason: String,
+    pub plan_key: String,
+    pub status: String,
+    pub cache_ttl_seconds: i64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remaining: Option<i64>,
+}
+
+/// Evaluated feature flag.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct EvaluatedFeatureFlag {
+    pub flag_key: String,
+    pub enabled: bool,
+    pub source: String,
+    pub description: String,
+}
+
+/// Feature flag.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeatureFlag {
+    pub id: String,
+    pub environment_id: String,
+    pub flag_key: String,
+    pub description: String,
+    pub default_enabled: bool,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub org_overrides: BTreeMap<String, bool>,
+    pub rollout_percent: i64,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+/// Feature flag list response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FeatureFlagListResponse {
+    pub environment_id: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub flags: Vec<FeatureFlag>,
+}
+
+/// Key list response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeyListResponse {
+    pub environment_id: String,
+    pub organisation_id: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub keys: Vec<KeySummary>,
+}
+
+/// Key summary.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeySummary {
+    pub id: String,
+    pub environment_id: String,
+    pub organisation_id: String,
+    pub name: String,
+    pub key_prefix: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub scopes: Vec<String>,
+    pub created_by: String,
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub last_used_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revoked_at: Option<String>,
+}
+
+/// Org audit event.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgAuditEvent {
+    pub event_id: String,
+    pub action: String,
+    pub resource_type: String,
+    pub outcome: String,
+    pub created_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_subject: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub changed_fields: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub occurred_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub resource_id: Option<String>,
+}
+
+/// Org audit list response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgAuditListResponse {
+    pub environment_id: String,
+    pub organisation_id: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub events: Vec<OrgAuditEvent>,
+}
+
+/// Org feature flags response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgFeatureFlagsResponse {
+    pub environment_id: String,
+    pub organisation_id: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub flags: Vec<EvaluatedFeatureFlag>,
+}
+
+/// Org invitation.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgInvitation {
+    pub invitation_id: String,
+    pub email: String,
+    pub role: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub roles: Vec<String>,
+    pub state: String,
+    pub expires_at: String,
+    pub created_at: String,
+}
+
+/// Org invitation create request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgInvitationCreateRequest {
+    /// Email address to invite.
+    pub email: String,
+    /// Calling end-user permissions.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub actor_permissions: Vec<String>,
+    /// Calling end-user role for escalation checks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_role: Option<String>,
+    /// 300 to 2592000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_in_seconds: Option<i64>,
+    /// Primary role slug to grant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    /// Optional list of role slugs to grant.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub roles: Vec<String>,
+}
+
+/// Org invitation created.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgInvitationCreated {
+    pub invitation: OrgInvitation,
+    pub invite_token: String,
+    pub expires_at: String,
+}
+
+impl fmt::Debug for OrgInvitationCreated {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("OrgInvitationCreated")
+            .field("invitation", &self.invitation)
+            .field("invite_token", &"<redacted>")
+            .field("expires_at", &self.expires_at)
+            .finish()
+    }
+}
+
+/// Org member.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgMember {
+    pub membership_id: String,
+    pub subject: String,
+    pub role: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub roles: Vec<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub permissions: Vec<String>,
+    pub joined_at: String,
+}
+
+/// Org member list response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgMemberListResponse {
+    pub environment_id: String,
+    pub organisation_id: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub members: Vec<OrgMember>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub invitations: Vec<OrgInvitation>,
+}
+
+/// Org member roles response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgMemberRolesResponse {
+    pub membership_id: String,
+    pub organisation_id: String,
+    pub role: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub roles: Vec<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub permissions: Vec<String>,
+}
+
+/// Org member roles update request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgMemberRolesUpdateRequest {
+    /// Calling end-user permissions.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub actor_permissions: Vec<String>,
+    /// Calling end-user role for escalation checks.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_role: Option<String>,
+    /// Primary role to assign.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub role: Option<String>,
+    /// Role slugs to assign to the member.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub roles: Vec<String>,
+}
+
+/// Org plan view.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct OrgPlanView {
+    pub subscription: OrgSubscription,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<AppPlan>,
+}
+
+/// Org subscription.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OrgSubscription {
+    pub id: String,
+    pub environment_id: String,
+    pub organisation_id: String,
+    pub plan_key: String,
+    pub status: String,
+    pub created_at: String,
+    pub updated_at: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_period_end: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grace_ends_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trial_ends_at: Option<String>,
+}
+
+/// Principal organisation.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrincipalOrganisation {
+    pub organisation_id: String,
+    pub slug: String,
+    pub name: String,
+    pub role: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub roles: Vec<String>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub permissions: Vec<String>,
+}
+
+/// Principal organisations response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrincipalOrganisationsResponse {
+    pub environment_id: String,
+    pub subject: String,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub organisations: Vec<PrincipalOrganisation>,
+}
+
+/// Upsert feature flag request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpsertFeatureFlagRequest {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_enabled: Option<bool>,
+    /// At most 500 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub org_overrides: BTreeMap<String, bool>,
+    /// 0 to 100.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rollout_percent: Option<i64>,
+}
+
+/// Upsert org plan request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpsertOrgPlanRequest {
+    /// Plan key to assign to the organisation.
+    pub plan_key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub current_period_end: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grace_ends_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<UpsertOrgPlanRequestStatus>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trial_ends_at: Option<String>,
+}
+
+/// Upsert org plan request status.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum UpsertOrgPlanRequestStatus {
+    #[serde(rename = "trialing")]
+    Trialing,
+    #[serde(rename = "active")]
+    Active,
+    #[serde(rename = "past_due")]
+    PastDue,
+    #[serde(rename = "cancelled")]
+    Cancelled,
+    #[serde(rename = "read_only")]
+    ReadOnly,
+}
+
+impl UpsertOrgPlanRequestStatus {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Trialing => "trialing",
+            Self::Active => "active",
+            Self::PastDue => "past_due",
+            Self::Cancelled => "cancelled",
+            Self::ReadOnly => "read_only",
+        }
+    }
+}
+
+/// Upsert plan request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpsertPlanRequest {
+    /// Display name of the plan.
+    /// 1 to 200 characters.
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub currency: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub failed_payment_action: Option<UpsertPlanRequestFailedPaymentAction>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub features: Vec<String>,
+    /// 0 to 90.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub grace_period_days: Option<i64>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "BTreeMap::is_empty"
+    )]
+    pub limits: BTreeMap<String, i64>,
+    /// At least 0.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monthly_price_cents: Option<i64>,
+    /// 0 to 365.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trial_days: Option<i64>,
+}
+
+/// Upsert plan request failed payment action.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum UpsertPlanRequestFailedPaymentAction {
+    #[serde(rename = "grace")]
+    Grace,
+    #[serde(rename = "downgrade")]
+    Downgrade,
+    #[serde(rename = "read_only")]
+    ReadOnly,
+}
+
+impl UpsertPlanRequestFailedPaymentAction {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Grace => "grace",
+            Self::Downgrade => "downgrade",
+            Self::ReadOnly => "read_only",
+        }
+    }
+}
+
+/// Verify key request.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct VerifyKeyRequest {
+    /// Raw customer API key to verify.
+    /// 16 to 256 characters.
+    pub key: String,
+}
+
+impl fmt::Debug for VerifyKeyRequest {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("VerifyKeyRequest")
+            .field("key", &"<redacted>")
+            .finish()
+    }
+}
+
+/// Verify key response.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct VerifyKeyResponse {
+    pub valid: bool,
+    pub reason: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub environment_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organisation_id: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub scopes: Vec<String>,
 }
 
 impl CustdClient {
@@ -159,5 +714,320 @@ impl CustdClient {
             NO_BODY,
         )
         .map(|_: IgnoredAny| ())
+    }
+
+    /// Verify a customer API key against an environment.
+    pub fn verify_environment_api_key(
+        &self,
+        environment_id: &str,
+        request: &VerifyKeyRequest,
+    ) -> Result<VerifyKeyResponse> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/api-keys/verify",
+            path_value(environment_id)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List feature flags for an environment.
+    pub fn list_environment_feature_flags(
+        &self,
+        environment_id: &str,
+    ) -> Result<FeatureFlagListResponse> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/feature-flags",
+            path_value(environment_id)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Create or update a feature flag.
+    pub fn upsert_environment_feature_flag(
+        &self,
+        environment_id: &str,
+        flag_key: &str,
+        request: &UpsertFeatureFlagRequest,
+    ) -> Result<FeatureFlag> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/feature-flags/{}",
+            path_value(environment_id)?,
+            path_value(flag_key)?
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Delete a feature flag.
+    pub fn delete_environment_feature_flag(
+        &self,
+        environment_id: &str,
+        flag_key: &str,
+    ) -> Result<()> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/feature-flags/{}",
+            path_value(environment_id)?,
+            path_value(flag_key)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
+    }
+
+    /// List application plans for an environment.
+    pub fn list_environment_plans(&self, environment_id: &str) -> Result<AppPlanListResponse> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/plans",
+            path_value(environment_id)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Create or update an application plan.
+    pub fn upsert_environment_plan(
+        &self,
+        environment_id: &str,
+        plan_key: &str,
+        request: &UpsertPlanRequest,
+    ) -> Result<AppPlan> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/plans/{}",
+            path_value(environment_id)?,
+            path_value(plan_key)?
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Delete an application plan.
+    pub fn delete_environment_plan(&self, environment_id: &str, plan_key: &str) -> Result<()> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/plans/{}",
+            path_value(environment_id)?,
+            path_value(plan_key)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
+    }
+
+    /// Create a customer API key for an organisation.
+    pub fn create_environment_org_api_key(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        request: &CreateKeyRequest,
+    ) -> Result<CreatedKeyResponse> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/api-keys",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List customer API keys for an organisation.
+    pub fn list_environment_org_api_keys(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+    ) -> Result<KeyListResponse> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/api-keys",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Revoke a customer API key immediately.
+    pub fn revoke_environment_org_api_key(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        key_id: &str,
+    ) -> Result<()> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/api-keys/{}",
+            path_value(environment_id)?,
+            path_value(organisation_id)?,
+            path_value(key_id)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
+    }
+
+    /// List organisation-scoped application audit events.
+    pub fn list_environment_org_audit_events(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        actor_subject: Option<&str>,
+        action: Option<&str>,
+        resource_type: Option<&str>,
+        limit: Option<i64>,
+    ) -> Result<OrgAuditListResponse> {
+        let path = api_path(
+            format!(
+                "/api/v1/admin/environments/{}/organisations/{}/audit-events",
+                path_value(environment_id)?,
+                path_value(organisation_id)?
+            ),
+            &[
+                ("actorSubject", actor_subject.map(str::to_owned)),
+                ("action", action.map(str::to_owned)),
+                ("resourceType", resource_type.map(str::to_owned)),
+                ("limit", limit.map(|v| v.to_string())),
+            ],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Check an organisation's feature and limit entitlements.
+    pub fn check_environment_org_entitlement(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        request: &EntitlementCheckRequest,
+    ) -> Result<EntitlementCheckResponse> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/entitlements/check",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Evaluate all feature flags for an organisation.
+    pub fn list_environment_org_feature_flags(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+    ) -> Result<OrgFeatureFlagsResponse> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/feature-flags",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Invite a member to an organisation.
+    pub fn create_environment_org_invitation(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        request: &OrgInvitationCreateRequest,
+    ) -> Result<OrgInvitationCreated> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/invitations",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Revoke an open organisation invitation.
+    pub fn revoke_environment_org_invitation(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        invitation_id: &str,
+    ) -> Result<()> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/invitations/{}",
+            path_value(environment_id)?,
+            path_value(organisation_id)?,
+            path_value(invitation_id)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
+    }
+
+    /// List organisation members and open invitations.
+    pub fn list_environment_org_members(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+    ) -> Result<OrgMemberListResponse> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/members",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Remove a member from an organisation.
+    pub fn remove_environment_org_member(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        membership_id: &str,
+    ) -> Result<()> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/members/{}",
+            path_value(environment_id)?,
+            path_value(organisation_id)?,
+            path_value(membership_id)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
+    }
+
+    /// Update a member's roles in an organisation.
+    pub fn update_environment_org_member_roles(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        membership_id: &str,
+        request: &OrgMemberRolesUpdateRequest,
+    ) -> Result<OrgMemberRolesResponse> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/members/{}/roles",
+            path_value(environment_id)?,
+            path_value(organisation_id)?,
+            path_value(membership_id)?
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// Get an organisation's plan subscription.
+    pub fn get_environment_org_plan(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+    ) -> Result<OrgPlanView> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/plan",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Assign or upgrade an organisation's plan subscription.
+    pub fn upsert_environment_org_plan(
+        &self,
+        environment_id: &str,
+        organisation_id: &str,
+        request: &UpsertOrgPlanRequest,
+    ) -> Result<OrgPlanView> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/organisations/{}/plan",
+            path_value(environment_id)?,
+            path_value(organisation_id)?
+        );
+        self.call(Method::Put, &path, Some(request))
+    }
+
+    /// List organisations a principal belongs to.
+    pub fn list_environment_principal_organisations(
+        &self,
+        environment_id: &str,
+        subject: &str,
+    ) -> Result<PrincipalOrganisationsResponse> {
+        let path = format!(
+            "/api/v1/admin/environments/{}/principals/{}/organisations",
+            path_value(environment_id)?,
+            path_value(subject)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
     }
 }

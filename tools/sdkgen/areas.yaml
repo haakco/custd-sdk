@@ -43,6 +43,9 @@ secrets:
   admin-api:PrivateUptimeCredential: [token]
   admin-api:SiteReportShareCreated: [token]
   admin-api:SiteStatusSubscriptionToken: [token]
+  admin-api:CreatedKeyResponse: [rawKey]
+  admin-api:VerifyKeyRequest: [key]
+  admin-api:OrgInvitationCreated: [inviteToken]
   billing:ConfigureRequest: [checkoutSecretKey, paymentsReadToken]
   billing:PartnerInvitation: [code]
   billing:AcceptPartnerInvitation: [code]
@@ -50,6 +53,8 @@ secrets:
   files-api:IssuedCredentialResponse: [secretAccessKey]
   ingest-api:CollectorBatch: [writeKey]
   notification-api:AppSMSProviderView: [callbackToken]
+  notification-api:CreateWebhookResponse: [signingSecret]
+  notification-api:UpdateWebhookResponse: [signingSecret]
   project-secrets:PutSecretRequest: [value]
 
 # An operation belongs to the area with the longest matching path. `title` documents the client class.
@@ -151,6 +156,11 @@ areas:
       - /api/v1/admin/environments/{environmentId}/usage
       - /api/v1/admin/environments/{environmentId}/principal-authority
       - /api/v1/admin/environments/{environmentId}/dev-sessions
+      - /api/v1/admin/environments/{environmentId}/api-keys
+      - /api/v1/admin/environments/{environmentId}/feature-flags
+      - /api/v1/admin/environments/{environmentId}/plans
+      - /api/v1/admin/environments/{environmentId}/organisations
+      - /api/v1/admin/environments/{environmentId}/principals
   environment_policy:
     service: admin-api
     title: What each kind of environment allows.

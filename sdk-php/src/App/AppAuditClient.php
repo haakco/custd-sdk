@@ -6,6 +6,7 @@ namespace HaakCo\Custd\App;
 
 use HaakCo\Custd\Admin\App\AppAuditEventBatch;
 use HaakCo\Custd\Admin\App\AppWriteResult;
+use HaakCo\Custd\Admin\App\OrgAuditListResponse;
 use HaakCo\Custd\Admin\AppClient as AdminAppClient;
 
 /**
@@ -32,5 +33,27 @@ final readonly class AppAuditClient
         }
 
         return $this->apps->recordEnvironmentAuditEvents($envId, $batch);
+    }
+
+    public function listOrgEvents(
+        string $organisationId,
+        ?string $actorSubject = null,
+        ?string $action = null,
+        ?string $resourceType = null,
+        ?int $limit = null,
+    ): OrgAuditListResponse {
+        $envId = trim($this->environmentId);
+        if ($envId === '') {
+            throw new \InvalidArgumentException('custd: environmentId is required for org audit events');
+        }
+
+        return $this->apps->listEnvironmentOrgAuditEvents(
+            $envId,
+            $organisationId,
+            $actorSubject,
+            $action,
+            $resourceType,
+            $limit,
+        );
     }
 }

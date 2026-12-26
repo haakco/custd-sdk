@@ -243,6 +243,22 @@ final class Fields
     }
 
     /**
+     * An object whose values are booleans.
+     *
+     * @return array<string, bool>
+     */
+    public static function booleanMap(\stdClass $payload, string $key): array
+    {
+        return self::optionalBooleanMap($payload, $key) ?? self::whenNull($payload, $key);
+    }
+
+    /** @return array<string, bool>|null */
+    public static function optionalBooleanMap(\stdClass $payload, string $key): ?array
+    {
+        return self::mapOf($payload, $key, is_bool(...), 'booleans');
+    }
+
+    /**
      * An object whose values are objects.
      *
      * @return array<string, \stdClass>

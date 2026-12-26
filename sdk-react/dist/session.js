@@ -19,14 +19,21 @@ export function CustdSessionProvider({ client, children, onSignInComplete }) {
     }, [client]);
     return _jsx(SessionContext.Provider, { value: client, children: children });
 }
+const EMPTY_SUBSCRIBE = () => () => undefined;
+const NULL_STATE = () => null;
 export function useCustdSession() {
-    const client = useContext(SessionContext);
-    if (!client)
+    const session = useOptionalCustdSession();
+    if (!session)
         throw new Error("custd: useCustdSession must be used inside CustdSessionProvider");
-    const subscribe = useCallback((listener) => client.subscribe(listener), [client]);
-    const getState = useCallback(() => client.getState(), [client]);
+    return session;
+}
+/** The active browser sign-in session, or null outside `CustdSessionProvider`. */
+export function useOptionalCustdSession() {
+    const client = useContext(SessionContext);
+    const subscribe = useCallback((listener) => (client ? client.subscribe(listener) : EMPTY_SUBSCRIBE()), [client]);
+    const getState = useCallback(() => (client ? client.getState() : NULL_STATE()), [client]);
     const state = useSyncExternalStore(subscribe, getState, getState);
-    return useMemo(() => toSession(client, state), [client, state]);
+    return useMemo(() => (client && state ? toSession(client, state) : null), [client, state]);
 }
 function toSession(client, state) {
     return {

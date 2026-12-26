@@ -60,6 +60,7 @@ mod site_pages;
 mod site_reports;
 mod site_search;
 mod site_web_data;
+mod steps_2_to_6;
 mod storage_usage;
 mod storefront;
 mod subject_exports;
@@ -202,6 +203,7 @@ pub fn admin_rows() -> Vec<Row> {
     rows.extend(app_files::rows());
     rows.extend(app_notifications::rows());
     rows.extend(app_processing::rows());
+    rows.extend(steps_2_to_6::rows());
     rows.extend(project_secrets::rows());
     rows.extend(auth_takeover::rows());
     rows.extend(storefront::rows());

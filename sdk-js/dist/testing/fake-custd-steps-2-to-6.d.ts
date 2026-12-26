@@ -1,0 +1,33 @@
+import type { OrgMember } from "../admin-auth-project-calls.js";
+import type { FakeCustdRecordedRequest, FakeCustdResponse, FakeRecordedAuditEvent } from "./fake-custd.js";
+export declare class FakeSteps2To6Router {
+    private readonly now;
+    private readonly getAuditEvents;
+    private readonly membersByOrg;
+    private readonly invitesByOrg;
+    private readonly apiKeysByOrg;
+    private readonly apiKeyByRaw;
+    private readonly plans;
+    private readonly orgPlans;
+    private readonly flags;
+    private readonly inboxBySub;
+    private readonly prefsBySub;
+    private readonly webhooksByOrg;
+    private readonly deliveriesById;
+    private readonly jobs;
+    private readonly searchDocsByOrg;
+    private readonly importsByOrg;
+    private readonly pdfTemplates;
+    private seq;
+    constructor(now: () => number, getAuditEvents: () => FakeRecordedAuditEvent[]);
+    private nextId;
+    private nowIso;
+    addOrgMember(orgId: string, member: OrgMember): void;
+    handleAdminEnvironment(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse | null;
+    private handleAdminOrg;
+    handleNotifications(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse | null;
+    private handleWebhooks;
+    handleProcessing(request: FakeCustdRecordedRequest, url: URL): FakeCustdResponse | null;
+    private handlePdf;
+    private handleProcessingOrg;
+}

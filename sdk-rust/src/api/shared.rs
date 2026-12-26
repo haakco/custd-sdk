@@ -117,7 +117,7 @@ pub struct ReportingPackAllocationTarget {
 pub struct AppAuditEvent {
     /// The app's id for this event. Same content: duplicate; other content: 409.
     pub event_id: String,
-    /// Lowercase dot-separated name, such as message.read. Stored as app.<action>.
+    /// Lowercase dot-separated name. Stored as app.<action>.
     /// At most 64 characters.
     pub action: String,
     /// Lowercase dot-separated name. Stored as app.<resourceType>.
@@ -126,6 +126,21 @@ pub struct AppAuditEvent {
     pub outcome: AppAuditOutcome,
     /// When it happened. At most 31 days old and 5 minutes ahead.
     pub occurred_at: String,
+    /// Optional pseudonymous end-user subject id (no PII).
+    /// At most 128 characters.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub actor_subject: Option<String>,
+    /// Optional changed field names only. No values or PII.
+    /// At most 32 items.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub changed_fields: Vec<String>,
+    /// Optional organisation UUID for org-scoped audit reads.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub organisation_id: Option<String>,
     /// The app's id for the resource. No content or personal data.
     /// At most 256 characters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
