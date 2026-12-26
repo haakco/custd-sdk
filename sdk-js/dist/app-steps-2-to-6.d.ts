@@ -38,10 +38,12 @@ export declare class AppEntitlementsClient {
      * Cached entitlement check honoring `cacheTtlSeconds`.
      * On non-429 4xx HTTP errors (for example 401/403 revoked keys), never serves cache and throws immediately.
      * On transient availability failures (network errors, timeouts, HTTP 429 or 5xx), returns a previously
-     * cached decision with `reason: "stale_cache_unavailable"` if one exists, or fails closed by throwing on a
-     * cold cache miss.
+     * cached allow with `reason: "stale_cache_unavailable"`. Without one it throws: an expired denial says nothing
+     * about now. The cache holds at most 10,000 decisions.
      */
     checkCached(organisationId: string, body: EntitlementCheckRequest, options?: RequestOptions): Promise<EntitlementCheckResponse>;
+    /** Makes room by dropping expired decisions, then the oldest one. */
+    private remember;
     /** Cached boolean check for a single feature key using `checkCached`. */
     may(organisationId: string, feature: string, options?: RequestOptions): Promise<boolean>;
     clearCache(): void;

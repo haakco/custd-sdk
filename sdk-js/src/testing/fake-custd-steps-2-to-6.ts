@@ -1,5 +1,6 @@
 import type {
   AppPlan,
+  CommitCSVImportRequest,
   CreateCSVImportRequest,
   CreateKeyRequest,
   EntitlementCheckRequest,
@@ -50,11 +51,19 @@ const json = (status: number, body: unknown): FakeCustdResponse => ({
 
 const noContent = (): FakeCustdResponse => ({ status: 204, headers: {} });
 
-const notFound = (detail: string, request: FakeCustdRecordedRequest): FakeCustdResponse => ({
-  status: 404,
+const problem = (
+  status: number,
+  code: string,
+  detail: string,
+  request: FakeCustdRecordedRequest,
+): FakeCustdResponse => ({
+  status,
   headers: { "content-type": "application/problem+json" },
-  body: JSON.stringify({ status: 404, code: "not_found", detail, method: request.method, path: request.path }),
+  body: JSON.stringify({ status, code, detail, method: request.method, path: request.path }),
 });
+
+const notFound = (detail: string, request: FakeCustdRecordedRequest): FakeCustdResponse =>
+  problem(404, "not_found", detail, request);
 
 function splitPath(raw: string): string[] {
   const trimmed = raw.replace(/^\/+|\/+$/g, "");
@@ -752,6 +761,10 @@ export class FakeSteps2To6Router {
   ): FakeCustdResponse | null {
     if (sub.length === 2 && sub[0] === "search" && sub[1] === "documents" && request.method === "PUT") {
       const body = (request.json ?? {}) as IndexSearchDocumentsRequest;
+      if (body.documents?.some((doc) => !Array.isArray(doc.requiredPermissions))) {
+        const detail = "every document must set requiredPermissions; use [] to show it to the whole organisation";
+        return problem(422, "search_permissions_required", detail, request);
+      }
       let map = this.searchDocsByOrg.get(orgId);
       if (!map) {
         map = new Map();
@@ -791,13 +804,8 @@ export class FakeSteps2To6Router {
       const headers = lines.length > 0 ? lines[0].split(",") : [];
       const rows = lines.slice(1).map((line, idx) => {
         const vals = line.split(",");
-        const raw: Record<string, string> = {};
-        const mapped: Record<string, unknown> = {};
-        headers.forEach((h, j) => {
-          raw[h] = vals[j] ?? "";
-          mapped[h] = vals[j] ?? "";
-        });
-        return { rowNumber: idx + 1, raw, mapped, errors: [], valid: true };
+        const raw = Object.fromEntries(headers.map((h, j) => [h, vals[j] ?? ""]));
+        return { rowNumber: idx + 1, raw, mapped: {}, errors: [], valid: true };
       });
       const nowIso = this.nowIso();
       const detail: ImportDetail = {
@@ -814,6 +822,7 @@ export class FakeSteps2To6Router {
         createdAt: nowIso,
         updatedAt: nowIso,
       };
+      evaluateImport(detail);
       let map = this.importsByOrg.get(orgId);
       if (!map) {
         map = new Map();
@@ -831,6 +840,8 @@ export class FakeSteps2To6Router {
       if (!detail) return notFound("import not found", request);
       const body = (request.json ?? {}) as UpdateCSVMappingRequest;
       detail.mapping = body.mapping ?? {};
+      if (body.schema) detail.schema = body.schema;
+      evaluateImport(detail);
       detail.updatedAt = this.nowIso();
       return json(200, detail);
     }
@@ -840,14 +851,23 @@ export class FakeSteps2To6Router {
       const body = (request.json ?? {}) as PatchCSVRowsRequest;
       for (const patch of body.rows ?? []) {
         const row = detail.rows.find((r) => r.rowNumber === patch.rowNumber);
-        if (row) Object.assign(row.mapped, patch.values);
+        for (const [key, value] of Object.entries(patch.values)) {
+          if (row) row.raw[detail.mapping[key] ?? key] = value;
+        }
       }
+      evaluateImport(detail);
       detail.updatedAt = this.nowIso();
       return json(200, detail);
     }
     if (sub.length === 3 && sub[0] === "imports" && sub[2] === "commit" && request.method === "POST") {
       const detail = this.importsByOrg.get(orgId)?.get(sub[1]);
       if (!detail) return notFound("import not found", request);
+      if (detail.status === "committed" || detail.status === "undone") {
+        return problem(409, "invalid_import_state", "This import was already committed.", request);
+      }
+      if (detail.errorRows > 0 && !(request.json as CommitCSVImportRequest | null)?.skipInvalid) {
+        return problem(422, "import_has_errors", "The import has rows with errors.", request);
+      }
       const nowIso = this.nowIso();
       detail.status = "committed";
       detail.committedAt = nowIso;
@@ -863,6 +883,9 @@ export class FakeSteps2To6Router {
     if (sub.length === 3 && sub[0] === "imports" && sub[2] === "undo" && request.method === "POST") {
       const detail = this.importsByOrg.get(orgId)?.get(sub[1]);
       if (!detail) return notFound("import not found", request);
+      if (detail.status !== "committed") {
+        return problem(409, "invalid_import_state", "Only a committed import can be undone.", request);
+      }
       const nowIso = this.nowIso();
       detail.status = "undone";
       detail.undoneAt = nowIso;
@@ -895,6 +918,22 @@ export class FakeSteps2To6Router {
     }
     return null;
   }
+}
+
+/** Maps each row's columns to the schema's fields and checks the required ones, as Custd does. */
+function evaluateImport(detail: ImportDetail): void {
+  const mapped = Object.entries(detail.mapping).filter(([, source]) => source !== "");
+  const mapping = mapped.length > 0 ? mapped : detail.headers.map((header) => [header, header]);
+  const required = (detail.schema ?? []).filter((field) => field.required);
+  for (const row of detail.rows) {
+    row.mapped = Object.fromEntries(mapping.map(([field, source]) => [field, row.raw[source] ?? ""]));
+    row.errors = required
+      .filter((field) => String(row.mapped[field.name] ?? "").trim() === "")
+      .map((field) => ({ field: field.name, code: "required", message: `${field.name} is required` }));
+    row.valid = row.errors.length === 0;
+  }
+  detail.validRows = detail.rows.filter((row) => row.valid).length;
+  detail.errorRows = detail.rows.length - detail.validRows;
 }
 
 function resolveCandidateChannels(preferred: string[] | undefined): string[] {

@@ -4,11 +4,12 @@ const json = (status, body) => ({
     body: JSON.stringify(body),
 });
 const noContent = () => ({ status: 204, headers: {} });
-const notFound = (detail, request) => ({
-    status: 404,
+const problem = (status, code, detail, request) => ({
+    status,
     headers: { "content-type": "application/problem+json" },
-    body: JSON.stringify({ status: 404, code: "not_found", detail, method: request.method, path: request.path }),
+    body: JSON.stringify({ status, code, detail, method: request.method, path: request.path }),
 });
+const notFound = (detail, request) => problem(404, "not_found", detail, request);
 function splitPath(raw) {
     const trimmed = raw.replace(/^\/+|\/+$/g, "");
     return trimmed === "" ? [] : trimmed.split("/").map((p) => decodeURIComponent(p));
@@ -669,6 +670,10 @@ export class FakeSteps2To6Router {
     handleProcessingOrg(request, orgId, sub) {
         if (sub.length === 2 && sub[0] === "search" && sub[1] === "documents" && request.method === "PUT") {
             const body = (request.json ?? {});
+            if (body.documents?.some((doc) => !Array.isArray(doc.requiredPermissions))) {
+                const detail = "every document must set requiredPermissions; use [] to show it to the whole organisation";
+                return problem(422, "search_permissions_required", detail, request);
+            }
             let map = this.searchDocsByOrg.get(orgId);
             if (!map) {
                 map = new Map();
@@ -711,13 +716,8 @@ export class FakeSteps2To6Router {
             const headers = lines.length > 0 ? lines[0].split(",") : [];
             const rows = lines.slice(1).map((line, idx) => {
                 const vals = line.split(",");
-                const raw = {};
-                const mapped = {};
-                headers.forEach((h, j) => {
-                    raw[h] = vals[j] ?? "";
-                    mapped[h] = vals[j] ?? "";
-                });
-                return { rowNumber: idx + 1, raw, mapped, errors: [], valid: true };
+                const raw = Object.fromEntries(headers.map((h, j) => [h, vals[j] ?? ""]));
+                return { rowNumber: idx + 1, raw, mapped: {}, errors: [], valid: true };
             });
             const nowIso = this.nowIso();
             const detail = {
@@ -734,6 +734,7 @@ export class FakeSteps2To6Router {
                 createdAt: nowIso,
                 updatedAt: nowIso,
             };
+            evaluateImport(detail);
             let map = this.importsByOrg.get(orgId);
             if (!map) {
                 map = new Map();
@@ -752,6 +753,9 @@ export class FakeSteps2To6Router {
                 return notFound("import not found", request);
             const body = (request.json ?? {});
             detail.mapping = body.mapping ?? {};
+            if (body.schema)
+                detail.schema = body.schema;
+            evaluateImport(detail);
             detail.updatedAt = this.nowIso();
             return json(200, detail);
         }
@@ -762,9 +766,12 @@ export class FakeSteps2To6Router {
             const body = (request.json ?? {});
             for (const patch of body.rows ?? []) {
                 const row = detail.rows.find((r) => r.rowNumber === patch.rowNumber);
-                if (row)
-                    Object.assign(row.mapped, patch.values);
+                for (const [key, value] of Object.entries(patch.values)) {
+                    if (row)
+                        row.raw[detail.mapping[key] ?? key] = value;
+                }
             }
+            evaluateImport(detail);
             detail.updatedAt = this.nowIso();
             return json(200, detail);
         }
@@ -772,6 +779,12 @@ export class FakeSteps2To6Router {
             const detail = this.importsByOrg.get(orgId)?.get(sub[1]);
             if (!detail)
                 return notFound("import not found", request);
+            if (detail.status === "committed" || detail.status === "undone") {
+                return problem(409, "invalid_import_state", "This import was already committed.", request);
+            }
+            if (detail.errorRows > 0 && !request.json?.skipInvalid) {
+                return problem(422, "import_has_errors", "The import has rows with errors.", request);
+            }
             const nowIso = this.nowIso();
             detail.status = "committed";
             detail.committedAt = nowIso;
@@ -788,6 +801,9 @@ export class FakeSteps2To6Router {
             const detail = this.importsByOrg.get(orgId)?.get(sub[1]);
             if (!detail)
                 return notFound("import not found", request);
+            if (detail.status !== "committed") {
+                return problem(409, "invalid_import_state", "Only a committed import can be undone.", request);
+            }
             const nowIso = this.nowIso();
             detail.status = "undone";
             detail.undoneAt = nowIso;
@@ -818,6 +834,21 @@ export class FakeSteps2To6Router {
         }
         return null;
     }
+}
+/** Maps each row's columns to the schema's fields and checks the required ones, as Custd does. */
+function evaluateImport(detail) {
+    const mapped = Object.entries(detail.mapping).filter(([, source]) => source !== "");
+    const mapping = mapped.length > 0 ? mapped : detail.headers.map((header) => [header, header]);
+    const required = (detail.schema ?? []).filter((field) => field.required);
+    for (const row of detail.rows) {
+        row.mapped = Object.fromEntries(mapping.map(([field, source]) => [field, row.raw[source] ?? ""]));
+        row.errors = required
+            .filter((field) => String(row.mapped[field.name] ?? "").trim() === "")
+            .map((field) => ({ field: field.name, code: "required", message: `${field.name} is required` }));
+        row.valid = row.errors.length === 0;
+    }
+    detail.validRows = detail.rows.filter((row) => row.valid).length;
+    detail.errorRows = detail.rows.length - detail.validRows;
 }
 function resolveCandidateChannels(preferred) {
     const out = [];

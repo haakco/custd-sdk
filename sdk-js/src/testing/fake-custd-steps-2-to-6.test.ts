@@ -2,6 +2,15 @@ import { describe, expect, it, vi } from "vitest";
 import { CustdClient } from "../index.js";
 import { FakeCustd } from "./fake-custd.js";
 
+function clientOf(fake: FakeCustd): CustdClient {
+  return new CustdClient({
+    baseUrl: fake.apiBaseUrl,
+    getToken: () => "fake-token",
+    fetch: fake.fetch,
+    environmentId: fake.environmentId,
+  });
+}
+
 describe("AppClient Steps 2–6 with FakeCustd", () => {
   it("exercises teams, inbox, apiKeys, org audit, webhooks, jobs, plans/entitlements, flags, search, imports/csv, pdf", async () => {
     const fake = new FakeCustd();
@@ -135,6 +144,29 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     expect(pdf.byteSize).toBeGreaterThan(0);
   });
 
+  it("maps, checks, fixes and commits an import once, as Custd does", async () => {
+    const { imports } = clientOf(new FakeCustd()).app;
+    const { importId, errorRows } = await imports.create("org-1", {
+      filename: "tasks.csv",
+      csvContent: "Name,Owner\nPack boxes,Ada\n,Grace\n",
+      mapping: { title: "Name" },
+      schema: [{ name: "title", type: "string", required: true }],
+    });
+    expect(errorRows).toBe(1);
+    await expect(imports.commit("org-1", importId, { skipInvalid: false })).rejects.toMatchObject({
+      status: 422,
+      code: "import_has_errors",
+    });
+    await imports.patchRows("org-1", importId, { rows: [{ rowNumber: 2, values: { Name: "Call the bank" } }] });
+    const fixed = await imports.get("org-1", importId);
+    expect(fixed.rows.map((row) => row.mapped)).toEqual([{ title: "Pack boxes" }, { title: "Call the bank" }]);
+    await imports.commit("org-1", importId);
+    await expect(imports.commit("org-1", importId)).rejects.toMatchObject({
+      status: 409,
+      code: "invalid_import_state",
+    });
+  });
+
   it("never serves cache on 401/403 even when prior allow was cached", async () => {
     vi.useFakeTimers();
     try {
@@ -232,6 +264,46 @@ describe("AppClient Steps 2–6 with FakeCustd", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("reports an outage instead of an expired denial, and keeps at most 10,000 decisions", async () => {
+    vi.useFakeTimers();
+    try {
+      let calls = 0;
+      let up = true;
+      const client = new CustdClient({
+        baseUrl: "https://api.custd.test",
+        getToken: () => "fake-token",
+        fetch: (async () => {
+          calls += 1;
+          const body = { allowed: false, reason: "not_in_plan", planKey: "pro", status: "active", cacheTtlSeconds: 60 };
+          return new Response(JSON.stringify(up ? body : { status: 503 }), { status: up ? 200 : 503 });
+        }) as typeof fetch,
+        environmentId: "env-1",
+      });
+      const { entitlements } = client.app;
+      const check = (currentUsage: number) => entitlements.checkCached("org-1", { limitKey: "seats", currentUsage });
+
+      for (let usage = 0; usage <= 10_000; usage += 1) await check(usage);
+      calls = 0;
+      await check(10_000);
+      expect(calls).toBe(0);
+      await check(0);
+      expect(calls).toBe(1);
+
+      up = false;
+      vi.advanceTimersByTime(61_000);
+      await expect(check(10_000)).rejects.toMatchObject({ status: 503 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("refuses a search document that does not say who may see it", async () => {
+    const { search } = clientOf(new FakeCustd()).app;
+    const document = { docId: "d1", entityType: "note", title: "Plan", body: "Text", requiredPermissions: undefined };
+    const refused = search.indexDocuments("org-1", { documents: [document as never] });
+    await expect(refused).rejects.toMatchObject({ status: 422, code: "search_permissions_required" });
   });
 
   it("fails closed on 503 and network errors when cache is cold", async () => {
