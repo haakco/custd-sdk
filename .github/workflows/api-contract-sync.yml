@@ -109,6 +109,11 @@ jobs:
             bash tools/sdkgen/run.sh tools/sdkgen/generate.py && pnpm -C sdk-js run build
           } > "$RUNNER_TEMP/clients.txt" 2>&1 || clients_status=$?
           cat "$RUNNER_TEMP/clients.txt"
+          if [[ "$clients_status" != "0" ]]; then
+            # The build empties dist before it compiles, so a failed one would delete the released files.
+            rm -rf sdk-js/dist
+            git restore --source=origin/main --worktree -- sdk-js/dist
+          fi
           git add --all -- "${paths[@]}" sdk-go sdk-js sdk-php sdk-python sdk-rust tools/sdkgen/php-arguments.json
           if git diff --cached --quiet && ! git rev-parse --quiet --verify MERGE_HEAD > /dev/null; then
             echo "Pull request branch already holds this snapshot."
