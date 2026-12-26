@@ -21,6 +21,13 @@ export interface NativeTokenStore {
     load(account: string): Promise<NativeStoredTokens | undefined>;
     save(account: string, tokens: NativeStoredTokens): Promise<void>;
     clear(account: string): Promise<void>;
+    /**
+     * Waits a bounded time for the account's lock and resolves with the function that releases it.
+     * {@link NativeSignIn} holds it while it reads the login, exchanges its refresh token and saves
+     * the answer. A store that other processes can reach offers it, and the lock must not outlive a
+     * process that dies; a store without it is locked inside this process only.
+     */
+    lockAccount?(account: string): Promise<() => void>;
 }
 /** Tokens in process memory. Explicit opt-in only, for tests and embeddings that own storage. */
 export declare class MemoryNativeTokenStore implements NativeTokenStore {
@@ -40,6 +47,8 @@ export declare class KeychainNativeTokenStore implements NativeTokenStore {
     load(account: string): Promise<NativeStoredTokens | undefined>;
     save(account: string, tokens: NativeStoredTokens): Promise<void>;
     clear(account: string): Promise<void>;
+    /** The lock that every Custd SDK on this machine shares for the account. */
+    lockAccount(account: string): Promise<() => void>;
 }
 /** What a device-code sign-in shows the person: where to approve and the code to enter. */
 export type NativeDeviceInstructions = {

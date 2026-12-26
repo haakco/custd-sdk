@@ -2560,6 +2560,7 @@ from .native_sign_in import (
     NativeDeviceInstructions,
     NativeSignIn,
     NativeStoredTokens,
+    NativeTokenLocker,
     NativeTokenStore,
     Opener,
 )
@@ -4587,6 +4588,7 @@ __all__ = [
     "NativeSignIn",
     "NativeSignInBlock",
     "NativeStoredTokens",
+    "NativeTokenLocker",
     "NativeTokenStore",
     "NO_DATABASE_CODE",
     "normalize_compression",

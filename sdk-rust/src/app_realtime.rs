@@ -4,6 +4,7 @@
 //! listen-only grants for its clients. Clients subscribe on Custd's realtime
 //! WebSocket using those grants and refetch from the app's own API when told.
 
+use std::fmt;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -73,12 +74,21 @@ pub struct AppRealtimeGrantRequest {
 }
 
 /// Opaque listen-only grant handed to a browser or native client.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AppRealtimeGrant {
     pub token: String,
     /// RFC 3339 timestamp when the grant expires.
     pub expires_at: String,
+}
+
+impl fmt::Debug for AppRealtimeGrant {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("AppRealtimeGrant")
+            .field("token", &"<redacted>")
+            .field("expires_at", &self.expires_at)
+            .finish()
+    }
 }
 
 /// Event counts over the last hour and last 24 hours.

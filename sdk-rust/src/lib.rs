@@ -177,7 +177,7 @@ pub use http_endpoint_timing::{
     status_class_from_code,
 };
 pub use native_sign_in::{
-    KeyringTokenStore, MemoryTokenStore, NativeSignIn, StoredTokens, TokenStore,
+    KeyringTokenStore, MemoryTokenStore, NativeSignIn, StoredTokens, TokenStore, TokenStoreLock,
 };
 pub use org_db_router::{
     DEFAULT_HOSTING_DATABASE_CREDENTIALS_DIR, DEFAULT_ORG_DB_IDLE_TTL,
@@ -265,8 +265,8 @@ pub use protected_domains::{
 };
 #[cfg(feature = "realtime")]
 pub use realtime::{
-    APP_REALTIME_PATH, ChannelChange, RealtimeChannelConfig, RealtimeChannelSubscriber,
-    app_realtime_url,
+    APP_REALTIME_PATH, ChannelChange, RealtimeChannelConfig, RealtimeChannelState,
+    RealtimeChannelSubscriber, app_realtime_url,
 };
 pub use resource_usage::{
     ResourceUsageReading, ResourceUsageStopper, ResourceUsageWatch, watch_resource_usage,

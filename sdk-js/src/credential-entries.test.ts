@@ -1,3 +1,5 @@
+import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CredentialEntries } from "./credential-entries.js";
 import { KeychainNativeTokenStore } from "./native-sign-in.js";
@@ -25,10 +27,34 @@ class LimitedStore {
     },
   });
 
+  /** Runs before one write, as another process would. */
+  beforeWrite: { at: number; run: () => void } | undefined;
+
   #countWrite(): void {
+    const hook = this.beforeWrite;
+    if (hook && this.writes + 1 >= hook.at) {
+      this.beforeWrite = undefined;
+      hook.run();
+    }
     this.writes += 1;
     if (this.stopAt > 0 && this.writes >= this.stopAt) throw new Error("credential store stopped");
   }
+}
+
+/** The save of v3.203.0 for a large credential, which takes no lock. */
+function saveAsV3203(store: LimitedStore, credential: string): void {
+  const stored = store.open(ACCOUNT).getPassword() ?? "{}";
+  const [slot, replaced] = (JSON.parse(stored) as { slot?: string }).slot === "a" ? ["b", "a"] : ["a", "b"];
+  const encoded = Buffer.from(credential).toString("base64");
+  const parts = Math.ceil(encoded.length / 1200);
+  for (let index = 0; index < parts; index += 1) {
+    store.open(`${ACCOUNT}#${slot}#${index}`).setPassword(encoded.slice(index * 1200, (index + 1) * 1200));
+  }
+  const sha256 = createHash("sha256").update(encoded).digest("hex");
+  store.open(ACCOUNT).setPassword(JSON.stringify({ slot, parts, sha256 }));
+  let count = 0;
+  while (store.open(`${ACCOUNT}#${replaced}#${count}`).getPassword() !== null) count += 1;
+  for (let index = count - 1; index >= 0; index -= 1) store.open(`${ACCOUNT}#${replaced}#${index}`).deletePassword();
 }
 
 const keyring = vi.hoisted(() => ({ open: (_account: string): unknown => undefined }));
@@ -85,17 +111,36 @@ describe("CredentialEntries", () => {
     }
   });
 
+  it("is safe against an earlier version saving at the same time", () => {
+    const save = (to: LimitedStore, credential: string) => entries(to).save(credential);
+    for (const [first, paused, other] of [
+      [save, save, saveAsV3203],
+      [save, saveAsV3203, save],
+      [saveAsV3203, save, saveAsV3203],
+      [saveAsV3203, saveAsV3203, save],
+    ] as const) {
+      for (let hookAt = 1, finished = false; !finished; hookAt += 1) {
+        const shared = new LimitedStore();
+        first(shared, large("0"));
+        shared.beforeWrite = { at: shared.writes + hookAt, run: () => other(shared, large("2")) };
+        paused(shared, large("1"));
+        finished = shared.beforeWrite !== undefined;
+        expect([large("1"), large("2")].includes(entries(shared).load() ?? ""), `paused at write ${hookAt}`).toBe(true);
+      }
+    }
+  });
+
   it("reads a credential with a damaged part as signed out", () => {
     entries(store).save(large("a"));
-    store.values.set(`${ACCOUNT}#a#1`, "mixed");
+    store.values.set(`${ACCOUNT}#c#1`, "mixed");
     expect(entries(store).load()).toBeUndefined();
-    store.values.delete(`${ACCOUNT}#a#1`);
+    store.values.delete(`${ACCOUNT}#c#1`);
     expect(entries(store).load()).toBeUndefined();
   });
 
   it("lets the keychain store keep a token larger than one entry", async () => {
     const keychain = new KeychainNativeTokenStore("custd-sdk-test");
-    const tokens = { accessToken: "t".repeat(4096), refreshToken: "rt", expiresAtMs: 7 };
+    const tokens = { accessToken: "t".repeat(4096), refreshToken: "rt", expiresAtMs: 7000 };
     await keychain.save(ACCOUNT, tokens);
     expect(await keychain.load(ACCOUNT)).toEqual(tokens);
     await keychain.clear(ACCOUNT);

@@ -57,6 +57,8 @@ export type UseChannelOptions<T> = {
     safetyPollIntervalMs?: number;
     /** Maximum polling backoff when loads fail. Default 60000ms. */
     maxBackoffMs?: number;
+    /** How long a load may take before it is aborted, shown as an error and retried. Default 30000ms. */
+    loadTimeoutMs?: number;
     /** Optional `watchChannel` override, such as `createFakeRealtimeChannel().watchChannel` in tests. */
     watchChannel?: (options: WatchChannelOptions) => AppChannelWatchHandle;
 };

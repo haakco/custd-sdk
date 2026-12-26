@@ -5,9 +5,13 @@
 //! is split across numbered part entries.
 //!
 //! The account's own entry is the commit point. It holds either the credential itself or a
-//! manifest naming one of two slots and the checksum of its parts. A save writes the slot the
-//! manifest does not name and only then replaces the manifest, so a crash at any moment leaves
-//! the old credential or the new one, never a mix.
+//! manifest naming a slot and the checksum of its parts. A save writes the slot the manifest does
+//! not name and only then replaces the manifest, so a crash at any moment leaves the old
+//! credential or the new one, never a mix.
+//!
+//! Savers hold the account's lock ([`super::credential_lock`]). Version 3.203.0 has no lock and
+//! may be writing either of its slots at any moment, so a save never writes or removes those;
+//! only clearing the credential does.
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -15,7 +19,8 @@ use ring::digest::{SHA256, digest};
 use serde::{Deserialize, Serialize};
 
 const MAX_ENTRY_LENGTH: usize = 1200;
-const SLOTS: [&str; 2] = ["a", "b"];
+const SLOTS: [&str; 2] = ["c", "d"];
+const LEGACY_SLOTS: [&str; 2] = ["a", "b"];
 /// Covers a load that meets another process replacing the credential.
 const LOAD_ATTEMPTS: usize = 3;
 
@@ -84,6 +89,7 @@ pub(super) fn clear(entries: &impl CredentialEntries, account: &str) -> keyring:
     entries.remove(account)?;
     SLOTS
         .iter()
+        .chain(&LEGACY_SLOTS)
         .try_for_each(|slot| clear_slot(entries, account, slot))
 }
 
@@ -286,7 +292,7 @@ mod tests {
     fn credential_with_a_damaged_part_reads_as_signed_out() {
         let entries = LimitedEntries::default();
         save(&entries, ACCOUNT, &large("a")).unwrap();
-        let part = part_account(ACCOUNT, "a", 1);
+        let part = part_account(ACCOUNT, "c", 1);
         entries
             .values
             .borrow_mut()
@@ -294,5 +300,88 @@ mod tests {
         assert!(load(&entries, ACCOUNT).unwrap().is_none());
         entries.values.borrow_mut().remove(&part);
         assert!(load(&entries, ACCOUNT).unwrap().is_none());
+    }
+
+    /// Runs `hook` before the `hook_at`-th write, as another process would.
+    struct HookedEntries<'a> {
+        inner: &'a LimitedEntries,
+        hook_at: Cell<usize>,
+        hook: &'a dyn Fn(),
+    }
+
+    impl HookedEntries<'_> {
+        fn before_write(&self) {
+            self.hook_at.set(self.hook_at.get().wrapping_sub(1));
+            if self.hook_at.get() == 0 {
+                (self.hook)();
+            }
+        }
+    }
+
+    impl CredentialEntries for HookedEntries<'_> {
+        fn get(&self, account: &str) -> keyring::Result<Option<String>> {
+            self.inner.get(account)
+        }
+
+        fn set(&self, account: &str, value: &str) -> keyring::Result<()> {
+            self.before_write();
+            self.inner.set(account, value)
+        }
+
+        fn remove(&self, account: &str) -> keyring::Result<()> {
+            self.before_write();
+            self.inner.remove(account)
+        }
+    }
+
+    /// The save of v3.203.0, which takes no lock.
+    fn save_as_v3203(entries: &impl CredentialEntries, credential: &str) {
+        let stored = entries.get(ACCOUNT).unwrap().unwrap_or_default();
+        let (slot, replaced) = match parse_manifest(&stored) {
+            Some(manifest) if manifest.slot == "a" => ("b", "a"),
+            _ => ("a", "b"),
+        };
+        let manifest = write_parts(entries, ACCOUNT, slot, credential).unwrap();
+        entries.set(ACCOUNT, &manifest).unwrap();
+        clear_slot(entries, ACCOUNT, replaced).unwrap();
+    }
+
+    #[test]
+    fn save_is_safe_against_an_earlier_version_saving_at_the_same_time() {
+        let store = |entries: &HookedEntries<'_>, earlier: bool, letter: &str| {
+            if earlier {
+                save_as_v3203(entries, &large(letter));
+            } else {
+                save(entries, ACCOUNT, &large(letter)).unwrap();
+            }
+        };
+        for (first_is_earlier, paused_is_earlier) in
+            [(false, false), (false, true), (true, false), (true, true)]
+        {
+            for hook_at in 1.. {
+                let inner = LimitedEntries::default();
+                let plain = HookedEntries {
+                    inner: &inner,
+                    hook_at: Cell::new(0),
+                    hook: &|| {},
+                };
+                store(&plain, first_is_earlier, "0");
+                let paused = HookedEntries {
+                    inner: &inner,
+                    hook_at: Cell::new(hook_at),
+                    hook: &|| store(&plain, !paused_is_earlier, "2"),
+                };
+                store(&paused, paused_is_earlier, "1");
+                let loaded = load(&inner, ACCOUNT).unwrap();
+                assert!(
+                    loaded == Some(large("1")) || loaded == Some(large("2")),
+                    "lost at write {hook_at}: first {first_is_earlier}, paused {paused_is_earlier}"
+                );
+                let finished = paused.hook_at.get() > 0 && paused.hook_at.get() <= hook_at;
+                if finished {
+                    break;
+                }
+            }
+        }
     }
 }

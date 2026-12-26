@@ -8,12 +8,17 @@ import { createHash } from "node:crypto";
 // is split across numbered part entries.
 //
 // The account's own entry is the commit point. It holds either the credential itself or a
-// manifest naming one of two slots and the checksum of its parts. A save writes the slot the
-// manifest does not name and only then replaces the manifest, so a crash at any moment leaves
-// the old credential or the new one, never a mix.
+// manifest naming a slot and the checksum of its parts. A save writes the slot the manifest does
+// not name and only then replaces the manifest, so a crash at any moment leaves the old
+// credential or the new one, never a mix.
+//
+// Savers hold the account's lock (credential-lock.ts). Version 3.203.0 has no lock and may be
+// writing either of its slots at any moment, so a save never writes or removes those; only
+// clearing the credential does.
 
 const MAX_ENTRY_LENGTH = 1200;
-const SLOTS = ["a", "b"] as const;
+const SLOTS = ["c", "d"] as const;
+const LEGACY_SLOTS = ["a", "b"] as const;
 /** Covers a load that meets another process replacing the credential. */
 const LOAD_ATTEMPTS = 3;
 
@@ -68,7 +73,7 @@ export class CredentialEntries {
   /** Removes the credential and every part of it. */
   clear(): void {
     this.#remove(this.#open(this.#account));
-    for (const slot of SLOTS) this.#clearSlot(slot);
+    for (const slot of [...SLOTS, ...LEGACY_SLOTS]) this.#clearSlot(slot);
   }
 
   #join(manifest: Manifest): string | undefined {

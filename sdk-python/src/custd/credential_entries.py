@@ -5,9 +5,13 @@ stores that write UTF-16. A token signed with a 4096-bit key is larger, so a lar
 is split across numbered part entries.
 
 The account's own entry is the commit point. It holds either the credential itself or a
-manifest naming one of two slots and the checksum of its parts. A save writes the slot the
-manifest does not name and only then replaces the manifest, so a crash at any moment leaves
-the old credential or the new one, never a mix.
+manifest naming a slot and the checksum of its parts. A save writes the slot the manifest does
+not name and only then replaces the manifest, so a crash at any moment leaves the old
+credential or the new one, never a mix.
+
+Savers hold the account's lock (credential_lock). Version 3.203.0 has no lock and may be
+writing either of its slots at any moment, so a save never writes or removes those; only
+clearing the credential does.
 """
 
 from __future__ import annotations
@@ -20,7 +24,8 @@ from dataclasses import asdict, dataclass
 from typing import Any, Protocol
 
 _MAX_ENTRY_LENGTH = 1200
-_SLOTS = ("a", "b")
+_SLOTS = ("c", "d")
+_LEGACY_SLOTS = ("a", "b")
 # Covers a load that meets another process replacing the credential.
 _LOAD_ATTEMPTS = 3
 
@@ -83,7 +88,7 @@ class CredentialEntries:
     def clear(self) -> None:
         """Remove the credential and every part of it."""
         self._remove(self._account)
-        for slot in _SLOTS:
+        for slot in _SLOTS + _LEGACY_SLOTS:
             self._clear_slot(slot)
 
     def _join(self, manifest: _Manifest) -> str | None:
@@ -140,6 +145,7 @@ def _parse_manifest(stored: str) -> _Manifest | None:
         value: Any = json.loads(stored)
     except ValueError:
         return None
-    if not isinstance(value, dict) or "parts" not in value:
-        return None
-    return _Manifest(slot=str(value["slot"]), parts=int(value["parts"]), sha256=str(value["sha256"]))
+    match value:
+        case {"slot": str(slot), "parts": int(parts), "sha256": str(sha256)}:
+            return _Manifest(slot=slot, parts=parts, sha256=sha256)
+    return None

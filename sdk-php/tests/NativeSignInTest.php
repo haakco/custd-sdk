@@ -437,7 +437,7 @@ final class NativeSignInTest extends TestCase
         $store->clear('native-client-1');
         self::assertNull($store->load('native-client-1'));
 
-        unlink($path);
+        array_map(unlink(...), glob(dirname($path) . '/*') ?: []);
         rmdir(dirname($path));
     }
 }

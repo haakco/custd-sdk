@@ -46,6 +46,8 @@ export declare class AppPushChannel {
     private retries;
     private retryTimer;
     private stableTimer;
+    private readyTimer;
+    private maxSubscriptions;
     private connectingGrant;
     private nextName;
     constructor(url: string, createSocket: AppWebSocketFactory, random?: () => number);
@@ -61,22 +63,31 @@ export declare class AppPushChannel {
     private disconnect;
     private receive;
     private receiveChannelFrame;
+    /** Subscribes waiting channels while the connection has places; the rest keep polling. */
+    private fillPlaces;
     private subscribeChannel;
     private renewChannel;
     private ensureGrant;
     private scheduleRenew;
     private scheduleExpiredGrantRetry;
     private scheduleRenewRetry;
+    /** Gives the channel's place to a waiting one and asks for it again, with a new grant, later. */
     private scheduleGrantRetry;
+    private scheduleLimitedRetry;
+    private schedulePlaceRetry;
     private closed;
     private scheduleReconnect;
     private reconnectDelay;
+    private slowRetryDelay;
+    /** How long no channel may subscribe; the server closes a connection without subscriptions. */
+    private limitedForMs;
     /**
      * Forgets earlier failures only once a subscribed connection has stayed open. A server that
      * accepts a connection and then closes it would otherwise be retried at full speed for ever.
      */
     private startStableTimer;
     private clearStableTimer;
+    private clearReadyTimer;
     private boundedBackoffDelay;
     private jitteredDelay;
     private detachSocketHandlers;
@@ -92,3 +103,5 @@ export declare class AppPushChannel {
 export declare function appRealtimeUrl(apiBaseUrl: string): string;
 /** The global WebSocket as a factory, or undefined where there is none. */
 export declare function globalWebSocketFactory(): AppWebSocketFactory | undefined;
+/** Runs the work and rejects when it throws, fails or takes too long. */
+export declare function withinTime<T>(limitMs: number, work: () => T | Promise<T>): Promise<T>;

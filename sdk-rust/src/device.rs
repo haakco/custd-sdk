@@ -224,7 +224,7 @@ enum PollOutcome {
 impl DeviceLogin {
     /// Runs the login. `announce` receives the code to show once the provider issues it.
     pub fn run(&self, announce: impl FnOnce(&DeviceInstructions)) -> Result<DeviceToken> {
-        self.run_with(&UreqTransport::new(), &SystemClock, announce)
+        self.run_with(&UreqTransport::new(), &SystemClock, None, announce)
     }
 
     /// Exchanges a refresh token with the same issuer, public client and audience used at login.
@@ -279,14 +279,20 @@ impl DeviceLogin {
         Err(error)
     }
 
+    /// `published_endpoint` is the device authorization endpoint of an app's registration. It
+    /// goes before the one in the issuer's metadata, which may name none.
     pub(crate) fn run_with(
         &self,
         transport: &dyn Transport,
         clock: &dyn Clock,
+        published_endpoint: Option<&str>,
         announce: impl FnOnce(&DeviceInstructions),
     ) -> Result<DeviceToken> {
         let origin = self.issuer_origin()?;
-        let metadata = self.discover(transport, &origin)?;
+        let mut metadata = self.discover(transport, &origin)?;
+        if let Some(endpoint) = published_endpoint.filter(|endpoint| !endpoint.is_empty()) {
+            metadata.device_authorization_endpoint = endpoint.to_owned();
+        }
         let authorization = self.authorize(transport, &metadata, &origin)?;
         let expires_in = Duration::from_secs(authorization.expires_in as u64);
         let deadline = clock.now() + expires_in;

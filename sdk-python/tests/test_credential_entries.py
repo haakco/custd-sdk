@@ -1,11 +1,14 @@
 from __future__ import annotations
 
+import json
 import sys
 import types
 import unittest
+from collections.abc import Callable
+from dataclasses import asdict
 from unittest import mock
 
-from custd.credential_entries import CredentialEntries
+from custd.credential_entries import CredentialEntries, _parse_manifest
 from custd.native_sign_in import KeyringNativeTokenStore, NativeStoredTokens
 
 ACCOUNT = "client"
@@ -41,6 +44,30 @@ class LimitedKeyring(types.ModuleType):
         self.writes += 1
         if self.stop_at and self.writes >= self.stop_at:
             raise StoppedError
+
+
+class HookedKeyring(LimitedKeyring):
+    """A keyring that runs a hook before one write, as another process would."""
+
+    hook_at = 0
+    hook: Callable[[], None] | None = None
+
+    def _count_write(self) -> None:
+        hook = self.hook
+        if hook is not None and self.writes + 1 >= self.hook_at:
+            self.hook = None
+            hook()
+        super()._count_write()
+
+
+def save_as_v3203(keyring: LimitedKeyring, credential: str) -> None:
+    """The save of v3.203.0, which takes no lock."""
+    store = entries(keyring)
+    current = _parse_manifest(keyring.values.get(ACCOUNT, ""))
+    slot, replaced = ("b", "a") if current is not None and current.slot == "a" else ("a", "b")
+    manifest = store._write_parts(slot, credential)
+    keyring.set_password("", ACCOUNT, json.dumps(asdict(manifest)))
+    store._clear_slot(replaced)
 
 
 def large(letter: str) -> str:
@@ -90,11 +117,30 @@ class CredentialEntriesTest(unittest.TestCase):
         for damaged in ("mixed", None):
             keyring = LimitedKeyring()
             entries(keyring).save(large("a"))
-            del keyring.values[f"{ACCOUNT}#a#1"]
+            del keyring.values[f"{ACCOUNT}#c#1"]
             if damaged is not None:
-                keyring.values[f"{ACCOUNT}#a#1"] = damaged
+                keyring.values[f"{ACCOUNT}#c#1"] = damaged
             with self.subTest(damaged=damaged):
                 self.assertIsNone(entries(keyring).load())
+
+    def test_save_is_safe_against_an_earlier_version_saving_at_the_same_time(self) -> None:
+        def save(keyring: LimitedKeyring, credential: str) -> None:
+            entries(keyring).save(credential)
+
+        for paused, other in ((save, save_as_v3203), (save_as_v3203, save)):
+            for first in (save, save_as_v3203):
+                hook_at = 0
+                finished = False
+                while not finished:
+                    hook_at += 1
+                    keyring = HookedKeyring()
+                    first(keyring, large("0"))
+                    keyring.hook_at = keyring.writes + hook_at
+                    keyring.hook = lambda keyring=keyring, other=other: other(keyring, large("2"))
+                    paused(keyring, large("1"))
+                    finished = keyring.hook is not None
+                    with self.subTest(paused=paused, first=first, hook_at=hook_at):
+                        self.assertIn(entries(keyring).load(), (large("1"), large("2")))
 
 
 class KeyringNativeTokenStoreTest(unittest.TestCase):

@@ -1,8 +1,11 @@
 declare module "node:fs" {
+  export const constants: { O_CREAT: number; O_NONBLOCK: number; O_RDWR: number };
+  export function closeSync(file: number): void;
   export function existsSync(path: string): boolean;
   export function existsSync(path: URL): boolean;
   export function mkdirSync(path: string, options?: { recursive?: boolean; mode?: number }): string | undefined;
   export function mkdtempSync(prefix: string): string;
+  export function openSync(path: string, flags: number, mode: number): number;
   export function readFileSync(path: URL): Buffer;
   export function readFileSync(path: URL, encoding: string): string;
   export function readFileSync(path: string, encoding: string): string;
@@ -22,7 +25,27 @@ declare module "node:buffer" {
 }
 
 declare module "node:os" {
+  export function homedir(): string;
   export function tmpdir(): string;
+}
+
+declare module "node:process" {
+  const process: { platform: string; execPath: string };
+  export default process;
+}
+
+declare module "node:child_process" {
+  export interface ChildProcess {
+    stdout: { once(event: "data", listener: (data: Uint8Array) => void): void };
+    kill(signal: string): boolean;
+    once(event: "error", listener: (error: Error) => void): void;
+    once(event: "exit", listener: (code: number | null) => void): void;
+  }
+  export function spawn(
+    command: string,
+    args: string[],
+    options: { stdio: ("ignore" | "pipe" | "inherit" | number)[] },
+  ): ChildProcess;
 }
 
 declare module "node:path" {

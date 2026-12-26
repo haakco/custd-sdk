@@ -314,4 +314,49 @@ describe("watchChannel and grant-backed AppPushChannel", () => {
     expect(socket.readyState).toBe(3);
     expect(socket.closeCode).toBe(1000);
   });
+
+  it("retries a failed load soon while push is live", async () => {
+    let failing = false;
+    const onChange = vi.fn(async () => {
+      if (failing) throw new Error("bad gateway");
+    });
+    const handle = watchChannel({
+      channel: "run.42",
+      apiBaseUrl: API,
+      webSocket: webSocketFactory,
+      getGrant: async () => makeGrant("v1.grant", 3_600_000),
+      onChange,
+    });
+    const socket = await handshakeNewest(1);
+    failing = true;
+    socket.receive({ type: "channel.changed", subscription: "c1", channel: "run.42", revision: 2 });
+    await vi.advanceTimersByTimeAsync(0);
+    failing = false;
+    onChange.mockClear();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    // Loaded again: back to the slow safety poll.
+    await vi.advanceTimersByTimeAsync(59_000);
+    expect(onChange).toHaveBeenCalledTimes(1);
+    handle.stop();
+  });
+
+  it("gives up on a load that never settles and loads again", async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const handle = watchChannel({
+      channel: "run.42",
+      webSocket: null,
+      loadTimeoutMs: 20_000,
+      getGrant: async () => makeGrant("v1.grant", 60_000),
+      onChange: (_event, signal) => {
+        signals.push(signal);
+        return signals.length === 1 ? new Promise<void>(() => undefined) : undefined;
+      },
+    });
+    await vi.advanceTimersByTimeAsync(19_999);
+    expect(signals.map((signal) => signal?.aborted)).toEqual([false]);
+    await vi.advanceTimersByTimeAsync(10_001);
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true, false]);
+    handle.stop();
+  });
 });
