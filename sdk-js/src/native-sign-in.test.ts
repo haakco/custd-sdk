@@ -239,6 +239,7 @@ describe("NativeSignIn", () => {
     const inner = new MemoryNativeTokenStore();
     const saves: string[] = [];
     const clears: string[] = [];
+    let probeLength = 0;
     const concurrent: NativeStoredTokens = {
       accessToken: "at-concurrent",
       refreshToken: "rt-concurrent",
@@ -249,7 +250,8 @@ describe("NativeSignIn", () => {
       save: async (account: string, tokens: NativeStoredTokens) => {
         saves.push(account);
         await inner.save(account, tokens);
-        if (tokens.accessToken === "probe") {
+        if (tokens.accessToken.startsWith("probe")) {
+          probeLength = tokens.accessToken.length;
           await inner.save(CLIENT_ID, concurrent);
         }
       },
@@ -265,5 +267,7 @@ describe("NativeSignIn", () => {
     expect(saves).not.toContain(CLIENT_ID);
     expect(clears).not.toContain(CLIENT_ID);
     expect(await inner.load(`${CLIENT_ID}-probe`)).toBeUndefined();
+    // A token signed with a 4096-bit key is over 3000 characters.
+    expect(probeLength).toBeGreaterThanOrEqual(4096);
   });
 });
