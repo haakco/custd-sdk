@@ -24,6 +24,7 @@ final readonly class EnvironmentServerCredentialSummary
         public ?string $environmentId = null,
         public array $scopes = [],
         public array $services = [],
+        public ?string $expiresAt = null,
     ) {
     }
 
@@ -36,6 +37,7 @@ final readonly class EnvironmentServerCredentialSummary
             Fields::optionalString($payload, 'environmentId'),
             Fields::optionalStrings($payload, 'scopes') ?? [],
             Fields::optionalStrings($payload, 'services') ?? [],
+            Fields::optionalString($payload, 'expiresAt'),
         );
     }
 }

@@ -3393,6 +3393,30 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/campaign-email/archives/acme/{U}",
         lambda c: c.admin.campaign_email.get_message_archive("acme", U),
     ),
+    "notification-api GET /api/v1/campaign-email/archives/{companySlug}/export": RouteCase(
+        "/api/v1/campaign-email/archives/acme/export",
+        lambda c: c.admin.campaign_email.export_message_archives("acme", recipient="a@example.test", delivery_uuid=U),
+    ),
+    "notification-api POST /campaign-email/confirmations/{companySlug}": RouteCase(
+        "/campaign-email/confirmations/acme",
+        lambda c: c.admin.campaign_email.request_confirmation("acme", {"email": "a@example.test"}),
+    ),
+    "admin-api GET /api/v1/approvals": RouteCase("/api/v1/approvals", lambda c: c.admin.mcp_approvals.list()),
+    "admin-api GET /api/v1/approvals/{approvalUuid}": RouteCase(
+        f"/api/v1/approvals/{U}", lambda c: c.admin.mcp_approvals.get(U)
+    ),
+    "admin-api POST /api/v1/approvals/{approvalUuid}/approve": RouteCase(
+        f"/api/v1/approvals/{U}/approve", lambda c: c.admin.mcp_approvals.approve(U, {"proof": "p1"})
+    ),
+    "admin-api POST /api/v1/approvals/{approvalUuid}/proof": RouteCase(
+        f"/api/v1/approvals/{U}/proof", lambda c: c.admin.mcp_approvals.start_proof(U)
+    ),
+    "admin-api POST /api/v1/approvals/{approvalUuid}/refuse": RouteCase(
+        f"/api/v1/approvals/{U}/refuse", lambda c: c.admin.mcp_approvals.refuse(U)
+    ),
+    "admin-api POST /api/v1/admin/users/{userUuid}/reset-sign-in": RouteCase(
+        f"/api/v1/admin/users/{U}/reset-sign-in", lambda c: c.admin.users.reset_sign_in(U)
+    ),
     "notification-api POST /api/v1/campaign-email/archives/{companySlug}/erase": RouteCase(
         "/api/v1/campaign-email/archives/acme/erase",
         lambda c: c.admin.campaign_email.erase_message_archives("acme", {"deliveryUuid": U}),
@@ -3739,53 +3763,69 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/files/environments/{U}/buckets/{U}/credentials/{U}",
         lambda c: c.files.revoke_bucket_credential(U, U, U),
     ),
-    # App Notifications (11 ops)
-    "notification-api POST /v1/app-notifications/{slug}/templates": RouteCase(
-        "/v1/app-notifications/meridian/templates",
+    # App Notifications (16 ops)
+    "notification-api POST /v1/notifications/environments/{environmentId}/templates": RouteCase(
+        f"/v1/notifications/environments/{U}/templates",
         lambda c: c.app_notifications.create_app_notification_template(
-            "meridian",
+            U,
             {"templateKey": "welcome", "channel": "email", "bodyTemplate": "Hi", "declaredVariables": []},
         ),
     ),
-    "notification-api GET /v1/app-notifications/{slug}/templates": RouteCase(
-        "/v1/app-notifications/meridian/templates",
-        lambda c: c.app_notifications.list_app_notification_templates("meridian"),
+    "notification-api GET /v1/notifications/environments/{environmentId}/templates": RouteCase(
+        f"/v1/notifications/environments/{U}/templates",
+        lambda c: c.app_notifications.list_app_notification_templates(U),
     ),
-    "notification-api GET /v1/app-notifications/{slug}/templates/{templateKey}": RouteCase(
-        "/v1/app-notifications/meridian/templates/welcome",
-        lambda c: c.app_notifications.get_app_notification_template("meridian", "welcome", version=1),
+    "notification-api GET /v1/notifications/environments/{environmentId}/templates/{templateKey}": RouteCase(
+        f"/v1/notifications/environments/{U}/templates/welcome",
+        lambda c: c.app_notifications.get_app_notification_template(U, "welcome", version=1),
     ),
-    "notification-api GET /v1/app-notifications/{slug}/templates/{templateKey}/versions/{version}": RouteCase(
-        "/v1/app-notifications/meridian/templates/welcome/versions/1",
-        lambda c: c.app_notifications.get_app_notification_template_version("meridian", "welcome", 1),
+    "notification-api GET /v1/notifications/environments/{environmentId}/templates/{templateKey}/versions/{version}": (
+        RouteCase(
+            f"/v1/notifications/environments/{U}/templates/welcome/versions/1",
+            lambda c: c.app_notifications.get_app_notification_template_version(U, "welcome", 1),
+        )
     ),
-    "notification-api POST /v1/app-notifications/{slug}/preview": RouteCase(
-        "/v1/app-notifications/meridian/preview",
-        lambda c: c.app_notifications.preview_app_notification_template("meridian", {"templateKey": "welcome"}),
+    "notification-api POST /v1/notifications/environments/{environmentId}/preview": RouteCase(
+        f"/v1/notifications/environments/{U}/preview",
+        lambda c: c.app_notifications.preview_app_notification_template(U, {"templateKey": "welcome"}),
     ),
-    "notification-api POST /v1/app-notifications/{slug}/templates/{templateKey}/preview": RouteCase(
-        "/v1/app-notifications/meridian/templates/welcome/preview",
-        lambda c: c.app_notifications.preview_app_notification_template_by_key("meridian", "welcome", {}),
+    "notification-api POST /v1/notifications/environments/{environmentId}/templates/{templateKey}/preview": RouteCase(
+        f"/v1/notifications/environments/{U}/templates/welcome/preview",
+        lambda c: c.app_notifications.preview_app_notification_template_by_key(U, "welcome", {}),
     ),
-    "notification-api GET /v1/app-notifications/{slug}/sms-provider": RouteCase(
-        "/v1/app-notifications/meridian/sms-provider",
-        lambda c: c.app_notifications.get_app_sms_provider("meridian"),
+    "notification-api GET /v1/notifications/environments/{environmentId}/sms-provider": RouteCase(
+        f"/v1/notifications/environments/{U}/sms-provider",
+        lambda c: c.app_notifications.get_app_sms_provider(U),
     ),
-    "notification-api PUT /v1/app-notifications/{slug}/sms-provider": RouteCase(
-        "/v1/app-notifications/meridian/sms-provider",
-        lambda c: c.app_notifications.upsert_app_sms_provider("meridian", {"providerSlug": "bulksms", "secretId": U}),
+    "notification-api PUT /v1/notifications/environments/{environmentId}/sms-provider": RouteCase(
+        f"/v1/notifications/environments/{U}/sms-provider",
+        lambda c: c.app_notifications.upsert_app_sms_provider(U, {"providerSlug": "bulksms", "secretId": U}),
     ),
-    "notification-api POST /v1/app-notifications/{slug}/send": RouteCase(
-        "/v1/app-notifications/meridian/send",
-        lambda c: c.app_notifications.send_app_notification("meridian", {"templateKey": "welcome", "sourceKey": "s1"}),
+    "notification-api POST /v1/notifications/environments/{environmentId}/send": RouteCase(
+        f"/v1/notifications/environments/{U}/send",
+        lambda c: c.app_notifications.send_app_notification(U, {"templateKey": "welcome", "sourceKey": "s1"}),
     ),
-    "notification-api POST /v1/app-notifications/{slug}/cancel": RouteCase(
-        "/v1/app-notifications/meridian/cancel",
-        lambda c: c.app_notifications.cancel_app_notification("meridian", {"sourceKey": "s1"}),
+    "notification-api POST /v1/notifications/environments/{environmentId}/cancel": RouteCase(
+        f"/v1/notifications/environments/{U}/cancel",
+        lambda c: c.app_notifications.cancel_app_notification(U, {"sourceKey": "s1"}),
     ),
-    "notification-api GET /v1/app-notifications/{slug}/deliveries/{sourceKey}": RouteCase(
-        "/v1/app-notifications/meridian/deliveries/s1",
-        lambda c: c.app_notifications.get_app_notification_status("meridian", "s1"),
+    "notification-api GET /v1/notifications/environments/{environmentId}/deliveries/{sourceKey}": RouteCase(
+        f"/v1/notifications/environments/{U}/deliveries/s1",
+        lambda c: c.app_notifications.get_app_notification_status(U, "s1"),
+    ),
+    "notification-api GET /v1/notifications/environments/{environmentId}/captured-messages": RouteCase(
+        f"/v1/notifications/environments/{U}/captured-messages",
+        lambda c: c.app_notifications.list_captured_messages(
+            U, channel="email", recipient="a@example.com", since="2026-12-01T00:00:00Z", limit=20
+        ),
+    ),
+    "notification-api GET /v1/notifications/environments/{environmentId}/captured-messages/{messageId}": RouteCase(
+        f"/v1/notifications/environments/{U}/captured-messages/{U}",
+        lambda c: c.app_notifications.get_captured_message(U, U),
+    ),
+    "notification-api DELETE /v1/notifications/environments/{environmentId}/captured-messages": RouteCase(
+        f"/v1/notifications/environments/{U}/captured-messages",
+        lambda c: c.app_notifications.clear_captured_messages(U),
     ),
     # Project Secrets (5 ops)
     "project-secrets PUT /api/v1/project-secrets/projects/{projectId}/environments/{envId}/secrets/{name}": RouteCase(
@@ -3821,41 +3861,96 @@ ROUTES: dict[str, RouteCase] = {
         lambda c: c.project_secrets.revoke_project_secret_binding(U, U, U, U, company_id=U),
     ),
     # App Processing (8 ops)
-    "processing-api POST /api/v1/app-processing/{slug}/jobs": RouteCase(
-        "/api/v1/app-processing/meridian/jobs",
-        lambda c: c.admin.auth_projects.create_app_processing_job("meridian", {"fileId": "f1", "organisationId": U}),
+    "processing-api POST /api/v1/processing/environments/{environmentId}/jobs": RouteCase(
+        f"/api/v1/processing/environments/{U}/jobs",
+        lambda c: c.admin.auth_projects.create_app_processing_job(U, {"fileId": "f1", "organisationId": U}),
     ),
-    "processing-api GET /api/v1/app-processing/{slug}/jobs": RouteCase(
-        "/api/v1/app-processing/meridian/jobs",
-        lambda c: c.admin.auth_projects.list_app_processing_jobs("meridian", U, limit=10, offset=0),
+    "processing-api GET /api/v1/processing/environments/{environmentId}/jobs": RouteCase(
+        f"/api/v1/processing/environments/{U}/jobs",
+        lambda c: c.admin.auth_projects.list_app_processing_jobs(U, U, limit=10, offset=0),
     ),
-    "processing-api GET /api/v1/app-processing/{slug}/jobs/{jobId}": RouteCase(
-        "/api/v1/app-processing/meridian/jobs/job-1",
-        lambda c: c.admin.auth_projects.get_app_processing_job("meridian", "job-1", U),
+    "processing-api GET /api/v1/processing/environments/{environmentId}/jobs/{jobId}": RouteCase(
+        f"/api/v1/processing/environments/{U}/jobs/job-1",
+        lambda c: c.admin.auth_projects.get_app_processing_job(U, "job-1", U),
     ),
-    "processing-api GET /api/v1/app-processing/{slug}/status": RouteCase(
-        "/api/v1/app-processing/meridian/status",
-        lambda c: c.admin.auth_projects.get_app_processing_status("meridian"),
+    "processing-api GET /api/v1/processing/environments/{environmentId}/status": RouteCase(
+        f"/api/v1/processing/environments/{U}/status",
+        lambda c: c.admin.auth_projects.get_app_processing_status(U),
     ),
-    "processing-api POST /api/v1/app-processing/{slug}/candidates/merge": RouteCase(
-        "/api/v1/app-processing/meridian/candidates/merge",
+    "processing-api POST /api/v1/processing/environments/{environmentId}/candidates/merge": RouteCase(
+        f"/api/v1/processing/environments/{U}/candidates/merge",
         lambda c: c.admin.auth_projects.merge_app_processing_candidates(
-            "meridian", {"organisationId": U, "sourceResultUuids": ["r1"]}
+            U, {"organisationId": U, "sourceResultUuids": ["r1"]}
         ),
     ),
-    "processing-api GET /api/v1/app-processing/{slug}/config": RouteCase(
-        "/api/v1/app-processing/meridian/config",
-        lambda c: c.admin.auth_projects.get_app_processing_config("meridian"),
+    "processing-api GET /api/v1/processing/environments/{environmentId}/config": RouteCase(
+        f"/api/v1/processing/environments/{U}/config",
+        lambda c: c.admin.auth_projects.get_app_processing_config(U),
     ),
-    "processing-api PUT /api/v1/app-processing/{slug}/config": RouteCase(
-        "/api/v1/app-processing/meridian/config",
+    "processing-api PUT /api/v1/processing/environments/{environmentId}/config": RouteCase(
+        f"/api/v1/processing/environments/{U}/config",
         lambda c: c.admin.auth_projects.update_app_processing_config(
-            "meridian", {"visionOptedIn": True, "monthlyCapMicrosUsd": 1000, "categories": []}
+            U, {"visionOptedIn": True, "monthlyCapMicrosUsd": 1000, "categories": []}
         ),
     ),
-    "processing-api GET /api/v1/app-processing/{slug}/usage": RouteCase(
-        "/api/v1/app-processing/meridian/usage",
-        lambda c: c.admin.auth_projects.get_app_processing_usage("meridian", month="2026-12", organisation_id=U),
+    "processing-api GET /api/v1/processing/environments/{environmentId}/usage": RouteCase(
+        f"/api/v1/processing/environments/{U}/usage",
+        lambda c: c.admin.auth_projects.get_app_processing_usage(U, month="2026-12", organisation_id=U),
+    ),
+    # Environment runtime, dev helpers, approvals & sign-in reset (12 ops)
+    "admin-api POST /api/v1/admin/environments/{environmentId}/audit-events": RouteCase(
+        f"/api/v1/admin/environments/{U}/audit-events",
+        lambda c: c.admin.auth_projects.record_environment_audit_events(
+            U,
+            {
+                "events": [
+                    {
+                        "eventId": "evt-1",
+                        "action": "task.created",
+                        "resourceType": "task",
+                        "outcome": "success",
+                        "occurredAt": "2026-12-01T00:00:00Z",
+                    }
+                ]
+            },
+        ),
+    ),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/usage": RouteCase(
+        f"/api/v1/admin/environments/{U}/usage",
+        lambda c: c.admin.auth_projects.record_environment_usage(
+            U,
+            {
+                "facts": [
+                    {
+                        "sequence": 1,
+                        "meter": "tasks",
+                        "unit": "count",
+                        "quantity": 1,
+                        "occurredAt": "2026-12-01T00:00:00Z",
+                    }
+                ]
+            },
+        ),
+    ),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/principal-authority": RouteCase(
+        f"/api/v1/admin/environments/{U}/principal-authority",
+        lambda c: c.admin.auth_projects.check_environment_principal_authority(
+            U, {"organisationId": U, "principalId": U}
+        ),
+    ),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/dev-sessions": RouteCase(
+        f"/api/v1/admin/environments/{U}/dev-sessions",
+        lambda c: c.admin.auth_projects.create_environment_dev_session(
+            U, {"label": "local", "services": ["files", "notifications"]}
+        ),
+    ),
+    "admin-api DELETE /api/v1/admin/environments/{environmentId}/dev-sessions/{clientId}": RouteCase(
+        f"/api/v1/admin/environments/{U}/dev-sessions/client-1",
+        lambda c: c.admin.auth_projects.delete_environment_dev_session(U, "client-1"),
+    ),
+    "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/dev-sample-people": RouteCase(
+        f"/api/v1/admin/auth-projects/{U}/environments/{U}/dev-sample-people",
+        lambda c: c.admin.auth_projects.seed_auth_project_dev_sample_people(U, U, {"reset": True}),
     ),
     # Auth Takeover (4 ops)
     "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/principals/import": RouteCase(
@@ -4160,6 +4255,324 @@ ROUTES: dict[str, RouteCase] = {
     "ingest-api POST /api/v1/errors/mobile/intake": RouteCase(
         "/api/v1/errors/mobile/intake",
         lambda c: _mobile_error_capture().capture(MOBILE_REPORT),
+    ),
+    "admin-api DELETE /api/v1/admin/environments/{environmentId}/feature-flags/{flagKey}": RouteCase(
+        f"/api/v1/admin/environments/{U}/feature-flags/dark_mode",
+        lambda c: c.admin.auth_projects.delete_environment_feature_flag(U, "dark_mode"),
+    ),
+    (
+        "admin-api DELETE /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}"
+    ): RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/api-keys/{U}",
+        lambda c: c.admin.auth_projects.revoke_environment_org_api_key(U, U, U),
+    ),
+    (
+        "admin-api DELETE /api/v1/admin/environments/{environmentId}"
+        "/organisations/{organisationId}/invitations/{invitationId}"
+    ): RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/invitations/{U}",
+        lambda c: c.admin.auth_projects.revoke_environment_org_invitation(U, U, U),
+    ),
+    (
+        "admin-api DELETE /api/v1/admin/environments/{environmentId}"
+        "/organisations/{organisationId}/members/{membershipId}"
+    ): RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/members/{U}",
+        lambda c: c.admin.auth_projects.remove_environment_org_member(U, U, U),
+    ),
+    "admin-api DELETE /api/v1/admin/environments/{environmentId}/plans/{planKey}": RouteCase(
+        f"/api/v1/admin/environments/{U}/plans/pro",
+        lambda c: c.admin.auth_projects.delete_environment_plan(U, "pro"),
+    ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/feature-flags": RouteCase(
+        f"/api/v1/admin/environments/{U}/feature-flags",
+        lambda c: c.admin.auth_projects.list_environment_feature_flags(U),
+    ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/api-keys": RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/api-keys",
+        lambda c: c.admin.auth_projects.list_environment_org_api_keys(U, U),
+    ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/audit-events": RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/audit-events",
+        lambda c: c.admin.auth_projects.list_environment_org_audit_events(
+            U, U, actor_subject="u1", action="item.create", resource_type="item", limit=20
+        ),
+    ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/feature-flags": RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/feature-flags",
+        lambda c: c.admin.auth_projects.list_environment_org_feature_flags(U, U),
+    ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members": RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/members",
+        lambda c: c.admin.auth_projects.list_environment_org_members(U, U),
+    ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/plan": RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/plan",
+        lambda c: c.admin.auth_projects.get_environment_org_plan(U, U),
+    ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/plans": RouteCase(
+        f"/api/v1/admin/environments/{U}/plans",
+        lambda c: c.admin.auth_projects.list_environment_plans(U),
+    ),
+    "admin-api GET /api/v1/admin/environments/{environmentId}/principals/{subject}/organisations": RouteCase(
+        f"/api/v1/admin/environments/{U}/principals/u1/organisations",
+        lambda c: c.admin.auth_projects.list_environment_principal_organisations(U, "u1"),
+    ),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/api-keys/verify": RouteCase(
+        f"/api/v1/admin/environments/{U}/api-keys/verify",
+        lambda c: c.admin.auth_projects.verify_environment_api_key(U, {"key": "ck_live_0123456789abcdef"}),
+    ),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/api-keys": RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/api-keys",
+        lambda c: c.admin.auth_projects.create_environment_org_api_key(U, U, {"name": "CI", "scopes": ["read"]}),
+    ),
+    (
+        "admin-api POST /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/entitlements/check"
+    ): RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/entitlements/check",
+        lambda c: c.admin.auth_projects.check_environment_org_entitlement(U, U, {"feature": "sso"}),
+    ),
+    "admin-api POST /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/invitations": RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/invitations",
+        lambda c: c.admin.auth_projects.create_environment_org_invitation(
+            U, U, {"email": "a@example.com", "role": "member"}
+        ),
+    ),
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/feature-flags/{flagKey}": RouteCase(
+        f"/api/v1/admin/environments/{U}/feature-flags/dark_mode",
+        lambda c: c.admin.auth_projects.upsert_environment_feature_flag(U, "dark_mode", {"description": "Dark mode"}),
+    ),
+    (
+        "admin-api PUT /api/v1/admin/environments/{environmentId}"
+        "/organisations/{organisationId}/members/{membershipId}/roles"
+    ): RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/members/{U}/roles",
+        lambda c: c.admin.auth_projects.update_environment_org_member_roles(U, U, U, {"role": "admin"}),
+    ),
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/plan": RouteCase(
+        f"/api/v1/admin/environments/{U}/organisations/{U}/plan",
+        lambda c: c.admin.auth_projects.upsert_environment_org_plan(U, U, {"planKey": "pro"}),
+    ),
+    "admin-api PUT /api/v1/admin/environments/{environmentId}/plans/{planKey}": RouteCase(
+        f"/api/v1/admin/environments/{U}/plans/pro",
+        lambda c: c.admin.auth_projects.upsert_environment_plan(U, "pro", {"name": "Pro"}),
+    ),
+    (
+        "notification-api DELETE /v1/notifications/environments/{environmentId}"
+        "/organisations/{organisationId}/webhooks/{webhookId}"
+    ): RouteCase(
+        f"/v1/notifications/environments/{U}/organisations/{U}/webhooks/{U}",
+        lambda c: c.app_notifications.delete_customer_webhook(U, U, U),
+    ),
+    "notification-api GET /v1/notifications/environments/{environmentId}/inbox/{recipientSubject}": RouteCase(
+        f"/v1/notifications/environments/{U}/inbox/u1",
+        lambda c: c.app_notifications.list_recipient_inbox(U, "u1", organisation_id=U, unread_only=True, limit=25),
+    ),
+    "notification-api GET /v1/notifications/environments/{environmentId}/jobs": RouteCase(
+        f"/v1/notifications/environments/{U}/jobs",
+        lambda c: c.app_notifications.list_durable_jobs(
+            U, status="queued", organisation_id=U, job_key="sync", limit=20
+        ),
+    ),
+    "notification-api GET /v1/notifications/environments/{environmentId}/jobs/{jobId}": RouteCase(
+        f"/v1/notifications/environments/{U}/jobs/{U}",
+        lambda c: c.app_notifications.get_durable_job(U, U),
+    ),
+    (
+        "notification-api GET /v1/notifications/environments/{environmentId}/organisations/{organisationId}/webhooks"
+    ): RouteCase(
+        f"/v1/notifications/environments/{U}/organisations/{U}/webhooks",
+        lambda c: c.app_notifications.list_customer_webhooks(U, U),
+    ),
+    (
+        "notification-api GET /v1/notifications/environments/{environmentId}"
+        "/organisations/{organisationId}/webhooks/{webhookId}/deliveries"
+    ): RouteCase(
+        f"/v1/notifications/environments/{U}/organisations/{U}/webhooks/{U}/deliveries",
+        lambda c: c.app_notifications.list_customer_webhook_deliveries(U, U, U, limit=20),
+    ),
+    "notification-api GET /v1/notifications/environments/{environmentId}/preferences/{recipientSubject}": RouteCase(
+        f"/v1/notifications/environments/{U}/preferences/u1",
+        lambda c: c.app_notifications.get_notification_preferences(U, "u1"),
+    ),
+    (
+        "notification-api PATCH /v1/notifications/environments/{environmentId}"
+        "/organisations/{organisationId}/webhooks/{webhookId}"
+    ): RouteCase(
+        f"/v1/notifications/environments/{U}/organisations/{U}/webhooks/{U}",
+        lambda c: c.app_notifications.update_customer_webhook(U, U, U, {"url": "https://example.com/hook"}),
+    ),
+    "notification-api POST /v1/notifications/environments/{environmentId}/inbox/{recipientSubject}/read-all": RouteCase(
+        f"/v1/notifications/environments/{U}/inbox/u1/read-all",
+        lambda c: c.app_notifications.mark_all_inbox_notifications_read(
+            U, "u1", {"organisationId": U}, organisation_id=U
+        ),
+    ),
+    (
+        "notification-api POST /v1/notifications"
+        "/environments/{environmentId}/inbox/{recipientSubject}/{notificationId}/read"
+    ): RouteCase(
+        f"/v1/notifications/environments/{U}/inbox/u1/{U}/read",
+        lambda c: c.app_notifications.mark_inbox_notification_read(U, "u1", U),
+    ),
+    "notification-api POST /v1/notifications/environments/{environmentId}/jobs": RouteCase(
+        f"/v1/notifications/environments/{U}/jobs",
+        lambda c: c.app_notifications.enqueue_durable_job(
+            U, {"jobKey": "sync", "targetUrl": "https://example.com/jobs/sync"}
+        ),
+    ),
+    "notification-api POST /v1/notifications/environments/{environmentId}/jobs/{jobId}/cancel": RouteCase(
+        f"/v1/notifications/environments/{U}/jobs/{U}/cancel",
+        lambda c: c.app_notifications.cancel_durable_job(U, U),
+    ),
+    "notification-api POST /v1/notifications/environments/{environmentId}/jobs/{jobId}/retry": RouteCase(
+        f"/v1/notifications/environments/{U}/jobs/{U}/retry",
+        lambda c: c.app_notifications.retry_durable_job(U, U),
+    ),
+    "notification-api POST /v1/notifications/environments/{environmentId}/notify": RouteCase(
+        f"/v1/notifications/environments/{U}/notify",
+        lambda c: c.app_notifications.notify_recipient(
+            U,
+            {
+                "sourceKey": "src-1",
+                "recipientSubject": "u1",
+                "eventKey": "welcome",
+                "title": "Hi",
+                "body": "Welcome",
+            },
+        ),
+    ),
+    (
+        "notification-api POST /v1/notifications/environments/{environmentId}/organisations/{organisationId}/webhooks"
+    ): RouteCase(
+        f"/v1/notifications/environments/{U}/organisations/{U}/webhooks",
+        lambda c: c.app_notifications.create_customer_webhook(
+            U, U, {"url": "https://example.com/hook", "events": ["order.created"]}
+        ),
+    ),
+    (
+        "notification-api POST /v1/notifications/environments/{environmentId}"
+        "/organisations/{organisationId}/webhooks/deliveries/{deliveryId}/replay"
+    ): RouteCase(
+        f"/v1/notifications/environments/{U}/organisations/{U}/webhooks/deliveries/{U}/replay",
+        lambda c: c.app_notifications.replay_customer_webhook_delivery(U, U, U),
+    ),
+    (
+        "notification-api POST /v1/notifications/environments/{environmentId}"
+        "/organisations/{organisationId}/webhooks/emit"
+    ): RouteCase(
+        f"/v1/notifications/environments/{U}/organisations/{U}/webhooks/emit",
+        lambda c: c.app_notifications.emit_customer_webhook_event(
+            U, U, {"eventType": "order.created", "payload": {"id": "1"}}
+        ),
+    ),
+    "notification-api PUT /v1/notifications/environments/{environmentId}/preferences/{recipientSubject}": RouteCase(
+        f"/v1/notifications/environments/{U}/preferences/u1",
+        lambda c: c.app_notifications.update_notification_preferences(
+            U, "u1", {"quietHoursEnabled": False, "timezone": "UTC"}
+        ),
+    ),
+    (
+        "processing-api DELETE /api/v1/processing/environments/{environmentId}"
+        "/organisations/{organisationId}/search/documents/{docId}"
+    ): RouteCase(
+        f"/api/v1/processing/environments/{U}/organisations/{U}/search/documents/doc-1",
+        lambda c: c.admin.auth_projects.delete_processing_search_document(U, U, "doc-1"),
+    ),
+    (
+        "processing-api GET /api/v1/processing/environments/{environmentId}"
+        "/organisations/{organisationId}/imports/{importId}"
+    ): RouteCase(
+        f"/api/v1/processing/environments/{U}/organisations/{U}/imports/{U}",
+        lambda c: c.admin.auth_projects.get_processing_csv_import(U, U, U, limit=25, offset=1, only_errors=True),
+    ),
+    "processing-api GET /api/v1/processing/environments/{environmentId}/pdf/templates": RouteCase(
+        f"/api/v1/processing/environments/{U}/pdf/templates",
+        lambda c: c.admin.auth_projects.list_processing_pdf_templates(U, template_key="invoice"),
+    ),
+    (
+        "processing-api PATCH /api/v1/processing/environments/{environmentId}"
+        "/organisations/{organisationId}/imports/{importId}/rows"
+    ): RouteCase(
+        f"/api/v1/processing/environments/{U}/organisations/{U}/imports/{U}/rows",
+        lambda c: c.admin.auth_projects.patch_processing_csv_import_rows(
+            U, U, U, {"rows": [{"rowNumber": 1, "values": {"email": "a@example.com"}}]}
+        ),
+    ),
+    (
+        "processing-api POST /api/v1/processing/environments/{environmentId}/organisations/{organisationId}/exports/csv"
+    ): RouteCase(
+        f"/api/v1/processing/environments/{U}/organisations/{U}/exports/csv",
+        lambda c: c.admin.auth_projects.export_processing_csv(
+            U, U, {"columns": ["name"], "rows": [{"name": "Ada"}], "neutralizeFormulas": True}
+        ),
+    ),
+    (
+        "processing-api POST /api/v1/processing/environments/{environmentId}/organisations/{organisationId}/imports"
+    ): RouteCase(
+        f"/api/v1/processing/environments/{U}/organisations/{U}/imports",
+        lambda c: c.admin.auth_projects.create_processing_csv_import(
+            U, U, {"filename": "contacts.csv", "csvContent": "email\na@example.com\n"}
+        ),
+    ),
+    (
+        "processing-api POST /api/v1/processing/environments/{environmentId}"
+        "/organisations/{organisationId}/imports/{importId}/commit"
+    ): RouteCase(
+        f"/api/v1/processing/environments/{U}/organisations/{U}/imports/{U}/commit",
+        lambda c: c.admin.auth_projects.commit_processing_csv_import(U, U, U, {}),
+    ),
+    (
+        "processing-api POST /api/v1/processing/environments/{environmentId}"
+        "/organisations/{organisationId}/imports/{importId}/undo"
+    ): RouteCase(
+        f"/api/v1/processing/environments/{U}/organisations/{U}/imports/{U}/undo",
+        lambda c: c.admin.auth_projects.undo_processing_csv_import(U, U, U),
+    ),
+    (
+        "processing-api POST /api/v1/processing/environments/{environmentId}"
+        "/organisations/{organisationId}/search/query"
+    ): RouteCase(
+        f"/api/v1/processing/environments/{U}/organisations/{U}/search/query",
+        lambda c: c.admin.auth_projects.query_processing_search(U, U, {"query": "invoice"}),
+    ),
+    "processing-api POST /api/v1/processing/environments/{environmentId}/pdf/render": RouteCase(
+        f"/api/v1/processing/environments/{U}/pdf/render",
+        lambda c: c.admin.auth_projects.render_processing_pdf(U, {"templateKey": "invoice"}),
+    ),
+    "processing-api POST /api/v1/processing/environments/{environmentId}/pdf/templates": RouteCase(
+        f"/api/v1/processing/environments/{U}/pdf/templates",
+        lambda c: c.admin.auth_projects.publish_processing_pdf_template(
+            U, {"templateKey": "invoice", "name": "Invoice", "htmlTemplate": "<h1>Hi</h1>"}
+        ),
+    ),
+    (
+        "processing-api PUT /api/v1/processing/environments/{environmentId}"
+        "/organisations/{organisationId}/imports/{importId}/mapping"
+    ): RouteCase(
+        f"/api/v1/processing/environments/{U}/organisations/{U}/imports/{U}/mapping",
+        lambda c: c.admin.auth_projects.update_processing_csv_import_mapping(U, U, U, {"mapping": {"col": "email"}}),
+    ),
+    (
+        "processing-api PUT /api/v1/processing/environments/{environmentId}"
+        "/organisations/{organisationId}/search/documents"
+    ): RouteCase(
+        f"/api/v1/processing/environments/{U}/organisations/{U}/search/documents",
+        lambda c: c.admin.auth_projects.index_processing_search_documents(
+            U,
+            U,
+            {
+                "documents": [
+                    {
+                        "docId": "doc-1",
+                        "entityType": "invoice",
+                        "title": "Inv",
+                        "body": "Total",
+                        "requiredPermissions": [],
+                    }
+                ]
+            },
+        ),
     ),
 }
 

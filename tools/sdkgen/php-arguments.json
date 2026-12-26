@@ -50,7 +50,8 @@
   ],
   "Admin\\App\\AppCreateRequest": [
     "name",
-    "signIn"
+    "signIn",
+    "purpose"
   ],
   "Admin\\App\\AppCreation": [
     "app",
@@ -62,7 +63,8 @@
   ],
   "Admin\\App\\AppDeployCredentialSummary": [
     "clientId",
-    "createdAt"
+    "createdAt",
+    "expiresAt"
   ],
   "Admin\\App\\AppListResponse": [
     "apps",
@@ -80,6 +82,25 @@
     "shareLinks",
     "latestRelease"
   ],
+  "Admin\\App\\AppPlan": [
+    "createdAt",
+    "currency",
+    "environmentId",
+    "failedPaymentAction",
+    "features",
+    "gracePeriodDays",
+    "id",
+    "limits",
+    "monthlyPriceCents",
+    "name",
+    "planKey",
+    "trialDays",
+    "updatedAt"
+  ],
+  "Admin\\App\\AppPlanListResponse": [
+    "environmentId",
+    "plans"
+  ],
   "Admin\\App\\AppPrincipalAuthorityDecision": [
     "authorized",
     "reason"
@@ -89,12 +110,12 @@
     "principalId"
   ],
   "Admin\\App\\AppProcessingConfig": [
-    "appSlug",
     "visionOptedIn",
     "monthlyCapMicrosUsd",
     "platformMaxCapMicrosUsd",
     "categories",
     "currentMonthSpendMicrosUsd",
+    "environmentId",
     "preferredProvider",
     "preferredModel"
   ],
@@ -128,7 +149,6 @@
   ],
   "Admin\\App\\AppProcessingJob": [
     "jobId",
-    "appSlug",
     "status",
     "companyId",
     "projectId",
@@ -179,8 +199,8 @@
   ],
   "Admin\\App\\AppProcessingStatus": [
     "status",
-    "appSlug",
-    "workerCount"
+    "workerCount",
+    "environmentId"
   ],
   "Admin\\App\\AppProcessingUsage": [
     "monthKey",
@@ -201,7 +221,8 @@
     "scope",
     "environmentId",
     "scopes",
-    "services"
+    "services",
+    "expiresAt"
   ],
   "Admin\\App\\AppServerCredentialList": [
     "credentials"
@@ -252,9 +273,50 @@
     "recorded",
     "duplicates"
   ],
+  "Admin\\App\\ArtifactRecord": [
+    "byteSize",
+    "currentVersionId",
+    "detectedContentType",
+    "fileId",
+    "originalFilename",
+    "sha256Hex"
+  ],
+  "Admin\\App\\CellError": [
+    "code",
+    "field",
+    "message"
+  ],
+  "Admin\\App\\CommitCSVImportRequest": [
+    "skipInvalid"
+  ],
+  "Admin\\App\\CommitResult": [
+    "batchId",
+    "committedAt",
+    "committedRows",
+    "importId",
+    "skippedRows",
+    "status"
+  ],
+  "Admin\\App\\CreateCSVImportRequest": [
+    "csvContent",
+    "filename",
+    "mapping",
+    "previewLimit",
+    "schema"
+  ],
   "Admin\\App\\CreateEnvironmentServerCredentialRequest": [
     "services",
     "allowSupportErase"
+  ],
+  "Admin\\App\\CreateKeyRequest": [
+    "name",
+    "createdBy",
+    "expiresAt",
+    "scopes"
+  ],
+  "Admin\\App\\CreatedKeyResponse": [
+    "key",
+    "rawKey"
   ],
   "Admin\\App\\DeployCredential": [
     "app",
@@ -262,13 +324,94 @@
     "clientSecret",
     "scope"
   ],
+  "Admin\\App\\DevSession": [
+    "apiAudience",
+    "apiUrl",
+    "clientId",
+    "clientSecret",
+    "environmentId",
+    "expiresAt",
+    "purpose",
+    "scopes",
+    "services",
+    "tokenUrl",
+    "applicationAudience",
+    "discovery",
+    "issuer"
+  ],
+  "Admin\\App\\DevSessionCreateRequest": [
+    "devOrigin",
+    "label",
+    "services",
+    "ttlHours"
+  ],
+  "Admin\\App\\Document": [
+    "body",
+    "docId",
+    "entityType",
+    "requiredPermissions",
+    "title",
+    "metadata",
+    "updatedAt"
+  ],
+  "Admin\\App\\EntitlementCheckRequest": [
+    "currentUsage",
+    "feature",
+    "limitKey",
+    "writeOperation"
+  ],
+  "Admin\\App\\EntitlementCheckResponse": [
+    "allowed",
+    "cacheTtlSeconds",
+    "planKey",
+    "reason",
+    "status",
+    "limit",
+    "remaining"
+  ],
   "Admin\\App\\EnvironmentServerCredentialSummary": [
     "clientId",
     "createdAt",
     "app",
     "environmentId",
     "scopes",
-    "services"
+    "services",
+    "expiresAt"
+  ],
+  "Admin\\App\\EvaluatedFeatureFlag": [
+    "description",
+    "enabled",
+    "flagKey",
+    "source"
+  ],
+  "Admin\\App\\FeatureFlag": [
+    "createdAt",
+    "defaultEnabled",
+    "description",
+    "environmentId",
+    "flagKey",
+    "id",
+    "orgOverrides",
+    "rolloutPercent",
+    "updatedAt"
+  ],
+  "Admin\\App\\FeatureFlagListResponse": [
+    "environmentId",
+    "flags"
+  ],
+  "Admin\\App\\FieldRule": [
+    "name",
+    "type",
+    "required"
+  ],
+  "Admin\\App\\Hit": [
+    "docId",
+    "entityType",
+    "score",
+    "snippet",
+    "title",
+    "updatedAt",
+    "metadata"
   ],
   "Admin\\App\\HostedAppRemoval": [
     "environmentId",
@@ -277,6 +420,182 @@
     "filesKept",
     "environmentKept",
     "credentialsKept"
+  ],
+  "Admin\\App\\ImportDetail": [
+    "createdAt",
+    "errorRows",
+    "filename",
+    "headers",
+    "importId",
+    "mapping",
+    "rows",
+    "schema",
+    "status",
+    "totalRows",
+    "updatedAt",
+    "validRows",
+    "committedAt",
+    "undoneAt"
+  ],
+  "Admin\\App\\ImportSummary": [
+    "createdAt",
+    "errorRows",
+    "filename",
+    "headers",
+    "importId",
+    "mapping",
+    "schema",
+    "status",
+    "totalRows",
+    "updatedAt",
+    "validRows",
+    "committedAt",
+    "undoneAt"
+  ],
+  "Admin\\App\\IndexSearchDocumentsRequest": [
+    "documents"
+  ],
+  "Admin\\App\\IndexSearchDocumentsResponse": [
+    "indexed"
+  ],
+  "Admin\\App\\KeyListResponse": [
+    "environmentId",
+    "keys",
+    "organisationId"
+  ],
+  "Admin\\App\\KeySummary": [
+    "createdAt",
+    "createdBy",
+    "environmentId",
+    "id",
+    "keyPrefix",
+    "name",
+    "organisationId",
+    "scopes",
+    "expiresAt",
+    "lastUsedAt",
+    "revokedAt"
+  ],
+  "Admin\\App\\ListPDFTemplatesResponse": [
+    "templates"
+  ],
+  "Admin\\App\\OrgAuditEvent": [
+    "action",
+    "createdAt",
+    "eventId",
+    "outcome",
+    "resourceType",
+    "actorSubject",
+    "changedFields",
+    "occurredAt",
+    "resourceId"
+  ],
+  "Admin\\App\\OrgAuditListResponse": [
+    "environmentId",
+    "events",
+    "organisationId"
+  ],
+  "Admin\\App\\OrgFeatureFlagsResponse": [
+    "environmentId",
+    "flags",
+    "organisationId"
+  ],
+  "Admin\\App\\OrgInvitation": [
+    "createdAt",
+    "email",
+    "expiresAt",
+    "invitationId",
+    "role",
+    "roles",
+    "state"
+  ],
+  "Admin\\App\\OrgInvitationCreateRequest": [
+    "email",
+    "actorPermissions",
+    "actorRole",
+    "expiresInSeconds",
+    "role",
+    "roles"
+  ],
+  "Admin\\App\\OrgInvitationCreated": [
+    "expiresAt",
+    "invitation",
+    "inviteToken"
+  ],
+  "Admin\\App\\OrgMember": [
+    "joinedAt",
+    "membershipId",
+    "permissions",
+    "role",
+    "roles",
+    "subject"
+  ],
+  "Admin\\App\\OrgMemberListResponse": [
+    "environmentId",
+    "invitations",
+    "members",
+    "organisationId"
+  ],
+  "Admin\\App\\OrgMemberRolesResponse": [
+    "membershipId",
+    "organisationId",
+    "permissions",
+    "role",
+    "roles"
+  ],
+  "Admin\\App\\OrgMemberRolesUpdateRequest": [
+    "actorPermissions",
+    "actorRole",
+    "role",
+    "roles"
+  ],
+  "Admin\\App\\OrgPlanView": [
+    "subscription",
+    "plan"
+  ],
+  "Admin\\App\\OrgSubscription": [
+    "createdAt",
+    "environmentId",
+    "id",
+    "organisationId",
+    "planKey",
+    "status",
+    "updatedAt",
+    "currentPeriodEnd",
+    "graceEndsAt",
+    "trialEndsAt"
+  ],
+  "Admin\\App\\PatchCSVRowsRequest": [
+    "rows"
+  ],
+  "Admin\\App\\PrincipalOrganisation": [
+    "name",
+    "organisationId",
+    "permissions",
+    "role",
+    "roles",
+    "slug"
+  ],
+  "Admin\\App\\PrincipalOrganisationsResponse": [
+    "environmentId",
+    "organisations",
+    "subject"
+  ],
+  "Admin\\App\\PublishPDFTemplateRequest": [
+    "htmlTemplate",
+    "name",
+    "templateKey"
+  ],
+  "Admin\\App\\PurchaseHandoffCredentialList": [
+    "credentials"
+  ],
+  "Admin\\App\\PurchaseHandoffCredentialSummary": [
+    "clientId",
+    "createdAt"
+  ],
+  "Admin\\App\\QueryResult": [
+    "hits",
+    "total"
   ],
   "Admin\\App\\ReleaseSummary": [
     "active",
@@ -288,9 +607,99 @@
     "label",
     "verifiedAt"
   ],
+  "Admin\\App\\RenderPDFRequest": [
+    "templateKey",
+    "data",
+    "filename",
+    "organisationId",
+    "responseFormat",
+    "storeInFiles",
+    "title",
+    "version"
+  ],
+  "Admin\\App\\RenderPDFResponse": [
+    "byteSize",
+    "contentType",
+    "filename",
+    "templateKey",
+    "version",
+    "file",
+    "pdfBase64"
+  ],
+  "Admin\\App\\RowPatch": [
+    "rowNumber",
+    "values"
+  ],
+  "Admin\\App\\RowRecord": [
+    "errors",
+    "mapped",
+    "raw",
+    "rowNumber",
+    "valid"
+  ],
+  "Admin\\App\\SearchQueryRequest": [
+    "query",
+    "callerPermissions",
+    "entityTypes",
+    "limit",
+    "offset"
+  ],
+  "Admin\\App\\TemplateRecord": [
+    "createdAt",
+    "htmlTemplate",
+    "name",
+    "templateKey",
+    "version"
+  ],
+  "Admin\\App\\UndoResult": [
+    "importId",
+    "status",
+    "undoneAt",
+    "undoneRows"
+  ],
+  "Admin\\App\\UpdateCSVMappingRequest": [
+    "mapping",
+    "schema"
+  ],
   "Admin\\App\\UpdateEnvironmentServerCredentialRequest": [
     "services",
     "allowSupportErase"
+  ],
+  "Admin\\App\\UpsertFeatureFlagRequest": [
+    "defaultEnabled",
+    "description",
+    "orgOverrides",
+    "rolloutPercent"
+  ],
+  "Admin\\App\\UpsertOrgPlanRequest": [
+    "planKey",
+    "currentPeriodEnd",
+    "graceEndsAt",
+    "status",
+    "trialEndsAt"
+  ],
+  "Admin\\App\\UpsertPlanRequest": [
+    "name",
+    "currency",
+    "failedPaymentAction",
+    "features",
+    "gracePeriodDays",
+    "limits",
+    "monthlyPriceCents",
+    "trialDays"
+  ],
+  "Admin\\App\\VerifyKeyRequest": [
+    "key"
+  ],
+  "Admin\\App\\VerifyKeyResponse": [
+    "reason",
+    "valid",
+    "environmentId",
+    "expiresAt",
+    "keyId",
+    "name",
+    "organisationId",
+    "scopes"
   ],
   "Admin\\Audit\\AuditChange": [
     "field",
@@ -745,7 +1154,8 @@
     "name",
     "environmentSlug",
     "identityMode",
-    "audienceEntitlementMode"
+    "audienceEntitlementMode",
+    "purpose"
   ],
   "Admin\\AuthProject\\Creation": [
     "project",
@@ -779,11 +1189,38 @@
     "brandPrivacyUrl",
     "accountReturnUrl",
     "accountReturnLabel",
-    "repository"
+    "repository",
+    "purpose"
   ],
   "Admin\\AuthProject\\DesiredStateRequest": [
     "desiredState",
     "expectedRevision"
+  ],
+  "Admin\\AuthProject\\DevSampleOrganisation": [
+    "created",
+    "identityPoolId",
+    "name",
+    "organisationId",
+    "people",
+    "slug"
+  ],
+  "Admin\\AuthProject\\DevSamplePeopleRequest": [
+    "reset"
+  ],
+  "Admin\\AuthProject\\DevSamplePeopleResponse": [
+    "environmentId",
+    "organisations",
+    "projectId",
+    "reset"
+  ],
+  "Admin\\AuthProject\\DevSamplePerson": [
+    "created",
+    "displayName",
+    "email",
+    "organisationId",
+    "organisationSlug",
+    "principalId",
+    "role"
   ],
   "Admin\\AuthProject\\DirectoryCapacity": [
     "declared",
@@ -843,7 +1280,8 @@
     "slug",
     "name",
     "identityMode",
-    "audienceEntitlementMode"
+    "audienceEntitlementMode",
+    "purpose"
   ],
   "Admin\\AuthProject\\EnvironmentDeletion": [
     "released",
@@ -1231,6 +1669,7 @@
     "loginNote",
     "clientSync",
     "companyUuid",
+    "purpose",
     "companySlug",
     "brandLogoUrl",
     "hosting",
@@ -1245,7 +1684,8 @@
     "environmentSlug",
     "identityMode",
     "companyUuid",
-    "audienceEntitlementMode"
+    "audienceEntitlementMode",
+    "purpose"
   ],
   "Admin\\CampaignEmailRenderResult": [
     "companyUuid",
@@ -1325,6 +1765,12 @@
   ],
   "Admin\\CampaignEmail\\CampaignAudienceSegmentList": [
     "segments"
+  ],
+  "Admin\\CampaignEmail\\CampaignConfirmationQueued": [
+    "queued"
+  ],
+  "Admin\\CampaignEmail\\CampaignConfirmationRequest": [
+    "email"
   ],
   "Admin\\CampaignEmail\\CampaignContactCSVImport": [
     "imported",
@@ -2422,6 +2868,69 @@
   ],
   "Admin\\Impersonation\\ImpersonationSessionListResponse": [
     "sessions"
+  ],
+  "Admin\\MCPApproval\\ApproveMCPApprovalRequest": [
+    "proof"
+  ],
+  "Admin\\MCPApproval\\MCPApproval": [
+    "askedBy",
+    "createdAt",
+    "expiresAt",
+    "names",
+    "operation",
+    "request",
+    "status",
+    "uuid",
+    "company"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalCompany": [
+    "name",
+    "slug"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalHeader": [
+    "name",
+    "value"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalList": [
+    "approvals"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalName": [
+    "id",
+    "kind",
+    "name",
+    "detail"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalOperation": [
+    "ask",
+    "id",
+    "summary"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalParty": [
+    "app",
+    "clientId",
+    "isMachine",
+    "name",
+    "email"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalProofStart": [
+    "confirmUrl",
+    "expiresAt"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalRequest": [
+    "headers",
+    "method",
+    "path",
+    "body",
+    "query"
+  ],
+  "Admin\\MCPApproval\\MCPApprovalSummary": [
+    "askedBy",
+    "createdAt",
+    "expiresAt",
+    "operation",
+    "status",
+    "uuid",
+    "company"
   ],
   "Admin\\MachineAccess\\MachineAccessAreaSetting": [
     "area",
@@ -7474,6 +7983,10 @@
     "deliveryUuids",
     "messageUuid"
   ],
+  "Admin\\User\\SignInResetStart": [
+    "confirmUrl",
+    "expiresAt"
+  ],
   "Admin\\WorkflowTiming\\AttemptProjection": [
     "stepKey",
     "attempt",
@@ -8965,6 +9478,32 @@
     "state",
     "cancelledAt"
   ],
+  "AppNotifications\\CapturedMessage": [
+    "channel",
+    "createdAt",
+    "environmentId",
+    "expiresAt",
+    "id",
+    "recipient",
+    "attachments",
+    "body",
+    "headers",
+    "htmlBody",
+    "metadata",
+    "sender",
+    "sourceKey",
+    "subject",
+    "templateKey",
+    "textBody"
+  ],
+  "AppNotifications\\CapturedMessageAttachment": [
+    "contentType",
+    "filename",
+    "sizeBytes"
+  ],
+  "AppNotifications\\ClearCapturedMessagesResult": [
+    "deletedCount"
+  ],
   "AppNotifications\\CreateTemplateRequest": [
     "templateKey",
     "channel",
@@ -8973,16 +9512,121 @@
     "subjectTemplate",
     "htmlTemplate"
   ],
+  "AppNotifications\\CreateWebhookRequest": [
+    "events",
+    "url",
+    "enabled"
+  ],
+  "AppNotifications\\CreateWebhookResponse": [
+    "createdAt",
+    "enabled",
+    "environmentId",
+    "events",
+    "id",
+    "organisationId",
+    "signingSecret",
+    "updatedAt",
+    "url"
+  ],
+  "AppNotifications\\CustomerWebhook": [
+    "createdAt",
+    "enabled",
+    "environmentId",
+    "events",
+    "id",
+    "organisationId",
+    "updatedAt",
+    "url"
+  ],
+  "AppNotifications\\DurableJob": [
+    "attempts",
+    "createdAt",
+    "environmentId",
+    "id",
+    "jobKey",
+    "maxAttempts",
+    "runAfter",
+    "status",
+    "targetUrl",
+    "updatedAt",
+    "completedAt",
+    "idempotencyKey",
+    "lastError",
+    "organisationId",
+    "output",
+    "payload"
+  ],
+  "AppNotifications\\EmitWebhookRequest": [
+    "eventType",
+    "payload",
+    "eventId"
+  ],
+  "AppNotifications\\EmitWebhookResponse": [
+    "deliveries",
+    "eventId",
+    "matchedCount"
+  ],
+  "AppNotifications\\EnqueueJobRequest": [
+    "jobKey",
+    "targetUrl",
+    "idempotencyKey",
+    "maxAttempts",
+    "organisationId",
+    "payload",
+    "runAfter"
+  ],
+  "AppNotifications\\InAppNotification": [
+    "body",
+    "createdAt",
+    "environmentId",
+    "eventKey",
+    "id",
+    "recipientSubject",
+    "title",
+    "urgent",
+    "actionUrl",
+    "archivedAt",
+    "metadata",
+    "organisationId",
+    "readAt"
+  ],
+  "AppNotifications\\InboxResponse": [
+    "items",
+    "unreadCount"
+  ],
+  "AppNotifications\\ListCapturedMessagesResponse": [
+    "messages"
+  ],
+  "AppNotifications\\ListDeliveriesResponse": [
+    "deliveries"
+  ],
+  "AppNotifications\\ListJobsResponse": [
+    "jobs"
+  ],
+  "AppNotifications\\ListWebhooksResponse": [
+    "webhooks"
+  ],
+  "AppNotifications\\MarkAllReadRequest": [
+    "organisationId"
+  ],
+  "AppNotifications\\MarkAllReadResult": [
+    "readAt",
+    "updatedCount"
+  ],
+  "AppNotifications\\MarkReadResult": [
+    "notificationId",
+    "readAt"
+  ],
   "AppNotifications\\NotificationDeliveryStatus": [
     "messageUuid",
     "deliveryUuid",
     "sourceKey",
-    "appSlug",
     "channel",
     "state",
     "attemptCount",
     "createdAt",
     "updatedAt",
+    "environmentId",
     "scheduledAt",
     "sentAt",
     "cancelledAt",
@@ -8997,9 +9641,19 @@
     "nextAction",
     "providerDeliveryStatus"
   ],
+  "AppNotifications\\NotificationPreferences": [
+    "channelPrefs",
+    "environmentId",
+    "locale",
+    "quietHoursEnabled",
+    "recipientSubject",
+    "timezone",
+    "updatedAt",
+    "quietHoursEnd",
+    "quietHoursStart"
+  ],
   "AppNotifications\\NotificationTemplate": [
     "id",
-    "appSlug",
     "projectId",
     "environmentId",
     "templateKey",
@@ -9014,6 +9668,35 @@
   ],
   "AppNotifications\\NotificationTemplateListResponse": [
     "templates"
+  ],
+  "AppNotifications\\NotifyAttempt": [
+    "channel",
+    "outcome",
+    "deliveryId",
+    "reason"
+  ],
+  "AppNotifications\\NotifyRequest": [
+    "body",
+    "eventKey",
+    "recipientSubject",
+    "sourceKey",
+    "title",
+    "actionUrl",
+    "metadata",
+    "organisationId",
+    "preferredChannels",
+    "recipientEmail",
+    "recipientPhone",
+    "templateKey",
+    "urgent",
+    "variables"
+  ],
+  "AppNotifications\\NotifyResult": [
+    "attempts",
+    "status",
+    "chosenChannel",
+    "delayedUntil",
+    "notificationId"
   ],
   "AppNotifications\\RenderedTemplate": [
     "channel",
@@ -9042,7 +9725,6 @@
   ],
   "AppNotifications\\SmsProviderView": [
     "id",
-    "appSlug",
     "projectId",
     "environmentId",
     "providerSlug",
@@ -9061,6 +9743,31 @@
     "version",
     "variables"
   ],
+  "AppNotifications\\UpdatePreferencesRequest": [
+    "quietHoursEnabled",
+    "timezone",
+    "channelPrefs",
+    "locale",
+    "quietHoursEnd",
+    "quietHoursStart"
+  ],
+  "AppNotifications\\UpdateWebhookRequest": [
+    "enabled",
+    "events",
+    "rotateSecret",
+    "url"
+  ],
+  "AppNotifications\\UpdateWebhookResponse": [
+    "createdAt",
+    "enabled",
+    "environmentId",
+    "events",
+    "id",
+    "organisationId",
+    "updatedAt",
+    "url",
+    "signingSecret"
+  ],
   "AppNotifications\\UpsertSmsProviderRequest": [
     "providerSlug",
     "secretId",
@@ -9070,6 +9777,22 @@
     "dailyCap",
     "enabled",
     "rotateCallback"
+  ],
+  "AppNotifications\\WebhookDelivery": [
+    "attempts",
+    "createdAt",
+    "environmentId",
+    "eventId",
+    "eventType",
+    "id",
+    "organisationId",
+    "status",
+    "webhookId",
+    "deliveredAt",
+    "lastError",
+    "lastStatusCode",
+    "nextAttemptAt",
+    "payload"
   ],
   "App\\AppDiscovery": [
     "apiBaseUrl",

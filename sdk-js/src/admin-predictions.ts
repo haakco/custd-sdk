@@ -243,13 +243,17 @@ export type PredictionSignalSource = {
 /** Measurement signal source create request. */
 export type PredictionSignalSourceCreateRequest = {
   source_key: string;
-  source_mode: string;
-  /** What the collector reads. An unknown key is refused. */
+  source_mode: PredictionSignalSourceCreateRequestSourceMode;
+  /** event_push needs producer_code, other modes need url. */
   configuration: PredictionSourceConfig;
   description?: string;
   display_name?: string;
+  /** Default 60. 60 to 604800. */
   poll_interval_seconds?: number;
 };
+
+/** Measurement signal source create request source mode. */
+export type PredictionSignalSourceCreateRequestSourceMode = "event_push" | "http_json" | "rss_atom";
 
 /** Measurement signal source list response. */
 export type PredictionSignalSourceListResponse = {

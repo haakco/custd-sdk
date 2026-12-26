@@ -37,6 +37,7 @@ from .admin_event_types import EventTypeAdminClient
 from .admin_ingest_claims import IngestClaimAdminClient
 from .admin_machine_access import MachineAccessAdminClient
 from .admin_managed_audit import ManagedAuditAdminClient
+from .admin_mcp_approvals import MCPApprovalAdminClient
 from .admin_notification_destinations import NotificationDestinationAdminClient
 from .admin_notification_webhooks import NotificationWebhookAdminClient
 from .admin_oauth_admissions import OAuthClientAdmissionAdminClient
@@ -67,9 +68,11 @@ from .admin_usage import UsageAdminClient
 from .admin_users import AdminUserAdminClient
 from .admin_workflow_timings import WorkflowTimingAdminClient
 from .analytics_events import AnalyticsEventClient
+from .app_client import AppClient, ApplicationAuthorityDecision, ApplicationAuthorityRequest
 from .app_files import FilesClient
 from .app_hosting import AppHostingClient
 from .app_notifications import AppNotificationsClient
+from .application_token_verifier import JWKSFetcher
 from .data_space_provisioning import DataSpaceProvisioningClient
 from .errors import RequestError, RetryableError, ValidationError, ingest_request_error, problem_request_error
 from .ingest_admin import IngestAdminClient
@@ -90,6 +93,7 @@ from .transport import (
     assert_secure_or_local_http,
     default_admin_stream_transport,
     default_admin_transport,
+    no_redirect_transport,
     read_refusal,
     record_request_id,
     recording_admin_transport,
@@ -438,6 +442,15 @@ class FileQueueStorage:
 
 
 class CustdClient:
+    _REQUIRED_ENV_VARS: tuple[str, ...] = (
+        "CUSTD_API_URL",
+        "CUSTD_TOKEN_URL",
+        "CUSTD_API_AUDIENCE",
+        "CUSTD_APP_CLIENT_ID",
+        "CUSTD_APP_CLIENT_SECRET",
+        "CUSTD_ENVIRONMENT_ID",
+    )
+
     def __init__(
         self,
         *,
@@ -454,6 +467,13 @@ class CustdClient:
         admin_stream_transport: AdminStreamTransport | None = None,
         timeout: float = 15,
         acting_company_slug: str | None = None,
+        environment_id: str | None = None,
+        issuer: str | None = None,
+        application_audience: str | None = None,
+        application_native_audience: str | None = None,
+        error_write_key: str | None = None,
+        jwks_url: str | None = None,
+        jwks_fetcher: JWKSFetcher | None = None,
     ) -> None:
         self.base_url = base_url.rstrip("/")
         # The client company a system administrator's requests target. Admin and billing routes read the
@@ -496,7 +516,15 @@ class CustdClient:
         # Every transport records the answer's request ID for record_metadata.
         self.transport = _recording_transport(transport or make_default_transport(self.compression))
         recorded_admin_transport = recording_admin_transport(admin_transport or default_admin_transport)
+        self._application_transport = (
+            recording_admin_transport(admin_transport) if admin_transport is not None else no_redirect_transport
+        )
         self.timeout = timeout
+        self.environment_id = (environment_id or "").strip()
+        self.issuer = (issuer or "").strip()
+        self.application_audience = (application_audience or "").strip()
+        self.application_native_audience = (application_native_audience or "").strip()
+        self.error_write_key = (error_write_key or "").strip()
         self.admin = AdminClient(
             self,
             recorded_admin_transport,
@@ -514,6 +542,92 @@ class CustdClient:
         self.project_secrets = ProjectSecretsClient(self.admin)
         self.support = SupportClient(self.admin)
         self.account_help = AccountHelpClient(self.admin)
+        self.app = AppClient(
+            self,
+            environment_id=self.environment_id,
+            issuer=self.issuer,
+            application_audience=self.application_audience,
+            application_native_audience=self.application_native_audience,
+            jwks_url=(jwks_url or "").strip(),
+            jwks_fetcher=jwks_fetcher,
+        )
+
+    @classmethod
+    def from_environment(
+        cls,
+        env: Mapping[str, str] | None = None,
+        *,
+        transport: Transport | None = None,
+        admin_transport: AdminTransport | None = None,
+        admin_stream_transport: AdminStreamTransport | None = None,
+        token_transport: OAuthTokenTransport | None = None,
+        jwks_fetcher: JWKSFetcher | None = None,
+        timeout: float = 15,
+    ) -> "CustdClient":
+        """Build an application server client from the standard ``CUSTD_*`` environment variables.
+
+        Names every missing required variable in a single ``ValueError`` so deployment drift is
+        immediately actionable.
+        """
+        source: Mapping[str, str] = os.environ if env is None else env
+        missing = [name for name in cls._REQUIRED_ENV_VARS if not str(source.get(name, "")).strip()]
+        if missing:
+            raise ValueError(f"custd: missing required environment variables: {', '.join(missing)}")
+
+        oauth: dict[str, Any] = {
+            "client_id": source["CUSTD_APP_CLIENT_ID"].strip(),
+            "client_secret": source["CUSTD_APP_CLIENT_SECRET"].strip(),
+            "token_url": source["CUSTD_TOKEN_URL"].strip(),
+            "audience": source["CUSTD_API_AUDIENCE"].strip(),
+        }
+        if token_transport is not None:
+            oauth["transport"] = token_transport
+
+        return cls(
+            base_url=source["CUSTD_API_URL"].strip(),
+            oauth=oauth,
+            transport=transport,
+            admin_transport=admin_transport,
+            admin_stream_transport=admin_stream_transport,
+            timeout=timeout,
+            environment_id=source["CUSTD_ENVIRONMENT_ID"].strip(),
+            issuer=source.get("CUSTD_ISSUER", "").strip(),
+            application_audience=source.get("CUSTD_APPLICATION_AUDIENCE", "").strip(),
+            application_native_audience=source.get("CUSTD_APPLICATION_NATIVE_AUDIENCE", "").strip(),
+            error_write_key=source.get("CUSTD_ERROR_WRITE_KEY", "").strip(),
+            jwks_url=source.get("CUSTD_JWKS_URL", "").strip(),
+            jwks_fetcher=jwks_fetcher,
+        )
+
+    def check_application_authority(self, request: ApplicationAuthorityRequest) -> ApplicationAuthorityDecision:
+        """Read current authority using only the supplied application access token.
+
+        Never mints or forwards the client's machine token. Does not replace offline signature,
+        issuer, audience, group, or expiry checks.
+        """
+        token = request.access_token.strip()
+        if not token:
+            raise ValueError("custd: application access token is required")
+        assert_secure_or_local_http(self.base_url, "base_url")
+        url = self.base_url.removesuffix("/api/v1") + "/oauth/authority-check"
+        headers = {
+            "Content-Type": "application/json",
+            "X-Custd-Sdk": IDENTITY,
+            "Authorization": f"Bearer {token}",
+        }
+        result = self._application_transport("POST", url, {"accessToken": token}, headers, self.timeout)
+        status = int(result["status"])
+        body = result.get("body")
+        if status >= 400:
+            raise problem_request_error(status, body, "/oauth/authority-check")
+        decoded = _decode_json_body(body)
+        if not isinstance(decoded, dict):
+            raise RequestError("custd: decode application authority decision: expected JSON object", status=status)
+        authorized = decoded.get("authorized")
+        reason = decoded.get("reason")
+        if not isinstance(authorized, bool) or not isinstance(reason, str):
+            raise RequestError("custd: application authority decision requires authorized and reason", status=status)
+        return ApplicationAuthorityDecision(authorized=authorized, reason=reason)
 
     @classmethod
     def from_provisioned_producer(cls, credentials: dict[str, Any]) -> "CustdClient":
@@ -1113,6 +1227,7 @@ class AdminClient(AdminCalls):
         self.webhooks = NotificationWebhookAdminClient(self)
         self.notification_destinations = NotificationDestinationAdminClient(self)
         self.email_relay = EmailRelayAdminClient(self)
+        self.mcp_approvals = MCPApprovalAdminClient(self)
         self.campaign_email = CampaignEmailAdminClient(self)
         self.schema_actions = SchemaActionAdminClient(self)
         self.machine_access = MachineAccessAdminClient(self)
@@ -1190,6 +1305,19 @@ class ProvisioningClient:
         self.data_spaces = DataSpaceProvisioningClient(admin)
         self.producers = ProducerProvisioningClient(admin)
         self.reservations = ProducerReservationsClient(admin)
+
+
+def _decode_json_body(body: object) -> object:
+    if isinstance(body, bytes):
+        body = body.decode("utf-8")
+    if isinstance(body, str):
+        if not body.strip():
+            return None
+        try:
+            return json.loads(body)
+        except json.JSONDecodeError as err:
+            raise RequestError("custd: decode application authority decision: invalid JSON") from err
+    return body
 
 
 def with_acting_company(company: str, path: str) -> str:

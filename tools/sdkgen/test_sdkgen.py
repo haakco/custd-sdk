@@ -5,7 +5,7 @@ import tempfile
 import unittest
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-from types import SimpleNamespace
+from types import ModuleType, SimpleNamespace
 from unittest.mock import patch
 
 import generate
@@ -353,11 +353,28 @@ class RunTest(unittest.TestCase):
                 generate.outdated({"client.go": "// Code generated"})
 
 
+def sync_script() -> ModuleType:
+    source = spec_from_file_location("sync", generate.ROOT / "scripts/sync-api-contract.py")
+    sync = module_from_spec(source)
+    source.loader.exec_module(sync)
+    return sync
+
+
 class SyncTest(unittest.TestCase):
+    def test_only_the_mcp_address_and_its_sign_in_are_protocol_routes(self) -> None:
+        sync = sync_script()
+        for method, path, excluded in (
+            ("ANY", "/mcp", True),
+            ("GET", "/mcp/oauth/pi/client.json", True),
+            ("GET", "/.well-known/oauth-protected-resource/mcp", True),
+            ("ANY", "/mcp/tenant", False),
+            ("GET", "/api/v1/approvals", False),
+        ):
+            with self.subTest(path):
+                self.assertEqual(sync.exclusion(method, path) is not None, excluded)
+
     def test_what_custd_does_not_publish_yet_stays_described(self) -> None:
-        source = spec_from_file_location("sync", generate.ROOT / "scripts/sync-api-contract.py")
-        sync = module_from_spec(source)
-        source.loader.exec_module(sync)
+        sync = sync_script()
         kept = document(operation("newThing", requestBody=None, **answer(json_content(ref("New")))), "get", PATH + "/new",
                         New=thing({"thing": ref("Thing")}))
         published = trim(spec({"name": STRING, "added": STRING}), {("POST", PATH)})

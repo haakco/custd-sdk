@@ -35,8 +35,10 @@ final class ResponseFieldConformanceTest extends TestCase
     private const UNCHECKED_BODY = [
         'admin-api GET /api/v1/admin/audit/events/export' => 'the method returns the raw download (format=csv or json) with its headers, not a decoded page',
         'admin-api GET /api/v1/error-issues/exports/{exportUuid}/download' => 'the method returns the raw export bytes (format=csv or json), not a decoded DTO',
+        'notification-api GET /api/v1/campaign-email/archives/{companySlug}/export' => 'the method returns the raw JSON lines, not a decoded DTO',
         'files-api GET /api/v1/files/downloads/{grantToken}' => 'the method returns the raw binary download with its headers',
         'files-api GET /api/v1/files/organisations/{orgId}/export' => 'the method returns the raw tar.gz archive download with its headers',
+        'processing-api POST /api/v1/processing/environments/{environmentId}/organisations/{organisationId}/exports/csv' => 'the method returns raw text/csv bytes; the OpenAPI example describes a base64 JSON string',
     ];
 
     /** DTO properties named differently from the wire key they decode: "<DTO>.<property>" => wire key. */

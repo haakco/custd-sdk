@@ -16,6 +16,7 @@ final readonly class AppDeployCredentialSummary
     public function __construct(
         public string $clientId,
         public string $createdAt,
+        public ?string $expiresAt = null,
     ) {
     }
 
@@ -24,6 +25,7 @@ final readonly class AppDeployCredentialSummary
         return new self(
             Fields::string($payload, 'clientId'),
             Fields::string($payload, 'createdAt'),
+            Fields::optionalString($payload, 'expiresAt'),
         );
     }
 }

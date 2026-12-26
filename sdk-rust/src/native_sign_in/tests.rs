@@ -236,3 +236,244 @@ fn discovery_parses_the_native_sign_in_block() {
     assert_eq!(native.redirect_uris.len(), 2);
     let _ = Method::Get;
 }
+
+struct HookTransport<F> {
+    handler: F,
+}
+
+impl<F> Transport for HookTransport<F>
+where
+    F: Fn(&HttpRequest) -> std::result::Result<HttpResponse, TransportError> + Send + Sync,
+{
+    fn send(&self, request: &HttpRequest) -> std::result::Result<HttpResponse, TransportError> {
+        (self.handler)(request)
+    }
+
+    fn stream(
+        &self,
+        _request: &HttpRequest,
+    ) -> std::result::Result<crate::transport::HttpStream, TransportError> {
+        unreachable!("sign-in never streams a download")
+    }
+}
+
+#[test]
+fn access_token_preserves_stored_tokens_on_network_error_and_503() {
+    let cases: Vec<(&str, std::result::Result<HttpResponse, TransportError>)> = vec![
+        (
+            "pre-send network error",
+            Err(TransportError::PreSend("connection refused".into())),
+        ),
+        (
+            "post-send timeout",
+            Err(TransportError::Failed("read timed out".into())),
+        ),
+        (
+            "http 503",
+            json(503, r#"{"error":"temporarily_unavailable"}"#),
+        ),
+        (
+            "http 503 with invalid_grant body",
+            json(503, r#"{"error":"invalid_grant"}"#),
+        ),
+    ];
+
+    for (label, response) in cases {
+        let store = Arc::new(MemoryTokenStore::default());
+        store
+            .save(
+                "custd-app-env-app-native",
+                &StoredTokens {
+                    access_token: "expiring".into(),
+                    refresh_token: Some("rt-1".into()),
+                    expires_at_unix: now_unix().saturating_sub(5),
+                },
+            )
+            .unwrap();
+        let signed_in = session(store.clone());
+
+        let transport = FakeTransport::new(vec![metadata(), response.clone()]);
+        assert!(
+            signed_in.access_token_with(&transport).is_err(),
+            "{label}: access_token_with should fail"
+        );
+        let stored = store
+            .load("custd-app-env-app-native")
+            .unwrap()
+            .unwrap_or_else(|| panic!("{label}: stored tokens must not be cleared"));
+        assert_eq!(stored.access_token, "expiring");
+        assert_eq!(stored.refresh_token.as_deref(), Some("rt-1"));
+
+        let sign_in_transport = FakeTransport::new(vec![metadata(), response]);
+        assert!(
+            signed_in
+                .sign_in_with(&sign_in_transport, |_| {
+                    panic!("{label}: browser must not open on transient refresh error")
+                })
+                .is_err(),
+            "{label}: sign_in_with should return transient error"
+        );
+        let stored_after_sign_in = store
+            .load("custd-app-env-app-native")
+            .unwrap()
+            .unwrap_or_else(|| panic!("{label}: sign_in_with must not clear stored tokens"));
+        assert_eq!(stored_after_sign_in.refresh_token.as_deref(), Some("rt-1"));
+    }
+}
+
+#[test]
+fn access_token_clears_stored_tokens_on_invalid_grant_when_refresh_token_matches() {
+    let store = Arc::new(MemoryTokenStore::default());
+    store
+        .save(
+            "custd-app-env-app-native",
+            &StoredTokens {
+                access_token: "expiring".into(),
+                refresh_token: Some("rt-1".into()),
+                expires_at_unix: now_unix().saturating_sub(5),
+            },
+        )
+        .unwrap();
+    let signed_in = session(store.clone());
+    let transport = FakeTransport::new(vec![metadata(), json(400, r#"{"error":"invalid_grant"}"#)]);
+
+    assert!(signed_in.access_token_with(&transport).is_err());
+    assert!(store.load("custd-app-env-app-native").unwrap().is_none());
+}
+
+#[test]
+fn access_token_returns_reloaded_token_on_invalid_grant_when_concurrently_rotated() {
+    let store = Arc::new(MemoryTokenStore::default());
+    store
+        .save(
+            "custd-app-env-app-native",
+            &StoredTokens {
+                access_token: "expiring".into(),
+                refresh_token: Some("rt-1".into()),
+                expires_at_unix: now_unix().saturating_sub(5),
+            },
+        )
+        .unwrap();
+    let signed_in = session(store.clone());
+
+    let peer_store = store.clone();
+    let transport = HookTransport {
+        handler: move |req: &HttpRequest| {
+            if req.url.ends_with("/.well-known/oauth-authorization-server") {
+                return metadata();
+            }
+            peer_store
+                .save(
+                    "custd-app-env-app-native",
+                    &StoredTokens {
+                        access_token: "at-from-peer".into(),
+                        refresh_token: Some("rt-2".into()),
+                        expires_at_unix: now_unix() + 3600,
+                    },
+                )
+                .unwrap();
+            json(400, r#"{"error":"invalid_grant"}"#)
+        },
+    };
+
+    let access = signed_in.access_token_with(&transport).unwrap();
+    assert_eq!(access, "at-from-peer");
+    let stored = store
+        .load("custd-app-env-app-native")
+        .unwrap()
+        .expect("rotated tokens must remain stored");
+    assert_eq!(stored.access_token, "at-from-peer");
+    assert_eq!(stored.refresh_token.as_deref(), Some("rt-2"));
+}
+
+#[test]
+fn access_token_returns_reloaded_token_on_invalid_grant_when_valid_beyond_expiry_margin() {
+    let store = Arc::new(MemoryTokenStore::default());
+    store
+        .save(
+            "custd-app-env-app-native",
+            &StoredTokens {
+                access_token: "expiring".into(),
+                refresh_token: Some("rt-1".into()),
+                expires_at_unix: now_unix().saturating_sub(5),
+            },
+        )
+        .unwrap();
+    let signed_in = session(store.clone());
+
+    let peer_store = store.clone();
+    let transport = HookTransport {
+        handler: move |req: &HttpRequest| {
+            if req.url.ends_with("/.well-known/oauth-authorization-server") {
+                return metadata();
+            }
+            peer_store
+                .save(
+                    "custd-app-env-app-native",
+                    &StoredTokens {
+                        access_token: "at-fresh-same-rt".into(),
+                        refresh_token: Some("rt-1".into()),
+                        expires_at_unix: now_unix() + 3600,
+                    },
+                )
+                .unwrap();
+            json(400, r#"{"error":"invalid_grant"}"#)
+        },
+    };
+
+    let access = signed_in.access_token_with(&transport).unwrap();
+    assert_eq!(access, "at-fresh-same-rt");
+    let stored = store
+        .load("custd-app-env-app-native")
+        .unwrap()
+        .expect("fresh tokens must remain stored");
+    assert_eq!(stored.access_token, "at-fresh-same-rt");
+}
+
+#[test]
+fn sign_in_returns_reloaded_token_on_invalid_grant_when_concurrently_rotated() {
+    let store = Arc::new(MemoryTokenStore::default());
+    store
+        .save(
+            "custd-app-env-app-native",
+            &StoredTokens {
+                access_token: "expiring".into(),
+                refresh_token: Some("rt-1".into()),
+                expires_at_unix: now_unix().saturating_sub(5),
+            },
+        )
+        .unwrap();
+    let signed_in = session(store.clone());
+
+    let peer_store = store.clone();
+    let transport = HookTransport {
+        handler: move |req: &HttpRequest| {
+            if req.url.ends_with("/.well-known/oauth-authorization-server") {
+                return metadata();
+            }
+            peer_store
+                .save(
+                    "custd-app-env-app-native",
+                    &StoredTokens {
+                        access_token: "at-from-peer".into(),
+                        refresh_token: Some("rt-2".into()),
+                        expires_at_unix: now_unix() + 3600,
+                    },
+                )
+                .unwrap();
+            json(400, r#"{"error":"invalid_grant"}"#)
+        },
+    };
+
+    let access = signed_in
+        .sign_in_with(&transport, |_| {
+            panic!("browser must not open when a peer already rotated the token")
+        })
+        .unwrap();
+    assert_eq!(access, "at-from-peer");
+    let stored = store
+        .load("custd-app-env-app-native")
+        .unwrap()
+        .expect("rotated tokens must remain stored");
+    assert_eq!(stored.refresh_token.as_deref(), Some("rt-2"));
+}

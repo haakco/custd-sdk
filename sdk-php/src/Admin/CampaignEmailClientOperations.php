@@ -18,6 +18,8 @@ use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceListResponse;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceSegment;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceSegmentDraft;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignAudienceSegmentList;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignConfirmationQueued;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignConfirmationRequest;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactEvent;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactEventReceipt;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactField;
@@ -724,6 +726,20 @@ trait CampaignEmailClientOperations
         return CampaignMessageArchiveDetail::fromPayload($this->http->object(
             'GET',
             '/api/v1/campaign-email/archives/' . Path::segment($companySlug) . '/' . Path::segment($deliveryUuid),
+        ));
+    }
+
+    /**
+     * Email one person a link to confirm campaign mail.
+     */
+    public function requestConfirmation(
+        string $companySlug,
+        CampaignConfirmationRequest $request,
+    ): CampaignConfirmationQueued {
+        return CampaignConfirmationQueued::fromPayload($this->http->object(
+            'POST',
+            '/campaign-email/confirmations/' . Path::segment($companySlug),
+            body: $request->serialise(),
         ));
     }
 }

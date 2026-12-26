@@ -35,6 +35,7 @@ clients:
   client_setup: {client: PreparedDataClient, file: prepared_data, surface: admin, metadata: true}
   users: {client: AdminUsersAdminClient, file: admin_users_admin, surface: admin, company: config, metadata: true}
   superusers: {client: SuperuserAdminClient, file: superuser_admin, surface: admin}
+  mcp_approvals: {client: MCPApprovalAdminClient, file: mcp_approval_admin, surface: admin}
   company_roles: {client: CompanyRoleAdminClient, file: company_role_admin, surface: admin, company: argument}
   machine_access: {client: MachineAccessAdminClient, file: machine_access_admin, surface: admin, company: argument, metadata: true}
   impersonation: {client: ImpersonationAdminClient, file: impersonation_admin, surface: admin, metadata: true}
@@ -45,6 +46,7 @@ clients:
   managed_audit: {client: ManagedAuditAdminClient, file: managed_audit_admin, surface: plain}
   apps: {client: AuthProjectAdminClient, file: auth_project_admin, surface: admin, options: AuthProjectRequestOptions}
   environment_server_credentials: {client: AuthProjectAdminClient, file: auth_project_admin, surface: admin, options: AuthProjectRequestOptions}
+  environment_runtime: {client: AuthProjectAdminClient, file: auth_project_admin, surface: admin, options: AuthProjectRequestOptions}
   environment_policy: {client: EnvironmentPolicyAdminClient, file: environment_policy_admin, surface: admin, company: argument, metadata: true}
   auth_projects: {client: AuthProjectAdminClient, file: auth_project_admin, surface: admin, options: AuthProjectRequestOptions}
   auth_project_domains: {client: AuthProjectAdminClient, file: auth_project_admin, surface: admin, options: AuthProjectRequestOptions}
@@ -93,6 +95,7 @@ clients:
   campaign_email_journeys: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
   campaign_email_crm: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
   campaign_email_delivery: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
+  campaign_email_messages: {client: CampaignEmailAdminClient, file: campaign_email_admin, surface: admin, company: argument}
   sites: {client: SiteAdminClient, file: site_admin, surface: admin, company: argument}
   site_app_links: {client: SiteAdminClient, file: site_admin, surface: admin, company: argument}
   site_config: {client: SiteAdminClient, file: site_admin, surface: admin, company: argument}
@@ -179,6 +182,12 @@ operations:
   eraseAdminUser: {method: Erase}
   addAdminUserMembership: {method: AddMembership}
   resetAdminUserPassword: {method: ResetPassword}
+  resetAdminUserSignIn: {method: ResetSignIn}
+  listMcpApprovals: {method: List}
+  getMcpApproval: {method: Get}
+  approveMcpApproval: {method: Approve}
+  startMcpApprovalProof: {method: StartProof}
+  refuseMcpApproval: {method: Refuse}
   restoreAdminUser: {method: Restore, args: [userUuid, companySlug, body.reason], company: argument}
   retryAdminUserWelcome: {method: RetryWelcome, args: [userUuid, companySlug], company: argument}
   softDeleteAdminUser: {method: SoftDelete, args: [userUuid, companySlug, body.reason], company: argument}
@@ -241,6 +250,10 @@ operations:
   deleteAppPurchaseHandoffCredential: {method: DeletePurchaseHandoffCredential}
   recordAppUsage: {args: [slug, body]}
   auditAppServerCredentialScopes: {args: []}
+  # environment_runtime
+  recordEnvironmentAuditEvents: {args: [environmentId, body]}
+  recordEnvironmentUsage: {args: [environmentId, body]}
+  checkEnvironmentPrincipalAuthority: {args: [environmentId, body]}
   # environment_policy
   getEnvironmentPolicy: {method: Get}
   updateEnvironmentPolicy: {method: Update, validate: true}
@@ -644,6 +657,7 @@ operations:
   eraseCampaignInboundEmailMessages: {method: EraseInboundEmailMessages}
   listCampaignMessageArchives: {method: ListMessageArchives, args: [companySlug, CampaignMessageArchiveFilter]}
   eraseCampaignMessageArchives: {method: EraseMessageArchives}
+  requestCampaignConfirmation: {method: RequestConfirmation}
   getCampaignMessageArchive: {method: GetMessageArchive}
   # sites
   createSite: {method: Create}
@@ -1053,19 +1067,29 @@ operations:
   # account
   getCurrentAccount: {method: GetAccount, metadata: true}
   # app_notifications
-  getAppNotificationDeliveryStatus: {method: GetAppNotificationStatus}
+  cancelEnvironmentNotification: {method: CancelAppNotification}
+  getEnvironmentNotificationDeliveryStatus: {method: GetAppNotificationStatus}
+  previewEnvironmentNotificationTemplate: {method: PreviewAppNotificationTemplate}
+  sendEnvironmentNotification: {method: SendAppNotification}
+  getEnvironmentSMSProvider: {method: GetAppSMSProvider}
+  upsertEnvironmentSMSProvider: {method: UpsertAppSMSProvider}
+  createEnvironmentNotificationTemplate: {method: CreateAppNotificationTemplate}
+  listEnvironmentNotificationTemplates: {method: ListAppNotificationTemplates}
+  getEnvironmentNotificationTemplate: {method: GetAppNotificationTemplate}
+  previewEnvironmentNotificationTemplateByKey: {method: PreviewAppNotificationTemplateByKey}
+  getEnvironmentNotificationTemplateVersion: {method: GetAppNotificationTemplateVersion}
   # app_processing
-  mergeAppProcessingCandidates: {args: [slug, body], surface: plain}
-  getAppProcessingConfig: {args: [slug], surface: plain}
-  updateAppProcessingConfig: {args: [slug, body], surface: plain}
-  createAppProcessingJob: {args: [slug, body], surface: plain}
-  listAppProcessingJobs:
+  mergeProcessingCandidates: {method: MergeAppProcessingCandidates, args: [environmentId, body], surface: plain}
+  getProcessingConfig: {method: GetAppProcessingConfig, args: [environmentId], surface: plain}
+  updateProcessingConfig: {method: UpdateAppProcessingConfig, args: [environmentId, body], surface: plain}
+  createProcessingJob: {method: CreateAppProcessingJob, args: [environmentId, body], surface: plain}
+  listProcessingJobs:
     method: ListAppProcessingJobsPage
-    args: [slug, AppProcessingListJobsOptions]
+    args: [environmentId, AppProcessingListJobsOptions]
     surface: plain
-  getAppProcessingJob: {args: [slug, jobId, organisationId], surface: plain}
-  getAppProcessingStatus: {args: [slug], surface: plain}
-  getAppProcessingUsage: {args: [slug, AppProcessingUsageOptions...], surface: plain}
+  getProcessingJob: {method: GetAppProcessingJob, args: [environmentId, jobId, organisationId], surface: plain}
+  getProcessingStatus: {method: GetAppProcessingStatus, args: [environmentId], surface: plain}
+  getProcessingUsage: {method: GetAppProcessingUsage, args: [environmentId, AppProcessingUsageOptions...], surface: plain}
   # project_secrets
   listProjectSecrets: {omit: [X-Custd-Company-Id]}
   putProjectSecret: {args: [projectId, envId, name, body], from_body: [companyId], omit: [X-Custd-Company-Id]}
@@ -1095,6 +1119,7 @@ operations:
   deleteParser: {method: Delete}
 
 types:
+  admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: TelemetrySystem
   analytics-api:ClientSystemKind: TelemetrySystemKind
@@ -2892,6 +2917,7 @@ handwritten:
   exportUsage: streamed download
   downloadErrorIssueExport: streamed download
   exportCampaignEmailContacts: CSV download with its next cursor in a header
+  exportCampaignMessageArchives: streamed download
   importCampaignEmailContacts: CSV upload
   setSiteAIOwnerConsent: cookie session that reads its binding first, then sends
   addSiteAIOwnerKey: cookie session that reads its binding first, then sends
@@ -2917,3 +2943,4 @@ handwritten:
   collectEvent: "event pipeline: fills defaults, validates, compresses and checks each result"
   collectEventBatch: "event pipeline: fills defaults, validates, compresses and checks each result"
   reportMobileError: "error capture: site key, blanked message, acceptance check"
+  exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)

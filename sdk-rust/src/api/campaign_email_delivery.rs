@@ -8,7 +8,7 @@ use crate::api_path::{NO_BODY, api_path, path_value};
 use crate::client::CustdClient;
 use crate::transport::Method;
 use crate::wire::null_as_empty;
-use crate::{CompanyDomainRecord, Result};
+use crate::{CampaignMessageArchiveExport, CompanyDomainRecord, Result};
 
 /// Campaign tracking counts.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -200,6 +200,20 @@ pub struct CampaignMessageArchiveList {
     pub items: Vec<CampaignMessageArchiveItem>,
 }
 
+/// Campaign confirmation queued.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct CampaignConfirmationQueued {
+    pub queued: bool,
+}
+
+/// Campaign confirmation request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct CampaignConfirmationRequest {
+    /// The address to send the confirmation link to.
+    /// At most 254 characters.
+    pub email: String,
+}
+
 /// What to read: read campaign open and click tracking metrics.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct CampaignTrackingMetricsQuery {
@@ -379,5 +393,39 @@ impl CustdClient {
             path_value(delivery_uuid)?
         );
         self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Email one person a link to confirm campaign mail.
+    pub fn request_campaign_confirmation(
+        &self,
+        company_slug: &str,
+        request: &CampaignConfirmationRequest,
+    ) -> Result<CampaignConfirmationQueued> {
+        let path = format!(
+            "/campaign-email/confirmations/{}",
+            path_value(company_slug)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Export archived campaign messages.
+    pub fn export_campaign_message_archives(
+        &self,
+        company_slug: &str,
+        query: &CampaignMessageArchiveQuery,
+    ) -> Result<CampaignMessageArchiveExport> {
+        let path = api_path(
+            format!(
+                "/api/v1/campaign-email/archives/{}/export",
+                path_value(company_slug)?
+            ),
+            &[
+                ("recipient", query.recipient.clone()),
+                ("deliveryUuid", query.delivery_uuid.clone()),
+            ],
+            None,
+        );
+        let response = self.send_bytes(Method::Get, &path, None)?;
+        CampaignMessageArchiveExport::read(response)
     }
 }

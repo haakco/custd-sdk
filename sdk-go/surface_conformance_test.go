@@ -101,6 +101,7 @@ func allSurfaceRows() []surfaceRow {
 	rows = append(rows, domainReleaseSurfaceRows...)
 	rows = append(rows, ingestSurfaceRows...)
 	rows = append(rows, wave2SurfaceRows...)
+	rows = append(rows, steps2To6SurfaceRows...)
 	return append(rows, argumentSurfaceRows...)
 }
 
@@ -403,17 +404,23 @@ func loadSurfaceOperations(t *testing.T) map[string]surfaceOperation {
 }
 
 // resolveSurfaceOperation finds the operation a request lands on, preferring
-// the most literal template, so a row cannot claim a neighbouring route.
+// the most literal template and then its own method over ANY, so a row cannot claim a neighbouring route.
 func resolveSurfaceOperation(operations map[string]surfaceOperation, method, path string) string {
 	best := ""
-	bestParameters := -1
+	bestRank := -1
 	for id, operation := range operations {
+		if operation.SDK != "required" {
+			continue
+		}
 		if (operation.Method != method && operation.Method != "ANY") || !operation.pattern.MatchString(path) {
 			continue
 		}
-		parameters := strings.Count(operation.Path, "{")
-		if bestParameters == -1 || parameters < bestParameters || (parameters == bestParameters && id < best) {
-			best, bestParameters = id, parameters
+		rank := 2 * strings.Count(operation.Path, "{")
+		if operation.Method == "ANY" {
+			rank++
+		}
+		if bestRank == -1 || rank < bestRank || (rank == bestRank && id < best) {
+			best, bestRank = id, rank
 		}
 	}
 	return best

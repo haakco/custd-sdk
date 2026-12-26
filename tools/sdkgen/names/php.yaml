@@ -35,6 +35,7 @@ clients:
   client_setup: {client: Admin\ClientSetupClient, file: Admin/ClientSetupClientOperations, namespace: Admin\ClientSetup}
   users: {client: Admin\UserClient, file: Admin/UserClientOperations, namespace: Admin\User}
   superusers: {client: Admin\SuperuserClient, file: Admin/SuperuserClientOperations, namespace: Admin\CompanyRole}
+  mcp_approvals: {client: Admin\MCPApprovalClient, file: Admin/MCPApprovalClientOperations, namespace: Admin\MCPApproval}
   company_roles: {client: Admin\CompanyRoleClient, file: Admin/CompanyRoleClientOperations, namespace: Admin\CompanyRole}
   machine_access: {client: Admin\MachineAccessClient, file: Admin/MachineAccessClientOperations, namespace: Admin\MachineAccess}
   impersonation: {client: Admin\ImpersonationClient, file: Admin/ImpersonationClientOperations, namespace: Admin\Impersonation}
@@ -45,6 +46,7 @@ clients:
   managed_audit: {client: Admin\ManagedAuditClient, file: Admin/ManagedAuditClientOperations, namespace: Provisioning}
   apps: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
   environment_server_credentials: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
+  environment_runtime: {client: Admin\AppClient, file: Admin/AppClientOperations, namespace: Admin\App}
   environment_policy: {client: Admin\EnvironmentPolicyClient, file: Admin/EnvironmentPolicyClientOperations, namespace: Admin\EnvironmentPolicy}
   auth_projects: {client: Admin\AuthProjectClient, file: Admin/AuthProjectClientOperations, namespace: Admin\AuthProject, options: {class: Admin\AuthProject\RequestOptions, headers: {X-Custd-Owning-User-UUID: owningUserUuid, Idempotency-Key: idempotencyKey}}}
   auth_project_domains: {client: Admin\AuthProjectClient, file: Admin/AuthProjectClientOperations, namespace: Admin\AuthProject, options: {class: Admin\AuthProject\RequestOptions, headers: {X-Custd-Owning-User-UUID: owningUserUuid, Idempotency-Key: idempotencyKey}}}
@@ -93,6 +95,7 @@ clients:
   campaign_email_journeys: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   campaign_email_crm: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   campaign_email_delivery: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
+  campaign_email_messages: {client: Admin\CampaignEmailClient, file: Admin/CampaignEmailClientOperations, namespace: Admin\CampaignEmail}
   sites: {client: Admin\SiteClient, file: Admin/SiteClientOperations, namespace: Admin\Site}
   site_app_links: {client: Admin\SiteClient, file: Admin/SiteClientOperations, namespace: Admin\Site}
   site_config: {client: App\PublicReadClient, file: App/PublicReadClientOperations, namespace: App, public: true}
@@ -177,6 +180,12 @@ operations:
   eraseAdminUser: {method: erase}
   addAdminUserMembership: {method: addMembership}
   resetAdminUserPassword: {method: resetPassword}
+  resetAdminUserSignIn: {method: resetSignIn}
+  listMcpApprovals: {method: list}
+  getMcpApproval: {method: get}
+  approveMcpApproval: {method: approve}
+  startMcpApprovalProof: {method: startProof}
+  refuseMcpApproval: {method: refuse}
   restoreAdminUser: {method: restore, args: [userUuid, companySlug, request]}
   retryAdminUserWelcome: {method: retryWelcome}
   softDeleteAdminUser: {method: softDelete, args: [userUuid, companySlug, request]}
@@ -549,6 +558,7 @@ operations:
   eraseCampaignInboundEmailMessages: {method: eraseInboundEmailMessages}
   listCampaignMessageArchives: {method: listMessageArchives, objects: {filter: {class: Admin\CampaignEmail\CampaignMessageArchiveFilter, names: {recipient: recipient, deliveryUuid: deliveryUuid}}}}
   eraseCampaignMessageArchives: {method: eraseMessageArchives}
+  requestCampaignConfirmation: {method: requestConfirmation}
   getCampaignMessageArchive: {method: getMessageArchive}
   createSite: {method: create}
   listSites: {method: list}
@@ -927,14 +937,22 @@ operations:
   getSystemMonitoringSummary: {method: systemMonitoringSummary}
   getCurrentAccount: {method: getAccount}
   reportMobileError: {method: submitMobileError, args: [mobileKey, report=body], check: {assertMobileKey: [mobileKey]}}
-  getAppNotificationDeliveryStatus: {method: getAppNotificationStatus}
-  getAppSMSProvider: {method: getAppSmsProvider}
-  upsertAppSMSProvider: {method: upsertAppSmsProvider}
-  mergeAppProcessingCandidates: {method: mergeProcessingCandidates}
-  createAppProcessingJob: {method: createProcessingJob}
-  listAppProcessingJobs: {method: listProcessingJobs}
-  getAppProcessingJob: {method: getProcessingJob}
-  getAppProcessingStatus: {method: getProcessingStatus}
+  recordEnvironmentAuditEvents: {args: [environmentId, batch=body]}
+  recordEnvironmentUsage: {args: [environmentId, batch=body]}
+  cancelEnvironmentNotification: {method: cancelAppNotification}
+  getEnvironmentNotificationDeliveryStatus: {method: getAppNotificationStatus}
+  previewEnvironmentNotificationTemplate: {method: previewAppNotificationTemplate}
+  sendEnvironmentNotification: {method: sendAppNotification}
+  getEnvironmentSMSProvider: {method: getAppSmsProvider}
+  upsertEnvironmentSMSProvider: {method: upsertAppSmsProvider}
+  createEnvironmentNotificationTemplate: {method: createAppNotificationTemplate}
+  listEnvironmentNotificationTemplates: {method: listAppNotificationTemplates}
+  getEnvironmentNotificationTemplate: {method: getAppNotificationTemplate}
+  previewEnvironmentNotificationTemplateByKey: {method: previewAppNotificationTemplateByKey}
+  getEnvironmentNotificationTemplateVersion: {method: getAppNotificationTemplateVersion}
+  getProcessingConfig: {method: getAppProcessingConfig}
+  updateProcessingConfig: {method: updateAppProcessingConfig}
+  getProcessingUsage: {method: getAppProcessingUsage}
   registerEventSchema: {method: register}
   listEventSchemas: {method: list, wrap: {class: Schemas\EventTypeList, field: eventTypes}}
   dryRunEventSchema: {method: dryRun}
@@ -953,6 +971,7 @@ operations:
   deleteParser: {method: delete}
 
 types:
+  admin-api:MCPApprovalSummaryStatus: Admin\MCPApproval\MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: Analytics\Telemetry\System
   analytics-api:ClientSystemKind: Analytics\Telemetry\SystemKind
@@ -1505,8 +1524,6 @@ types:
   admin-api:PublishedVersion: Admin\TimePlan\Version
   admin-api:PublishedVersionDetails: Admin\TimePlanOperations\PublishedVersionDetails
   admin-api:PurchaseHandoffCredential: Admin\App\DeployCredential
-  admin-api:PurchaseHandoffCredentialList: Admin\App\AppDeployCredentialList
-  admin-api:PurchaseHandoffCredentialSummary: Admin\App\AppDeployCredentialSummary
   admin-api:PutNotificationDestinationEventSlug: Admin\Notification\NotificationDestinationEvent
   admin-api:QuantityKind: Admin\Uncertainty\ModelQuantityKind
   admin-api:QueryRequest: Admin\ReportingPack\QueryHint
@@ -2325,6 +2342,7 @@ handwritten:
   downloadOffboarding: Streams the file into the sink of the caller and checks its SHA-256.
   replayAccessLogHour: Takes a DateTimeInterface and sends the hour in UTC.
   exportCampaignEmailContacts: Reads the next cursor from an answer header, beside the CSV text.
+  exportCampaignMessageArchives: Returns the archive as JSON lines, one message on each.
   importCampaignEmailContacts: Turns a 422 answer that lists refused rows into an exception that holds them.
   setSiteAIOwnerConsent: Sends the session cookie of the handoff, and first reads the settings for the token every write needs.
   addSiteAIOwnerKey: Sends the session cookie of the handoff, and first reads the settings for the token every write needs.
@@ -2356,3 +2374,4 @@ handwritten:
   collectEventBatch: Sends a browser write key and origin instead of the client token, and checks the answer for each event.
   downloadFileByGrant: Reads the file and its name from the bytes and headers of the answer.
   exportOrganisationFiles: Reads the archive and its name from the bytes and headers of the answer.
+  exportProcessingCSV: Returns raw text/csv bytes (OpenAPI currently describes base64 JSON string).

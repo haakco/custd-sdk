@@ -57,9 +57,17 @@ const (
 
 type AppCreateRequest struct {
 	// 1 to 200 characters.
-	Name   string `json:"name"`
-	SignIn *bool  `json:"signIn,omitempty"`
+	Name    string                  `json:"name"`
+	Purpose AppCreateRequestPurpose `json:"purpose,omitempty"`
+	SignIn  *bool                   `json:"signIn,omitempty"`
 }
+
+type AppCreateRequestPurpose string
+
+const (
+	AppCreateRequestPurposeDevelopment AppCreateRequestPurpose = "development"
+	AppCreateRequestPurposeProduction  AppCreateRequestPurpose = "production"
+)
 
 type AppCreation struct {
 	App              AppSummary          `json:"app"`
@@ -80,8 +88,9 @@ type AppDeployCredentialList struct {
 }
 
 type AppDeployCredentialSummary struct {
-	ClientID  string    `json:"clientId"`
-	CreatedAt time.Time `json:"createdAt"`
+	ClientID  string     `json:"clientId"`
+	CreatedAt time.Time  `json:"createdAt"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 }
 
 type AppItemEnvironmentLink struct {
@@ -135,6 +144,27 @@ type AppOverview struct {
 	OwnerLinks    int64              `json:"ownerLinks"`
 	ShareLinks    int64              `json:"shareLinks"`
 	LatestRelease *AppReleaseSummary `json:"latestRelease,omitempty"`
+}
+
+type AppPlan struct {
+	ID                  string           `json:"id"`
+	EnvironmentID       string           `json:"environmentId"`
+	PlanKey             string           `json:"planKey"`
+	Name                string           `json:"name"`
+	Features            []string         `json:"features"`
+	Limits              map[string]int64 `json:"limits"`
+	CreatedAt           time.Time        `json:"createdAt"`
+	UpdatedAt           time.Time        `json:"updatedAt"`
+	TrialDays           int64            `json:"trialDays"`
+	MonthlyPriceCents   int64            `json:"monthlyPriceCents"`
+	Currency            string           `json:"currency"`
+	GracePeriodDays     int64            `json:"gracePeriodDays"`
+	FailedPaymentAction string           `json:"failedPaymentAction"`
+}
+
+type AppPlanListResponse struct {
+	EnvironmentID string    `json:"environmentId"`
+	Plans         []AppPlan `json:"plans"`
 }
 
 type AppPrincipalAuthorityRequest struct {
@@ -761,6 +791,7 @@ type AuthProjectCreateRequest struct {
 	EnvironmentSlug         string                             `json:"environmentSlug"`
 	IdentityMode            AuthProjectIdentityMode            `json:"identityMode"`
 	AudienceEntitlementMode AuthProjectAudienceEntitlementMode `json:"audienceEntitlementMode"`
+	Purpose                 AuthProjectCreateRequestPurpose    `json:"purpose,omitempty"`
 }
 
 // AuthProjectAudienceEntitlementMode: Auth project create request audience entitlement mode.
@@ -777,6 +808,13 @@ type AuthProjectIdentityMode string
 const (
 	AuthProjectIdentityIsolated AuthProjectIdentityMode = "isolated"
 	AuthProjectIdentityShared   AuthProjectIdentityMode = "shared"
+)
+
+type AuthProjectCreateRequestPurpose string
+
+const (
+	AuthProjectCreateRequestPurposeDevelopment AuthProjectCreateRequestPurpose = "development"
+	AuthProjectCreateRequestPurposeProduction  AuthProjectCreateRequestPurpose = "production"
 )
 
 type AuthProjectCreation struct {
@@ -819,10 +857,18 @@ type AuthProjectEnvironmentCreateRequest struct {
 	// 3 to 64 characters.
 	Slug string `json:"slug"`
 	// 1 to 200 characters.
-	Name                    string                             `json:"name"`
-	IdentityMode            AuthProjectIdentityMode            `json:"identityMode"`
-	AudienceEntitlementMode AuthProjectAudienceEntitlementMode `json:"audienceEntitlementMode"`
+	Name                    string                                     `json:"name"`
+	IdentityMode            AuthProjectIdentityMode                    `json:"identityMode"`
+	AudienceEntitlementMode AuthProjectAudienceEntitlementMode         `json:"audienceEntitlementMode"`
+	Purpose                 AuthProjectEnvironmentCreateRequestPurpose `json:"purpose,omitempty"`
 }
+
+type AuthProjectEnvironmentCreateRequestPurpose string
+
+const (
+	AuthProjectEnvironmentCreateRequestPurposeDevelopment AuthProjectEnvironmentCreateRequestPurpose = "development"
+	AuthProjectEnvironmentCreateRequestPurposeProduction  AuthProjectEnvironmentCreateRequestPurpose = "production"
+)
 
 type AuthProjectEnvironmentDeletion struct {
 	ProjectID          string                                  `json:"projectId"`
@@ -891,9 +937,17 @@ type AuthProjectSummary struct {
 	Name                    string                             `json:"name"`
 	EnvironmentID           string                             `json:"environmentId"`
 	EnvironmentSlug         string                             `json:"environmentSlug"`
+	Purpose                 AuthProjectSummaryPurpose          `json:"purpose"`
 	IdentityMode            AuthProjectIdentityMode            `json:"identityMode"`
 	AudienceEntitlementMode AuthProjectAudienceEntitlementMode `json:"audienceEntitlementMode"`
 }
+
+type AuthProjectSummaryPurpose string
+
+const (
+	AuthProjectSummaryPurposeDevelopment AuthProjectSummaryPurpose = "development"
+	AuthProjectSummaryPurposeProduction  AuthProjectSummaryPurpose = "production"
+)
 
 // AuthProjectDomainBindRequest: Bind auth domain request.
 type AuthProjectDomainBindRequest struct {
@@ -1069,6 +1123,17 @@ func (v CreateClientReleaseRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain(v))
 }
 
+type CreateKeyRequest struct {
+	// Human-readable key name. 1 to 128 characters.
+	Name string `json:"name"`
+	// Optional creator subject or label. At most 128 characters.
+	CreatedBy string `json:"createdBy,omitempty"`
+	// Optional UTC expiration timestamp.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	// Optional application scopes granted. At most 32 items.
+	Scopes []string `json:"scopes,omitzero"`
+}
+
 // AppReleaseCreateRequest: Create release request.
 type AppReleaseCreateRequest struct {
 	Files []AppReleaseFile `json:"files"`
@@ -1085,6 +1150,24 @@ func (v AppReleaseCreateRequest) MarshalJSON() ([]byte, error) {
 	}
 	return json.Marshal(plain(v))
 }
+
+type CreatedKeyResponse struct {
+	Key    KeySummary `json:"key"`
+	RawKey string     `json:"rawKey"`
+}
+
+// String hides the secrets the value holds.
+func (v CreatedKeyResponse) String() string {
+	type plain CreatedKeyResponse
+	v.RawKey = hiddenSecret
+	return fmt.Sprintf("%+v", plain(v))
+}
+
+// GoString hides the secrets the value holds.
+func (v CreatedKeyResponse) GoString() string { return v.String() }
+
+// LogValue hides the secrets the value holds.
+func (v CreatedKeyResponse) LogValue() slog.Value { return slog.StringValue(v.String()) }
 
 type AppDeployCredential struct {
 	ClientID     string `json:"clientId"`
@@ -1134,7 +1217,8 @@ type AuthProjectDesiredState struct {
 	LoginPaused *bool `json:"loginPaused,omitempty"`
 	// The profile-field policy, replaced in full when sent. Omitted or null keeps the stored policy; [] clears
 	// it.
-	ProfileFields []AuthProjectProfileField `json:"profileFields,omitzero"`
+	ProfileFields []AuthProjectProfileField      `json:"profileFields,omitzero"`
+	Purpose       AuthProjectDesiredStatePurpose `json:"purpose,omitempty"`
 	// The app's source repository as owner/name, with more segments for hosts that nest groups. Omitted or null
 	// keeps the stored repository; "" clears it.
 	Repository *string `json:"repository,omitempty"`
@@ -1201,6 +1285,13 @@ const (
 	AuthProjectDisplayNameSourceHosting     AuthProjectDisplayNameSource = "hosting"
 )
 
+type AuthProjectDesiredStatePurpose string
+
+const (
+	AuthProjectDesiredStatePurposeDevelopment AuthProjectDesiredStatePurpose = "development"
+	AuthProjectDesiredStatePurposeProduction  AuthProjectDesiredStatePurpose = "production"
+)
+
 type AuthProjectDesiredStateRequest struct {
 	DesiredState     AuthProjectDesiredState `json:"desiredState"`
 	ExpectedRevision int64                   `json:"expectedRevision"`
@@ -1217,6 +1308,76 @@ func (v AuthProjectDesiredStateRequest) GoString() string { return v.String() }
 
 // LogValue hides the secrets the value holds.
 func (v AuthProjectDesiredStateRequest) LogValue() slog.Value { return slog.StringValue(v.String()) }
+
+type DevSampleOrganisation struct {
+	OrganisationID string            `json:"organisationId"`
+	Slug           string            `json:"slug"`
+	Name           string            `json:"name"`
+	IdentityPoolID string            `json:"identityPoolId"`
+	Created        bool              `json:"created"`
+	People         []DevSamplePerson `json:"people"`
+}
+
+type DevSamplePeopleRequest struct {
+	Reset *bool `json:"reset,omitempty"`
+}
+
+type DevSamplePeopleResponse struct {
+	ProjectID     string                  `json:"projectId"`
+	EnvironmentID string                  `json:"environmentId"`
+	Reset         bool                    `json:"reset"`
+	Organisations []DevSampleOrganisation `json:"organisations"`
+}
+
+type DevSamplePerson struct {
+	PrincipalID      string `json:"principalId"`
+	Email            string `json:"email"`
+	DisplayName      string `json:"displayName"`
+	Role             string `json:"role"`
+	OrganisationID   string `json:"organisationId"`
+	OrganisationSlug string `json:"organisationSlug"`
+	Created          bool   `json:"created"`
+}
+
+type DevSession struct {
+	ClientID            string                `json:"clientId"`
+	ClientSecret        string                `json:"clientSecret"`
+	ExpiresAt           time.Time             `json:"expiresAt"`
+	EnvironmentID       string                `json:"environmentId"`
+	Purpose             string                `json:"purpose"`
+	Services            []string              `json:"services"`
+	Scopes              []string              `json:"scopes"`
+	TokenURL            string                `json:"tokenUrl"`
+	APIURL              string                `json:"apiUrl"`
+	APIAudience         string                `json:"apiAudience"`
+	ApplicationAudience string                `json:"applicationAudience,omitempty"`
+	Discovery           *AppDiscoveryDocument `json:"discovery,omitempty"`
+	Issuer              string                `json:"issuer,omitempty"`
+}
+
+// String hides the secrets the value holds.
+func (v DevSession) String() string {
+	type plain DevSession
+	v.ClientSecret = hiddenSecret
+	return fmt.Sprintf("%+v", plain(v))
+}
+
+// GoString hides the secrets the value holds.
+func (v DevSession) GoString() string { return v.String() }
+
+// LogValue hides the secrets the value holds.
+func (v DevSession) LogValue() slog.Value { return slog.StringValue(v.String()) }
+
+type DevSessionCreateRequest struct {
+	// Optional localhost origin (http://localhost:<port> or http://127.0.0.1:<port>).
+	DevOrigin string `json:"devOrigin,omitempty"`
+	// Optional label (default: default); reusing a label replaces its previous credential.
+	Label string `json:"label,omitempty"`
+	// Custd services to grant; defaults to all app services.
+	Services []string `json:"services,omitzero"`
+	// Credential lifetime in hours (1..24, default 12). 1 to 24.
+	TTLHours *int64 `json:"ttlHours,omitempty"`
+}
 
 type AuthProjectDirectoryCapacity struct {
 	Declared int64 `json:"declared"`
@@ -1261,6 +1422,27 @@ const (
 	AuthProjectDirectoryStateFailed       AuthProjectDirectoryState = "failed"
 	AuthProjectDirectoryStateReleased     AuthProjectDirectoryState = "released"
 )
+
+type EntitlementCheckRequest struct {
+	// Current usage count for limitKey. At least 0.
+	CurrentUsage *int64 `json:"currentUsage,omitempty"`
+	// Optional feature or feature-flag key to check.
+	Feature string `json:"feature,omitempty"`
+	// Optional numeric limit key to check.
+	LimitKey string `json:"limitKey,omitempty"`
+	// True for mutating checks subject to read_only.
+	WriteOperation *bool `json:"writeOperation,omitempty"`
+}
+
+type EntitlementCheckResponse struct {
+	Allowed         bool   `json:"allowed"`
+	Reason          string `json:"reason"`
+	PlanKey         string `json:"planKey"`
+	Status          string `json:"status"`
+	CacheTTLSeconds int64  `json:"cacheTtlSeconds"`
+	Limit           *int64 `json:"limit,omitempty"`
+	Remaining       *int64 `json:"remaining,omitempty"`
+}
 
 // AuthProjectAccountWebhook: Environment account webhook.
 type AuthProjectAccountWebhook struct {
@@ -1361,6 +1543,30 @@ type AuthProjectRoleList struct {
 type AuthProjectRoleUpdateRequest struct {
 	Name        string   `json:"name"`
 	Permissions []string `json:"permissions,omitzero"`
+}
+
+type EvaluatedFeatureFlag struct {
+	FlagKey     string `json:"flagKey"`
+	Enabled     bool   `json:"enabled"`
+	Source      string `json:"source"`
+	Description string `json:"description"`
+}
+
+type FeatureFlag struct {
+	ID             string          `json:"id"`
+	EnvironmentID  string          `json:"environmentId"`
+	FlagKey        string          `json:"flagKey"`
+	Description    string          `json:"description"`
+	DefaultEnabled bool            `json:"defaultEnabled"`
+	OrgOverrides   map[string]bool `json:"orgOverrides"`
+	RolloutPercent int64           `json:"rolloutPercent"`
+	CreatedAt      time.Time       `json:"createdAt"`
+	UpdatedAt      time.Time       `json:"updatedAt"`
+}
+
+type FeatureFlagListResponse struct {
+	EnvironmentID string        `json:"environmentId"`
+	Flags         []FeatureFlag `json:"flags"`
 }
 
 type AppReleaseHeaderRule struct {
@@ -1492,6 +1698,26 @@ type AuthProjectInvitation struct {
 	Delivered           *bool     `json:"delivered,omitempty"`
 }
 
+type KeyListResponse struct {
+	EnvironmentID  string       `json:"environmentId"`
+	OrganisationID string       `json:"organisationId"`
+	Keys           []KeySummary `json:"keys"`
+}
+
+type KeySummary struct {
+	ID             string     `json:"id"`
+	EnvironmentID  string     `json:"environmentId"`
+	OrganisationID string     `json:"organisationId"`
+	Name           string     `json:"name"`
+	KeyPrefix      string     `json:"keyPrefix"`
+	Scopes         []string   `json:"scopes"`
+	CreatedBy      string     `json:"createdBy"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	ExpiresAt      *time.Time `json:"expiresAt,omitempty"`
+	LastUsedAt     *time.Time `json:"lastUsedAt,omitempty"`
+	RevokedAt      *time.Time `json:"revokedAt,omitempty"`
+}
+
 // AuthProjectMembershipRoles: Membership roles assignment.
 type AuthProjectMembershipRoles struct {
 	ProjectID      string   `json:"projectId"`
@@ -1534,6 +1760,127 @@ type AuthProjectOperation struct {
 	IdempotencyKey string    `json:"idempotencyKey"`
 	AppliedAt      time.Time `json:"appliedAt"`
 	Replayed       bool      `json:"replayed"`
+}
+
+type OrgAuditEvent struct {
+	EventID       string    `json:"eventId"`
+	Action        string    `json:"action"`
+	ResourceType  string    `json:"resourceType"`
+	Outcome       string    `json:"outcome"`
+	CreatedAt     time.Time `json:"createdAt"`
+	ActorSubject  string    `json:"actorSubject,omitempty"`
+	ChangedFields []string  `json:"changedFields,omitzero"`
+	OccurredAt    string    `json:"occurredAt,omitempty"`
+	ResourceID    string    `json:"resourceId,omitempty"`
+}
+
+type OrgAuditListResponse struct {
+	EnvironmentID  string          `json:"environmentId"`
+	OrganisationID string          `json:"organisationId"`
+	Events         []OrgAuditEvent `json:"events"`
+}
+
+type OrgFeatureFlagsResponse struct {
+	EnvironmentID  string                 `json:"environmentId"`
+	OrganisationID string                 `json:"organisationId"`
+	Flags          []EvaluatedFeatureFlag `json:"flags"`
+}
+
+type OrgInvitation struct {
+	InvitationID string    `json:"invitationId"`
+	Email        string    `json:"email"`
+	Role         string    `json:"role"`
+	Roles        []string  `json:"roles"`
+	State        string    `json:"state"`
+	ExpiresAt    time.Time `json:"expiresAt"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
+type OrgInvitationCreateRequest struct {
+	// Email address to invite.
+	Email string `json:"email"`
+	// Calling end-user permissions.
+	ActorPermissions []string `json:"actorPermissions,omitzero"`
+	// Calling end-user role for escalation checks.
+	ActorRole string `json:"actorRole,omitempty"`
+	// 300 to 2592000.
+	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitempty"`
+	// Primary role slug to grant.
+	Role string `json:"role,omitempty"`
+	// Optional list of role slugs to grant.
+	Roles []string `json:"roles,omitzero"`
+}
+
+type OrgInvitationCreated struct {
+	Invitation  OrgInvitation `json:"invitation"`
+	InviteToken string        `json:"inviteToken"`
+	ExpiresAt   time.Time     `json:"expiresAt"`
+}
+
+// String hides the secrets the value holds.
+func (v OrgInvitationCreated) String() string {
+	type plain OrgInvitationCreated
+	v.InviteToken = hiddenSecret
+	return fmt.Sprintf("%+v", plain(v))
+}
+
+// GoString hides the secrets the value holds.
+func (v OrgInvitationCreated) GoString() string { return v.String() }
+
+// LogValue hides the secrets the value holds.
+func (v OrgInvitationCreated) LogValue() slog.Value { return slog.StringValue(v.String()) }
+
+type OrgMember struct {
+	MembershipID string    `json:"membershipId"`
+	Subject      string    `json:"subject"`
+	Role         string    `json:"role"`
+	Roles        []string  `json:"roles"`
+	Permissions  []string  `json:"permissions"`
+	JoinedAt     time.Time `json:"joinedAt"`
+}
+
+type OrgMemberListResponse struct {
+	EnvironmentID  string          `json:"environmentId"`
+	OrganisationID string          `json:"organisationId"`
+	Members        []OrgMember     `json:"members"`
+	Invitations    []OrgInvitation `json:"invitations"`
+}
+
+type OrgMemberRolesResponse struct {
+	MembershipID   string   `json:"membershipId"`
+	OrganisationID string   `json:"organisationId"`
+	Role           string   `json:"role"`
+	Roles          []string `json:"roles"`
+	Permissions    []string `json:"permissions"`
+}
+
+type OrgMemberRolesUpdateRequest struct {
+	// Calling end-user permissions.
+	ActorPermissions []string `json:"actorPermissions,omitzero"`
+	// Calling end-user role for escalation checks.
+	ActorRole string `json:"actorRole,omitempty"`
+	// Primary role to assign.
+	Role string `json:"role,omitempty"`
+	// Role slugs to assign to the member.
+	Roles []string `json:"roles,omitzero"`
+}
+
+type OrgPlanView struct {
+	Subscription OrgSubscription `json:"subscription"`
+	Plan         *AppPlan        `json:"plan,omitempty"`
+}
+
+type OrgSubscription struct {
+	ID               string     `json:"id"`
+	EnvironmentID    string     `json:"environmentId"`
+	OrganisationID   string     `json:"organisationId"`
+	PlanKey          string     `json:"planKey"`
+	Status           string     `json:"status"`
+	CreatedAt        time.Time  `json:"createdAt"`
+	UpdatedAt        time.Time  `json:"updatedAt"`
+	CurrentPeriodEnd *time.Time `json:"currentPeriodEnd,omitempty"`
+	GraceEndsAt      *time.Time `json:"graceEndsAt,omitempty"`
+	TrialEndsAt      *time.Time `json:"trialEndsAt,omitempty"`
 }
 
 // AuthProjectOrganisationUpdateRequest: Organisation policy update request.
@@ -1635,6 +1982,21 @@ const (
 	PrincipalImportRowResultStatusLinked  PrincipalImportRowResultStatus = "linked"
 	PrincipalImportRowResultStatusRefused PrincipalImportRowResultStatus = "refused"
 )
+
+type PrincipalOrganisation struct {
+	OrganisationID string   `json:"organisationId"`
+	Slug           string   `json:"slug"`
+	Name           string   `json:"name"`
+	Role           string   `json:"role"`
+	Roles          []string `json:"roles"`
+	Permissions    []string `json:"permissions"`
+}
+
+type PrincipalOrganisationsResponse struct {
+	EnvironmentID string                  `json:"environmentId"`
+	Subject       string                  `json:"subject"`
+	Organisations []PrincipalOrganisation `json:"organisations"`
+}
 
 type AuthProjectProfileField struct {
 	Key                  string                 `json:"key"`
@@ -1764,13 +2126,14 @@ type AppReleaseSPAFallback struct {
 }
 
 type EnvironmentServerCredential struct {
-	ClientID      string   `json:"clientId"`
-	ClientSecret  string   `json:"clientSecret"`
-	Scope         string   `json:"scope"`
-	App           string   `json:"app,omitempty"`
-	EnvironmentID string   `json:"environmentId,omitempty"`
-	Scopes        []string `json:"scopes,omitzero"`
-	Services      []string `json:"services,omitzero"`
+	ClientID      string     `json:"clientId"`
+	ClientSecret  string     `json:"clientSecret"`
+	Scope         string     `json:"scope"`
+	App           string     `json:"app,omitempty"`
+	EnvironmentID string     `json:"environmentId,omitempty"`
+	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
+	Scopes        []string   `json:"scopes,omitzero"`
+	Services      []string   `json:"services,omitzero"`
 }
 
 // String hides the secrets the value holds.
@@ -1807,12 +2170,13 @@ type EnvironmentServerCredentialList struct {
 }
 
 type EnvironmentServerCredentialSummary struct {
-	ClientID      string    `json:"clientId"`
-	CreatedAt     time.Time `json:"createdAt"`
-	App           string    `json:"app,omitempty"`
-	EnvironmentID string    `json:"environmentId,omitempty"`
-	Scopes        []string  `json:"scopes,omitzero"`
-	Services      []string  `json:"services,omitzero"`
+	ClientID      string     `json:"clientId"`
+	CreatedAt     time.Time  `json:"createdAt"`
+	App           string     `json:"app,omitempty"`
+	EnvironmentID string     `json:"environmentId,omitempty"`
+	ExpiresAt     *time.Time `json:"expiresAt,omitempty"`
+	Scopes        []string   `json:"scopes,omitzero"`
+	Services      []string   `json:"services,omitzero"`
 }
 
 // UpdateEnvironmentServerCredentialRequest: Server credential update request.
@@ -1947,11 +2311,12 @@ func (v AuthProjectSocialSignInStatus) MarshalJSON() ([]byte, error) {
 }
 
 type AuthProjectStatus struct {
-	CompanyUUID     *string                   `json:"companyUuid"`
 	ProjectID       string                    `json:"projectId"`
 	EnvironmentID   string                    `json:"environmentId"`
+	Purpose         AuthProjectStatusPurpose  `json:"purpose"`
 	Revision        int64                     `json:"revision"`
 	Desired         AuthProjectDesiredState   `json:"desired"`
+	CompanyUUID     *string                   `json:"companyUuid"`
 	Reconciled      bool                      `json:"reconciled"`
 	ReconcileNote   string                    `json:"reconcileNote"`
 	LoginReady      bool                      `json:"loginReady"`
@@ -1976,15 +2341,102 @@ func (v AuthProjectStatus) GoString() string { return v.String() }
 // LogValue hides the secrets the value holds.
 func (v AuthProjectStatus) LogValue() slog.Value { return slog.StringValue(v.String()) }
 
+type AuthProjectStatusPurpose string
+
+const (
+	AuthProjectStatusPurposeDevelopment AuthProjectStatusPurpose = "development"
+	AuthProjectStatusPurposeProduction  AuthProjectStatusPurpose = "production"
+)
+
 type AppReleaseUploadedFile struct {
 	Path   string `json:"path"`
 	Size   int64  `json:"size"`
 	SHA256 string `json:"sha256"`
 }
 
+type UpsertFeatureFlagRequest struct {
+	DefaultEnabled *bool `json:"defaultEnabled,omitempty"`
+	// At most 500 characters.
+	Description  string          `json:"description,omitempty"`
+	OrgOverrides map[string]bool `json:"orgOverrides,omitzero"`
+	// 0 to 100.
+	RolloutPercent *int64 `json:"rolloutPercent,omitempty"`
+}
+
+type UpsertOrgPlanRequest struct {
+	// Plan key to assign to the organisation.
+	PlanKey          string                     `json:"planKey"`
+	CurrentPeriodEnd *time.Time                 `json:"currentPeriodEnd,omitempty"`
+	GraceEndsAt      *time.Time                 `json:"graceEndsAt,omitempty"`
+	Status           UpsertOrgPlanRequestStatus `json:"status,omitempty"`
+	TrialEndsAt      *time.Time                 `json:"trialEndsAt,omitempty"`
+}
+
+type UpsertOrgPlanRequestStatus string
+
+const (
+	UpsertOrgPlanRequestStatusTrialing  UpsertOrgPlanRequestStatus = "trialing"
+	UpsertOrgPlanRequestStatusActive    UpsertOrgPlanRequestStatus = "active"
+	UpsertOrgPlanRequestStatusPastDue   UpsertOrgPlanRequestStatus = "past_due"
+	UpsertOrgPlanRequestStatusCancelled UpsertOrgPlanRequestStatus = "cancelled"
+	UpsertOrgPlanRequestStatusReadOnly  UpsertOrgPlanRequestStatus = "read_only"
+)
+
+type UpsertPlanRequest struct {
+	// Display name of the plan. 1 to 200 characters.
+	Name                string                               `json:"name"`
+	Currency            string                               `json:"currency,omitempty"`
+	FailedPaymentAction UpsertPlanRequestFailedPaymentAction `json:"failedPaymentAction,omitempty"`
+	Features            []string                             `json:"features,omitzero"`
+	// 0 to 90.
+	GracePeriodDays *int64           `json:"gracePeriodDays,omitempty"`
+	Limits          map[string]int64 `json:"limits,omitzero"`
+	// At least 0.
+	MonthlyPriceCents *int64 `json:"monthlyPriceCents,omitempty"`
+	// 0 to 365.
+	TrialDays *int64 `json:"trialDays,omitempty"`
+}
+
+type UpsertPlanRequestFailedPaymentAction string
+
+const (
+	UpsertPlanRequestFailedPaymentActionGrace     UpsertPlanRequestFailedPaymentAction = "grace"
+	UpsertPlanRequestFailedPaymentActionDowngrade UpsertPlanRequestFailedPaymentAction = "downgrade"
+	UpsertPlanRequestFailedPaymentActionReadOnly  UpsertPlanRequestFailedPaymentAction = "read_only"
+)
+
+type VerifyKeyRequest struct {
+	// Raw customer API key to verify. 16 to 256 characters.
+	Key string `json:"key"`
+}
+
+// String hides the secrets the value holds.
+func (v VerifyKeyRequest) String() string {
+	type plain VerifyKeyRequest
+	v.Key = hiddenSecret
+	return fmt.Sprintf("%+v", plain(v))
+}
+
+// GoString hides the secrets the value holds.
+func (v VerifyKeyRequest) GoString() string { return v.String() }
+
+// LogValue hides the secrets the value holds.
+func (v VerifyKeyRequest) LogValue() slog.Value { return slog.StringValue(v.String()) }
+
+type VerifyKeyResponse struct {
+	Valid          bool       `json:"valid"`
+	Reason         string     `json:"reason"`
+	EnvironmentID  string     `json:"environmentId,omitempty"`
+	ExpiresAt      *time.Time `json:"expiresAt,omitempty"`
+	KeyID          string     `json:"keyId,omitempty"`
+	Name           string     `json:"name,omitempty"`
+	OrganisationID string     `json:"organisationId,omitempty"`
+	Scopes         []string   `json:"scopes,omitzero"`
+}
+
 // AppProcessingConfig: App processing config response.
 type AppProcessingConfig struct {
-	AppSlug                    string                          `json:"appSlug"`
+	EnvironmentID              string                          `json:"environmentId"`
 	VisionOptedIn              bool                            `json:"visionOptedIn"`
 	MonthlyCapMicrosUSD        int64                           `json:"monthlyCapMicrosUsd"`
 	PlatformMaxCapMicrosUSD    int64                           `json:"platformMaxCapMicrosUsd"`
@@ -2002,6 +2454,42 @@ type AppProcessingUsage struct {
 	PlatformMaxCapMicrosUSD int64  `json:"platformMaxCapMicrosUsd"`
 	FallbackJobsCount       int64  `json:"fallbackJobsCount"`
 	VisionJobsCount         int64  `json:"visionJobsCount"`
+}
+
+type ArtifactRecord struct {
+	FileID              string `json:"fileId"`
+	CurrentVersionID    string `json:"currentVersionId"`
+	OriginalFilename    string `json:"originalFilename"`
+	DetectedContentType string `json:"detectedContentType"`
+	ByteSize            int64  `json:"byteSize"`
+	SHA256Hex           string `json:"sha256Hex"`
+}
+
+type CellError struct {
+	Field   string `json:"field"`
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+type CommitCSVImportRequest struct {
+	SkipInvalid *bool `json:"skipInvalid,omitempty"`
+}
+
+type CommitResult struct {
+	ImportID      string    `json:"importId"`
+	BatchID       string    `json:"batchId"`
+	Status        string    `json:"status"`
+	CommittedRows int64     `json:"committedRows"`
+	SkippedRows   int64     `json:"skippedRows"`
+	CommittedAt   time.Time `json:"committedAt"`
+}
+
+type CreateCSVImportRequest struct {
+	Filename     string            `json:"filename"`
+	CSVContent   string            `json:"csvContent"`
+	Mapping      map[string]string `json:"mapping,omitzero"`
+	PreviewLimit *int64            `json:"previewLimit,omitempty"`
+	Schema       []FieldRule       `json:"schema,omitzero"`
 }
 
 type AppProcessingCreateJobRequest struct {
@@ -2022,10 +2510,95 @@ const (
 	AppProcessingModeVision        AppProcessingMode = "vision"
 )
 
+type Document struct {
+	DocID               string          `json:"docId"`
+	EntityType          string          `json:"entityType"`
+	Title               string          `json:"title"`
+	Body                string          `json:"body"`
+	RequiredPermissions []string        `json:"requiredPermissions"`
+	Metadata            json.RawMessage `json:"metadata,omitzero"`
+	UpdatedAt           *time.Time      `json:"updatedAt,omitempty"`
+}
+
+// MarshalJSON sends a list that is not set as an empty one.
+func (v Document) MarshalJSON() ([]byte, error) {
+	type plain Document
+	if v.RequiredPermissions == nil {
+		v.RequiredPermissions = []string{}
+	}
+	return json.Marshal(plain(v))
+}
+
 type AppProcessingDocumentCategory struct {
 	Slug        string `json:"slug"`
 	Label       string `json:"label"`
 	Description string `json:"description,omitempty"`
+}
+
+type FieldRule struct {
+	Name     string `json:"name"`
+	Type     string `json:"type"`
+	Required *bool  `json:"required,omitempty"`
+}
+
+type Hit struct {
+	DocID      string          `json:"docId"`
+	EntityType string          `json:"entityType"`
+	Title      string          `json:"title"`
+	Snippet    string          `json:"snippet"`
+	Score      float64         `json:"score"`
+	UpdatedAt  time.Time       `json:"updatedAt"`
+	Metadata   json.RawMessage `json:"metadata,omitzero"`
+}
+
+type ImportDetail struct {
+	Rows        []RowRecord       `json:"rows"`
+	ImportID    string            `json:"importId"`
+	Filename    string            `json:"filename"`
+	Status      string            `json:"status"`
+	Headers     []string          `json:"headers"`
+	Mapping     map[string]string `json:"mapping"`
+	Schema      []FieldRule       `json:"schema"`
+	TotalRows   int64             `json:"totalRows"`
+	ValidRows   int64             `json:"validRows"`
+	ErrorRows   int64             `json:"errorRows"`
+	CreatedAt   time.Time         `json:"createdAt"`
+	UpdatedAt   time.Time         `json:"updatedAt"`
+	CommittedAt *time.Time        `json:"committedAt,omitempty"`
+	UndoneAt    *time.Time        `json:"undoneAt,omitempty"`
+}
+
+type ImportSummary struct {
+	ImportID    string            `json:"importId"`
+	Filename    string            `json:"filename"`
+	Status      string            `json:"status"`
+	Headers     []string          `json:"headers"`
+	Mapping     map[string]string `json:"mapping"`
+	Schema      []FieldRule       `json:"schema"`
+	TotalRows   int64             `json:"totalRows"`
+	ValidRows   int64             `json:"validRows"`
+	ErrorRows   int64             `json:"errorRows"`
+	CreatedAt   time.Time         `json:"createdAt"`
+	UpdatedAt   time.Time         `json:"updatedAt"`
+	CommittedAt *time.Time        `json:"committedAt,omitempty"`
+	UndoneAt    *time.Time        `json:"undoneAt,omitempty"`
+}
+
+type IndexSearchDocumentsRequest struct {
+	Documents []Document `json:"documents"`
+}
+
+// MarshalJSON sends a list that is not set as an empty one.
+func (v IndexSearchDocumentsRequest) MarshalJSON() ([]byte, error) {
+	type plain IndexSearchDocumentsRequest
+	if v.Documents == nil {
+		v.Documents = []Document{}
+	}
+	return json.Marshal(plain(v))
+}
+
+type IndexSearchDocumentsResponse struct {
+	Indexed int64 `json:"indexed"`
 }
 
 // AppProcessingConfigSummary: Job config summary.
@@ -2043,7 +2616,6 @@ type AppProcessingConfigSummary struct {
 // AppProcessingJob: Job record.
 type AppProcessingJob struct {
 	JobID                    string            `json:"jobId"`
-	AppSlug                  string            `json:"appSlug"`
 	Status                   string            `json:"status"`
 	CompanyID                string            `json:"companyId"`
 	ProjectID                string            `json:"projectId"`
@@ -2089,6 +2661,10 @@ type AppProcessingJobList struct {
 	Jobs []AppProcessingJob `json:"jobs"`
 }
 
+type ListPDFTemplatesResponse struct {
+	Templates []TemplateRecord `json:"templates"`
+}
+
 type AppProcessingMergeCandidatesRequest struct {
 	OrganisationID      string   `json:"organisationId"`
 	SourceResultUUIDs   []string `json:"sourceResultUuids"`
@@ -2107,11 +2683,101 @@ func (v AppProcessingMergeCandidatesRequest) MarshalJSON() ([]byte, error) {
 	return json.Marshal(plain(v))
 }
 
+type PatchCSVRowsRequest struct {
+	Rows []RowPatch `json:"rows"`
+}
+
+// MarshalJSON sends a list that is not set as an empty one.
+func (v PatchCSVRowsRequest) MarshalJSON() ([]byte, error) {
+	type plain PatchCSVRowsRequest
+	if v.Rows == nil {
+		v.Rows = []RowPatch{}
+	}
+	return json.Marshal(plain(v))
+}
+
+type PublishPDFTemplateRequest struct {
+	TemplateKey  string `json:"templateKey"`
+	Name         string `json:"name"`
+	HTMLTemplate string `json:"htmlTemplate"`
+}
+
+type QueryResult struct {
+	Hits  []Hit `json:"hits"`
+	Total int64 `json:"total"`
+}
+
+type RenderPDFRequest struct {
+	TemplateKey    string         `json:"templateKey"`
+	Data           map[string]any `json:"data,omitzero"`
+	Filename       string         `json:"filename,omitempty"`
+	OrganisationID string         `json:"organisationId,omitempty"`
+	ResponseFormat string         `json:"responseFormat,omitempty"`
+	StoreInFiles   *bool          `json:"storeInFiles,omitempty"`
+	Title          string         `json:"title,omitempty"`
+	Version        *int64         `json:"version,omitempty"`
+}
+
+type RenderPDFResponse struct {
+	TemplateKey string          `json:"templateKey"`
+	Version     int64           `json:"version"`
+	Filename    string          `json:"filename"`
+	ContentType string          `json:"contentType"`
+	ByteSize    int64           `json:"byteSize"`
+	File        *ArtifactRecord `json:"file,omitempty"`
+	PdfBase64   string          `json:"pdfBase64,omitempty"`
+}
+
+type RowPatch struct {
+	RowNumber int64             `json:"rowNumber"`
+	Values    map[string]string `json:"values"`
+}
+
+// MarshalJSON sends a list that is not set as an empty one.
+func (v RowPatch) MarshalJSON() ([]byte, error) {
+	type plain RowPatch
+	if v.Values == nil {
+		v.Values = map[string]string{}
+	}
+	return json.Marshal(plain(v))
+}
+
+type RowRecord struct {
+	RowNumber int64             `json:"rowNumber"`
+	Raw       map[string]string `json:"raw"`
+	Mapped    map[string]any    `json:"mapped"`
+	Errors    []CellError       `json:"errors"`
+	Valid     bool              `json:"valid"`
+}
+
+type SearchQueryRequest struct {
+	Query             string   `json:"query"`
+	CallerPermissions []string `json:"callerPermissions,omitzero"`
+	EntityTypes       []string `json:"entityTypes,omitzero"`
+	Limit             *int64   `json:"limit,omitempty"`
+	Offset            *int64   `json:"offset,omitempty"`
+}
+
 // AppProcessingStatus: Status response.
 type AppProcessingStatus struct {
-	Status      string `json:"status"`
-	AppSlug     string `json:"appSlug"`
-	WorkerCount int64  `json:"workerCount"`
+	Status        string `json:"status"`
+	EnvironmentID string `json:"environmentId"`
+	WorkerCount   int64  `json:"workerCount"`
+}
+
+type TemplateRecord struct {
+	TemplateKey  string    `json:"templateKey"`
+	Version      int64     `json:"version"`
+	Name         string    `json:"name"`
+	HTMLTemplate string    `json:"htmlTemplate"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
+type UndoResult struct {
+	ImportID   string    `json:"importId"`
+	Status     string    `json:"status"`
+	UndoneRows int64     `json:"undoneRows"`
+	UndoneAt   time.Time `json:"undoneAt"`
 }
 
 // AppProcessingUpdateConfigRequest: Update app processing config request.
@@ -2128,6 +2794,20 @@ func (v AppProcessingUpdateConfigRequest) MarshalJSON() ([]byte, error) {
 	type plain AppProcessingUpdateConfigRequest
 	if v.Categories == nil {
 		v.Categories = []AppProcessingDocumentCategory{}
+	}
+	return json.Marshal(plain(v))
+}
+
+type UpdateCSVMappingRequest struct {
+	Mapping map[string]string `json:"mapping"`
+	Schema  []FieldRule       `json:"schema,omitzero"`
+}
+
+// MarshalJSON sends a list that is not set as an empty one.
+func (v UpdateCSVMappingRequest) MarshalJSON() ([]byte, error) {
+	type plain UpdateCSVMappingRequest
+	if v.Mapping == nil {
+		v.Mapping = map[string]string{}
 	}
 	return json.Marshal(plain(v))
 }

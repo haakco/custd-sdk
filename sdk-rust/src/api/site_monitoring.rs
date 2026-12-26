@@ -233,6 +233,7 @@ pub struct SiteMaintenanceWindow {
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SiteMaintenanceWindowRequest {
+    /// A new UUID that you make for this window. A repeat is safe.
     pub window_uuid: String,
     pub starts_at: String,
     pub ends_at: String,

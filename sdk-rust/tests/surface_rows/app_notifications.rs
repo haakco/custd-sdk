@@ -1,24 +1,29 @@
-//! Surface conformance rows for app notifications (`/v1/app-notifications/{slug}/...`).
+//! Surface conformance rows for environment notifications, captured messages,
+//! environment runtime, and dev helpers.
 
 use custd_sdk::{
-    AppNotificationCancelRequest, AppNotificationCancelResult, AppNotificationDeliveryStatus,
-    AppNotificationSendRequest, AppNotificationSendResult, AppNotificationTemplate,
-    AppNotificationTemplateList, AppNotificationTemplatePreviewRequest, AppSMSProviderView,
-    CreateAppNotificationTemplateRequest, RenderedAppNotificationTemplate,
+    AppAuditEvent, AppAuditEventBatch, AppAuditOutcome, AppNotificationCancelRequest,
+    AppNotificationCancelResult, AppNotificationDeliveryStatus, AppNotificationSendRequest,
+    AppNotificationSendResult, AppNotificationTemplate, AppNotificationTemplateList,
+    AppNotificationTemplatePreviewRequest, AppPrincipalAuthorityDecision,
+    AppPrincipalAuthorityRequest, AppSMSProviderView, AppUsageBatch, AppUsageFact, AppWriteResult,
+    CapturedMessage, ClearCapturedMessagesResult, CreateAppNotificationTemplateRequest,
+    DevSamplePeopleRequest, DevSamplePeopleResponse, DevSession, DevSessionCreateRequest,
+    ListCapturedMessagesChannel, ListCapturedMessagesResponse, RenderedAppNotificationTemplate,
     UpsertAppSMSProviderRequest,
 };
 
 use super::round_trip;
-use crate::{Row, row};
+use crate::{Row, bodiless, row};
 
 pub fn rows() -> Vec<Row> {
     vec![
         row(
-            "notification-api POST /v1/app-notifications/{slug}/templates",
-            "/v1/app-notifications/meridian/templates",
+            "notification-api POST /v1/notifications/environments/{environmentId}/templates",
+            "/v1/notifications/environments/env-1/templates",
             |c| {
                 let _ = c.custd.create_app_notification_template(
-                    "meridian",
+                    "env-1",
                     &CreateAppNotificationTemplateRequest {
                         template_key: "k".to_owned(),
                         channel: "email".to_owned(),
@@ -32,50 +37,48 @@ pub fn rows() -> Vec<Row> {
             round_trip::<AppNotificationTemplate>,
         ),
         row(
-            "notification-api GET /v1/app-notifications/{slug}/templates",
-            "/v1/app-notifications/meridian/templates",
+            "notification-api GET /v1/notifications/environments/{environmentId}/templates",
+            "/v1/notifications/environments/env-1/templates",
             |c| {
-                let _ = c.custd.list_app_notification_templates("meridian");
+                let _ = c.custd.list_app_notification_templates("env-1");
             },
             round_trip::<AppNotificationTemplateList>,
         ),
         row(
-            "notification-api GET /v1/app-notifications/{slug}/templates/{templateKey}",
-            "/v1/app-notifications/meridian/templates/k?version=1",
+            "notification-api GET /v1/notifications/environments/{environmentId}/templates/{templateKey}",
+            "/v1/notifications/environments/env-1/templates/k?version=1",
             |c| {
-                let _ = c
-                    .custd
-                    .get_app_notification_template("meridian", "k", Some(1));
+                let _ = c.custd.get_app_notification_template("env-1", "k", Some(1));
             },
             round_trip::<AppNotificationTemplate>,
         ),
         row(
-            "notification-api GET /v1/app-notifications/{slug}/templates/{templateKey}/versions/{version}",
-            "/v1/app-notifications/meridian/templates/k/versions/1",
+            "notification-api GET /v1/notifications/environments/{environmentId}/templates/{templateKey}/versions/{version}",
+            "/v1/notifications/environments/env-1/templates/k/versions/1",
             |c| {
                 let _ = c
                     .custd
-                    .get_app_notification_template_version("meridian", "k", 1);
+                    .get_app_notification_template_version("env-1", "k", 1);
             },
             round_trip::<AppNotificationTemplate>,
         ),
         row(
-            "notification-api POST /v1/app-notifications/{slug}/preview",
-            "/v1/app-notifications/meridian/preview",
+            "notification-api POST /v1/notifications/environments/{environmentId}/preview",
+            "/v1/notifications/environments/env-1/preview",
             |c| {
                 let _ = c.custd.preview_app_notification_template(
-                    "meridian",
+                    "env-1",
                     &AppNotificationTemplatePreviewRequest::default(),
                 );
             },
             round_trip::<RenderedAppNotificationTemplate>,
         ),
         row(
-            "notification-api POST /v1/app-notifications/{slug}/templates/{templateKey}/preview",
-            "/v1/app-notifications/meridian/templates/k/preview",
+            "notification-api POST /v1/notifications/environments/{environmentId}/templates/{templateKey}/preview",
+            "/v1/notifications/environments/env-1/templates/k/preview",
             |c| {
                 let _ = c.custd.preview_app_notification_template_by_key(
-                    "meridian",
+                    "env-1",
                     "k",
                     &AppNotificationTemplatePreviewRequest::default(),
                 );
@@ -83,19 +86,19 @@ pub fn rows() -> Vec<Row> {
             round_trip::<RenderedAppNotificationTemplate>,
         ),
         row(
-            "notification-api GET /v1/app-notifications/{slug}/sms-provider",
-            "/v1/app-notifications/meridian/sms-provider",
+            "notification-api GET /v1/notifications/environments/{environmentId}/sms-provider",
+            "/v1/notifications/environments/env-1/sms-provider",
             |c| {
-                let _ = c.custd.get_app_sms_provider("meridian");
+                let _ = c.custd.get_app_sms_provider("env-1");
             },
             round_trip::<AppSMSProviderView>,
         ),
         row(
-            "notification-api PUT /v1/app-notifications/{slug}/sms-provider",
-            "/v1/app-notifications/meridian/sms-provider",
+            "notification-api PUT /v1/notifications/environments/{environmentId}/sms-provider",
+            "/v1/notifications/environments/env-1/sms-provider",
             |c| {
                 let _ = c.custd.upsert_app_sms_provider(
-                    "meridian",
+                    "env-1",
                     &UpsertAppSMSProviderRequest {
                         provider_slug: "bulksms".to_owned(),
                         secret_id: "s-1".to_owned(),
@@ -106,11 +109,11 @@ pub fn rows() -> Vec<Row> {
             round_trip::<AppSMSProviderView>,
         ),
         row(
-            "notification-api POST /v1/app-notifications/{slug}/send",
-            "/v1/app-notifications/meridian/send",
+            "notification-api POST /v1/notifications/environments/{environmentId}/send",
+            "/v1/notifications/environments/env-1/send",
             |c| {
                 let _ = c.custd.send_app_notification(
-                    "meridian",
+                    "env-1",
                     &AppNotificationSendRequest {
                         template_key: "k".to_owned(),
                         source_key: "src-1".to_owned(),
@@ -121,11 +124,11 @@ pub fn rows() -> Vec<Row> {
             round_trip::<AppNotificationSendResult>,
         ),
         row(
-            "notification-api POST /v1/app-notifications/{slug}/cancel",
-            "/v1/app-notifications/meridian/cancel",
+            "notification-api POST /v1/notifications/environments/{environmentId}/cancel",
+            "/v1/notifications/environments/env-1/cancel",
             |c| {
                 let _ = c.custd.cancel_app_notification(
-                    "meridian",
+                    "env-1",
                     &AppNotificationCancelRequest {
                         source_key: "src-1".to_owned(),
                     },
@@ -134,12 +137,132 @@ pub fn rows() -> Vec<Row> {
             round_trip::<AppNotificationCancelResult>,
         ),
         row(
-            "notification-api GET /v1/app-notifications/{slug}/deliveries/{sourceKey}",
-            "/v1/app-notifications/meridian/deliveries/src-1",
+            "notification-api GET /v1/notifications/environments/{environmentId}/deliveries/{sourceKey}",
+            "/v1/notifications/environments/env-1/deliveries/src-1",
             |c| {
-                let _ = c.custd.get_app_notification_status("meridian", "src-1");
+                let _ = c.custd.get_app_notification_status("env-1", "src-1");
             },
             round_trip::<AppNotificationDeliveryStatus>,
+        ),
+        row(
+            "notification-api GET /v1/notifications/environments/{environmentId}/captured-messages",
+            "/v1/notifications/environments/env-1/captured-messages?channel=email&recipient=a%40example.com&since=2026-12-01T00%3A00%3A00Z&limit=20",
+            |c| {
+                let _ = c.custd.list_captured_messages(
+                    "env-1",
+                    Some(ListCapturedMessagesChannel::Email),
+                    Some("a@example.com"),
+                    Some("2026-12-01T00:00:00Z"),
+                    Some(20),
+                );
+            },
+            round_trip::<ListCapturedMessagesResponse>,
+        ),
+        row(
+            "notification-api GET /v1/notifications/environments/{environmentId}/captured-messages/{messageId}",
+            "/v1/notifications/environments/env-1/captured-messages/msg-1",
+            |c| {
+                let _ = c.custd.get_captured_message("env-1", "msg-1");
+            },
+            round_trip::<CapturedMessage>,
+        ),
+        row(
+            "notification-api DELETE /v1/notifications/environments/{environmentId}/captured-messages",
+            "/v1/notifications/environments/env-1/captured-messages",
+            |c| {
+                let _ = c.custd.clear_captured_messages("env-1");
+            },
+            round_trip::<ClearCapturedMessagesResult>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/environments/{environmentId}/audit-events",
+            "/api/v1/admin/environments/env-1/audit-events",
+            |c| {
+                let _ = c.custd.record_environment_audit_events(
+                    "env-1",
+                    &AppAuditEventBatch {
+                        events: vec![AppAuditEvent {
+                            event_id: "evt-1".to_owned(),
+                            action: "task.created".to_owned(),
+                            resource_type: "task".to_owned(),
+                            outcome: AppAuditOutcome::Success,
+                            occurred_at: "2026-12-01T00:00:00Z".to_owned(),
+                            resource_id: None,
+                            actor_subject: None,
+                            changed_fields: vec![],
+                            organisation_id: None,
+                        }],
+                    },
+                );
+            },
+            round_trip::<AppWriteResult>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/environments/{environmentId}/usage",
+            "/api/v1/admin/environments/env-1/usage",
+            |c| {
+                let _ = c.custd.record_environment_usage(
+                    "env-1",
+                    &AppUsageBatch {
+                        facts: vec![AppUsageFact {
+                            sequence: 1,
+                            meter: "tasks".to_owned(),
+                            unit: "count".to_owned(),
+                            quantity: 1,
+                            occurred_at: "2026-12-01T00:00:00Z".to_owned(),
+                        }],
+                    },
+                );
+            },
+            round_trip::<AppWriteResult>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/environments/{environmentId}/principal-authority",
+            "/api/v1/admin/environments/env-1/principal-authority",
+            |c| {
+                let _ = c.custd.check_environment_principal_authority(
+                    "env-1",
+                    &AppPrincipalAuthorityRequest {
+                        organisation_id: "o-1".to_owned(),
+                        principal_id: "u-1".to_owned(),
+                    },
+                );
+            },
+            round_trip::<AppPrincipalAuthorityDecision>,
+        ),
+        row(
+            "admin-api POST /api/v1/admin/environments/{environmentId}/dev-sessions",
+            "/api/v1/admin/environments/env-1/dev-sessions",
+            |c| {
+                let _ = c.custd.create_environment_dev_session(
+                    "env-1",
+                    &DevSessionCreateRequest {
+                        label: Some("local".to_owned()),
+                        services: vec!["files".to_owned()],
+                        ..DevSessionCreateRequest::default()
+                    },
+                );
+            },
+            round_trip::<DevSession>,
+        ),
+        bodiless(
+            "admin-api DELETE /api/v1/admin/environments/{environmentId}/dev-sessions/{clientId}",
+            "/api/v1/admin/environments/env-1/dev-sessions/client-1",
+            |c| {
+                let _ = c.custd.delete_environment_dev_session("env-1", "client-1");
+            },
+        ),
+        row(
+            "admin-api POST /api/v1/admin/auth-projects/{projectId}/environments/{environmentId}/dev-sample-people",
+            "/api/v1/admin/auth-projects/proj-1/environments/env-1/dev-sample-people",
+            |c| {
+                let _ = c.custd.seed_auth_project_dev_sample_people(
+                    "proj-1",
+                    "env-1",
+                    &DevSamplePeopleRequest { reset: Some(true) },
+                );
+            },
+            round_trip::<DevSamplePeopleResponse>,
         ),
     ]
 }

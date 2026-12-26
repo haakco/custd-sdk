@@ -34,6 +34,7 @@ clients:
   client_setup: {client: SystemAdminClient, file: admin-system, title: "Platform status, scheduled tasks, jobs and first setup."}
   users: {client: AdminUserAdminClient, file: admin-users}
   superusers: {client: SuperuserAdminClient, file: admin-superusers}
+  mcp_approvals: {client: McpApprovalAdminClient, file: admin-mcp-approvals}
   company_roles: {client: CompanyRoleAdminClient, file: admin-company-roles}
   machine_access: {client: MachineAccessAdminClient, file: admin-machine-access}
   impersonation: {client: ImpersonationAdminClient, file: admin-impersonation}
@@ -44,6 +45,7 @@ clients:
   managed_audit: {client: ManagedAuditAdminClient, file: admin-managed-audit}
   apps: {client: AuthProjectCalls, file: admin-auth-project-calls, title: "Apps, their auth projects, environments, sign-in domains, releases, people and directories.", groups: {target: {type: ApplicationPrincipalTarget, fields: [projectId, environmentId, directoryId, providerSubject], doc: "The person a call acts on, and the directory that knows them."}}}
   environment_server_credentials: {client: AuthProjectCalls, file: admin-auth-project-calls}
+  environment_runtime: {client: AuthProjectCalls, file: admin-auth-project-calls}
   environment_policy: {client: EnvironmentPolicyAdminClient, file: admin-environment-policy}
   auth_projects: {client: AuthProjectCalls, file: admin-auth-project-calls}
   auth_project_domains: {client: AuthProjectCalls, file: admin-auth-project-calls}
@@ -91,6 +93,7 @@ clients:
   campaign_email_journeys: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
   campaign_email_crm: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
   campaign_email_delivery: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
+  campaign_email_messages: {client: CampaignEmailCalls, file: admin-campaign-email-calls}
   sites: {client: AdminSiteNamespace, file: admin-sites}
   site_app_links: {client: ErrorIssueAdminClient, file: admin-error-issue-calls}
   site_domains: {client: SiteDomainCalls, file: admin-site-domain-calls}
@@ -181,6 +184,12 @@ operations:
   eraseAdminUser: {method: erase}
   addAdminUserMembership: {method: addMembership}
   resetAdminUserPassword: {method: resetPassword, args: [userUuid, query, options], query: AdminUserScope, company: query}
+  resetAdminUserSignIn: {method: resetSignIn, args: [userUuid, query, options], query: AdminUserScope, company: query}
+  listMcpApprovals: {method: list}
+  getMcpApproval: {method: get}
+  approveMcpApproval: {method: approve}
+  startMcpApprovalProof: {method: startProof}
+  refuseMcpApproval: {method: refuse}
   restoreAdminUser: {method: restore, args: [userUuid, companySlug, body, options]}
   retryAdminUserWelcome: {method: retryWelcome, args: [userUuid, query, options], query: AdminUserScope, company: query}
   softDeleteAdminUser: {method: softDelete, args: [userUuid, companySlug, body, options]}
@@ -535,6 +544,7 @@ operations:
   getCampaignTrackingMetrics: {method: getTrackingMetrics, query: CampaignTrackingMetricsFilter}
   getCampaignTrackingSettings: {method: getTrackingSettings}
   eraseCampaignMessageArchives: {method: eraseMessageArchives}
+  exportCampaignMessageArchives: {method: exportMessageArchives, query: CampaignMessageArchiveFilter, result: bytes}
   createCampaignInboundEmailDomain: {method: createInboundEmailDomain}
   verifyCampaignInboundEmailDomain: {method: verifyInboundEmailDomain}
   eraseCampaignInboundEmailMessages: {method: eraseInboundEmailMessages}
@@ -913,9 +923,25 @@ operations:
   getMonitoringSummary: {method: monitoringSummary}
   getSystemMonitoringSummary: {method: systemMonitoringSummary}
   getCurrentAccount: {method: account}
-  getAppNotificationDeliveryStatus: {method: getAppNotificationStatus}
-  listAppProcessingJobs: {args: [slug, organisationId, options], options: AppProcessingListJobsOptions}
-  getAppProcessingUsage: {query: AppProcessingUsageQuery}
+  cancelEnvironmentNotification: {method: cancelAppNotification}
+  getEnvironmentNotificationDeliveryStatus: {method: getAppNotificationStatus}
+  previewEnvironmentNotificationTemplate: {method: previewAppNotificationTemplate}
+  sendEnvironmentNotification: {method: sendAppNotification}
+  getEnvironmentSMSProvider: {method: getAppSmsProvider}
+  upsertEnvironmentSMSProvider: {method: upsertAppSmsProvider}
+  createEnvironmentNotificationTemplate: {method: createAppNotificationTemplate}
+  listEnvironmentNotificationTemplates: {method: listAppNotificationTemplates}
+  getEnvironmentNotificationTemplate: {method: getAppNotificationTemplate}
+  previewEnvironmentNotificationTemplateByKey: {method: previewAppNotificationTemplateByKey}
+  getEnvironmentNotificationTemplateVersion: {method: getAppNotificationTemplateVersion}
+  mergeProcessingCandidates: {method: mergeAppProcessingCandidates}
+  getProcessingConfig: {method: getAppProcessingConfig}
+  updateProcessingConfig: {method: updateAppProcessingConfig}
+  createProcessingJob: {method: createAppProcessingJob}
+  listProcessingJobs: {method: listAppProcessingJobs, args: [environmentId, organisationId, options], options: AppProcessingListJobsOptions}
+  getProcessingJob: {method: getAppProcessingJob}
+  getProcessingStatus: {method: getAppProcessingStatus}
+  getProcessingUsage: {method: getAppProcessingUsage, query: AppProcessingUsageQuery}
   deleteProjectSecret: {args: [projectId, envId, secretId, options], options: ProjectSecretQueryOptions}
   revokeProjectSecretBinding: {args: [projectId, envId, secretId, bindingId, options], options: ProjectSecretQueryOptions}
   listProjectSecrets: {args: [projectId, envId, options], options: ProjectSecretQueryOptions}
@@ -941,6 +967,7 @@ operations:
   searchTelemetryTraces: {empty_body: true}
 
 types:
+  admin-api:MCPApprovalSummaryStatus: MCPApprovalStatus
   # A client's own systems and stored metrics.
   analytics-api:ClientSystem: TelemetrySystem
   analytics-api:ClientSystemKind: TelemetrySystemKind
@@ -1530,7 +1557,6 @@ types:
   admin-api:PublishCampaignEmailRevisionRequest: CampaignEmailRevisionPublishRequest
   admin-api:PublishedVersion: TimePlanVersion
   admin-api:PublishedVersionDetails: TimePlanPublishedVersion
-  admin-api:PurchaseHandoffCredentialSummary: AppDeployCredentialSummary
   admin-api:PutNotificationDestinationEventSlug: NotificationDestinationEvent
   admin-api:Quantity: {name: AppModelQuantity, union: {tag: kind, cases: {input: [input], formula: [formula]}}}
   admin-api:QuantityKind: {name: AppModelQuantityKind, const: APP_MODEL_QUANTITY_KINDS}
@@ -2206,6 +2232,7 @@ types:
   billing:IssueUsageResult: {name: IssueUsageResult, union: {tag: status, cases: {invoice_issued: [invoice], no_amount_due: []}}}
 
 handwritten:
+  requestCampaignConfirmation: the path is not below /api/v1
   downloadFileByGrant: the grant in the path signs it, so it must not carry the client token
   downloadOffboarding: streams the archive and verifies its SHA-256 against the response header
   downloadSubjectExport: streams the archive and verifies its SHA-256 against the response header
@@ -2231,3 +2258,4 @@ handwritten:
   ingestRawLogs: compresses and retries raw lines and checks the accepted count
   importCampaignEmailContacts: CSV upload whose 422 answer carries per-row refusals that become a typed error
   exportAuditEvents: streams a file whose size is not known
+  exportProcessingCSV: returns raw text/csv bytes (OpenAPI currently describes base64 JSON string)

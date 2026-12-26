@@ -52,6 +52,23 @@ class RecordingTransport:
         return {"status": self.status, "body": "" if self.status == 204 else json.dumps(self.body)}
 
 
+class CampaignMessageArchiveExportTest(unittest.TestCase):
+    def test_export_returns_the_json_lines_as_sent(self) -> None:
+        lines = b'{"deliveryUuid":"d-1"}\n{"deliveryUuid":"d-2"}\n'
+        calls: list[tuple[str, str]] = []
+
+        def transport(method: str, url: str, *_: object) -> dict[str, Any]:
+            calls.append((method, url))
+            return {"status": 200, "body": lines}
+
+        client = CustdClient(base_url="https://custd.example", token="tenant-admin", admin_transport=transport)
+        exported = client.admin.campaign_email.export_message_archives("agency store", recipient="a@example.test")
+
+        self.assertEqual(lines, exported)
+        url = "https://custd.example/api/v1/campaign-email/archives/agency%20store/export?recipient=a%40example.test"
+        self.assertEqual([("GET", url)], calls)
+
+
 class CampaignSignupFormTest(unittest.TestCase):
     def test_get_and_set_use_the_tenant_route_and_typed_fields(self) -> None:
         transport = RecordingTransport({"enabled": True, "url": "https://custd.example/signup?t=token"})

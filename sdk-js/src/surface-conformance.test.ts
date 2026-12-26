@@ -25,6 +25,7 @@ import { measurementRows } from "./surface-rows-measurement.test-helper";
 import { notifyRows } from "./surface-rows-notify.test-helper";
 import { operatorRows } from "./surface-rows-operator.test-helper";
 import { publicRows } from "./surface-rows-public.test-helper";
+import { steps2To6Rows } from "./surface-rows-steps-2-to-6.test-helper";
 import { storefrontRows } from "./surface-rows-storefront.test-helper";
 import { telemetryRows } from "./surface-rows-telemetry.test-helper";
 import { wave2Rows } from "./surface-rows-wave2.test-helper";
@@ -1416,7 +1417,7 @@ const baselineRows: Row[] = [
         display_name: "example",
         poll_interval_seconds: 1,
         source_key: "example",
-        source_mode: "example",
+        source_mode: "http_json",
       }),
   },
   {
@@ -1549,7 +1550,7 @@ const baselineRows: Row[] = [
         forceNow: true,
         reason: "example",
         redactionId: "example",
-        selector: { type: "example" },
+        selector: { type: "eventUuid" },
       }),
   },
   {
@@ -3085,6 +3086,11 @@ const baselineRows: Row[] = [
     call: (c) => c.custd.admin.users.resetPassword("userUuid-1"),
   },
   {
+    id: "admin-api POST /api/v1/admin/users/{userUuid}/reset-sign-in",
+    params: { userUuid: "userUuid-1" },
+    call: (c) => c.custd.admin.users.resetSignIn("userUuid-1"),
+  },
+  {
     id: "admin-api POST /api/v1/admin/users/{userUuid}/restore",
     params: { userUuid: "userUuid-1" },
     call: (c) => c.custd.admin.users.restore("userUuid-1", "acme", { reason: "returned" }),
@@ -3235,6 +3241,7 @@ const areas: RowArea[] = [
   notifyRows,
   operatorRows,
   publicRows,
+  steps2To6Rows,
   wave2Rows,
 ];
 const rows = areas.flatMap((area) => area.rows);

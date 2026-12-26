@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 describe("app realtime server routes", () => {
-  it("publishes channel changes to /api/v1/app-realtime/{slug}/changes", async () => {
+  it("publishes channel changes to /api/v1/realtime/environments/{environmentId}/changes", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(fixture.publishResult, 202));
     const client = newClient(fetchImpl);
 
@@ -53,7 +53,7 @@ describe("app realtime server routes", () => {
     expect(result).toEqual(fixture.publishResult);
 
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://localhost:8080/api/v1/app-realtime/done%20when/changes");
+    expect(url).toBe("http://localhost:8080/api/v1/realtime/environments/done%20when/changes");
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual(fixture.publishRequest);
     expect(init.signal).toBeInstanceOf(AbortSignal);
@@ -78,7 +78,7 @@ describe("app realtime server routes", () => {
     expect(seenSignal?.aborted).toBe(true);
   });
 
-  it("creates a listen-only grant at /api/v1/app-realtime/{slug}/grants", async () => {
+  it("creates a listen-only grant at /api/v1/realtime/environments/{environmentId}/grants", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse(fixture.grant, 200));
     const client = newClient(fetchImpl);
 
@@ -86,12 +86,12 @@ describe("app realtime server routes", () => {
     expect(grant).toEqual(fixture.grant);
 
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://localhost:8080/api/v1/app-realtime/done-when/grants");
+    expect(url).toBe("http://localhost:8080/api/v1/realtime/environments/done-when/grants");
     expect(init.method).toBe("POST");
     expect(JSON.parse(String(init.body))).toEqual(fixture.grantRequest);
   });
 
-  it("reads live and idle status at /api/v1/app-realtime/{slug}/status", async () => {
+  it("reads live and idle status at /api/v1/realtime/environments/{environmentId}/status", async () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValueOnce(jsonResponse(fixture.statusLive, 200))
@@ -109,7 +109,7 @@ describe("app realtime server routes", () => {
     expect(idle.lastPublishedAt).toBeUndefined();
 
     const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe("http://localhost:8080/api/v1/app-realtime/done-when/status");
+    expect(url).toBe("http://localhost:8080/api/v1/realtime/environments/done-when/status");
     expect(init.method).toBe("GET");
   });
 });

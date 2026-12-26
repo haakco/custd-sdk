@@ -711,6 +711,19 @@ class CampaignEmailRecipient(TypedDict):
     email: str
 
 
+class CampaignConfirmationQueued(TypedDict):
+    """Campaign confirmation queued."""
+
+    queued: bool
+
+
+class CampaignConfirmationRequest(TypedDict):
+    """Campaign confirmation request."""
+
+    # The address to send the confirmation link to. At most 254 characters.
+    email: str
+
+
 class CampaignEmailCalls:
     """Campaign contacts, audience lists and signup forms."""
 
@@ -1277,4 +1290,11 @@ class CampaignEmailCalls:
         return decode(
             CampaignMessageArchiveDetail,
             send(self._api, "GET", f"/api/v1/campaign-email/archives/{segment(company_slug)}/{segment(delivery_uuid)}"),
+        )
+
+    def request_confirmation(self, company_slug: str, body: CampaignConfirmationRequest) -> CampaignConfirmationQueued:
+        """Email one person a link to confirm campaign mail."""
+        return decode(
+            CampaignConfirmationQueued,
+            send(self._api, "POST", f"/campaign-email/confirmations/{segment(company_slug)}", body=body),
         )

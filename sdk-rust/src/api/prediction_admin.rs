@@ -334,18 +334,42 @@ pub struct MeasurementSignalSource {
 }
 
 /// Measurement signal source create request.
-#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MeasurementSignalSourceCreateRequest {
     pub source_key: String,
-    pub source_mode: String,
-    /// What the collector reads. An unknown key is refused.
+    pub source_mode: MeasurementSignalSourceCreateRequestSourceMode,
+    /// event_push needs producer_code, other modes need url.
     pub configuration: MeasurementSignalSourceConfig,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     #[serde(default)]
     pub display_name: String,
+    /// Default 60.
+    /// 60 to 604800.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub poll_interval_seconds: Option<i64>,
+}
+
+/// Measurement signal source create request source mode.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum MeasurementSignalSourceCreateRequestSourceMode {
+    #[serde(rename = "event_push")]
+    EventPush,
+    #[serde(rename = "http_json")]
+    HttpJson,
+    #[serde(rename = "rss_atom")]
+    RssAtom,
+}
+
+impl MeasurementSignalSourceCreateRequestSourceMode {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::EventPush => "event_push",
+            Self::HttpJson => "http_json",
+            Self::RssAtom => "rss_atom",
+        }
+    }
 }
 
 /// Measurement signal source list response.

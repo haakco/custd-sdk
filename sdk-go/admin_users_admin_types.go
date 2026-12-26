@@ -4,6 +4,9 @@ package custd
 
 import (
 	"encoding/json"
+	"fmt"
+	"log/slog"
+	"time"
 )
 
 type AdminUser struct {
@@ -25,7 +28,8 @@ type AdminUser struct {
 type AdminUserCreateRequest struct {
 	CompanySlug string `json:"companySlug"`
 	Email       string `json:"email"`
-	// At least 1 item.
+	// Role slugs. An app can give roles whose permissions it holds: company roles and the analyst. At least 1
+	// item.
 	Roles []string `json:"roles"`
 }
 
@@ -107,7 +111,8 @@ type AdminUserRoleListResponse struct {
 }
 
 type AdminUserUpdateRequest struct {
-	// At least 1 item.
+	// Role slugs afterwards; one left out is removed. An app adds only roles whose permissions it holds. At
+	// least 1 item.
 	Roles []string `json:"roles"`
 }
 
@@ -125,3 +130,21 @@ type AdminUserPasswordReset struct {
 	MessageUUID   string   `json:"messageUuid"`
 	DeliveryUUIDs []string `json:"deliveryUuids"`
 }
+
+type SignInResetStart struct {
+	ConfirmURL string    `json:"confirmUrl"`
+	ExpiresAt  time.Time `json:"expiresAt"`
+}
+
+// String hides the secrets the value holds.
+func (v SignInResetStart) String() string {
+	type plain SignInResetStart
+	v.ConfirmURL = hiddenSecret
+	return fmt.Sprintf("%+v", plain(v))
+}
+
+// GoString hides the secrets the value holds.
+func (v SignInResetStart) GoString() string { return v.String() }
+
+// LogValue hides the secrets the value holds.
+func (v SignInResetStart) LogValue() slog.Value { return slog.StringValue(v.String()) }

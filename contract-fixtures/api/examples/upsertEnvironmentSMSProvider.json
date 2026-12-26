@@ -1,0 +1,30 @@
+{
+  "maximal": {
+    "apiBaseUrl": "example",
+    "callbackToken": "example",
+    "createdAt": "2026-11-20T06:00:00Z",
+    "dailyCap": 1,
+    "enabled": true,
+    "environmentId": "example",
+    "id": "example",
+    "projectId": "example",
+    "providerSlug": "example",
+    "rateLimitPerMinute": 1,
+    "secretId": "example",
+    "senderId": "example",
+    "updatedAt": "2026-11-20T06:00:00Z"
+  },
+  "minimal": {
+    "apiBaseUrl": "example",
+    "createdAt": "2026-11-20T06:00:00Z",
+    "dailyCap": 1,
+    "enabled": true,
+    "environmentId": "example",
+    "id": "example",
+    "projectId": "example",
+    "providerSlug": "example",
+    "rateLimitPerMinute": 1,
+    "secretId": "example",
+    "updatedAt": "2026-11-20T06:00:00Z"
+  }
+}

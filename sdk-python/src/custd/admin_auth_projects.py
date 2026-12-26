@@ -6,9 +6,10 @@ import csv
 import io
 import urllib.parse
 import uuid
+from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Literal, NotRequired, TypedDict, cast
 
-from ._wire import AdminRequestOptions, answer, decode, segment, send
+from ._wire import AdminRequestOptions, answer, answer_bytes, decode, segment, send
 from .admin_auth_project_calls import (
     AppReleaseUploadedFile,
     AuthProjectBrandLogo,
@@ -46,8 +47,28 @@ __all__ = [
     "AuthProjectRealmProvisionReceipt",
     "AuthProjectRealmProvisionRequest",
     "AuthProjectRealmStep",
+    "ProcessingCSVExportRequest",
+    "ProcessingCSVExportResult",
     "parse_principal_import_csv",
 ]
+
+
+class ProcessingCSVExportRequest(TypedDict):
+    """Request to export rows as formula-safe RFC-4180 CSV."""
+
+    filename: NotRequired[str]
+    columns: list[str]
+    rows: list[dict[str, Any]]
+    neutralizeFormulas: bool
+
+
+@dataclass(frozen=True, slots=True)
+class ProcessingCSVExportResult:
+    """Exported CSV text and response content type."""
+
+    content_type: str
+    csv: str
+
 
 AppRealtimeState = Literal["idle", "live", "limited", "unavailable"]
 APP_REALTIME_STATE_IDLE: AppRealtimeState = "idle"
@@ -236,15 +257,15 @@ class AuthProjectAdminClient(AuthProjectCalls):
 
     def publish_app_realtime_changes(
         self,
-        slug: str,
+        environment_id: str,
         batch: AppRealtimePublishBatch,
         options: AdminRequestOptions | None = None,
     ) -> AppRealtimePublishResult:
-        """Publish channel revision changes for the app.
+        """Publish channel revision changes for the environment.
 
         Call it with the app's server credential holding ``apps.realtime.publish``.
         """
-        path = f"/api/v1/app-realtime/{segment(slug)}/changes"
+        path = f"/api/v1/realtime/environments/{segment(environment_id)}/changes"
         return decode(
             AppRealtimePublishResult,
             send(self._api, "POST", path, body=dict(batch), options=options),
@@ -252,7 +273,7 @@ class AuthProjectAdminClient(AuthProjectCalls):
 
     def create_app_realtime_grant(
         self,
-        slug: str,
+        environment_id: str,
         request: AppRealtimeGrantRequest,
         options: AdminRequestOptions | None = None,
     ) -> AppRealtimeGrant:
@@ -260,7 +281,7 @@ class AuthProjectAdminClient(AuthProjectCalls):
 
         Call it with the app's server credential holding ``apps.realtime.publish``.
         """
-        path = f"/api/v1/app-realtime/{segment(slug)}/grants"
+        path = f"/api/v1/realtime/environments/{segment(environment_id)}/grants"
         return decode(
             AppRealtimeGrant,
             send(self._api, "POST", path, body=dict(request), options=options),
@@ -268,15 +289,37 @@ class AuthProjectAdminClient(AuthProjectCalls):
 
     def get_app_realtime_status(
         self,
-        slug: str,
+        environment_id: str,
         options: AdminRequestOptions | None = None,
     ) -> AppRealtimeStatus:
-        """Read visible realtime live-update state for the app."""
-        path = f"/api/v1/app-realtime/{segment(slug)}/status"
+        """Read visible realtime live-update state for the environment."""
+        path = f"/api/v1/realtime/environments/{segment(environment_id)}/status"
         return decode(
             AppRealtimeStatus,
             send(self._api, "GET", path, options=options),
         )
+
+    def export_processing_csv(
+        self,
+        environment_id: str,
+        organisation_id: str,
+        request: ProcessingCSVExportRequest,
+        options: AdminRequestOptions | None = None,
+    ) -> ProcessingCSVExportResult:
+        """Export rows as RFC-4180 CSV with optional formula neutralization."""
+        path = (
+            f"/api/v1/processing/environments/{segment(environment_id)}"
+            f"/organisations/{segment(organisation_id)}/exports/csv"
+        )
+        result = self._api.exchange("POST", path, body=dict(request), options=options)
+        raw_bytes = answer_bytes(result, path)
+        headers = result.get("headers") or {}
+        content_type = "text/csv; charset=utf-8"
+        for k, v in headers.items():
+            if k.lower() == "content-type":
+                content_type = v
+                break
+        return ProcessingCSVExportResult(content_type=content_type, csv=raw_bytes.decode("utf-8"))
 
     def import_application_principals_csv(
         self,

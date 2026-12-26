@@ -17,12 +17,12 @@ final readonly class AppProcessingConfig
      * @param list<AppProcessingDocumentCategory> $categories
      */
     public function __construct(
-        public string $appSlug,
         public bool $visionOptedIn,
         public int $monthlyCapMicrosUsd,
         public int $platformMaxCapMicrosUsd,
         public array $categories,
         public int $currentMonthSpendMicrosUsd,
+        public string $environmentId,
         public ?string $preferredProvider = null,
         public ?string $preferredModel = null,
     ) {
@@ -31,12 +31,12 @@ final readonly class AppProcessingConfig
     public static function fromPayload(\stdClass $payload): self
     {
         return new self(
-            Fields::string($payload, 'appSlug'),
             Fields::boolean($payload, 'visionOptedIn'),
             Fields::integer($payload, 'monthlyCapMicrosUsd'),
             Fields::integer($payload, 'platformMaxCapMicrosUsd'),
             array_map(AppProcessingDocumentCategory::fromPayload(...), Fields::objects($payload, 'categories')),
             Fields::integer($payload, 'currentMonthSpendMicrosUsd'),
+            Fields::string($payload, 'environmentId'),
             Fields::optionalString($payload, 'preferredProvider'),
             Fields::optionalString($payload, 'preferredModel'),
         );

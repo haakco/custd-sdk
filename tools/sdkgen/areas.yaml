@@ -7,6 +7,10 @@ undescribed:
 # Fields that hold a secret or a link that works like one. Every generated type hides them from debug output and logs.
 secrets:
   admin-api:DeployCredential: [clientSecret]
+  admin-api:DevSession: [clientSecret]
+  admin-api:ApproveMCPApprovalRequest: [proof]
+  admin-api:MCPApprovalProofStart: [confirmUrl]
+  admin-api:SignInResetStart: [confirmUrl]
   admin-api:PurchaseHandoffCredential: [clientSecret]
   admin-api:ServerCredential: [clientSecret]
   admin-api:SocialProvider: [clientSecret]
@@ -39,6 +43,9 @@ secrets:
   admin-api:PrivateUptimeCredential: [token]
   admin-api:SiteReportShareCreated: [token]
   admin-api:SiteStatusSubscriptionToken: [token]
+  admin-api:CreatedKeyResponse: [rawKey]
+  admin-api:VerifyKeyRequest: [key]
+  admin-api:OrgInvitationCreated: [inviteToken]
   billing:ConfigureRequest: [checkoutSecretKey, paymentsReadToken]
   billing:PartnerInvitation: [code]
   billing:AcceptPartnerInvitation: [code]
@@ -46,6 +53,8 @@ secrets:
   files-api:IssuedCredentialResponse: [secretAccessKey]
   ingest-api:CollectorBatch: [writeKey]
   notification-api:AppSMSProviderView: [callbackToken]
+  notification-api:CreateWebhookResponse: [signingSecret]
+  notification-api:UpdateWebhookResponse: [signingSecret]
   project-secrets:PutSecretRequest: [value]
 
 # An operation belongs to the area with the longest matching path. `title` documents the client class.
@@ -77,6 +86,10 @@ areas:
     paths:
       - /api/v1/admin/users
       - /api/v1/admin/user-roles
+  mcp_approvals:
+    service: admin-api
+    title: Requests of AI tools and machines that wait for a person's approval.
+    paths: [/api/v1/approvals]
   superusers:
     service: admin-api
     title: Platform superusers.
@@ -133,6 +146,21 @@ areas:
       Server credentials of a project environment. A client secret is returned only on create and replace: store it
       and never log it.
     paths: ["/api/v1/admin/environments/{environmentId}/server-credentials"]
+  environment_runtime:
+    service: admin-api
+    title: >-
+      Environment-scoped server writes, principal authority checks and developer sessions. A dev session client
+      secret is returned only on create: store it and never log it.
+    paths:
+      - /api/v1/admin/environments/{environmentId}/audit-events
+      - /api/v1/admin/environments/{environmentId}/usage
+      - /api/v1/admin/environments/{environmentId}/principal-authority
+      - /api/v1/admin/environments/{environmentId}/dev-sessions
+      - /api/v1/admin/environments/{environmentId}/api-keys
+      - /api/v1/admin/environments/{environmentId}/feature-flags
+      - /api/v1/admin/environments/{environmentId}/plans
+      - /api/v1/admin/environments/{environmentId}/organisations
+      - /api/v1/admin/environments/{environmentId}/principals
   environment_policy:
     service: admin-api
     title: What each kind of environment allows.
@@ -680,14 +708,20 @@ areas:
     service: ingest-api
     title: Error reports from mobile applications.
     paths: [/api/v1/errors/mobile]
+  campaign_email_messages:
+    service: notification-api
+    title: Campaign email confirmations and the archive export.
+    paths:
+      - /campaign-email/confirmations
+      - /api/v1/campaign-email/archives
   app_notifications:
     service: notification-api
-    title: Notifications an application sends, their templates and text message provider.
-    paths: [/v1/app-notifications]
+    title: Notifications an environment sends, their templates, captured messages and text message provider.
+    paths: [/v1/notifications/environments]
   app_processing:
     service: processing-api
-    title: Processing jobs of an application.
-    paths: [/api/v1/app-processing]
+    title: Processing jobs of a project environment.
+    paths: [/api/v1/processing/environments]
   project_secrets:
     service: project-secrets
     title: Secrets of a project environment and what uses them. A value is never returned.

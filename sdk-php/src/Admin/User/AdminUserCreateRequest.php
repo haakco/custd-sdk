@@ -12,7 +12,8 @@ namespace HaakCo\Custd\Admin\User;
 final readonly class AdminUserCreateRequest
 {
     /**
-     * @param list<string> $roles At least 1 item.
+     * @param list<string> $roles Role slugs. An app can give roles whose permissions it holds: company roles and
+     *     the analyst. At least 1 item.
      */
     public function __construct(
         public string $companySlug,

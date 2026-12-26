@@ -1501,155 +1501,6 @@
         }
       }
     },
-    "/api/v1/telemetry/saved-queries": {
-      "get": {
-        "operationId": "listTelemetrySavedQueries",
-        "summary": "List saved telemetry queries",
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnvelopeListSavedQuery"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      },
-      "post": {
-        "operationId": "upsertTelemetrySavedQuery",
-        "summary": "Save a telemetry query",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SavedQueryRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/SavedQuery"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/telemetry/saved-queries/{queryUuid}": {
-      "delete": {
-        "operationId": "deleteTelemetrySavedQuery",
-        "summary": "Delete a saved telemetry query",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "queryUuid",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/telemetry/traces/search": {
-      "post": {
-        "operationId": "searchTelemetryTraces",
-        "summary": "Search trace summaries",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/TraceFilter"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnvelopeListTraceSummary"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/telemetry/traces/{traceId}": {
-      "get": {
-        "operationId": "getTelemetryTrace",
-        "summary": "Get a trace waterfall",
-        "parameters": [
-          {
-            "description": "32-hex W3C trace ID.",
-            "in": "path",
-            "name": "traceId",
-            "required": true,
-            "schema": {
-              "description": "32-hex W3C trace ID.",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EnvelopeTraceDetail"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/v1/telemetry/metrics": {
       "get": {
         "operationId": "listTelemetryMetrics",
@@ -1794,6 +1645,87 @@
               }
             },
             "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/telemetry/saved-queries": {
+      "get": {
+        "operationId": "listTelemetrySavedQueries",
+        "summary": "List saved telemetry queries",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeListSavedQuery"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "operationId": "upsertTelemetrySavedQuery",
+        "summary": "Save a telemetry query",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedQueryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedQuery"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/telemetry/saved-queries/{queryUuid}": {
+      "delete": {
+        "operationId": "deleteTelemetrySavedQuery",
+        "summary": "Delete a saved telemetry query",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "queryUuid",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
           }
         }
       }
@@ -2068,6 +2000,74 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ClientSystemUsage"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/telemetry/traces/search": {
+      "post": {
+        "operationId": "searchTelemetryTraces",
+        "summary": "Search trace summaries",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TraceFilter"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeListTraceSummary"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/telemetry/traces/{traceId}": {
+      "get": {
+        "operationId": "getTelemetryTrace",
+        "summary": "Get a trace waterfall",
+        "parameters": [
+          {
+            "description": "32-hex W3C trace ID.",
+            "in": "path",
+            "name": "traceId",
+            "required": true,
+            "schema": {
+              "description": "32-hex W3C trace ID.",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EnvelopeTraceDetail"
                 }
               }
             },

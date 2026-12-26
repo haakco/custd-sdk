@@ -23,7 +23,10 @@ export type AdminUser = {
 export type AdminUserCreateRequest = {
   companySlug: string;
   email: string;
-  /** At least 1 item. */
+  /**
+   * Role slugs. An app can give roles whose permissions it holds: company roles and the analyst. At least 1
+   * item.
+   */
   roles: string[];
 };
 
@@ -89,7 +92,10 @@ export type AdminUserRoleListResponse = {
 
 /** Admin user update request. */
 export type AdminUserUpdateRequest = {
-  /** At least 1 item. */
+  /**
+   * Role slugs afterwards; one left out is removed. An app adds only roles whose permissions it holds. At
+   * least 1 item.
+   */
   roles: string[];
 };
 
@@ -97,6 +103,13 @@ export type AdminUserUpdateRequest = {
 export type AdminUserPasswordReset = {
   messageUuid: string;
   deliveryUuids: string[];
+};
+
+/** Sign in reset start. */
+export type SignInResetStart = {
+  /** Secret: never log it. */
+  confirmUrl: string;
+  expiresAt: string;
 };
 
 /** What `list` asks for. */
@@ -265,6 +278,19 @@ export class AdminUserAdminClient {
         options,
       ),
       adminUserPasswordResetLists,
+    );
+  }
+
+  /**
+   * Start the reset of a person's sign-in methods.
+   * @param userUuid Admin user UUID.
+   */
+  async resetSignIn(userUuid: string, query: AdminUserScope = {}, options?: RequestOptions): Promise<SignInResetStart> {
+    return this.request<SignInResetStart>(
+      "POST",
+      apiPath("/admin/users/{userUuid}/reset-sign-in", { userUuid }, { companySlug: query.companySlug }),
+      undefined,
+      options,
     );
   }
 

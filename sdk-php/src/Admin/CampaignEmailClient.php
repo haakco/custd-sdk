@@ -7,6 +7,7 @@ namespace HaakCo\Custd\Admin;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVExport;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVImport;
 use HaakCo\Custd\Admin\CampaignEmail\CampaignContactCSVImportException;
+use HaakCo\Custd\Admin\CampaignEmail\CampaignMessageArchiveFilter;
 use HaakCo\Custd\Fields;
 use HaakCo\Custd\MetadataRecorder;
 
@@ -46,6 +47,17 @@ final class CampaignEmailClient
         $response = $this->http->exchange('GET', $path, null, ['Accept' => 'text/csv']);
 
         return new CampaignContactCSVExport(Http::successBody($response) ?? '', $response['headers']['x-custd-next-cursor'] ?? null);
+    }
+
+    /** Read the archived campaign messages as JSON lines, one message on each. */
+    public function exportMessageArchives(string $companySlug, ?CampaignMessageArchiveFilter $filter = null): string
+    {
+        $path = ApiHttp::withQuery(
+            '/api/v1/campaign-email/archives/' . rawurlencode($companySlug) . '/export',
+            ['recipient' => $filter?->recipient, 'deliveryUuid' => $filter?->deliveryUuid],
+        );
+
+        return Http::successBody($this->http->exchange('GET', $path, null, [])) ?? '';
     }
 
     private static function contactsPath(string $companySlug): string

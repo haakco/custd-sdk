@@ -13,6 +13,8 @@ use HaakCo\Custd\Admin\App\AppDeployCredentialList;
 use HaakCo\Custd\Admin\App\AppListResponse;
 use HaakCo\Custd\Admin\App\AppNativeSignInRequest;
 use HaakCo\Custd\Admin\App\AppOverview;
+use HaakCo\Custd\Admin\App\AppPlan;
+use HaakCo\Custd\Admin\App\AppPlanListResponse;
 use HaakCo\Custd\Admin\App\AppPrincipalAuthorityDecision;
 use HaakCo\Custd\Admin\App\AppPrincipalAuthorityRequest;
 use HaakCo\Custd\Admin\App\AppProcessingConfig;
@@ -30,11 +32,52 @@ use HaakCo\Custd\Admin\App\AppSignInRequest;
 use HaakCo\Custd\Admin\App\AppSummary;
 use HaakCo\Custd\Admin\App\AppUsageBatch;
 use HaakCo\Custd\Admin\App\AppWriteResult;
+use HaakCo\Custd\Admin\App\CommitCSVImportRequest;
+use HaakCo\Custd\Admin\App\CommitResult;
+use HaakCo\Custd\Admin\App\CreateCSVImportRequest;
 use HaakCo\Custd\Admin\App\CreateEnvironmentServerCredentialRequest;
+use HaakCo\Custd\Admin\App\CreateKeyRequest;
+use HaakCo\Custd\Admin\App\CreatedKeyResponse;
 use HaakCo\Custd\Admin\App\DeployCredential;
+use HaakCo\Custd\Admin\App\DevSession;
+use HaakCo\Custd\Admin\App\DevSessionCreateRequest;
+use HaakCo\Custd\Admin\App\EntitlementCheckRequest;
+use HaakCo\Custd\Admin\App\EntitlementCheckResponse;
 use HaakCo\Custd\Admin\App\EnvironmentServerCredentialSummary;
+use HaakCo\Custd\Admin\App\FeatureFlag;
+use HaakCo\Custd\Admin\App\FeatureFlagListResponse;
 use HaakCo\Custd\Admin\App\HostedAppRemoval;
+use HaakCo\Custd\Admin\App\ImportDetail;
+use HaakCo\Custd\Admin\App\ImportSummary;
+use HaakCo\Custd\Admin\App\IndexSearchDocumentsRequest;
+use HaakCo\Custd\Admin\App\IndexSearchDocumentsResponse;
+use HaakCo\Custd\Admin\App\KeyListResponse;
+use HaakCo\Custd\Admin\App\ListPDFTemplatesResponse;
+use HaakCo\Custd\Admin\App\OrgAuditListResponse;
+use HaakCo\Custd\Admin\App\OrgFeatureFlagsResponse;
+use HaakCo\Custd\Admin\App\OrgInvitationCreateRequest;
+use HaakCo\Custd\Admin\App\OrgInvitationCreated;
+use HaakCo\Custd\Admin\App\OrgMemberListResponse;
+use HaakCo\Custd\Admin\App\OrgMemberRolesResponse;
+use HaakCo\Custd\Admin\App\OrgMemberRolesUpdateRequest;
+use HaakCo\Custd\Admin\App\OrgPlanView;
+use HaakCo\Custd\Admin\App\PatchCSVRowsRequest;
+use HaakCo\Custd\Admin\App\PrincipalOrganisationsResponse;
+use HaakCo\Custd\Admin\App\PublishPDFTemplateRequest;
+use HaakCo\Custd\Admin\App\PurchaseHandoffCredentialList;
+use HaakCo\Custd\Admin\App\QueryResult;
+use HaakCo\Custd\Admin\App\RenderPDFRequest;
+use HaakCo\Custd\Admin\App\RenderPDFResponse;
+use HaakCo\Custd\Admin\App\SearchQueryRequest;
+use HaakCo\Custd\Admin\App\TemplateRecord;
+use HaakCo\Custd\Admin\App\UndoResult;
+use HaakCo\Custd\Admin\App\UpdateCSVMappingRequest;
 use HaakCo\Custd\Admin\App\UpdateEnvironmentServerCredentialRequest;
+use HaakCo\Custd\Admin\App\UpsertFeatureFlagRequest;
+use HaakCo\Custd\Admin\App\UpsertOrgPlanRequest;
+use HaakCo\Custd\Admin\App\UpsertPlanRequest;
+use HaakCo\Custd\Admin\App\VerifyKeyRequest;
+use HaakCo\Custd\Admin\App\VerifyKeyResponse;
 use HaakCo\Custd\Path;
 
 /**
@@ -269,8 +312,8 @@ trait AppClientOperations
     public function listPurchaseHandoffCredentials(
         string $slug,
         ?string $owningUserUuid = null,
-    ): AppDeployCredentialList {
-        return AppDeployCredentialList::fromPayload($this->http->object(
+    ): PurchaseHandoffCredentialList {
+        return PurchaseHandoffCredentialList::fromPayload($this->http->object(
             'GET',
             '/api/v1/admin/apps/' . Path::segment($slug) . '/purchase-handoff-credentials',
             headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
@@ -588,46 +631,476 @@ trait AppClientOperations
     }
 
     /**
-     * Record split-selection candidate merge.
+     * Record an environment's audit events.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId The project environment UUID.
      */
-    public function mergeProcessingCandidates(
-        string $slug,
-        AppProcessingMergeCandidatesRequest $request,
-    ): AppProcessingJob {
-        return AppProcessingJob::fromPayload($this->http->object(
+    public function recordEnvironmentAuditEvents(string $environmentId, AppAuditEventBatch $batch): AppWriteResult
+    {
+        return AppWriteResult::fromPayload($this->http->object(
             'POST',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/candidates/merge',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/audit-events',
+            body: $batch->serialise(),
+        ));
+    }
+
+    /**
+     * Record an environment's usage.
+     *
+     * @param string $environmentId The project environment UUID.
+     */
+    public function recordEnvironmentUsage(string $environmentId, AppUsageBatch $batch): AppWriteResult
+    {
+        return AppWriteResult::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/usage',
+            body: $batch->serialise(),
+        ));
+    }
+
+    /**
+     * Check a principal's authority for an environment.
+     *
+     * @param string $environmentId The project environment UUID.
+     */
+    public function checkEnvironmentPrincipalAuthority(
+        string $environmentId,
+        AppPrincipalAuthorityRequest $request,
+    ): AppPrincipalAuthorityDecision {
+        return AppPrincipalAuthorityDecision::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/principal-authority',
             body: $request->serialise(),
         ));
     }
 
     /**
-     * Get app processing configuration.
+     * Open a short-lived local development session for a development environment.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId The project environment UUID.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
      */
-    public function getAppProcessingConfig(string $slug): AppProcessingConfig
-    {
-        return AppProcessingConfig::fromPayload($this->http->object(
-            'GET',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/config',
+    public function createEnvironmentDevSession(
+        string $environmentId,
+        DevSessionCreateRequest $request = new DevSessionCreateRequest(),
+        ?string $owningUserUuid = null,
+    ): DevSession {
+        return DevSession::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/dev-sessions',
+            body: $request->serialise(),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
         ));
     }
 
     /**
-     * Update app processing configuration.
+     * Revoke a local development session credential.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId The project environment UUID.
+     * @param string $clientId The dev-session credential's client id.
+     * @param string|null $owningUserUuid The platform user a machine credential acts for, who must be a member
+     *     of its company. A machine credential is refused without it, except an app release credential; a
+     *     person never sends it.
+     */
+    public function deleteEnvironmentDevSession(
+        string $environmentId,
+        string $clientId,
+        ?string $owningUserUuid = null,
+    ): void {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/dev-sessions/' . Path::segment($clientId),
+            headers: ['X-Custd-Owning-User-UUID' => $owningUserUuid],
+        );
+    }
+
+    /**
+     * Verify a customer API key against an environment.
+     *
+     * @param string $environmentId The project environment UUID.
+     */
+    public function verifyEnvironmentAPIKey(string $environmentId, VerifyKeyRequest $request): VerifyKeyResponse
+    {
+        return VerifyKeyResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/api-keys/verify',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List feature flags for an environment.
+     *
+     * @param string $environmentId The project environment UUID.
+     */
+    public function listEnvironmentFeatureFlags(string $environmentId): FeatureFlagListResponse
+    {
+        return FeatureFlagListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/feature-flags',
+        ));
+    }
+
+    /**
+     * Create or update a feature flag.
+     *
+     * @param string $environmentId The project environment UUID.
+     * @param string $flagKey Feature flag key slug within the environment.
+     */
+    public function upsertEnvironmentFeatureFlag(
+        string $environmentId,
+        string $flagKey,
+        UpsertFeatureFlagRequest $request = new UpsertFeatureFlagRequest(),
+    ): FeatureFlag {
+        return FeatureFlag::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/feature-flags/' . Path::segment($flagKey),
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Delete a feature flag.
+     *
+     * @param string $environmentId The project environment UUID.
+     * @param string $flagKey Feature flag key slug within the environment.
+     */
+    public function deleteEnvironmentFeatureFlag(string $environmentId, string $flagKey): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/feature-flags/' . Path::segment($flagKey),
+        );
+    }
+
+    /**
+     * List application plans for an environment.
+     *
+     * @param string $environmentId The project environment UUID.
+     */
+    public function listEnvironmentPlans(string $environmentId): AppPlanListResponse
+    {
+        return AppPlanListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/plans',
+        ));
+    }
+
+    /**
+     * Create or update an application plan.
+     *
+     * @param string $environmentId The project environment UUID.
+     * @param string $planKey Plan key slug within the environment.
+     */
+    public function upsertEnvironmentPlan(string $environmentId, string $planKey, UpsertPlanRequest $request): AppPlan
+    {
+        return AppPlan::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/plans/' . Path::segment($planKey),
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Delete an application plan.
+     *
+     * @param string $environmentId The project environment UUID.
+     * @param string $planKey Plan key slug within the environment.
+     */
+    public function deleteEnvironmentPlan(string $environmentId, string $planKey): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/plans/' . Path::segment($planKey),
+        );
+    }
+
+    /**
+     * Create a customer API key for an organisation.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     */
+    public function createEnvironmentOrgAPIKey(
+        string $environmentId,
+        string $organisationId,
+        CreateKeyRequest $request,
+    ): CreatedKeyResponse {
+        return CreatedKeyResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/api-keys',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List customer API keys for an organisation.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     */
+    public function listEnvironmentOrgAPIKeys(string $environmentId, string $organisationId): KeyListResponse
+    {
+        return KeyListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/api-keys',
+        ));
+    }
+
+    /**
+     * Revoke a customer API key immediately.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     * @param string $keyId Customer API key UUID to revoke.
+     */
+    public function revokeEnvironmentOrgAPIKey(string $environmentId, string $organisationId, string $keyId): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/api-keys/' . Path::segment($keyId),
+        );
+    }
+
+    /**
+     * List organisation-scoped application audit events.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     * @param string|null $actorSubject Optional pseudonymous end-user actor subject filter. At most 128
+     *     characters.
+     * @param string|null $action Optional app action filter. At most 64 characters.
+     * @param string|null $resourceType Optional app resourceType filter. At most 64 characters.
+     * @param int|null $limit Maximum events to return (default 50, max 200). 1 to 200.
+     */
+    public function listEnvironmentOrgAuditEvents(
+        string $environmentId,
+        string $organisationId,
+        ?string $actorSubject = null,
+        ?string $action = null,
+        ?string $resourceType = null,
+        ?int $limit = null,
+    ): OrgAuditListResponse {
+        return OrgAuditListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/audit-events',
+            ['actorSubject' => $actorSubject, 'action' => $action, 'resourceType' => $resourceType, 'limit' => $limit],
+        ));
+    }
+
+    /**
+     * Check an organisation's feature and limit entitlements.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     */
+    public function checkEnvironmentOrgEntitlement(
+        string $environmentId,
+        string $organisationId,
+        EntitlementCheckRequest $request = new EntitlementCheckRequest(),
+    ): EntitlementCheckResponse {
+        return EntitlementCheckResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/entitlements/check',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Evaluate all feature flags for an organisation.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     */
+    public function listEnvironmentOrgFeatureFlags(
+        string $environmentId,
+        string $organisationId,
+    ): OrgFeatureFlagsResponse {
+        return OrgFeatureFlagsResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/feature-flags',
+        ));
+    }
+
+    /**
+     * Invite a member to an organisation.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     */
+    public function createEnvironmentOrgInvitation(
+        string $environmentId,
+        string $organisationId,
+        OrgInvitationCreateRequest $request,
+    ): OrgInvitationCreated {
+        return OrgInvitationCreated::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/invitations',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Revoke an open organisation invitation.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     * @param string $invitationId Invitation UUID to revoke.
+     */
+    public function revokeEnvironmentOrgInvitation(
+        string $environmentId,
+        string $organisationId,
+        string $invitationId,
+    ): void {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/invitations/' . Path::segment($invitationId),
+        );
+    }
+
+    /**
+     * List organisation members and open invitations.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     */
+    public function listEnvironmentOrgMembers(string $environmentId, string $organisationId): OrgMemberListResponse
+    {
+        return OrgMemberListResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/members',
+        ));
+    }
+
+    /**
+     * Remove a member from an organisation.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     * @param string $membershipId Membership UUID to remove.
+     */
+    public function removeEnvironmentOrgMember(
+        string $environmentId,
+        string $organisationId,
+        string $membershipId,
+    ): void {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/members/' . Path::segment($membershipId),
+        );
+    }
+
+    /**
+     * Update a member's roles in an organisation.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     * @param string $membershipId Membership UUID to update.
+     */
+    public function updateEnvironmentOrgMemberRoles(
+        string $environmentId,
+        string $organisationId,
+        string $membershipId,
+        OrgMemberRolesUpdateRequest $request = new OrgMemberRolesUpdateRequest(),
+    ): OrgMemberRolesResponse {
+        return OrgMemberRolesResponse::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/members/' . Path::segment($membershipId) . '/roles',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Get an organisation's plan subscription.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     */
+    public function getEnvironmentOrgPlan(string $environmentId, string $organisationId): OrgPlanView
+    {
+        return OrgPlanView::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/plan',
+        ));
+    }
+
+    /**
+     * Assign or upgrade an organisation's plan subscription.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Organisation UUID within the environment.
+     */
+    public function upsertEnvironmentOrgPlan(
+        string $environmentId,
+        string $organisationId,
+        UpsertOrgPlanRequest $request,
+    ): OrgPlanView {
+        return OrgPlanView::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/plan',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List organisations a principal belongs to.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $subject Application principal provider subject or UUID.
+     */
+    public function listEnvironmentPrincipalOrganisations(
+        string $environmentId,
+        string $subject,
+    ): PrincipalOrganisationsResponse {
+        return PrincipalOrganisationsResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/admin/environments/' . Path::segment($environmentId) . '/principals/' . Path::segment($subject) . '/organisations',
+        ));
+    }
+
+    /**
+     * Record split-selection candidate merge.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function mergeProcessingCandidates(
+        string $environmentId,
+        AppProcessingMergeCandidatesRequest $request,
+    ): AppProcessingJob {
+        return AppProcessingJob::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/candidates/merge',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Get environment processing configuration.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function getAppProcessingConfig(string $environmentId): AppProcessingConfig
+    {
+        return AppProcessingConfig::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/config',
+        ));
+    }
+
+    /**
+     * Update environment processing configuration.
+     *
+     * @param string $environmentId Project environment UUID.
      */
     public function updateAppProcessingConfig(
-        string $slug,
+        string $environmentId,
         AppProcessingConfigUpdateRequest $request,
     ): AppProcessingConfig {
         return AppProcessingConfig::fromPayload($this->http->object(
             'PUT',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/config',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/config',
             body: $request->serialise(),
         ));
     }
@@ -635,13 +1108,13 @@ trait AppClientOperations
     /**
      * Enqueue an asset processing job.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      */
-    public function createProcessingJob(string $slug, AppProcessingCreateJobRequest $request): AppProcessingJob
+    public function createProcessingJob(string $environmentId, AppProcessingCreateJobRequest $request): AppProcessingJob
     {
         return AppProcessingJob::fromPayload($this->http->object(
             'POST',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/jobs',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/jobs',
             body: $request->serialise(),
         ));
     }
@@ -649,20 +1122,20 @@ trait AppClientOperations
     /**
      * List asset processing jobs.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      * @param string|null $organisationId Owning organisation UUID.
      * @param int|null $limit Maximum jobs returned.
      * @param int|null $offset Result pagination offset.
      */
     public function listProcessingJobs(
-        string $slug,
+        string $environmentId,
         ?string $organisationId = null,
         ?int $limit = null,
         ?int $offset = null,
     ): AppProcessingJobList {
         return AppProcessingJobList::fromPayload($this->http->object(
             'GET',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/jobs',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/jobs',
             ['organisationId' => $organisationId, 'limit' => $limit, 'offset' => $offset],
         ));
     }
@@ -670,47 +1143,266 @@ trait AppClientOperations
     /**
      * Get asset processing job.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
      * @param string $jobId Processing job UUID.
      * @param string|null $organisationId Owning organisation UUID.
      */
-    public function getProcessingJob(string $slug, string $jobId, ?string $organisationId = null): AppProcessingJob
-    {
+    public function getProcessingJob(
+        string $environmentId,
+        string $jobId,
+        ?string $organisationId = null,
+    ): AppProcessingJob {
         return AppProcessingJob::fromPayload($this->http->object(
             'GET',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/jobs/' . Path::segment($jobId),
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/jobs/' . Path::segment($jobId),
             ['organisationId' => $organisationId],
         ));
     }
 
     /**
-     * Get app processing status.
+     * Upload and preview a validated CSV import batch.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Owning organisation UUID.
      */
-    public function getProcessingStatus(string $slug): AppProcessingStatus
-    {
-        return AppProcessingStatus::fromPayload($this->http->object(
-            'GET',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/status',
+    public function createProcessingCSVImport(
+        string $environmentId,
+        string $organisationId,
+        CreateCSVImportRequest $request,
+    ): ImportDetail {
+        return ImportDetail::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/imports',
+            body: $request->serialise(),
         ));
     }
 
     /**
-     * Get app processing monthly usage.
+     * Get CSV import summary and paginated rows.
      *
-     * @param string $slug Hosted app slug.
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Owning organisation UUID.
+     * @param string $importId CSV import batch UUID.
+     * @param int|null $limit Maximum rows returned.
+     * @param int|null $offset Row pagination offset.
+     * @param bool|null $onlyErrors Return only rows with validation errors.
+     */
+    public function getProcessingCSVImport(
+        string $environmentId,
+        string $organisationId,
+        string $importId,
+        ?int $limit = null,
+        ?int $offset = null,
+        ?bool $onlyErrors = null,
+    ): ImportDetail {
+        return ImportDetail::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/imports/' . Path::segment($importId),
+            ['limit' => $limit, 'offset' => $offset, 'onlyErrors' => $onlyErrors],
+        ));
+    }
+
+    /**
+     * Commit a validated CSV import batch.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Owning organisation UUID.
+     * @param string $importId CSV import batch UUID.
+     */
+    public function commitProcessingCSVImport(
+        string $environmentId,
+        string $organisationId,
+        string $importId,
+        CommitCSVImportRequest $request = new CommitCSVImportRequest(),
+    ): CommitResult {
+        return CommitResult::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/imports/' . Path::segment($importId) . '/commit',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Update CSV column mapping and re-validate all rows.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Owning organisation UUID.
+     * @param string $importId CSV import batch UUID.
+     */
+    public function updateProcessingCSVImportMapping(
+        string $environmentId,
+        string $organisationId,
+        string $importId,
+        UpdateCSVMappingRequest $request,
+    ): ImportSummary {
+        return ImportSummary::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/imports/' . Path::segment($importId) . '/mapping',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Repair bad CSV import rows and re-validate.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Owning organisation UUID.
+     * @param string $importId CSV import batch UUID.
+     */
+    public function patchProcessingCSVImportRows(
+        string $environmentId,
+        string $organisationId,
+        string $importId,
+        PatchCSVRowsRequest $request,
+    ): ImportSummary {
+        return ImportSummary::fromPayload($this->http->object(
+            'PATCH',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/imports/' . Path::segment($importId) . '/rows',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Undo a committed CSV import batch.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Owning organisation UUID.
+     * @param string $importId CSV import batch UUID.
+     */
+    public function undoProcessingCSVImport(string $environmentId, string $organisationId, string $importId): UndoResult
+    {
+        return UndoResult::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/imports/' . Path::segment($importId) . '/undo',
+        ));
+    }
+
+    /**
+     * Batch index permission-scoped search documents.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Owning organisation UUID.
+     */
+    public function indexProcessingSearchDocuments(
+        string $environmentId,
+        string $organisationId,
+        IndexSearchDocumentsRequest $request,
+    ): IndexSearchDocumentsResponse {
+        return IndexSearchDocumentsResponse::fromPayload($this->http->object(
+            'PUT',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/search/documents',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Delete one indexed search document.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Owning organisation UUID.
+     * @param string $docId Indexed document identifier.
+     */
+    public function deleteProcessingSearchDocument(string $environmentId, string $organisationId, string $docId): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/search/documents/' . Path::segment($docId),
+        );
+    }
+
+    /**
+     * Execute a permission-scoped typo-tolerant search query.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string $organisationId Owning organisation UUID.
+     */
+    public function queryProcessingSearch(
+        string $environmentId,
+        string $organisationId,
+        SearchQueryRequest $request,
+    ): QueryResult {
+        return QueryResult::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/search/query',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Render a versioned HTML template to PDF via Gotenberg.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function renderProcessingPDF(string $environmentId, RenderPDFRequest $request): RenderPDFResponse
+    {
+        return RenderPDFResponse::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/pdf/render',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Publish an immutable versioned HTML PDF template.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function publishProcessingPDFTemplate(
+        string $environmentId,
+        PublishPDFTemplateRequest $request,
+    ): TemplateRecord {
+        return TemplateRecord::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/pdf/templates',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List published HTML PDF templates.
+     *
+     * @param string $environmentId Project environment UUID.
+     * @param string|null $templateKey Optional template key filter.
+     */
+    public function listProcessingPDFTemplates(
+        string $environmentId,
+        ?string $templateKey = null,
+    ): ListPDFTemplatesResponse {
+        return ListPDFTemplatesResponse::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/pdf/templates',
+            ['templateKey' => $templateKey],
+        ));
+    }
+
+    /**
+     * Get environment processing status.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function getProcessingStatus(string $environmentId): AppProcessingStatus
+    {
+        return AppProcessingStatus::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/status',
+        ));
+    }
+
+    /**
+     * Get environment processing monthly usage.
+     *
+     * @param string $environmentId Project environment UUID.
      * @param string|null $month Optional UTC month key (YYYY-MM).
      * @param string|null $organisationId Optional owning organisation UUID.
      */
     public function getAppProcessingUsage(
-        string $slug,
+        string $environmentId,
         ?string $month = null,
         ?string $organisationId = null,
     ): AppProcessingUsage {
         return AppProcessingUsage::fromPayload($this->http->object(
             'GET',
-            '/api/v1/app-processing/' . Path::segment($slug) . '/usage',
+            '/api/v1/processing/environments/' . Path::segment($environmentId) . '/usage',
             ['month' => $month, 'organisationId' => $organisationId],
         ));
     }

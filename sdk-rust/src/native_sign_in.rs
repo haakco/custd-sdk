@@ -19,7 +19,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use serde::{Deserialize, Serialize};
 
 use crate::browser_login::BrowserLogin;
-use crate::device::{DeviceLogin, DeviceToken, SystemClock};
+use crate::device::{DeviceLogin, DeviceRefreshError, DeviceToken, SystemClock};
 use crate::discovery::read_hosted_app_discovery;
 use crate::transport::{Transport, UreqTransport};
 use crate::{Error, HostedAppSignIn, HostedNativeSignIn, Result};
@@ -234,15 +234,8 @@ impl NativeSignIn {
         announce_url: impl FnOnce(&str),
     ) -> Result<String> {
         self.probe_store()?;
-        if let Some(refresh_token) = self.stored_refresh_token()? {
-            match self.refresh_with(transport, &refresh_token) {
-                Ok(token) => return self.store_token(&token),
-                Err(_) => {
-                    // The stored credential is dead (revoked, rotated away, or the person
-                    // signed out elsewhere): clear it and sign in interactively below.
-                    self.store.clear(self.account())?;
-                }
-            }
+        if let Some(access_token) = self.try_refresh_for_sign_in(transport)? {
+            return Ok(access_token);
         }
         let redirect = loopback_redirect()?;
         let web = HostedAppSignIn {
@@ -295,12 +288,25 @@ impl NativeSignIn {
             .refresh_token
             .clone()
             .ok_or_else(|| Error::InvalidInput("not signed in: call sign_in first".into()))?;
-        match self.refresh_with(transport, &refresh_token) {
-            Ok(token) => self.store_token(&token),
-            Err(error) => {
-                self.store.clear(self.account())?;
-                Err(error)
+        match self.refresh_stored(transport, &refresh_token)? {
+            RefreshOutcome::AccessToken(token) => Ok(token),
+            RefreshOutcome::InvalidGrant => {
+                Err(map_refresh_error(DeviceRefreshError::InvalidGrant))
             }
+        }
+    }
+
+    fn try_refresh_for_sign_in(&self, transport: &dyn Transport) -> Result<Option<String>> {
+        let _guard = self
+            .refresh_lock
+            .lock()
+            .map_err(|_| Error::Transport("sign-in refresh lock poisoned".into()))?;
+        let Some(refresh_token) = self.stored_refresh_token()? else {
+            return Ok(None);
+        };
+        match self.refresh_stored(transport, &refresh_token)? {
+            RefreshOutcome::AccessToken(token) => Ok(Some(token)),
+            RefreshOutcome::InvalidGrant => Ok(None),
         }
     }
 
@@ -324,10 +330,33 @@ impl NativeSignIn {
         }
     }
 
-    fn refresh_with(&self, transport: &dyn Transport, refresh_token: &str) -> Result<DeviceToken> {
-        self.device_login()
-            .refresh_with(transport, refresh_token)
-            .map_err(|error| Error::InvalidInput(format!("refresh sign-in credential: {error}")))
+    fn refresh_stored(
+        &self,
+        transport: &dyn Transport,
+        attempted_refresh_token: &str,
+    ) -> Result<RefreshOutcome> {
+        match self
+            .device_login()
+            .refresh_with(transport, attempted_refresh_token)
+        {
+            Ok(token) => self.store_token(&token).map(RefreshOutcome::AccessToken),
+            Err(DeviceRefreshError::InvalidGrant) => {
+                if let Some(reloaded) = self.store.load(self.account())? {
+                    let rotated = reloaded
+                        .refresh_token
+                        .as_deref()
+                        .is_some_and(|rt| !rt.is_empty() && rt != attempted_refresh_token);
+                    if rotated || !self.expiring(&reloaded) {
+                        return Ok(RefreshOutcome::AccessToken(reloaded.access_token));
+                    }
+                    if reloaded.refresh_token.as_deref() == Some(attempted_refresh_token) {
+                        self.store.clear(self.account())?;
+                    }
+                }
+                Ok(RefreshOutcome::InvalidGrant)
+            }
+            Err(error) => Err(map_refresh_error(error)),
+        }
     }
 
     fn stored_refresh_token(&self) -> Result<Option<String>> {
@@ -372,6 +401,25 @@ impl NativeSignIn {
         match previous {
             Some(previous) => self.store.save(self.account(), &previous),
             None => self.store.clear(self.account()),
+        }
+    }
+}
+
+enum RefreshOutcome {
+    AccessToken(String),
+    InvalidGrant,
+}
+
+fn map_refresh_error(error: DeviceRefreshError) -> Error {
+    match error {
+        DeviceRefreshError::Discovery(inner) => inner,
+        DeviceRefreshError::Unavailable | DeviceRefreshError::Unconfirmed => {
+            Error::Transport(format!("refresh sign-in credential: {error}"))
+        }
+        DeviceRefreshError::InvalidGrant
+        | DeviceRefreshError::MissingToken
+        | DeviceRefreshError::Rejected { .. } => {
+            Error::InvalidInput(format!("refresh sign-in credential: {error}"))
         }
     }
 }

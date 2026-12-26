@@ -19,6 +19,7 @@ final readonly class CreateRequest
      * @param string $environmentSlug 3 to 64 characters.
      * @param AuthProjectIdentityMode::* $identityMode
      * @param AuthProjectAudienceEntitlementMode::* $audienceEntitlementMode
+     * @param AuthProjectCreateRequestPurpose::*|null $purpose
      */
     public function __construct(
         public string $slug,
@@ -26,6 +27,7 @@ final readonly class CreateRequest
         public string $environmentSlug,
         public string $identityMode,
         public string $audienceEntitlementMode,
+        public ?string $purpose = null,
     ) {
         $this->assertValid();
     }
@@ -33,12 +35,17 @@ final readonly class CreateRequest
     /** @return array<string, mixed> */
     public function serialise(): array
     {
-        return [
+        $body = [
             'slug' => $this->slug,
             'name' => $this->name,
             'environmentSlug' => $this->environmentSlug,
             'identityMode' => $this->identityMode,
             'audienceEntitlementMode' => $this->audienceEntitlementMode,
         ];
+        if ($this->purpose !== null) {
+            $body['purpose'] = $this->purpose;
+        }
+
+        return $body;
     }
 }

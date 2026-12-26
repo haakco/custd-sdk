@@ -12,7 +12,9 @@ namespace HaakCo\Custd\Admin\Prediction;
 final readonly class MeasurementSignalSourceCreateRequest
 {
     /**
-     * @param SourceConfig $configuration What the collector reads. An unknown key is refused.
+     * @param MeasurementSignalSourceCreateRequestSourceMode::* $sourceMode
+     * @param SourceConfig $configuration event_push needs producer_code, other modes need url.
+     * @param int|null $pollIntervalSeconds Default 60. 60 to 604800.
      */
     public function __construct(
         public string $displayName,

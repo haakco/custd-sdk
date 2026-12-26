@@ -27,7 +27,7 @@ from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Protocol, TypedDict, cast
 
-from .app_discovery import NativeSignInBlock
+from .shared_types import NativeSignInBlock
 
 __all__ = [
     "KeyringNativeTokenStore",
@@ -149,6 +149,16 @@ class NativeDeviceInstructions:
 Opener = Callable[..., Any]
 
 
+class _OAuthHTTPError(RuntimeError):
+    """HTTP error from an OAuth endpoint, keeping status and parsed RFC 6749 error code."""
+
+    def __init__(self, status: int, body: str) -> None:
+        self.status = status
+        self.oauth_error = _oauth_error_field(body)
+        text = self.oauth_error or body.strip()
+        super().__init__(f"custd: HTTP {status}: {text}")
+
+
 class _NoRedirects(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req: Any, fp: Any, code: Any, msg: Any, headers: Any, newurl: Any) -> None:
         return None
@@ -207,9 +217,10 @@ class NativeSignIn:
         stored = self.store.load(self._account)
         if stored is not None and stored.get("refreshToken"):
             try:
-                return self._refresh(stored["refreshToken"])
-            except Exception:  # noqa: BLE001 - a dead credential falls through to interactive sign-in.
-                self.store.clear(self._account)
+                return self._refresh_or_recover(stored)
+            except _OAuthHTTPError as error:
+                if not _is_invalid_grant(error):
+                    raise
         return self._sign_in_browser(announce)
 
     def sign_in_device(self, announce: Callable[[NativeDeviceInstructions], None]) -> str:
@@ -276,11 +287,7 @@ class NativeSignIn:
                 raise RuntimeError("custd: not signed in: call sign_in first")
             if not self._expiring(stored):
                 return stored["accessToken"]
-            try:
-                return self._refresh(stored.get("refreshToken", ""))
-            except Exception:
-                self.store.clear(self._account)
-                raise
+            return self._refresh_or_recover(stored)
 
     def is_signed_in(self) -> bool:
         """Whether a credential is stored. It may still be expired; access_token refreshes it."""
@@ -292,6 +299,39 @@ class NativeSignIn:
 
     def _expiring(self, stored: NativeStoredTokens) -> bool:
         return self._now() + _REFRESH_SKEW_SECONDS >= float(stored["expiresAt"])
+
+    def _refresh_or_recover(self, stored: NativeStoredTokens) -> str:
+        attempted_refresh = stored.get("refreshToken", "")
+        try:
+            return self._refresh(attempted_refresh)
+        except Exception as error:
+            if not _is_invalid_grant(error):
+                raise
+            reloaded = self.store.load(self._account)
+            recovered = self._recovered_access_token(stored, attempted_refresh, reloaded)
+            if recovered is not None:
+                return recovered
+            if reloaded is not None and reloaded.get("refreshToken", "") == attempted_refresh:
+                self.store.clear(self._account)
+            raise
+
+    def _recovered_access_token(
+        self,
+        attempted: NativeStoredTokens,
+        attempted_refresh: str,
+        reloaded: NativeStoredTokens | None,
+    ) -> str | None:
+        if reloaded is None or not reloaded.get("accessToken"):
+            return None
+        if reloaded.get("refreshToken", "") != attempted_refresh:
+            return reloaded["accessToken"]
+        if not self._expiring(reloaded) and (
+            self._expiring(attempted)
+            or reloaded["accessToken"] != attempted.get("accessToken", "")
+            or reloaded["expiresAt"] != attempted.get("expiresAt", 0.0)
+        ):
+            return reloaded["accessToken"]
+        return None
 
     def _refresh(self, refresh_token: str) -> str:
         if not refresh_token:
@@ -409,21 +449,28 @@ class NativeSignIn:
             with self.opener(request, timeout=30) as response:
                 return cast(bytes, response.read())
         except urllib.error.HTTPError as error:
-            body = error.read().decode("utf-8", "replace")
-            raise RuntimeError(f"custd: HTTP {error.code}: {_oauth_error_code_text(body)}") from error
+            try:
+                body = error.read().decode("utf-8", "replace")
+            finally:
+                error.close()
+            raise _OAuthHTTPError(error.code, body) from error
 
 
-def _oauth_error_code_text(body: str) -> str:
+def _oauth_error_field(body: str) -> str:
     try:
         parsed = json.loads(body)
     except (TypeError, ValueError):
-        return body.strip()
+        return ""
     error = parsed.get("error") if isinstance(parsed, dict) else None
-    if isinstance(error, str):
-        return error
-    return body.strip()
+    return error.strip() if isinstance(error, str) else ""
 
 
 def _oauth_error_code(error: RuntimeError) -> str:
+    if isinstance(error, _OAuthHTTPError):
+        return error.oauth_error
     message = str(error)
     return message.rsplit(": ", 1)[-1].strip() if ": " in message else message
+
+
+def _is_invalid_grant(error: BaseException) -> bool:
+    return isinstance(error, _OAuthHTTPError) and 400 <= error.status < 500 and error.oauth_error == "invalid_grant"

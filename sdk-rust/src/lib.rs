@@ -52,7 +52,9 @@ mod app_item_runs;
 mod app_models;
 mod app_processing;
 mod app_realtime;
+mod app_steps_2_to_6;
 mod app_story;
+mod application_token_verifier;
 mod auth_domains;
 mod auth_project_deletion;
 mod auth_takeover;
@@ -70,6 +72,7 @@ mod http_endpoint_timing;
 mod ingest;
 mod machine_access;
 mod native_sign_in;
+mod org_db_router;
 mod protected_domains;
 #[cfg(feature = "realtime")]
 mod realtime;
@@ -82,6 +85,8 @@ mod site_status_page;
 mod storefront;
 mod support_desk;
 mod support_sorting;
+pub mod testing;
+mod testing_steps_2_to_6;
 mod transport;
 mod uploads;
 mod wire;
@@ -89,9 +94,11 @@ mod wire;
 pub use api::*;
 pub use app::{
     APP_ITEM_KIND_LINK_COLLECTION, APP_ITEM_KIND_MEASUREMENT_PROJECT,
-    APP_ITEM_KIND_UNCERTAINTY_MODEL, AppItem, AppItemCreate, AppItemCreated, AppItemLink,
-    AppItemLinkRotated, AppItemList, AppItemRead, AppItemSummary, AppLinkCollection,
-    AppLinkCollectionEntry, AppMeasurementProjectCreate, AppReadOptions, Conditional,
+    APP_ITEM_KIND_UNCERTAINTY_MODEL, AppAuditClient, AppClient, AppFilesClient, AppItem,
+    AppItemCreate, AppItemCreated, AppItemLink, AppItemLinkRotated, AppItemList, AppItemRead,
+    AppItemSummary, AppLinkCollection, AppLinkCollectionEntry, AppMeasurementProjectCreate,
+    AppNotificationsClient, AppProcessingClient, AppReadOptions, AppRealtimeClient, AppUsageClient,
+    ApplicationAuthorityDecision, ApplicationAuthorityRequest, Conditional,
 };
 pub use app_alerts::{
     APP_ALERT_DESTINATION_SLACK, APP_ALERT_DESTINATION_WEBHOOK, APP_ALERT_EMAIL_CHECK_UNAVAILABLE,
@@ -124,8 +131,17 @@ pub use app_story::{
     AppForecastStoryProvenance, AppForecastStorySnapshot, AppForecastStoryTarget,
     AppForecastStoryTrust,
 };
+pub use application_token_verifier::{
+    ApplicationPrincipal, ApplicationTokenError, ApplicationTokenVerifier,
+    ApplicationTokenVerifierConfig,
+};
 pub use browser_login::BrowserLogin;
-pub use client::CustdClient;
+pub use client::{
+    ClientCredentials, CustdClient, CustdEnvironment, ENV_CUSTD_API_AUDIENCE, ENV_CUSTD_API_URL,
+    ENV_CUSTD_APP_CLIENT_ID, ENV_CUSTD_APP_CLIENT_SECRET, ENV_CUSTD_APPLICATION_AUDIENCE,
+    ENV_CUSTD_APPLICATION_NATIVE_AUDIENCE, ENV_CUSTD_ENVIRONMENT_ID, ENV_CUSTD_ERROR_WRITE_KEY,
+    ENV_CUSTD_ISSUER, ENV_CUSTD_TOKEN_URL, ResponseMetadata, record_metadata,
+};
 pub use company_domains::{
     COMPANY_DOMAIN_NAME_INVALID_CODE, COMPANY_DOMAIN_NOT_FOUND_CODE,
     COMPANY_DOMAIN_PLATFORM_NAME_CODE, COMPANY_DOMAIN_PROOF_METHOD_DNS,
@@ -140,7 +156,7 @@ pub use device::{
     device_user_code_groups,
 };
 pub use discovery::{HOSTED_APP_DISCOVERY_PATH, read_hosted_app_discovery};
-pub use error::{ApiError, Error};
+pub use error::{ApiError, Error, UnsupportedFakeRoute};
 pub use http_endpoint_timing::{
     HTTP_ENDPOINT_TIMING_EVENT_TYPE_SLUG, HTTP_ENDPOINT_TIMING_MAX_OCCURRED_AT_LENGTH,
     HTTP_ENDPOINT_TIMING_MAX_ROUTE_LENGTH, HTTP_ENDPOINT_TIMING_MAX_SERVICE_LENGTH,
@@ -150,6 +166,13 @@ pub use http_endpoint_timing::{
 };
 pub use native_sign_in::{
     KeyringTokenStore, MemoryTokenStore, NativeSignIn, StoredTokens, TokenStore,
+};
+pub use org_db_router::{
+    DEFAULT_HOSTING_DATABASE_CREDENTIALS_DIR, DEFAULT_ORG_DB_IDLE_TTL,
+    DEFAULT_ORG_DB_REFRESH_INTERVAL, ENV_HOSTING_DATABASE_CREDENTIALS_DIR,
+    ORG_DATABASE_SCHEMA_VERSION, OrgDBClock, OrgDBError, OrgDBRouter, OrgDBRouterConfig,
+    OrgDatabaseCredential, OrgDatabaseMeta, OrgKeyMapper, read_org_database_meta,
+    validate_org_database_key,
 };
 
 pub use admin_apps::{
@@ -168,12 +191,18 @@ pub use app_item_runs::{
     AppModelInputOverride, AppModelVersionRequest,
 };
 pub use app_processing::{
-    ProcessingMergeResult, ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
+    ProcessingCsvExportRequest, ProcessingCsvExportResult, ProcessingMergeResult,
+    ProcessingMergeStats, ProcessingMergeStrategy, three_way_merge,
 };
 pub use app_realtime::{
     AppRealtimeChange, AppRealtimeGrant, AppRealtimeGrantRequest, AppRealtimeLimits,
     AppRealtimePublishBatch, AppRealtimePublishResult, AppRealtimeState, AppRealtimeStatus,
     AppRealtimeWindowCounts,
+};
+pub use app_steps_2_to_6::{
+    AppApiKeysClient, AppEntitlementsClient, AppFeatureFlagsClient, AppImportsClient,
+    AppInboxClient, AppJobsClient, AppPdfClient, AppSearchClient, AppTeamsClient,
+    AppWebhooksClient,
 };
 pub use auth_domains::{
     AUTH_DOMAIN_BUSY_CODE, AUTH_DOMAIN_CONFLICT_CODE, AUTH_DOMAIN_IMAGE_OVERRIDE_ACTIVE_CODE,
@@ -190,9 +219,8 @@ pub use auth_project_deletion::{
 pub use auth_takeover::parse_principal_import_csv;
 pub use campaign_email::{
     CampaignContactCsvExport, CampaignContactCsvImport, CampaignContactCsvImportError,
-    CampaignContactCsvRefusal,
+    CampaignContactCsvRefusal, CampaignMessageArchiveExport,
 };
-pub use client::{ResponseMetadata, record_metadata};
 pub use domain_releases::{
     DOMAIN_HOLDERS_UNAVAILABLE_CODE, DOMAIN_HOLDING_IN_USE_DNS_POINTS_HERE,
     DOMAIN_HOLDING_IN_USE_MAIL_ROUTES_HERE, DOMAIN_HOLDING_IN_USE_PEOPLE_SIGN_IN,

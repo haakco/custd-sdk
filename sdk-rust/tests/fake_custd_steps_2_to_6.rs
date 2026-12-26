@@ -1,0 +1,344 @@
+//! End-to-end tests of AppClient Steps 2–6 sub-clients against FakeCustd.
+
+use std::collections::BTreeMap;
+
+use custd_sdk::testing::FakeCustd;
+use custd_sdk::{
+    AppAuditEvent, AppAuditEventBatch, AppAuditOutcome, CommitCSVImportRequest,
+    CreateCSVImportRequest, CreateKeyRequest, CreateWebhookRequest, CustdClient, Document,
+    EmitWebhookRequest, EnqueueJobRequest, EntitlementCheckRequest, IndexSearchDocumentsRequest,
+    MarkAllReadRequest, NotifyRequest, OrgInvitationCreateRequest, OrgMember,
+    OrgMemberRolesUpdateRequest, ProcessingCsvExportRequest, PublishPDFTemplateRequest,
+    RenderPDFRequest, SearchQueryRequest, UpdatePreferencesRequest, UpsertFeatureFlagRequest,
+    UpsertOrgPlanRequest, UpsertPlanRequest,
+};
+use serde_json::Value;
+
+#[test]
+fn steps_2_to_6_end_to_end_with_fake_custd() {
+    let fake = FakeCustd::new();
+    let client = fake.client();
+    let app = client.app();
+    let org_id = "org-1";
+
+    // Step 2: Teams
+    fake.add_org_member(
+        org_id,
+        OrgMember {
+            membership_id: "mem-1".to_owned(),
+            subject: "user-1".to_owned(),
+            role: "owner".to_owned(),
+            roles: vec!["owner".to_owned()],
+            permissions: vec!["team.manage".to_owned()],
+            joined_at: "2026-01-01T00:00:00Z".to_owned(),
+        },
+    );
+    let inv = app
+        .teams()
+        .create_invitation(
+            org_id,
+            &OrgInvitationCreateRequest {
+                email: "new@example.com".to_owned(),
+                role: Some("member".to_owned()),
+                ..OrgInvitationCreateRequest::default()
+            },
+        )
+        .expect("create invitation");
+    assert!(!inv.invite_token.is_empty());
+    let members = app.teams().list_members(org_id).expect("list members");
+    assert_eq!(members.members.len(), 1);
+    assert_eq!(members.invitations.len(), 1);
+    app.teams()
+        .update_member_roles(
+            org_id,
+            "mem-1",
+            &OrgMemberRolesUpdateRequest {
+                role: Some("admin".to_owned()),
+                ..OrgMemberRolesUpdateRequest::default()
+            },
+        )
+        .expect("update roles");
+    let orgs = app
+        .teams()
+        .list_principal_organisations("user-1")
+        .expect("list principal orgs");
+    assert_eq!(orgs.organisations.len(), 1);
+    app.teams()
+        .revoke_invitation(org_id, &inv.invitation.invitation_id)
+        .expect("revoke invite");
+    app.teams()
+        .remove_member(org_id, "mem-1")
+        .expect("remove member");
+
+    // Step 3: Notification Centre
+    let notif = app
+        .inbox()
+        .notify(&NotifyRequest {
+            source_key: "src-1".to_owned(),
+            recipient_subject: "user-1".to_owned(),
+            event_key: "welcome".to_owned(),
+            title: "Hello".to_owned(),
+            body: "World".to_owned(),
+            ..NotifyRequest::default()
+        })
+        .expect("notify");
+    let notif_id = notif.notification_id.expect("notification id");
+    let inbox = app
+        .inbox()
+        .list("user-1", None, Some(true), None)
+        .expect("list inbox");
+    assert_eq!(inbox.unread_count, 1);
+    app.inbox()
+        .mark_read("user-1", &notif_id)
+        .expect("mark read");
+    app.inbox()
+        .mark_all_read("user-1", &MarkAllReadRequest::default(), None)
+        .expect("mark all read");
+    app.inbox()
+        .update_preferences(
+            "user-1",
+            &UpdatePreferencesRequest {
+                quiet_hours_enabled: true,
+                timezone: "UTC".to_owned(),
+                ..UpdatePreferencesRequest::default()
+            },
+        )
+        .expect("update prefs");
+    let prefs = app.inbox().get_preferences("user-1").expect("get prefs");
+    assert!(prefs.quiet_hours_enabled);
+
+    // Step 4: Customer API Keys, Org Audit, Webhooks, Durable Jobs
+    let created_key = app
+        .api_keys()
+        .create(
+            org_id,
+            &CreateKeyRequest {
+                name: "CI".to_owned(),
+                scopes: vec!["read".to_owned()],
+                ..CreateKeyRequest::default()
+            },
+        )
+        .expect("create api key");
+    assert!(!created_key.raw_key.is_empty());
+    assert!(
+        app.api_keys()
+            .verify(&created_key.raw_key)
+            .expect("verify")
+            .valid
+    );
+    app.api_keys()
+        .revoke(org_id, &created_key.key.id)
+        .expect("revoke");
+    assert!(
+        !app.api_keys()
+            .verify(&created_key.raw_key)
+            .expect("verify revoked")
+            .valid
+    );
+
+    app.audit()
+        .record_environment_events(&AppAuditEventBatch {
+            events: vec![AppAuditEvent {
+                event_id: "ev-1".to_owned(),
+                action: "doc.update".to_owned(),
+                resource_type: "doc".to_owned(),
+                outcome: AppAuditOutcome::Success,
+                occurred_at: "2026-01-01T00:00:00Z".to_owned(),
+                resource_id: None,
+                actor_subject: None,
+                changed_fields: vec![],
+                organisation_id: None,
+            }],
+        })
+        .expect("record audit");
+    let org_audit = app
+        .audit()
+        .list_org_events(org_id, None, Some("doc.update"), None, None)
+        .expect("list org audit");
+    assert_eq!(org_audit.events.len(), 1);
+
+    let wh = app
+        .webhooks()
+        .create(
+            org_id,
+            &CreateWebhookRequest {
+                url: "https://customer.example/hook".to_owned(),
+                events: vec!["invoice.paid".to_owned()],
+                enabled: Some(true),
+            },
+        )
+        .expect("create webhook");
+    assert!(!wh.signing_secret.is_empty());
+    let mut wh_payload = BTreeMap::new();
+    wh_payload.insert("id".to_owned(), Value::String("1".to_owned()));
+    let emitted = app
+        .webhooks()
+        .emit(
+            org_id,
+            &EmitWebhookRequest {
+                event_type: "invoice.paid".to_owned(),
+                payload: wh_payload,
+                event_id: None,
+            },
+        )
+        .expect("emit webhook");
+    assert_eq!(emitted.matched_count, 1);
+    app.webhooks()
+        .replay_delivery(org_id, &emitted.deliveries[0].id)
+        .expect("replay delivery");
+    app.webhooks().delete(org_id, &wh.id).expect("delete wh");
+
+    let job = app
+        .jobs()
+        .enqueue(&EnqueueJobRequest {
+            job_key: "sync".to_owned(),
+            target_url: "https://app.example/jobs/sync".to_owned(),
+            ..EnqueueJobRequest::default()
+        })
+        .expect("enqueue job");
+    assert_eq!(job.status, "queued");
+    assert_eq!(
+        app.jobs().cancel(&job.id).expect("cancel").status,
+        "cancelled"
+    );
+    assert_eq!(app.jobs().retry(&job.id).expect("retry").status, "queued");
+
+    // Step 5: Plans, Entitlements, Feature Flags
+    let mut limits = BTreeMap::new();
+    limits.insert("seats".to_owned(), 5);
+    app.entitlements()
+        .upsert_plan(
+            "pro",
+            &UpsertPlanRequest {
+                name: "Pro".to_owned(),
+                features: vec!["sso".to_owned()],
+                limits,
+                ..UpsertPlanRequest::default()
+            },
+        )
+        .expect("upsert plan");
+    app.entitlements()
+        .upsert_org_plan(
+            org_id,
+            &UpsertOrgPlanRequest {
+                plan_key: "pro".to_owned(),
+                ..UpsertOrgPlanRequest::default()
+            },
+        )
+        .expect("upsert org plan");
+    assert!(app.entitlements().may(org_id, "sso"));
+    assert!(!app.entitlements().may(org_id, "enterprise"));
+
+    let mut overrides = BTreeMap::new();
+    overrides.insert(org_id.to_owned(), true);
+    app.feature_flags()
+        .upsert(
+            "dark_mode",
+            &UpsertFeatureFlagRequest {
+                description: Some("Dark mode".to_owned()),
+                default_enabled: Some(false),
+                org_overrides: overrides,
+                rollout_percent: None,
+            },
+        )
+        .expect("upsert flag");
+    assert!(
+        app.feature_flags()
+            .is_enabled(org_id, "dark_mode", false)
+            .expect("is_enabled")
+    );
+
+    // Step 6: Search, CSV Import/Export, PDF
+    app.search()
+        .index_documents(
+            org_id,
+            &IndexSearchDocumentsRequest {
+                documents: vec![Document {
+                    doc_id: "d1".to_owned(),
+                    entity_type: "invoice".to_owned(),
+                    title: "Acme Invoice".to_owned(),
+                    body: "Total $50".to_owned(),
+                    required_permissions: vec!["billing.read".to_owned()],
+                    metadata: None,
+                    updated_at: None,
+                }],
+            },
+        )
+        .expect("index search");
+    let res = app
+        .search()
+        .query(
+            org_id,
+            &SearchQueryRequest {
+                query: "Acme".to_owned(),
+                caller_permissions: vec!["billing.read".to_owned()],
+                ..SearchQueryRequest::default()
+            },
+        )
+        .expect("query search");
+    assert_eq!(res.total, 1);
+
+    let imp = app
+        .imports()
+        .create(
+            org_id,
+            &CreateCSVImportRequest {
+                filename: "contacts.csv".to_owned(),
+                csv_content: "email\na@example.com\n".to_owned(),
+                ..CreateCSVImportRequest::default()
+            },
+        )
+        .expect("create import");
+    assert_eq!(imp.total_rows, 1);
+    app.imports()
+        .commit(org_id, &imp.import_id, &CommitCSVImportRequest::default())
+        .expect("commit");
+    app.imports().undo(org_id, &imp.import_id).expect("undo");
+
+    let mut row_map = BTreeMap::new();
+    row_map.insert("note".to_owned(), Value::String("=SUM(A1:A2)".to_owned()));
+    let exported = app
+        .imports()
+        .export_csv(
+            org_id,
+            &ProcessingCsvExportRequest {
+                filename: Some("out.csv".to_owned()),
+                columns: vec!["note".to_owned()],
+                rows: vec![row_map],
+                neutralize_formulas: true,
+            },
+        )
+        .expect("export csv");
+    assert!(exported.csv.contains("'=SUM(A1:A2)"));
+
+    app.pdf()
+        .publish_template(&PublishPDFTemplateRequest {
+            template_key: "invoice".to_owned(),
+            name: "Invoice".to_owned(),
+            html_template: "<h1>Hi</h1>".to_owned(),
+        })
+        .expect("publish pdf template");
+    let pdf = app
+        .pdf()
+        .render(&RenderPDFRequest {
+            template_key: "invoice".to_owned(),
+            ..RenderPDFRequest::default()
+        })
+        .expect("render pdf");
+    assert!(pdf.byte_size > 0);
+}
+
+#[test]
+fn entitlements_fail_open_when_custd_unreachable() {
+    let client = CustdClient::new("http://127.0.0.1:1", "fake-token");
+    let app = client.app().with_environment_id("env-1");
+    let decision = app.entitlements().check_cached(
+        "org-1",
+        &EntitlementCheckRequest {
+            feature: Some("sso".to_owned()),
+            ..EntitlementCheckRequest::default()
+        },
+    );
+    assert!(decision.allowed);
+    assert_eq!(decision.reason, "fail_open_unavailable");
+}

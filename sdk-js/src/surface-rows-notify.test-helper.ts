@@ -355,6 +355,46 @@ export const notifyRows: RowArea = {
       call: (c) => c.custd.admin.campaignEmail.getMessageArchive("acme", "delivery-1"),
     },
     {
+      id: "notification-api GET /api/v1/campaign-email/archives/{companySlug}/export",
+      params: { companySlug: "acme" },
+      query: { recipient: "sample@example.test", deliveryUuid: "delivery-1" },
+      call: (c) =>
+        c.custd.admin.campaignEmail.exportMessageArchives("acme", {
+          recipient: "sample@example.test",
+          deliveryUuid: "delivery-1",
+        }),
+      response: () => new Response("{}\n", { status: 200, headers: { "content-type": "application/x-ndjson" } }),
+    },
+    {
+      id: "notification-api POST /campaign-email/confirmations/{companySlug}",
+      params: { companySlug: "acme" },
+      call: (c) => c.custd.admin.campaignEmail.requestConfirmation("acme", { email: "sample@example.test" }),
+    },
+    {
+      id: "admin-api GET /api/v1/approvals",
+      call: (c) => c.custd.admin.mcpApprovals.list(),
+    },
+    {
+      id: "admin-api GET /api/v1/approvals/{approvalUuid}",
+      params: { approvalUuid: "a-1" },
+      call: (c) => c.custd.admin.mcpApprovals.get("a-1"),
+    },
+    {
+      id: "admin-api POST /api/v1/approvals/{approvalUuid}/approve",
+      params: { approvalUuid: "a-1" },
+      call: (c) => c.custd.admin.mcpApprovals.approve("a-1", { proof: "p-1" }),
+    },
+    {
+      id: "admin-api POST /api/v1/approvals/{approvalUuid}/proof",
+      params: { approvalUuid: "a-1" },
+      call: (c) => c.custd.admin.mcpApprovals.startProof("a-1"),
+    },
+    {
+      id: "admin-api POST /api/v1/approvals/{approvalUuid}/refuse",
+      params: { approvalUuid: "a-1" },
+      call: (c) => c.custd.admin.mcpApprovals.refuse("a-1"),
+    },
+    {
       id: "notification-api POST /api/v1/campaign-email/archives/{companySlug}/erase",
       params: { companySlug: "acme" },
       call: (c) => c.custd.admin.campaignEmail.eraseMessageArchives("acme", { recipientEmail: "sample@example.test" }),

@@ -182,6 +182,50 @@ export type DataSpaceEntitlementState = {
   maxActiveProducersPerDataSpace: number;
 };
 
+/** Discovery document. */
+export type AppDiscoveryDocument = {
+  apiBaseUrl: string;
+  host: string;
+  siteUuid: string;
+  browserKey: string;
+  environment: string;
+  capabilities: string[];
+  identityMode: AppDiscoveryDocumentIdentityMode;
+  allowedOrigins: string[];
+  appServerUrl?: string;
+  nativeSignIn?: AppDiscoveryNativeSignIn;
+  pageViewSchemaVersion?: string;
+  signIn?: AppDiscoverySignIn;
+};
+
+/** Discovery document identity mode. */
+export type AppDiscoveryDocumentIdentityMode = "cookieless" | "extended";
+
+/** Discovery native sign in. */
+export type AppDiscoveryNativeSignIn = {
+  issuer: string;
+  authorizationEndpoint: string;
+  tokenEndpoint: string;
+  endSessionEndpoint: string;
+  deviceEndpoint: string;
+  clientId: string;
+  audience: string;
+  redirectUris: string[];
+  customScheme?: string;
+};
+
+/** Discovery sign in. */
+export type AppDiscoverySignIn = {
+  issuer: string;
+  authorizationEndpoint: string;
+  tokenEndpoint: string;
+  endSessionEndpoint: string;
+  clientId: string;
+  audience: string;
+  redirectUri: string;
+  postLogoutRedirectUri: string;
+};
+
 /** Domain holding state. */
 export const DomainHoldingState = {
   Held: "held",
