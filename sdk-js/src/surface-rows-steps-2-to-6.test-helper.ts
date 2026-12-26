@@ -23,7 +23,7 @@ export const steps2To6Rows: RowArea = {
     {
       id: "admin-api DELETE /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}",
       params: { ...org, membershipId: "mem-1" },
-      call: (c) => c.custd.admin.authProjects.removeEnvironmentOrgMember("env-1", "org-1", "mem-1"),
+      call: (c) => c.custd.admin.authProjects.removeEnvironmentOrgMember("env-1", "org-1", "mem-1", "user-1"),
     },
     {
       id: "admin-api DELETE /api/v1/admin/environments/{environmentId}/plans/{planKey}",

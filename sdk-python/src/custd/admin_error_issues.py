@@ -201,6 +201,8 @@ class ErrorIssueAdminClient:
         site_uuid: str | None = None,
         app_environment_id: str | None = None,
         state: ErrorIssueStateFilter | None = None,
+        code_path: str | None = None,
+        code_function: str | None = None,
         sort: ErrorIssueSort | None = None,
         limit: int | None = None,
         cursor: str | None = None,
@@ -211,6 +213,8 @@ class ErrorIssueAdminClient:
         ``site_uuid``: Only issues from this Site.
         ``app_environment_id``: Filter by linked auth environment UUID, or 'none' for unlinked Sites.
         ``state``: Issue state filter; default open.
+        ``code_path``: Only issues whose newest own frame is in this file. At most 1024 characters.
+        ``code_function``: Only issues in this function: Type.Name, or Name for any type. At most 512 characters.
         ``sort``: Most recently seen or most events first; default recent.
         ``limit``: Page size; default 50. 1 to 200.
         ``cursor``: nextCursor from the previous page.
@@ -226,6 +230,8 @@ class ErrorIssueAdminClient:
                     "siteUuid": site_uuid,
                     "appEnvironmentId": app_environment_id,
                     "state": state,
+                    "codePath": code_path,
+                    "codeFunction": code_function,
                     "sort": sort,
                     "limit": limit,
                     "cursor": cursor,

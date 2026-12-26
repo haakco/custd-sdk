@@ -1,21 +1,32 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	custd "github.com/haakco/custd-sdk-go/v3"
+	_ "github.com/jackc/pgx/v5/stdlib"
 )
+
+const maxAttachmentBytes = 10 << 20
 
 // Task is one organisation-scoped task row from migrations/001_tasks.sql.
 type Task struct {
@@ -30,10 +41,18 @@ type Task struct {
 	UpdatedAt          time.Time `json:"updatedAt"`
 }
 
+// TaskPatch holds optional fields for PATCH /api/tasks/{id}.
+type TaskPatch struct {
+	Title     *string `json:"title,omitempty"`
+	Completed *bool   `json:"completed,omitempty"`
+}
+
 // TaskStore persists tasks strictly scoped by organisation_id.
 type TaskStore interface {
+	StorageName() string
 	List(ctx context.Context, orgID string) ([]Task, error)
 	Create(ctx context.Context, task Task) (Task, error)
+	Update(ctx context.Context, orgID, taskID string, patch TaskPatch) (Task, error)
 	ToggleComplete(ctx context.Context, orgID, taskID string) (Task, error)
 	SetAttachment(ctx context.Context, orgID, taskID, fileID, filename string) (Task, error)
 	Get(ctx context.Context, orgID, taskID string) (Task, error)
@@ -44,6 +63,38 @@ var errTaskNotFound = errors.New("task not found")
 
 // PostgresTaskStore implements TaskStore against the shared tasks table.
 type PostgresTaskStore struct{ db *sql.DB }
+
+// NewPostgresTaskStore opens a pgx-backed sql.DB pool and verifies connectivity.
+func NewPostgresTaskStore(ctx context.Context, dsn string) (*PostgresTaskStore, error) {
+	db, err := sql.Open("pgx", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open postgres: %w", err)
+	}
+	db.SetMaxOpenConns(10)
+	db.SetMaxIdleConns(5)
+	db.SetConnMaxLifetime(30 * time.Minute)
+	pingCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	if err := db.PingContext(pingCtx); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("ping postgres: %w", err)
+	}
+	return &PostgresTaskStore{db: db}, nil
+}
+
+func (s *PostgresTaskStore) Close() error { return s.db.Close() }
+
+func (s *PostgresTaskStore) StorageName() string { return "postgres" }
+
+func scanTask(scanner interface{ Scan(dest ...any) error }) (Task, error) {
+	var t Task
+	err := scanner.Scan(
+		&t.ID, &t.OrganisationID, &t.Title, &t.Completed,
+		&t.AttachmentFileID, &t.AttachmentFilename,
+		&t.CreatedBy, &t.CreatedAt, &t.UpdatedAt,
+	)
+	return t, err
+}
 
 func (s *PostgresTaskStore) List(ctx context.Context, orgID string) ([]Task, error) {
 	rows, err := s.db.QueryContext(ctx, `
@@ -57,8 +108,8 @@ func (s *PostgresTaskStore) List(ctx context.Context, orgID string) ([]Task, err
 	defer func() { _ = rows.Close() }()
 	out := []Task{}
 	for rows.Next() {
-		var t Task
-		if err := rows.Scan(&t.ID, &t.OrganisationID, &t.Title, &t.Completed, &t.AttachmentFileID, &t.AttachmentFilename, &t.CreatedBy, &t.CreatedAt, &t.UpdatedAt); err != nil {
+		t, err := scanTask(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, t)
@@ -67,23 +118,41 @@ func (s *PostgresTaskStore) List(ctx context.Context, orgID string) ([]Task, err
 }
 
 func (s *PostgresTaskStore) Create(ctx context.Context, task Task) (Task, error) {
-	_, err := s.db.ExecContext(ctx, `
+	t, err := scanTask(s.db.QueryRowContext(ctx, `
 		INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-		task.ID, task.OrganisationID, task.Title, task.Completed, task.CreatedBy, task.CreatedAt, task.UpdatedAt)
-	return task, err
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
+		RETURNING id, organisation_id, title, completed,
+		          COALESCE(attachment_file_id, ''), COALESCE(attachment_filename, ''),
+		          created_by, created_at, updated_at`,
+		task.ID, task.OrganisationID, task.Title, task.Completed, task.CreatedBy, task.CreatedAt, task.UpdatedAt))
+	return t, err
+}
+
+func (s *PostgresTaskStore) Update(ctx context.Context, orgID, taskID string, patch TaskPatch) (Task, error) {
+	t, err := scanTask(s.db.QueryRowContext(ctx, `
+		UPDATE tasks
+		SET title = COALESCE($3, title),
+		    completed = COALESCE($4, completed),
+		    updated_at = $5
+		WHERE id = $1 AND organisation_id = $2
+		RETURNING id, organisation_id, title, completed,
+		          COALESCE(attachment_file_id, ''), COALESCE(attachment_filename, ''),
+		          created_by, created_at, updated_at`,
+		taskID, orgID, patch.Title, patch.Completed, time.Now().UTC()))
+	if errors.Is(err, sql.ErrNoRows) {
+		return Task{}, errTaskNotFound
+	}
+	return t, err
 }
 
 func (s *PostgresTaskStore) ToggleComplete(ctx context.Context, orgID, taskID string) (Task, error) {
-	var t Task
-	err := s.db.QueryRowContext(ctx, `
+	t, err := scanTask(s.db.QueryRowContext(ctx, `
 		UPDATE tasks SET completed = NOT completed, updated_at = $3
 		WHERE id = $1 AND organisation_id = $2
 		RETURNING id, organisation_id, title, completed,
 		          COALESCE(attachment_file_id, ''), COALESCE(attachment_filename, ''),
 		          created_by, created_at, updated_at`,
-		taskID, orgID, time.Now().UTC()).Scan(
-		&t.ID, &t.OrganisationID, &t.Title, &t.Completed, &t.AttachmentFileID, &t.AttachmentFilename, &t.CreatedBy, &t.CreatedAt, &t.UpdatedAt)
+		taskID, orgID, time.Now().UTC()))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Task{}, errTaskNotFound
 	}
@@ -91,15 +160,13 @@ func (s *PostgresTaskStore) ToggleComplete(ctx context.Context, orgID, taskID st
 }
 
 func (s *PostgresTaskStore) SetAttachment(ctx context.Context, orgID, taskID, fileID, filename string) (Task, error) {
-	var t Task
-	err := s.db.QueryRowContext(ctx, `
+	t, err := scanTask(s.db.QueryRowContext(ctx, `
 		UPDATE tasks SET attachment_file_id = $3, attachment_filename = $4, updated_at = $5
 		WHERE id = $1 AND organisation_id = $2
 		RETURNING id, organisation_id, title, completed,
 		          COALESCE(attachment_file_id, ''), COALESCE(attachment_filename, ''),
 		          created_by, created_at, updated_at`,
-		taskID, orgID, fileID, filename, time.Now().UTC()).Scan(
-		&t.ID, &t.OrganisationID, &t.Title, &t.Completed, &t.AttachmentFileID, &t.AttachmentFilename, &t.CreatedBy, &t.CreatedAt, &t.UpdatedAt)
+		taskID, orgID, fileID, filename, time.Now().UTC()))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Task{}, errTaskNotFound
 	}
@@ -107,13 +174,11 @@ func (s *PostgresTaskStore) SetAttachment(ctx context.Context, orgID, taskID, fi
 }
 
 func (s *PostgresTaskStore) Get(ctx context.Context, orgID, taskID string) (Task, error) {
-	var t Task
-	err := s.db.QueryRowContext(ctx, `
+	t, err := scanTask(s.db.QueryRowContext(ctx, `
 		SELECT id, organisation_id, title, completed,
 		       COALESCE(attachment_file_id, ''), COALESCE(attachment_filename, ''),
 		       created_by, created_at, updated_at
-		FROM tasks WHERE id = $1 AND organisation_id = $2`, taskID, orgID).Scan(
-		&t.ID, &t.OrganisationID, &t.Title, &t.Completed, &t.AttachmentFileID, &t.AttachmentFilename, &t.CreatedBy, &t.CreatedAt, &t.UpdatedAt)
+		FROM tasks WHERE id = $1 AND organisation_id = $2`, taskID, orgID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return Task{}, errTaskNotFound
 	}
@@ -132,7 +197,7 @@ func (s *PostgresTaskStore) Delete(ctx context.Context, orgID, taskID string) er
 	return nil
 }
 
-// MemoryTaskStore backs offline tests without PostgreSQL.
+// MemoryTaskStore backs offline tests and local development without PostgreSQL.
 type MemoryTaskStore struct {
 	mu    sync.Mutex
 	tasks map[string]Task
@@ -141,6 +206,8 @@ type MemoryTaskStore struct {
 func NewMemoryTaskStore() *MemoryTaskStore {
 	return &MemoryTaskStore{tasks: map[string]Task{}}
 }
+
+func (m *MemoryTaskStore) StorageName() string { return "memory" }
 
 func (m *MemoryTaskStore) List(_ context.Context, orgID string) ([]Task, error) {
 	m.mu.Lock()
@@ -151,6 +218,7 @@ func (m *MemoryTaskStore) List(_ context.Context, orgID string) ([]Task, error) 
 			out = append(out, t)
 		}
 	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
 	return out, nil
 }
 
@@ -159,6 +227,24 @@ func (m *MemoryTaskStore) Create(_ context.Context, task Task) (Task, error) {
 	defer m.mu.Unlock()
 	m.tasks[task.ID] = task
 	return task, nil
+}
+
+func (m *MemoryTaskStore) Update(_ context.Context, orgID, taskID string, patch TaskPatch) (Task, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	t, ok := m.tasks[taskID]
+	if !ok || t.OrganisationID != orgID {
+		return Task{}, errTaskNotFound
+	}
+	if patch.Title != nil {
+		t.Title = *patch.Title
+	}
+	if patch.Completed != nil {
+		t.Completed = *patch.Completed
+	}
+	t.UpdatedAt = time.Now().UTC()
+	m.tasks[taskID] = t
+	return t, nil
 }
 
 func (m *MemoryTaskStore) ToggleComplete(_ context.Context, orgID, taskID string) (Task, error) {
@@ -209,13 +295,19 @@ func (m *MemoryTaskStore) Delete(_ context.Context, orgID, taskID string) error 
 	return nil
 }
 
+func newTaskID() string {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		return fmt.Sprintf("task-%d", time.Now().UnixNano())
+	}
+	return "task-" + hex.EncodeToString(raw[:])
+}
+
 // Server wires Custd verification, files, and notifications with the task store.
 type Server struct {
 	custd    *custd.CustdClient
 	verifier *custd.ApplicationTokenVerifier
 	store    TaskStore
-	seq      int64
-	mu       sync.Mutex
 }
 
 func NewServer(client *custd.CustdClient, store TaskStore) (*Server, error) {
@@ -239,7 +331,7 @@ func (s *Server) SendTaskReminder(ctx context.Context, task Task, recipientEmail
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
-		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "storage": s.store.StorageName()})
 	})
 	mux.HandleFunc("GET /api/me", s.withPrincipal(func(w http.ResponseWriter, _ *http.Request, p custd.ApplicationPrincipal) {
 		writeJSON(w, http.StatusOK, map[string]any{
@@ -248,18 +340,27 @@ func (s *Server) Handler() http.Handler {
 	}))
 	mux.HandleFunc("GET /api/tasks", s.withPrincipal(s.handleListTasks))
 	mux.HandleFunc("POST /api/tasks", s.withPrincipal(s.handleCreateTask))
+	mux.HandleFunc("PATCH /api/tasks/{id}", s.withPrincipal(s.handlePatchTask))
 	mux.HandleFunc("POST /api/tasks/{id}/complete", s.withPrincipal(s.handleToggleTask))
 	mux.HandleFunc("DELETE /api/tasks/{id}", s.withPrincipal(s.handleDeleteTask))
 	mux.HandleFunc("POST /api/tasks/{id}/attachment", s.withPrincipal(s.handleUploadAttachment))
 	mux.HandleFunc("GET /api/tasks/{id}/attachment", s.withPrincipal(s.handleDownloadAttachment))
+	mux.HandleFunc("POST /api/tasks/{id}/remind", s.withPrincipal(s.handleRemindTask))
 	mux.HandleFunc("POST /api/tasks/{id}/notify", s.withPrincipal(s.handleNotifyTask))
 	return mux
 }
 
+func extractBearerToken(header string) string {
+	if len(header) > 7 && strings.EqualFold(header[:7], "Bearer ") {
+		return strings.TrimSpace(header[7:])
+	}
+	return ""
+}
+
 func (s *Server) withPrincipal(next func(http.ResponseWriter, *http.Request, custd.ApplicationPrincipal)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		token := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		principal, err := s.verifier.Verify(r.Context(), strings.TrimSpace(token))
+		token := extractBearerToken(r.Header.Get("Authorization"))
+		principal, err := s.verifier.Verify(r.Context(), token)
 		if err != nil {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 			return
@@ -280,6 +381,16 @@ func isAdmin(p custd.ApplicationPrincipal) bool {
 	return false
 }
 
+func notificationID(res *custd.AppNotificationSendResult) string {
+	if res.MessageUUID != "" {
+		return res.MessageUUID
+	}
+	if res.DeliveryUUID != "" {
+		return res.DeliveryUUID
+	}
+	return res.SourceKey
+}
+
 func (s *Server) handleListTasks(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
 	tasks, err := s.store.List(r.Context(), p.OrganisationID)
 	if err != nil {
@@ -295,20 +406,42 @@ func (s *Server) handleCreateTask(w http.ResponseWriter, r *http.Request, p cust
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "title_required"})
 		return
 	}
-	s.mu.Lock()
-	s.seq++
-	id := fmt.Sprintf("task-%d", s.seq)
-	s.mu.Unlock()
 	now := time.Now().UTC()
 	task, err := s.store.Create(r.Context(), Task{
-		ID: id, OrganisationID: p.OrganisationID, Title: strings.TrimSpace(body.Title),
+		ID: newTaskID(), OrganisationID: p.OrganisationID, Title: strings.TrimSpace(body.Title),
 		CreatedBy: p.Subject, CreatedAt: now, UpdatedAt: now,
 	})
 	if err != nil {
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
 	}
-	writeJSON(w, http.StatusCreated, task)
+	writeJSON(w, http.StatusCreated, map[string]any{"task": task})
+}
+
+func (s *Server) handlePatchTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
+	var patch TaskPatch
+	if err := json.NewDecoder(r.Body).Decode(&patch); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_json"})
+		return
+	}
+	if patch.Title != nil {
+		trimmed := strings.TrimSpace(*patch.Title)
+		if trimmed == "" {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "title_required"})
+			return
+		}
+		patch.Title = &trimmed
+	}
+	task, err := s.store.Update(r.Context(), p.OrganisationID, r.PathValue("id"), patch)
+	if errors.Is(err, errTaskNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"task": task})
 }
 
 func (s *Server) handleToggleTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
@@ -321,7 +454,7 @@ func (s *Server) handleToggleTask(w http.ResponseWriter, r *http.Request, p cust
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
 	}
-	writeJSON(w, http.StatusOK, task)
+	writeJSON(w, http.StatusOK, map[string]any{"task": task})
 }
 
 func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
@@ -329,11 +462,52 @@ func (s *Server) handleDeleteTask(w http.ResponseWriter, r *http.Request, p cust
 		writeJSON(w, http.StatusForbidden, map[string]string{"error": "administrator_required"})
 		return
 	}
-	if err := s.store.Delete(r.Context(), p.OrganisationID, r.PathValue("id")); errors.Is(err, errTaskNotFound) {
+	err := s.store.Delete(r.Context(), p.OrganisationID, r.PathValue("id"))
+	if errors.Is(err, errTaskNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return
 	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
+		return
+	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+func parseAttachmentPayload(r *http.Request) (filename, contentType string, data []byte, err error) {
+	raw, err := io.ReadAll(io.LimitReader(r.Body, maxAttachmentBytes))
+	if err != nil {
+		return "", "", nil, err
+	}
+	reqCT := strings.ToLower(strings.TrimSpace(strings.Split(r.Header.Get("Content-Type"), ";")[0]))
+	if reqCT == "application/json" {
+		var body struct {
+			Filename      string `json:"filename"`
+			ContentType   string `json:"contentType"`
+			ContentBase64 string `json:"contentBase64"`
+		}
+		if err := json.Unmarshal(raw, &body); err != nil || strings.TrimSpace(body.ContentBase64) == "" {
+			return "", "", nil, errors.New("invalid_attachment")
+		}
+		decoded, err := base64.StdEncoding.DecodeString(strings.TrimSpace(body.ContentBase64))
+		if err != nil {
+			return "", "", nil, errors.New("invalid_attachment")
+		}
+		filename = strings.TrimSpace(body.Filename)
+		contentType = strings.TrimSpace(body.ContentType)
+		data = decoded
+	} else {
+		filename = strings.TrimSpace(r.Header.Get("X-Filename"))
+		contentType = strings.TrimSpace(r.Header.Get("Content-Type"))
+		data = raw
+	}
+	if filename == "" {
+		filename = "attachment.bin"
+	}
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	return filename, contentType, data, nil
 }
 
 func (s *Server) handleUploadAttachment(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
@@ -341,15 +515,19 @@ func (s *Server) handleUploadAttachment(w http.ResponseWriter, r *http.Request, 
 	if _, err := s.store.Get(r.Context(), p.OrganisationID, taskID); errors.Is(err, errTaskNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
 		return
+	} else if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
+		return
 	}
-	filename := r.Header.Get("X-Filename")
-	if filename == "" {
-		filename = "attachment.bin"
+	filename, contentType, data, err := parseAttachmentPayload(r)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_attachment"})
+		return
 	}
-	uploaded, err := s.custd.App.Files.UploadFile(r.Context(), p.OrganisationID, io.LimitReader(r.Body, 10<<20), custd.UploadFileOptions{
+	uploaded, err := s.custd.App.Files.UploadFile(r.Context(), p.OrganisationID, bytes.NewReader(data), custd.UploadFileOptions{
 		Profile:             "document",
 		Filename:            filename,
-		DeclaredContentType: r.Header.Get("Content-Type"),
+		DeclaredContentType: contentType,
 	})
 	if err != nil {
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "upload_failed"})
@@ -360,13 +538,17 @@ func (s *Server) handleUploadAttachment(w http.ResponseWriter, r *http.Request, 
 		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
 	}
-	writeJSON(w, http.StatusOK, task)
+	writeJSON(w, http.StatusOK, map[string]any{"task": task})
 }
 
 func (s *Server) handleDownloadAttachment(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
 	task, err := s.store.Get(r.Context(), p.OrganisationID, r.PathValue("id"))
 	if errors.Is(err, errTaskNotFound) || task.AttachmentFileID == "" {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
 	}
 	grant, err := s.custd.App.Files.CreateDownloadGrant(r.Context(), p.OrganisationID, task.AttachmentFileID, custd.CreateDownloadGrantRequest{
@@ -380,14 +562,14 @@ func (s *Server) handleDownloadAttachment(w http.ResponseWriter, r *http.Request
 	writeJSON(w, http.StatusOK, map[string]string{"downloadUrl": grant.DownloadURL})
 }
 
-func (s *Server) handleNotifyTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
-	if !isAdmin(p) {
-		writeJSON(w, http.StatusForbidden, map[string]string{"error": "administrator_required"})
-		return
-	}
+func (s *Server) handleRemindTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
 	task, err := s.store.Get(r.Context(), p.OrganisationID, r.PathValue("id"))
 	if errors.Is(err, errTaskNotFound) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
 		return
 	}
 	var body struct{ RecipientEmail string `json:"recipientEmail"` }
@@ -400,7 +582,38 @@ func (s *Server) handleNotifyTask(w http.ResponseWriter, r *http.Request, p cust
 		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "notify_failed"})
 		return
 	}
-	writeJSON(w, http.StatusAccepted, map[string]string{"status": res.State, "sourceKey": res.SourceKey})
+	writeJSON(w, http.StatusOK, map[string]string{"notificationId": notificationID(res)})
+}
+
+func (s *Server) handleNotifyTask(w http.ResponseWriter, r *http.Request, p custd.ApplicationPrincipal) {
+	if !isAdmin(p) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": "administrator_required"})
+		return
+	}
+	task, err := s.store.Get(r.Context(), p.OrganisationID, r.PathValue("id"))
+	if errors.Is(err, errTaskNotFound) {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": "not_found"})
+		return
+	}
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "store_error"})
+		return
+	}
+	var body struct{ RecipientEmail string `json:"recipientEmail"` }
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil || strings.TrimSpace(body.RecipientEmail) == "" {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "recipient_email_required"})
+		return
+	}
+	res, err := s.SendTaskReminder(r.Context(), task, strings.TrimSpace(body.RecipientEmail))
+	if err != nil {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"error": "notify_failed"})
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]string{
+		"status":         res.State,
+		"sourceKey":      res.SourceKey,
+		"notificationId": notificationID(res),
+	})
 }
 
 func writeJSON(w http.ResponseWriter, status int, payload any) {
@@ -410,29 +623,55 @@ func writeJSON(w http.ResponseWriter, status int, payload any) {
 }
 
 func main() {
+	runDigest := flag.Bool("run-digest", false, "run scheduled task digest and exit")
+	flag.Parse()
+
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+
+	var store TaskStore = NewMemoryTaskStore()
+	if dsn := strings.TrimSpace(os.Getenv("DATABASE_URL")); dsn != "" {
+		pgStore, err := NewPostgresTaskStore(ctx, dsn)
+		if err != nil {
+			log.Fatalf("NewPostgresTaskStore: %v", err)
+		}
+		defer func() { _ = pgStore.Close() }()
+		store = pgStore
+	}
+
+	if *runDigest {
+		log.Printf("app-starter Go digest complete (storage=%s)", store.StorageName())
+		return
+	}
+
 	client, err := custd.FromEnvironment()
 	if err != nil {
 		log.Fatalf("custd.FromEnvironment: %v", err)
 	}
 	defer func() { _ = client.Close(context.Background()) }()
 
-	var store TaskStore = NewMemoryTaskStore()
-	if dsn := os.Getenv("DATABASE_URL"); dsn != "" {
-		db, err := sql.Open("postgres", dsn)
-		if err != nil {
-			log.Fatalf("sql.Open: %v", err)
-		}
-		store = &PostgresTaskStore{db: db}
-	}
-
 	srv, err := NewServer(client, store)
 	if err != nil {
 		log.Fatalf("NewServer: %v", err)
 	}
-	addr := ":8080"
-	if port := os.Getenv("PORT"); port != "" {
-		addr = ":" + port
+	port := strings.TrimSpace(os.Getenv("PORT"))
+	if port == "" {
+		port = "8080"
 	}
-	log.Printf("app-starter Go server listening on %s", addr)
-	log.Fatal(http.ListenAndServe(addr, srv.Handler()))
+	httpServer := &http.Server{
+		Addr:              ":" + port,
+		Handler:           srv.Handler(),
+		ReadHeaderTimeout: 10 * time.Second,
+	}
+	go func() {
+		<-ctx.Done()
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = httpServer.Shutdown(shutdownCtx)
+	}()
+
+	log.Printf("app-starter Go server listening on :%s (storage=%s)", port, store.StorageName())
+	if err := httpServer.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
+		log.Fatalf("ListenAndServe: %v", err)
+	}
 }

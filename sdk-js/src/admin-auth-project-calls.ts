@@ -11,13 +11,19 @@ export type AuthProjectDirectoryAction = "enable" | "pause" | "resume" | "releas
 export type AppAuditEvent = {
   /** The app's id for this event. Same content: duplicate; other content: 409. */
   eventId: string;
-  /** Lowercase dot-separated name, such as message.read. Stored as app.<action>. At most 64 characters. */
+  /** Lowercase dot-separated name. Stored as app.<action>. At most 64 characters. */
   action: string;
   /** Lowercase dot-separated name. Stored as app.<resourceType>. At most 64 characters. */
   resourceType: string;
   outcome: AppAuditOutcome;
   /** When it happened. At most 31 days old and 5 minutes ahead. */
   occurredAt: string;
+  /** Optional pseudonymous end-user subject id (no PII). At most 128 characters. */
+  actorSubject?: string;
+  /** Optional changed field names only. No values or PII. At most 32 items. */
+  changedFields?: string[];
+  /** Optional organisation UUID for org-scoped audit reads. */
+  organisationId?: string;
   /** The app's id for the resource. No content or personal data. At most 256 characters. */
   resourceId?: string;
 };
@@ -1663,10 +1669,12 @@ export type OrgInvitation = {
 export type OrgInvitationCreateRequest = {
   /** Email address to invite. */
   email: string;
-  /** Calling end-user permissions. */
+  /** Optional permissions narrowing DB authority. */
   actorPermissions?: string[];
-  /** Calling end-user role for escalation checks. */
+  /** Optional end-user role to narrow DB authority. */
   actorRole?: string;
+  /** Acting end-user subject (required for machine calls). */
+  actorSubject?: string;
   /** 300 to 2592000. */
   expiresInSeconds?: number;
   /** Primary role slug to grant. */
@@ -1712,10 +1720,12 @@ export type OrgMemberRolesResponse = {
 
 /** Org member roles update request. */
 export type OrgMemberRolesUpdateRequest = {
-  /** Calling end-user permissions. */
+  /** Optional permissions narrowing DB authority. */
   actorPermissions?: string[];
-  /** Calling end-user role for escalation checks. */
+  /** Optional end-user role to narrow DB authority. */
   actorRole?: string;
+  /** Acting end-user subject (required for machine calls). */
+  actorSubject?: string;
   /** Primary role to assign. */
   role?: string;
   /** Role slugs to assign to the member. */
@@ -3521,20 +3531,22 @@ export class AuthProjectCalls {
    * @param environmentId Project environment UUID.
    * @param organisationId Organisation UUID within the environment.
    * @param membershipId Membership UUID to remove.
+   * @param actorSubject Acting end-user subject (required for machine calls). At most 512 characters.
    */
   async removeEnvironmentOrgMember(
     environmentId: string,
     organisationId: string,
     membershipId: string,
+    actorSubject?: string,
     options?: RequestOptions,
   ): Promise<void> {
     return this.request<void>(
       "DELETE",
-      apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}", {
-        environmentId,
-        organisationId,
-        membershipId,
-      }),
+      apiPath(
+        "/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}",
+        { environmentId, organisationId, membershipId },
+        { actorSubject },
+      ),
       undefined,
       options,
     );

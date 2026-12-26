@@ -100,7 +100,7 @@ final class ErrorCaptureTest extends TestCase
         self::assertSame('1.0.0', $event['release']);
         self::assertSame('TypeError', $event['exception']['values'][0]['type']);
         self::assertFalse($event['exception']['values'][0]['mechanism']['handled']);
-        self::assertSame($fixture['frames'], $event['exception']['values'][0]['stacktrace']['frames']);
+        self::assertEquals($fixture['frames'], $event['exception']['values'][0]['stacktrace']['frames']);
     }
 
     /** @param array<string, mixed> $change */
@@ -121,6 +121,7 @@ final class ErrorCaptureTest extends TestCase
             'message of a wrong type' => [['message' => ['private']]],
             'message over 1024 characters' => [['message' => str_repeat('é', 1025)]],
             'absolute path' => [['frames' => [['filename' => '/srv/app/secret.js', 'lineno' => 1]]]],
+            'wrong own-code mark' => [['frames' => [['filename' => 'a.js', 'lineno' => 1, 'in_app' => 'yes']]]],
             'unknown frame field' => [['frames' => [['filename' => 'a.js', 'lineno' => 1, 'context' => 'x']]]],
             'wrong type' => [['exceptionType' => ['TypeError']]],
             'unknown mode' => [['mode' => 'fatal']],
@@ -170,7 +171,7 @@ final class ErrorCaptureTest extends TestCase
         $error = new \ErrorException('boom', 0, E_ERROR, '/workspace/app/src/Billing/Charge.php', 55);
         self::assertSame(CaptureOutcome::Accepted, $client->captureException(new CaptureRequest($error))->outcome);
         self::assertStringContainsString('src\/Billing\/Charge.php', $lastBody);
-        self::assertStringNotContainsString('"function"', $lastBody);
+        self::assertStringNotContainsString('\/workspace', $lastBody);
     }
 
     /** @return array<string, mixed> The event sent for an error raised in $file. */
@@ -201,7 +202,8 @@ final class ErrorCaptureTest extends TestCase
         $event = self::capture($file, $repoRoot, $commit, $repoPath);
         $frames = $event['exception']['values'][0]['stacktrace']['frames'];
         self::assertSame($expected, $frames[array_key_last($frames)]['filename']);
-        self::assertSame([], array_filter($frames, static fn (array $frame): bool => isset($frame['function'])));
+        self::assertArrayNotHasKey('function', $frames[array_key_last($frames)], 'the place that made this error is not the place it names');
+        self::assertSame(self::class.'->'.__FUNCTION__, $frames[array_key_last($frames) - 1]['function']);
         self::assertSame(['commit' => $commit], $event['tags']);
     }
 
@@ -217,6 +219,69 @@ final class ErrorCaptureTest extends TestCase
         yield 'absolute repository path is ignored' => ['/workspace/app/src/Charge.php', '/workspace/app', '/api', 'src/Charge.php'];
         yield 'unsafe folder keeps the base name' => ['/workspace/app/my folder/Charge.php', '/workspace/app', 'api', 'Charge.php'];
         yield 'long path keeps the base name' => ['/workspace/app/'.str_repeat('a/', 130).'Charge.php', '/workspace/app', 'api', 'Charge.php'];
+    }
+
+    /** @return list<array<string, mixed>> The frames sent for an error, newest first. */
+    private static function frames(\Throwable $error, ?string $repoRoot): array
+    {
+        $body = '';
+        $client = new Client(
+            new Config('https://errors.example.test', 'site_pk_'.str_repeat('a', 48), 'test', repoRoot: $repoRoot),
+            static function (DeliveryRequest $request) use (&$body): int {
+                $body = $request->body;
+
+                return 202;
+            },
+        );
+        self::assertSame(CaptureOutcome::Accepted, $client->captureException(new CaptureRequest($error))->outcome);
+        self::assertStringNotContainsString(dirname(__DIR__), $body);
+
+        return array_reverse(json_decode(explode("\n", $body)[2], true, flags: JSON_THROW_ON_ERROR)['exception']['values'][0]['stacktrace']['frames']);
+    }
+
+    public function test_each_frame_has_the_function_that_ran_there_and_whether_it_is_own_code(): void
+    {
+        $place = static fn (array $frame): array => array_intersect_key($frame, ['filename' => 1, 'function' => 1, 'in_app' => 1]);
+        $own = ['filename' => 'tests/Fixtures/Raises.php', 'in_app' => true];
+        $raises = new Fixtures\Raises();
+        $root = dirname(__DIR__);
+        $class = Fixtures\Raises::class;
+
+        self::assertSame([...$own, 'function' => $class.'->own'], self::sorted($place(self::frames($raises->caught('own'), $root)[0])));
+        self::assertSame([...$own, 'function' => $class.'->inPhp'], self::sorted($place(self::frames($raises->caught('inPhp'), $root)[0])));
+        self::assertSame([...$own, 'function' => $class.'->warning'], self::sorted($place(self::frames($raises->caught('warning'), $root)[0])));
+        self::assertMatchesRegularExpression('/^'.preg_quote($class, '/').'(?:::inClosure|->\{closure\})$/', self::frames($raises->caught('inClosure'), $root)[0]['function']);
+        self::assertSame('class@anonymous->run', self::frames($raises->caught('inAnonymousClass'), $root)[0]['function']);
+        $phpunit = array_filter(self::frames($raises->caught('own'), $root), static fn (array $frame): bool => $frame['filename'] === 'vendor/phpunit/phpunit/src/Framework/TestCase.php' || $frame['filename'] === 'TestCase.php');
+        self::assertNotSame([], $phpunit);
+        foreach ($phpunit as $frame) {
+            self::assertFalse($frame['in_app']);
+        }
+        self::assertArrayNotHasKey('in_app', self::frames($raises->caught('own'), null)[0], 'without a root nothing tells own code');
+    }
+
+    /**
+     * @param array<string, mixed> $frame
+     * @return array<string, mixed>
+     */
+    private static function sorted(array $frame): array
+    {
+        return ['filename' => $frame['filename'], 'in_app' => $frame['in_app'], 'function' => $frame['function']];
+    }
+
+    public function test_a_relayed_frame_keeps_its_function_and_own_code_mark(): void
+    {
+        $body = '';
+        $client = new Client(new Config('https://errors.example.test', 'site_pk_'.str_repeat('a', 48), 'test'), static function (DeliveryRequest $request) use (&$body): int {
+            $body = $request->body;
+
+            return 202;
+        });
+        $frames = [['filename' => 'src/case.ts', 'lineno' => 1, 'function' => 'Case.#close', 'in_app' => false]];
+        $event = CaptureEvent::fromArray([...self::fixture('error-capture-relay.json'), 'frames' => $frames]);
+
+        self::assertSame(CaptureOutcome::Accepted, $client->captureEvent($event)->outcome);
+        self::assertSame($frames, json_decode(explode("\n", $body)[2], true, flags: JSON_THROW_ON_ERROR)['exception']['values'][0]['stacktrace']['frames']);
     }
 
     public function test_a_malformed_commit_is_ignored_and_a_relayed_event_has_no_commit(): void

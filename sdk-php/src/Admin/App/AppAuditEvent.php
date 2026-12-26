@@ -13,14 +13,18 @@ final readonly class AppAuditEvent
 {
     /**
      * @param string $eventId The app's id for this event. Same content: duplicate; other content: 409.
-     * @param string $action Lowercase dot-separated name, such as message.read. Stored as app.<action>. At most
-     *     64 characters.
+     * @param string $action Lowercase dot-separated name. Stored as app.<action>. At most 64 characters.
      * @param string $resourceType Lowercase dot-separated name. Stored as app.<resourceType>. At most 64
      *     characters.
      * @param AppAuditOutcome::* $outcome
      * @param string $occurredAt When it happened. At most 31 days old and 5 minutes ahead.
      * @param string|null $resourceId The app's id for the resource. No content or personal data. At most 256
      *     characters.
+     * @param string|null $actorSubject Optional pseudonymous end-user subject id (no PII). At most 128
+     *     characters.
+     * @param list<string>|null $changedFields Optional changed field names only. No values or PII. At most 32
+     *     items.
+     * @param string|null $organisationId Optional organisation UUID for org-scoped audit reads.
      */
     public function __construct(
         public string $eventId,
@@ -29,6 +33,9 @@ final readonly class AppAuditEvent
         public string $outcome,
         public string $occurredAt,
         public ?string $resourceId = null,
+        public ?string $actorSubject = null,
+        public ?array $changedFields = null,
+        public ?string $organisationId = null,
     ) {
     }
 
@@ -44,6 +51,15 @@ final readonly class AppAuditEvent
         ];
         if ($this->resourceId !== null) {
             $body['resourceId'] = $this->resourceId;
+        }
+        if ($this->actorSubject !== null) {
+            $body['actorSubject'] = $this->actorSubject;
+        }
+        if ($this->changedFields !== null) {
+            $body['changedFields'] = $this->changedFields;
+        }
+        if ($this->organisationId !== null) {
+            $body['organisationId'] = $this->organisationId;
         }
 
         return $body;

@@ -15,7 +15,8 @@ final class Client
 
     private const MAX_ENVELOPE_BYTES = 16_384;
 
-    private const MAX_FRAMES_WHEN_LARGE = 8;
+    /** The frames each exception keeps when a report is too large, tried in this order. */
+    private const FRAMES_WHEN_LARGE = [8, 3];
 
     /** Applied in order. The query, location and phone patterns are the same in every SDK. */
     private const SCRUB_PATTERNS = [
@@ -201,6 +202,9 @@ final class Client
                 if ($frame->function !== null) {
                     $out['function'] = $frame->function;
                 }
+                if ($frame->inApp !== null) {
+                    $out['in_app'] = $frame->inApp;
+                }
 
                 return $out;
             },
@@ -256,9 +260,11 @@ final class Client
                 $event['tags'] = $tags;
             }
             $body = $this->envelope($id, $event);
-            if (strlen($body) > self::MAX_ENVELOPE_BYTES) {
-                $event['exception']['values'] = self::newestFrames($exceptions);
-                $body = $this->envelope($id, $event);
+            foreach (self::FRAMES_WHEN_LARGE as $count) {
+                if (strlen($body) > self::MAX_ENVELOPE_BYTES) {
+                    $event['exception']['values'] = self::newestFrames($exceptions, $count);
+                    $body = $this->envelope($id, $event);
+                }
             }
             if (strlen($body) > self::MAX_ENVELOPE_BYTES) {
                 return new CaptureResult(CaptureOutcome::Limited);
@@ -288,10 +294,10 @@ final class Client
      * @param list<array<string, mixed>> $exceptions
      * @return list<array<string, mixed>>
      */
-    private static function newestFrames(array $exceptions): array
+    private static function newestFrames(array $exceptions, int $count): array
     {
         foreach ($exceptions as &$exception) {
-            $exception['stacktrace']['frames'] = array_slice($exception['stacktrace']['frames'], -self::MAX_FRAMES_WHEN_LARGE);
+            $exception['stacktrace']['frames'] = array_slice($exception['stacktrace']['frames'], -$count);
         }
 
         return $exceptions;
@@ -327,22 +333,14 @@ final class Client
         return substr($text, 0, $end);
     }
 
-    /** @return list<array{type:string,value?:string,mechanism:array{handled:bool},stacktrace:array{frames:list<array{filename:string,lineno:int}>}}> */
+    /** @return list<array{type:string,value?:string,mechanism:array{handled:bool},stacktrace:array{frames:list<array{filename:string,lineno:int,function?:string,in_app?:bool}>}}> */
     private function exceptions(CaptureRequest $request): array
     {
         $exceptions = [];
         for ($error = $request->error; $error !== null && count($exceptions) < 4; $error = $error->getPrevious()) {
             $type = get_class($error);
             $type = preg_match('/^[A-Za-z_\\\\][A-Za-z0-9_\\\\]{0,255}$/D', $type) === 1 ? $type : 'Error';
-            $frames = [];
-            $locations = [['file' => $error->getFile(), 'line' => $error->getLine()], ...array_slice($error->getTrace(), 0, 23)];
-            foreach ($locations as $location) {
-                $filename = $this->framePath($location['file'] ?? '');
-                if ($filename !== null) {
-                    $frames[] = ['filename' => $filename, 'lineno' => max(0, min((int) ($location['line'] ?? 0), 1_000_000))];
-                }
-            }
-            $entry = ['type' => $type, 'mechanism' => ['handled' => $request->mode === CaptureMode::Handled], 'stacktrace' => ['frames' => array_reverse($frames)]];
+            $entry = ['type' => $type, 'mechanism' => ['handled' => $request->mode === CaptureMode::Handled], 'stacktrace' => ['frames' => array_reverse($this->frames($error))]];
             if ($this->config->includeErrorMessage) {
                 $scrubbed = self::scrubErrorMessage($error->getMessage());
                 if ($scrubbed !== '') {
@@ -355,6 +353,48 @@ final class Client
         return array_reverse($exceptions);
     }
 
+    /** @return list<array{filename:string,lineno:int,function?:string,in_app?:bool}> newest first */
+    private function frames(\Throwable $error): array
+    {
+        $frames = [];
+        foreach (StackLocation::of($error) as $location) {
+            $filename = $this->framePath($location->file);
+            if ($filename === null) {
+                continue;
+            }
+            $frame = ['filename' => $filename, 'lineno' => max(0, min($location->line, 1_000_000))];
+            if ($location->function !== null) {
+                $frame['function'] = $location->function;
+            }
+            $inApp = $this->inApp($location->file);
+            if ($inApp !== null) {
+                $frame['in_app'] = $inApp;
+            }
+            $frames[] = $frame;
+        }
+
+        return $frames;
+    }
+
+    /** Whether a file is the application's own code; null when no repository root tells. */
+    private function inApp(string $file): ?bool
+    {
+        $path = str_replace('\\', '/', $file);
+        $root = $this->repoRoot();
+        $isInside = $root !== '' && str_starts_with($path, $root.'/');
+        $path = $isInside ? substr($path, strlen($root)) : $path;
+        if (str_contains($path, '/vendor/')) {
+            return false;
+        }
+
+        return $isInside ? true : null;
+    }
+
+    private function repoRoot(): string
+    {
+        return rtrim(str_replace('\\', '/', trim($this->config->repoRoot ?? '')), '/');
+    }
+
     /** The file's path in the repository, else its base name; null when even that is unsafe to send. */
     private function framePath(string $file): ?string
     {
@@ -363,7 +403,7 @@ final class Client
         if (! self::isSafeFramePath($name)) {
             return null;
         }
-        $root = rtrim(str_replace('\\', '/', trim($this->config->repoRoot ?? '')), '/');
+        $root = $this->repoRoot();
         if ($root === '' || ! str_starts_with($path, $root.'/')) {
             return $name;
         }

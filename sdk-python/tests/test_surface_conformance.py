@@ -4192,9 +4192,9 @@ ROUTES: dict[str, RouteCase] = {
         "/api/v1/telemetry/dependencies",
         lambda c: c.analytics.get_telemetry_dependencies(),
     ),
-    "analytics-api GET /api/v1/telemetry/health": RouteCase(
-        "/api/v1/telemetry/health",
-        lambda c: c.analytics.get_telemetry_runtime_health(),
+    "analytics-api POST /api/v1/telemetry/health/lookup": RouteCase(
+        "/api/v1/telemetry/health/lookup",
+        lambda c: c.analytics.get_telemetry_runtime_health({"routes": [{"route": "/cases"}]}),
     ),
     "analytics-api POST /api/v1/telemetry/incidents": RouteCase(
         "/api/v1/telemetry/incidents",
@@ -4278,7 +4278,7 @@ ROUTES: dict[str, RouteCase] = {
         "/organisations/{organisationId}/members/{membershipId}"
     ): RouteCase(
         f"/api/v1/admin/environments/{U}/organisations/{U}/members/{U}",
-        lambda c: c.admin.auth_projects.remove_environment_org_member(U, U, U),
+        lambda c: c.admin.auth_projects.remove_environment_org_member(U, U, U, actor_subject="u1"),
     ),
     "admin-api DELETE /api/v1/admin/environments/{environmentId}/plans/{planKey}": RouteCase(
         f"/api/v1/admin/environments/{U}/plans/pro",
@@ -4979,9 +4979,6 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
             from_time="2026-11-01T00:00:00Z", to_time="2026-11-02T00:00:00Z"
         )
     ),
-    "analytics-api GET /api/v1/telemetry/health": (
-        lambda c: c.analytics.get_telemetry_runtime_health(service="api", route="/", window_hours=6)
-    ),
     "admin-api GET /api/v1/admin/accounting/evidence": (
         lambda c: c.admin.accounting_evidence.list(as_of="2026-11-01T00:00:00Z", limit=10)
     ),
@@ -4989,7 +4986,14 @@ QUERY_CASES: dict[str, Callable[[CustdClient], object]] = {
     "admin-api GET /api/v1/admin/usage": lambda c: c.admin.usage.list_usage(USAGE_WINDOW),
     "admin-api GET /api/v1/admin/usage/export": lambda c: c.admin.usage.export_usage(USAGE_WINDOW, "json"),
     "admin-api GET /api/v1/error-issues": lambda c: c.admin.error_issues.list(
-        site_uuid=U, app_environment_id="env-1", state="open", sort="last_seen", limit=10, cursor="next"
+        site_uuid=U,
+        app_environment_id="env-1",
+        state="open",
+        code_path="src/cases.py",
+        code_function="Case.close",
+        sort="last_seen",
+        limit=10,
+        cursor="next",
     ),
     "admin-api GET /api/v1/error-sourcemaps": lambda c: c.admin.list_error_source_maps(
         site_uuid=U, release_name="1.0.0"

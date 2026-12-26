@@ -202,18 +202,6 @@ pub struct TelemetryMetricPage {
     pub cursor: Option<String>,
 }
 
-/// Envelope runtime health.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct TelemetryRuntimeHealthResult {
-    pub data: TelemetryRuntimeHealth,
-    pub count: i64,
-    pub has_more: bool,
-    pub source: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cursor: Option<String>,
-}
-
 /// Envelope series query result.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -249,8 +237,13 @@ pub struct TelemetryIncidentContext {
         skip_serializing_if = "Vec::is_empty"
     )]
     pub dependencies: Vec<TelemetryServiceDependency>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub health: Option<TelemetryRuntimeHealth>,
+    /// One entry for each route, or the worst of a service.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub health: Vec<TelemetryRuntimeHealth>,
     #[serde(
         default,
         deserialize_with = "null_as_empty",
@@ -421,19 +414,90 @@ pub struct ResourceUsagePeaks {
     pub memory_bytes: Option<f64>,
 }
 
+/// Route key.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct TelemetryRoute {
+    pub route: String,
+    /// Empty means every method. In an answer UNKNOWN means none was recorded.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method: Option<String>,
+}
+
 /// Runtime health.
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TelemetryRuntimeHealth {
     pub service_name: String,
-    pub open_errors: i64,
-    pub error_rate: f64,
-    pub p95_ms: i64,
-    pub telemetry_coverage: String,
+    pub telemetry_coverage: TelemetryCoverage,
+    pub server_errors: i64,
+    pub slow_requests: i64,
+    pub route: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_rate: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub last_seen_at: Option<String>,
+    /// Empty means every method. In an answer UNKNOWN means none was recorded.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub route: Option<String>,
+    pub method: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub p95_ms: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sampled_requests: Option<i64>,
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub slow_sql: Vec<TelemetrySlowSql>,
+}
+
+/// Runtime health lookup.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetryRuntimeHealthLookup {
+    /// 1 to 10 items.
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub routes: Vec<TelemetryRoute>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub service_name: Option<String>,
+    /// Hours to look back, 1 to 168; omitted means 24.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub window_hours: Option<i64>,
+}
+
+/// Runtime health response.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct TelemetryRuntimeHealthResult {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub routes: Vec<TelemetryRuntimeHealth>,
+}
+
+/// Runtime health telemetry coverage.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum TelemetryCoverage {
+    #[serde(rename = "instrumented")]
+    Instrumented,
+    #[serde(rename = "sampled")]
+    Sampled,
+    #[serde(rename = "slow_only")]
+    SlowOnly,
+    #[serde(rename = "no_recent_data")]
+    NoRecentData,
+    #[serde(rename = "uninstrumented")]
+    Uninstrumented,
+}
+
+impl TelemetryCoverage {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Instrumented => "instrumented",
+            Self::Sampled => "sampled",
+            Self::SlowOnly => "slow_only",
+            Self::NoRecentData => "no_recent_data",
+            Self::Uninstrumented => "uninstrumented",
+        }
+    }
 }
 
 /// Saved query.
@@ -608,6 +672,16 @@ pub struct TelemetryServiceDependency {
     pub p99_ms: i64,
 }
 
+/// Slow sql shape.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TelemetrySlowSql {
+    pub shape: String,
+    pub count: i64,
+    pub max_ms: i64,
+    pub mean_ms: i64,
+}
+
 /// Source note.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TelemetrySourceNote {
@@ -679,6 +753,14 @@ pub struct TelemetrySpan {
     pub start_time: String,
     pub duration_ms: i64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_function: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_line: Option<i64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub code_path: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub commit_sha: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub db_sql_shape: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub db_system: Option<String>,
@@ -721,6 +803,9 @@ pub struct TelemetryTraceFilter {
     pub min_duration_ms: Option<i64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub service_name: Option<String>,
+    /// Only traces of this site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site_uuid: Option<String>,
     /// End of the window; omitted means now.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub to: Option<String>,
@@ -746,17 +831,6 @@ pub struct TelemetryTraceSummary {
     pub site_uuid: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status_code: Option<i64>,
-}
-
-/// What to read: get route runtime health and coverage.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct TelemetryRuntimeHealthQuery {
-    /// Service to report on.
-    pub service: Option<String>,
-    /// Route to report on.
-    pub route: Option<String>,
-    /// Hours to look back, 1 to 720; any other value means 24.
-    pub window_hours: Option<i64>,
 }
 
 /// What to read: list metrics and how many series are stored.
@@ -846,21 +920,16 @@ impl CustdClient {
         self.call(Method::Get, &path, NO_BODY)
     }
 
-    /// Get route runtime health and coverage.
+    /// Look up how routes run and how much of that is known.
     pub fn get_telemetry_runtime_health(
         &self,
-        query: &TelemetryRuntimeHealthQuery,
+        request: &TelemetryRuntimeHealthLookup,
     ) -> Result<TelemetryRuntimeHealthResult> {
-        let path = api_path(
-            "/api/v1/telemetry/health".to_owned(),
-            &[
-                ("service", query.service.clone()),
-                ("route", query.route.clone()),
-                ("windowHours", query.window_hours.map(|v| v.to_string())),
-            ],
-            None,
-        );
-        self.call(Method::Get, &path, NO_BODY)
+        self.call(
+            Method::Post,
+            "/api/v1/telemetry/health/lookup",
+            Some(request),
+        )
     }
 
     /// Get correlated incident context.

@@ -19,12 +19,14 @@ pub fn rows() -> Vec<Row> {
     vec![
         row(
             "admin-api GET /api/v1/error-issues",
-            "/api/v1/error-issues?siteUuid=s-1&appEnvironmentId=env-1&state=open&sort=recent&limit=7&cursor=c-1&companySlug=acme",
+            "/api/v1/error-issues?siteUuid=s-1&appEnvironmentId=env-1&state=open&codePath=src%2Fcases.rs&codeFunction=Case.close&sort=recent&limit=7&cursor=c-1&companySlug=acme",
             |c| {
                 let query = ErrorIssueListQuery {
                     site_uuid: Some("s-1".to_owned()),
                     app_environment_id: Some("env-1".to_owned()),
                     state: Some(ErrorIssuesState::Open),
+                    code_path: Some("src/cases.rs".to_owned()),
+                    code_function: Some("Case.close".to_owned()),
                     sort: Some(ErrorIssuesSort::Recent),
                     limit: Some(7),
                     cursor: Some("c-1".to_owned()),

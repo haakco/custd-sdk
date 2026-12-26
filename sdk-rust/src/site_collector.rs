@@ -39,13 +39,22 @@ pub enum ErrorCaptureMode {
     Unhandled,
 }
 
-/// One stack frame: a file name (no path), a 1-based line and an optional column.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// One stack frame: a file, a 1-based line and an optional column. Send the file's path in the repository, or its
+/// name alone, never an absolute path. Custd can link an error to a function only when the frame has the function,
+/// the repository path and `in_app: Some(true)`.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ErrorCaptureFrame {
     pub filename: String,
     pub lineno: u32,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colno: Option<u32>,
+    /// The function with its type, such as `Store::pay`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub function: Option<String>,
+    /// `true` for the application's own code, `false` for a dependency or the standard library. Leave it out when
+    /// you cannot tell.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub in_app: Option<bool>,
 }
 
 /// One captured Rust error. By default it carries the error's type and frames only, never its

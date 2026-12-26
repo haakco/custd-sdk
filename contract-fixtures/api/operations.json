@@ -2,14 +2,14 @@
   "source": {
     "apiReviewedAt": "2026-12-25",
     "sha256": {
-      "admin-api.openapi.yaml": "a1bad5c4e78f8b776b21355b69ab8e6766dae3cd73a564856c5c18aa60bebcbf",
-      "analytics-api.openapi.yaml": "7ee933ff4ab8830e61b89227fce1950238dc20515847fc3e901ae4f7a7c184f1",
-      "api-operations.json": "220ff987db22507656915ff0d706019b415d650bcf0af89d0d3901979883d9ef",
+      "admin-api.openapi.yaml": "ff100da5c85c7ded039b06a5482b175e5fb0d603347d27ba18dabb4d0f683caa",
+      "analytics-api.openapi.yaml": "9555ec462c1f509710e4595553dcf9067f862bfcf4a8b3fcf4006f92769b9882",
+      "api-operations.json": "d1a9d81c9b2ea6612d7c44e6fa5bb5e1d98e837bb20f85dc9df1d381eb5f251c",
       "billing.openapi.yaml": "11291625e74c27be4979f01a5d14a212812009bb25e9e3a71e4b84809de421f8",
       "files-api.openapi.yaml": "b29dd7560f47126712058f8e92d921db3ed2867f62249f4a292634c6a0f71590",
       "ingest-api.openapi.yaml": "6840dd56690e2d313805518204a30c7bd48b486ff7efe9cd76da0eab5f6ee5a9",
-      "notification-api.openapi.yaml": "bf9cd1cdd860d9bbb446ed550c0211c242bce276a96d033a7b380a3e988d411d",
-      "processing-api.openapi.yaml": "02a3a77827494603a2b6085e7b112dd8be238bbcd24bea900415ac071ab34cb7",
+      "notification-api.openapi.yaml": "8db48e0d3e964101b79edf78572f3c055d37e42a8e1a06eafbb34ca86bb3b61e",
+      "processing-api.openapi.yaml": "86ef5a5be50b132d860de6d8592b9fe5fd0c70e3d894b84695b1f9a52abaa87a",
       "project-secrets.openapi.yaml": "a3d54c8a454788b50cacff0687c4a98ae47b956f2df7fdd7114da2dd76000af6",
       "schema-registry.openapi.yaml": "eb7f1e2cd3ffcca497321ef2f0e1828a61e438bd699be60d0821b0a068e5c20c",
       "support-api.openapi.yaml": "4adf34d748eaba1194f5bdee89d2468f91068d784c2f380c0c34f0d321908186"
@@ -302,7 +302,13 @@
       "method": "DELETE",
       "path": "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}",
       "sdk": "required",
-      "operationId": "removeEnvironmentOrgMember"
+      "operationId": "removeEnvironmentOrgMember",
+      "query": [
+        {
+          "name": "actorSubject",
+          "required": false
+        }
+      ]
     },
     {
       "id": "admin-api DELETE /api/v1/admin/environments/{environmentId}/plans/{planKey}",
@@ -3481,6 +3487,14 @@
         },
         {
           "name": "state",
+          "required": false
+        },
+        {
+          "name": "codePath",
+          "required": false
+        },
+        {
+          "name": "codeFunction",
           "required": false
         },
         {
@@ -7182,6 +7196,10 @@
         },
         {
           "name": "actorRole",
+          "required": false
+        },
+        {
+          "name": "actorSubject",
           "required": false
         },
         {
@@ -12059,6 +12077,10 @@
           "required": false
         },
         {
+          "name": "actorSubject",
+          "required": false
+        },
+        {
           "name": "role",
           "required": false
         },
@@ -13619,29 +13641,6 @@
       "example": "examples/countTelemetryEvents.json"
     },
     {
-      "id": "analytics-api GET /api/v1/telemetry/health",
-      "service": "analytics-api",
-      "method": "GET",
-      "path": "/api/v1/telemetry/health",
-      "sdk": "required",
-      "operationId": "getTelemetryRuntimeHealth",
-      "query": [
-        {
-          "name": "service",
-          "required": false
-        },
-        {
-          "name": "route",
-          "required": false
-        },
-        {
-          "name": "windowHours",
-          "required": false
-        }
-      ],
-      "example": "examples/getTelemetryRuntimeHealth.json"
-    },
-    {
       "id": "analytics-api GET /api/v1/telemetry/metrics",
       "service": "analytics-api",
       "method": "GET",
@@ -14237,6 +14236,29 @@
       "example": "examples/queryReporting.json"
     },
     {
+      "id": "analytics-api POST /api/v1/telemetry/health/lookup",
+      "service": "analytics-api",
+      "method": "POST",
+      "path": "/api/v1/telemetry/health/lookup",
+      "sdk": "required",
+      "operationId": "getTelemetryRuntimeHealth",
+      "body": [
+        {
+          "name": "routes",
+          "required": true
+        },
+        {
+          "name": "serviceName",
+          "required": false
+        },
+        {
+          "name": "windowHours",
+          "required": false
+        }
+      ],
+      "example": "examples/getTelemetryRuntimeHealth.json"
+    },
+    {
       "id": "analytics-api POST /api/v1/telemetry/incidents",
       "service": "analytics-api",
       "method": "POST",
@@ -14461,6 +14483,10 @@
         },
         {
           "name": "serviceName",
+          "required": false
+        },
+        {
+          "name": "siteUuid",
           "required": false
         },
         {
@@ -17278,6 +17304,10 @@
         {
           "name": "body",
           "required": true
+        },
+        {
+          "name": "channelTemplateKeys",
+          "required": false
         },
         {
           "name": "eventKey",

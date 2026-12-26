@@ -7,10 +7,11 @@ use custd_sdk::{
     AuthDomainBindingStatus, AuthProjectBrandMode, AuthProjectBrandPalette,
     AuthProjectDesiredState, AuthProjectDirectoryRequest, CampaignDraftSource,
     CampaignSignupFormRequest, CustdClient, EmailRelayView, Error, ImageFile,
-    OAuthClientCreateRequest, OAuthClientRolesRequest, OffboardingDownload, OffboardingRequestBody,
-    PreviewOwnedCampaignEmailDraftRequest, PreviewOwnedCampaignEmailRevisionRequest,
-    PublishOwnedCampaignEmailRevisionRequest, SiteAIConsentAction, SiteAIConsentRequest,
-    SiteAIOwnerHandoffResponse, SiteMonitorDestination, SubjectExportScope,
+    OAUTH_PURPOSE_TELEMETRY, OAuthClientCreateRequest, OAuthClientRolesRequest,
+    OffboardingDownload, OffboardingRequestBody, PreviewOwnedCampaignEmailDraftRequest,
+    PreviewOwnedCampaignEmailRevisionRequest, PublishOwnedCampaignEmailRevisionRequest,
+    SiteAIConsentAction, SiteAIConsentRequest, SiteAIOwnerHandoffResponse, SiteMonitorDestination,
+    SubjectExportScope, TelemetryCoverage, TelemetryRoute, TelemetryRuntimeHealthLookup,
     get_private_uptime_work, read_auth_domain_monitoring_inventory, read_shared_site_report,
     redeem_site_ai_owner_handoff,
 };
@@ -1251,4 +1252,94 @@ fn a_metric_query_sends_its_filters_and_a_missing_peak_is_apart_from_zero() {
     let peaks: custd_sdk::ResourceUsagePeaks =
         serde_json::from_value(json!({"cpuCores": 0})).unwrap();
     assert_eq!((peaks.cpu_cores, peaks.memory_bytes), (Some(0.0), None));
+}
+
+#[test]
+fn runtime_health_looks_up_many_routes_at_once() {
+    let server = FakeServer::start(vec![answer(
+        200,
+        r#"{"routes":[
+            {"serviceName":"api","method":"GET","route":"/cases","telemetryCoverage":"slow_only",
+             "serverErrors":0,"slowRequests":3,
+             "slowSql":[{"shape":"SELECT ?","count":2,"maxMs":900,"meanMs":700}]},
+            {"serviceName":"api","route":"/new","telemetryCoverage":"uninstrumented",
+             "serverErrors":0,"slowRequests":0}]}"#,
+    )]);
+    let route = |method: Option<&str>, route: &str| TelemetryRoute {
+        route: route.to_owned(),
+        method: method.map(str::to_owned),
+    };
+
+    let health = CustdClient::new(&server.base_url, "t")
+        .get_telemetry_runtime_health(&TelemetryRuntimeHealthLookup {
+            routes: vec![route(Some("GET"), "/cases"), route(None, "/new")],
+            service_name: None,
+            window_hours: Some(48),
+        })
+        .unwrap();
+
+    let sent: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
+    assert_eq!(
+        sent,
+        json!({"routes":[{"method":"GET","route":"/cases"},{"route":"/new"}],"windowHours":48})
+    );
+    let [slow, unknown] = &health.routes[..] else {
+        panic!("expected two routes");
+    };
+    assert_eq!(slow.telemetry_coverage, TelemetryCoverage::SlowOnly);
+    assert_eq!((slow.error_rate, slow.slow_sql[0].max_ms), (None, 900));
+    assert_eq!(
+        unknown.telemetry_coverage,
+        TelemetryCoverage::Uninstrumented
+    );
+}
+
+#[test]
+fn an_incident_lists_route_health_and_the_code_of_a_span() {
+    let example: serde_json::Value = serde_json::from_str(include_str!(
+        "../../contract-fixtures/api/examples/getTelemetryIncidentContext.json"
+    ))
+    .unwrap();
+    let incident: custd_sdk::TelemetryIncidentContext =
+        serde_json::from_value(example["maximal"].clone()).unwrap();
+    assert_eq!(incident.health[0].server_errors, 1);
+    let span = &incident.trace.unwrap().spans[0];
+    assert_eq!(span.code_path.as_deref(), Some("example"));
+    assert_eq!(span.code_function.as_deref(), Some("example"));
+    assert_eq!(span.code_line, Some(1));
+}
+
+#[test]
+fn a_trace_search_can_name_one_site() {
+    let server = FakeServer::start(vec![answer(
+        200,
+        r#"{"data":[],"count":0,"hasMore":false,"source":"postgres_raw"}"#,
+    )]);
+    CustdClient::new(&server.base_url, "t")
+        .search_telemetry_traces(&custd_sdk::TelemetryTraceFilter {
+            site_uuid: Some("site-1".to_owned()),
+            ..Default::default()
+        })
+        .unwrap();
+    let sent: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
+    assert_eq!(sent, json!({"siteUuid": "site-1"}));
+}
+
+#[test]
+fn a_telemetry_credential_sends_only_its_purpose_and_site() {
+    let server = FakeServer::start(vec![answer(201, "{}")]);
+    // What the server answers is not this test's question.
+    let _ = CustdClient::new(&server.base_url, "t").create_oauth_client(
+        &OAuthClientCreateRequest {
+            client_id: "shop-telemetry".to_owned(),
+            company_slug: "acme".to_owned(),
+            purpose_profile: Some(OAUTH_PURPOSE_TELEMETRY.to_owned()),
+            site_uuid: Some("site-1".to_owned()),
+            ..Default::default()
+        },
+        "key-0001",
+    );
+    let sent: serde_json::Value = serde_json::from_str(&server.next().body).unwrap();
+    assert_eq!(sent["purposeProfile"], "telemetry");
+    assert_eq!(sent["siteUuid"], "site-1");
 }

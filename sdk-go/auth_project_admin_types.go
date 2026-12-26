@@ -22,13 +22,19 @@ const (
 type AppAuditEvent struct {
 	// The app's id for this event. Same content: duplicate; other content: 409.
 	EventID string `json:"eventId"`
-	// Lowercase dot-separated name, such as message.read. Stored as app.<action>. At most 64 characters.
+	// Lowercase dot-separated name. Stored as app.<action>. At most 64 characters.
 	Action string `json:"action"`
 	// Lowercase dot-separated name. Stored as app.<resourceType>. At most 64 characters.
 	ResourceType string               `json:"resourceType"`
 	Outcome      AppAuditEventOutcome `json:"outcome"`
 	// When it happened. At most 31 days old and 5 minutes ahead.
 	OccurredAt time.Time `json:"occurredAt"`
+	// Optional pseudonymous end-user subject id (no PII). At most 128 characters.
+	ActorSubject string `json:"actorSubject,omitempty"`
+	// Optional changed field names only. No values or PII. At most 32 items.
+	ChangedFields []string `json:"changedFields,omitzero"`
+	// Optional organisation UUID for org-scoped audit reads.
+	OrganisationID string `json:"organisationId,omitempty"`
 	// The app's id for the resource. No content or personal data. At most 256 characters.
 	ResourceID string `json:"resourceId,omitempty"`
 }
@@ -1799,10 +1805,12 @@ type OrgInvitation struct {
 type OrgInvitationCreateRequest struct {
 	// Email address to invite.
 	Email string `json:"email"`
-	// Calling end-user permissions.
+	// Optional permissions narrowing DB authority.
 	ActorPermissions []string `json:"actorPermissions,omitzero"`
-	// Calling end-user role for escalation checks.
+	// Optional end-user role to narrow DB authority.
 	ActorRole string `json:"actorRole,omitempty"`
+	// Acting end-user subject (required for machine calls).
+	ActorSubject string `json:"actorSubject,omitempty"`
 	// 300 to 2592000.
 	ExpiresInSeconds *int64 `json:"expiresInSeconds,omitempty"`
 	// Primary role slug to grant.
@@ -1855,10 +1863,12 @@ type OrgMemberRolesResponse struct {
 }
 
 type OrgMemberRolesUpdateRequest struct {
-	// Calling end-user permissions.
+	// Optional permissions narrowing DB authority.
 	ActorPermissions []string `json:"actorPermissions,omitzero"`
-	// Calling end-user role for escalation checks.
+	// Optional end-user role to narrow DB authority.
 	ActorRole string `json:"actorRole,omitempty"`
+	// Acting end-user subject (required for machine calls).
+	ActorSubject string `json:"actorSubject,omitempty"`
 	// Primary role to assign.
 	Role string `json:"role,omitempty"`
 	// Role slugs to assign to the member.

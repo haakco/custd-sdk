@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CustdClient } from "./index";
+import { CustdClient, OAUTH_PURPOSE_TELEMETRY } from "./index";
 
 function analyticsRecording() {
   const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({}));
@@ -27,9 +27,55 @@ describe("telemetry searches", () => {
   it("omits what the caller leaves out, in a body and in a query", async () => {
     const { analytics, fetchImpl, sentBody } = analyticsRecording();
     await analytics.searchTelemetryTraces();
-    await analytics.getTelemetryRuntimeHealth();
+    await analytics.getTelemetryDependencies();
     expect(sentBody()).toEqual({});
-    expect(String(fetchImpl.mock.calls[1]?.[0])).toBe("http://localhost:8080/api/v1/telemetry/health");
+    expect(String(fetchImpl.mock.calls[1]?.[0])).toBe("http://localhost:8080/api/v1/telemetry/dependencies");
+  });
+
+  it("looks up many routes at once, and reads a missing rate as missing", async () => {
+    const answer = {
+      routes: [
+        { serviceName: "api", route: "/cases", telemetryCoverage: "slow_only", serverErrors: 0, slowRequests: 3 },
+        { serviceName: "api", route: "/new", telemetryCoverage: "uninstrumented", serverErrors: 0, slowRequests: 0 },
+      ],
+    };
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(answer));
+    const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "token", fetch: fetchImpl });
+    const lookup = { routes: [{ method: "GET", route: "/cases" }, { route: "/new" }], windowHours: 48 };
+    const { routes } = await client.analytics.getTelemetryRuntimeHealth(lookup);
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual(lookup);
+    expect(routes.map((route) => [route.telemetryCoverage, route.errorRate])).toEqual([
+      ["slow_only", undefined],
+      ["uninstrumented", undefined],
+    ]);
+  });
+
+  it("reads an incident's route health as a list, and the code of a span", async () => {
+    const known = { serviceName: "api", telemetryCoverage: "instrumented", serverErrors: 2, slowRequests: 0 };
+    const answer = {
+      anchor: "trace",
+      health: [{ ...known, route: "/cases", slowSql: null }],
+      trace: { spans: [{ spanId: "s-1", codePath: "src/cases.ts", codeFunction: "Case.close", codeLine: 12 }] },
+    };
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json(answer));
+    const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "token", fetch: fetchImpl });
+    const { health, trace } = await client.analytics.getTelemetryIncidentContext({ traceId: "t-1" });
+    expect(health?.map((route) => [route.serverErrors, route.p95Ms, route.slowSql])).toEqual([[2, undefined, []]]);
+    expect(trace?.spans[0]).toMatchObject({ codePath: "src/cases.ts", codeFunction: "Case.close", codeLine: 12 });
+  });
+
+  it("searches the traces of one site", async () => {
+    const { analytics, sentBody } = analyticsRecording();
+    await analytics.searchTelemetryTraces({ siteUuid: "site-1" });
+    expect(sentBody()).toEqual({ siteUuid: "site-1" });
+  });
+
+  it("creates a credential that only sends the telemetry of one site", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => Response.json({}));
+    const client = new CustdClient({ baseUrl: "http://localhost:8080", getToken: () => "token", fetch: fetchImpl });
+    const request = { clientId: "shop-telemetry", companySlug: "acme", siteUuid: "site-1" };
+    await client.admin.oauthClients.create({ ...request, purposeProfile: OAUTH_PURPOSE_TELEMETRY });
+    expect(JSON.parse(String(fetchImpl.mock.calls[0]?.[1]?.body))).toEqual({ ...request, purposeProfile: "telemetry" });
   });
 });
 

@@ -15,6 +15,7 @@ final readonly class TraceFilter
      * @param string|null $from Start of the window; omitted means 24 hours before to.
      * @param string|null $to End of the window; omitted means now.
      * @param string|null $cursor Cursor from the previous page.
+     * @param string|null $siteUuid Only traces of this site.
      */
     public function __construct(
         public ?string $serviceName = null,
@@ -25,6 +26,7 @@ final readonly class TraceFilter
         public ?string $to = null,
         public ?int $limit = null,
         public ?string $cursor = null,
+        public ?string $siteUuid = null,
     ) {
     }
 
@@ -56,6 +58,9 @@ final readonly class TraceFilter
         }
         if ($this->cursor !== null) {
             $body['cursor'] = $this->cursor;
+        }
+        if ($this->siteUuid !== null) {
+            $body['siteUuid'] = $this->siteUuid;
         }
 
         return $body;

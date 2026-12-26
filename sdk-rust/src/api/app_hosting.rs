@@ -633,6 +633,16 @@ pub struct AppHostingServer {
     /// 0 to 1000.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub extra_storage_gib: Option<i64>,
+    /// The command that installs dependencies in the source root before the build, such as ["npx",
+    /// "--yes", "pnpm@12.18.0", "install", "--frozen-lockfile"]; left out, Hosting runs the
+    /// runtime's default install step.
+    /// 1 to 32 items.
+    #[serde(
+        default,
+        deserialize_with = "null_as_empty",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub install_command: Vec<String>,
     /// The server package size. Left out, it is 1x.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub package_size: Option<String>,

@@ -288,96 +288,6 @@
         }
       }
     },
-    "/api/v1/processing/environments/{environmentId}/status": {
-      "get": {
-        "operationId": "getProcessingStatus",
-        "summary": "Get environment processing status",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/StatusResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/processing/environments/{environmentId}/usage": {
-      "get": {
-        "operationId": "getProcessingUsage",
-        "summary": "Get environment processing monthly usage",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Optional UTC month key (YYYY-MM).",
-            "explode": false,
-            "in": "query",
-            "name": "month",
-            "schema": {
-              "description": "Optional UTC month key (YYYY-MM).",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Optional owning organisation UUID.",
-            "explode": false,
-            "in": "query",
-            "name": "organisationId",
-            "schema": {
-              "description": "Optional owning organisation UUID.",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppProcessingUsageResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/api/v1/processing/environments/{environmentId}/organisations/{organisationId}/exports/csv": {
       "post": {
         "operationId": "exportProcessingCSV",
@@ -1120,6 +1030,96 @@
               }
             },
             "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/processing/environments/{environmentId}/status": {
+      "get": {
+        "operationId": "getProcessingStatus",
+        "summary": "Get environment processing status",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/processing/environments/{environmentId}/usage": {
+      "get": {
+        "operationId": "getProcessingUsage",
+        "summary": "Get environment processing monthly usage",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional UTC month key (YYYY-MM).",
+            "explode": false,
+            "in": "query",
+            "name": "month",
+            "schema": {
+              "description": "Optional UTC month key (YYYY-MM).",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional owning organisation UUID.",
+            "explode": false,
+            "in": "query",
+            "name": "organisationId",
+            "schema": {
+              "description": "Optional owning organisation UUID.",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppProcessingUsageResponse"
+                }
+              }
+            },
+            "description": "OK"
           }
         }
       }

@@ -57,9 +57,13 @@ export const telemetryRows: RowArea = {
       call: (c) => c.custd.analytics.getTelemetryDependencies({ from, to }),
     },
     {
-      id: `analytics-api GET ${root}/health`,
-      query: { service: "api", route: "/cases", windowHours: "6" },
-      call: (c) => c.custd.analytics.getTelemetryRuntimeHealth({ service: "api", route: "/cases", windowHours: 6 }),
+      id: `analytics-api POST ${root}/health/lookup`,
+      call: (c) =>
+        c.custd.analytics.getTelemetryRuntimeHealth({
+          routes: [{ method: "GET", route: "/cases" }],
+          serviceName: "api",
+          windowHours: 6,
+        }),
     },
     {
       id: `analytics-api POST ${root}/incidents`,

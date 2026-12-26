@@ -841,7 +841,6 @@ operations:
   queryReporting: {method: query, check: assertRenderedWidgetData}
   getTelemetryDependencies: {query: TelemetryDependenciesQuery}
   countTelemetryEvents: {method: eventCount, query: AnalyticsEventCountQuery}
-  getTelemetryRuntimeHealth: {query: TelemetryRuntimeHealthQuery}
   listTelemetryMetrics: {query: TelemetryMetricListQuery}
   listTelemetryMetricLabels: {query: TelemetryMetricLabelsQuery}
   listTelemetrySystems: {query: TelemetrySystemListQuery}
@@ -1951,7 +1950,6 @@ types:
   analytics-api:EnvelopeListSavedQuery: TelemetrySavedQueryListEnvelope
   analytics-api:EnvelopeListServiceDependency: TelemetryServiceDependencyListEnvelope
   analytics-api:EnvelopeListTraceSummary: TelemetryTraceListEnvelope
-  analytics-api:EnvelopeRuntimeHealth: TelemetryRuntimeHealthEnvelope
   analytics-api:EnvelopeTraceDetail: TelemetryTraceDetailEnvelope
   analytics-api:ExportQueryParameters: ReportingExportParameters
   analytics-api:Histogram: AppModelHistogram
@@ -2022,7 +2020,12 @@ types:
   analytics-api:RunRequest: AppModelRunRequest
   analytics-api:RunSummary: UncertaintyModelRunSummary
   analytics-api:RunSummaryTrigger: {name: AppModelRunTrigger, const: APP_MODEL_RUN_TRIGGERS}
+  analytics-api:RouteKey: TelemetryRoute
   analytics-api:RuntimeHealth: TelemetryRuntimeHealth
+  analytics-api:RuntimeHealthLookup: TelemetryRuntimeHealthLookup
+  analytics-api:RuntimeHealthTelemetryCoverage: TelemetryCoverage
+  analytics-api:RuntimeHealthResponse: TelemetryRuntimeHealthResponse
+  analytics-api:SlowSQLShape: TelemetrySlowSql
   analytics-api:SavedQuery: TelemetrySavedQuery
   analytics-api:SavedQueryRequest: TelemetrySavedQueryUpsertRequest
   analytics-api:ScatterPoint: AppModelScatterPoint

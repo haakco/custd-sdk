@@ -661,41 +661,8 @@ impl FakeSteps2To6State {
                     Ok(v) => v,
                     Err(e) => return Some(Err(e)),
                 };
-                let id = self.next_id("01950000-0000-7000-8900");
-                let item = InAppNotification {
-                    id: id.clone(),
-                    environment_id: (*env_id).to_owned(),
-                    organisation_id: req.organisation_id,
-                    recipient_subject: req.recipient_subject.clone(),
-                    event_key: req.event_key,
-                    title: req.title,
-                    body: req.body,
-                    action_url: req.action_url,
-                    urgent: req.urgent.unwrap_or(false),
-                    metadata: BTreeMap::new(),
-                    read_at: None,
-                    archived_at: None,
-                    created_at: NOW_ISO.to_owned(),
-                };
-                self.inbox_by_sub
-                    .entry(req.recipient_subject)
-                    .or_default()
-                    .push(item);
-                Some(json_resp(
-                    200,
-                    &NotifyResult {
-                        status: "delivered".to_owned(),
-                        chosen_channel: Some("in_app".to_owned()),
-                        notification_id: Some(id),
-                        delayed_until: None,
-                        attempts: vec![NotifyAttempt {
-                            channel: "in_app".to_owned(),
-                            outcome: "delivered".to_owned(),
-                            delivery_id: None,
-                            reason: None,
-                        }],
-                    },
-                ))
+                let result = self.route_notify(env_id, req);
+                Some(json_resp(200, &result))
             }
             (Method::Get, ["v1", "notifications", "environments", _, "inbox", sub]) => {
                 let unread_only = query.get("unreadOnly").map(String::as_str) == Some("true");
@@ -1453,6 +1420,334 @@ impl FakeSteps2To6State {
             _ => None,
         }
     }
+
+    fn route_notify(&mut self, env_id: &str, req: NotifyRequest) -> NotifyResult {
+        let channels = resolve_candidate_channels(&req.preferred_channels);
+        let prefs = self.prefs_by_sub.get(&req.recipient_subject).cloned();
+        let urgent = req.urgent.unwrap_or(false);
+        if let Some(quiet_end) = quiet_hours_window(prefs.as_ref())
+            && !urgent
+            && has_external_channel(&channels)
+        {
+            return self.defer_notify_quiet_hours(
+                env_id,
+                &req,
+                prefs.as_ref(),
+                &channels,
+                quiet_end,
+            );
+        }
+        self.dispatch_notify_immediate(env_id, &req, prefs.as_ref(), &channels)
+    }
+
+    fn defer_notify_quiet_hours(
+        &mut self,
+        env_id: &str,
+        req: &NotifyRequest,
+        prefs: Option<&NotificationPreferences>,
+        channels: &[String],
+        quiet_end: String,
+    ) -> NotifyResult {
+        let mut attempts = Vec::with_capacity(channels.len());
+        let mut chosen_channel = String::new();
+        let mut notification_id = String::new();
+        let mut external_scheduled = false;
+        let mut in_app_delivered = false;
+
+        for ch in channels {
+            if !channel_enabled(prefs, ch) {
+                attempts.push(NotifyAttempt {
+                    channel: ch.clone(),
+                    outcome: "skipped".to_owned(),
+                    delivery_id: None,
+                    reason: Some("disabled_by_preference".to_owned()),
+                });
+                continue;
+            }
+            if ch == "in_app" {
+                let item_id = self.insert_in_app(env_id, req);
+                in_app_delivered = true;
+                notification_id = item_id.clone();
+                if chosen_channel.is_empty() {
+                    chosen_channel = "in_app".to_owned();
+                }
+                attempts.push(NotifyAttempt {
+                    channel: "in_app".to_owned(),
+                    outcome: "delivered".to_owned(),
+                    delivery_id: Some(item_id),
+                    reason: None,
+                });
+                continue;
+            }
+            if ch == "email" || ch == "sms" {
+                if external_scheduled {
+                    continue;
+                }
+                if let Some(reason) = external_prereq_failure(req, ch) {
+                    attempts.push(NotifyAttempt {
+                        channel: ch.clone(),
+                        outcome: "skipped".to_owned(),
+                        delivery_id: None,
+                        reason: Some(reason.to_owned()),
+                    });
+                    continue;
+                }
+                let delivery_id = self.next_id("01950000-0000-7000-8900");
+                external_scheduled = true;
+                if chosen_channel.is_empty() {
+                    chosen_channel = ch.clone();
+                }
+                if notification_id.is_empty() {
+                    notification_id = delivery_id.clone();
+                }
+                attempts.push(NotifyAttempt {
+                    channel: ch.clone(),
+                    outcome: "deferred_quiet_hours".to_owned(),
+                    delivery_id: Some(delivery_id),
+                    reason: Some("quiet_hours".to_owned()),
+                });
+                continue;
+            }
+            attempts.push(NotifyAttempt {
+                channel: ch.clone(),
+                outcome: "skipped".to_owned(),
+                delivery_id: None,
+                reason: Some("unsupported_channel".to_owned()),
+            });
+        }
+
+        if external_scheduled {
+            return NotifyResult {
+                status: "deferred_quiet_hours".to_owned(),
+                chosen_channel: Some(chosen_channel),
+                notification_id: Some(notification_id),
+                delayed_until: Some(quiet_end),
+                attempts,
+            };
+        }
+        if in_app_delivered {
+            return NotifyResult {
+                status: "delivered".to_owned(),
+                chosen_channel: Some("in_app".to_owned()),
+                notification_id: Some(notification_id),
+                delayed_until: None,
+                attempts,
+            };
+        }
+        NotifyResult {
+            status: "failed".to_owned(),
+            chosen_channel: Some(String::new()),
+            notification_id: Some(String::new()),
+            delayed_until: None,
+            attempts,
+        }
+    }
+
+    fn dispatch_notify_immediate(
+        &mut self,
+        env_id: &str,
+        req: &NotifyRequest,
+        prefs: Option<&NotificationPreferences>,
+        channels: &[String],
+    ) -> NotifyResult {
+        let mut attempts = Vec::with_capacity(channels.len());
+        for ch in channels {
+            if !channel_enabled(prefs, ch) {
+                attempts.push(NotifyAttempt {
+                    channel: ch.clone(),
+                    outcome: "skipped".to_owned(),
+                    delivery_id: None,
+                    reason: Some("disabled_by_preference".to_owned()),
+                });
+                continue;
+            }
+            if ch == "in_app" {
+                let item_id = self.insert_in_app(env_id, req);
+                attempts.push(NotifyAttempt {
+                    channel: "in_app".to_owned(),
+                    outcome: "delivered".to_owned(),
+                    delivery_id: Some(item_id.clone()),
+                    reason: None,
+                });
+                return NotifyResult {
+                    status: "delivered".to_owned(),
+                    chosen_channel: Some("in_app".to_owned()),
+                    notification_id: Some(item_id),
+                    delayed_until: None,
+                    attempts,
+                };
+            }
+            if ch == "email" || ch == "sms" {
+                if let Some(reason) = external_prereq_failure(req, ch) {
+                    attempts.push(NotifyAttempt {
+                        channel: ch.clone(),
+                        outcome: "skipped".to_owned(),
+                        delivery_id: None,
+                        reason: Some(reason.to_owned()),
+                    });
+                    continue;
+                }
+                let delivery_id = self.next_id("01950000-0000-7000-8900");
+                attempts.push(NotifyAttempt {
+                    channel: ch.clone(),
+                    outcome: "queued".to_owned(),
+                    delivery_id: Some(delivery_id.clone()),
+                    reason: None,
+                });
+                return NotifyResult {
+                    status: "queued".to_owned(),
+                    chosen_channel: Some(ch.clone()),
+                    notification_id: Some(delivery_id),
+                    delayed_until: None,
+                    attempts,
+                };
+            }
+            attempts.push(NotifyAttempt {
+                channel: ch.clone(),
+                outcome: "skipped".to_owned(),
+                delivery_id: None,
+                reason: Some("unsupported_channel".to_owned()),
+            });
+        }
+        NotifyResult {
+            status: "failed".to_owned(),
+            chosen_channel: Some(String::new()),
+            notification_id: Some(String::new()),
+            delayed_until: None,
+            attempts,
+        }
+    }
+
+    fn insert_in_app(&mut self, env_id: &str, req: &NotifyRequest) -> String {
+        let id = self.next_id("01950000-0000-7000-8900");
+        let item = InAppNotification {
+            id: id.clone(),
+            environment_id: env_id.to_owned(),
+            organisation_id: req.organisation_id.clone(),
+            recipient_subject: req.recipient_subject.clone(),
+            event_key: req.event_key.clone(),
+            title: req.title.clone(),
+            body: req.body.clone(),
+            action_url: req.action_url.clone(),
+            urgent: req.urgent.unwrap_or(false),
+            metadata: BTreeMap::new(),
+            read_at: None,
+            archived_at: None,
+            created_at: NOW_ISO.to_owned(),
+        };
+        self.inbox_by_sub
+            .entry(req.recipient_subject.clone())
+            .or_default()
+            .push(item);
+        id
+    }
+}
+
+fn resolve_candidate_channels(preferred: &[String]) -> Vec<String> {
+    let mut out = Vec::new();
+    for raw in preferred {
+        let ch = raw.trim();
+        if !ch.is_empty() && !out.iter().any(|existing| existing == ch) {
+            out.push(ch.to_owned());
+        }
+    }
+    if out.is_empty() {
+        vec!["in_app".to_owned(), "email".to_owned(), "sms".to_owned()]
+    } else {
+        out
+    }
+}
+
+fn has_external_channel(channels: &[String]) -> bool {
+    channels.iter().any(|ch| ch == "email" || ch == "sms")
+}
+
+fn channel_enabled(prefs: Option<&NotificationPreferences>, ch: &str) -> bool {
+    let Some(prefs) = prefs else {
+        return ch != "push";
+    };
+    prefs.channel_prefs.get(ch).copied().unwrap_or(ch != "push")
+}
+
+fn external_prereq_failure(req: &NotifyRequest, ch: &str) -> Option<&'static str> {
+    let has_content =
+        !req.template_key.as_deref().unwrap_or("").trim().is_empty() || !req.body.trim().is_empty();
+    match ch {
+        "email" => {
+            if req
+                .recipient_email
+                .as_deref()
+                .unwrap_or("")
+                .trim()
+                .is_empty()
+            {
+                return Some("missing_recipient_email");
+            }
+            if !has_content {
+                return Some("missing_template");
+            }
+            None
+        }
+        "sms" => {
+            if req
+                .recipient_phone
+                .as_deref()
+                .unwrap_or("")
+                .trim()
+                .is_empty()
+            {
+                return Some("missing_recipient_phone");
+            }
+            if !has_content {
+                return Some("missing_template");
+            }
+            None
+        }
+        _ => Some("unsupported_channel"),
+    }
+}
+
+fn parse_clock(raw: &str) -> Option<(u32, u32)> {
+    let trimmed = raw.trim();
+    if trimmed.len() != 5 || trimmed.as_bytes()[2] != b':' {
+        return None;
+    }
+    let hour: u32 = trimmed[..2].parse().ok()?;
+    let minute: u32 = trimmed[3..].parse().ok()?;
+    if hour > 23 || minute > 59 {
+        return None;
+    }
+    Some((hour, minute))
+}
+
+fn quiet_hours_window(prefs: Option<&NotificationPreferences>) -> Option<String> {
+    let prefs = prefs?;
+    if !prefs.quiet_hours_enabled {
+        return None;
+    }
+    let start_raw = prefs.quiet_hours_start.as_deref().unwrap_or("").trim();
+    let end_raw = prefs.quiet_hours_end.as_deref().unwrap_or("").trim();
+    if start_raw.is_empty() || end_raw.is_empty() {
+        return Some("2026-01-01T08:00:00Z".to_owned());
+    }
+    let (sh, sm) = parse_clock(start_raw)?;
+    let (eh, em) = parse_clock(end_raw)?;
+    let start_mins = sh * 60 + sm;
+    let end_mins = eh * 60 + em;
+    if start_mins == end_mins {
+        return None;
+    }
+    // FakeSteps2To6State uses NOW_ISO = 2026-01-01T00:00:00Z (00:00 UTC).
+    let now_mins = 0u32;
+    let active = if start_mins < end_mins {
+        now_mins >= start_mins && now_mins < end_mins
+    } else {
+        now_mins >= start_mins || now_mins < end_mins
+    };
+    if !active {
+        return None;
+    }
+    Some(format!("2026-01-01T{eh:02}:{em:02}:00Z"))
 }
 
 fn summary_from_detail(d: &ImportDetail) -> ImportSummary {

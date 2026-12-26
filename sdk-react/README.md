@@ -219,6 +219,9 @@ is due, pauses while the page is hidden and keeps the last reading when a read f
 `useTelemetrySystemUsage(client, systemId, range)` and `useTelemetrySystemLive(client, systemId, speed)` do the same for
 one of a client's own systems. There, `client` is `custd.analytics`.
 
+`useTelemetryRuntimeHealth(client, lookup)` looks up how up to ten routes run, with the same `client`. A rate that Custd
+cannot know is absent, never zero: read `telemetryCoverage` before you call a route healthy.
+
 ### Uncertainty models
 
 `ModelEditor` edits a model's quantities (values, ranges, k of n, samples or

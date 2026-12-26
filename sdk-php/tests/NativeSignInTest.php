@@ -331,6 +331,83 @@ final class NativeSignInTest extends TestCase
         self::assertSame('access-from-other-process', $loaded->accessToken);
     }
 
+    public function testSignInClearsRevokedUnexpiredCredentialAndFallsBackToDeviceFlow(): void
+    {
+        $polls = [];
+        $calls = [];
+        $transport = $this->fakeTransport($polls, $calls);
+        $store = new MemoryNativeTokenStore();
+        // Access token is not expiring yet (clock=1000, expiresAt=4600), but refresh token is revoked.
+        $store->save('native-client-1', new NativeStoredTokens('revoked-unexpired', 'refresh-dead', 4600.0));
+        $announced = [];
+
+        $token = $this->session($store, $transport)->signIn(static function (NativeDeviceInstructions $i) use (&$announced, $store): void {
+            $announced[] = $i;
+            self::assertNull($store->load('native-client-1'));
+        });
+
+        self::assertSame('access-1', $token);
+        self::assertCount(1, $announced);
+    }
+
+    public function testProbeStoreUsesDedicatedKeyAndNeverClobbersConcurrentLogin(): void
+    {
+        $inner = new MemoryNativeTokenStore();
+        $saves = [];
+        $clears = [];
+        $concurrent = new NativeStoredTokens('concurrent-login', 'refresh-concurrent', 4600.0);
+        $tracking = new class ($inner, $saves, $clears, $concurrent) implements NativeTokenStore {
+            /**
+             * @param list<string> $saves
+             * @param list<string> $clears
+             */
+            public function __construct(
+                private readonly MemoryNativeTokenStore $inner,
+                private array &$saves,
+                private array &$clears,
+                private readonly NativeStoredTokens $concurrent,
+            ) {
+            }
+
+            public function load(string $account): ?NativeStoredTokens
+            {
+                return $this->inner->load($account);
+            }
+
+            public function save(string $account, NativeStoredTokens $tokens): void
+            {
+                $this->saves[] = $account;
+                $this->inner->save($account, $tokens);
+                if ($tokens->accessToken === 'probe') {
+                    $this->inner->save('native-client-1', $this->concurrent);
+                }
+            }
+
+            public function clear(string $account): void
+            {
+                $this->clears[] = $account;
+                $this->inner->clear($account);
+            }
+        };
+
+        // Trigger probeStore via signInDevice failing after probe (on empty discovery/endpoint transport).
+        $transport = static fn (string $method, string $url, mixed $body, string $bearer, array $headers): array => ['status' => 500, 'body' => '{}'];
+        try {
+            $this->session($tracking, $transport)->signInDevice(static function (NativeDeviceInstructions $i): void {
+            });
+            self::fail('device flow should have failed after probe');
+        } catch (\RuntimeException) {
+        }
+
+        $loaded = $inner->load('native-client-1');
+        self::assertNotNull($loaded);
+        self::assertSame('concurrent-login', $loaded->accessToken);
+        self::assertSame('refresh-concurrent', $loaded->refreshToken);
+        self::assertNotContains('native-client-1', $saves);
+        self::assertNotContains('native-client-1', $clears);
+        self::assertNull($inner->load('native-client-1-probe'));
+    }
+
     public function testSignOutClearsTheStoredCredential(): void
     {
         $polls = [];

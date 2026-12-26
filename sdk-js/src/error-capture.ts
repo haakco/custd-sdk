@@ -89,6 +89,8 @@ export interface ErrorFrame {
   function?: string;
   lineno: number;
   colno?: number;
+  /** True for the application's own code, false for a dependency. Left out when the SDK cannot tell. */
+  in_app?: boolean;
 }
 
 /** Sanitized app-to-server relay contract. Credentials and raw error content never enter it; a scrubbed message is opt-in. */
@@ -400,7 +402,7 @@ const eventFields = new Set([
   "userKeyHash",
   "message",
 ]);
-const frameFields = new Set(["filename", "function", "lineno", "colno"]);
+const frameFields = new Set(["filename", "function", "lineno", "colno", "in_app"]);
 const integerWithin = (value: unknown, low: number, high: number): boolean =>
   typeof value === "number" && Number.isInteger(value) && value >= low && value <= high;
 const optionalMatch = (value: unknown, pattern: RegExp): boolean =>
@@ -443,10 +445,31 @@ function validErrorFrame(value: unknown): boolean {
     Object.keys(frame).every((field) => frameFields.has(field)) &&
     typeof frame.filename === "string" &&
     safeFramePath(frame.filename) &&
-    optionalMatch(frame.function, /^[A-Za-z0-9_.$/<>()[\]-]{1,200}$/u) &&
+    optionalMatch(frame.function, frameFunction) &&
+    (frame.in_app === undefined || typeof frame.in_app === "boolean") &&
     integerWithin(frame.lineno, 1, 1_000_000) &&
     (frame.colno === undefined || integerWithin(frame.colno, 0, 2_147_483_647))
   );
+}
+
+/** The function names every SDK's relay accepts. */
+const frameFunction = /^[A-Za-z0-9_.$*/#<>(){}[\]-]{1,200}$/u;
+/** Dependencies as npm, pnpm and Yarn install them. */
+const dependencyFolder = /(?:^|[\\/])(?:node_modules|\.yarn)[\\/]/u;
+
+/**
+ * The function of one stack line, as V8, Hermes, Firefox and Safari write it: `Case.close`. It leaves out the marks of
+ * a constructor, an async call and an alias. Undefined for an anonymous function.
+ */
+export function stackLineFunction(line: string): string | undefined {
+  const text = line.trim();
+  const name = text.startsWith("at ")
+    ? text.match(/^at (?:async )?(?:new )?([^\s]+)(?: \[as [^\]]+\])? \(/u)?.[1]
+    : text.match(/^(?:async\*)?([^@\s]+)@/u)?.[1];
+  if (!name || !/^[A-Za-z_$#]/u.test(name) || !frameFunction.test(name) || /(?:^|\.)<?anonymous>?$/u.test(name)) {
+    return undefined;
+  }
+  return name;
 }
 
 const safeFramePath = (path: string): boolean => path.length <= maxFramePathChars && repoFramePath.test(path);
@@ -500,11 +523,16 @@ function exceptionFrames(error: unknown, folder?: RepositoryFolder): ErrorFrame[
         return [];
       }
       if (!filename || !/^[A-Za-z0-9_.+[\]-]{1,128}\.(?:[cm]?js|jsx|tsx?|bundle)$/u.test(filename)) return [];
+      // Metro serves the application's own bundle from the folder of its entry package.
+      const isDependency = dependencyFolder.test(path) && !filename.endsWith(".bundle");
+      const name = stackLineFunction(line);
       return [
         {
           filename: inRepository ?? filename,
+          ...(name === undefined ? {} : { function: name }),
           lineno: Math.min(Number(location[2]), 1_000_000),
           colno: Math.min(Number(location[3]), 2_147_483_647),
+          ...(isDependency || inRepository !== undefined ? { in_app: !isDependency } : {}),
         },
       ];
     })

@@ -13,11 +13,12 @@ final readonly class OrgInvitationCreateRequest
 {
     /**
      * @param string $email Email address to invite.
-     * @param list<string>|null $actorPermissions Calling end-user permissions.
-     * @param string|null $actorRole Calling end-user role for escalation checks.
+     * @param list<string>|null $actorPermissions Optional permissions narrowing DB authority.
+     * @param string|null $actorRole Optional end-user role to narrow DB authority.
      * @param int|null $expiresInSeconds 300 to 2592000.
      * @param string|null $role Primary role slug to grant.
      * @param list<string>|null $roles Optional list of role slugs to grant.
+     * @param string|null $actorSubject Acting end-user subject (required for machine calls).
      */
     public function __construct(
         public string $email,
@@ -26,6 +27,7 @@ final readonly class OrgInvitationCreateRequest
         public ?int $expiresInSeconds = null,
         public ?string $role = null,
         public ?array $roles = null,
+        public ?string $actorSubject = null,
     ) {
     }
 
@@ -49,6 +51,9 @@ final readonly class OrgInvitationCreateRequest
         }
         if ($this->roles !== null) {
             $body['roles'] = $this->roles;
+        }
+        if ($this->actorSubject !== null) {
+            $body['actorSubject'] = $this->actorSubject;
         }
 
         return $body;

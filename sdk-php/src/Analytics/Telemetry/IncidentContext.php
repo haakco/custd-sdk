@@ -15,6 +15,7 @@ final readonly class IncidentContext
 {
     /**
      * @param list<LogEntry> $logs
+     * @param list<RuntimeHealth> $health One entry for each route, or the worst of a service.
      * @param list<ServiceDependency> $dependencies
      * @param list<string> $nextCalls
      * @param list<SourceNote> $sourceNotes Sources that are missing or need a caution, and why.
@@ -23,7 +24,7 @@ final readonly class IncidentContext
         public string $anchor,
         public ?TraceDetail $trace = null,
         public array $logs = [],
-        public ?RuntimeHealth $health = null,
+        public array $health = [],
         public array $dependencies = [],
         public array $nextCalls = [],
         public array $sourceNotes = [],
@@ -36,7 +37,7 @@ final readonly class IncidentContext
             Fields::string($payload, 'anchor'),
             isset($payload->trace) ? TraceDetail::fromPayload(Fields::object($payload, 'trace')) : null,
             array_map(LogEntry::fromPayload(...), Fields::optionalObjects($payload, 'logs') ?? []),
-            isset($payload->health) ? RuntimeHealth::fromPayload(Fields::object($payload, 'health')) : null,
+            array_map(RuntimeHealth::fromPayload(...), Fields::optionalObjects($payload, 'health') ?? []),
             array_map(ServiceDependency::fromPayload(...), Fields::optionalObjects($payload, 'dependencies') ?? []),
             Fields::optionalStrings($payload, 'nextCalls') ?? [],
             array_map(SourceNote::fromPayload(...), Fields::optionalObjects($payload, 'sourceNotes') ?? []),

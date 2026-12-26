@@ -391,6 +391,12 @@ pub struct ErrorIssueListQuery {
     pub app_environment_id: Option<String>,
     /// Issue state filter; default open.
     pub state: Option<ErrorIssuesState>,
+    /// Only issues whose newest own frame is in this file.
+    /// At most 1024 characters.
+    pub code_path: Option<String>,
+    /// Only issues in this function: Type.Name, or Name for any type.
+    /// At most 512 characters.
+    pub code_function: Option<String>,
     /// Most recently seen or most events first; default recent.
     pub sort: Option<ErrorIssuesSort>,
     /// Page size; default 50.
@@ -413,6 +419,8 @@ impl CustdClient {
                 ("siteUuid", query.site_uuid.clone()),
                 ("appEnvironmentId", query.app_environment_id.clone()),
                 ("state", query.state.map(|v| v.as_str().to_owned())),
+                ("codePath", query.code_path.clone()),
+                ("codeFunction", query.code_function.clone()),
                 ("sort", query.sort.map(|v| v.as_str().to_owned())),
                 ("limit", query.limit.map(|v| v.to_string())),
                 ("cursor", query.cursor.clone()),

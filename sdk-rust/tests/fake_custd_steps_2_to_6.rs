@@ -67,7 +67,7 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
         .revoke_invitation(org_id, &inv.invitation.invitation_id)
         .expect("revoke invite");
     app.teams()
-        .remove_member(org_id, "mem-1")
+        .remove_member(org_id, "mem-1", None)
         .expect("remove member");
 
     // Step 3: Notification Centre
@@ -226,8 +226,12 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
             },
         )
         .expect("upsert org plan");
-    assert!(app.entitlements().may(org_id, "sso"));
-    assert!(!app.entitlements().may(org_id, "enterprise"));
+    assert!(app.entitlements().may(org_id, "sso").expect("may sso"));
+    assert!(
+        !app.entitlements()
+            .may(org_id, "enterprise")
+            .expect("may enterprise")
+    );
 
     let mut overrides = BTreeMap::new();
     overrides.insert(org_id.to_owned(), true);
@@ -329,16 +333,195 @@ fn steps_2_to_6_end_to_end_with_fake_custd() {
 }
 
 #[test]
-fn entitlements_fail_open_when_custd_unreachable() {
+fn entitlements_cold_cache_fails_closed_when_custd_unreachable() {
     let client = CustdClient::new("http://127.0.0.1:1", "fake-token");
     let app = client.app().with_environment_id("env-1");
-    let decision = app.entitlements().check_cached(
+    let res = app.entitlements().check_cached(
         "org-1",
         &EntitlementCheckRequest {
             feature: Some("sso".to_owned()),
             ..EntitlementCheckRequest::default()
         },
     );
-    assert!(decision.allowed);
-    assert_eq!(decision.reason, "fail_open_unavailable");
+    assert!(res.is_err());
+    assert!(app.entitlements().may("org-1", "sso").is_err());
+}
+
+#[test]
+fn fake_custd_notify_realistic_routing_and_quiet_hours() {
+    let fake = FakeCustd::new();
+    let client = fake.client();
+    let app = client.app();
+
+    // Email missing recipientEmail skips and falls through to SMS, returning queued.
+    let sms_fallback = app
+        .inbox()
+        .notify(&NotifyRequest {
+            source_key: "src-sms-1".to_owned(),
+            recipient_subject: "patient-1".to_owned(),
+            event_key: "appointment.reminder".to_owned(),
+            title: "Reminder".to_owned(),
+            body: "Appointment tomorrow".to_owned(),
+            recipient_phone: Some("+27820001111".to_owned()),
+            preferred_channels: vec!["email".to_owned(), "sms".to_owned()],
+            ..NotifyRequest::default()
+        })
+        .expect("sms fallback notify");
+    assert_eq!(sms_fallback.status, "queued");
+    assert_eq!(sms_fallback.chosen_channel.as_deref(), Some("sms"));
+    let sms_id = sms_fallback
+        .notification_id
+        .as_deref()
+        .expect("sms notification id");
+    assert!(!sms_id.is_empty());
+    assert_eq!(sms_fallback.attempts.len(), 2);
+    assert_eq!(sms_fallback.attempts[0].channel, "email");
+    assert_eq!(sms_fallback.attempts[0].outcome, "skipped");
+    assert_eq!(
+        sms_fallback.attempts[0].reason.as_deref(),
+        Some("missing_recipient_email")
+    );
+    assert_eq!(sms_fallback.attempts[1].channel, "sms");
+    assert_eq!(sms_fallback.attempts[1].outcome, "queued");
+    assert_eq!(
+        sms_fallback.attempts[1].delivery_id.as_deref(),
+        Some(sms_id)
+    );
+
+    // Email succeeds with status="queued".
+    let email_queued = app
+        .inbox()
+        .notify(&NotifyRequest {
+            source_key: "src-email-1".to_owned(),
+            recipient_subject: "patient-2".to_owned(),
+            event_key: "appointment.reminder".to_owned(),
+            title: "Reminder".to_owned(),
+            body: "Appointment tomorrow".to_owned(),
+            recipient_email: Some("patient@example.com".to_owned()),
+            preferred_channels: vec!["email".to_owned()],
+            ..NotifyRequest::default()
+        })
+        .expect("email queued notify");
+    assert_eq!(email_queued.status, "queued");
+    assert_eq!(email_queued.chosen_channel.as_deref(), Some("email"));
+    let email_id = email_queued
+        .notification_id
+        .as_deref()
+        .expect("email notification id");
+    assert!(!email_id.is_empty());
+    assert_eq!(email_queued.attempts.len(), 1);
+    assert_eq!(email_queued.attempts[0].outcome, "queued");
+    assert_eq!(
+        email_queued.attempts[0].delivery_id.as_deref(),
+        Some(email_id)
+    );
+
+    // Missing templateKey and body skips all channels and returns failed with empty channel/id.
+    let failed = app
+        .inbox()
+        .notify(&NotifyRequest {
+            source_key: "src-fail-1".to_owned(),
+            recipient_subject: "patient-3".to_owned(),
+            event_key: "appointment.reminder".to_owned(),
+            title: "Reminder".to_owned(),
+            body: String::new(),
+            recipient_email: Some("patient@example.com".to_owned()),
+            recipient_phone: Some("+27820001111".to_owned()),
+            preferred_channels: vec!["email".to_owned(), "sms".to_owned()],
+            ..NotifyRequest::default()
+        })
+        .expect("failed notify");
+    assert_eq!(failed.status, "failed");
+    assert_eq!(failed.chosen_channel.as_deref(), Some(""));
+    assert_eq!(failed.notification_id.as_deref(), Some(""));
+    assert_eq!(failed.attempts.len(), 2);
+    assert_eq!(
+        failed.attempts[0].reason.as_deref(),
+        Some("missing_template")
+    );
+    assert_eq!(
+        failed.attempts[1].reason.as_deref(),
+        Some("missing_template")
+    );
+
+    // in_app delivers immediately with deliveryId == notificationId.
+    let in_app = app
+        .inbox()
+        .notify(&NotifyRequest {
+            source_key: "src-inapp-1".to_owned(),
+            recipient_subject: "patient-4".to_owned(),
+            event_key: "welcome".to_owned(),
+            title: "Welcome".to_owned(),
+            body: "Hello".to_owned(),
+            preferred_channels: vec!["in_app".to_owned()],
+            ..NotifyRequest::default()
+        })
+        .expect("in_app notify");
+    assert_eq!(in_app.status, "delivered");
+    assert_eq!(in_app.chosen_channel.as_deref(), Some("in_app"));
+    let in_app_id = in_app
+        .notification_id
+        .as_deref()
+        .expect("in_app notification id");
+    assert!(!in_app_id.is_empty());
+    assert_eq!(in_app.attempts.len(), 1);
+    assert_eq!(in_app.attempts[0].outcome, "delivered");
+    assert_eq!(in_app.attempts[0].delivery_id.as_deref(), Some(in_app_id));
+
+    // Quiet hours (non-urgent) schedules AT MOST ONE external channel (never both email and sms).
+    app.inbox()
+        .update_preferences(
+            "patient-quiet",
+            &UpdatePreferencesRequest {
+                quiet_hours_enabled: true,
+                quiet_hours_start: Some("22:00".to_owned()),
+                quiet_hours_end: Some("07:00".to_owned()),
+                timezone: "UTC".to_owned(),
+                ..UpdatePreferencesRequest::default()
+            },
+        )
+        .expect("update quiet prefs");
+    let quiet_res = app
+        .inbox()
+        .notify(&NotifyRequest {
+            source_key: "src-quiet-1".to_owned(),
+            recipient_subject: "patient-quiet".to_owned(),
+            event_key: "appointment.reminder".to_owned(),
+            title: "Reminder".to_owned(),
+            body: "See you soon".to_owned(),
+            recipient_email: Some("quiet@example.com".to_owned()),
+            recipient_phone: Some("+27820002222".to_owned()),
+            preferred_channels: vec!["email".to_owned(), "sms".to_owned()],
+            ..NotifyRequest::default()
+        })
+        .expect("quiet notify");
+    assert_eq!(quiet_res.status, "deferred_quiet_hours");
+    assert!(quiet_res.delayed_until.is_some());
+    assert_eq!(quiet_res.chosen_channel.as_deref(), Some("email"));
+    let deferred: Vec<_> = quiet_res
+        .attempts
+        .iter()
+        .filter(|a| a.outcome == "deferred_quiet_hours")
+        .collect();
+    assert_eq!(deferred.len(), 1);
+    assert_eq!(deferred[0].channel, "email");
+
+    // Urgent bypasses quiet hours and immediately queues email.
+    let urgent_res = app
+        .inbox()
+        .notify(&NotifyRequest {
+            source_key: "src-quiet-urgent".to_owned(),
+            recipient_subject: "patient-quiet".to_owned(),
+            event_key: "security.alert".to_owned(),
+            title: "Urgent".to_owned(),
+            body: "Act now".to_owned(),
+            recipient_email: Some("quiet@example.com".to_owned()),
+            recipient_phone: Some("+27820002222".to_owned()),
+            urgent: Some(true),
+            preferred_channels: vec!["email".to_owned(), "sms".to_owned()],
+            ..NotifyRequest::default()
+        })
+        .expect("urgent notify");
+    assert_eq!(urgent_res.status, "queued");
+    assert_eq!(urgent_res.chosen_channel.as_deref(), Some("email"));
 }

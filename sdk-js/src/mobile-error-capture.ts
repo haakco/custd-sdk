@@ -1,3 +1,4 @@
+import { stackLineFunction } from "./error-capture.js";
 import type { MobileErrorFrame, MobileErrorMode, MobileErrorPayload, MobileErrorPlatform } from "./ingest-types.js";
 
 export type MobileErrorCaptureConfig = {
@@ -290,6 +291,10 @@ function parseStackLine(line: string): MobileErrorFrame | null {
     if (Number.isInteger(colno) && colno >= 0) {
       frame.colno = colno;
     }
+  }
+  const name = stackLineFunction(line);
+  if (name !== undefined && FUNCTION_PATTERN.test(name)) {
+    frame.function = name;
   }
   return frame;
 }

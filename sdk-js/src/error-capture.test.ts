@@ -81,8 +81,40 @@ describe("native error capture", () => {
     const error = new Error("private");
     error.stack = "Error: private\n    at render (address at index.android.bundle:1000001:2147483648)";
     expect(createErrorCaptureEvent({ error }, { environment: "test" }).frames).toEqual([
-      { filename: "index.android.bundle", lineno: 1000000, colno: 2147483647 },
+      { filename: "index.android.bundle", function: "render", lineno: 1000000, colno: 2147483647 },
     ]);
+  });
+
+  it.each([
+    ["    at Case.close (/app/a.js:1:2)", "Case.close"],
+    ["    at async Case.#close (/app/a.js:1:2)", "Case.#close"],
+    ["    at new Case (/app/a.js:1:2)", "Case"],
+    ["    at Case.close [as shut] (/app/a.js:1:2)", "Case.close"],
+    ["close/<@https://shop.example.test/a.js:1:2", "close/<"],
+    ["async*close@https://shop.example.test/a.js:1:2", "close"],
+    ["    at Object.<anonymous> (/app/a.js:1:2)", undefined],
+    ["    at anonymous (address at index.android.bundle:1:2)", undefined],
+    ["    at /app/node_modules/@scope/a.js:1:2", undefined],
+    ["    at async file:///app/a.js:1:2", undefined],
+    ["@https://shop.example.test/a.js:1:2", undefined],
+    ["global code@https://shop.example.test/a.js:1:2", undefined],
+  ])("reads the function of %s", (line, expected) => {
+    const error = new Error("private");
+    error.stack = `Error: private\n${line}`;
+    const [frame] = createErrorCaptureEvent({ error }, { environment: "test" }).frames;
+    expect(frame.lineno).toBe(1);
+    expect(frame.function).toBe(expected);
+  });
+
+  it("relays a frame's function and own-code mark, and refuses a mark of a wrong type", async () => {
+    const send = vi.fn<typeof fetch>().mockImplementation(async () => new Response(null, { status: 202 }));
+    const event = readFixture("error-capture-relay.json");
+    const frames = [{ filename: "src/case.ts", function: "Case.#close", lineno: 1, in_app: true }];
+    const relay = new ErrorCaptureClient({ ...config, fetch: send });
+    expect((await relay.captureEvent({ ...event, frames })).outcome).toBe("accepted");
+    expect(sentEvent(send, 0).exception.values[0].stacktrace.frames).toEqual(frames);
+    const wrong = { ...event, frames: [{ ...frames[0], in_app: "yes" }] };
+    expect((await relay.captureEvent(wrong)).outcome).toBe("rejected");
   });
 
   const commit = "0a1b".repeat(10);
@@ -110,12 +142,12 @@ describe("native error capture", () => {
     const event = sentEvent(send, 0);
     expect(event.tags).toEqual({ correlation_id: "01ARZ3NDEKTSV4RRFFQ69G5FAV", commit });
     expect(event.exception.values[0].stacktrace.frames).toEqual([
-      { filename: "page.js", lineno: 8, colno: 2 },
-      { filename: "other.js", lineno: 7, colno: 2 },
-      { filename: "index.js", lineno: 6, colno: 2 },
-      { filename: "apps/api/dist/main.js", lineno: 5, colno: 2 },
-      { filename: "load.mjs", lineno: 3, colno: 1 },
-      { filename: "apps/api/src/orders/work.ts", lineno: 12, colno: 4 },
+      { filename: "page.js", function: "page", lineno: 8, colno: 2 },
+      { filename: "other.js", function: "outside", lineno: 7, colno: 2 },
+      { filename: "index.js", function: "dep", lineno: 6, colno: 2, in_app: false },
+      { filename: "apps/api/dist/main.js", function: "main", lineno: 5, colno: 2, in_app: true },
+      { filename: "load.mjs", function: "load", lineno: 3, colno: 1 },
+      { filename: "apps/api/src/orders/work.ts", function: "work", lineno: 12, colno: 4, in_app: true },
     ]);
   });
 
@@ -126,8 +158,8 @@ describe("native error capture", () => {
       "Error: private\n    at work (C:\\work\\app\\src\\work.ts:12:4)\n    at main (file:///C:/work/app/main.js:5:2)";
     await new ErrorCaptureClient({ ...config, fetch: send, repoRoot: "C:\\work\\app" }).captureException({ error });
     expect(sentEvent(send, 0).exception.values[0].stacktrace.frames).toEqual([
-      { filename: "main.js", lineno: 5, colno: 2 },
-      { filename: "src/work.ts", lineno: 12, colno: 4 },
+      { filename: "main.js", function: "main", lineno: 5, colno: 2, in_app: true },
+      { filename: "src/work.ts", function: "work", lineno: 12, colno: 4, in_app: true },
     ]);
   });
 
@@ -212,7 +244,7 @@ describe("native error capture", () => {
         {
           type: "TypeError",
           mechanism: { handled: true },
-          stacktrace: { frames: [{ filename: "worker.js", lineno: 12, colno: 4 }] },
+          stacktrace: { frames: [{ filename: "worker.js", function: "work", lineno: 12, colno: 4 }] },
         },
       ]);
       expect(event.tags).toEqual({ correlation_id: "01ARZ3NDEKTSV4RRFFQ69G5FAV" });
@@ -242,9 +274,9 @@ describe("native error capture", () => {
     await new ErrorCaptureClient({ ...config, fetch: send }).captureException({ error });
     const event = JSON.parse(String(send.mock.calls[0][1]?.body).split("\n")[2]);
     expect(event.exception.values[0].stacktrace.frames).toEqual([
-      { filename: "Player.tsx", lineno: 20, colno: 4 },
-      { filename: "entry.bundle", lineno: 40, colno: 8 },
-      { filename: "index.android.bundle", lineno: 1, colno: 12345 },
+      { filename: "Player.tsx", function: "render", lineno: 20, colno: 4 },
+      { filename: "entry.bundle", function: "render", lineno: 40, colno: 8 },
+      { filename: "index.android.bundle", function: "render", lineno: 1, colno: 12345 },
     ]);
     expect(String(send.mock.calls[0][1]?.body)).not.toContain("private");
   });

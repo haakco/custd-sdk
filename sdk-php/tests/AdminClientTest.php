@@ -16,6 +16,7 @@ use HaakCo\Custd\Admin\Measurement\MeasurementProjectCreateRequest;
 use HaakCo\Custd\Admin\Measurement\MeasurementSeriesCreateRequest;
 use HaakCo\Custd\Admin\Measurement\MeasurementTargetCreateRequest;
 use HaakCo\Custd\Admin\OAuth\OAuthClientCreateRequest;
+use HaakCo\Custd\Admin\OAuthClient;
 use HaakCo\Custd\Admin\OAuth\OAuthClientRolesRequest;
 use HaakCo\Custd\Admin\Prediction\MeasurementPredictionDefinitionCreateRequest;
 use HaakCo\Custd\Admin\Prediction\MeasurementPredictionRunNowRequest;
@@ -299,12 +300,26 @@ final class AdminClientTest extends TestCase
             ),
             "create-acme-reader",
         );
+        $client->adminOAuthClients()->create(
+            new OAuthClientCreateRequest(
+                clientId: "shop-telemetry",
+                companySlug: "acme",
+                profile: "",
+                scopes: [],
+                purposeProfile: OAuthClient::PURPOSE_TELEMETRY,
+                siteUuid: "site-1",
+            ),
+            "create-shop-telemetry",
+        );
+        $telemetry = array_pop($calls);
         $updated = $client->adminOAuthClients()->setRoles(
             "acme-reader",
             new OAuthClientRolesRequest(roles: ["tenant_analyst"], permissions: ["events.read"]),
         );
         $client->adminOAuthClients()->setRoles("acme-reader", new OAuthClientRolesRequest(roles: ["tenant_analyst"], capabilities: []));
 
+        $this->assertSame("telemetry", $telemetry["body"]["purposeProfile"] ?? null);
+        $this->assertSame("site-1", $telemetry["body"]["siteUuid"] ?? null);
         $this->assertSame(["tenant_analyst"], $calls[0]["body"]["roles"]);
         $this->assertSame(["events.read"], $calls[0]["body"]["permissions"]);
         $this->assertSame("PUT", $calls[1]["method"]);

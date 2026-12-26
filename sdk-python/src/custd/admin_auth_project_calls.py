@@ -198,13 +198,19 @@ class AppAuditEvent(TypedDict):
 
     # The app's id for this event. Same content: duplicate; other content: 409.
     eventId: str
-    # Lowercase dot-separated name, such as message.read. Stored as app.<action>. At most 64 characters.
+    # Lowercase dot-separated name. Stored as app.<action>. At most 64 characters.
     action: str
     # Lowercase dot-separated name. Stored as app.<resourceType>. At most 64 characters.
     resourceType: str
     outcome: AppAuditOutcome
     # When it happened. At most 31 days old and 5 minutes ahead.
     occurredAt: str
+    # Optional pseudonymous end-user subject id (no PII). At most 128 characters.
+    actorSubject: NotRequired[str]
+    # Optional changed field names only. No values or PII. At most 32 items.
+    changedFields: NotRequired[list[str]]
+    # Optional organisation UUID for org-scoped audit reads.
+    organisationId: NotRequired[str]
     # The app's id for the resource. No content or personal data. At most 256 characters.
     resourceId: NotRequired[str]
 
@@ -1834,10 +1840,12 @@ class OrgInvitationCreateRequest(TypedDict):
 
     # Email address to invite.
     email: str
-    # Calling end-user permissions.
+    # Optional permissions narrowing DB authority.
     actorPermissions: NotRequired[list[str]]
-    # Calling end-user role for escalation checks.
+    # Optional end-user role to narrow DB authority.
     actorRole: NotRequired[str]
+    # Acting end-user subject (required for machine calls).
+    actorSubject: NotRequired[str]
     # 300 to 2592000.
     expiresInSeconds: NotRequired[int]
     # Primary role slug to grant.
@@ -1887,10 +1895,12 @@ class OrgMemberRolesResponse(TypedDict):
 class OrgMemberRolesUpdateRequest(TypedDict):
     """Org member roles update request."""
 
-    # Calling end-user permissions.
+    # Optional permissions narrowing DB authority.
     actorPermissions: NotRequired[list[str]]
-    # Calling end-user role for escalation checks.
+    # Optional end-user role to narrow DB authority.
     actorRole: NotRequired[str]
+    # Acting end-user subject (required for machine calls).
+    actorSubject: NotRequired[str]
     # Primary role to assign.
     role: NotRequired[str]
     # Role slugs to assign to the member.
@@ -3383,18 +3393,26 @@ class AuthProjectCalls:
         )
 
     def remove_environment_org_member(
-        self, environment_id: str, organisation_id: str, membership_id: str, options: AdminRequestOptions | None = None
+        self,
+        environment_id: str,
+        organisation_id: str,
+        membership_id: str,
+        options: AdminRequestOptions | None = None,
+        *,
+        actor_subject: str | None = None,
     ) -> None:
         """Remove a member from an organisation.
 
         ``environment_id``: Project environment UUID.
         ``organisation_id``: Organisation UUID within the environment.
         ``membership_id``: Membership UUID to remove.
+        ``actor_subject``: Acting end-user subject (required for machine calls). At most 512 characters.
         """
         send(
             self._api,
             "DELETE",
             f"/api/v1/admin/environments/{segment(environment_id)}/organisations/{segment(organisation_id)}/members/{segment(membership_id)}",
+            query={"actorSubject": actor_subject},
             options=options,
         )
 

@@ -980,15 +980,19 @@ trait AppClientOperations
      * @param string $environmentId Project environment UUID.
      * @param string $organisationId Organisation UUID within the environment.
      * @param string $membershipId Membership UUID to remove.
+     * @param string|null $actorSubject Acting end-user subject (required for machine calls). At most 512
+     *     characters.
      */
     public function removeEnvironmentOrgMember(
         string $environmentId,
         string $organisationId,
         string $membershipId,
+        ?string $actorSubject = null,
     ): void {
         $this->http->none(
             'DELETE',
             '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/members/' . Path::segment($membershipId),
+            ['actorSubject' => $actorSubject],
         );
     }
 

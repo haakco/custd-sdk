@@ -2,8 +2,8 @@ use custd_sdk::{
     ResourceUsageRange, ResourceUsageSpeed, TelemetryIncidentContext, TelemetryIncidentRequest,
     TelemetryLogContextRequest, TelemetryLogEntryPage, TelemetryLogFilter,
     TelemetryMetricLabelsQuery, TelemetryMetricLabelsResult, TelemetryMetricListQuery,
-    TelemetryMetricPage, TelemetryMetricQuery, TelemetryMetricSeriesResult,
-    TelemetryRuntimeHealthQuery, TelemetryRuntimeHealthResult, TelemetrySavedQuery,
+    TelemetryMetricPage, TelemetryMetricQuery, TelemetryMetricSeriesResult, TelemetryRoute,
+    TelemetryRuntimeHealthLookup, TelemetryRuntimeHealthResult, TelemetrySavedQuery,
     TelemetrySavedQueryPage, TelemetryServiceDependencyPage, TelemetrySystemKind,
     TelemetrySystemListQuery, TelemetrySystemLive, TelemetrySystemPage, TelemetrySystemUsage,
     TelemetrySystemUsageListQuery, TelemetrySystemUsagePage, TelemetryTraceDetailResult,
@@ -153,14 +153,17 @@ pub fn rows() -> Vec<Row> {
             round_trip::<TelemetryServiceDependencyPage>,
         ),
         row(
-            "analytics-api GET /api/v1/telemetry/health",
-            "/api/v1/telemetry/health?service=api&route=r-1&windowHours=48",
+            "analytics-api POST /api/v1/telemetry/health/lookup",
+            "/api/v1/telemetry/health/lookup",
             |c| {
                 drop(
                     c.custd
-                        .get_telemetry_runtime_health(&TelemetryRuntimeHealthQuery {
-                            service: Some("api".to_owned()),
-                            route: Some("r-1".to_owned()),
+                        .get_telemetry_runtime_health(&TelemetryRuntimeHealthLookup {
+                            routes: vec![TelemetryRoute {
+                                route: "/cases".to_owned(),
+                                method: Some("GET".to_owned()),
+                            }],
+                            service_name: Some("api".to_owned()),
                             window_hours: Some(48),
                         }),
                 )

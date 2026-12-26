@@ -355,428 +355,6 @@
         }
       }
     },
-    "/v1/notifications/environments/{environmentId}/preview": {
-      "post": {
-        "operationId": "previewEnvironmentNotificationTemplate",
-        "summary": "Preview rendering a notification template",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AppTemplatePreviewRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RenderedAppTemplate"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/v1/notifications/environments/{environmentId}/send": {
-      "post": {
-        "operationId": "sendEnvironmentNotification",
-        "summary": "Send or schedule an environment notification",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AppNotificationSendRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppNotificationSendResult"
-                }
-              }
-            },
-            "description": "Accepted"
-          }
-        }
-      }
-    },
-    "/v1/notifications/environments/{environmentId}/sms-provider": {
-      "get": {
-        "operationId": "getEnvironmentSMSProvider",
-        "summary": "Get BulkSMS provider settings for an environment",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppSMSProviderView"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      },
-      "put": {
-        "operationId": "upsertEnvironmentSMSProvider",
-        "summary": "Configure BulkSMS provider settings for an environment",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpsertAppSMSProviderRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppSMSProviderView"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/v1/notifications/environments/{environmentId}/templates": {
-      "get": {
-        "operationId": "listEnvironmentNotificationTemplates",
-        "summary": "List notification templates for an environment",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ListAppTemplatesResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      },
-      "post": {
-        "operationId": "createEnvironmentNotificationTemplate",
-        "summary": "Create an immutable notification template version",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateAppTemplateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppNotificationTemplate"
-                }
-              }
-            },
-            "description": "Created"
-          }
-        }
-      }
-    },
-    "/v1/notifications/environments/{environmentId}/templates/{templateKey}": {
-      "get": {
-        "operationId": "getEnvironmentNotificationTemplate",
-        "summary": "Get a notification template",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Template key.",
-            "in": "path",
-            "name": "templateKey",
-            "required": true,
-            "schema": {
-              "description": "Template key.",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Optional immutable template version; omit for latest.",
-            "explode": false,
-            "in": "query",
-            "name": "version",
-            "schema": {
-              "description": "Optional immutable template version; omit for latest.",
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppNotificationTemplate"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/v1/notifications/environments/{environmentId}/templates/{templateKey}/preview": {
-      "post": {
-        "operationId": "previewEnvironmentNotificationTemplateByKey",
-        "summary": "Preview rendering a notification template by key",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Template key.",
-            "in": "path",
-            "name": "templateKey",
-            "required": true,
-            "schema": {
-              "description": "Template key.",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AppTemplatePreviewRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RenderedAppTemplate"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/v1/notifications/environments/{environmentId}/templates/{templateKey}/versions/{version}": {
-      "get": {
-        "operationId": "getEnvironmentNotificationTemplateVersion",
-        "summary": "Get a specific notification template version",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Template key.",
-            "in": "path",
-            "name": "templateKey",
-            "required": true,
-            "schema": {
-              "description": "Template key.",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Immutable template version number.",
-            "in": "path",
-            "name": "version",
-            "required": true,
-            "schema": {
-              "description": "Immutable template version number.",
-              "format": "int64",
-              "type": "integer"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppNotificationTemplate"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
     "/v1/notifications/environments/{environmentId}/inbox/{recipientSubject}": {
       "get": {
         "operationId": "listRecipientInbox",
@@ -1790,6 +1368,428 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NotificationPreferences"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/v1/notifications/environments/{environmentId}/preview": {
+      "post": {
+        "operationId": "previewEnvironmentNotificationTemplate",
+        "summary": "Preview rendering a notification template",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppTemplatePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderedAppTemplate"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/v1/notifications/environments/{environmentId}/send": {
+      "post": {
+        "operationId": "sendEnvironmentNotification",
+        "summary": "Send or schedule an environment notification",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppNotificationSendRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppNotificationSendResult"
+                }
+              }
+            },
+            "description": "Accepted"
+          }
+        }
+      }
+    },
+    "/v1/notifications/environments/{environmentId}/sms-provider": {
+      "get": {
+        "operationId": "getEnvironmentSMSProvider",
+        "summary": "Get BulkSMS provider settings for an environment",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppSMSProviderView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "operationId": "upsertEnvironmentSMSProvider",
+        "summary": "Configure BulkSMS provider settings for an environment",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertAppSMSProviderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppSMSProviderView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/v1/notifications/environments/{environmentId}/templates": {
+      "get": {
+        "operationId": "listEnvironmentNotificationTemplates",
+        "summary": "List notification templates for an environment",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListAppTemplatesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createEnvironmentNotificationTemplate",
+        "summary": "Create an immutable notification template version",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateAppTemplateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppNotificationTemplate"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/v1/notifications/environments/{environmentId}/templates/{templateKey}": {
+      "get": {
+        "operationId": "getEnvironmentNotificationTemplate",
+        "summary": "Get a notification template",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Template key.",
+            "in": "path",
+            "name": "templateKey",
+            "required": true,
+            "schema": {
+              "description": "Template key.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional immutable template version; omit for latest.",
+            "explode": false,
+            "in": "query",
+            "name": "version",
+            "schema": {
+              "description": "Optional immutable template version; omit for latest.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppNotificationTemplate"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/v1/notifications/environments/{environmentId}/templates/{templateKey}/preview": {
+      "post": {
+        "operationId": "previewEnvironmentNotificationTemplateByKey",
+        "summary": "Preview rendering a notification template by key",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Template key.",
+            "in": "path",
+            "name": "templateKey",
+            "required": true,
+            "schema": {
+              "description": "Template key.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppTemplatePreviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderedAppTemplate"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/v1/notifications/environments/{environmentId}/templates/{templateKey}/versions/{version}": {
+      "get": {
+        "operationId": "getEnvironmentNotificationTemplateVersion",
+        "summary": "Get a specific notification template version",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Template key.",
+            "in": "path",
+            "name": "templateKey",
+            "required": true,
+            "schema": {
+              "description": "Template key.",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Immutable template version number.",
+            "in": "path",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "description": "Immutable template version number.",
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppNotificationTemplate"
                 }
               }
             },
@@ -2913,6 +2913,12 @@
           },
           "body": {
             "type": "string"
+          },
+          "channelTemplateKeys": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
           },
           "eventKey": {
             "type": "string"

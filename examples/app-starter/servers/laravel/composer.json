@@ -1,20 +1,36 @@
 {
   "name": "haakco/custd-app-starter-laravel",
-  "description": "Shared task list server in PHP / Laravel using haakco/custd-sdk.",
+  "description": "Shared multi-organisation task list server in Laravel 12 using haakco/custd-sdk.",
   "type": "project",
+  "license": "MIT",
+  "repositories": [
+    {
+      "type": "vcs",
+      "url": "https://github.com/haakco/custd-sdk"
+    }
+  ],
   "require": {
     "php": "^8.3",
-    "haakco/custd-sdk": "^3.195"
+    "laravel/framework": "^12.0",
+    "haakco/custd-sdk": "^3.199"
   },
   "require-dev": {
     "phpunit/phpunit": "^11.5"
   },
   "autoload": {
     "psr-4": {
-      "App\\": "src/"
+      "App\\": "app/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Tests\\": "tests/"
     }
   },
   "scripts": {
-    "test": "phpunit tests"
+    "test": "vendor/bin/phpunit"
+  },
+  "config": {
+    "sort-packages": true
   }
 }

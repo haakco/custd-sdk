@@ -292,8 +292,12 @@ export class ApplicationTokenVerifier {
     const nowMs = this.now();
     const known = this.keys?.get(kid);
     const stale = this.keys === null || nowMs - this.loadedAtMs >= this.keyRefreshIntervalMs;
-    if ((stale || !known) && nowMs - this.attemptedAtMs >= MIN_APPLICATION_KEYS_REFETCH_MS) {
-      await this.refreshKeys(nowMs);
+    if (stale || !known) {
+      if (this.inFlightFetch) {
+        await this.inFlightFetch;
+      } else if (nowMs - this.attemptedAtMs >= MIN_APPLICATION_KEYS_REFETCH_MS) {
+        await this.refreshKeys(nowMs);
+      }
     }
     const resolved = this.keys?.get(kid);
     if (resolved) {

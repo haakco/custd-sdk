@@ -261,7 +261,6 @@ operations:
   downloadReportExport: {result: ReportExportDownload}
   queryPreparedDataOutput: {body: impl Serialize}
   countTelemetryEvents: {method: get_telemetry_event_count}
-  getTelemetryRuntimeHealth: {query: TelemetryRuntimeHealthQuery}
   listTelemetryMetrics: {query: TelemetryMetricListQuery}
   listTelemetryMetricLabels: {query: TelemetryMetricLabelsQuery}
   listTelemetrySystems: {query: TelemetrySystemListQuery}
@@ -1229,7 +1228,6 @@ types:
   analytics-api:EnvelopeListSavedQuery: TelemetrySavedQueryPage
   analytics-api:EnvelopeListServiceDependency: TelemetryServiceDependencyPage
   analytics-api:EnvelopeListTraceSummary: TelemetryTraceSummaryPage
-  analytics-api:EnvelopeRuntimeHealth: TelemetryRuntimeHealthResult
   analytics-api:EnvelopeTraceDetail: TelemetryTraceDetailResult
   analytics-api:ExportQueryParameters: ReportExportQueryParameters
   analytics-api:ExportQueryParametersComparison: ReportingQueryRequestComparison
@@ -1305,7 +1303,12 @@ types:
   analytics-api:RunList: UncertaintyModelRunList
   analytics-api:RunRequest: UncertaintyModelRunRequest
   analytics-api:RunSummary: UncertaintyModelRunSummary
+  analytics-api:RouteKey: TelemetryRoute
   analytics-api:RuntimeHealth: TelemetryRuntimeHealth
+  analytics-api:RuntimeHealthLookup: TelemetryRuntimeHealthLookup
+  analytics-api:RuntimeHealthTelemetryCoverage: TelemetryCoverage
+  analytics-api:RuntimeHealthResponse: TelemetryRuntimeHealthResult
+  analytics-api:SlowSQLShape: TelemetrySlowSql
   analytics-api:SavedQuery: TelemetrySavedQuery
   analytics-api:SavedQueryRequest: {name: UpsertTelemetrySavedQueryRequest, as: {signalKind: String}, always: [filter]}
   analytics-api:ScatterPoint: UncertaintyModelScatterPoint

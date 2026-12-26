@@ -425,7 +425,8 @@ export class BrowserSignIn {
   }
 
   private wasRefreshedElsewhere(attempted: SignInSession, latest: SignInSession): boolean {
-    if (latest.refreshToken !== undefined && latest.refreshToken !== attempted.refreshToken) return true;
+    if (!latest.accessToken) return false;
+    if (latest.refreshToken && latest.refreshToken !== attempted.refreshToken) return true;
     return latest.accessToken !== attempted.accessToken && latest.expiresAtMs - EXPIRY_SKEW_MS > this.now();
   }
 

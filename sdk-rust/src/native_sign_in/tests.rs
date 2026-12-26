@@ -477,3 +477,157 @@ fn sign_in_returns_reloaded_token_on_invalid_grant_when_concurrently_rotated() {
         .expect("rotated tokens must remain stored");
     assert_eq!(stored.refresh_token.as_deref(), Some("rt-2"));
 }
+
+#[test]
+fn sign_in_clears_revoked_unexpired_credential_on_invalid_grant() {
+    let store = Arc::new(MemoryTokenStore::default());
+    // Access token is still unexpired, but the refresh token has been revoked.
+    store
+        .save(
+            "custd-app-env-app-native",
+            &StoredTokens {
+                access_token: "at-revoked-unexpired".into(),
+                refresh_token: Some("rt-revoked".into()),
+                expires_at_unix: now_unix() + 3600,
+            },
+        )
+        .unwrap();
+    let signed_in = session(store.clone());
+    let transport = FakeTransport::new(vec![metadata(), json(400, r#"{"error":"invalid_grant"}"#)]);
+
+    let outcome = signed_in.try_refresh_for_sign_in(&transport).unwrap();
+    assert!(
+        outcome.is_none(),
+        "sign_in must not return the revoked credential; got {outcome:?}"
+    );
+    assert!(
+        store.load("custd-app-env-app-native").unwrap().is_none(),
+        "revoked credential must be cleared before opening the browser"
+    );
+}
+
+struct ProbeTrackingStore {
+    inner: Arc<MemoryTokenStore>,
+    saves: Mutex<Vec<String>>,
+    clears: Mutex<Vec<String>>,
+    on_probe_save: Box<dyn Fn(&MemoryTokenStore) + Send + Sync>,
+}
+
+impl TokenStore for ProbeTrackingStore {
+    fn load(&self, account: &str) -> Result<Option<StoredTokens>> {
+        self.inner.load(account)
+    }
+
+    fn save(&self, account: &str, tokens: &StoredTokens) -> Result<()> {
+        self.saves.lock().unwrap().push(account.to_owned());
+        self.inner.save(account, tokens)?;
+        if tokens.access_token == "probe" {
+            (self.on_probe_save)(&self.inner);
+        }
+        Ok(())
+    }
+
+    fn clear(&self, account: &str) -> Result<()> {
+        self.clears.lock().unwrap().push(account.to_owned());
+        self.inner.clear(account)
+    }
+}
+
+#[test]
+fn probe_store_uses_dedicated_probe_account_and_preserves_concurrent_login() {
+    let inner = Arc::new(MemoryTokenStore::default());
+    let tracker = Arc::new(ProbeTrackingStore {
+        inner: inner.clone(),
+        saves: Mutex::new(Vec::new()),
+        clears: Mutex::new(Vec::new()),
+        on_probe_save: Box::new(|mem| {
+            mem.save(
+                "custd-app-env-app-native",
+                &StoredTokens {
+                    access_token: "at-concurrent-login".into(),
+                    refresh_token: Some("rt-concurrent".into()),
+                    expires_at_unix: now_unix() + 3600,
+                },
+            )
+            .unwrap();
+        }),
+    });
+    let signed_in = NativeSignIn::from_native(native(), tracker.clone());
+
+    signed_in.probe_store().unwrap();
+
+    let real = inner
+        .load("custd-app-env-app-native")
+        .unwrap()
+        .expect("concurrent login on the real account must survive probe_store");
+    assert_eq!(real.access_token, "at-concurrent-login");
+    assert_eq!(real.refresh_token.as_deref(), Some("rt-concurrent"));
+    assert!(
+        !tracker
+            .saves
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|acct| acct == "custd-app-env-app-native"),
+        "probe_store must never save to the real credential account"
+    );
+    assert!(
+        !tracker
+            .clears
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|acct| acct == "custd-app-env-app-native"),
+        "probe_store must never clear the real credential account"
+    );
+    assert!(
+        inner
+            .load("custd-app-env-app-native-probe")
+            .unwrap()
+            .is_none(),
+        "probe_store must clean up its probe entry"
+    );
+}
+
+#[test]
+fn keyring_uses_real_os_backend_and_persists_across_separate_entries() {
+    let service = format!("custd-sdk-test-{}", std::process::id());
+    let account = "backend-persistence-check";
+    let entry1 = keyring::Entry::new(&service, account).expect("construct keyring entry");
+    assert!(
+        entry1
+            .get_credential()
+            .downcast_ref::<keyring::mock::MockCredential>()
+            .is_none(),
+        "keyring must have a real OS backend enabled rather than the in-memory mock store"
+    );
+
+    // When an OS keyring daemon/service is running, saving via one Entry instance must be
+    // readable through a second independent Entry instance (the mock store fails this because
+    // each Entry holds its own isolated memory). In headless Linux CI with no Secret Service
+    // daemon, saving fails closed with an error rather than silently losing the credential.
+    let store = KeyringTokenStore::with_service(service);
+    let tokens = StoredTokens {
+        access_token: "at-keyring-roundtrip".into(),
+        refresh_token: Some("rt-keyring-roundtrip".into()),
+        expires_at_unix: now_unix() + 3600,
+    };
+    match store.save(account, &tokens) {
+        Ok(()) => {
+            let loaded = store
+                .load(account)
+                .expect("load from second Entry instance")
+                .expect("credential saved through first Entry must be visible to second Entry");
+            assert_eq!(loaded.access_token, tokens.access_token);
+            assert_eq!(loaded.refresh_token, tokens.refresh_token);
+            store.clear(account).expect("clean up test keyring entry");
+        }
+        Err(_) => {
+            // Headless environment without an unlocked OS credential store: fail closed.
+            assert!(
+                store.load(account).is_err() || store.load(account).unwrap().is_none(),
+                "unavailable OS store must not fabricate stored credentials"
+            );
+        }
+    }
+}

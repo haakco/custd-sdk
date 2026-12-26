@@ -9107,6 +9107,52 @@
         }
       }
     },
+    "/api/v1/admin/environments/{environmentId}/api-keys/verify": {
+      "post": {
+        "operationId": "verifyEnvironmentAPIKey",
+        "summary": "Verify a customer API key against an environment",
+        "parameters": [
+          {
+            "description": "The project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "The project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyKeyResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/admin/environments/{environmentId}/audit-events": {
       "post": {
         "operationId": "recordEnvironmentAuditEvents",
@@ -9311,6 +9357,1001 @@
         }
       }
     },
+    "/api/v1/admin/environments/{environmentId}/feature-flags": {
+      "get": {
+        "operationId": "listEnvironmentFeatureFlags",
+        "summary": "List feature flags for an environment",
+        "parameters": [
+          {
+            "description": "The project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "The project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureFlagListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/feature-flags/{flagKey}": {
+      "delete": {
+        "operationId": "deleteEnvironmentFeatureFlag",
+        "summary": "Delete a feature flag",
+        "parameters": [
+          {
+            "description": "The project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "The project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Feature flag key slug within the environment.",
+            "in": "path",
+            "name": "flagKey",
+            "required": true,
+            "schema": {
+              "description": "Feature flag key slug within the environment.",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      },
+      "put": {
+        "operationId": "upsertEnvironmentFeatureFlag",
+        "summary": "Create or update a feature flag",
+        "parameters": [
+          {
+            "description": "The project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "The project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Feature flag key slug within the environment.",
+            "in": "path",
+            "name": "flagKey",
+            "required": true,
+            "schema": {
+              "description": "Feature flag key slug within the environment.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertFeatureFlagRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeatureFlag"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/api-keys": {
+      "get": {
+        "operationId": "listEnvironmentOrgAPIKeys",
+        "summary": "List customer API keys for an organisation",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/KeyListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "post": {
+        "operationId": "createEnvironmentOrgAPIKey",
+        "summary": "Create a customer API key for an organisation",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateKeyRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatedKeyResponse"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}": {
+      "delete": {
+        "operationId": "revokeEnvironmentOrgAPIKey",
+        "summary": "Revoke a customer API key immediately",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Customer API key UUID to revoke.",
+            "in": "path",
+            "name": "keyId",
+            "required": true,
+            "schema": {
+              "description": "Customer API key UUID to revoke.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/audit-events": {
+      "get": {
+        "operationId": "listEnvironmentOrgAuditEvents",
+        "summary": "List organisation-scoped application audit events",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional pseudonymous end-user actor subject filter.",
+            "explode": false,
+            "in": "query",
+            "name": "actorSubject",
+            "schema": {
+              "description": "Optional pseudonymous end-user actor subject filter.",
+              "maxLength": 128,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional app action filter.",
+            "explode": false,
+            "in": "query",
+            "name": "action",
+            "schema": {
+              "description": "Optional app action filter.",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Optional app resourceType filter.",
+            "explode": false,
+            "in": "query",
+            "name": "resourceType",
+            "schema": {
+              "description": "Optional app resourceType filter.",
+              "maxLength": 64,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Maximum events to return (default 50, max 200).",
+            "explode": false,
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "description": "Maximum events to return (default 50, max 200).",
+              "format": "int64",
+              "maximum": 200,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgAuditListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/entitlements/check": {
+      "post": {
+        "operationId": "checkEnvironmentOrgEntitlement",
+        "summary": "Check an organisation's feature and limit entitlements",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EntitlementCheckRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EntitlementCheckResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/feature-flags": {
+      "get": {
+        "operationId": "listEnvironmentOrgFeatureFlags",
+        "summary": "Evaluate all feature flags for an organisation",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgFeatureFlagsResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/invitations": {
+      "post": {
+        "operationId": "createEnvironmentOrgInvitation",
+        "summary": "Invite a member to an organisation",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgInvitationCreateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgInvitationCreated"
+                }
+              }
+            },
+            "description": "Created"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/invitations/{invitationId}": {
+      "delete": {
+        "operationId": "revokeEnvironmentOrgInvitation",
+        "summary": "Revoke an open organisation invitation",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Invitation UUID to revoke.",
+            "in": "path",
+            "name": "invitationId",
+            "required": true,
+            "schema": {
+              "description": "Invitation UUID to revoke.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members": {
+      "get": {
+        "operationId": "listEnvironmentOrgMembers",
+        "summary": "List organisation members and open invitations",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgMemberListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}": {
+      "delete": {
+        "operationId": "removeEnvironmentOrgMember",
+        "summary": "Remove a member from an organisation",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Membership UUID to remove.",
+            "in": "path",
+            "name": "membershipId",
+            "required": true,
+            "schema": {
+              "description": "Membership UUID to remove.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Acting end-user subject (required for machine calls).",
+            "explode": false,
+            "in": "query",
+            "name": "actorSubject",
+            "schema": {
+              "description": "Acting end-user subject (required for machine calls).",
+              "maxLength": 512,
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}/roles": {
+      "put": {
+        "operationId": "updateEnvironmentOrgMemberRoles",
+        "summary": "Update a member's roles in an organisation",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Membership UUID to update.",
+            "in": "path",
+            "name": "membershipId",
+            "required": true,
+            "schema": {
+              "description": "Membership UUID to update.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OrgMemberRolesUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgMemberRolesResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/plan": {
+      "get": {
+        "operationId": "getEnvironmentOrgPlan",
+        "summary": "Get an organisation's plan subscription",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgPlanView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      },
+      "put": {
+        "operationId": "upsertEnvironmentOrgPlan",
+        "summary": "Assign or upgrade an organisation's plan subscription",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Organisation UUID within the environment.",
+            "in": "path",
+            "name": "organisationId",
+            "required": true,
+            "schema": {
+              "description": "Organisation UUID within the environment.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertOrgPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrgPlanView"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/plans": {
+      "get": {
+        "operationId": "listEnvironmentPlans",
+        "summary": "List application plans for an environment",
+        "parameters": [
+          {
+            "description": "The project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "The project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppPlanListResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/plans/{planKey}": {
+      "delete": {
+        "operationId": "deleteEnvironmentPlan",
+        "summary": "Delete an application plan",
+        "parameters": [
+          {
+            "description": "The project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "The project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Plan key slug within the environment.",
+            "in": "path",
+            "name": "planKey",
+            "required": true,
+            "schema": {
+              "description": "Plan key slug within the environment.",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          }
+        }
+      },
+      "put": {
+        "operationId": "upsertEnvironmentPlan",
+        "summary": "Create or update an application plan",
+        "parameters": [
+          {
+            "description": "The project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "The project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Plan key slug within the environment.",
+            "in": "path",
+            "name": "planKey",
+            "required": true,
+            "schema": {
+              "description": "Plan key slug within the environment.",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpsertPlanRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppPlan"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/v1/admin/environments/{environmentId}/principal-authority": {
       "post": {
         "operationId": "checkEnvironmentPrincipalAuthority",
@@ -9349,6 +10390,52 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AppPrincipalAuthorityResponse"
+                }
+              }
+            },
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/v1/admin/environments/{environmentId}/principals/{subject}/organisations": {
+      "get": {
+        "operationId": "listEnvironmentPrincipalOrganisations",
+        "summary": "List organisations a principal belongs to",
+        "parameters": [
+          {
+            "description": "Project environment UUID.",
+            "in": "path",
+            "name": "environmentId",
+            "required": true,
+            "schema": {
+              "description": "Project environment UUID.",
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Application principal provider subject or UUID.",
+            "in": "path",
+            "name": "subject",
+            "required": true,
+            "schema": {
+              "description": "Application principal provider subject or UUID.",
+              "type": "string"
+            }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrincipalOrganisationsResponse"
                 }
               }
             },
@@ -26815,6 +27902,28 @@
             }
           },
           {
+            "description": "Only issues whose newest own frame is in this file.",
+            "explode": false,
+            "in": "query",
+            "name": "codePath",
+            "schema": {
+              "description": "Only issues whose newest own frame is in this file.",
+              "maxLength": 1024,
+              "type": "string"
+            }
+          },
+          {
+            "description": "Only issues in this function: Type.Name, or Name for any type.",
+            "explode": false,
+            "in": "query",
+            "name": "codeFunction",
+            "schema": {
+              "description": "Only issues in this function: Type.Name, or Name for any type.",
+              "maxLength": 512,
+              "type": "string"
+            }
+          },
+          {
             "description": "Most recently seen or most events first; default recent.",
             "explode": false,
             "in": "query",
@@ -36457,1082 +37566,6 @@
           }
         }
       }
-    },
-    "/api/v1/admin/environments/{environmentId}/api-keys/verify": {
-      "post": {
-        "operationId": "verifyEnvironmentAPIKey",
-        "summary": "Verify a customer API key against an environment",
-        "parameters": [
-          {
-            "description": "The project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "The project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerifyKeyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VerifyKeyResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/feature-flags": {
-      "get": {
-        "operationId": "listEnvironmentFeatureFlags",
-        "summary": "List feature flags for an environment",
-        "parameters": [
-          {
-            "description": "The project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "The project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FeatureFlagListResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/feature-flags/{flagKey}": {
-      "delete": {
-        "operationId": "deleteEnvironmentFeatureFlag",
-        "summary": "Delete a feature flag",
-        "parameters": [
-          {
-            "description": "The project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "The project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Feature flag key slug within the environment.",
-            "in": "path",
-            "name": "flagKey",
-            "required": true,
-            "schema": {
-              "description": "Feature flag key slug within the environment.",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      },
-      "put": {
-        "operationId": "upsertEnvironmentFeatureFlag",
-        "summary": "Create or update a feature flag",
-        "parameters": [
-          {
-            "description": "The project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "The project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Feature flag key slug within the environment.",
-            "in": "path",
-            "name": "flagKey",
-            "required": true,
-            "schema": {
-              "description": "Feature flag key slug within the environment.",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpsertFeatureFlagRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/FeatureFlag"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/api-keys": {
-      "get": {
-        "operationId": "listEnvironmentOrgAPIKeys",
-        "summary": "List customer API keys for an organisation",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/KeyListResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      },
-      "post": {
-        "operationId": "createEnvironmentOrgAPIKey",
-        "summary": "Create a customer API key for an organisation",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/CreateKeyRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CreatedKeyResponse"
-                }
-              }
-            },
-            "description": "Created"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}": {
-      "delete": {
-        "operationId": "revokeEnvironmentOrgAPIKey",
-        "summary": "Revoke a customer API key immediately",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Customer API key UUID to revoke.",
-            "in": "path",
-            "name": "keyId",
-            "required": true,
-            "schema": {
-              "description": "Customer API key UUID to revoke.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/audit-events": {
-      "get": {
-        "operationId": "listEnvironmentOrgAuditEvents",
-        "summary": "List organisation-scoped application audit events",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Optional pseudonymous end-user actor subject filter.",
-            "explode": false,
-            "in": "query",
-            "name": "actorSubject",
-            "schema": {
-              "description": "Optional pseudonymous end-user actor subject filter.",
-              "maxLength": 128,
-              "type": "string"
-            }
-          },
-          {
-            "description": "Optional app action filter.",
-            "explode": false,
-            "in": "query",
-            "name": "action",
-            "schema": {
-              "description": "Optional app action filter.",
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "description": "Optional app resourceType filter.",
-            "explode": false,
-            "in": "query",
-            "name": "resourceType",
-            "schema": {
-              "description": "Optional app resourceType filter.",
-              "maxLength": 64,
-              "type": "string"
-            }
-          },
-          {
-            "description": "Maximum events to return (default 50, max 200).",
-            "explode": false,
-            "in": "query",
-            "name": "limit",
-            "schema": {
-              "description": "Maximum events to return (default 50, max 200).",
-              "format": "int64",
-              "maximum": 200,
-              "minimum": 1,
-              "type": "integer"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgAuditListResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/entitlements/check": {
-      "post": {
-        "operationId": "checkEnvironmentOrgEntitlement",
-        "summary": "Check an organisation's feature and limit entitlements",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EntitlementCheckRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/EntitlementCheckResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/feature-flags": {
-      "get": {
-        "operationId": "listEnvironmentOrgFeatureFlags",
-        "summary": "Evaluate all feature flags for an organisation",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgFeatureFlagsResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/invitations": {
-      "post": {
-        "operationId": "createEnvironmentOrgInvitation",
-        "summary": "Invite a member to an organisation",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrgInvitationCreateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "201": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgInvitationCreated"
-                }
-              }
-            },
-            "description": "Created"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/invitations/{invitationId}": {
-      "delete": {
-        "operationId": "revokeEnvironmentOrgInvitation",
-        "summary": "Revoke an open organisation invitation",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Invitation UUID to revoke.",
-            "in": "path",
-            "name": "invitationId",
-            "required": true,
-            "schema": {
-              "description": "Invitation UUID to revoke.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members": {
-      "get": {
-        "operationId": "listEnvironmentOrgMembers",
-        "summary": "List organisation members and open invitations",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgMemberListResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}": {
-      "delete": {
-        "operationId": "removeEnvironmentOrgMember",
-        "summary": "Remove a member from an organisation",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Membership UUID to remove.",
-            "in": "path",
-            "name": "membershipId",
-            "required": true,
-            "schema": {
-              "description": "Membership UUID to remove.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/members/{membershipId}/roles": {
-      "put": {
-        "operationId": "updateEnvironmentOrgMemberRoles",
-        "summary": "Update a member's roles in an organisation",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Membership UUID to update.",
-            "in": "path",
-            "name": "membershipId",
-            "required": true,
-            "schema": {
-              "description": "Membership UUID to update.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/OrgMemberRolesUpdateRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgMemberRolesResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/organisations/{organisationId}/plan": {
-      "get": {
-        "operationId": "getEnvironmentOrgPlan",
-        "summary": "Get an organisation's plan subscription",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgPlanView"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      },
-      "put": {
-        "operationId": "upsertEnvironmentOrgPlan",
-        "summary": "Assign or upgrade an organisation's plan subscription",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Organisation UUID within the environment.",
-            "in": "path",
-            "name": "organisationId",
-            "required": true,
-            "schema": {
-              "description": "Organisation UUID within the environment.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpsertOrgPlanRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/OrgPlanView"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/plans": {
-      "get": {
-        "operationId": "listEnvironmentPlans",
-        "summary": "List application plans for an environment",
-        "parameters": [
-          {
-            "description": "The project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "The project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppPlanListResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/plans/{planKey}": {
-      "delete": {
-        "operationId": "deleteEnvironmentPlan",
-        "summary": "Delete an application plan",
-        "parameters": [
-          {
-            "description": "The project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "The project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Plan key slug within the environment.",
-            "in": "path",
-            "name": "planKey",
-            "required": true,
-            "schema": {
-              "description": "Plan key slug within the environment.",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "No Content"
-          }
-        }
-      },
-      "put": {
-        "operationId": "upsertEnvironmentPlan",
-        "summary": "Create or update an application plan",
-        "parameters": [
-          {
-            "description": "The project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "The project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Plan key slug within the environment.",
-            "in": "path",
-            "name": "planKey",
-            "required": true,
-            "schema": {
-              "description": "Plan key slug within the environment.",
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/UpsertPlanRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AppPlan"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
-    },
-    "/api/v1/admin/environments/{environmentId}/principals/{subject}/organisations": {
-      "get": {
-        "operationId": "listEnvironmentPrincipalOrganisations",
-        "summary": "List organisations a principal belongs to",
-        "parameters": [
-          {
-            "description": "Project environment UUID.",
-            "in": "path",
-            "name": "environmentId",
-            "required": true,
-            "schema": {
-              "description": "Project environment UUID.",
-              "format": "uuid",
-              "type": "string"
-            }
-          },
-          {
-            "description": "Application principal provider subject or UUID.",
-            "in": "path",
-            "name": "subject",
-            "required": true,
-            "schema": {
-              "description": "Application principal provider subject or UUID.",
-              "type": "string"
-            }
-          }
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PrincipalOrganisationsResponse"
-                }
-              }
-            },
-            "description": "OK"
-          }
-        }
-      }
     }
   },
   "components": {
@@ -38440,9 +38473,25 @@
         "additionalProperties": false,
         "properties": {
           "action": {
-            "description": "Lowercase dot-separated name, such as message.read. Stored as app.<action>.",
+            "description": "Lowercase dot-separated name. Stored as app.<action>.",
             "maxLength": 64,
             "type": "string"
+          },
+          "actorSubject": {
+            "description": "Optional pseudonymous end-user subject id (no PII).",
+            "maxLength": 128,
+            "type": "string"
+          },
+          "changedFields": {
+            "description": "Optional changed field names only. No values or PII.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "eventId": {
             "description": "The app's id for this event. Same content: duplicate; other content: 409.",
@@ -38452,6 +38501,11 @@
           "occurredAt": {
             "description": "When it happened. At most 31 days old and 5 minutes ahead.",
             "format": "date-time",
+            "type": "string"
+          },
+          "organisationId": {
+            "description": "Optional organisation UUID for org-scoped audit reads.",
+            "format": "uuid",
             "type": "string"
           },
           "outcome": {
@@ -40639,6 +40693,18 @@
           "healthPath": {
             "description": "The HTTP path that answers 2xx when the server is ready.",
             "type": "string"
+          },
+          "installCommand": {
+            "description": "The command that installs dependencies in the source root before the build, such as [\"npx\", \"--yes\", \"pnpm@12.18.0\", \"install\", \"--frozen-lockfile\"]; left out, Hosting runs the runtime's default install step.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 32,
+            "minItems": 1,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "packageSize": {
             "$ref": "#/components/schemas/AppHostingPackageSize",
@@ -61134,7 +61200,7 @@
         "additionalProperties": false,
         "properties": {
           "actorPermissions": {
-            "description": "Calling end-user permissions.",
+            "description": "Optional permissions narrowing DB authority.",
             "items": {
               "type": "string"
             },
@@ -61144,7 +61210,11 @@
             ]
           },
           "actorRole": {
-            "description": "Calling end-user role for escalation checks.",
+            "description": "Optional end-user role to narrow DB authority.",
+            "type": "string"
+          },
+          "actorSubject": {
+            "description": "Acting end-user subject (required for machine calls).",
             "type": "string"
           },
           "email": {
@@ -61305,7 +61375,7 @@
         "additionalProperties": false,
         "properties": {
           "actorPermissions": {
-            "description": "Calling end-user permissions.",
+            "description": "Optional permissions narrowing DB authority.",
             "items": {
               "type": "string"
             },
@@ -61315,7 +61385,11 @@
             ]
           },
           "actorRole": {
-            "description": "Calling end-user role for escalation checks.",
+            "description": "Optional end-user role to narrow DB authority.",
+            "type": "string"
+          },
+          "actorSubject": {
+            "description": "Acting end-user subject (required for machine calls).",
             "type": "string"
           },
           "role": {
