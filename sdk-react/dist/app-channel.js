@@ -67,6 +67,10 @@ export function useChannel(channel, options) {
                 ? { status, data: loaded.data, lastUpdatedAt: loaded.lastUpdatedAt }
                 : { status, data: loaded.data, lastUpdatedAt: loaded.lastUpdatedAt, revision: loaded.revision });
         };
+        const publishError = (error) => {
+            hasLoadError = true;
+            setState({ status: CUSTD_CHANNEL_STATUSES.error, error, ...loaded });
+        };
         const handle = watchImpl({
             channel: normalizedChannel,
             getGrant: () => getGrantRef.current(),
@@ -77,6 +81,7 @@ export function useChannel(channel, options) {
             pollIntervalMs: options.pollIntervalMs,
             safetyPollIntervalMs: options.safetyPollIntervalMs,
             maxBackoffMs: options.maxBackoffMs,
+            loadTimeoutMs: options.loadTimeoutMs,
             onStateChange: (watchState) => {
                 if (disposed)
                     return;
@@ -88,13 +93,22 @@ export function useChannel(channel, options) {
                 }
                 publishLoaded();
             },
-            onChange: async (event) => {
+            onChange: async (event, signal) => {
                 if (disposed)
                     return;
                 activeAbort?.abort();
                 const controller = new AbortController();
                 activeAbort = controller;
                 const seq = ++requestSeq;
+                // The watcher gave up on this load and will start another one.
+                const giveUp = () => {
+                    controller.abort();
+                    if (disposed || seq !== requestSeq)
+                        return;
+                    requestSeq += 1;
+                    publishError(signal?.reason instanceof Error ? signal.reason : new Error("custd: the load was given up"));
+                };
+                signal?.addEventListener("abort", giveUp, { once: true });
                 try {
                     const data = await loadRef.current(controller.signal);
                     if (disposed || seq !== requestSeq)
@@ -110,24 +124,8 @@ export function useChannel(channel, options) {
                 catch (err) {
                     if (disposed || seq !== requestSeq || controller.signal.aborted)
                         return;
-                    hasLoadError = true;
                     const error = err instanceof Error ? err : new Error(String(err));
-                    setState(loaded
-                        ? loaded.revision === undefined
-                            ? {
-                                status: CUSTD_CHANNEL_STATUSES.error,
-                                error,
-                                data: loaded.data,
-                                lastUpdatedAt: loaded.lastUpdatedAt,
-                            }
-                            : {
-                                status: CUSTD_CHANNEL_STATUSES.error,
-                                error,
-                                data: loaded.data,
-                                lastUpdatedAt: loaded.lastUpdatedAt,
-                                revision: loaded.revision,
-                            }
-                        : { status: CUSTD_CHANNEL_STATUSES.error, error });
+                    publishError(error);
                     throw error;
                 }
             },
@@ -152,6 +150,7 @@ export function useChannel(channel, options) {
         options.pollIntervalMs,
         options.safetyPollIntervalMs,
         options.maxBackoffMs,
+        options.loadTimeoutMs,
     ]);
     const refresh = useCallback(() => {
         handleRef.current?.refresh();
