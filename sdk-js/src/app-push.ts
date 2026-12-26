@@ -47,6 +47,10 @@ const GRANT_RENEW_FRACTION = 0.8;
 const GRANT_REUSE_MARGIN_MS = 1000;
 /** The server refused the hello or the frame (e.g. expired or revoked grant). */
 const CLOSE_REFUSED = 1008;
+/** The server is temporarily unavailable or hit a connection/hello timeout limit. */
+const CLOSE_TRY_AGAIN_LATER = 1013;
+/** The grant expired or the connection reached its maximum lifetime; fetch fresh grants and reconnect. */
+const CLOSE_EXPIRED = 4001;
 /** Bounded retries after a 1008 close (with fresh grant fetch) before permanently giving up. */
 const MAX_REFUSED_RETRIES = 3;
 
@@ -161,8 +165,14 @@ export class AppPushChannel {
       return;
     }
     this.socket = socket;
-    socket.onopen = () => this.sendFrame(helloFrame);
-    socket.onmessage = (event) => this.receive(event.data);
+    socket.onopen = () => {
+      if (this.socket !== socket) return;
+      this.sendFrame(helloFrame);
+    };
+    socket.onmessage = (event) => {
+      if (this.socket !== socket) return;
+      this.receive(event.data);
+    };
     socket.onclose = (event) => this.closed(socket, event.code);
     socket.onerror = () => undefined;
   }
@@ -178,7 +188,10 @@ export class AppPushChannel {
     this.refusedRetries = 0;
     this.forceFreshHello = false;
     this.retries = 0;
-    socket?.close(1000, "no watched channels");
+    if (socket) {
+      this.detachSocketHandlers(socket);
+      socket.close(1000, "no watched channels");
+    }
   }
 
   private receive(data: unknown): void {
@@ -202,7 +215,9 @@ export class AppPushChannel {
   private receiveChannelFrame(entry: ChannelEntry, frame: ServerFrame): void {
     const revision = typeof frame.revision === "number" ? frame.revision : undefined;
     if (frame.type === "subscribed") {
-      entry.grantRetries = 0;
+      if (entry.grant && grantRemainingMs(entry.grant) > 0) {
+        entry.grantRetries = 0;
+      }
       entry.events.pushed(true);
       entry.events.changed({ reason: "subscribed", revision });
       this.scheduleRenew(entry);
@@ -211,12 +226,11 @@ export class AppPushChannel {
     } else if (frame.type === "refused") {
       this.clearRenewTimer(entry);
       entry.grant = undefined;
+      entry.events.pushed(false);
       if (frame.code === "grant_expired") {
-        // The grant ran out without a renew: fetch a fresh grant and subscribe again.
-        entry.events.pushed(false);
-        void this.subscribeChannel(entry, true);
+        // The grant ran out or is clock-skewed: back off before fetching a fresh grant and subscribing again.
+        this.scheduleExpiredGrantRetry(entry);
       } else {
-        entry.events.pushed(false);
         this.scheduleGrantRetry(entry);
       }
     }
@@ -248,7 +262,9 @@ export class AppPushChannel {
       this.scheduleRenewRetry(entry);
       return;
     }
-    entry.grantRetries = 0;
+    if (grantRemainingMs(grant) > 0) {
+      entry.grantRetries = 0;
+    }
     this.sendFrame({
       type: "renew",
       grant: grant.token,
@@ -279,10 +295,27 @@ export class AppPushChannel {
     this.clearRenewTimer(entry);
     if (!entry.active || !entry.grant) return;
     const remaining = grantRemainingMs(entry.grant);
-    const delay = remaining <= 0 ? 0 : Math.floor(remaining * GRANT_RENEW_FRACTION);
+    let delay: number;
+    if (remaining <= 0) {
+      delay = this.boundedBackoffDelay(entry.grantRetries);
+      entry.grantRetries += 1;
+    } else {
+      delay = Math.floor(remaining * GRANT_RENEW_FRACTION);
+    }
     entry.renewTimer = setTimeout(() => {
       entry.renewTimer = undefined;
       void this.renewChannel(entry);
+    }, delay);
+  }
+
+  private scheduleExpiredGrantRetry(entry: ChannelEntry): void {
+    this.clearGrantRetryTimer(entry);
+    if (!entry.active || !this.ready) return;
+    const delay = this.boundedBackoffDelay(entry.grantRetries);
+    entry.grantRetries += 1;
+    entry.grantRetryTimer = setTimeout(() => {
+      entry.grantRetryTimer = undefined;
+      if (entry.active && this.ready) void this.subscribeChannel(entry, true);
     }, delay);
   }
 
@@ -310,6 +343,7 @@ export class AppPushChannel {
 
   private closed(socket: AppWebSocket, code: number): void {
     if (this.socket !== socket) return;
+    this.detachSocketHandlers(socket);
     const helloEntry = this.helloEntry;
     this.socket = undefined;
     this.helloEntry = undefined;
@@ -319,16 +353,18 @@ export class AppPushChannel {
       entry.events.pushed(false);
     }
     if (code === CLOSE_REFUSED) {
-      if (helloEntry) helloEntry.grant = undefined;
-      for (const entry of this.entries.values()) {
-        entry.grant = undefined;
-      }
+      this.invalidateAllGrants(helloEntry);
       this.forceFreshHello = true;
       this.refusedRetries += 1;
       if (this.refusedRetries > MAX_REFUSED_RETRIES) {
         this.refused = true;
         return;
       }
+    } else if (code === CLOSE_EXPIRED) {
+      this.invalidateAllGrants(helloEntry);
+      this.forceFreshHello = true;
+    } else if (code === CLOSE_TRY_AGAIN_LATER) {
+      // Transient capacity or hello-timeout close: reconnect with jittered backoff without permanent refusal.
     }
     this.scheduleReconnect();
   }
@@ -343,10 +379,28 @@ export class AppPushChannel {
     }, delay);
   }
 
+  private boundedBackoffDelay(attempt: number): number {
+    return Math.min(MIN_RETRY_MS * 2 ** Math.min(attempt, 30), MAX_RETRY_MS);
+  }
+
   private jitteredDelay(attempt: number): number {
     // Full jitter, between 0 and the capped exponential delay, so clients dropped together do
     // not return together.
-    return Math.floor(this.random() * Math.min(MIN_RETRY_MS * 2 ** attempt, MAX_RETRY_MS));
+    return Math.floor(this.random() * this.boundedBackoffDelay(attempt));
+  }
+
+  private detachSocketHandlers(socket: AppWebSocket): void {
+    socket.onopen = null;
+    socket.onmessage = null;
+    socket.onclose = null;
+    socket.onerror = null;
+  }
+
+  private invalidateAllGrants(helloEntry: ChannelEntry | undefined): void {
+    if (helloEntry) helloEntry.grant = undefined;
+    for (const entry of this.entries.values()) {
+      entry.grant = undefined;
+    }
   }
 
   private clearRetry(): void {

@@ -5,7 +5,7 @@ VERSION file and scripts/bump-version.sh updates it, so a release cannot leave
 it behind.
 """
 
-VERSION = "3.201.0"
+VERSION = "3.202.0"
 
 #: Product named in X-Custd-Sdk, so Custd can report which callers use which release.
 PRODUCT = "python"

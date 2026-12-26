@@ -139,6 +139,7 @@ impl BrowserLogin {
                     ("code_verifier", verifier),
                     ("code", code),
                 ])),
+                timeout: None,
             })
             .map_err(|_| Error::Transport("OAuth token exchange could not be confirmed".into()))?;
         if response.status != 200 {

@@ -10,6 +10,7 @@ use HaakCo\Custd\Problem;
 
 final class Http
 {
+    private const DEFAULT_TIMEOUT_SECONDS = 15.0;
     /**
      * @param string|callable():string $token A bearer token, or a provider that
      *     returns one. A provider runs immediately before each request, so a
@@ -76,6 +77,7 @@ final class Http
         ?string $idempotencyKey = null,
         ?string $owningUserUuid = null,
         array $headers = [],
+        ?float $timeoutSeconds = null,
     ): mixed {
         $responseBody = self::readBody(
             $baseUrl,
@@ -89,6 +91,7 @@ final class Http
             $owningUserUuid,
             null,
             $headers,
+            $timeoutSeconds,
         );
         if ($responseBody === null) {
             return null;
@@ -118,6 +121,7 @@ final class Http
         ?string $idempotencyKey = null,
         ?string $owningUserUuid = null,
         array $headers = [],
+        ?float $timeoutSeconds = null,
     ): mixed {
         $responseBody = self::readBody(
             $baseUrl,
@@ -131,6 +135,7 @@ final class Http
             $owningUserUuid,
             $contentType,
             $headers,
+            $timeoutSeconds,
         );
         if ($responseBody === null) {
             return null;
@@ -161,6 +166,7 @@ final class Http
         ?string $owningUserUuid,
         ?string $contentType = null,
         array $extraHeaders = [],
+        ?float $timeoutSeconds = null,
     ): ?string {
         $url = rtrim($baseUrl, "/") . $prefix . $path;
         $headers = $extraHeaders;
@@ -173,7 +179,7 @@ final class Http
         if ($owningUserUuid !== null && trim($owningUserUuid) !== "") {
             $headers["X-Custd-Owning-User-UUID"] = trim($owningUserUuid);
         }
-        return self::successBody(self::send($token, $transport, $method, $url, $body, $headers));
+        return self::successBody(self::send($token, $transport, $method, $url, $body, $headers, $timeoutSeconds));
     }
 
     /**
@@ -190,8 +196,9 @@ final class Http
         string $url,
         array|string|null $body,
         array $headers,
+        ?float $timeoutSeconds = null,
     ): array {
-        $result = self::send($token, $transport, $method, $url, $body, $headers);
+        $result = self::send($token, $transport, $method, $url, $body, $headers, $timeoutSeconds);
         $status = self::status($result);
         /** @var array{status:int, body:string, headers?:mixed} $result */
         return ['status' => $status, 'body' => $result['body'], 'headers' => self::headers($result)];
@@ -209,11 +216,15 @@ final class Http
         string $url,
         array|string|null $body,
         array $headers,
+        ?float $timeoutSeconds = null,
     ): mixed {
         $token = self::resolveToken($token);
-        return $transport
-            ? $transport($method, $url, $body, $token, $headers)
-            : self::curlRequest($method, $url, $body, $token, $headers);
+        if ($transport) {
+            return $timeoutSeconds !== null
+                ? $transport($method, $url, $body, $token, $headers, $timeoutSeconds)
+                : $transport($method, $url, $body, $token, $headers);
+        }
+        return self::curlRequest($method, $url, $body, $token, $headers, $timeoutSeconds);
     }
 
     /**
@@ -458,6 +469,7 @@ final class Http
         array|string|null $body,
         string $token,
         array $extraHeaders = [],
+        ?float $timeoutSeconds = null,
     ): array {
         $ch = curl_init($url);
         /** @var array<string, string> $responseHeaders */
@@ -467,11 +479,12 @@ final class Http
         foreach ($extraHeaders as $name => $value) {
             $headers[] = $name . ": " . $value;
         }
+        $timeoutMs = max(1, (int) round(($timeoutSeconds ?? self::DEFAULT_TIMEOUT_SECONDS) * 1000.0));
         $options = [
             CURLOPT_CUSTOMREQUEST => $method,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_TIMEOUT => 15,
+            CURLOPT_TIMEOUT_MS => $timeoutMs,
             CURLOPT_HEADERFUNCTION => MetadataRecorder::curlHeaderCollector($responseHeaders),
         ];
         if ($body !== null) {

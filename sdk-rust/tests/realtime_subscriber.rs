@@ -12,14 +12,15 @@ use tokio::net::TcpListener;
 use tokio::sync::oneshot;
 use tokio_tungstenite::accept_async;
 use tokio_tungstenite::tungstenite::Message;
+use tokio_tungstenite::tungstenite::protocol::CloseFrame;
+use tokio_tungstenite::tungstenite::protocol::frame::coding::CloseCode;
 
-fn rfc3339_from_now(offset: Duration) -> String {
-    let total_secs = SystemTime::now()
-        .checked_add(offset)
-        .unwrap()
+fn rfc3339_offset_secs(offset_secs: i64) -> String {
+    let now_secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .unwrap()
         .as_secs() as i64;
+    let total_secs = now_secs + offset_secs;
     let days = total_secs.div_euclid(86_400);
     let secs_of_day = total_secs.rem_euclid(86_400);
     let (year, month, day) = civil_from_days(days);
@@ -27,6 +28,10 @@ fn rfc3339_from_now(offset: Duration) -> String {
     let minute = (secs_of_day % 3600) / 60;
     let second = secs_of_day % 60;
     format!("{year:04}-{month:02}-{day:02}T{hour:02}:{minute:02}:{second:02}Z")
+}
+
+fn rfc3339_from_now(offset: Duration) -> String {
+    rfc3339_offset_secs(offset.as_secs() as i64)
 }
 
 fn civil_from_days(days_since_epoch: i64) -> (i64, u32, u32) {
@@ -108,14 +113,12 @@ async fn subscribes_receives_changes_renews_before_expiry_and_shuts_down_cleanly
         )
         .await;
 
-        // Wait for automatic renew at ~80% of 2s TTL (~1.6s).
+        // Wait for automatic renew at ~80% of 2s TTL.
         let renew = tokio::time::timeout(Duration::from_secs(5), read_json(&mut ws))
             .await
             .expect("expected renew frame before expiry");
-        assert_eq!(
-            renew,
-            json!({"type": "renew", "subscription": "s1", "grant": "v1.g2"})
-        );
+        assert_eq!(renew, json!({"type": "renew", "grant": "v1.g2"}));
+        assert!(renew.get("subscription").is_none());
         let _ = done_tx.send(());
 
         // Expect unsubscribe + close(1000) on shutdown.
@@ -273,6 +276,480 @@ async fn recovers_from_grant_expired_and_reconnects_after_drop() {
             change,
             ChannelChange {
                 channel: "run.7".to_owned(),
+                revision: Some(want_rev),
+            }
+        );
+    }
+
+    subscriber.close().await;
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn close_1008_clears_cached_grant_retries_with_fresh_grant_and_recovers() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        // Conn 1: refuse hello with 1008 -> client must clear cached grant and retry.
+        let (stream1, _) = listener.accept().await.unwrap();
+        let mut ws1 = accept_async(stream1).await.unwrap();
+        let hello1 = read_json(&mut ws1).await;
+        assert_eq!(hello1["grant"], "v1.g1");
+        ws1.send(Message::Close(Some(CloseFrame {
+            code: CloseCode::Policy,
+            reason: "refused".into(),
+        })))
+        .await
+        .unwrap();
+        drop(ws1);
+
+        // Conn 2: must carry a fresh grant v1.g2, succeed, and reset refused counter on ready.
+        let (stream2, _) = tokio::time::timeout(Duration::from_secs(3), listener.accept())
+            .await
+            .expect("expected reconnect after 1008")
+            .unwrap();
+        let mut ws2 = accept_async(stream2).await.unwrap();
+        let hello2 = read_json(&mut ws2).await;
+        assert_eq!(hello2["grant"], "v1.g2");
+        send_json(&mut ws2, json!({"type": "ready", "mode": "app"})).await;
+        let sub2 = read_json(&mut ws2).await;
+        assert_eq!(sub2["grant"], "v1.g2");
+        send_json(
+            &mut ws2,
+            json!({"type": "subscribed", "subscription": "s1", "revision": 10}),
+        )
+        .await;
+        let _ = tokio::time::timeout(Duration::from_secs(2), ws2.next()).await;
+    });
+
+    let grant_calls = Arc::new(AtomicUsize::new(0));
+    let grant_calls_clone = Arc::clone(&grant_calls);
+
+    let mut cfg = RealtimeChannelConfig::new(format!("ws://{addr}/api/v1/realtime"), "run.1008");
+    cfg.min_retry_ms = 20;
+    cfg.max_retry_ms = 50;
+
+    let mut subscriber = RealtimeChannelSubscriber::spawn(cfg, move || {
+        let count = grant_calls_clone.fetch_add(1, Ordering::SeqCst) + 1;
+        async move {
+            Ok::<_, &'static str>(AppRealtimeGrant {
+                token: format!("v1.g{count}"),
+                expires_at: rfc3339_from_now(Duration::from_secs(300)),
+            })
+        }
+    });
+
+    let change = tokio::time::timeout(Duration::from_secs(5), subscriber.recv())
+        .await
+        .expect("timed out waiting for recovery after 1008")
+        .expect("subscriber should not permanently abort on first 1008");
+    assert_eq!(
+        change,
+        ChannelChange {
+            channel: "run.1008".to_owned(),
+            revision: Some(10),
+        }
+    );
+    assert_eq!(grant_calls.load(Ordering::SeqCst), 2);
+
+    subscriber.close().await;
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn close_1008_stops_permanently_after_three_consecutive_retries() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let accepted_clone = Arc::clone(&accepted);
+
+    let server = tokio::spawn(async move {
+        // Expect 1 initial attempt + 3 retries = 4 total connections closed with 1008.
+        for expected_grant in 1..=4 {
+            let (stream, _) = tokio::time::timeout(Duration::from_secs(3), listener.accept())
+                .await
+                .expect("expected 1008 retry attempt")
+                .unwrap();
+            accepted_clone.fetch_add(1, Ordering::SeqCst);
+            let mut ws = accept_async(stream).await.unwrap();
+            let hello = read_json(&mut ws).await;
+            assert_eq!(hello["grant"], format!("v1.g{expected_grant}"));
+            ws.send(Message::Close(Some(CloseFrame {
+                code: CloseCode::Policy,
+                reason: "still refused".into(),
+            })))
+            .await
+            .unwrap();
+            drop(ws);
+        }
+        // Confirm no 5th connection arrives.
+        let extra = tokio::time::timeout(Duration::from_millis(200), listener.accept()).await;
+        assert!(
+            extra.is_err(),
+            "subscriber must stop after >3 consecutive 1008s"
+        );
+    });
+
+    let grant_calls = Arc::new(AtomicUsize::new(0));
+    let grant_calls_clone = Arc::clone(&grant_calls);
+
+    let mut cfg = RealtimeChannelConfig::new(format!("ws://{addr}/api/v1/realtime"), "run.refuse");
+    cfg.min_retry_ms = 10;
+    cfg.max_retry_ms = 30;
+
+    let mut subscriber = RealtimeChannelSubscriber::spawn(cfg, move || {
+        let count = grant_calls_clone.fetch_add(1, Ordering::SeqCst) + 1;
+        async move {
+            Ok::<_, &'static str>(AppRealtimeGrant {
+                token: format!("v1.g{count}"),
+                expires_at: rfc3339_from_now(Duration::from_secs(300)),
+            })
+        }
+    });
+
+    let next = tokio::time::timeout(Duration::from_secs(5), subscriber.recv())
+        .await
+        .expect("subscriber should terminate after exceeding MAX_REFUSED_RETRIES");
+    assert_eq!(next, None);
+    assert_eq!(accepted.load(Ordering::SeqCst), 4);
+    assert_eq!(grant_calls.load(Ordering::SeqCst), 4);
+
+    subscriber.close().await;
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn close_4001_and_1013_recover_and_resubscribe_cleanly() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        // Conn 1: subscribed -> close with 4001 (expired) -> must clear cached grant.
+        let (stream1, _) = listener.accept().await.unwrap();
+        let mut ws1 = accept_async(stream1).await.unwrap();
+        let hello1 = read_json(&mut ws1).await;
+        assert_eq!(hello1["grant"], "v1.g1");
+        send_json(&mut ws1, json!({"type": "ready", "mode": "app"})).await;
+        let _sub1 = read_json(&mut ws1).await;
+        send_json(
+            &mut ws1,
+            json!({"type": "subscribed", "subscription": "s1", "revision": 1}),
+        )
+        .await;
+        ws1.send(Message::Close(Some(CloseFrame {
+            code: CloseCode::from(4001),
+            reason: "grant expired".into(),
+        })))
+        .await
+        .unwrap();
+        drop(ws1);
+
+        // Conn 2: fresh grant v1.g2 -> subscribed -> close with 1013 (try again later).
+        let (stream2, _) = tokio::time::timeout(Duration::from_secs(3), listener.accept())
+            .await
+            .expect("expected reconnect after 4001")
+            .unwrap();
+        let mut ws2 = accept_async(stream2).await.unwrap();
+        let hello2 = read_json(&mut ws2).await;
+        assert_eq!(hello2["grant"], "v1.g2");
+        send_json(&mut ws2, json!({"type": "ready", "mode": "app"})).await;
+        let _sub2 = read_json(&mut ws2).await;
+        send_json(
+            &mut ws2,
+            json!({"type": "subscribed", "subscription": "s1", "revision": 2}),
+        )
+        .await;
+        ws2.send(Message::Close(Some(CloseFrame {
+            code: CloseCode::from(1013),
+            reason: "try again later".into(),
+        })))
+        .await
+        .unwrap();
+        drop(ws2);
+
+        // Conn 3: recovers cleanly after 1013.
+        let (stream3, _) = tokio::time::timeout(Duration::from_secs(3), listener.accept())
+            .await
+            .expect("expected reconnect after 1013")
+            .unwrap();
+        let mut ws3 = accept_async(stream3).await.unwrap();
+        let _hello3 = read_json(&mut ws3).await;
+        send_json(&mut ws3, json!({"type": "ready", "mode": "app"})).await;
+        let _sub3 = read_json(&mut ws3).await;
+        send_json(
+            &mut ws3,
+            json!({"type": "subscribed", "subscription": "s1", "revision": 3}),
+        )
+        .await;
+        let _ = tokio::time::timeout(Duration::from_secs(2), ws3.next()).await;
+    });
+
+    let grant_calls = Arc::new(AtomicUsize::new(0));
+    let grant_calls_clone = Arc::clone(&grant_calls);
+
+    let mut cfg = RealtimeChannelConfig::new(format!("ws://{addr}/api/v1/realtime"), "run.codes");
+    cfg.min_retry_ms = 20;
+    cfg.max_retry_ms = 60;
+
+    let mut subscriber = RealtimeChannelSubscriber::spawn(cfg, move || {
+        let count = grant_calls_clone.fetch_add(1, Ordering::SeqCst) + 1;
+        async move {
+            Ok::<_, &'static str>(AppRealtimeGrant {
+                token: format!("v1.g{count}"),
+                expires_at: rfc3339_from_now(Duration::from_secs(300)),
+            })
+        }
+    });
+
+    for want_rev in [1, 2, 3] {
+        let change = tokio::time::timeout(Duration::from_secs(5), subscriber.recv())
+            .await
+            .expect("timed out waiting for change")
+            .unwrap();
+        assert_eq!(
+            change,
+            ChannelChange {
+                channel: "run.codes".to_owned(),
+                revision: Some(want_rev),
+            }
+        );
+    }
+
+    subscriber.close().await;
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn failing_get_grant_retries_with_backoff_and_recovers() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        let (stream, _) = tokio::time::timeout(Duration::from_secs(3), listener.accept())
+            .await
+            .expect("expected connect once get_grant succeeds")
+            .unwrap();
+        let mut ws = accept_async(stream).await.unwrap();
+        let hello = read_json(&mut ws).await;
+        assert_eq!(hello["grant"], "v1.g3");
+        send_json(&mut ws, json!({"type": "ready", "mode": "app"})).await;
+        let sub = read_json(&mut ws).await;
+        assert_eq!(sub["grant"], "v1.g3");
+        send_json(
+            &mut ws,
+            json!({"type": "subscribed", "subscription": "s1", "revision": 11}),
+        )
+        .await;
+        let _ = tokio::time::timeout(Duration::from_secs(2), ws.next()).await;
+    });
+
+    let grant_calls = Arc::new(AtomicUsize::new(0));
+    let grant_calls_clone = Arc::clone(&grant_calls);
+
+    let mut cfg = RealtimeChannelConfig::new(format!("ws://{addr}/api/v1/realtime"), "run.retry");
+    cfg.min_retry_ms = 20;
+    cfg.max_retry_ms = 60;
+
+    let mut subscriber = RealtimeChannelSubscriber::spawn(cfg, move || {
+        let count = grant_calls_clone.fetch_add(1, Ordering::SeqCst) + 1;
+        async move {
+            if count < 3 {
+                return Err("transient grant backend failure");
+            }
+            Ok(AppRealtimeGrant {
+                token: format!("v1.g{count}"),
+                expires_at: rfc3339_from_now(Duration::from_secs(300)),
+            })
+        }
+    });
+
+    let change = tokio::time::timeout(Duration::from_secs(5), subscriber.recv())
+        .await
+        .expect("timed out waiting for recovery after get_grant failures")
+        .unwrap();
+    assert_eq!(
+        change,
+        ChannelChange {
+            channel: "run.retry".to_owned(),
+            revision: Some(11),
+        }
+    );
+    assert_eq!(grant_calls.load(Ordering::SeqCst), 3);
+
+    subscriber.close().await;
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn grant_refused_frame_backs_off_retries_and_recovers() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut ws = accept_async(stream).await.unwrap();
+        let hello = read_json(&mut ws).await;
+        assert_eq!(hello["grant"], "v1.g1");
+        send_json(&mut ws, json!({"type": "ready", "mode": "app"})).await;
+        let sub1 = read_json(&mut ws).await;
+        assert_eq!(sub1["grant"], "v1.g1");
+
+        // Refuse with grant_refused -> client must back off, fetch fresh grant v1.g2, and retry.
+        send_json(
+            &mut ws,
+            json!({"type": "refused", "subscription": "s1", "code": "grant_refused"}),
+        )
+        .await;
+        let sub2 = tokio::time::timeout(Duration::from_secs(3), read_json(&mut ws))
+            .await
+            .expect("expected subscribe retry on same socket after grant_refused");
+        assert_eq!(
+            sub2,
+            json!({"type": "subscribe", "subscription": "s1", "channel": "run.refused", "grant": "v1.g2"})
+        );
+        send_json(
+            &mut ws,
+            json!({"type": "subscribed", "subscription": "s1", "revision": 7}),
+        )
+        .await;
+        send_json(
+            &mut ws,
+            json!({"type": "channel.changed", "subscription": "s1", "channel": "run.refused", "revision": 8}),
+        )
+        .await;
+        let _ = tokio::time::timeout(Duration::from_secs(2), ws.next()).await;
+    });
+
+    let grant_calls = Arc::new(AtomicUsize::new(0));
+    let grant_calls_clone = Arc::clone(&grant_calls);
+
+    let mut cfg = RealtimeChannelConfig::new(format!("ws://{addr}/api/v1/realtime"), "run.refused");
+    cfg.min_retry_ms = 30;
+    cfg.max_retry_ms = 80;
+
+    let mut subscriber = RealtimeChannelSubscriber::spawn(cfg, move || {
+        let count = grant_calls_clone.fetch_add(1, Ordering::SeqCst) + 1;
+        async move {
+            Ok::<_, &'static str>(AppRealtimeGrant {
+                token: format!("v1.g{count}"),
+                expires_at: rfc3339_from_now(Duration::from_secs(300)),
+            })
+        }
+    });
+
+    for want_rev in [7, 8] {
+        let change = tokio::time::timeout(Duration::from_secs(5), subscriber.recv())
+            .await
+            .expect("timed out waiting for change after grant_refused")
+            .unwrap();
+        assert_eq!(
+            change,
+            ChannelChange {
+                channel: "run.refused".to_owned(),
+                revision: Some(want_rev),
+            }
+        );
+    }
+    assert_eq!(grant_calls.load(Ordering::SeqCst), 2);
+
+    subscriber.close().await;
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn expired_and_repeated_grant_expired_enforce_spin_backoff() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+
+    let server = tokio::spawn(async move {
+        let (stream, _) = listener.accept().await.unwrap();
+        let mut ws = accept_async(stream).await.unwrap();
+        let _hello = read_json(&mut ws).await;
+        send_json(&mut ws, json!({"type": "ready", "mode": "app"})).await;
+        let _sub1 = read_json(&mut ws).await;
+        send_json(
+            &mut ws,
+            json!({"type": "subscribed", "subscription": "s1", "revision": 1}),
+        )
+        .await;
+
+        // Grant is already expired (clock skew), so renew must wait >= 1s instead of spinning.
+        let before_renew = tokio::time::Instant::now();
+        let renew = tokio::time::timeout(Duration::from_secs(3), read_json(&mut ws))
+            .await
+            .expect("expected renew after spin backoff");
+        assert!(
+            before_renew.elapsed() >= Duration::from_millis(900),
+            "expected >= 1s backoff on zero-remaining grant, got {:?}",
+            before_renew.elapsed()
+        );
+        assert_eq!(renew["type"], "renew");
+
+        // Now send two back-to-back grant_expired frames: the second must enforce >= 1s backoff.
+        send_json(
+            &mut ws,
+            json!({"type": "refused", "subscription": "s1", "code": "grant_expired"}),
+        )
+        .await;
+        let _sub2 = tokio::time::timeout(Duration::from_secs(2), read_json(&mut ws))
+            .await
+            .expect("expected immediate first grant_expired resubscribe");
+
+        let before_repeat = tokio::time::Instant::now();
+        send_json(
+            &mut ws,
+            json!({"type": "refused", "subscription": "s1", "code": "grant_expired"}),
+        )
+        .await;
+        let _sub3 = tokio::time::timeout(Duration::from_secs(3), read_json(&mut ws))
+            .await
+            .expect("expected second grant_expired resubscribe after backoff");
+        assert!(
+            before_repeat.elapsed() >= Duration::from_millis(900),
+            "expected >= 1s backoff on repeated grant_expired, got {:?}",
+            before_repeat.elapsed()
+        );
+        send_json(
+            &mut ws,
+            json!({"type": "subscribed", "subscription": "s1", "revision": 2}),
+        )
+        .await;
+        let _ = tokio::time::timeout(Duration::from_secs(2), ws.next()).await;
+    });
+
+    let grant_calls = Arc::new(AtomicUsize::new(0));
+    let grant_calls_clone = Arc::clone(&grant_calls);
+
+    let mut cfg = RealtimeChannelConfig::new(format!("ws://{addr}/api/v1/realtime"), "run.skew");
+    cfg.min_retry_ms = 20;
+    cfg.max_retry_ms = 2000;
+
+    let mut subscriber = RealtimeChannelSubscriber::spawn(cfg, move || {
+        let count = grant_calls_clone.fetch_add(1, Ordering::SeqCst) + 1;
+        async move {
+            // First grant is already expired (clock skew); later grants are valid.
+            let expires_at = if count == 1 {
+                rfc3339_offset_secs(-60)
+            } else {
+                rfc3339_from_now(Duration::from_secs(300))
+            };
+            Ok::<_, &'static str>(AppRealtimeGrant {
+                token: format!("v1.g{count}"),
+                expires_at,
+            })
+        }
+    });
+
+    for want_rev in [1, 2] {
+        let change = tokio::time::timeout(Duration::from_secs(6), subscriber.recv())
+            .await
+            .expect("timed out waiting for change")
+            .unwrap();
+        assert_eq!(
+            change,
+            ChannelChange {
+                channel: "run.skew".to_owned(),
                 revision: Some(want_rev),
             }
         );

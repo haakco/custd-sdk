@@ -260,15 +260,27 @@ class AuthProjectAdminClient(AuthProjectCalls):
         environment_id: str,
         batch: AppRealtimePublishBatch,
         options: AdminRequestOptions | None = None,
+        *,
+        timeout: float | None = None,
     ) -> AppRealtimePublishResult:
         """Publish channel revision changes for the environment.
 
         Call it with the app's server credential holding ``apps.realtime.publish``.
+        Defaults to :data:`APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT` (capped by the
+        client's configured timeout) so publishing never blocks an app write.
         """
+        resolved_options: AdminRequestOptions = options.copy() if options is not None else {}
+        if timeout is not None:
+            if isinstance(timeout, bool) or timeout <= 0:
+                raise ValueError("custd: publish timeout must be positive")
+            resolved_options["timeout"] = float(timeout)
+        elif "timeout" not in resolved_options:
+            client_timeout = self._admin._client.timeout
+            resolved_options["timeout"] = min(client_timeout, APP_REALTIME_PUBLISH_DEFAULT_TIMEOUT)
         path = f"/api/v1/realtime/environments/{segment(environment_id)}/changes"
         return decode(
             AppRealtimePublishResult,
-            send(self._api, "POST", path, body=dict(batch), options=options),
+            send(self._api, "POST", path, body=dict(batch), options=resolved_options),
         )
 
     def create_app_realtime_grant(

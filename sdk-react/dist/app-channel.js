@@ -57,6 +57,7 @@ export function useChannel(channel, options) {
         let activeAbort;
         let currentMode = APP_CHANNEL_WATCH_MODES.connecting;
         let loaded;
+        let hasLoadError = false;
         setState(LOADING_STATE);
         const publishLoaded = () => {
             if (!loaded)
@@ -80,6 +81,8 @@ export function useChannel(channel, options) {
                 if (disposed)
                     return;
                 currentMode = watchState.mode;
+                if (hasLoadError)
+                    return;
                 if (loaded && watchState.lastRevision !== undefined) {
                     loaded = { ...loaded, revision: watchState.lastRevision };
                 }
@@ -96,6 +99,7 @@ export function useChannel(channel, options) {
                     const data = await loadRef.current(controller.signal);
                     if (disposed || seq !== requestSeq)
                         return;
+                    hasLoadError = false;
                     loaded = {
                         data,
                         lastUpdatedAt: new Date(),
@@ -106,6 +110,7 @@ export function useChannel(channel, options) {
                 catch (err) {
                     if (disposed || seq !== requestSeq || controller.signal.aborted)
                         return;
+                    hasLoadError = true;
                     const error = err instanceof Error ? err : new Error(String(err));
                     setState(loaded
                         ? loaded.revision === undefined

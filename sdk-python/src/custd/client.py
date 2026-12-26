@@ -1250,7 +1250,7 @@ class AdminClient(AdminCalls):
         if company and path.startswith(CLEANUP_JOBS_PATH):
             sent[EFFECTIVE_COMPANY_HEADER] = company
         url = self._client.base_url.removesuffix("/api/v1") + with_acting_company(company, path)
-        return self._transport(method, url, body, {**sent, **(headers or {})}, self._client.timeout)
+        return self._transport(method, url, body, {**sent, **(headers or {})}, self._option_timeout(options))
 
     def request(
         self,
@@ -1296,6 +1296,14 @@ class AdminClient(AdminCalls):
         if isinstance(owning_user_uuid, str) and owning_user_uuid.strip():
             headers["X-Custd-Owning-User-UUID"] = owning_user_uuid.strip()
         return headers
+
+    def _option_timeout(self, options: AdminRequestOptions | None) -> float:
+        override = (options or {}).get("timeout")
+        if override is None:
+            return self._client.timeout
+        if isinstance(override, bool) or override <= 0:
+            raise ValueError("custd: request timeout must be positive")
+        return float(override)
 
 
 class ProvisioningClient:
