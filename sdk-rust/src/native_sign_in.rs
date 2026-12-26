@@ -193,6 +193,10 @@ impl NativeSignIn {
         &self.native.client_id
     }
 
+    fn probe_account(&self) -> String {
+        format!("{}-probe", self.account())
+    }
+
     fn scopes(&self) -> Vec<String> {
         DEFAULT_SCOPES
             .iter()
@@ -287,8 +291,9 @@ impl NativeSignIn {
         let refresh_token = stored
             .refresh_token
             .clone()
+            .filter(|rt| !rt.is_empty())
             .ok_or_else(|| Error::InvalidInput("not signed in: call sign_in first".into()))?;
-        match self.refresh_stored(transport, &refresh_token)? {
+        match self.refresh_stored(transport, &stored, &refresh_token)? {
             RefreshOutcome::AccessToken(token) => Ok(token),
             RefreshOutcome::InvalidGrant => {
                 Err(map_refresh_error(DeviceRefreshError::InvalidGrant))
@@ -301,10 +306,14 @@ impl NativeSignIn {
             .refresh_lock
             .lock()
             .map_err(|_| Error::Transport("sign-in refresh lock poisoned".into()))?;
-        let Some(refresh_token) = self.stored_refresh_token()? else {
+        let Some(stored) = self.store.load(self.account())? else {
             return Ok(None);
         };
-        match self.refresh_stored(transport, &refresh_token)? {
+        let Some(refresh_token) = stored.refresh_token.as_deref().filter(|rt| !rt.is_empty())
+        else {
+            return Ok(None);
+        };
+        match self.refresh_stored(transport, &stored, refresh_token)? {
             RefreshOutcome::AccessToken(token) => Ok(Some(token)),
             RefreshOutcome::InvalidGrant => Ok(None),
         }
@@ -333,6 +342,7 @@ impl NativeSignIn {
     fn refresh_stored(
         &self,
         transport: &dyn Transport,
+        attempted: &StoredTokens,
         attempted_refresh_token: &str,
     ) -> Result<RefreshOutcome> {
         match self
@@ -342,11 +352,7 @@ impl NativeSignIn {
             Ok(token) => self.store_token(&token).map(RefreshOutcome::AccessToken),
             Err(DeviceRefreshError::InvalidGrant) => {
                 if let Some(reloaded) = self.store.load(self.account())? {
-                    let rotated = reloaded
-                        .refresh_token
-                        .as_deref()
-                        .is_some_and(|rt| !rt.is_empty() && rt != attempted_refresh_token);
-                    if rotated || !self.expiring(&reloaded) {
+                    if self.was_refreshed_elsewhere(attempted, &reloaded) {
                         return Ok(RefreshOutcome::AccessToken(reloaded.access_token));
                     }
                     if reloaded.refresh_token.as_deref() == Some(attempted_refresh_token) {
@@ -359,11 +365,18 @@ impl NativeSignIn {
         }
     }
 
-    fn stored_refresh_token(&self) -> Result<Option<String>> {
-        Ok(self
-            .store
-            .load(self.account())?
-            .and_then(|stored| stored.refresh_token))
+    fn was_refreshed_elsewhere(&self, attempted: &StoredTokens, reloaded: &StoredTokens) -> bool {
+        if reloaded.access_token.is_empty() {
+            return false;
+        }
+        let rotated = reloaded
+            .refresh_token
+            .as_deref()
+            .is_some_and(|rt| !rt.is_empty() && Some(rt) != attempted.refresh_token.as_deref());
+        if rotated {
+            return true;
+        }
+        reloaded.access_token != attempted.access_token && !self.expiring(reloaded)
     }
 
     fn expiring(&self, stored: &StoredTokens) -> bool {
@@ -387,21 +400,18 @@ impl NativeSignIn {
     }
 
     /// Fails before any browser opens when this machine has no usable credential store, so
-    /// a sign-in never ends with a token that has nowhere safe to live.
+    /// a sign-in never ends with a token that has nowhere safe to live. Uses a dedicated
+    /// probe entry so probing never touches or overwrites a concurrent login.
     fn probe_store(&self) -> Result<()> {
-        // Read first, then prove a write lands, then put the previous credential back (or
-        // remove the probe when there was none), so probing never eats a live session.
-        let previous = self.store.load(self.account())?;
+        let probe_account = self.probe_account();
+        let _ = self.store.load(&probe_account)?;
         let probe = StoredTokens {
             access_token: "probe".into(),
             refresh_token: None,
             expires_at_unix: 0,
         };
-        self.store.save(self.account(), &probe)?;
-        match previous {
-            Some(previous) => self.store.save(self.account(), &previous),
-            None => self.store.clear(self.account()),
-        }
+        self.store.save(&probe_account, &probe)?;
+        self.store.clear(&probe_account)
     }
 }
 

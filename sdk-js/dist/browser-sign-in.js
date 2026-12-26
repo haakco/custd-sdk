@@ -281,7 +281,9 @@ export class BrowserSignIn {
         }
     }
     wasRefreshedElsewhere(attempted, latest) {
-        if (latest.refreshToken !== undefined && latest.refreshToken !== attempted.refreshToken)
+        if (!latest.accessToken)
+            return false;
+        if (latest.refreshToken && latest.refreshToken !== attempted.refreshToken)
             return true;
         return latest.accessToken !== attempted.accessToken && latest.expiresAtMs - EXPIRY_SKEW_MS > this.now();
     }

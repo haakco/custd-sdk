@@ -9,7 +9,7 @@ var __classPrivateFieldSet = (this && this.__classPrivateFieldSet) || function (
     if (typeof state === "function" ? receiver !== state || !f : !state.has(receiver)) throw new TypeError("Cannot write private member to an object whose class did not declare it");
     return (kind === "a" ? f.call(receiver, value) : f ? f.value = value : state.set(receiver, value)), value;
 };
-var _MemoryNativeTokenStore_entries, _KeychainNativeTokenStore_instances, _KeychainNativeTokenStore_service, _KeychainNativeTokenStore_entry, _NativeSignIn_instances, _NativeSignIn_native, _NativeSignIn_store, _NativeSignIn_fetch, _NativeSignIn_now, _NativeSignIn_scopes, _NativeSignIn_timeoutMs, _NativeSignIn_refreshing, _NativeSignIn_account, _NativeSignIn_expiring, _NativeSignIn_refresh, _NativeSignIn_wasRefreshedElsewhere, _NativeSignIn_storeToken, _NativeSignIn_probeStore, _NativeSignIn_signInBrowser, _NativeSignIn_getJson, _NativeSignIn_postForm;
+var _MemoryNativeTokenStore_entries, _KeychainNativeTokenStore_instances, _KeychainNativeTokenStore_service, _KeychainNativeTokenStore_entry, _NativeSignIn_instances, _NativeSignIn_native, _NativeSignIn_store, _NativeSignIn_fetch, _NativeSignIn_now, _NativeSignIn_scopes, _NativeSignIn_timeoutMs, _NativeSignIn_refreshing, _NativeSignIn_account, _NativeSignIn_expiring, _NativeSignIn_refresh, _NativeSignIn_probeAccount, _NativeSignIn_wasRefreshedElsewhere, _NativeSignIn_storeToken, _NativeSignIn_probeStore, _NativeSignIn_signInBrowser, _NativeSignIn_getJson, _NativeSignIn_postForm;
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 /** Tokens in process memory. Explicit opt-in only, for tests and embeddings that own storage. */
@@ -218,8 +218,12 @@ _NativeSignIn_native = new WeakMap(), _NativeSignIn_store = new WeakMap(), _Nati
         }
         throw error;
     }
+}, _NativeSignIn_probeAccount = function _NativeSignIn_probeAccount() {
+    return `${__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this)}-probe`;
 }, _NativeSignIn_wasRefreshedElsewhere = function _NativeSignIn_wasRefreshedElsewhere(attempted, latest) {
-    if (latest.refreshToken !== undefined && latest.refreshToken !== attempted.refreshToken)
+    if (!latest.accessToken)
+        return false;
+    if (latest.refreshToken && latest.refreshToken !== attempted.refreshToken)
         return true;
     return latest.accessToken !== attempted.accessToken && !__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_expiring).call(this, latest);
 }, _NativeSignIn_storeToken = async function _NativeSignIn_storeToken(token) {
@@ -231,17 +235,16 @@ _NativeSignIn_native = new WeakMap(), _NativeSignIn_store = new WeakMap(), _Nati
     await __classPrivateFieldGet(this, _NativeSignIn_store, "f").save(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this), stored);
     return stored.accessToken;
 }, _NativeSignIn_probeStore = 
-/** Fails before any browser opens when there is no usable credential store. */
+/**
+ * Fails before any browser opens when there is no usable credential store. Uses a
+ * dedicated probe entry so probing never touches or overwrites a concurrent login.
+ */
 async function _NativeSignIn_probeStore() {
-    const previous = await __classPrivateFieldGet(this, _NativeSignIn_store, "f").load(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this));
+    const probeAccount = __classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_probeAccount).call(this);
+    await __classPrivateFieldGet(this, _NativeSignIn_store, "f").load(probeAccount);
     const probe = { accessToken: "probe", expiresAtMs: 0 };
-    await __classPrivateFieldGet(this, _NativeSignIn_store, "f").save(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this), probe);
-    if (previous) {
-        await __classPrivateFieldGet(this, _NativeSignIn_store, "f").save(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this), previous);
-    }
-    else {
-        await __classPrivateFieldGet(this, _NativeSignIn_store, "f").clear(__classPrivateFieldGet(this, _NativeSignIn_instances, "m", _NativeSignIn_account).call(this));
-    }
+    await __classPrivateFieldGet(this, _NativeSignIn_store, "f").save(probeAccount, probe);
+    await __classPrivateFieldGet(this, _NativeSignIn_store, "f").clear(probeAccount);
 }, _NativeSignIn_signInBrowser = async function _NativeSignIn_signInBrowser(announce) {
     let expectedState = "";
     let resolveCallback;

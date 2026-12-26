@@ -285,8 +285,13 @@ export class NativeSignIn {
     }
   }
 
+  #probeAccount(): string {
+    return `${this.#account()}-probe`;
+  }
+
   #wasRefreshedElsewhere(attempted: NativeStoredTokens, latest: NativeStoredTokens): boolean {
-    if (latest.refreshToken !== undefined && latest.refreshToken !== attempted.refreshToken) return true;
+    if (!latest.accessToken) return false;
+    if (latest.refreshToken && latest.refreshToken !== attempted.refreshToken) return true;
     return latest.accessToken !== attempted.accessToken && !this.#expiring(latest);
   }
 
@@ -300,16 +305,16 @@ export class NativeSignIn {
     return stored.accessToken;
   }
 
-  /** Fails before any browser opens when there is no usable credential store. */
+  /**
+   * Fails before any browser opens when there is no usable credential store. Uses a
+   * dedicated probe entry so probing never touches or overwrites a concurrent login.
+   */
   async #probeStore(): Promise<void> {
-    const previous = await this.#store.load(this.#account());
+    const probeAccount = this.#probeAccount();
+    await this.#store.load(probeAccount);
     const probe: NativeStoredTokens = { accessToken: "probe", expiresAtMs: 0 };
-    await this.#store.save(this.#account(), probe);
-    if (previous) {
-      await this.#store.save(this.#account(), previous);
-    } else {
-      await this.#store.clear(this.#account());
-    }
+    await this.#store.save(probeAccount, probe);
+    await this.#store.clear(probeAccount);
   }
 
   async #signInBrowser(announce: (authorizationUrl: string) => void): Promise<string> {

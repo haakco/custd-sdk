@@ -6,8 +6,10 @@ const MAX_RETRY_MS = 30000;
 const GRANT_RENEW_FRACTION = 0.8;
 /** Minimum remaining lifetime required before reusing a cached grant on reconnect. */
 const GRANT_REUSE_MARGIN_MS = 1000;
-/** The server refused the hello or the frame: retrying cannot help until the page reloads. */
+/** The server refused the hello or the frame (e.g. expired or revoked grant). */
 const CLOSE_REFUSED = 1008;
+/** Bounded retries after a 1008 close (with fresh grant fetch) before permanently giving up. */
+const MAX_REFUSED_RETRIES = 3;
 export class AppPushChannel {
     constructor(url, createSocket, random = Math.random) {
         this.url = url;
@@ -16,6 +18,8 @@ export class AppPushChannel {
         this.entries = new Map();
         this.ready = false;
         this.refused = false;
+        this.refusedRetries = 0;
+        this.forceFreshHello = false;
         this.retries = 0;
         this.connectingGrant = false;
         this.nextName = 0;
@@ -34,6 +38,11 @@ export class AppPushChannel {
             active: true,
         };
         this.entries.set(entry.name, entry);
+        if (this.refused) {
+            this.refused = false;
+            this.refusedRetries = 0;
+            this.retries = 0;
+        }
         if (this.ready)
             void this.subscribeChannel(entry);
         else
@@ -53,26 +62,42 @@ export class AppPushChannel {
     connect() {
         if (this.socket || this.retryTimer || this.refused || this.entries.size === 0 || this.connectingGrant)
             return;
-        const seed = this.firstChannelEntry();
-        if (!seed)
-            return;
         this.connectingGrant = true;
-        void this.ensureGrant(seed, false).then((grant) => {
+        void this.acquireHelloGrant().then((picked) => {
             this.connectingGrant = false;
             if (this.entries.size === 0 || this.socket || this.refused)
                 return;
-            if (!seed.active) {
-                this.connect();
-                return;
-            }
-            if (!grant) {
+            if (!picked) {
                 for (const entry of this.entries.values())
                     entry.events.pushed(false);
                 this.scheduleReconnect();
                 return;
             }
-            this.openSocket({ type: "hello", mode: "app", grant: grant.token });
+            if (!picked.entry.active) {
+                this.connect();
+                return;
+            }
+            this.helloEntry = picked.entry;
+            this.openSocket({ type: "hello", mode: "app", grant: picked.grant.token });
         });
+    }
+    async acquireHelloGrant() {
+        const forceFresh = this.forceFreshHello;
+        const tried = new Set();
+        while (!this.refused && !this.socket && this.entries.size > 0) {
+            const candidate = this.orderedEntries().find((entry) => entry.active && !tried.has(entry.name));
+            if (!candidate)
+                return undefined;
+            tried.add(candidate.name);
+            this.lastSeedName = candidate.name;
+            const grant = await this.ensureGrant(candidate, forceFresh);
+            if (this.refused || this.socket || this.entries.size === 0)
+                return undefined;
+            if (grant && candidate.active) {
+                return { entry: candidate, grant };
+            }
+        }
+        return undefined;
     }
     openSocket(helloFrame) {
         let socket;
@@ -96,7 +121,11 @@ export class AppPushChannel {
         this.connectingGrant = false;
         const socket = this.socket;
         this.socket = undefined;
+        this.helloEntry = undefined;
         this.ready = false;
+        this.refused = false;
+        this.refusedRetries = 0;
+        this.forceFreshHello = false;
         this.retries = 0;
         socket?.close(1000, "no watched channels");
     }
@@ -107,6 +136,8 @@ export class AppPushChannel {
         if (frame.type === "ready") {
             this.ready = true;
             this.retries = 0;
+            this.refusedRetries = 0;
+            this.forceFreshHello = false;
             for (const entry of this.entries.values()) {
                 void this.subscribeChannel(entry);
             }
@@ -235,15 +266,26 @@ export class AppPushChannel {
     closed(socket, code) {
         if (this.socket !== socket)
             return;
+        const helloEntry = this.helloEntry;
         this.socket = undefined;
+        this.helloEntry = undefined;
         this.ready = false;
         for (const entry of this.entries.values()) {
             this.clearChannelTimers(entry);
             entry.events.pushed(false);
         }
         if (code === CLOSE_REFUSED) {
-            this.refused = true;
-            return;
+            if (helloEntry)
+                helloEntry.grant = undefined;
+            for (const entry of this.entries.values()) {
+                entry.grant = undefined;
+            }
+            this.forceFreshHello = true;
+            this.refusedRetries += 1;
+            if (this.refusedRetries > MAX_REFUSED_RETRIES) {
+                this.refused = true;
+                return;
+            }
         }
         this.scheduleReconnect();
     }
@@ -281,11 +323,15 @@ export class AppPushChannel {
         this.clearRenewTimer(entry);
         this.clearGrantRetryTimer(entry);
     }
-    firstChannelEntry() {
-        for (const entry of this.entries.values()) {
-            return entry;
-        }
-        return undefined;
+    orderedEntries() {
+        const list = [...this.entries.values()];
+        if (list.length <= 1 || this.lastSeedName === undefined)
+            return list;
+        const idx = list.findIndex((entry) => entry.name === this.lastSeedName);
+        if (idx === -1)
+            return list;
+        const start = (idx + 1) % list.length;
+        return [...list.slice(start), ...list.slice(0, start)];
     }
     sendFrame(frame) {
         if (this.socket?.readyState === OPEN)

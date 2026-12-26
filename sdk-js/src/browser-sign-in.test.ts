@@ -368,6 +368,27 @@ describe("BrowserSignIn state", () => {
     expect(restored.state).toEqual({ status: SIGN_IN_STATUSES.signedIn, session: rotatedSession });
     expect(signIn.currentSession()).toEqual(rotatedSession);
   });
+
+  it("clears an unexpired session on invalid_grant when no other tab replaced it", async () => {
+    const unexpiredRevoked = {
+      accessToken: "unexpired-but-revoked",
+      tokenType: "bearer",
+      expiresAtMs: 2_000_000,
+      refreshToken: "refresh-revoked",
+      scopes: ["openid"],
+    };
+    const fetchMock = vi.fn().mockResolvedValueOnce(tokenResponse({ error: "invalid_grant" }, 400));
+    const { signIn, storage } = setup(fetchMock);
+    storage.setItem("custd:sign-in:app-client:session", JSON.stringify(unexpiredRevoked));
+
+    await expect(signIn.refreshSession()).rejects.toMatchObject({
+      code: SIGN_IN_ERROR_CODES.tokenRequestFailed,
+      oauthError: "invalid_grant",
+      status: 400,
+    });
+    expect(signIn.currentSession()).toBeNull();
+    expect(signIn.getState()).toEqual({ status: SIGN_IN_STATUSES.signedOut });
+  });
 });
 
 describe("signInConfigFromDiscovery", () => {
