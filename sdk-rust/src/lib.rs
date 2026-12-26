@@ -166,7 +166,7 @@ pub use http_endpoint_timing::{
     status_class_from_code,
 };
 pub use native_sign_in::{
-    KeyringTokenStore, MemoryTokenStore, NativeSignIn, StoredTokens, TokenStore,
+    KeyringTokenStore, MemoryTokenStore, NativeSignIn, StoredTokens, TokenStore, TokenStoreLock,
 };
 pub use org_db_router::{
     DEFAULT_HOSTING_DATABASE_CREDENTIALS_DIR, DEFAULT_ORG_DB_IDLE_TTL,

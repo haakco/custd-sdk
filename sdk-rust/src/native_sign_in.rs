@@ -12,13 +12,16 @@
 //! error before any browser opens instead of a credential silently kept in memory.
 
 use std::collections::HashMap;
+use std::fmt;
 use std::net::Ipv4Addr;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 mod credential_entries;
+mod credential_lock;
 
 use credential_entries::CredentialEntries;
+pub use credential_lock::TokenStoreLock;
 use serde::{Deserialize, Serialize};
 
 use crate::browser_login::BrowserLogin;
@@ -36,12 +39,70 @@ const DEFAULT_SCOPES: [&str; 3] = ["openid", "profile", "offline_access"];
 
 /// Tokens for one native client, as stored. The access token is short-lived; the refresh
 /// token rotates on every exchange, so the stored copy is always the newest one.
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Clone, Serialize, Deserialize)]
 pub struct StoredTokens {
     pub access_token: String,
     pub refresh_token: Option<String>,
     /// Unix seconds at which the access token expires.
     pub expires_at_unix: u64,
+}
+
+impl fmt::Debug for StoredTokens {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("StoredTokens")
+            .field("access_token", &"<redacted>")
+            .field(
+                "refresh_token",
+                &self.refresh_token.as_ref().map(|_| "<redacted>"),
+            )
+            .field("expires_at_unix", &self.expires_at_unix)
+            .finish()
+    }
+}
+
+/// The credential-store format every Custd SDK shares.
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SharedCredential<'a> {
+    access_token: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    refresh_token: Option<&'a str>,
+    /// Whole Unix seconds.
+    expires_at: u64,
+}
+
+/// Reads [`SharedCredential`] and what each SDK stored up to v3.203.0: JavaScript kept
+/// milliseconds, Python kept fractions of a second and this crate used its own names.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct StoredCredential {
+    #[serde(alias = "access_token")]
+    access_token: String,
+    #[serde(alias = "refresh_token")]
+    refresh_token: Option<String>,
+    #[serde(alias = "expires_at_unix")]
+    expires_at: Option<f64>,
+    expires_at_ms: Option<f64>,
+}
+
+fn encode_credential(tokens: &StoredTokens) -> serde_json::Result<String> {
+    serde_json::to_string(&SharedCredential {
+        access_token: &tokens.access_token,
+        refresh_token: tokens.refresh_token.as_deref(),
+        expires_at: tokens.expires_at_unix,
+    })
+}
+
+/// A credential that cannot be read counts as signed out: the next sign-in replaces it.
+fn decode_credential(encoded: &str) -> Option<StoredTokens> {
+    let stored: StoredCredential = serde_json::from_str(encoded).ok()?;
+    let from_ms = stored.expires_at_ms.map(|ms| ms / 1000.0);
+    let expires_at = stored.expires_at.or(from_ms)?;
+    (!stored.access_token.is_empty()).then(|| StoredTokens {
+        access_token: stored.access_token,
+        refresh_token: stored.refresh_token.filter(|token| !token.is_empty()),
+        expires_at_unix: expires_at as u64,
+    })
 }
 
 /// Where native sign-in keeps its tokens. The default is the operating system's credential
@@ -50,6 +111,14 @@ pub trait TokenStore: Send + Sync {
     fn load(&self, account: &str) -> Result<Option<StoredTokens>>;
     fn save(&self, account: &str, tokens: &StoredTokens) -> Result<()>;
     fn clear(&self, account: &str) -> Result<()>;
+
+    /// Waits a bounded time for the account's lock. [`NativeSignIn`] holds it while it reads the
+    /// login, exchanges its refresh token and saves the answer, so no other session does the
+    /// same at that moment. The default covers this process only; a store that wraps another
+    /// one passes the call on.
+    fn lock_account(&self, account: &str) -> Result<TokenStoreLock> {
+        TokenStoreLock::in_process(account)
+    }
 }
 
 /// Tokens in the operating system's credential store (macOS Keychain, Windows Credential
@@ -105,15 +174,13 @@ impl CredentialEntries for KeyringTokenStore {
 
 impl TokenStore for KeyringTokenStore {
     fn load(&self, account: &str) -> Result<Option<StoredTokens>> {
-        credential_entries::load(self, account)
-            .map_err(|error| Error::Transport(format!("read the credential store: {error}")))?
-            .map(|encoded| serde_json::from_str(&encoded))
-            .transpose()
-            .map_err(|error| Error::Decode(format!("stored sign-in credential: {error}")))
+        let encoded = credential_entries::load(self, account)
+            .map_err(|error| Error::Transport(format!("read the credential store: {error}")))?;
+        Ok(encoded.as_deref().and_then(decode_credential))
     }
 
     fn save(&self, account: &str, tokens: &StoredTokens) -> Result<()> {
-        let encoded = serde_json::to_string(tokens)
+        let encoded = encode_credential(tokens)
             .map_err(|error| Error::InvalidInput(format!("encode sign-in credential: {error}")))?;
         credential_entries::save(self, account, &encoded).map_err(|error| {
             Error::Transport(format!(
@@ -125,6 +192,11 @@ impl TokenStore for KeyringTokenStore {
     fn clear(&self, account: &str) -> Result<()> {
         credential_entries::clear(self, account)
             .map_err(|error| Error::Transport(format!("clear the credential store: {error}")))
+    }
+
+    /// The lock that every Custd SDK on this machine shares for the account.
+    fn lock_account(&self, account: &str) -> Result<TokenStoreLock> {
+        TokenStoreLock::shared(&self.service, account)
     }
 }
 
@@ -168,7 +240,6 @@ impl TokenStore for MemoryTokenStore {
 pub struct NativeSignIn {
     native: HostedNativeSignIn,
     store: Arc<dyn TokenStore>,
-    refresh_lock: Mutex<()>,
 }
 
 impl NativeSignIn {
@@ -192,11 +263,7 @@ impl NativeSignIn {
 
     /// Builds the session from an already-read native registration.
     pub fn from_native(native: HostedNativeSignIn, store: Arc<dyn TokenStore>) -> Self {
-        Self {
-            native,
-            store,
-            refresh_lock: Mutex::new(()),
-        }
+        Self { native, store }
     }
 
     /// The published native registration this session signs in with.
@@ -242,9 +309,15 @@ impl NativeSignIn {
         clock: &dyn crate::device::Clock,
         announce: impl FnOnce(&crate::DeviceInstructions),
     ) -> Result<String> {
-        self.probe_store()?;
-        let token = self.device_login().run_with(transport, clock, announce)?;
-        self.store_token(&token)
+        {
+            let _lock = self.store.lock_account(self.account())?;
+            self.probe_store()?;
+        }
+        let published_endpoint = Some(self.native.device_endpoint.as_str());
+        let token = self
+            .device_login()
+            .run_with(transport, clock, published_endpoint, announce)?;
+        self.store_sign_in(&token)
     }
 
     fn sign_in_with(
@@ -252,7 +325,6 @@ impl NativeSignIn {
         transport: &dyn Transport,
         announce_url: impl FnOnce(&str),
     ) -> Result<String> {
-        self.probe_store()?;
         if let Some(access_token) = self.try_refresh_for_sign_in(transport)? {
             return Ok(access_token);
         }
@@ -272,7 +344,7 @@ impl NativeSignIn {
             std::time::Duration::from_secs(180),
             announce_url,
         )?;
-        self.store_token(&token)
+        self.store_sign_in(&token)
     }
 
     /// The current access token, refreshed first when it is expired or about to be.
@@ -287,19 +359,11 @@ impl NativeSignIn {
                 return Ok(stored.access_token);
             }
         } else {
-            return Err(Error::InvalidInput(
-                "not signed in: call sign_in first".into(),
-            ));
+            return Err(not_signed_in());
         }
-        let _guard = self
-            .refresh_lock
-            .lock()
-            .map_err(|_| Error::Transport("sign-in refresh lock poisoned".into()))?;
-        // Another caller in this process may have refreshed while this one waited.
-        let stored = self
-            .store
-            .load(self.account())?
-            .ok_or_else(|| Error::InvalidInput("not signed in: call sign_in first".into()))?;
+        let _lock = self.store.lock_account(self.account())?;
+        // Another session may have refreshed or signed out while this one waited.
+        let stored = self.store.load(self.account())?.ok_or_else(not_signed_in)?;
         if !self.expiring(&stored) {
             return Ok(stored.access_token);
         }
@@ -307,20 +371,19 @@ impl NativeSignIn {
             .refresh_token
             .clone()
             .filter(|rt| !rt.is_empty())
-            .ok_or_else(|| Error::InvalidInput("not signed in: call sign_in first".into()))?;
+            .ok_or_else(not_signed_in)?;
         match self.refresh_stored(transport, &stored, &refresh_token)? {
             RefreshOutcome::AccessToken(token) => Ok(token),
             RefreshOutcome::InvalidGrant => {
                 Err(map_refresh_error(DeviceRefreshError::InvalidGrant))
             }
+            RefreshOutcome::SignedOut => Err(not_signed_in()),
         }
     }
 
     fn try_refresh_for_sign_in(&self, transport: &dyn Transport) -> Result<Option<String>> {
-        let _guard = self
-            .refresh_lock
-            .lock()
-            .map_err(|_| Error::Transport("sign-in refresh lock poisoned".into()))?;
+        let _lock = self.store.lock_account(self.account())?;
+        self.probe_store()?;
         let Some(stored) = self.store.load(self.account())? else {
             return Ok(None);
         };
@@ -330,7 +393,7 @@ impl NativeSignIn {
         };
         match self.refresh_stored(transport, &stored, refresh_token)? {
             RefreshOutcome::AccessToken(token) => Ok(Some(token)),
-            RefreshOutcome::InvalidGrant => Ok(None),
+            RefreshOutcome::InvalidGrant | RefreshOutcome::SignedOut => Ok(None),
         }
     }
 
@@ -342,6 +405,7 @@ impl NativeSignIn {
     /// Signs out: clears the stored credential. The refresh token can no longer be used,
     /// and ending the provider's session is the ordinary end-session redirect, not this.
     pub fn sign_out(&self) -> Result<()> {
+        let _lock = self.store.lock_account(self.account())?;
         self.store.clear(self.account())
     }
 
@@ -354,30 +418,42 @@ impl NativeSignIn {
         }
     }
 
+    /// Exchanges the attempted login's refresh token, with the lock held. The answer is saved
+    /// only over that same login: a version of this SDK without the lock may have signed out or
+    /// signed in meanwhile.
     fn refresh_stored(
         &self,
         transport: &dyn Transport,
         attempted: &StoredTokens,
         attempted_refresh_token: &str,
     ) -> Result<RefreshOutcome> {
-        match self
+        let refreshed = match self
             .device_login()
             .refresh_with(transport, attempted_refresh_token)
         {
-            Ok(token) => self.store_token(&token).map(RefreshOutcome::AccessToken),
-            Err(DeviceRefreshError::InvalidGrant) => {
-                if let Some(reloaded) = self.store.load(self.account())? {
-                    if self.was_refreshed_elsewhere(attempted, &reloaded) {
-                        return Ok(RefreshOutcome::AccessToken(reloaded.access_token));
-                    }
-                    if reloaded.refresh_token.as_deref() == Some(attempted_refresh_token) {
-                        self.store.clear(self.account())?;
-                    }
-                }
-                Ok(RefreshOutcome::InvalidGrant)
-            }
-            Err(error) => Err(map_refresh_error(error)),
+            Ok(token) => Some(token),
+            Err(DeviceRefreshError::InvalidGrant) => None,
+            Err(error) => return Err(map_refresh_error(error)),
+        };
+        let latest = self.store.load(self.account())?;
+        let unchanged = latest
+            .as_ref()
+            .is_some_and(|latest| latest.refresh_token.as_deref() == Some(attempted_refresh_token));
+        if let Some(token) = refreshed.as_ref().filter(|_| unchanged) {
+            return self.store_token(token).map(RefreshOutcome::AccessToken);
         }
+        if let Some(latest) =
+            latest.filter(|latest| self.was_refreshed_elsewhere(attempted, latest))
+        {
+            return Ok(RefreshOutcome::AccessToken(latest.access_token));
+        }
+        if refreshed.is_some() {
+            return Ok(RefreshOutcome::SignedOut);
+        }
+        if unchanged {
+            self.store.clear(self.account())?;
+        }
+        Ok(RefreshOutcome::InvalidGrant)
     }
 
     fn was_refreshed_elsewhere(&self, attempted: &StoredTokens, reloaded: &StoredTokens) -> bool {
@@ -399,6 +475,12 @@ impl NativeSignIn {
             .duration_since(UNIX_EPOCH)
             .unwrap_or_default();
         Duration::from_secs(stored.expires_at_unix) <= now + REFRESH_SKEW
+    }
+
+    /// Stores the login of a finished browser or device sign-in.
+    fn store_sign_in(&self, token: &DeviceToken) -> Result<String> {
+        let _lock = self.store.lock_account(self.account())?;
+        self.store_token(token)
     }
 
     fn store_token(&self, token: &DeviceToken) -> Result<String> {
@@ -433,6 +515,12 @@ impl NativeSignIn {
 enum RefreshOutcome {
     AccessToken(String),
     InvalidGrant,
+    /// Someone signed out while the exchange was running.
+    SignedOut,
+}
+
+fn not_signed_in() -> Error {
+    Error::InvalidInput("not signed in: call sign_in first".into())
 }
 
 fn map_refresh_error(error: DeviceRefreshError) -> Error {
