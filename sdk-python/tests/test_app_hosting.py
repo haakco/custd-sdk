@@ -296,12 +296,14 @@ class AppHostingBucketVersioningTest(unittest.TestCase):
             "server": {
                 "repositorySelectionUuid": "sel-1",
                 "runtime": "node",
+                "installCommand": ["npx", "--yes", "pnpm@12.18.0", "install", "--frozen-lockfile"],
                 "runCommand": ["node", "server.js"],
                 "healthPath": "/health",
                 "resources": {"cpuRequestMillicores": 100, "memoryRequestMib": 128},
                 "port": 8080,
             },
         }
+        self.assertEqual(5, len(decl["server"]["installCommand"]))
         self.assertEqual("enabled", decl["bucket"]["versioning"])
         self.assertEqual(30, decl["bucket"]["noncurrentRetentionDays"])
 

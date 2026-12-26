@@ -14,6 +14,13 @@ declare module "node:fs" {
   export function writeFileSync(path: string, data: string | Uint8Array, options?: { mode?: number }): void;
 }
 
+declare module "node:buffer" {
+  export const Buffer: {
+    byteLength(text: string): number;
+    from(text: string, encoding?: "utf8" | "base64"): { toString(encoding?: "utf8" | "base64"): string };
+  };
+}
+
 declare module "node:os" {
   export function tmpdir(): string;
 }

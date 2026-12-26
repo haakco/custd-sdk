@@ -51,8 +51,13 @@ const CLOSE_REFUSED = 1008;
 const CLOSE_TRY_AGAIN_LATER = 1013;
 /** The grant expired or the connection reached its maximum lifetime; fetch fresh grants and reconnect. */
 const CLOSE_EXPIRED = 4001;
-/** Bounded retries after a 1008 close (with fresh grant fetch) before permanently giving up. */
+/** Quick retries after a 1008 close (each with a fresh grant) before retrying slowly. */
 const MAX_REFUSED_RETRIES = 3;
+/** The wait between tries once the quick retries are used up: a random time in this range. */
+const MIN_REFUSED_RETRY_MS = 2 * 60_000;
+const MAX_REFUSED_RETRY_MS = 5 * 60_000;
+/** How long a subscribed connection must stay open before its earlier failures are forgotten. */
+const STABLE_CONNECTION_MS = 10_000;
 
 type ChannelEntry = {
   name: string;
@@ -77,6 +82,7 @@ export class AppPushChannel {
   private lastSeedName: string | undefined;
   private retries = 0;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
+  private stableTimer: ReturnType<typeof setTimeout> | undefined;
   private connectingGrant = false;
   private nextName = 0;
 
@@ -104,6 +110,11 @@ export class AppPushChannel {
       this.refused = false;
       this.refusedRetries = 0;
       this.retries = 0;
+    }
+    if (this.refusedRetries > MAX_REFUSED_RETRIES) {
+      // The new channel's grant may be accepted, so try it now. Another refusal waits minutes again.
+      this.refusedRetries = MAX_REFUSED_RETRIES;
+      this.clearRetry();
     }
     if (this.ready) void this.subscribeChannel(entry);
     else this.connect();
@@ -179,6 +190,7 @@ export class AppPushChannel {
 
   private disconnect(): void {
     this.clearRetry();
+    this.clearStableTimer();
     this.connectingGrant = false;
     const socket = this.socket;
     this.socket = undefined;
@@ -199,8 +211,6 @@ export class AppPushChannel {
     if (!frame) return;
     if (frame.type === "ready") {
       this.ready = true;
-      this.retries = 0;
-      this.refusedRetries = 0;
       this.forceFreshHello = false;
       for (const entry of this.entries.values()) {
         void this.subscribeChannel(entry);
@@ -215,6 +225,7 @@ export class AppPushChannel {
   private receiveChannelFrame(entry: ChannelEntry, frame: ServerFrame): void {
     const revision = typeof frame.revision === "number" ? frame.revision : undefined;
     if (frame.type === "subscribed") {
+      this.startStableTimer();
       if (entry.grant && grantRemainingMs(entry.grant) > 0) {
         entry.grantRetries = 0;
       }
@@ -348,6 +359,7 @@ export class AppPushChannel {
     this.socket = undefined;
     this.helloEntry = undefined;
     this.ready = false;
+    this.clearStableTimer();
     for (const entry of this.entries.values()) {
       this.clearChannelTimers(entry);
       entry.events.pushed(false);
@@ -356,10 +368,6 @@ export class AppPushChannel {
       this.invalidateAllGrants(helloEntry);
       this.forceFreshHello = true;
       this.refusedRetries += 1;
-      if (this.refusedRetries > MAX_REFUSED_RETRIES) {
-        this.refused = true;
-        return;
-      }
     } else if (code === CLOSE_EXPIRED) {
       this.invalidateAllGrants(helloEntry);
       this.forceFreshHello = true;
@@ -371,12 +379,35 @@ export class AppPushChannel {
 
   private scheduleReconnect(): void {
     if (this.entries.size === 0 || this.retryTimer) return;
-    const delay = this.jitteredDelay(this.retries);
+    const delay = this.reconnectDelay();
     this.retries += 1;
     this.retryTimer = setTimeout(() => {
       this.retryTimer = undefined;
       this.connect();
     }, delay);
+  }
+
+  private reconnectDelay(): number {
+    if (this.refusedRetries <= MAX_REFUSED_RETRIES) return this.jitteredDelay(this.retries);
+    return MIN_REFUSED_RETRY_MS + Math.floor(this.random() * (MAX_REFUSED_RETRY_MS - MIN_REFUSED_RETRY_MS));
+  }
+
+  /**
+   * Forgets earlier failures only once a subscribed connection has stayed open. A server that
+   * accepts a connection and then closes it would otherwise be retried at full speed for ever.
+   */
+  private startStableTimer(): void {
+    if (this.stableTimer !== undefined) return;
+    this.stableTimer = setTimeout(() => {
+      this.stableTimer = undefined;
+      this.retries = 0;
+      this.refusedRetries = 0;
+    }, STABLE_CONNECTION_MS);
+  }
+
+  private clearStableTimer(): void {
+    if (this.stableTimer !== undefined) clearTimeout(this.stableTimer);
+    this.stableTimer = undefined;
   }
 
   private boundedBackoffDelay(attempt: number): number {

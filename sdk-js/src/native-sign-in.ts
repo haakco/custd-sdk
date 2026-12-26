@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { CredentialEntries } from "./credential-entries.js";
 
 // Native sign-in for a hosted app's desktop and CLI clients, in Node only (import from
 // `@haakco/custd-sdk/native`; the browser entry never loads this module).
@@ -60,7 +61,8 @@ export class MemoryNativeTokenStore implements NativeTokenStore {
 
 /**
  * Tokens in the operating system's credential store (Keychain, Credential Manager, or the
- * Linux secret service) via `@napi-rs/keyring`, one entry per native client id.
+ * Linux secret service) via `@napi-rs/keyring`, one entry per native client id. A
+ * credential too large for one entry is split across several.
  */
 export class KeychainNativeTokenStore implements NativeTokenStore {
   readonly #service: string;
@@ -69,28 +71,23 @@ export class KeychainNativeTokenStore implements NativeTokenStore {
     this.#service = service;
   }
 
-  async #entry(
-    account: string,
-  ): Promise<{ getPassword(): string | null; setPassword(password: string): void; deletePassword(): boolean }> {
+  async #entries(account: string): Promise<CredentialEntries> {
     const { Entry } = await import("@napi-rs/keyring");
-    return new Entry(this.#service, account);
+    return new CredentialEntries((name) => new Entry(this.#service, name), account);
   }
 
   async load(account: string): Promise<NativeStoredTokens | undefined> {
-    const entry = await this.#entry(account);
-    const encoded = entry.getPassword();
-    if (encoded === null) return undefined;
+    const encoded = (await this.#entries(account)).load();
+    if (encoded === undefined) return undefined;
     return JSON.parse(encoded) as NativeStoredTokens;
   }
 
   async save(account: string, tokens: NativeStoredTokens): Promise<void> {
-    const entry = await this.#entry(account);
-    entry.setPassword(JSON.stringify(tokens));
+    (await this.#entries(account)).save(JSON.stringify(tokens));
   }
 
   async clear(account: string): Promise<void> {
-    const entry = await this.#entry(account);
-    entry.deletePassword();
+    (await this.#entries(account)).clear();
   }
 }
 
@@ -113,6 +110,11 @@ export type NativeSignInConfig = {
 
 const DEFAULT_SCOPES = ["openid", "profile", "offline_access"];
 const REFRESH_SKEW_MS = 30_000;
+/**
+ * Larger than a real access token signed with a 4096-bit key, so the probe meets the same size
+ * limits as the credential it stands for.
+ */
+const PROBE_TOKEN_LENGTH = 4096;
 
 type TokenResponse = {
   access_token: string;
@@ -312,7 +314,7 @@ export class NativeSignIn {
   async #probeStore(): Promise<void> {
     const probeAccount = this.#probeAccount();
     await this.#store.load(probeAccount);
-    const probe: NativeStoredTokens = { accessToken: "probe", expiresAtMs: 0 };
+    const probe: NativeStoredTokens = { accessToken: `probe${"-".repeat(PROBE_TOKEN_LENGTH)}`, expiresAtMs: 0 };
     await this.#store.save(probeAccount, probe);
     await this.#store.clear(probeAccount);
   }
