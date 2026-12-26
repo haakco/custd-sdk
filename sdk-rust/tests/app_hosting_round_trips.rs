@@ -1,6 +1,6 @@
 //! Decodes and round-trips app hosting types from the server examples: database exports and declarations.
 
-use custd_sdk::{AppHostingDatabaseExport, AppHostingDeclaration, AppHostingDatabaseExportList};
+use custd_sdk::{AppHostingDatabaseExport, AppHostingDatabaseExportList, AppHostingDeclaration};
 use serde_json::Value;
 
 #[test]
@@ -45,5 +45,8 @@ fn declaration_keeps_the_install_command() {
     assert_eq!(declaration.server.install_command, ["example"]);
 
     let sent = serde_json::to_value(&declaration).unwrap();
-    assert_eq!(sent["server"]["installCommand"], serde_json::json!(["example"]));
+    assert_eq!(
+        sent["server"]["installCommand"],
+        serde_json::json!(["example"])
+    );
 }
