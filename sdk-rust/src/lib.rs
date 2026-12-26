@@ -254,8 +254,8 @@ pub use protected_domains::{
 };
 #[cfg(feature = "realtime")]
 pub use realtime::{
-    APP_REALTIME_PATH, ChannelChange, RealtimeChannelConfig, RealtimeChannelSubscriber,
-    app_realtime_url,
+    APP_REALTIME_PATH, ChannelChange, RealtimeChannelConfig, RealtimeChannelState,
+    RealtimeChannelSubscriber, app_realtime_url,
 };
 pub use resource_usage::{
     ResourceUsageReading, ResourceUsageStopper, ResourceUsageWatch, watch_resource_usage,
