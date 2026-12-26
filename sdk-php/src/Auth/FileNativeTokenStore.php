@@ -6,11 +6,14 @@ namespace HaakCo\Custd\Auth;
 
 /**
  * FileNativeTokenStore keeps tokens in one JSON file holding every account, written owner-only
- * (0600) under an exclusive lock. The parent directory is created owner-only when missing. A
- * missing or unreadable file reads as signed out.
+ * (0600). A change replaces the whole file at once, so a reader sees the old file or the new one
+ * and a crash loses nothing. The parent directory is created owner-only when missing; it also
+ * holds the lock files. A missing or unreadable credential reads as signed out.
  */
-final class FileNativeTokenStore implements NativeTokenStore
+final class FileNativeTokenStore implements NativeTokenStore, NativeTokenLocker
 {
+    private const POLL_MICROSECONDS = 50_000;
+
     public function __construct(private readonly string $path)
     {
     }
@@ -40,6 +43,11 @@ final class FileNativeTokenStore implements NativeTokenStore
         });
     }
 
+    public function lockAccount(string $account, float $waitSeconds = 60.0): \Closure
+    {
+        return $this->lockFile($this->path . '.' . hash('sha256', $account) . '.lock', $waitSeconds);
+    }
+
     /** @return array<string, array<string, mixed>> */
     private function read(): array
     {
@@ -47,10 +55,7 @@ final class FileNativeTokenStore implements NativeTokenStore
             return [];
         }
         $raw = file_get_contents($this->path);
-        if ($raw === false || trim($raw) === '') {
-            return [];
-        }
-        $decoded = json_decode($raw, true);
+        $decoded = $raw === false ? null : json_decode($raw, true);
         if (!is_array($decoded)) {
             return [];
         }
@@ -69,52 +74,67 @@ final class FileNativeTokenStore implements NativeTokenStore
      */
     private function mutate(callable $change): void
     {
-        $directory = dirname($this->path);
-        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
-            throw new \RuntimeException('custd: cannot create the token store directory ' . $directory);
-        }
-        $handle = fopen($this->path, 'c+');
-        if ($handle === false) {
-            throw new \RuntimeException('custd: cannot open the token store ' . $this->path);
-        }
+        $release = $this->lockFile($this->path . '.lock', 60.0);
         try {
-            if (!flock($handle, LOCK_EX)) {
-                throw new \RuntimeException('custd: cannot lock the token store ' . $this->path);
+            if (is_file($this->path) && !is_readable($this->path)) {
+                throw new \RuntimeException('custd: cannot read the token store ' . $this->path);
             }
-            chmod($this->path, 0600);
-            $entries = $change($this->readLocked($handle));
-            rewind($handle);
-            ftruncate($handle, 0);
-            fwrite($handle, json_encode($entries, JSON_THROW_ON_ERROR));
-            fflush($handle);
-            flock($handle, LOCK_UN);
+            $this->replace(json_encode($change($this->read()), JSON_THROW_ON_ERROR));
         } finally {
-            fclose($handle);
+            $release();
         }
     }
 
-    /**
-     * @param resource $handle
-     * @return array<string, array<string, mixed>>
-     */
-    private function readLocked($handle): array
+    /** Write a new file beside the old one, then put it in its place. */
+    private function replace(string $contents): void
     {
-        rewind($handle);
-        $raw = stream_get_contents($handle);
-        if ($raw === false || trim($raw) === '') {
-            return [];
+        $target = is_link($this->path) ? (realpath($this->path) ?: $this->path) : $this->path;
+        $temporary = $target . '.tmp';
+        if (is_file($temporary)) {
+            // Left by a process that died while it held the lock.
+            unlink($temporary);
         }
-        $decoded = json_decode($raw, true);
-        if (!is_array($decoded)) {
-            return [];
+        $handle = fopen($temporary, 'xe');
+        if ($handle === false) {
+            throw new \RuntimeException('custd: cannot write the token store ' . $target);
         }
-        $entries = [];
-        foreach ($decoded as $account => $stored) {
-            if (is_array($stored)) {
-                $entries[(string) $account] = $stored;
+        $written = chmod($temporary, 0600)
+            && fwrite($handle, $contents) === strlen($contents)
+            && fflush($handle)
+            && fsync($handle);
+        if (!fclose($handle) || !$written || !rename($temporary, $target)) {
+            unlink($temporary);
+            throw new \RuntimeException('custd: cannot write the token store ' . $target);
+        }
+    }
+
+    /** @return \Closure(): void */
+    private function lockFile(string $path, float $waitSeconds): \Closure
+    {
+        $directory = dirname($path);
+        if (!is_dir($directory) && !mkdir($directory, 0700, true) && !is_dir($directory)) {
+            throw new \RuntimeException('custd: cannot create the token store directory ' . $directory);
+        }
+        $handle = fopen($path, 'ce');
+        if ($handle === false) {
+            throw new \RuntimeException('custd: cannot open the token store lock ' . $path);
+        }
+        $deadline = microtime(true) + $waitSeconds;
+        while (!flock($handle, LOCK_EX | LOCK_NB, $held)) {
+            if ($held !== 1) {
+                fclose($handle);
+                throw new \RuntimeException('custd: cannot lock the token store ' . $path);
             }
+            if (microtime(true) >= $deadline) {
+                fclose($handle);
+                throw new \RuntimeException('custd: another sign-in or token refresh for this app has not finished; try again');
+            }
+            usleep(self::POLL_MICROSECONDS);
         }
 
-        return $entries;
+        // The system releases the lock when the file closes, which it also does when a process dies.
+        return static function () use ($handle): void {
+            fclose($handle);
+        };
     }
 }

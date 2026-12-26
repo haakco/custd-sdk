@@ -644,6 +644,22 @@ pub struct RenderedAppNotificationTemplate {
     pub subject: Option<String>,
 }
 
+/// Signing secret response.
+#[derive(Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SigningSecretResponse {
+    /// Verify X-Custd-Job-Signature with this secret. Keep it on your server.
+    pub signing_secret: String,
+}
+
+impl fmt::Debug for SigningSecretResponse {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("SigningSecretResponse")
+            .field("signing_secret", &"<redacted>")
+            .finish()
+    }
+}
+
 /// Update preferences request.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -940,6 +956,30 @@ impl CustdClient {
             None,
         );
         self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Get the secret that verifies durable job calls.
+    pub fn get_durable_job_signing_secret(
+        &self,
+        environment_id: &str,
+    ) -> Result<SigningSecretResponse> {
+        let path = format!(
+            "/v1/notifications/environments/{}/jobs/signing-secret",
+            path_value(environment_id)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Replace the durable job signing secret.
+    pub fn rotate_durable_job_signing_secret(
+        &self,
+        environment_id: &str,
+    ) -> Result<SigningSecretResponse> {
+        let path = format!(
+            "/v1/notifications/environments/{}/jobs/signing-secret/rotate",
+            path_value(environment_id)?
+        );
+        self.call(Method::Post, &path, NO_BODY)
     }
 
     /// Get a durable job by ID.

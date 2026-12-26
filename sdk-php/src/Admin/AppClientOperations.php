@@ -855,24 +855,33 @@ trait AppClientOperations
      * @param string $environmentId Project environment UUID.
      * @param string $organisationId Organisation UUID within the environment.
      * @param string $keyId Customer API key UUID to revoke.
+     * @param string|null $actorSubject Acting end-user subject (required for machine calls). At most 512
+     *     characters.
      */
-    public function revokeEnvironmentOrgAPIKey(string $environmentId, string $organisationId, string $keyId): void
-    {
+    public function revokeEnvironmentOrgAPIKey(
+        string $environmentId,
+        string $organisationId,
+        string $keyId,
+        ?string $actorSubject = null,
+    ): void {
         $this->http->none(
             'DELETE',
             '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/api-keys/' . Path::segment($keyId),
+            ['actorSubject' => $actorSubject],
         );
     }
 
     /**
-     * List organisation-scoped application audit events.
+     * List an organisation's audit events.
      *
      * @param string $environmentId Project environment UUID.
      * @param string $organisationId Organisation UUID within the environment.
      * @param string|null $actorSubject Optional pseudonymous end-user actor subject filter. At most 128
      *     characters.
-     * @param string|null $action Optional app action filter. At most 64 characters.
-     * @param string|null $resourceType Optional app resourceType filter. At most 64 characters.
+     * @param string|null $action Optional action: the app's own, or Custd's (org_member.remove). At most 64
+     *     characters.
+     * @param string|null $resourceType Optional resource type: the app's own, or Custd's (org_member). At most
+     *     64 characters.
      * @param int|null $limit Maximum events to return (default 50, max 200). 1 to 200.
      */
     public function listEnvironmentOrgAuditEvents(
@@ -948,15 +957,19 @@ trait AppClientOperations
      * @param string $environmentId Project environment UUID.
      * @param string $organisationId Organisation UUID within the environment.
      * @param string $invitationId Invitation UUID to revoke.
+     * @param string|null $actorSubject Acting end-user subject (required for machine calls). At most 512
+     *     characters.
      */
     public function revokeEnvironmentOrgInvitation(
         string $environmentId,
         string $organisationId,
         string $invitationId,
+        ?string $actorSubject = null,
     ): void {
         $this->http->none(
             'DELETE',
             '/api/v1/admin/environments/' . Path::segment($environmentId) . '/organisations/' . Path::segment($organisationId) . '/invitations/' . Path::segment($invitationId),
+            ['actorSubject' => $actorSubject],
         );
     }
 

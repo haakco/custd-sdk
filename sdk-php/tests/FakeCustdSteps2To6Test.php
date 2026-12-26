@@ -34,6 +34,220 @@ use PHPUnit\Framework\TestCase;
 
 final class FakeCustdSteps2To6Test extends TestCase
 {
+    public function test_an_organisation_change_that_names_nobody_is_refused(): void
+    {
+        $fake = new FakeCustd();
+        $fake->addOrgMember('org-1', ['membershipId' => 'mem-1', 'subject' => 'user-1', 'permissions' => ['read']]);
+        $app = $fake->client()->app();
+        $attempts = [
+            fn () => $app->teams()->createInvitation('org-1', new OrgInvitationCreateRequest(email: 'a@example.com')),
+            fn () => $app->teams()->updateMemberRoles('org-1', 'mem-1', new OrgMemberRolesUpdateRequest(role: 'member')),
+            fn () => $app->teams()->removeMember('org-1', 'mem-1', ''),
+            fn () => $app->apiKeys()->create('org-1', new CreateKeyRequest(name: 'CI', scopes: ['read'])),
+            fn () => $app->apiKeys()->create(
+                'org-1',
+                new CreateKeyRequest(name: 'CI', scopes: ['read', 'write'], actorSubject: 'user-1'),
+            ),
+        ];
+        foreach ($attempts as $attempt) {
+            self::assertSame(403, self::refusedStatus($attempt));
+        }
+        $created = $app->apiKeys()->create(
+            'org-1',
+            new CreateKeyRequest(name: 'CI', scopes: ['read'], actorSubject: 'user-1'),
+        );
+        self::assertSame('user-1', $created->key->createdBy);
+    }
+
+    public function test_a_plan_in_use_stays_and_the_job_secret_rotates(): void
+    {
+        $app = (new FakeCustd())->client()->app();
+        $app->entitlements()->upsertPlan('pro', new UpsertPlanRequest(name: 'Pro', features: [], limits: []));
+        $app->entitlements()->upsertOrgPlan('org-1', new UpsertOrgPlanRequest(planKey: 'pro'));
+        self::assertSame(409, self::refusedStatus(fn () => $app->entitlements()->deletePlan('pro')));
+
+        $before = $app->jobs()->signingSecret()->signingSecret;
+        $rotated = $app->jobs()->rotateSigningSecret()->signingSecret;
+        self::assertNotSame($before, $rotated);
+        self::assertSame($rotated, $app->jobs()->signingSecret()->signingSecret);
+    }
+
+    /** @param \Closure(): mixed $attempt */
+    private static function refusedStatus(\Closure $attempt): int
+    {
+        try {
+            $attempt();
+        } catch (AdminProblemException $refused) {
+            return $refused->status;
+        }
+
+        return 0;
+    }
+
+    /**
+     * @param \Closure(): mixed $attempt
+     * @return array{status: int, code: string}
+     */
+    private static function refusedProblem(\Closure $attempt): array
+    {
+        try {
+            $attempt();
+        } catch (AdminProblemException $refused) {
+            return ['status' => $refused->status, 'code' => $refused->problem->code];
+        }
+
+        return ['status' => 0, 'code' => ''];
+    }
+
+    public function test_team_writes_enforce_g7_authorization_and_role_rank(): void
+    {
+        $fake = new FakeCustd();
+        $app = $fake->client()->app();
+        $orgId = 'org-1';
+        $otherOrgId = 'org-2';
+        $refused = ['status' => 403, 'code' => 'privilege_escalation_refused'];
+
+        $fake->addOrgMember($orgId, [
+            'membershipId' => 'mem-admin',
+            'subject' => 'admin-1',
+            'role' => 'administrator',
+            'permissions' => ['*'],
+        ]);
+        $fake->addOrgMember($orgId, [
+            'membershipId' => 'mem-admin-2',
+            'subject' => 'admin-2',
+            'role' => 'member',
+            'roles' => ['member', 'administrator'],
+        ]);
+        $fake->addOrgMember($orgId, [
+            'membershipId' => 'mem-manager',
+            'subject' => 'manager-1',
+            'role' => 'member',
+            'permissions' => ['team.manage', 'read'],
+        ]);
+        $fake->addOrgMember($orgId, [
+            'membershipId' => 'mem-plain',
+            'subject' => 'member-1',
+            'role' => 'member',
+            'permissions' => ['read'],
+        ]);
+        $fake->addOrgMember($orgId, [
+            'membershipId' => 'mem-viewer',
+            'subject' => 'viewer-1',
+            'role' => 'viewer',
+        ]);
+        $fake->addOrgMember($orgId, [
+            'membershipId' => 'mem-viewer-2',
+            'subject' => 'viewer-2',
+            'role' => 'viewer',
+        ]);
+        $fake->addOrgMember($otherOrgId, [
+            'membershipId' => 'mem-other-admin',
+            'subject' => 'outsider-admin',
+            'role' => 'administrator',
+            'permissions' => ['*'],
+        ]);
+
+        // Seed invitations across built-in roles using an administrator.
+        $viewerInv = $app->teams()->createInvitation(
+            $orgId,
+            new OrgInvitationCreateRequest(email: 'v@example.com', role: 'viewer', actorSubject: 'admin-1'),
+        );
+        $memberInv = $app->teams()->createInvitation(
+            $orgId,
+            new OrgInvitationCreateRequest(email: 'm@example.com', role: 'member', actorSubject: 'admin-1'),
+        );
+        $adminInv = $app->teams()->createInvitation(
+            $orgId,
+            new OrgInvitationCreateRequest(email: 'a@example.com', role: 'administrator', actorSubject: 'admin-1'),
+        );
+
+        // 1. Viewer without team.manage is refused on all 4 team writes, even targeting another viewer.
+        foreach ([
+            fn () => $app->teams()->createInvitation($orgId, new OrgInvitationCreateRequest(email: 'x@example.com', role: 'viewer', actorSubject: 'viewer-1')),
+            fn () => $app->teams()->revokeInvitation($orgId, $viewerInv->invitation->invitationId, 'viewer-1'),
+            fn () => $app->teams()->updateMemberRoles($orgId, 'mem-viewer-2', new OrgMemberRolesUpdateRequest(role: 'viewer', actorSubject: 'viewer-1')),
+            fn () => $app->teams()->removeMember($orgId, 'mem-viewer-2', 'viewer-1'),
+        ] as $attempt) {
+            self::assertSame($refused, self::refusedProblem($attempt));
+        }
+
+        // 2. Member without team.manage is refused on all 4 team writes targeting viewer or member.
+        foreach ([
+            fn () => $app->teams()->createInvitation($orgId, new OrgInvitationCreateRequest(email: 'x@example.com', role: 'viewer', actorSubject: 'member-1')),
+            fn () => $app->teams()->createInvitation($orgId, new OrgInvitationCreateRequest(email: 'y@example.com', role: 'member', actorSubject: 'member-1')),
+            fn () => $app->teams()->revokeInvitation($orgId, $viewerInv->invitation->invitationId, 'member-1'),
+            fn () => $app->teams()->revokeInvitation($orgId, $memberInv->invitation->invitationId, 'member-1'),
+            fn () => $app->teams()->updateMemberRoles($orgId, 'mem-viewer-2', new OrgMemberRolesUpdateRequest(role: 'member', actorSubject: 'member-1')),
+            fn () => $app->teams()->removeMember($orgId, 'mem-viewer-2', 'member-1'),
+        ] as $attempt) {
+            self::assertSame($refused, self::refusedProblem($attempt));
+        }
+
+        // Regular member without team.manage can still create and revoke API keys within their permissions.
+        $memberKey = $app->apiKeys()->create($orgId, new CreateKeyRequest(name: 'Member Key', scopes: ['read'], actorSubject: 'member-1'));
+        self::assertSame('member-1', $memberKey->key->createdBy);
+        $app->apiKeys()->revoke($orgId, $memberKey->key->id, 'member-1');
+
+        // 3. Non-member actorSubject (unknown or administrator of another org) is refused on all 4 team writes.
+        foreach (['ghost-user', 'outsider-admin', ''] as $subject) {
+            foreach ([
+                fn () => $app->teams()->createInvitation($orgId, new OrgInvitationCreateRequest(email: 'x@example.com', role: 'viewer', actorSubject: $subject)),
+                fn () => $app->teams()->revokeInvitation($orgId, $viewerInv->invitation->invitationId, $subject),
+                fn () => $app->teams()->updateMemberRoles($orgId, 'mem-viewer-2', new OrgMemberRolesUpdateRequest(role: 'viewer', actorSubject: $subject)),
+                fn () => $app->teams()->removeMember($orgId, 'mem-viewer-2', $subject),
+            ] as $attempt) {
+                self::assertSame($refused, self::refusedProblem($attempt));
+            }
+        }
+
+        // 4. Member WITH team.manage is allowed on viewer/member writes...
+        $mgrInv = $app->teams()->createInvitation(
+            $orgId,
+            new OrgInvitationCreateRequest(email: 'mgr-inv@example.com', role: 'member', actorSubject: 'manager-1'),
+        );
+        self::assertSame('member', $mgrInv->invitation->role);
+        $app->teams()->revokeInvitation($orgId, $mgrInv->invitation->invitationId, 'manager-1');
+        $updatedViewer = $app->teams()->updateMemberRoles(
+            $orgId,
+            'mem-viewer-2',
+            new OrgMemberRolesUpdateRequest(role: 'member', actorSubject: 'manager-1'),
+        );
+        self::assertSame('member', $updatedViewer->role);
+        $app->teams()->removeMember($orgId, 'mem-viewer-2', 'manager-1');
+
+        // ...and refused when inviting, granting, revoking, updating, or removing an administrator.
+        foreach ([
+            fn () => $app->teams()->createInvitation($orgId, new OrgInvitationCreateRequest(email: 'escalate@example.com', role: 'administrator', actorSubject: 'manager-1')),
+            fn () => $app->teams()->createInvitation($orgId, new OrgInvitationCreateRequest(email: 'escalate2@example.com', roles: ['member', 'administrator'], actorSubject: 'manager-1')),
+            fn () => $app->teams()->revokeInvitation($orgId, $adminInv->invitation->invitationId, 'manager-1'),
+            fn () => $app->teams()->updateMemberRoles($orgId, 'mem-plain', new OrgMemberRolesUpdateRequest(role: 'administrator', actorSubject: 'manager-1')),
+            fn () => $app->teams()->updateMemberRoles($orgId, 'mem-plain', new OrgMemberRolesUpdateRequest(roles: ['member', 'administrator'], actorSubject: 'manager-1')),
+            fn () => $app->teams()->updateMemberRoles($orgId, 'mem-admin', new OrgMemberRolesUpdateRequest(role: 'member', actorSubject: 'manager-1')),
+            fn () => $app->teams()->updateMemberRoles($orgId, 'mem-admin-2', new OrgMemberRolesUpdateRequest(role: 'viewer', actorSubject: 'manager-1')),
+            fn () => $app->teams()->removeMember($orgId, 'mem-admin', 'manager-1'),
+            fn () => $app->teams()->removeMember($orgId, 'mem-admin-2', 'manager-1'),
+        ] as $attempt) {
+            self::assertSame($refused, self::refusedProblem($attempt));
+        }
+
+        // 5. Administrator (via role or roles[]) is allowed on all team writes, including administrator targets.
+        $adminInv2 = $app->teams()->createInvitation(
+            $orgId,
+            new OrgInvitationCreateRequest(email: 'admin-new@example.com', role: 'administrator', actorSubject: 'admin-2'),
+        );
+        self::assertSame('administrator', $adminInv2->invitation->role);
+        $app->teams()->revokeInvitation($orgId, $adminInv2->invitation->invitationId, 'admin-2');
+        $app->teams()->revokeInvitation($orgId, $adminInv->invitation->invitationId, 'admin-1');
+        $demoted = $app->teams()->updateMemberRoles(
+            $orgId,
+            'mem-admin-2',
+            new OrgMemberRolesUpdateRequest(role: 'member', actorSubject: 'admin-1'),
+        );
+        self::assertSame('member', $demoted->role);
+        $app->teams()->removeMember($orgId, 'mem-admin-2', 'admin-1');
+    }
+
     public function test_steps_2_to_6_end_to_end(): void
     {
         $fake = new FakeCustd();
@@ -42,17 +256,33 @@ final class FakeCustdSteps2To6Test extends TestCase
         $orgId = 'org-1';
 
         // Step 2: Teams
-        $fake->addOrgMember($orgId, ['membershipId' => 'mem-1', 'subject' => 'user-1', 'role' => 'owner']);
-        $inv = $app->teams()->createInvitation($orgId, new OrgInvitationCreateRequest(email: 'new@example.com', role: 'member'));
+        $fake->addOrgMember($orgId, [
+            'membershipId' => 'mem-1',
+            'subject' => 'user-1',
+            'role' => 'administrator',
+            'permissions' => ['*'],
+            'email' => 'ada@example.com',
+            'emailVerified' => true,
+        ]);
+        $fake->addOrgMember($orgId, [
+            'membershipId' => 'mem-2',
+            'subject' => 'user-2',
+            'role' => 'member',
+            'email' => 'bob@example.com',
+            'emailVerified' => true,
+        ]);
+        $inv = $app->teams()->createInvitation($orgId, new OrgInvitationCreateRequest(email: 'new@example.com', role: 'member', actorSubject: 'user-1'));
         self::assertNotSame('', $inv->inviteToken);
         $members = $app->teams()->listMembers($orgId);
-        self::assertCount(1, $members->members);
+        self::assertCount(2, $members->members);
+        self::assertSame('ada@example.com', $members->members[0]->email);
+        self::assertTrue($members->members[0]->emailVerified);
         self::assertCount(1, $members->invitations);
-        $app->teams()->updateMemberRoles($orgId, 'mem-1', new OrgMemberRolesUpdateRequest(role: 'admin'));
+        $app->teams()->updateMemberRoles($orgId, 'mem-2', new OrgMemberRolesUpdateRequest(role: 'viewer', actorSubject: 'user-1'));
         $orgs = $app->teams()->listPrincipalOrganisations('user-1');
         self::assertCount(1, $orgs->organisations);
-        $app->teams()->revokeInvitation($orgId, $inv->invitation->invitationId);
-        $app->teams()->removeMember($orgId, 'mem-1');
+        $app->teams()->revokeInvitation($orgId, $inv->invitation->invitationId, 'user-1');
+        $app->teams()->removeMember($orgId, 'mem-2', 'user-1');
 
         // Step 3: Notification Centre
         $notif = $app->inbox()->notify(new NotifyRequest(
@@ -72,10 +302,10 @@ final class FakeCustdSteps2To6Test extends TestCase
         self::assertTrue($prefs->quietHoursEnabled);
 
         // Step 4: API Keys, Org Audit, Webhooks, Durable Jobs
-        $createdKey = $app->apiKeys()->create($orgId, new CreateKeyRequest(name: 'CI', scopes: ['read']));
+        $createdKey = $app->apiKeys()->create($orgId, new CreateKeyRequest(name: 'CI', scopes: ['read'], actorSubject: 'user-1'));
         self::assertNotSame('', $createdKey->rawKey);
         self::assertTrue($app->apiKeys()->verify($createdKey->rawKey)->valid);
-        $app->apiKeys()->revoke($orgId, $createdKey->key->id);
+        $app->apiKeys()->revoke($orgId, $createdKey->key->id, 'user-1');
         self::assertFalse($app->apiKeys()->verify($createdKey->rawKey)->valid);
 
         $app->audit()->recordEnvironmentEvents(new AppAuditEventBatch([
@@ -232,6 +462,48 @@ final class FakeCustdSteps2To6Test extends TestCase
             self::assertSame('stale_cache_unavailable', $stale->reason);
             self::assertTrue($entitlements->may('org-1', 'sso'));
         }
+    }
+
+    public function test_entitlements_report_an_outage_instead_of_an_expired_denial_and_stay_bounded(): void
+    {
+        $state = new class () {
+            public int $status = 200;
+            public int $calls = 0;
+            public float $now = 1000.0;
+        };
+        $client = new CustdClient('https://api.custd.test', 'tok', [
+            'environment_id' => 'env-1',
+            'admin_http_client' => static function () use ($state): array {
+                $state->calls++;
+
+                return [
+                    'status' => $state->status,
+                    'body' => $state->status === 200
+                        ? '{"allowed":false,"reason":"not_in_plan","planKey":"pro","status":"active","cacheTtlSeconds":60}'
+                        : '{"status":503}',
+                    'headers' => ['content-type' => 'application/json'],
+                ];
+            },
+        ]);
+        $entitlements = new AppEntitlementsClient($client->adminApps(), 'env-1', static fn (): float => $state->now);
+        $check = static fn (int $usage) => $entitlements->checkCached(
+            'org-1',
+            new EntitlementCheckRequest(limitKey: 'seats', currentUsage: $usage),
+        );
+
+        for ($usage = 0; $usage <= 10_000; $usage++) {
+            $check($usage);
+        }
+        $state->calls = 0;
+        $check(10_000);
+        self::assertSame(0, $state->calls);
+        $check(0);
+        self::assertSame(1, $state->calls);
+
+        $state->status = 503;
+        $state->now += 61.0;
+        $this->expectException(AdminProblemException::class);
+        $check(10_000);
     }
 
     public function test_entitlements_cold_cache_fails_closed_on_503_and_network_error(): void

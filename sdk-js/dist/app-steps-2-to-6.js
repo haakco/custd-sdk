@@ -16,12 +16,14 @@ export class AppTeamsClient {
     createInvitation(organisationId, body, options) {
         return this.authProjects.createEnvironmentOrgInvitation(requireEnv(this.environmentId, "teams.createInvitation"), organisationId, body, options);
     }
-    revokeInvitation(organisationId, invitationId, options) {
-        return this.authProjects.revokeEnvironmentOrgInvitation(requireEnv(this.environmentId, "teams.revokeInvitation"), organisationId, invitationId, options);
+    /** actorSubject is the signed-in person withdrawing it: Custd refuses a server that names nobody. */
+    revokeInvitation(organisationId, invitationId, actorSubject, options) {
+        return this.authProjects.revokeEnvironmentOrgInvitation(requireEnv(this.environmentId, "teams.revokeInvitation"), organisationId, invitationId, actorSubject, options);
     }
     updateMemberRoles(organisationId, membershipId, body, options) {
         return this.authProjects.updateEnvironmentOrgMemberRoles(requireEnv(this.environmentId, "teams.updateMemberRoles"), organisationId, membershipId, body, options);
     }
+    /** actorSubject is the signed-in person removing them: Custd refuses a server that names nobody. */
     removeMember(organisationId, membershipId, actorSubject, options) {
         return this.authProjects.removeEnvironmentOrgMember(requireEnv(this.environmentId, "teams.removeMember"), organisationId, membershipId, actorSubject, options);
     }
@@ -40,13 +42,15 @@ export class AppApiKeysClient {
     list(organisationId, options) {
         return this.authProjects.listEnvironmentOrgApiKeys(requireEnv(this.environmentId, "apiKeys.list"), organisationId, options);
     }
-    revoke(organisationId, keyId, options) {
-        return this.authProjects.revokeEnvironmentOrgApiKey(requireEnv(this.environmentId, "apiKeys.revoke"), organisationId, keyId, options);
+    /** actorSubject is the signed-in person revoking it: Custd refuses a server that names nobody. */
+    revoke(organisationId, keyId, actorSubject, options) {
+        return this.authProjects.revokeEnvironmentOrgApiKey(requireEnv(this.environmentId, "apiKeys.revoke"), organisationId, keyId, actorSubject, options);
     }
     verify(rawKey, options) {
         return this.authProjects.verifyEnvironmentApiKey(requireEnv(this.environmentId, "apiKeys.verify"), { key: rawKey }, options);
     }
 }
+const MAX_CACHED_ENTITLEMENTS = 10000;
 export class AppEntitlementsClient {
     constructor(environmentId, authProjects, nowMs = Date.now) {
         this.environmentId = environmentId;
@@ -76,8 +80,8 @@ export class AppEntitlementsClient {
      * Cached entitlement check honoring `cacheTtlSeconds`.
      * On non-429 4xx HTTP errors (for example 401/403 revoked keys), never serves cache and throws immediately.
      * On transient availability failures (network errors, timeouts, HTTP 429 or 5xx), returns a previously
-     * cached decision with `reason: "stale_cache_unavailable"` if one exists, or fails closed by throwing on a
-     * cold cache miss.
+     * cached allow with `reason: "stale_cache_unavailable"`. Without one it throws: an expired denial says nothing
+     * about now. The cache holds at most 10,000 decisions.
      */
     async checkCached(organisationId, body, options) {
         requireEnv(this.environmentId, "entitlements.check");
@@ -97,7 +101,7 @@ export class AppEntitlementsClient {
         try {
             const response = await this.check(organisationId, body, options);
             if (response.cacheTtlSeconds > 0) {
-                this.cache.set(key, { response, expiresAtMs: now + response.cacheTtlSeconds * 1000 });
+                this.remember(key, { response, expiresAtMs: now + response.cacheTtlSeconds * 1000 }, now);
             }
             return response;
         }
@@ -106,11 +110,25 @@ export class AppEntitlementsClient {
                 this.cache.delete(key);
                 throw error;
             }
-            if (cached) {
+            if (cached?.response.allowed) {
                 return { ...cached.response, reason: "stale_cache_unavailable" };
             }
             throw error;
         }
+    }
+    /** Makes room by dropping expired decisions, then the oldest one. */
+    remember(key, entry, now) {
+        this.cache.delete(key);
+        if (this.cache.size >= MAX_CACHED_ENTITLEMENTS) {
+            for (const [old, { expiresAtMs }] of this.cache)
+                if (expiresAtMs <= now)
+                    this.cache.delete(old);
+        }
+        if (this.cache.size >= MAX_CACHED_ENTITLEMENTS) {
+            const [oldest] = this.cache.keys();
+            this.cache.delete(oldest);
+        }
+        this.cache.set(key, entry);
     }
     /** Cached boolean check for a single feature key using `checkCached`. */
     async may(organisationId, feature, options) {
@@ -231,6 +249,13 @@ export class AppJobsClient {
     }
     retry(jobId, options) {
         return this.notifications.retryDurableJob(requireEnv(this.environmentId, "jobs.retry"), jobId, options);
+    }
+    /** The secret that signs X-Custd-Job-Signature. Keep it on your server. */
+    signingSecret(options) {
+        return this.notifications.getDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.signingSecret"), options);
+    }
+    rotateSigningSecret(options) {
+        return this.notifications.rotateDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.rotateSigningSecret"), options);
     }
 }
 export class AppSearchClient {

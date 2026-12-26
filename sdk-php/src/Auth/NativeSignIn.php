@@ -95,19 +95,20 @@ final class NativeSignIn
      */
     public function signIn(callable $announce): string
     {
-        $this->probeStore();
-        $stored = $this->store->load($this->account());
-        if ($stored !== null && $stored->refreshToken !== '') {
+        $accessToken = $this->locked(function (): ?string {
+            $this->probeStore();
+            $stored = $this->store->load($this->account());
+            if ($stored === null || $stored->refreshToken === '') {
+                return null;
+            }
             try {
                 return $this->refreshOrRecover($stored);
             } catch (NativeOAuthHttpException $error) {
-                if (!self::isInvalidGrant($error)) {
-                    throw $error;
-                }
+                return self::isInvalidGrant($error) ? null : throw $error;
             }
-        }
+        });
 
-        return $this->signInDevice($announce);
+        return $accessToken ?? $this->signInDevice($announce);
     }
 
     /**
@@ -118,7 +119,7 @@ final class NativeSignIn
      */
     public function signInDevice(callable $announce): string
     {
-        $this->probeStore();
+        $this->locked($this->probeStore(...));
         $endpoint = $this->registration->deviceEndpoint;
         if ($endpoint === '') {
             $metadata = $this->getJson(rtrim($this->registration->issuer, '/') . '/.well-known/openid-configuration');
@@ -147,7 +148,7 @@ final class NativeSignIn
                     'client_id' => $this->account(),
                 ]);
 
-                return $this->storeToken($token, '');
+                return $this->locked(fn (): string => $this->storeToken($token, ''));
             } catch (\RuntimeException $error) {
                 $code = self::oauthErrorCode($error);
                 if ($code === 'authorization_pending') {
@@ -173,14 +174,20 @@ final class NativeSignIn
     public function accessToken(): string
     {
         $stored = $this->store->load($this->account());
-        if ($stored === null) {
-            throw new \RuntimeException('custd: not signed in: call signIn first');
-        }
-        if (!$this->expiring($stored)) {
+        if ($stored !== null && !$this->expiring($stored)) {
             return $stored->accessToken;
         }
+        $accessToken = $stored === null ? null : $this->locked(function (): ?string {
+            // Another session may have refreshed or signed out while this one waited.
+            $stored = $this->store->load($this->account());
+            if ($stored === null || !$this->expiring($stored)) {
+                return $stored?->accessToken;
+            }
 
-        return $this->refreshOrRecover($stored);
+            return $stored->refreshToken === '' ? null : $this->refreshOrRecover($stored);
+        });
+
+        return $accessToken ?? throw new \RuntimeException('custd: not signed in: call signIn first');
     }
 
     /** Whether a credential is stored. It may still be expired; accessToken() refreshes it. */
@@ -192,7 +199,27 @@ final class NativeSignIn
     /** Sign out: clear the stored credential. */
     public function signOut(): void
     {
-        $this->store->clear($this->account());
+        $this->locked(fn () => $this->store->clear($this->account()));
+    }
+
+    /**
+     * Run the work with the stored login's lock. It must not be held while a person is signing in.
+     *
+     * @template T
+     * @param callable(): T $work
+     * @return T
+     */
+    private function locked(callable $work): mixed
+    {
+        $release = $this->store instanceof NativeTokenLocker
+            ? $this->store->lockAccount($this->account())
+            : static function (): void {
+            };
+        try {
+            return $work();
+        } finally {
+            $release();
+        }
     }
 
     private function account(): string
@@ -215,26 +242,40 @@ final class NativeSignIn
         return $this->now() + self::REFRESH_SKEW_SECONDS >= $stored->expiresAt;
     }
 
-    private function refreshOrRecover(NativeStoredTokens $stored): string
+    /**
+     * Exchange the stored login's refresh token, with the lock held. The answer is saved only over
+     * that same login: a version of this SDK without the lock may have signed out or signed in
+     * meanwhile. Returns null when that left no usable login.
+     */
+    private function refreshOrRecover(NativeStoredTokens $stored): ?string
     {
-        $attemptedRefresh = $stored->refreshToken;
+        $token = null;
+        $refusal = null;
         try {
-            return $this->refresh($attemptedRefresh);
-        } catch (\Throwable $error) {
+            $token = $this->refresh($stored->refreshToken);
+        } catch (NativeOAuthHttpException $error) {
             if (!self::isInvalidGrant($error)) {
                 throw $error;
             }
-            $reloaded = $this->store->load($this->account());
-            $recovered = $this->recoveredAccessToken($stored, $attemptedRefresh, $reloaded);
-            if ($recovered !== null) {
-                return $recovered;
-            }
-            if ($reloaded !== null && $reloaded->refreshToken === $attemptedRefresh) {
-                $this->store->clear($this->account());
-            }
-
-            throw $error;
+            $refusal = $error;
         }
+        $latest = $this->store->load($this->account());
+        $unchanged = $latest !== null && $latest->refreshToken === $stored->refreshToken;
+        if ($token !== null && $unchanged) {
+            return $this->storeToken($token, $stored->refreshToken);
+        }
+        $recovered = $this->recoveredAccessToken($stored, $stored->refreshToken, $latest);
+        if ($recovered !== null) {
+            return $recovered;
+        }
+        if ($unchanged) {
+            $this->store->clear($this->account());
+        }
+        if ($refusal !== null) {
+            throw $refusal;
+        }
+
+        return null;
     }
 
     private function recoveredAccessToken(
@@ -255,18 +296,13 @@ final class NativeSignIn
         return null;
     }
 
-    private function refresh(string $refreshToken): string
+    private function refresh(string $refreshToken): \stdClass
     {
-        if ($refreshToken === '') {
-            throw new \RuntimeException('custd: not signed in: call signIn first');
-        }
-        $token = $this->postForm($this->registration->tokenEndpoint, [
+        return $this->postForm($this->registration->tokenEndpoint, [
             'grant_type' => 'refresh_token',
             'refresh_token' => $refreshToken,
             'client_id' => $this->account(),
         ]);
-
-        return $this->storeToken($token, $refreshToken);
     }
 
     private function storeToken(\stdClass $token, string $fallbackRefreshToken): string
@@ -339,10 +375,9 @@ final class NativeSignIn
         return $position === false ? $message : substr($message, $position + 2);
     }
 
-    private static function isInvalidGrant(\Throwable $error): bool
+    private static function isInvalidGrant(NativeOAuthHttpException $error): bool
     {
-        return $error instanceof NativeOAuthHttpException
-            && $error->status >= 400
+        return $error->status >= 400
             && $error->status < 500
             && $error->oauthError === 'invalid_grant';
     }

@@ -1,4 +1,4 @@
-import { AppPushChannel, appRealtimeUrl, globalWebSocketFactory } from "./app-push.js";
+import { AppPushChannel, appRealtimeUrl, globalWebSocketFactory, withinTime, } from "./app-push.js";
 // Realtime channel watching with automatic polling fallback. Push replaces the fast polling timer
 // while keeping a slow safety poll; whenever the socket is down or grant issuance fails, polling
 // takes over and the socket reconnects with jittered backoff.
@@ -20,6 +20,7 @@ export const APP_LIVE_DEFAULT_INTERVAL_MS = 5000;
 /** The safety poll interval while pushed changes carry a watch. */
 export const APP_LIVE_PUSHED_INTERVAL_MS = 60000;
 const DEFAULT_MAX_BACKOFF_MS = 60000;
+const DEFAULT_LOAD_TIMEOUT_MS = 30000;
 function pageHidden() {
     return globalThis.document?.hidden === true;
 }
@@ -43,6 +44,7 @@ export function watchChannel(options) {
     const pollIntervalMs = options.pollIntervalMs ?? APP_LIVE_DEFAULT_INTERVAL_MS;
     const safetyPollIntervalMs = options.safetyPollIntervalMs ?? APP_LIVE_PUSHED_INTERVAL_MS;
     const maxBackoffMs = options.maxBackoffMs ?? DEFAULT_MAX_BACKOFF_MS;
+    const loadTimeoutMs = options.loadTimeoutMs ?? DEFAULT_LOAD_TIMEOUT_MS;
     const pushChannel = resolveChannelPush(options);
     let stopped = false;
     let pushed = false;
@@ -50,6 +52,7 @@ export function watchChannel(options) {
     let lastRevision;
     let failures = 0;
     let inFlight = false;
+    let loading;
     let pending;
     let timer;
     const getState = () => (lastRevision === undefined ? { mode } : { mode, lastRevision });
@@ -65,7 +68,8 @@ export function watchChannel(options) {
         clearTimer();
         if (stopped || pageHidden())
             return;
-        const interval = pushed ? Math.max(safetyPollIntervalMs, pollIntervalMs) : pollIntervalMs;
+        // A failed load is retried from the poll interval: push says nothing about a load that is due.
+        const interval = pushed && failures === 0 ? Math.max(safetyPollIntervalMs, pollIntervalMs) : pollIntervalMs;
         const delay = Math.min(interval * 2 ** failures, Math.max(maxBackoffMs, interval));
         const reason = pushed ? "safety_poll" : "poll";
         timer = setTimeout(() => {
@@ -82,11 +86,15 @@ export function watchChannel(options) {
         }
         clearTimer();
         inFlight = true;
+        const controller = new AbortController();
+        loading = controller;
+        const event = revision === undefined ? { channel: options.channel, reason } : { channel: options.channel, reason, revision };
         try {
-            await options.onChange(revision === undefined ? { channel: options.channel, reason } : { channel: options.channel, reason, revision });
+            await withinTime(loadTimeoutMs, () => options.onChange(event, controller.signal));
             failures = 0;
         }
-        catch {
+        catch (error) {
+            controller.abort(error);
             failures += 1;
         }
         finally {
@@ -163,6 +171,8 @@ export function watchChannel(options) {
                 return;
             stopped = true;
             clearTimer();
+            if (inFlight)
+                loading?.abort();
             globalThis.document?.removeEventListener("visibilitychange", onVisibility);
             globalThis.removeEventListener?.("online", onOnline);
             stopPush?.();

@@ -29,9 +29,15 @@ final readonly class AppApiKeysClient
         return $this->apps->listEnvironmentOrgAPIKeys($this->requireEnv('apiKeys.list'), $organisationId);
     }
 
-    public function revoke(string $organisationId, string $keyId): void
+    /** $actorSubject is the signed-in person acting: Custd refuses a server that names nobody. */
+    public function revoke(string $organisationId, string $keyId, string $actorSubject): void
     {
-        $this->apps->revokeEnvironmentOrgAPIKey($this->requireEnv('apiKeys.revoke'), $organisationId, $keyId);
+        $this->apps->revokeEnvironmentOrgAPIKey(
+            $this->requireEnv('apiKeys.revoke'),
+            $organisationId,
+            $keyId,
+            $actorSubject,
+        );
     }
 
     public function verify(#[\SensitiveParameter] string $rawKey): VerifyKeyResponse

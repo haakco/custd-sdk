@@ -624,3 +624,174 @@ fn keyring_store_persists_a_large_credential() {
     store.clear(account).unwrap();
     assert!(store.load(account).unwrap().is_none());
 }
+
+const ACCOUNT: &str = "custd-app-env-app-native";
+
+fn expiring_store() -> Arc<MemoryTokenStore> {
+    let store = Arc::new(MemoryTokenStore::default());
+    store
+        .save(ACCOUNT, &login("at-old", "rt-1", now_unix()))
+        .unwrap();
+    store
+}
+
+fn login(access: &str, refresh: &str, expires_at_unix: u64) -> StoredTokens {
+    StoredTokens {
+        access_token: access.into(),
+        refresh_token: Some(refresh.into()),
+        expires_at_unix,
+    }
+}
+
+/// Answers a refresh with `at-new` after running `on_refresh` while it is in flight.
+fn refreshing(on_refresh: impl Fn() + Send + Sync) -> impl Transport {
+    HookTransport {
+        handler: move |req: &HttpRequest| {
+            if req.url.ends_with("/.well-known/oauth-authorization-server") {
+                return metadata();
+            }
+            on_refresh();
+            token("at-new", "rt-2")
+        },
+    }
+}
+
+#[test]
+fn sign_out_during_a_refresh_stays_signed_out() {
+    let store = expiring_store();
+    let (started_tx, started_rx) = std::sync::mpsc::channel();
+    let transport = refreshing(move || {
+        started_tx.send(()).unwrap();
+        std::thread::sleep(Duration::from_millis(100));
+    });
+    std::thread::scope(|scope| {
+        let refresh = store.clone();
+        scope.spawn(move || session(refresh).access_token_with(&transport));
+        started_rx.recv().unwrap();
+        // The app builds a new session for each call.
+        session(store.clone()).sign_out().unwrap();
+    });
+    assert!(store.load(ACCOUNT).unwrap().is_none());
+}
+
+#[test]
+fn refresh_keeps_what_another_writer_stored_meanwhile() {
+    // A version without the shared lock writes while this refresh is running.
+    let store = expiring_store();
+    let transport = refreshing(|| {
+        store
+            .save(ACCOUNT, &login("at-other", "rt-other", now_unix() + 3600))
+            .unwrap();
+    });
+    let access = session(store.clone())
+        .access_token_with(&transport)
+        .unwrap();
+    assert_eq!(access, "at-other");
+    let stored = store.load(ACCOUNT).unwrap().unwrap();
+    assert_eq!(stored.refresh_token.as_deref(), Some("rt-other"));
+
+    let store = expiring_store();
+    let transport = refreshing(|| store.clear(ACCOUNT).unwrap());
+    let signed_out = session(store.clone()).access_token_with(&transport);
+    assert!(
+        signed_out
+            .unwrap_err()
+            .to_string()
+            .contains("not signed in")
+    );
+    assert!(store.load(ACCOUNT).unwrap().is_none());
+}
+
+#[test]
+fn sessions_sharing_a_login_refresh_it_once() {
+    let store = expiring_store();
+    let refreshes = std::sync::atomic::AtomicUsize::new(0);
+    let transport = refreshing(|| {
+        refreshes.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        std::thread::sleep(Duration::from_millis(20));
+    });
+    std::thread::scope(|scope| {
+        for _ in 0..8 {
+            scope.spawn(|| {
+                let access = session(store.clone()).access_token_with(&transport);
+                assert_eq!(access.unwrap(), "at-new");
+            });
+        }
+    });
+    assert_eq!(refreshes.load(std::sync::atomic::Ordering::SeqCst), 1);
+}
+
+#[test]
+fn device_sign_in_uses_the_published_endpoint() {
+    let requested = Mutex::new(Vec::new());
+    let transport = HookTransport {
+        handler: |req: &HttpRequest| {
+            requested.lock().unwrap().push(req.url.clone());
+            if req.url.ends_with("/published/device") {
+                return json(
+                    200,
+                    r#"{"device_code":"dc-1","user_code":"ABCD1234","verification_uri":"https://auth.custd.test/device","expires_in":600}"#,
+                );
+            }
+            if req.url.ends_with("/oauth2/token") {
+                return token("at-device", "rt-device");
+            }
+            json(
+                200,
+                r#"{"issuer":"https://auth.custd.test","authorization_endpoint":"https://auth.custd.test/oauth2/auth",
+                "token_endpoint":"https://auth.custd.test/oauth2/token","jwks_uri":"https://auth.custd.test/.well-known/jwks.json"}"#,
+            )
+        },
+    };
+    let mut native = native();
+    native.device_endpoint = "https://auth.custd.test/published/device".into();
+    let clock = FakeClock {
+        now: Mutex::new(Instant::now()),
+    };
+    let access = NativeSignIn::from_native(native, Arc::new(MemoryTokenStore::default()))
+        .sign_in_device_with(&transport, &clock, |_| {})
+        .unwrap();
+    assert_eq!(access, "at-device", "{:?}", requested.lock().unwrap());
+}
+
+#[test]
+fn debug_output_never_shows_a_token() {
+    let store = expiring_store();
+    let stored = store.load(ACCOUNT).unwrap().unwrap();
+    let grant = crate::AppRealtimeGrant {
+        token: "grant-secret".into(),
+        expires_at: "2099-01-01T00:00:00Z".into(),
+    };
+    let shown = format!("{store:?} {stored:?} {grant:?}");
+    for secret in ["at-old", "rt-1", "grant-secret"] {
+        assert!(!shown.contains(secret), "{shown}");
+    }
+    assert!(shown.contains("2099-01-01"), "{shown}");
+}
+
+#[test]
+fn stored_credential_format_is_shared_by_every_sdk() {
+    let fixture: serde_json::Value = serde_json::from_str(include_str!(
+        "../../../contract-fixtures/native-credential.json"
+    ))
+    .unwrap();
+    for (group, refresh) in [("readable", Some("rt-1")), ("readableWithoutRefresh", None)] {
+        for (name, encoded) in fixture[group].as_object().unwrap() {
+            let tokens = decode_credential(encoded.as_str().unwrap())
+                .unwrap_or_else(|| panic!("{group} {name} is unreadable"));
+            assert_eq!(tokens.access_token, "at-1", "{name}");
+            assert_eq!(tokens.refresh_token.as_deref(), refresh, "{name}");
+            assert_eq!(tokens.expires_at_unix, 1_766_780_000, "{name}");
+            let json = |text: &str| serde_json::from_str::<serde_json::Value>(text).unwrap();
+            assert_eq!(
+                json(&encode_credential(&tokens).unwrap()),
+                json(fixture[group]["shared"].as_str().unwrap()),
+                "{name}"
+            );
+        }
+    }
+    for encoded in fixture["unreadable"].as_array().unwrap() {
+        let encoded = encoded.as_str().unwrap();
+        assert!(decode_credential(encoded).is_none(), "{encoded}");
+    }
+}

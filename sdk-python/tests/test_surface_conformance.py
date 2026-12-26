@@ -4370,14 +4370,14 @@ ROUTES: dict[str, RouteCase] = {
         "admin-api DELETE /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}"
     ): RouteCase(
         f"/api/v1/admin/environments/{U}/organisations/{U}/api-keys/{U}",
-        lambda c: c.admin.auth_projects.revoke_environment_org_api_key(U, U, U),
+        lambda c: c.admin.auth_projects.revoke_environment_org_api_key(U, U, U, actor_subject="u1"),
     ),
     (
         "admin-api DELETE /api/v1/admin/environments/{environmentId}"
         "/organisations/{organisationId}/invitations/{invitationId}"
     ): RouteCase(
         f"/api/v1/admin/environments/{U}/organisations/{U}/invitations/{U}",
-        lambda c: c.admin.auth_projects.revoke_environment_org_invitation(U, U, U),
+        lambda c: c.admin.auth_projects.revoke_environment_org_invitation(U, U, U, actor_subject="u1"),
     ),
     (
         "admin-api DELETE /api/v1/admin/environments/{environmentId}"
@@ -4530,6 +4530,14 @@ ROUTES: dict[str, RouteCase] = {
     "notification-api POST /v1/notifications/environments/{environmentId}/jobs/{jobId}/cancel": RouteCase(
         f"/v1/notifications/environments/{U}/jobs/{U}/cancel",
         lambda c: c.app_notifications.cancel_durable_job(U, U),
+    ),
+    "notification-api GET /v1/notifications/environments/{environmentId}/jobs/signing-secret": RouteCase(
+        f"/v1/notifications/environments/{U}/jobs/signing-secret",
+        lambda c: c.app_notifications.get_durable_job_signing_secret(U),
+    ),
+    "notification-api POST /v1/notifications/environments/{environmentId}/jobs/signing-secret/rotate": RouteCase(
+        f"/v1/notifications/environments/{U}/jobs/signing-secret/rotate",
+        lambda c: c.app_notifications.rotate_durable_job_signing_secret(U),
     ),
     "notification-api POST /v1/notifications/environments/{environmentId}/jobs/{jobId}/retry": RouteCase(
         f"/v1/notifications/environments/{U}/jobs/{U}/retry",

@@ -1,7 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { pathToFileURL } from "node:url";
-import { type ApplicationPrincipal, CustdClient } from "@haakco/custd-sdk";
+import {
+  APP_USER_GATEWAY_PREFIX,
+  AppUserGateway,
+  type AppUserImportedRow,
+  type ApplicationPrincipal,
+  CustdClient,
+} from "@haakco/custd-sdk";
 import pg from "pg";
 
 const { Pool } = pg;
@@ -27,6 +33,9 @@ export interface TaskStore {
   readonly storageName: "postgres" | "memory";
   list(orgId: string): Promise<Task[]>;
   create(task: Task): Promise<Task>;
+  /** Stores the tasks whose ID is not stored yet, so a repeated import changes nothing. */
+  createMissing(tasks: Task[]): Promise<void>;
+  deleteImported(orgId: string, importId: string): Promise<void>;
   update(orgId: string, taskId: string, patch: TaskPatch): Promise<Task | null>;
   toggleComplete(orgId: string, taskId: string): Promise<Task | null>;
   setAttachment(orgId: string, taskId: string, fileId: string, filename: string): Promise<Task | null>;
@@ -34,6 +43,12 @@ export interface TaskStore {
   delete(orgId: string, taskId: string): Promise<boolean>;
   close?(): Promise<void>;
 }
+
+/**
+ * Starts the ID of every task from one import. The row number completes it, so each row becomes at most one task
+ * however often the import is handed over.
+ */
+const importedTaskPrefix = (importId: string) => `task-import-${importId}-`;
 
 type TaskRow = {
   id: string;
@@ -105,6 +120,25 @@ export class PostgresTaskStore implements TaskStore {
     return rowToTask(res.rows[0]);
   }
 
+  async createMissing(tasks: Task[]): Promise<void> {
+    await this.pool.query(
+      `INSERT INTO tasks (id, organisation_id, title, completed, created_by, created_at, updated_at)
+       SELECT id, "organisationId", title, completed, "createdBy", "createdAt", "updatedAt"
+       FROM jsonb_to_recordset($1::jsonb) AS task(
+         id text, "organisationId" text, title text, completed boolean, "createdBy" text,
+         "createdAt" timestamptz, "updatedAt" timestamptz)
+       ON CONFLICT (id) DO NOTHING`,
+      [JSON.stringify(tasks)],
+    );
+  }
+
+  async deleteImported(orgId: string, importId: string): Promise<void> {
+    await this.pool.query(`DELETE FROM tasks WHERE organisation_id = $1 AND starts_with(id, $2)`, [
+      orgId,
+      importedTaskPrefix(importId),
+    ]);
+  }
+
   async update(orgId: string, taskId: string, patch: TaskPatch): Promise<Task | null> {
     const res = await this.pool.query<TaskRow>(
       `UPDATE tasks
@@ -173,6 +207,15 @@ export class MemoryTaskStore implements TaskStore {
     this.rows.set(task.id, task);
     return task;
   }
+  async createMissing(tasks: Task[]): Promise<void> {
+    for (const task of tasks) if (!this.rows.has(task.id)) this.rows.set(task.id, task);
+  }
+  async deleteImported(orgId: string, importId: string): Promise<void> {
+    const prefix = importedTaskPrefix(importId);
+    for (const task of this.rows.values()) {
+      if (task.organisationId === orgId && task.id.startsWith(prefix)) this.rows.delete(task.id);
+    }
+  }
   async update(orgId: string, taskId: string, patch: TaskPatch): Promise<Task | null> {
     const task = this.rows.get(taskId);
     if (!task || task.organisationId !== orgId) return null;
@@ -210,14 +253,45 @@ export class MemoryTaskStore implements TaskStore {
   }
 }
 
-/** Sends a task reminder email via Custd in under 10 lines. */
-export function sendTaskReminder(client: CustdClient, task: Task, recipientEmail: string) {
-  return client.app.notifications.sendAppNotification(client.app.environmentId, {
-    templateKey: "task_reminder",
+/** Emails a task reminder through Custd. It needs no template: Custd sends the title and body. */
+export async function sendTaskReminder(client: CustdClient, task: Task, recipientEmail: string) {
+  const sent = await client.app.inbox.notify({
     sourceKey: `task-reminder:${task.id}:${recipientEmail}`,
+    eventKey: "task.reminder",
+    // The address may belong to someone without an account, so it stands in for the person.
+    recipientSubject: recipientEmail,
     recipientEmail,
-    variables: { taskTitle: task.title },
+    preferredChannels: ["email"],
+    title: `Reminder: ${task.title}`,
+    body: `The task "${task.title}" is waiting for you.`,
   });
+  if (sent.chosenChannel !== "email") throw new Error(`reminder was not sent: ${sent.status}`);
+  return sent;
+}
+
+/** Answers the web app's Custd screens, and turns imported rows into tasks. */
+function createGateway(client: CustdClient, store: TaskStore): AppUserGateway {
+  return new AppUserGateway(client.app, {
+    imports: {
+      fields: [{ name: "title", type: "string", required: true, label: "Task title" }],
+      onCommitted: (principal, importId, rows) =>
+        store.createMissing(rows.map((row) => importedTask(principal, importId, row))),
+      onUndone: (principal, importId) => store.deleteImported(principal.organisationId, importId),
+    },
+  });
+}
+
+function importedTask(principal: ApplicationPrincipal, importId: string, row: AppUserImportedRow): Task {
+  const now = new Date().toISOString();
+  return {
+    id: `${importedTaskPrefix(importId)}${row.rowNumber}`,
+    organisationId: principal.organisationId,
+    title: String(row.values.title ?? "").trim(),
+    completed: false,
+    createdBy: principal.subject,
+    createdAt: now,
+    updatedAt: now,
+  };
 }
 
 function isAdmin(principal: ApplicationPrincipal): boolean {
@@ -278,6 +352,7 @@ function parseAttachment(
 
 export function createTaskHandler(client: CustdClient, store: TaskStore) {
   const verifier = client.app.verifier();
+  const gateway = createGateway(client, store);
 
   return async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
     try {
@@ -289,6 +364,19 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
       }
 
       const token = extractBearerToken(req.headers.authorization);
+      if (url.pathname.startsWith(`${APP_USER_GATEWAY_PREFIX}/`)) {
+        const answer = await gateway.handle({
+          method,
+          path: url.pathname.slice(APP_USER_GATEWAY_PREFIX.length),
+          query: url.searchParams,
+          body: await readBody(req),
+          bearerToken: token,
+        });
+        res.writeHead(answer.status, answer.headers);
+        res.end(answer.body);
+        return;
+      }
+
       let principal: ApplicationPrincipal;
       try {
         principal = await verifier.verify(token);
@@ -371,7 +459,7 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
         const recipient = parsed.ok ? String(parsed.value.recipientEmail ?? "").trim() : "";
         if (!recipient) return writeJson(res, 400, { error: "recipient_email_required" });
         const sent = await sendTaskReminder(client, existing, recipient);
-        return writeJson(res, 200, { notificationId: sent.messageUuid || sent.deliveryUuid || sent.sourceKey });
+        return writeJson(res, 200, { notificationId: sent.notificationId });
       }
 
       const notify = url.pathname.match(/^\/api\/tasks\/([^/]+)\/notify$/);
@@ -384,9 +472,8 @@ export function createTaskHandler(client: CustdClient, store: TaskStore) {
         if (!recipient) return writeJson(res, 400, { error: "recipient_email_required" });
         const sent = await sendTaskReminder(client, existing, recipient);
         return writeJson(res, 202, {
-          status: sent.state,
-          sourceKey: sent.sourceKey,
-          notificationId: sent.messageUuid || sent.deliveryUuid || sent.sourceKey,
+          status: sent.status,
+          notificationId: sent.notificationId,
         });
       }
 

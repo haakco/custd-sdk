@@ -1110,11 +1110,11 @@ export type CreateClientReleaseRequest = {
 export type CreateKeyRequest = {
   /** Human-readable key name. 1 to 128 characters. */
   name: string;
-  /** Optional creator subject or label. At most 128 characters. */
-  createdBy?: string;
+  /** Acting user; required for machines. At most 512 characters. */
+  actorSubject?: string;
   /** Optional UTC expiration timestamp. */
   expiresAt?: string;
-  /** Optional application scopes granted. At most 32 items. */
+  /** Scopes, each a permission the actor holds. At most 32 items. */
   scopes?: string[];
 };
 
@@ -1695,10 +1695,14 @@ export type OrgInvitationCreated = {
 export type OrgMember = {
   membershipId: string;
   subject: string;
+  /** Whether the member proved they own it. Never match on an unverified one. */
+  emailVerified: boolean;
   role: string;
   roles: string[];
   permissions: string[];
   joinedAt: string;
+  /** Primary sign-in address. Absent when the directory holds none. */
+  email?: string;
 };
 
 /** Org member list response. */
@@ -2507,9 +2511,9 @@ export type UpdateCSVMappingRequest = {
 export type ListEnvironmentOrgAuditEventsQuery = {
   /** Optional pseudonymous end-user actor subject filter. At most 128 characters. */
   actorSubject?: string;
-  /** Optional app action filter. At most 64 characters. */
+  /** Optional action: the app's own, or Custd's (org_member.remove). At most 64 characters. */
   action?: string;
-  /** Optional app resourceType filter. At most 64 characters. */
+  /** Optional resource type: the app's own, or Custd's (org_member). At most 64 characters. */
   resourceType?: string;
   /** Maximum events to return (default 50, max 200). 1 to 200. */
   limit?: number;
@@ -3362,27 +3366,29 @@ export class AuthProjectCalls {
    * @param environmentId Project environment UUID.
    * @param organisationId Organisation UUID within the environment.
    * @param keyId Customer API key UUID to revoke.
+   * @param actorSubject Acting end-user subject (required for machine calls). At most 512 characters.
    */
   async revokeEnvironmentOrgApiKey(
     environmentId: string,
     organisationId: string,
     keyId: string,
+    actorSubject?: string,
     options?: RequestOptions,
   ): Promise<void> {
     return this.request<void>(
       "DELETE",
-      apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}", {
-        environmentId,
-        organisationId,
-        keyId,
-      }),
+      apiPath(
+        "/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}",
+        { environmentId, organisationId, keyId },
+        { actorSubject },
+      ),
       undefined,
       options,
     );
   }
 
   /**
-   * List organisation-scoped application audit events.
+   * List an organisation's audit events.
    * @param environmentId Project environment UUID.
    * @param organisationId Organisation UUID within the environment.
    */
@@ -3483,20 +3489,22 @@ export class AuthProjectCalls {
    * @param environmentId Project environment UUID.
    * @param organisationId Organisation UUID within the environment.
    * @param invitationId Invitation UUID to revoke.
+   * @param actorSubject Acting end-user subject (required for machine calls). At most 512 characters.
    */
   async revokeEnvironmentOrgInvitation(
     environmentId: string,
     organisationId: string,
     invitationId: string,
+    actorSubject?: string,
     options?: RequestOptions,
   ): Promise<void> {
     return this.request<void>(
       "DELETE",
-      apiPath("/admin/environments/{environmentId}/organisations/{organisationId}/invitations/{invitationId}", {
-        environmentId,
-        organisationId,
-        invitationId,
-      }),
+      apiPath(
+        "/admin/environments/{environmentId}/organisations/{organisationId}/invitations/{invitationId}",
+        { environmentId, organisationId, invitationId },
+        { actorSubject },
+      ),
       undefined,
       options,
     );

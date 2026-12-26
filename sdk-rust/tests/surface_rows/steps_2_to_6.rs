@@ -15,10 +15,10 @@ use custd_sdk::{
     OrgInvitationCreated, OrgMemberListResponse, OrgMemberRolesResponse,
     OrgMemberRolesUpdateRequest, OrgPlanView, PatchCSVRowsRequest, PrincipalOrganisationsResponse,
     ProcessingCsvExportRequest, PublishPDFTemplateRequest, QueryResult, RenderPDFRequest,
-    RenderPDFResponse, RowPatch, SearchQueryRequest, TemplateRecord, UndoResult,
-    UpdateCSVMappingRequest, UpdatePreferencesRequest, UpdateWebhookRequest, UpdateWebhookResponse,
-    UpsertFeatureFlagRequest, UpsertOrgPlanRequest, UpsertPlanRequest, VerifyKeyRequest,
-    VerifyKeyResponse, WebhookDelivery,
+    RenderPDFResponse, RowPatch, SearchQueryRequest, SigningSecretResponse, TemplateRecord,
+    UndoResult, UpdateCSVMappingRequest, UpdatePreferencesRequest, UpdateWebhookRequest,
+    UpdateWebhookResponse, UpsertFeatureFlagRequest, UpsertOrgPlanRequest, UpsertPlanRequest,
+    VerifyKeyRequest, VerifyKeyResponse, WebhookDelivery,
 };
 use serde_json::Value;
 
@@ -38,20 +38,23 @@ pub fn rows() -> Vec<Row> {
         ),
         bodiless(
             "admin-api DELETE /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/api-keys/{keyId}",
-            "/api/v1/admin/environments/env-1/organisations/org-1/api-keys/key-1",
+            "/api/v1/admin/environments/env-1/organisations/org-1/api-keys/key-1?actorSubject=u1",
             |c| {
-                let _ = c
-                    .custd
-                    .revoke_environment_org_api_key("env-1", "org-1", "key-1");
+                let _ =
+                    c.custd
+                        .revoke_environment_org_api_key("env-1", "org-1", "key-1", Some("u1"));
             },
         ),
         bodiless(
             "admin-api DELETE /api/v1/admin/environments/{environmentId}/organisations/{organisationId}/invitations/{invitationId}",
-            "/api/v1/admin/environments/env-1/organisations/org-1/invitations/inv-1",
+            "/api/v1/admin/environments/env-1/organisations/org-1/invitations/inv-1?actorSubject=u1",
             |c| {
-                let _ = c
-                    .custd
-                    .revoke_environment_org_invitation("env-1", "org-1", "inv-1");
+                let _ = c.custd.revoke_environment_org_invitation(
+                    "env-1",
+                    "org-1",
+                    "inv-1",
+                    Some("u1"),
+                );
             },
         ),
         bodiless(
@@ -396,6 +399,22 @@ pub fn rows() -> Vec<Row> {
             round_trip::<DurableJob>,
         ),
         row(
+            "notification-api GET /v1/notifications/environments/{environmentId}/jobs/signing-secret",
+            "/v1/notifications/environments/env-1/jobs/signing-secret",
+            |c| {
+                let _ = c.custd.get_durable_job_signing_secret("env-1");
+            },
+            round_trip::<SigningSecretResponse>,
+        ),
+        row(
+            "notification-api POST /v1/notifications/environments/{environmentId}/jobs/signing-secret/rotate",
+            "/v1/notifications/environments/env-1/jobs/signing-secret/rotate",
+            |c| {
+                let _ = c.custd.rotate_durable_job_signing_secret("env-1");
+            },
+            round_trip::<SigningSecretResponse>,
+        ),
+        row(
             "notification-api POST /v1/notifications/environments/{environmentId}/jobs/{jobId}/retry",
             "/v1/notifications/environments/env-1/jobs/job-1/retry",
             |c| {
@@ -668,7 +687,7 @@ pub fn rows() -> Vec<Row> {
                             entity_type: "invoice".to_owned(),
                             title: "Inv".to_owned(),
                             body: "Total".to_owned(),
-                            required_permissions: vec![],
+                            required_permissions: Some(vec![]),
                             metadata: None,
                             updated_at: None,
                         }],

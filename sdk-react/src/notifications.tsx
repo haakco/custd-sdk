@@ -54,7 +54,7 @@ export type CustdNotificationInboxHandlers = {
 };
 
 export function createNotificationInboxHandlers(
-  baseEndpoint = "/api/notifications/inbox",
+  baseEndpoint = "/api/custd/notifications/inbox",
   options?: AppEndpointOptions,
 ): CustdNotificationInboxHandlers {
   const base = baseEndpoint.replace(/\/$/, "");
@@ -87,7 +87,7 @@ export function CustdNotificationInbox({
   items: providedItems,
   unreadCount: providedUnreadCount,
   loadInbox,
-  endpoint = "/api/notifications/inbox",
+  endpoint = "/api/custd/notifications/inbox",
   endpointOptions,
   onMarkRead,
   onMarkAllRead,
@@ -288,7 +288,7 @@ export type CustdNotificationPreferencesHandlers = {
 };
 
 export function createNotificationPreferencesHandlers(
-  endpoint = "/api/notifications/preferences",
+  endpoint = "/api/custd/notifications/preferences",
   options?: AppEndpointOptions,
 ): CustdNotificationPreferencesHandlers {
   return {
@@ -323,7 +323,7 @@ const DEFAULT_PREFERENCES: CustdNotificationPreferencesData = {
 export function CustdNotificationPreferences({
   preferences: providedPrefs,
   loadPreferences,
-  endpoint = "/api/notifications/preferences",
+  endpoint = "/api/custd/notifications/preferences",
   endpointOptions,
   channels = CUSTD_DEFAULT_NOTIFICATION_CHANNELS,
   onSave,

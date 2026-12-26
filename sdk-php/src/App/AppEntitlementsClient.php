@@ -20,6 +20,8 @@ use HaakCo\Custd\Admin\AppClient as AdminAppClient;
  */
 final class AppEntitlementsClient
 {
+    private const int MAX_CACHED = 10_000;
+
     /** @var array<string, array{response: EntitlementCheckResponse, expiresAt: float}> */
     private array $cache = [];
 
@@ -81,8 +83,9 @@ final class AppEntitlementsClient
      * Cached entitlement check honoring cacheTtlSeconds.
      * On non-429 4xx HTTP errors (for example 401/403 revoked keys) or local validation errors,
      * never serves cache and throws immediately. On transient availability failures (network
-     * errors, timeouts, HTTP 429 or 5xx), returns a previously cached decision with reason
-     * "stale_cache_unavailable" if one exists, or fails closed by throwing on a cold cache miss.
+     * errors, timeouts, HTTP 429 or 5xx), returns a previously cached allow with reason
+     * "stale_cache_unavailable". Without one it throws: an expired denial says nothing about now.
+     * The cache holds at most 10,000 decisions.
      */
     public function checkCached(
         string $organisationId,
@@ -110,7 +113,7 @@ final class AppEntitlementsClient
                 unset($this->cache[$key]);
                 throw $error;
             }
-            if ($cached !== null) {
+            if ($cached !== null && $cached['response']->allowed) {
                 $stale = $cached['response'];
 
                 return new EntitlementCheckResponse(
@@ -128,10 +131,24 @@ final class AppEntitlementsClient
         }
 
         if ($response->cacheTtlSeconds > 0) {
+            unset($this->cache[$key]);
+            $this->makeRoom($now);
             $this->cache[$key] = ['response' => $response, 'expiresAt' => $now + (float) $response->cacheTtlSeconds];
         }
 
         return $response;
+    }
+
+    /** Drops expired decisions when the cache is full, then the oldest one. */
+    private function makeRoom(float $now): void
+    {
+        if (count($this->cache) < self::MAX_CACHED) {
+            return;
+        }
+        $this->cache = array_filter($this->cache, static fn (array $entry): bool => $now < $entry['expiresAt']);
+        if (count($this->cache) >= self::MAX_CACHED) {
+            unset($this->cache[array_key_first($this->cache)]);
+        }
     }
 
     public function may(string $organisationId, string $feature): bool

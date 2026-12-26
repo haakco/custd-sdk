@@ -68,6 +68,7 @@ from .app_notifications import (
     NotificationPreferences,
     NotifyRequest,
     NotifyResult,
+    SigningSecretResponse,
     UpdatePreferencesRequest,
     UpdateWebhookRequest,
     UpdateWebhookResponse,
@@ -109,13 +110,20 @@ class AppTeamsClient:
         )
 
     def revoke_invitation(
-        self, organisation_id: str, invitation_id: str, options: AdminRequestOptions | None = None
+        self,
+        organisation_id: str,
+        invitation_id: str,
+        *,
+        actor_subject: str,
+        options: AdminRequestOptions | None = None,
     ) -> None:
+        """Withdraws an invitation for the signed-in person: Custd refuses a server that names nobody."""
         self._client.admin.auth_projects.revoke_environment_org_invitation(
             _require_env(self._environment_id, "teams.revoke_invitation"),
             organisation_id,
             invitation_id,
             options=options,
+            actor_subject=actor_subject,
         )
 
     def update_member_roles(
@@ -138,9 +146,10 @@ class AppTeamsClient:
         organisation_id: str,
         membership_id: str,
         *,
-        actor_subject: str | None = None,
+        actor_subject: str,
         options: AdminRequestOptions | None = None,
     ) -> None:
+        """Removes a member for the signed-in person: Custd refuses a server that names nobody."""
         self._client.admin.auth_projects.remove_environment_org_member(
             _require_env(self._environment_id, "teams.remove_member"),
             organisation_id,
@@ -176,15 +185,30 @@ class AppApiKeysClient:
             _require_env(self._environment_id, "api_keys.list"), organisation_id, options=options
         )
 
-    def revoke(self, organisation_id: str, key_id: str, options: AdminRequestOptions | None = None) -> None:
+    def revoke(
+        self,
+        organisation_id: str,
+        key_id: str,
+        *,
+        actor_subject: str,
+        options: AdminRequestOptions | None = None,
+    ) -> None:
+        """Revokes a key for the signed-in person: Custd refuses a server that names nobody."""
         self._client.admin.auth_projects.revoke_environment_org_api_key(
-            _require_env(self._environment_id, "api_keys.revoke"), organisation_id, key_id, options=options
+            _require_env(self._environment_id, "api_keys.revoke"),
+            organisation_id,
+            key_id,
+            options=options,
+            actor_subject=actor_subject,
         )
 
     def verify(self, raw_key: str, options: AdminRequestOptions | None = None) -> VerifyKeyResponse:
         return self._client.admin.auth_projects.verify_environment_api_key(
             _require_env(self._environment_id, "api_keys.verify"), {"key": raw_key}, options=options
         )
+
+
+_MAX_CACHED_ENTITLEMENTS = 10_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -272,9 +296,9 @@ class AppEntitlementsClient:
 
         On non-429 4xx HTTP errors (for example 401/403 revoked keys) or local validation errors,
         never serves cached data and raises immediately. On transient availability failures
-        (network errors, timeouts, HTTP 429 or 5xx), returns a previously cached decision with
-        ``reason="stale_cache_unavailable"`` if one exists, or fails closed by raising on a cold
-        cache miss.
+        (network errors, timeouts, HTTP 429 or 5xx), returns a previously cached allow with
+        ``reason="stale_cache_unavailable"``. Without one it raises: an expired denial says nothing
+        about now. The cache holds at most 10,000 decisions.
         """
         _require_env(self._environment_id, "entitlements.check")
         key = "|".join(
@@ -299,14 +323,23 @@ class AppEntitlementsClient:
                 with self._lock:
                     self._cache.pop(key, None)
                 raise
-            if cached is not None:
+            if cached is not None and cached.response["allowed"]:
                 return {**cached.response, "reason": "stale_cache_unavailable"}
             raise
         ttl = int(response.get("cacheTtlSeconds", 0))
         if ttl > 0:
-            with self._lock:
-                self._cache[key] = _EntitlementCacheEntry(response=response, expires_at=now + ttl)
+            self._remember(key, _EntitlementCacheEntry(response=response, expires_at=now + ttl), now)
         return response
+
+    def _remember(self, key: str, entry: _EntitlementCacheEntry, now: float) -> None:
+        """Make room by dropping expired decisions, then the oldest one."""
+        with self._lock:
+            self._cache.pop(key, None)
+            if len(self._cache) >= _MAX_CACHED_ENTITLEMENTS:
+                self._cache = {k: v for k, v in self._cache.items() if now < v.expires_at}
+            if len(self._cache) >= _MAX_CACHED_ENTITLEMENTS:
+                del self._cache[next(iter(self._cache))]
+            self._cache[key] = entry
 
     def may(self, organisation_id: str, feature: str, options: AdminRequestOptions | None = None) -> bool:
         """Return whether an organisation is entitled to ``feature`` using :meth:`check_cached`."""
@@ -556,6 +589,17 @@ class AppJobsClient:
     def retry(self, job_id: str, options: AdminRequestOptions | None = None) -> DurableJob:
         return self._client.app_notifications.retry_durable_job(
             _require_env(self._environment_id, "jobs.retry"), job_id, options=options
+        )
+
+    def signing_secret(self, options: AdminRequestOptions | None = None) -> SigningSecretResponse:
+        """The secret that signs X-Custd-Job-Signature. Keep it on your server."""
+        return self._client.app_notifications.get_durable_job_signing_secret(
+            _require_env(self._environment_id, "jobs.signing_secret"), options=options
+        )
+
+    def rotate_signing_secret(self, options: AdminRequestOptions | None = None) -> SigningSecretResponse:
+        return self._client.app_notifications.rotate_durable_job_signing_secret(
+            _require_env(self._environment_id, "jobs.rotate_signing_secret"), options=options
         )
 
 

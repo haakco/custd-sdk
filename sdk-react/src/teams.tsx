@@ -1,5 +1,6 @@
 import { type FormEvent, type KeyboardEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { type AppEndpointOptions, fetchAppJson, formatComponentError, usePopoverDismissal } from "./app-endpoint.js";
+import { useOptionalCustdSession } from "./session.js";
 
 export type CustdOrganisationMembership = {
   organisationId: string;
@@ -15,11 +16,16 @@ export type CustdTeamMember = {
   subject: string;
   displayName?: string;
   email?: string;
+  /** Never match a person by an address that is not verified. */
+  emailVerified?: boolean;
   role: string;
   roles?: string[];
   permissions?: string[];
   joinedAt?: string;
 };
+
+/** A member's roles after a change. Custd returns no name or email with them. */
+export type CustdMemberRolesResult = Pick<CustdTeamMember, "membershipId" | "role" | "roles" | "permissions">;
 
 export type CustdTeamInvitation = {
   invitationId: string;
@@ -65,42 +71,56 @@ export type CustdOrgSwitcherProps = {
   /** Organisations available to the signed-in user. Omit to load via `loadOrganisations` or `endpoint`. */
   organisations?: CustdOrganisationMembership[];
   loadOrganisations?: () => Promise<CustdOrganisationMembership[]>;
-  /** Server proxy endpoint returning `{ organisations }` or an organisation array. Defaults to `/api/organisations`. */
+  /** Server proxy endpoint returning `{ organisations }` or an organisation array. Defaults to `/api/custd/organisations`. */
   endpoint?: string;
   endpointOptions?: AppEndpointOptions;
-  currentOrganisationId: string;
-  onSwitch: (organisationId: string) => void | Promise<void>;
+  /** The organisation of the person's token. Omit to use the one the endpoint reports. */
+  currentOrganisationId?: string;
+  /**
+   * Defaults to a new sign-in through `CustdSessionProvider`. A sign-in is for one organisation, so the person
+   * chooses the organisation on Custd's page and comes back with a session for it.
+   */
+  onSwitch?: (organisationId: string) => void | Promise<void>;
   label?: string;
   emptyLabel?: string;
   className?: string;
 };
 
+export type CustdOrganisationList = {
+  organisations: CustdOrganisationMembership[];
+  /** The organisation of the signed-in person's token. */
+  currentOrganisationId?: string;
+};
+
+async function fetchOrganisations(endpoint: string, options?: AppEndpointOptions): Promise<CustdOrganisationList> {
+  const data = await fetchAppJson<CustdOrganisationMembership[] | CustdOrganisationList>(
+    endpoint,
+    { method: "GET" },
+    options,
+  );
+  return Array.isArray(data) ? { organisations: data } : data;
+}
+
 export function createOrganisationsFetcher(
-  endpoint = "/api/organisations",
+  endpoint = "/api/custd/organisations",
   options?: AppEndpointOptions,
 ): () => Promise<CustdOrganisationMembership[]> {
-  return async () => {
-    const data = await fetchAppJson<CustdOrganisationMembership[] | { organisations: CustdOrganisationMembership[] }>(
-      endpoint,
-      { method: "GET" },
-      options,
-    );
-    return Array.isArray(data) ? data : data.organisations;
-  };
+  return async () => (await fetchOrganisations(endpoint, options)).organisations;
 }
 
 export function CustdOrgSwitcher({
   organisations: providedOrgs,
   loadOrganisations,
-  endpoint = "/api/organisations",
+  endpoint = "/api/custd/organisations",
   endpointOptions,
-  currentOrganisationId,
+  currentOrganisationId: providedOrganisationId,
   onSwitch,
   label = "Active organisation",
   emptyLabel = "No organisations available.",
   className,
 }: CustdOrgSwitcherProps) {
-  const [loadedOrgs, setLoadedOrgs] = useState<CustdOrganisationMembership[]>([]);
+  const session = useOptionalCustdSession();
+  const [loaded, setLoaded] = useState<CustdOrganisationList>({ organisations: [] });
   const [loading, setLoading] = useState<boolean>(providedOrgs === undefined);
   const [switching, setSwitching] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
@@ -114,7 +134,8 @@ export function CustdOrgSwitcher({
   const { root, trigger } = usePopoverDismissal(open, close);
 
   const fetcher = useMemo(
-    () => loadOrganisations ?? createOrganisationsFetcher(endpoint, endpointOptions),
+    () => async (): Promise<CustdOrganisationList> =>
+      loadOrganisations ? { organisations: await loadOrganisations() } : fetchOrganisations(endpoint, endpointOptions),
     [loadOrganisations, endpoint, endpointOptions],
   );
 
@@ -123,8 +144,7 @@ export function CustdOrgSwitcher({
     setLoading(true);
     setError(null);
     try {
-      const items = await fetcher();
-      setLoadedOrgs(items);
+      setLoaded(await fetcher());
     } catch (err) {
       setError(formatComponentError(err, "Unable to load organisations."));
     } finally {
@@ -140,7 +160,9 @@ export function CustdOrgSwitcher({
     void refresh();
   }, [providedOrgs, refresh]);
 
-  const items = providedOrgs ?? loadedOrgs;
+  const items = providedOrgs ?? loaded.organisations;
+  const currentOrganisationId = providedOrganisationId ?? loaded.currentOrganisationId ?? "";
+  const signsInAgain = onSwitch === undefined;
   const activeIndex = Math.max(
     0,
     items.findIndex((org) => org.organisationId === currentOrganisationId),
@@ -165,7 +187,9 @@ export function CustdOrgSwitcher({
     setSwitching(true);
     setError(null);
     try {
-      await onSwitch(organisationId);
+      if (onSwitch) await onSwitch(organisationId);
+      else if (session) await session.signIn();
+      else throw new Error("Sign in again to switch organisation.");
     } catch (err) {
       setError(formatComponentError(err, "Unable to switch organisation."));
     } finally {
@@ -230,6 +254,10 @@ export function CustdOrgSwitcher({
         </p>
       )}
 
+      {open && signsInAgain && items.length > 1 && (
+        <p data-custd-muted="">To switch, sign in again and choose the organisation.</p>
+      )}
+
       <div id={listId} role="listbox" aria-labelledby={labelId} data-custd-org-list="" hidden={!open}>
         {items.length === 0 ? (
           <p data-custd-empty="">{emptyLabel}</p>
@@ -264,11 +292,12 @@ export function CustdOrgSwitcher({
 export type CustdTeamHandlers = {
   loadRoster: () => Promise<CustdTeamRoster>;
   inviteMember: (input: CustdInviteMemberInput) => Promise<CustdInviteMemberResult>;
-  updateMemberRole: (membershipId: string, role: string) => Promise<CustdTeamMember>;
+  updateMemberRole: (membershipId: string, role: string) => Promise<CustdMemberRolesResult>;
   removeMember: (membershipId: string) => Promise<void>;
+  revokeInvitation: (invitationId: string) => Promise<void>;
 };
 
-export function createTeamHandlers(baseEndpoint = "/api/team", options?: AppEndpointOptions): CustdTeamHandlers {
+export function createTeamHandlers(baseEndpoint = "/api/custd/team", options?: AppEndpointOptions): CustdTeamHandlers {
   const base = baseEndpoint.replace(/\/$/, "");
   return {
     loadRoster: () => fetchAppJson<CustdTeamRoster>(`${base}/members`, { method: "GET" }, options),
@@ -279,13 +308,15 @@ export function createTeamHandlers(baseEndpoint = "/api/team", options?: AppEndp
         options,
       ),
     updateMemberRole: (membershipId, role) =>
-      fetchAppJson<CustdTeamMember>(
+      fetchAppJson<CustdMemberRolesResult>(
         `${base}/members/${encodeURIComponent(membershipId)}/roles`,
         { method: "PUT", body: JSON.stringify({ role, roles: [role] }) },
         options,
       ),
     removeMember: (membershipId) =>
       fetchAppJson<void>(`${base}/members/${encodeURIComponent(membershipId)}`, { method: "DELETE" }, options),
+    revokeInvitation: (invitationId) =>
+      fetchAppJson<void>(`${base}/invitations/${encodeURIComponent(invitationId)}`, { method: "DELETE" }, options),
   };
 }
 
@@ -294,7 +325,7 @@ export type CustdTeamManagerProps = {
   members?: CustdTeamMember[];
   invitations?: CustdTeamInvitation[];
   loadRoster?: () => Promise<CustdTeamRoster>;
-  /** Server proxy base path (`/members`, `/invitations`). Defaults to `/api/team`. */
+  /** Server proxy base path (`/members`, `/invitations`). Defaults to `/api/custd/team`. */
   endpoint?: string;
   endpointOptions?: AppEndpointOptions;
   availableRoles?: readonly CustdRoleOption[];
@@ -305,8 +336,9 @@ export type CustdTeamManagerProps = {
   onInvite?: (
     input: CustdInviteMemberInput,
   ) => Promise<CustdInviteMemberResult | CustdTeamInvitation | undefined> | Promise<void>;
-  onChangeRole?: (membershipId: string, role: string) => Promise<CustdTeamMember | undefined> | Promise<void>;
+  onChangeRole?: (membershipId: string, role: string) => Promise<CustdMemberRolesResult | undefined> | Promise<void>;
   onRemoveMember?: (membershipId: string) => Promise<void>;
+  onRevokeInvitation?: (invitationId: string) => Promise<void>;
   title?: string;
   className?: string;
 };
@@ -323,7 +355,7 @@ export function CustdTeamManager({
   members: providedMembers,
   invitations: providedInvitations,
   loadRoster,
-  endpoint = "/api/team",
+  endpoint = "/api/custd/team",
   endpointOptions,
   availableRoles = CUSTD_DEFAULT_TEAM_ROLES,
   assignableRoles,
@@ -332,6 +364,7 @@ export function CustdTeamManager({
   onInvite,
   onChangeRole,
   onRemoveMember,
+  onRevokeInvitation,
   title = "Team & access",
   className,
 }: CustdTeamManagerProps) {
@@ -396,6 +429,9 @@ export function CustdTeamManager({
     [members, adminRole],
   );
 
+  // Preloaded invitations have no server path of their own, so they need a handler.
+  const canRevoke = onRevokeInvitation !== undefined || providedInvitations === undefined;
+
   const inviteEmailId = useId();
   const inviteRoleId = useId();
   const lastAdminNoteId = useId();
@@ -444,9 +480,7 @@ export function CustdTeamManager({
       const updated = await (onChangeRole ?? defaultHandlers.updateMemberRole)(member.membershipId, nextRole);
       setMembers((prev) =>
         prev.map((item) =>
-          item.membershipId === member.membershipId
-            ? (updated ?? { ...item, role: nextRole, roles: [nextRole] })
-            : item,
+          item.membershipId === member.membershipId ? { ...item, role: nextRole, roles: [nextRole], ...updated } : item,
         ),
       );
       setStatus(`Updated ${memberLabel(member)} to ${nextRole}.`);
@@ -468,6 +502,21 @@ export function CustdTeamManager({
       setStatus(`Removed ${memberLabel(member)} from the organisation.`);
     } catch (err) {
       setError(formatComponentError(err, "Unable to remove member."));
+    } finally {
+      setBusyKey(null);
+    }
+  }
+
+  async function handleRevoke(invitation: CustdTeamInvitation) {
+    setBusyKey(`revoke:${invitation.invitationId}`);
+    setError(null);
+    setStatus(null);
+    try {
+      await (onRevokeInvitation ?? defaultHandlers.revokeInvitation)(invitation.invitationId);
+      setInvitations((prev) => prev.filter((item) => item.invitationId !== invitation.invitationId));
+      setStatus(`Withdrew the invitation to ${invitation.email}.`);
+    } catch (err) {
+      setError(formatComponentError(err, "Unable to withdraw invitation."));
     } finally {
       setBusyKey(null);
     }
@@ -554,6 +603,7 @@ export function CustdTeamManager({
                     {currentSubject === member.subject ? " (you)" : ""}
                   </strong>
                   {member.email && member.displayName && <span data-custd-muted="">{member.email}</span>}
+                  {member.email && member.emailVerified === false && <span data-custd-badge="muted">Not verified</span>}
                 </div>
                 <div data-custd-item-actions="">
                   <label htmlFor={roleSelectId} data-custd-sr-only="">
@@ -600,7 +650,20 @@ export function CustdTeamManager({
                   <strong>{invitation.email}</strong>
                   <span data-custd-badge="">{invitation.role}</span>
                 </div>
-                <span data-custd-muted="">{invitation.state}</span>
+                <div data-custd-item-actions="">
+                  <span data-custd-muted="">{invitation.state}</span>
+                  {canRevoke && (
+                    <button
+                      type="button"
+                      data-custd-button="danger"
+                      aria-label={`Withdraw invitation to ${invitation.email}`}
+                      disabled={!allowedRoleSet.has(invitation.role) || busyKey !== null}
+                      onClick={() => void handleRevoke(invitation)}
+                    >
+                      Withdraw
+                    </button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

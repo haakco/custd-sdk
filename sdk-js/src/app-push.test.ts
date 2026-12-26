@@ -570,4 +570,140 @@ describe("AppPushChannel", () => {
 
     stop();
   });
+
+  /** Watches channels `run.1` to `run.<count>`, each with its own counted grant. */
+  function watchMany(channel: AppPushChannel, count: number) {
+    const getGrant = vi.fn(async () => makeGrant(`v1.grant-${getGrant.mock.calls.length}`, 3_600_000));
+    const watches = Array.from({ length: count }, (_, index) => {
+      const pushed = vi.fn();
+      const stop = channel.watchChannel({ channel: `run.${index + 1}`, getGrant }, { changed: () => {}, pushed });
+      return { pushed, stop };
+    });
+    return { getGrant, watches, stopAll: () => watches.forEach((watch) => void watch.stop()) };
+  }
+
+  const subscribed = (socket: FakeWebSocket) =>
+    socket.sent.filter((frame) => frame.type === "subscribe").map((frame) => frame.channel);
+
+  it("subscribes no more channels than the server allows and gives a freed place to a waiting one", async () => {
+    const channel = createChannel();
+    const { getGrant, watches, stopAll } = watchMany(channel, 4);
+    await vi.advanceTimersByTimeAsync(0);
+    const socket = sockets[0] as FakeWebSocket;
+    socket.open();
+    socket.receive({ type: "ready", mode: "app", heartbeatSeconds: 25, maxSubscriptions: 2 });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(subscribed(socket)).toEqual(["run.1", "run.2"]);
+    expect(watches[3]?.pushed).toHaveBeenLastCalledWith(false);
+    await vi.advanceTimersByTimeAsync(10 * 60_000);
+    expect(subscribed(socket)).toHaveLength(2);
+    expect(getGrant).toHaveBeenCalledTimes(2);
+
+    watches[0]?.stop();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(socket.sent.slice(-2)).toMatchObject([{ type: "unsubscribe" }, { type: "subscribe", channel: "run.3" }]);
+
+    // A refused channel must not keep a place that another one can use.
+    socket.receive({ type: "refused", subscription: "c2", code: "grant_refused" });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(subscribed(socket)).toEqual(["run.1", "run.2", "run.3", "run.4"]);
+    stopAll();
+  });
+
+  it("keeps the grant and waits minutes after subscription_limit, also across a reconnect", async () => {
+    const channel = createChannel();
+    const { getGrant, stopAll } = watchMany(channel, 1);
+    await vi.advanceTimersByTimeAsync(0);
+    const ready = async (socket: FakeWebSocket) => {
+      socket.open();
+      socket.receive({ type: "ready", mode: "app", maxSubscriptions: 32 });
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    await ready(sockets[0] as FakeWebSocket);
+    sockets[0]?.receive({ type: "refused", subscription: "c1", code: "subscription_limit" });
+    // The server closes a connection that carries no subscription after a minute.
+    await vi.advanceTimersByTimeAsync(60_000);
+    sockets[0]?.drop(1013);
+    await vi.advanceTimersByTimeAsync(149_999);
+    expect(sockets).toHaveLength(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(sockets).toHaveLength(2);
+    await ready(sockets[1] as FakeWebSocket);
+    expect(sockets.map((socket) => subscribed(socket).length)).toEqual([1, 1]);
+    expect(getGrant).toHaveBeenCalledTimes(1);
+
+    // A place that frees up later is tried on the same connection, and a new channel at once.
+    sockets[1]?.receive({ type: "refused", subscription: "c1", code: "subscription_limit" });
+    const stopNew = channel.watchChannel({ channel: "run.new", getGrant }, { changed: () => {}, pushed: () => {} });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(subscribed(sockets[1] as FakeWebSocket)).toEqual(["run.1", "run.new"]);
+    await vi.advanceTimersByTimeAsync(210_000);
+    expect(subscribed(sockets[1] as FakeWebSocket)).toEqual(["run.1", "run.new", "run.1"]);
+    stopNew();
+    stopAll();
+  });
+
+  it("subscribes once when the socket reconnects during a slow grant request", async () => {
+    const channel = createChannel();
+    let answer: (grant: AppRealtimeGrant) => void = () => undefined;
+    const slow = vi.fn(
+      () =>
+        new Promise<AppRealtimeGrant>((resolve) => {
+          answer = resolve;
+        }),
+    );
+    const { stopAll } = watchMany(channel, 2);
+    await vi.advanceTimersByTimeAsync(0);
+    await handshake(sockets[0] as FakeWebSocket);
+    const pushed = vi.fn();
+    const stop = channel.watchChannel({ channel: "run.slow", getGrant: slow }, { changed: () => {}, pushed });
+    sockets[0]?.drop(1013);
+    await vi.advanceTimersByTimeAsync(500);
+    const socket = sockets[1] as FakeWebSocket;
+    await handshake(socket);
+    answer(makeGrant("v1.slow", 60_000));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(subscribed(socket)).toEqual(["run.1", "run.2", "run.slow"]);
+
+    // The server already carries it: that is live, not a failure.
+    socket.receive({ type: "refused", subscription: "c3", code: "duplicate_subscription" });
+    expect(pushed).toHaveBeenLastCalledWith(true);
+    await vi.advanceTimersByTimeAsync(47_000);
+    expect(subscribed(socket)).toHaveLength(3);
+    stop();
+    stopAll();
+  });
+
+  it.each([
+    [
+      "throws",
+      () => {
+        throw new Error("not ready");
+      },
+    ],
+    ["never answers", () => new Promise<AppRealtimeGrant>(() => undefined)],
+  ])("goes on with the other channels when one getGrant %s", async (_name, getGrant) => {
+    const channel = createChannel();
+    const stopBroken = channel.watchChannel({ channel: "run.broken", getGrant }, { changed() {}, pushed() {} });
+    const { stopAll } = watchMany(channel, 1);
+    for (let waited = 0; waited < 15 && sockets.length === 0; waited += 1) await vi.advanceTimersByTimeAsync(1000);
+    await handshake(sockets[0] as FakeWebSocket);
+    expect(subscribed(sockets[0] as FakeWebSocket)).toContain("run.1");
+    stopBroken();
+    stopAll();
+  });
+
+  it("replaces a connection that never gets ready", async () => {
+    const channel = createChannel();
+    const { stopAll } = watchMany(channel, 1);
+    await vi.advanceTimersByTimeAsync(0);
+    sockets[0]?.open();
+    await vi.advanceTimersByTimeAsync(15_500);
+    expect(sockets).toHaveLength(2);
+    expect(sockets[0]?.readyState).toBe(3);
+    await handshake(sockets[1] as FakeWebSocket);
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(sockets).toHaveLength(2);
+    stopAll();
+  });
 });

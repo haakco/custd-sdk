@@ -24,6 +24,7 @@
 #             start with. values: the rest of a constant. pointer: optional text and lists that must tell "leave it" from
 #             "clear it". valid: the enum has a Valid method.
 #             always: optional fields that are sent when they are not set too, a list as an empty one.
+#             send_null: required lists that are sent as null when they are not set, because the server refuses that.
 #             by_hand: why the type is written by hand, so it is not
 #             generated. A lower-case name stays private: it is the body of a method that takes its fields.
 
@@ -2885,6 +2886,7 @@ types:
   processing-api:AppProcessingUsageResponse: AppProcessingUsage
   processing-api:CreateJobRequest: AppProcessingCreateJobRequest
   processing-api:CreateJobRequestMode: AppProcessingMode
+  processing-api:Document: {send_null: [requiredPermissions]}
   processing-api:DocumentCategory: AppProcessingDocumentCategory
   processing-api:JobConfigSummary: AppProcessingConfigSummary
   processing-api:JobRecord: AppProcessingJob

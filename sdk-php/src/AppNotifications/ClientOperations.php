@@ -195,6 +195,32 @@ trait ClientOperations
     }
 
     /**
+     * Get the secret that verifies durable job calls.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function getDurableJobSigningSecret(string $environmentId): SigningSecretResponse
+    {
+        return SigningSecretResponse::fromPayload($this->http->object(
+            'GET',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/jobs/signing-secret',
+        ));
+    }
+
+    /**
+     * Replace the durable job signing secret.
+     *
+     * @param string $environmentId Project environment UUID.
+     */
+    public function rotateDurableJobSigningSecret(string $environmentId): SigningSecretResponse
+    {
+        return SigningSecretResponse::fromPayload($this->http->object(
+            'POST',
+            '/v1/notifications/environments/' . Path::segment($environmentId) . '/jobs/signing-secret/rotate',
+        ));
+    }
+
+    /**
      * Get a durable job by ID.
      *
      * @param string $environmentId Project environment UUID.

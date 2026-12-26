@@ -178,6 +178,22 @@ describe("useChannel", () => {
     await waitFor(() => expect(screen.getByText("live:recovered")).toBeTruthy());
   });
 
+  it("aborts a load that never settles, shows the error and loads again", async () => {
+    vi.useFakeTimers();
+    const signals: AbortSignal[] = [];
+    const load = (signal: AbortSignal) => {
+      signals.push(signal);
+      return signals.length === 1 ? new Promise<RunSnapshot>(() => undefined) : Promise.resolve({ step: "done" });
+    };
+    const getGrant = async () => ({ token: "unused", expiresAt: "2026-12-15T18:00:00Z" });
+    render(<RunChannelView channel="run.42" load={load} getGrant={getGrant} />);
+    await act(() => vi.advanceTimersByTimeAsync(30_000));
+    expect(signals[0]?.aborted).toBe(true);
+    expect(screen.getByText(/^error:.*30000 ms/)).toBeTruthy();
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText("checking:done")).toBeTruthy();
+  });
+
   it("uses the CustdHostedAppProvider shared realtime channel and closes the socket on unmount", async () => {
     const sockets: FakeWebSocket[] = [];
     const fetchMock = vi.fn(async (input: RequestInfo | URL) => {

@@ -313,9 +313,9 @@
   ],
   "Admin\\App\\CreateKeyRequest": [
     "name",
-    "createdBy",
     "expiresAt",
-    "scopes"
+    "scopes",
+    "actorSubject"
   ],
   "Admin\\App\\CreatedKeyResponse": [
     "key",
@@ -532,7 +532,9 @@
     "permissions",
     "role",
     "roles",
-    "subject"
+    "subject",
+    "emailVerified",
+    "email"
   ],
   "Admin\\App\\OrgMemberListResponse": [
     "environmentId",
@@ -9910,6 +9912,9 @@
     "templateVersion",
     "state",
     "scheduledAt"
+  ],
+  "AppNotifications\\SigningSecretResponse": [
+    "signingSecret"
   ],
   "AppNotifications\\SmsProviderView": [
     "id",

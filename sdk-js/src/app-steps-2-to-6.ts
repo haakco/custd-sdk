@@ -64,6 +64,7 @@ import type {
   NotificationPreferences,
   NotifyRequest,
   NotifyResult,
+  SigningSecretResponse,
   UpdatePreferencesRequest,
   UpdateWebhookRequest,
   UpdateWebhookResponse,
@@ -106,11 +107,18 @@ export class AppTeamsClient {
     );
   }
 
-  revokeInvitation(organisationId: string, invitationId: string, options?: RequestOptions): Promise<void> {
+  /** actorSubject is the signed-in person withdrawing it: Custd refuses a server that names nobody. */
+  revokeInvitation(
+    organisationId: string,
+    invitationId: string,
+    actorSubject: string,
+    options?: RequestOptions,
+  ): Promise<void> {
     return this.authProjects.revokeEnvironmentOrgInvitation(
       requireEnv(this.environmentId, "teams.revokeInvitation"),
       organisationId,
       invitationId,
+      actorSubject,
       options,
     );
   }
@@ -130,10 +138,11 @@ export class AppTeamsClient {
     );
   }
 
+  /** actorSubject is the signed-in person removing them: Custd refuses a server that names nobody. */
   removeMember(
     organisationId: string,
     membershipId: string,
-    actorSubject?: string,
+    actorSubject: string,
     options?: RequestOptions,
   ): Promise<void> {
     return this.authProjects.removeEnvironmentOrgMember(
@@ -177,11 +186,13 @@ export class AppApiKeysClient {
     );
   }
 
-  revoke(organisationId: string, keyId: string, options?: RequestOptions): Promise<void> {
+  /** actorSubject is the signed-in person revoking it: Custd refuses a server that names nobody. */
+  revoke(organisationId: string, keyId: string, actorSubject: string, options?: RequestOptions): Promise<void> {
     return this.authProjects.revokeEnvironmentOrgApiKey(
       requireEnv(this.environmentId, "apiKeys.revoke"),
       organisationId,
       keyId,
+      actorSubject,
       options,
     );
   }
@@ -194,6 +205,8 @@ export class AppApiKeysClient {
     );
   }
 }
+
+const MAX_CACHED_ENTITLEMENTS = 10_000;
 
 type EntitlementCacheEntry = {
   response: EntitlementCheckResponse;
@@ -264,8 +277,8 @@ export class AppEntitlementsClient {
    * Cached entitlement check honoring `cacheTtlSeconds`.
    * On non-429 4xx HTTP errors (for example 401/403 revoked keys), never serves cache and throws immediately.
    * On transient availability failures (network errors, timeouts, HTTP 429 or 5xx), returns a previously
-   * cached decision with `reason: "stale_cache_unavailable"` if one exists, or fails closed by throwing on a
-   * cold cache miss.
+   * cached allow with `reason: "stale_cache_unavailable"`. Without one it throws: an expired denial says nothing
+   * about now. The cache holds at most 10,000 decisions.
    */
   async checkCached(
     organisationId: string,
@@ -289,7 +302,7 @@ export class AppEntitlementsClient {
     try {
       const response = await this.check(organisationId, body, options);
       if (response.cacheTtlSeconds > 0) {
-        this.cache.set(key, { response, expiresAtMs: now + response.cacheTtlSeconds * 1000 });
+        this.remember(key, { response, expiresAtMs: now + response.cacheTtlSeconds * 1000 }, now);
       }
       return response;
     } catch (error) {
@@ -297,11 +310,24 @@ export class AppEntitlementsClient {
         this.cache.delete(key);
         throw error;
       }
-      if (cached) {
+      if (cached?.response.allowed) {
         return { ...cached.response, reason: "stale_cache_unavailable" };
       }
       throw error;
     }
+  }
+
+  /** Makes room by dropping expired decisions, then the oldest one. */
+  private remember(key: string, entry: EntitlementCacheEntry, now: number): void {
+    this.cache.delete(key);
+    if (this.cache.size >= MAX_CACHED_ENTITLEMENTS) {
+      for (const [old, { expiresAtMs }] of this.cache) if (expiresAtMs <= now) this.cache.delete(old);
+    }
+    if (this.cache.size >= MAX_CACHED_ENTITLEMENTS) {
+      const [oldest] = this.cache.keys();
+      this.cache.delete(oldest);
+    }
+    this.cache.set(key, entry);
   }
 
   /** Cached boolean check for a single feature key using `checkCached`. */
@@ -552,6 +578,18 @@ export class AppJobsClient {
 
   retry(jobId: string, options?: RequestOptions): Promise<DurableJob> {
     return this.notifications.retryDurableJob(requireEnv(this.environmentId, "jobs.retry"), jobId, options);
+  }
+
+  /** The secret that signs X-Custd-Job-Signature. Keep it on your server. */
+  signingSecret(options?: RequestOptions): Promise<SigningSecretResponse> {
+    return this.notifications.getDurableJobSigningSecret(requireEnv(this.environmentId, "jobs.signingSecret"), options);
+  }
+
+  rotateSigningSecret(options?: RequestOptions): Promise<SigningSecretResponse> {
+    return this.notifications.rotateDurableJobSigningSecret(
+      requireEnv(this.environmentId, "jobs.rotateSigningSecret"),
+      options,
+    );
   }
 }
 

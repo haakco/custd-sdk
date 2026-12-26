@@ -1,6 +1,6 @@
 import type { AppPlan, AppPlanListResponse, CommitCSVImportRequest, CommitResult, CreateCSVImportRequest, CreatedKeyResponse, CreateKeyRequest, EntitlementCheckRequest, EntitlementCheckResponse, FeatureFlag, FeatureFlagListResponse, GetProcessingCsvImportQuery, ImportDetail, ImportSummary, IndexSearchDocumentsRequest, IndexSearchDocumentsResponse, KeyListResponse, ListPDFTemplatesResponse, OrgFeatureFlagsResponse, OrgInvitationCreated, OrgInvitationCreateRequest, OrgMemberListResponse, OrgMemberRolesResponse, OrgMemberRolesUpdateRequest, OrgPlanView, PatchCSVRowsRequest, PrincipalOrganisationsResponse, PublishPDFTemplateRequest, QueryResult, RenderPDFRequest, RenderPDFResponse, SearchQueryRequest, TemplateRecord, UndoResult, UpdateCSVMappingRequest, UpsertFeatureFlagRequest, UpsertOrgPlanRequest, UpsertPlanRequest, VerifyKeyResponse } from "./admin-auth-project-calls.js";
 import type { AuthProjectAdminClient, ProcessingCsvExportRequest, ProcessingCsvExportResult } from "./admin-auth-projects.js";
-import type { AppNotificationsClient, CreateWebhookRequest, CreateWebhookResponse, DurableJob, EmitWebhookRequest, EmitWebhookResponse, EnqueueJobRequest, InboxResponse, ListDeliveriesResponse, ListDurableJobsQuery, ListJobsResponse, ListRecipientInboxQuery, ListWebhooksResponse, MarkAllReadRequest, MarkAllReadResult, MarkReadResult, NotificationPreferences, NotifyRequest, NotifyResult, UpdatePreferencesRequest, UpdateWebhookRequest, UpdateWebhookResponse, WebhookDelivery } from "./app-notifications.js";
+import type { AppNotificationsClient, CreateWebhookRequest, CreateWebhookResponse, DurableJob, EmitWebhookRequest, EmitWebhookResponse, EnqueueJobRequest, InboxResponse, ListDeliveriesResponse, ListDurableJobsQuery, ListJobsResponse, ListRecipientInboxQuery, ListWebhooksResponse, MarkAllReadRequest, MarkAllReadResult, MarkReadResult, NotificationPreferences, NotifyRequest, NotifyResult, SigningSecretResponse, UpdatePreferencesRequest, UpdateWebhookRequest, UpdateWebhookResponse, WebhookDelivery } from "./app-notifications.js";
 import type { RequestOptions } from "./request.js";
 export declare class AppTeamsClient {
     private readonly environmentId;
@@ -8,9 +8,11 @@ export declare class AppTeamsClient {
     constructor(environmentId: string, authProjects: AuthProjectAdminClient);
     listMembers(organisationId: string, options?: RequestOptions): Promise<OrgMemberListResponse>;
     createInvitation(organisationId: string, body: OrgInvitationCreateRequest, options?: RequestOptions): Promise<OrgInvitationCreated>;
-    revokeInvitation(organisationId: string, invitationId: string, options?: RequestOptions): Promise<void>;
+    /** actorSubject is the signed-in person withdrawing it: Custd refuses a server that names nobody. */
+    revokeInvitation(organisationId: string, invitationId: string, actorSubject: string, options?: RequestOptions): Promise<void>;
     updateMemberRoles(organisationId: string, membershipId: string, body: OrgMemberRolesUpdateRequest, options?: RequestOptions): Promise<OrgMemberRolesResponse>;
-    removeMember(organisationId: string, membershipId: string, actorSubject?: string, options?: RequestOptions): Promise<void>;
+    /** actorSubject is the signed-in person removing them: Custd refuses a server that names nobody. */
+    removeMember(organisationId: string, membershipId: string, actorSubject: string, options?: RequestOptions): Promise<void>;
     listPrincipalOrganisations(subject: string, options?: RequestOptions): Promise<PrincipalOrganisationsResponse>;
 }
 export declare class AppApiKeysClient {
@@ -19,7 +21,8 @@ export declare class AppApiKeysClient {
     constructor(environmentId: string, authProjects: AuthProjectAdminClient);
     create(organisationId: string, body: CreateKeyRequest, options?: RequestOptions): Promise<CreatedKeyResponse>;
     list(organisationId: string, options?: RequestOptions): Promise<KeyListResponse>;
-    revoke(organisationId: string, keyId: string, options?: RequestOptions): Promise<void>;
+    /** actorSubject is the signed-in person revoking it: Custd refuses a server that names nobody. */
+    revoke(organisationId: string, keyId: string, actorSubject: string, options?: RequestOptions): Promise<void>;
     verify(rawKey: string, options?: RequestOptions): Promise<VerifyKeyResponse>;
 }
 export declare class AppEntitlementsClient {
@@ -38,10 +41,12 @@ export declare class AppEntitlementsClient {
      * Cached entitlement check honoring `cacheTtlSeconds`.
      * On non-429 4xx HTTP errors (for example 401/403 revoked keys), never serves cache and throws immediately.
      * On transient availability failures (network errors, timeouts, HTTP 429 or 5xx), returns a previously
-     * cached decision with `reason: "stale_cache_unavailable"` if one exists, or fails closed by throwing on a
-     * cold cache miss.
+     * cached allow with `reason: "stale_cache_unavailable"`. Without one it throws: an expired denial says nothing
+     * about now. The cache holds at most 10,000 decisions.
      */
     checkCached(organisationId: string, body: EntitlementCheckRequest, options?: RequestOptions): Promise<EntitlementCheckResponse>;
+    /** Makes room by dropping expired decisions, then the oldest one. */
+    private remember;
     /** Cached boolean check for a single feature key using `checkCached`. */
     may(organisationId: string, feature: string, options?: RequestOptions): Promise<boolean>;
     clearCache(): void;
@@ -88,6 +93,9 @@ export declare class AppJobsClient {
     get(jobId: string, options?: RequestOptions): Promise<DurableJob>;
     cancel(jobId: string, options?: RequestOptions): Promise<DurableJob>;
     retry(jobId: string, options?: RequestOptions): Promise<DurableJob>;
+    /** The secret that signs X-Custd-Job-Signature. Keep it on your server. */
+    signingSecret(options?: RequestOptions): Promise<SigningSecretResponse>;
+    rotateSigningSecret(options?: RequestOptions): Promise<SigningSecretResponse>;
 }
 export declare class AppSearchClient {
     private readonly environmentId;

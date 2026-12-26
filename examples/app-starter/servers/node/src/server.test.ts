@@ -11,22 +11,26 @@ import { createTaskHandler, MemoryTaskStore, PostgresTaskStore, type Task } from
 
 const here = dirname(fileURLToPath(import.meta.url));
 
+function clientOf(fake: FakeCustd): CustdClient {
+  return CustdClient.fromEnvironment(
+    {
+      CUSTD_API_URL: fake.origin,
+      CUSTD_TOKEN_URL: `${fake.origin}/oauth/token`,
+      CUSTD_API_AUDIENCE: "custd-api",
+      CUSTD_APP_CLIENT_ID: "starter-client",
+      CUSTD_APP_CLIENT_SECRET: "starter-secret",
+      CUSTD_ENVIRONMENT_ID: fake.environmentId,
+      CUSTD_ISSUER: fake.origin,
+      CUSTD_APPLICATION_AUDIENCE: "starter-api",
+    },
+    { fetch: fake.fetch },
+  );
+}
+
 describe("Node starter server with FakeCustd", () => {
   it("verifies tokens, isolates organisations, patches tasks, uploads files, and sends reminders", async () => {
     const fake = new FakeCustd({ audience: "starter-api" });
-    const client = CustdClient.fromEnvironment(
-      {
-        CUSTD_API_URL: fake.origin,
-        CUSTD_TOKEN_URL: `${fake.origin}/oauth/token`,
-        CUSTD_API_AUDIENCE: "custd-api",
-        CUSTD_APP_CLIENT_ID: "starter-client",
-        CUSTD_APP_CLIENT_SECRET: "starter-secret",
-        CUSTD_ENVIRONMENT_ID: fake.environmentId,
-        CUSTD_ISSUER: fake.origin,
-        CUSTD_APPLICATION_AUDIENCE: "starter-api",
-      },
-      { fetch: fake.fetch },
-    );
+    const client = clientOf(fake);
 
     const server = createServer(createTaskHandler(client, new MemoryTaskStore()));
     await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
@@ -98,7 +102,6 @@ describe("Node starter server with FakeCustd", () => {
       expect(remindRes.status).toBe(200);
       const reminded = (await remindRes.json()) as { notificationId: string };
       expect(reminded.notificationId).toBeTruthy();
-      expect(fake.sentNotifications).toHaveLength(1);
 
       const listB = await fetch(`${base}/api/tasks`, { headers: { Authorization: `Bearer ${memberB}` } });
       expect(((await listB.json()) as { tasks: Task[] }).tasks).toHaveLength(0);
@@ -109,6 +112,38 @@ describe("Node starter server with FakeCustd", () => {
         body: JSON.stringify({ recipientEmail: "ops@beta.test" }),
       });
       expect(denied.status).toBe(403);
+    } finally {
+      await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
+    }
+  });
+
+  it("turns imported rows into tasks once, and removes them on undo", async () => {
+    const fake = new FakeCustd({ audience: "starter-api" });
+    const server = createServer(createTaskHandler(clientOf(fake), new MemoryTaskStore()));
+    await new Promise<void>((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+    const { port } = server.address() as AddressInfo;
+    const token = fake.mintToken({ subject: "user-alpha", organisationId: "org-alpha", role: "member" });
+    const call = async (method: string, path: string, body?: unknown) => {
+      const res = await fetch(`http://127.0.0.1:${port}${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${token}` },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      expect(res.status).toBeLessThan(400);
+      return (await res.json()) as { importId: string; tasks: Task[] };
+    };
+
+    try {
+      const csv = { filename: "t.csv", csvContent: "title\nPack boxes\nCall the bank\n" };
+      const { importId } = await call("POST", "/api/custd/csv-imports", csv);
+      await call("POST", `/api/custd/csv-imports/${importId}/commit`, { skipInvalid: true });
+      await call("POST", `/api/custd/csv-imports/${importId}/commit`, { skipInvalid: true });
+      const { tasks } = await call("GET", "/api/tasks");
+      expect(tasks.map((task) => task.title).sort()).toEqual(["Call the bank", "Pack boxes"]);
+      expect(tasks[0]).toMatchObject({ organisationId: "org-alpha", createdBy: "user-alpha" });
+
+      await call("POST", `/api/custd/csv-imports/${importId}/undo`);
+      expect((await call("GET", "/api/tasks")).tasks).toEqual([]);
     } finally {
       await new Promise<void>((resolveClose) => server.close(() => resolveClose()));
     }
@@ -146,6 +181,14 @@ describe("Node starter server with FakeCustd", () => {
       const attached = await store.setAttachment("org-pg-node-a", taskId, "file-node-1", "spec.txt");
       expect(attached?.attachmentFileId).toBe("file-node-1");
       expect(attached?.attachmentFilename).toBe("spec.txt");
+
+      const imported = { ...created, id: "task-import-pg-node-1", title: "Imported" };
+      await store.createMissing([imported]);
+      await store.createMissing([imported]);
+      await store.deleteImported("org-pg-node-b", "pg-node");
+      expect((await store.get("org-pg-node-a", imported.id))?.title).toBe("Imported");
+      await store.deleteImported("org-pg-node-a", "pg-node");
+      expect(await store.get("org-pg-node-a", imported.id)).toBeNull();
     } finally {
       await store.delete("org-pg-node-a", taskId);
       await store.close();

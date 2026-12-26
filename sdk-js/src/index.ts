@@ -308,6 +308,17 @@ export {
   AppWebhooksClient,
 } from "./app-steps-2-to-6.js";
 export {
+  APP_USER_GATEWAY_PREFIX,
+  AppUserGateway,
+  type AppUserGatewayConfig,
+  type AppUserGatewayErrorCode,
+  type AppUserGatewayImports,
+  type AppUserGatewayRequest,
+  type AppUserGatewayResponse,
+  type AppUserImportedRow,
+  type AppUserImportField,
+} from "./app-user-gateway.js";
+export {
   APPLICATION_IDENTITY_SCOPES,
   type ApplicationIdentityAddressClaim,
   type ApplicationIdentityClaims,
@@ -372,6 +383,12 @@ export {
   type SignOutResult,
   signInConfigFromDiscovery,
 } from "./browser-sign-in.js";
+export {
+  CUSTD_JOB_SIGNATURE_HEADER,
+  CUSTD_WEBHOOK_SIGNATURE_HEADER,
+  type CustdSignatureInput,
+  verifyCustdSignature,
+} from "./custd-signature.js";
 export type { CustdDownloadStream } from "./download-stream.js";
 export {
   type CreateEndpointTimingMiddlewareOptions,

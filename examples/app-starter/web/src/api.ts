@@ -1,10 +1,3 @@
-import type {
-  CustdCsvCommitResult,
-  CustdCsvImportSession,
-  CustdCsvRowPatch,
-  CustdCsvUndoResult,
-} from "@haakco/custd-react";
-
 export type AppRole = "administrator" | "member";
 
 export type PrincipalProfile = {
@@ -38,25 +31,11 @@ export type AttachmentDownloadResponse = {
 
 export type NotifyTaskResponse = {
   status: string;
-  sourceKey: string;
   notificationId?: string;
 };
 
 export type ApiAuth = {
   accessToken: string;
-};
-
-export type CustdOrgContext = {
-  apiBaseUrl: string;
-  environmentId: string;
-  organisationId: string;
-  accessToken: string;
-};
-
-type TokenClaimsHint = {
-  environmentId?: string;
-  organisationId?: string;
-  subject?: string;
 };
 
 function authHeaders(accessToken: string, extra: Record<string, string> = {}): Record<string, string> {
@@ -72,37 +51,6 @@ async function readJson<T>(response: Response): Promise<T> {
     throw new Error(text || `Request failed (${response.status})`);
   }
   return (await response.json()) as T;
-}
-
-/**
- * Extracts non-security routing hints (environmentId, organisationId, subject) from the signed-in
- * access token payload so the browser can address `/__custd` environment/org endpoints.
- */
-export function decodeTokenClaimsHint(accessToken: string | undefined): TokenClaimsHint {
-  if (!accessToken) return {};
-  const payloadSegment = accessToken.split(".")[1];
-  if (!payloadSegment) return {};
-  try {
-    const normalized = payloadSegment.replace(/-/g, "+").replace(/_/g, "/");
-    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
-    const claims = JSON.parse(atob(padded)) as {
-      sub?: unknown;
-      ext?: { environment_id?: unknown; organisation_id?: unknown };
-    };
-    return {
-      subject: typeof claims.sub === "string" && claims.sub ? claims.sub : undefined,
-      environmentId:
-        typeof claims.ext?.environment_id === "string" && claims.ext.environment_id
-          ? claims.ext.environment_id
-          : undefined,
-      organisationId:
-        typeof claims.ext?.organisation_id === "string" && claims.ext.organisation_id
-          ? claims.ext.organisation_id
-          : undefined,
-    };
-  } catch {
-    return {};
-  }
 }
 
 export async function fetchMe(auth: ApiAuth): Promise<PrincipalProfile> {
@@ -182,94 +130,4 @@ export async function notifyTaskByEmail(
       body: JSON.stringify({ recipientEmail }),
     }),
   );
-}
-
-function csvImportsBase(ctx: CustdOrgContext): string {
-  const base = ctx.apiBaseUrl.replace(/\/+$/, "");
-  return `${base}/api/v1/processing/environments/${encodeURIComponent(ctx.environmentId)}/organisations/${encodeURIComponent(ctx.organisationId)}/imports`;
-}
-
-export async function uploadCustdCsvImport(ctx: CustdOrgContext, file: File): Promise<CustdCsvImportSession> {
-  const csvContent = await file.text();
-  return readJson<CustdCsvImportSession>(
-    await fetch(csvImportsBase(ctx), {
-      method: "POST",
-      headers: authHeaders(ctx.accessToken, { "Content-Type": "application/json" }),
-      body: JSON.stringify({
-        filename: file.name,
-        csvContent,
-        schema: [{ name: "title", label: "Task title", type: "string", required: true }],
-      }),
-    }),
-  );
-}
-
-export async function updateCustdCsvMapping(
-  ctx: CustdOrgContext,
-  importId: string,
-  mapping: Record<string, string>,
-): Promise<CustdCsvImportSession> {
-  return readJson<CustdCsvImportSession>(
-    await fetch(`${csvImportsBase(ctx)}/${encodeURIComponent(importId)}/mapping`, {
-      method: "PUT",
-      headers: authHeaders(ctx.accessToken, { "Content-Type": "application/json" }),
-      body: JSON.stringify({ mapping }),
-    }),
-  );
-}
-
-export async function patchCustdCsvRows(
-  ctx: CustdOrgContext,
-  importId: string,
-  patches: CustdCsvRowPatch[],
-): Promise<CustdCsvImportSession> {
-  return readJson<CustdCsvImportSession>(
-    await fetch(`${csvImportsBase(ctx)}/${encodeURIComponent(importId)}/rows`, {
-      method: "PATCH",
-      headers: authHeaders(ctx.accessToken, { "Content-Type": "application/json" }),
-      body: JSON.stringify({ rows: patches }),
-    }),
-  );
-}
-
-export async function commitCustdCsvImport(ctx: CustdOrgContext, importId: string): Promise<CustdCsvCommitResult> {
-  return readJson<CustdCsvCommitResult>(
-    await fetch(`${csvImportsBase(ctx)}/${encodeURIComponent(importId)}/commit`, {
-      method: "POST",
-      headers: authHeaders(ctx.accessToken),
-    }),
-  );
-}
-
-export async function undoCustdCsvImport(ctx: CustdOrgContext, importId: string): Promise<CustdCsvUndoResult> {
-  return readJson<CustdCsvUndoResult>(
-    await fetch(`${csvImportsBase(ctx)}/${encodeURIComponent(importId)}/undo`, {
-      method: "POST",
-      headers: authHeaders(ctx.accessToken),
-    }),
-  );
-}
-
-export async function upgradeCustdOrganisationPlan(
-  ctx: CustdOrgContext,
-  currentPlanKey: string,
-): Promise<string> {
-  const base = ctx.apiBaseUrl.replace(/\/+$/, "");
-  const envPath = `${base}/api/v1/admin/environments/${encodeURIComponent(ctx.environmentId)}`;
-  const plansRes = await readJson<{ plans?: Array<{ planKey: string; monthlyPriceCents?: number }> }>(
-    await fetch(`${envPath}/plans`, { headers: authHeaders(ctx.accessToken) }),
-  );
-  const plans = plansRes.plans ?? [];
-  const nextPlan =
-    plans.find((plan) => plan.planKey !== currentPlanKey) ??
-    ({ planKey: currentPlanKey === "growth" ? "growth" : "growth" } as const);
-
-  await readJson<unknown>(
-    await fetch(`${envPath}/organisations/${encodeURIComponent(ctx.organisationId)}/plan`, {
-      method: "PUT",
-      headers: authHeaders(ctx.accessToken, { "Content-Type": "application/json" }),
-      body: JSON.stringify({ planKey: nextPlan.planKey, status: "active" }),
-    }),
-  );
-  return nextPlan.planKey;
 }

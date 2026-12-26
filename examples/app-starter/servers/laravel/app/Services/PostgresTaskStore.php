@@ -49,19 +49,22 @@ final class PostgresTaskStore implements TaskStore
 
     public function create(TaskRecord $task): TaskRecord
     {
-        $this->db->table('tasks')->insert([
-            'id' => $task->id,
-            'organisation_id' => $task->organisationId,
-            'title' => $task->title,
-            'completed' => $task->completed,
-            'attachment_file_id' => $task->attachmentFileId,
-            'attachment_filename' => $task->attachmentFilename,
-            'created_by' => $task->createdBy,
-            'created_at' => $task->createdAt,
-            'updated_at' => $task->updatedAt,
-        ]);
+        $this->db->table('tasks')->insert(self::columns($task));
 
         return $task;
+    }
+
+    public function createMissing(array $tasks): void
+    {
+        $this->db->table('tasks')->insertOrIgnore(array_map(self::columns(...), $tasks));
+    }
+
+    public function deleteByIdPrefix(string $organisationId, string $idPrefix): void
+    {
+        $this->db->delete(
+            'DELETE FROM tasks WHERE organisation_id = ? AND starts_with(id, ?)',
+            [$organisationId, $idPrefix],
+        );
     }
 
     public function toggleComplete(string $organisationId, string $taskId, string $updatedAt): ?TaskRecord
@@ -132,6 +135,22 @@ final class PostgresTaskStore implements TaskStore
         );
 
         return $deleted > 0;
+    }
+
+    /** @return array<string, string|bool|null> */
+    private static function columns(TaskRecord $task): array
+    {
+        return [
+            'id' => $task->id,
+            'organisation_id' => $task->organisationId,
+            'title' => $task->title,
+            'completed' => $task->completed,
+            'attachment_file_id' => $task->attachmentFileId,
+            'attachment_filename' => $task->attachmentFilename,
+            'created_by' => $task->createdBy,
+            'created_at' => $task->createdAt,
+            'updated_at' => $task->updatedAt,
+        ];
     }
 
     private static function hydrate(object $row): TaskRecord

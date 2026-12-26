@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Services;
 
-use HaakCo\Custd\AppNotifications\SendNotificationRequest;
-use HaakCo\Custd\AppNotifications\SendNotificationResult;
+use HaakCo\Custd\App\AppUserImportedRow;
+use HaakCo\Custd\AppNotifications\NotifyRequest;
+use HaakCo\Custd\AppNotifications\NotifyResult;
 use HaakCo\Custd\Auth\ApplicationPrincipal;
 use HaakCo\Custd\CustdClient;
 use HaakCo\Custd\Files\CreateDownloadGrantRequest;
@@ -67,6 +68,36 @@ final class TaskService
         );
 
         return $this->store->create($task);
+    }
+
+    /**
+     * Stores one task per imported row. The ID comes from the import and row number, so each row becomes at most one
+     * task however often the import is handed over.
+     *
+     * @param list<AppUserImportedRow> $rows
+     */
+    public function createImportedTasks(ApplicationPrincipal $principal, string $importId, array $rows): void
+    {
+        $now = gmdate('Y-m-d\TH:i:s\Z');
+        $this->store->createMissing(array_map(static fn (AppUserImportedRow $row): TaskRecord => new TaskRecord(
+            id: self::importedTaskPrefix($importId) . $row->rowNumber,
+            organisationId: $principal->organisationId,
+            title: is_string($row->values['title'] ?? null) ? trim($row->values['title']) : '',
+            completed: false,
+            createdBy: $principal->subject,
+            createdAt: $now,
+            updatedAt: $now,
+        ), $rows));
+    }
+
+    public function deleteImportedTasks(ApplicationPrincipal $principal, string $importId): void
+    {
+        $this->store->deleteByIdPrefix($principal->organisationId, self::importedTaskPrefix($importId));
+    }
+
+    private static function importedTaskPrefix(string $importId): string
+    {
+        return "task-import-{$importId}-";
     }
 
     public function toggleComplete(ApplicationPrincipal $principal, string $taskId): TaskRecord
@@ -160,13 +191,13 @@ final class TaskService
         )->downloadUrl;
     }
 
-    /** Sends a task reminder email via Custd in fewer than 10 lines. */
+    /** Emails a task reminder through Custd. It needs no template: Custd sends the title and body. */
     public function sendTaskReminder(
         ApplicationPrincipal $principal,
         string $taskId,
         string $recipientEmail,
         bool $requireAdmin = false,
-    ): SendNotificationResult {
+    ): NotifyResult {
         if ($requireAdmin && !$this->isAdmin($principal)) {
             throw TaskException::forbidden();
         }
@@ -176,15 +207,21 @@ final class TaskService
         }
         $task = $this->requireTask($principal, $taskId);
 
-        return $this->custd->app()->notifications()->sendAppNotification(
-            $this->custd->app()->environmentId(),
-            new SendNotificationRequest(
-                templateKey: 'task_reminder',
-                sourceKey: "task-reminder:{$task->id}:{$recipient}",
-                recipientEmail: $recipient,
-                variables: ['taskTitle' => $task->title],
-            ),
-        );
+        $sent = $this->custd->app()->inbox->notify(new NotifyRequest(
+            body: "The task \"{$task->title}\" is waiting for you.",
+            eventKey: 'task.reminder',
+            // The address may belong to someone without an account, so it stands in for the person.
+            recipientSubject: $recipient,
+            sourceKey: "task-reminder:{$task->id}:{$recipient}",
+            title: "Reminder: {$task->title}",
+            preferredChannels: ['email'],
+            recipientEmail: $recipient,
+        ));
+        if ($sent->chosenChannel !== 'email') {
+            throw new \RuntimeException("reminder was not sent: {$sent->status}");
+        }
+
+        return $sent;
     }
 
     private function isAdmin(ApplicationPrincipal $principal): bool

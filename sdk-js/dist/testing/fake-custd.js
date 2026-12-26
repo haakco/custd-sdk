@@ -46,6 +46,22 @@ function parseJson(body) {
         return undefined;
     }
 }
+const SERVER_CREDENTIAL_ROUTES = ["/api/v1/admin/", "/v1/notifications/", "/api/v1/processing/"];
+/** Real Custd refuses an app user's own token on these routes; only the app server's credential may call them. */
+function refusesApplicationUser(path, headers) {
+    if (!SERVER_CREDENTIAL_ROUTES.some((prefix) => path.startsWith(prefix)))
+        return false;
+    const payload = /^Bearer [^.]+\.([^.]+)\.[^.]+$/i.exec(headers.authorization ?? "")?.[1];
+    if (!payload)
+        return false;
+    try {
+        const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/")));
+        return claims.ext?.principal_kind === "application";
+    }
+    catch {
+        return false;
+    }
+}
 function toBase64Url(data) {
     let binary = "";
     for (let i = 0; i < data.byteLength; i++) {
@@ -364,6 +380,9 @@ export class FakeCustd {
     }
     dispatchAppRoute(request, url) {
         const { method, path } = request;
+        if (refusesApplicationUser(path, request.headers)) {
+            return problem(401, "unauthorized", "caller token is invalid or withdrawn", method, path);
+        }
         if (method === "GET" && path === "/.well-known/jwks.json") {
             return json(200, this.jwks());
         }

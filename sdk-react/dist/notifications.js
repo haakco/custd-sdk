@@ -6,7 +6,7 @@ export const CUSTD_DEFAULT_NOTIFICATION_CHANNELS = [
     { key: "email", label: "Email notifications", description: "Send updates to your email address." },
     { key: "sms", label: "SMS notifications", description: "Send urgent updates by text message." },
 ];
-export function createNotificationInboxHandlers(baseEndpoint = "/api/notifications/inbox", options) {
+export function createNotificationInboxHandlers(baseEndpoint = "/api/custd/notifications/inbox", options) {
     const base = baseEndpoint.replace(/\/$/, "");
     return {
         loadInbox: () => fetchAppJson(base, { method: "GET" }, options),
@@ -17,7 +17,7 @@ export function createNotificationInboxHandlers(baseEndpoint = "/api/notificatio
 function computeUnreadCount(items) {
     return items.filter((item) => !item.readAt).length;
 }
-export function CustdNotificationInbox({ items: providedItems, unreadCount: providedUnreadCount, loadInbox, endpoint = "/api/notifications/inbox", endpointOptions, onMarkRead, onMarkAllRead, label = "Notifications", emptyLabel = "You are all caught up.", className, }) {
+export function CustdNotificationInbox({ items: providedItems, unreadCount: providedUnreadCount, loadInbox, endpoint = "/api/custd/notifications/inbox", endpointOptions, onMarkRead, onMarkAllRead, label = "Notifications", emptyLabel = "You are all caught up.", className, }) {
     const defaultHandlers = useMemo(() => createNotificationInboxHandlers(endpoint, endpointOptions), [endpoint, endpointOptions]);
     const [items, setItems] = useState(providedItems ?? []);
     const [unreadCount, setUnreadCount] = useState(providedUnreadCount ?? (providedItems ? computeUnreadCount(providedItems) : 0));
@@ -99,7 +99,7 @@ export function CustdNotificationInbox({ items: providedItems, unreadCount: prov
                             return (_jsxs("li", { "data-custd-list-item": "", "data-unread": unread ? "true" : "false", "data-urgent": item.urgent ? "true" : undefined, children: [_jsxs("div", { "data-custd-item-main": "", children: [_jsx("strong", { children: item.title }), _jsx("p", { children: item.body }), _jsx("small", { "data-custd-muted": "", children: item.createdAt }), isSafeActionUrl(item.actionUrl) && (_jsx("a", { href: item.actionUrl, "data-custd-link": "", children: "Open details" }))] }), unread && (_jsx("button", { type: "button", "data-custd-button": "ghost", "aria-label": `Mark "${item.title}" as read`, disabled: busyId !== null, onClick: () => void handleMarkRead(item), children: "Mark read" }))] }, item.id));
                         }) }))] })] }));
 }
-export function createNotificationPreferencesHandlers(endpoint = "/api/notifications/preferences", options) {
+export function createNotificationPreferencesHandlers(endpoint = "/api/custd/notifications/preferences", options) {
     return {
         loadPreferences: () => fetchAppJson(endpoint, { method: "GET" }, options),
         savePreferences: (data) => fetchAppJson(endpoint, { method: "PUT", body: JSON.stringify(data) }, options),
@@ -113,7 +113,7 @@ const DEFAULT_PREFERENCES = {
     timezone: "UTC",
     locale: "en-US",
 };
-export function CustdNotificationPreferences({ preferences: providedPrefs, loadPreferences, endpoint = "/api/notifications/preferences", endpointOptions, channels = CUSTD_DEFAULT_NOTIFICATION_CHANNELS, onSave, title = "Notification preferences", className, }) {
+export function CustdNotificationPreferences({ preferences: providedPrefs, loadPreferences, endpoint = "/api/custd/notifications/preferences", endpointOptions, channels = CUSTD_DEFAULT_NOTIFICATION_CHANNELS, onSave, title = "Notification preferences", className, }) {
     const defaultHandlers = useMemo(() => createNotificationPreferencesHandlers(endpoint, endpointOptions), [endpoint, endpointOptions]);
     const [draft, setDraft] = useState(providedPrefs ?? DEFAULT_PREFERENCES);
     const [loading, setLoading] = useState(providedPrefs === undefined);
