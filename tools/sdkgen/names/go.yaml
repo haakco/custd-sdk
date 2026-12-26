@@ -383,6 +383,24 @@ operations:
   getAppHostingStatus: {method: Status, args: [AppHostingEnvironment]}
   getAppHostingUsage: {method: Usage, args: [AppHostingEnvironment, range]}
   getAppHostingUsageLive: {method: UsageLive, args: [AppHostingEnvironment, speed]}
+  getAppHostingPrivateAccess: {args: [AppHostingEnvironment]}
+  reconcileAppHostingPrivateAccess: {args: [AppHostingEnvironment]}
+  listAppHostingPrivateAccessDevices: {args: [AppHostingEnvironment, externalOwnerId]}
+  enrollAppHostingPrivateAccessDevice: {args: [AppHostingEnvironment, body]}
+  revokeAppHostingPrivateAccessDevice: {args: [AppHostingEnvironment, deviceUuid]}
+  revokeAppHostingPrivateAccessOwnerDevices: {args: [AppHostingEnvironment, body]}
+  listAppHostingPrivateAccessTargets: {args: [AppHostingEnvironment]}
+  createAppHostingPrivateAccessTarget: {args: [AppHostingEnvironment, body]}
+  deleteAppHostingPrivateAccessTarget: {args: [AppHostingEnvironment, targetUuid]}
+  listAppHostingPrivateAccessGrants: {args: [AppHostingEnvironment]}
+  createAppHostingPrivateAccessGrant: {args: [AppHostingEnvironment, body]}
+  deleteAppHostingPrivateAccessGrant: {args: [AppHostingEnvironment, grantUuid]}
+  listAppHostingPrivateAccessConnectors: {args: [AppHostingEnvironment]}
+  createAppHostingPrivateAccessConnector: {args: [AppHostingEnvironment, body]}
+  deleteAppHostingPrivateAccessConnector: {args: [AppHostingEnvironment, connectorUuid]}
+  listAppHostingPrivateAccessConnectorTargets: {args: [AppHostingEnvironment]}
+  createAppHostingPrivateAccessConnectorTarget: {args: [AppHostingEnvironment, body]}
+  deleteAppHostingPrivateAccessConnectorTarget: {args: [AppHostingEnvironment, connectorTargetUuid]}
   # app_hosting_databases
   restoreAppHostingBucketObject: {method: RestoreBucketObject, args: [AppHostingEnvironment, body], validate: true}
   listAppHostingBucketVersions:

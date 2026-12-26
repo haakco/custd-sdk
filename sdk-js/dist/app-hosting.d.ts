@@ -442,6 +442,216 @@ export type AppHostingPoolBudget = {
     memoryLimitMib: number;
     storageLimitMib: number;
 };
+/** App hosting private access bulk revoke. */
+export type AppHostingPrivateAccessBulkRevoke = {
+    environmentUuid: string;
+    externalOwnerId: string;
+    revokedDeviceCount: number;
+    revokedGrantCount: number;
+};
+/** App hosting private access connector. */
+export type AppHostingPrivateAccessConnector = {
+    uuid: string;
+    environmentUuid: string;
+    label: string;
+    publicKey: string;
+    connectorIp: string;
+    tunnelPort: number;
+    externalOwnerId: string | null;
+    externalOwnerLabel: string | null;
+    createdAt: string;
+    revokedAt: string | null;
+};
+/** App hosting private access connector list. */
+export type AppHostingPrivateAccessConnectorList = {
+    connectors: AppHostingPrivateAccessConnector[];
+};
+/** App hosting private access connector target. */
+export type AppHostingPrivateAccessConnectorTarget = {
+    uuid: string;
+    environmentUuid: string;
+    connectorUuid: string;
+    workloadUuid: string;
+    label: string;
+    targetIp: string;
+    listenPort: number;
+    remoteHost: string;
+    remotePort: number;
+    protocol: string;
+    createdAt: string;
+};
+/** App hosting private access connector target list. */
+export type AppHostingPrivateAccessConnectorTargetList = {
+    connectorTargets: AppHostingPrivateAccessConnectorTarget[];
+};
+/** App hosting private access create connector request. */
+export type AppHostingPrivateAccessCreateConnectorRequest = {
+    /** Human-readable site connector name. */
+    label: string;
+    /** Base64-encoded WireGuard Curve25519 public key. */
+    publicKey: string;
+};
+/** App hosting private access create connector target request. */
+export type AppHostingPrivateAccessCreateConnectorTargetRequest = {
+    connectorUuid: string;
+    /** Human-readable target label. */
+    label: string;
+    /** Destination IP or hostname reachable from the site connector. */
+    remoteHost: string;
+    /** Destination port on remoteHost. */
+    remotePort: number;
+    /** Transport protocol (tcp). */
+    protocol?: AppHostingPrivateAccessCreateConnectorTargetRequestProtocol;
+    /** Workload UUID; defaults to the environment's app server. */
+    workloadUuid?: string;
+};
+/** Transport protocol (tcp). */
+export type AppHostingPrivateAccessCreateConnectorTargetRequestProtocol = "tcp";
+/** App hosting private access create grant request. */
+export type AppHostingPrivateAccessCreateGrantRequest = {
+    deviceUuid: string;
+    targetUuid: string;
+    /** Optional RFC 3339 expiry timestamp. */
+    expiresAt?: string;
+};
+/** App hosting private access create target request. */
+export type AppHostingPrivateAccessCreateTargetRequest = {
+    /** Target type: database, website, or app. */
+    kind: AppHostingPrivateAccessCreateTargetRequestKind;
+    /** Access mode for the target. */
+    accessMode?: string;
+    /** Database UUID when kind is database. */
+    databaseUuid?: string;
+    /** Hostname when kind is website. */
+    hostname?: string;
+    /** Target TCP or UDP port. */
+    port?: number;
+    /** Named workload port when kind is app. */
+    portName?: string;
+    /** Transport protocol. */
+    protocol?: AppHostingPrivateAccessCreateTargetRequestProtocol;
+    /** Workload UUID when kind is app; defaults to the app server. */
+    workloadUuid?: string;
+};
+/** Target type: database, website, or app. */
+export type AppHostingPrivateAccessCreateTargetRequestKind = "database" | "website" | "app";
+/** Transport protocol. */
+export type AppHostingPrivateAccessCreateTargetRequestProtocol = "tcp" | "udp";
+/** App hosting private access database connection. */
+export type AppHostingPrivateAccessDatabaseConnection = {
+    databaseUuid: string;
+    engine: string;
+    databaseName: string;
+    tunnelIp: string;
+    port: number;
+    verifyCaMode: string;
+    verifyFullHost: string;
+    verifyFullMode: string;
+    caPem: string | null;
+    caFileName: string | null;
+};
+/** App hosting private access database option. */
+export type AppHostingPrivateAccessDatabaseOption = {
+    uuid: string;
+    name: string;
+    engine: string;
+    configurationKey?: string;
+};
+/** App hosting private access device. */
+export type AppHostingPrivateAccessDevice = {
+    uuid: string;
+    environmentUuid: string;
+    label: string;
+    publicKey: string;
+    deviceIp: string;
+    status: string;
+    externalOwnerId: string | null;
+    externalOwnerLabel: string | null;
+    createdAt: string;
+    revokedAt: string | null;
+};
+/** App hosting private access device list. */
+export type AppHostingPrivateAccessDeviceList = {
+    devices: AppHostingPrivateAccessDevice[];
+};
+/** App hosting private access enroll device request. */
+export type AppHostingPrivateAccessEnrollDeviceRequest = {
+    /** Human-readable device label, such as MacBook Pro. */
+    label: string;
+    /** Base64-encoded WireGuard Curve25519 public key. */
+    publicKey: string;
+};
+/** App hosting private access grant. */
+export type AppHostingPrivateAccessGrant = {
+    uuid: string;
+    environmentUuid: string;
+    deviceUuid: string;
+    targetUuid: string;
+    targetIp: string;
+    targetPort: number;
+    targetProtocol: string;
+    expiresAt: string | null;
+    createdAt: string;
+    revokedAt: string | null;
+};
+/** App hosting private access grant list. */
+export type AppHostingPrivateAccessGrantList = {
+    grants: AppHostingPrivateAccessGrant[];
+};
+/** App hosting private access overview. */
+export type AppHostingPrivateAccessOverview = {
+    environmentUuid: string;
+    environmentName: string;
+    endpointHostname: string | null;
+    listenPort: number;
+    mtu: number;
+    gatewayPublicKey: string;
+    desiredGeneration: number;
+    appliedGeneration: number;
+    synced: boolean;
+    appliedAt: string | null;
+    lastError: string | null;
+    deviceCount: number;
+    targetCount: number;
+    grantCount: number;
+    connectorCount: number;
+    databases: AppHostingPrivateAccessDatabaseOption[];
+    devices: AppHostingPrivateAccessDevice[];
+    targets: AppHostingPrivateAccessTarget[];
+    grants: AppHostingPrivateAccessGrant[];
+    connectors: AppHostingPrivateAccessConnector[];
+    connectorTargets: AppHostingPrivateAccessConnectorTarget[];
+    defaultWorkloadUuid?: string;
+};
+/** App hosting private access revoke owner request. */
+export type AppHostingPrivateAccessRevokeOwnerRequest = {
+    /** Custd user UUID or machine client ID whose devices should be revoked. */
+    externalOwnerId: string;
+};
+/** App hosting private access target. */
+export type AppHostingPrivateAccessTarget = {
+    uuid: string;
+    environmentUuid: string;
+    kind: AppHostingPrivateAccessTargetKind;
+    targetIp: string;
+    protocol: AppHostingPrivateAccessTargetProtocol;
+    port: number;
+    accessMode: string;
+    databaseUuid: string | null;
+    workloadUuid: string | null;
+    hostname: string | null;
+    portName: string | null;
+    databaseConnection: AppHostingPrivateAccessDatabaseConnection | null;
+    createdAt: string;
+};
+/** App hosting private access target kind. */
+export type AppHostingPrivateAccessTargetKind = "database" | "website" | "app";
+/** App hosting private access target list. */
+export type AppHostingPrivateAccessTargetList = {
+    targets: AppHostingPrivateAccessTarget[];
+};
+/** App hosting private access target protocol. */
+export type AppHostingPrivateAccessTargetProtocol = "tcp" | "udp";
 /** App hosting removal receipt. */
 export type AppHostingRemovalReceipt = {
     reference: string;
@@ -712,6 +922,60 @@ export declare class AppHostingClient {
     getAppHostingLogHistory(env: AppHostingEnvironment, query?: AppHostingLogHistoryQuery, options?: RequestOptions): Promise<AppHostingLogHistory>;
     /** Read the app's recent output. */
     logs(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingLogs>;
+    /** Read private access overview. */
+    getAppHostingPrivateAccess(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingPrivateAccessOverview>;
+    /** Create a site connector target. */
+    createAppHostingPrivateAccessConnectorTarget(env: AppHostingEnvironment, body: AppHostingPrivateAccessCreateConnectorTargetRequest, options?: RequestOptions): Promise<AppHostingPrivateAccessConnectorTarget>;
+    /** List site connector targets. */
+    listAppHostingPrivateAccessConnectorTargets(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingPrivateAccessConnectorTargetList>;
+    /**
+     * Remove a site connector target.
+     * @param connectorTargetUuid Connector target UUID.
+     */
+    deleteAppHostingPrivateAccessConnectorTarget(env: AppHostingEnvironment, connectorTargetUuid: string, options?: RequestOptions): Promise<void>;
+    /** Enroll a site connector. */
+    createAppHostingPrivateAccessConnector(env: AppHostingEnvironment, body: AppHostingPrivateAccessCreateConnectorRequest, options?: RequestOptions): Promise<AppHostingPrivateAccessConnector>;
+    /** List private access connectors. */
+    listAppHostingPrivateAccessConnectors(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingPrivateAccessConnectorList>;
+    /**
+     * Revoke a site connector.
+     * @param connectorUuid Connector UUID.
+     */
+    deleteAppHostingPrivateAccessConnector(env: AppHostingEnvironment, connectorUuid: string, options?: RequestOptions): Promise<void>;
+    /** Enroll a private access device. */
+    enrollAppHostingPrivateAccessDevice(env: AppHostingEnvironment, body: AppHostingPrivateAccessEnrollDeviceRequest, options?: RequestOptions): Promise<AppHostingPrivateAccessDevice>;
+    /**
+     * List private access devices.
+     * @param externalOwnerId Optional owner filter.
+     */
+    listAppHostingPrivateAccessDevices(env: AppHostingEnvironment, externalOwnerId?: string, options?: RequestOptions): Promise<AppHostingPrivateAccessDeviceList>;
+    /** Revoke devices by owner. */
+    revokeAppHostingPrivateAccessOwnerDevices(env: AppHostingEnvironment, body: AppHostingPrivateAccessRevokeOwnerRequest, options?: RequestOptions): Promise<AppHostingPrivateAccessBulkRevoke>;
+    /**
+     * Revoke a private access device.
+     * @param deviceUuid Device UUID.
+     */
+    revokeAppHostingPrivateAccessDevice(env: AppHostingEnvironment, deviceUuid: string, options?: RequestOptions): Promise<AppHostingPrivateAccessDevice>;
+    /** Grant private access. */
+    createAppHostingPrivateAccessGrant(env: AppHostingEnvironment, body: AppHostingPrivateAccessCreateGrantRequest, options?: RequestOptions): Promise<AppHostingPrivateAccessGrant>;
+    /** List private access grants. */
+    listAppHostingPrivateAccessGrants(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingPrivateAccessGrantList>;
+    /**
+     * Revoke a private access grant.
+     * @param grantUuid Grant UUID.
+     */
+    deleteAppHostingPrivateAccessGrant(env: AppHostingEnvironment, grantUuid: string, options?: RequestOptions): Promise<void>;
+    /** Reconcile private access. */
+    reconcileAppHostingPrivateAccess(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingPrivateAccessOverview>;
+    /** Expose a private access target. */
+    createAppHostingPrivateAccessTarget(env: AppHostingEnvironment, body: AppHostingPrivateAccessCreateTargetRequest, options?: RequestOptions): Promise<AppHostingPrivateAccessTarget>;
+    /** List private access targets. */
+    listAppHostingPrivateAccessTargets(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingPrivateAccessTargetList>;
+    /**
+     * Remove a private access target.
+     * @param targetUuid Target UUID.
+     */
+    deleteAppHostingPrivateAccessTarget(env: AppHostingEnvironment, targetUuid: string, options?: RequestOptions): Promise<void>;
     /** Read the app's database and bucket. */
     resources(env: AppHostingEnvironment, options?: RequestOptions): Promise<AppHostingResourceStatus>;
     /** List the app's scheduled jobs and recent runs. */

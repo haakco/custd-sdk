@@ -25,6 +25,19 @@ const appHostingGitHubConnectionLists = ["installations", "installations[].repos
 const appHostingGitHubCallbackLists = ["repositories", "installations", "installations[].repositories"];
 const appHostingLogHistoryLists = ["entries", "entries[].lines"];
 const appHostingLogsLists = ["entries", "entries[].lines"];
+const appHostingPrivateAccessOverviewLists = [
+    "databases",
+    "devices",
+    "targets",
+    "grants",
+    "connectors",
+    "connectorTargets",
+];
+const appHostingPrivateAccessConnectorTargetListLists = ["connectorTargets"];
+const appHostingPrivateAccessConnectorListLists = ["connectors"];
+const appHostingPrivateAccessDeviceListLists = ["devices"];
+const appHostingPrivateAccessGrantListLists = ["grants"];
+const appHostingPrivateAccessTargetListLists = ["targets"];
 const appHostingResourceStatusLists = ["databases", "databases[].extensions", "buckets"];
 const appHostingScheduleJobsLists = ["jobs", "runs"];
 const resourceUsageReportLists = ["total.history", "parts", "parts[].history", "events"];
@@ -172,6 +185,120 @@ export class AppHostingClient {
             companySlug: env.companySlug,
             projectEnvironmentUuid: env.projectEnvironmentUuid,
         }), undefined, options), appHostingLogsLists);
+    }
+    /** Read private access overview. */
+    async getAppHostingPrivateAccess(env, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), undefined, options), appHostingPrivateAccessOverviewLists);
+    }
+    /** Create a site connector target. */
+    async createAppHostingPrivateAccessConnectorTarget(env, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }), body, options);
+    }
+    /** List site connector targets. */
+    async listAppHostingPrivateAccessConnectorTargets(env, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }), undefined, options), appHostingPrivateAccessConnectorTargetListLists);
+    }
+    /**
+     * Remove a site connector target.
+     * @param connectorTargetUuid Connector target UUID.
+     */
+    async deleteAppHostingPrivateAccessConnectorTarget(env, connectorTargetUuid, options) {
+        return this.request("DELETE", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connector-targets/{connectorTargetUuid}", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, connectorTargetUuid }), undefined, options);
+    }
+    /** Enroll a site connector. */
+    async createAppHostingPrivateAccessConnector(env, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), body, options);
+    }
+    /** List private access connectors. */
+    async listAppHostingPrivateAccessConnectors(env, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }), undefined, options), appHostingPrivateAccessConnectorListLists);
+    }
+    /**
+     * Revoke a site connector.
+     * @param connectorUuid Connector UUID.
+     */
+    async deleteAppHostingPrivateAccessConnector(env, connectorUuid, options) {
+        return this.request("DELETE", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/connectors/{connectorUuid}", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, connectorUuid }), undefined, options);
+    }
+    /** Enroll a private access device. */
+    async enrollAppHostingPrivateAccessDevice(env, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), body, options);
+    }
+    /**
+     * List private access devices.
+     * @param externalOwnerId Optional owner filter.
+     */
+    async listAppHostingPrivateAccessDevices(env, externalOwnerId, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }, { externalOwnerId }), undefined, options), appHostingPrivateAccessDeviceListLists);
+    }
+    /** Revoke devices by owner. */
+    async revokeAppHostingPrivateAccessOwnerDevices(env, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices/revoke-owner", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid }), body, options);
+    }
+    /**
+     * Revoke a private access device.
+     * @param deviceUuid Device UUID.
+     */
+    async revokeAppHostingPrivateAccessDevice(env, deviceUuid, options) {
+        return this.request("DELETE", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/devices/{deviceUuid}", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, deviceUuid }), undefined, options);
+    }
+    /** Grant private access. */
+    async createAppHostingPrivateAccessGrant(env, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), body, options);
+    }
+    /** List private access grants. */
+    async listAppHostingPrivateAccessGrants(env, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), undefined, options), appHostingPrivateAccessGrantListLists);
+    }
+    /**
+     * Revoke a private access grant.
+     * @param grantUuid Grant UUID.
+     */
+    async deleteAppHostingPrivateAccessGrant(env, grantUuid, options) {
+        return this.request("DELETE", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/grants/{grantUuid}", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, grantUuid }), undefined, options);
+    }
+    /** Reconcile private access. */
+    async reconcileAppHostingPrivateAccess(env, options) {
+        return fillLists(await this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/reconcile", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), undefined, options), appHostingPrivateAccessOverviewLists);
+    }
+    /** Expose a private access target. */
+    async createAppHostingPrivateAccessTarget(env, body, options) {
+        return this.request("POST", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), body, options);
+    }
+    /** List private access targets. */
+    async listAppHostingPrivateAccessTargets(env, options) {
+        return fillLists(await this.request("GET", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets", {
+            companySlug: env.companySlug,
+            projectEnvironmentUuid: env.projectEnvironmentUuid,
+        }), undefined, options), appHostingPrivateAccessTargetListLists);
+    }
+    /**
+     * Remove a private access target.
+     * @param targetUuid Target UUID.
+     */
+    async deleteAppHostingPrivateAccessTarget(env, targetUuid, options) {
+        return this.request("DELETE", apiPath("/app-hosting/companies/{companySlug}/environments/{projectEnvironmentUuid}/private-access/targets/{targetUuid}", { companySlug: env.companySlug, projectEnvironmentUuid: env.projectEnvironmentUuid, targetUuid }), undefined, options);
     }
     /** Read the app's database and bucket. */
     async resources(env, options) {

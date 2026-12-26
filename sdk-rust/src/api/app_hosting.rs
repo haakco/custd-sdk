@@ -440,6 +440,401 @@ pub struct AppHostingPoolBudget {
     pub storage_limit_mib: i64,
 }
 
+/// App hosting private access bulk revoke.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessBulkRevoke {
+    pub environment_uuid: String,
+    pub external_owner_id: String,
+    pub revoked_device_count: i64,
+    pub revoked_grant_count: i64,
+}
+
+/// App hosting private access connector.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessConnector {
+    pub uuid: String,
+    pub environment_uuid: String,
+    pub label: String,
+    pub public_key: String,
+    pub connector_ip: String,
+    pub tunnel_port: i64,
+    #[serde(default)]
+    pub external_owner_id: Option<String>,
+    #[serde(default)]
+    pub external_owner_label: Option<String>,
+    pub created_at: String,
+    #[serde(default)]
+    pub revoked_at: Option<String>,
+}
+
+/// App hosting private access connector list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingPrivateAccessConnectorList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub connectors: Vec<AppHostingPrivateAccessConnector>,
+}
+
+/// App hosting private access connector target.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessConnectorTarget {
+    pub uuid: String,
+    pub environment_uuid: String,
+    pub connector_uuid: String,
+    pub workload_uuid: String,
+    pub label: String,
+    pub target_ip: String,
+    pub listen_port: i64,
+    pub remote_host: String,
+    pub remote_port: i64,
+    pub protocol: String,
+    pub created_at: String,
+}
+
+/// App hosting private access connector target list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessConnectorTargetList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub connector_targets: Vec<AppHostingPrivateAccessConnectorTarget>,
+}
+
+/// App hosting private access create connector request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessCreateConnectorRequest {
+    /// Human-readable site connector name.
+    pub label: String,
+    /// Base64-encoded WireGuard Curve25519 public key.
+    pub public_key: String,
+}
+
+/// App hosting private access create connector target request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessCreateConnectorTargetRequest {
+    pub connector_uuid: String,
+    /// Human-readable target label.
+    pub label: String,
+    /// Destination IP or hostname reachable from the site connector.
+    pub remote_host: String,
+    /// Destination port on remoteHost.
+    pub remote_port: i64,
+    /// Transport protocol (tcp).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<AppHostingPrivateAccessCreateConnectorTargetRequestProtocol>,
+    /// Workload UUID; defaults to the environment's app server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workload_uuid: Option<String>,
+}
+
+/// Transport protocol (tcp).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessCreateConnectorTargetRequestProtocol {
+    #[serde(rename = "tcp")]
+    Tcp,
+}
+
+impl AppHostingPrivateAccessCreateConnectorTargetRequestProtocol {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Tcp => "tcp",
+        }
+    }
+}
+
+/// App hosting private access create grant request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessCreateGrantRequest {
+    pub device_uuid: String,
+    pub target_uuid: String,
+    /// Optional RFC 3339 expiry timestamp.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_at: Option<String>,
+}
+
+/// App hosting private access create target request.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessCreateTargetRequest {
+    /// Target type: database, website, or app.
+    pub kind: AppHostingPrivateAccessCreateTargetRequestKind,
+    /// Access mode for the target.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub access_mode: Option<String>,
+    /// Database UUID when kind is database.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub database_uuid: Option<String>,
+    /// Hostname when kind is website.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hostname: Option<String>,
+    /// Target TCP or UDP port.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port: Option<i64>,
+    /// Named workload port when kind is app.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub port_name: Option<String>,
+    /// Transport protocol.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol: Option<AppHostingPrivateAccessCreateTargetRequestProtocol>,
+    /// Workload UUID when kind is app; defaults to the app server.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub workload_uuid: Option<String>,
+}
+
+/// Target type: database, website, or app.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessCreateTargetRequestKind {
+    #[serde(rename = "database")]
+    Database,
+    #[serde(rename = "website")]
+    Website,
+    #[serde(rename = "app")]
+    App,
+}
+
+impl AppHostingPrivateAccessCreateTargetRequestKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Database => "database",
+            Self::Website => "website",
+            Self::App => "app",
+        }
+    }
+}
+
+/// Transport protocol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessCreateTargetRequestProtocol {
+    #[serde(rename = "tcp")]
+    Tcp,
+    #[serde(rename = "udp")]
+    Udp,
+}
+
+impl AppHostingPrivateAccessCreateTargetRequestProtocol {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Tcp => "tcp",
+            Self::Udp => "udp",
+        }
+    }
+}
+
+/// App hosting private access database connection.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessDatabaseConnection {
+    pub database_uuid: String,
+    pub engine: String,
+    pub database_name: String,
+    pub tunnel_ip: String,
+    pub port: i64,
+    pub verify_ca_mode: String,
+    pub verify_full_host: String,
+    pub verify_full_mode: String,
+    #[serde(default)]
+    pub ca_pem: Option<String>,
+    #[serde(default)]
+    pub ca_file_name: Option<String>,
+}
+
+/// App hosting private access database option.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessDatabaseOption {
+    pub uuid: String,
+    pub name: String,
+    pub engine: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub configuration_key: Option<String>,
+}
+
+/// App hosting private access device.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessDevice {
+    pub uuid: String,
+    pub environment_uuid: String,
+    pub label: String,
+    pub public_key: String,
+    pub device_ip: String,
+    pub status: String,
+    #[serde(default)]
+    pub external_owner_id: Option<String>,
+    #[serde(default)]
+    pub external_owner_label: Option<String>,
+    pub created_at: String,
+    #[serde(default)]
+    pub revoked_at: Option<String>,
+}
+
+/// App hosting private access device list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingPrivateAccessDeviceList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub devices: Vec<AppHostingPrivateAccessDevice>,
+}
+
+/// App hosting private access enroll device request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessEnrollDeviceRequest {
+    /// Human-readable device label, such as MacBook Pro.
+    pub label: String,
+    /// Base64-encoded WireGuard Curve25519 public key.
+    pub public_key: String,
+}
+
+/// App hosting private access grant.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessGrant {
+    pub uuid: String,
+    pub environment_uuid: String,
+    pub device_uuid: String,
+    pub target_uuid: String,
+    pub target_ip: String,
+    pub target_port: i64,
+    pub target_protocol: String,
+    #[serde(default)]
+    pub expires_at: Option<String>,
+    pub created_at: String,
+    #[serde(default)]
+    pub revoked_at: Option<String>,
+}
+
+/// App hosting private access grant list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingPrivateAccessGrantList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub grants: Vec<AppHostingPrivateAccessGrant>,
+}
+
+/// App hosting private access overview.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessOverview {
+    pub environment_uuid: String,
+    pub environment_name: String,
+    #[serde(default)]
+    pub endpoint_hostname: Option<String>,
+    pub listen_port: i64,
+    pub mtu: i64,
+    pub gateway_public_key: String,
+    pub desired_generation: i64,
+    pub applied_generation: i64,
+    pub synced: bool,
+    #[serde(default)]
+    pub applied_at: Option<String>,
+    #[serde(default)]
+    pub last_error: Option<String>,
+    pub device_count: i64,
+    pub target_count: i64,
+    pub grant_count: i64,
+    pub connector_count: i64,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub databases: Vec<AppHostingPrivateAccessDatabaseOption>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub devices: Vec<AppHostingPrivateAccessDevice>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub targets: Vec<AppHostingPrivateAccessTarget>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub grants: Vec<AppHostingPrivateAccessGrant>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub connectors: Vec<AppHostingPrivateAccessConnector>,
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub connector_targets: Vec<AppHostingPrivateAccessConnectorTarget>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default_workload_uuid: Option<String>,
+}
+
+/// App hosting private access revoke owner request.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessRevokeOwnerRequest {
+    /// Custd user UUID or machine client ID whose devices should be revoked.
+    pub external_owner_id: String,
+}
+
+/// App hosting private access target.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AppHostingPrivateAccessTarget {
+    pub uuid: String,
+    pub environment_uuid: String,
+    pub kind: AppHostingPrivateAccessTargetKind,
+    pub target_ip: String,
+    pub protocol: AppHostingPrivateAccessTargetProtocol,
+    pub port: i64,
+    pub access_mode: String,
+    #[serde(default)]
+    pub database_uuid: Option<String>,
+    #[serde(default)]
+    pub workload_uuid: Option<String>,
+    #[serde(default)]
+    pub hostname: Option<String>,
+    #[serde(default)]
+    pub port_name: Option<String>,
+    #[serde(default)]
+    pub database_connection: Option<AppHostingPrivateAccessDatabaseConnection>,
+    pub created_at: String,
+}
+
+/// App hosting private access target kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessTargetKind {
+    #[serde(rename = "database")]
+    Database,
+    #[serde(rename = "website")]
+    Website,
+    #[serde(rename = "app")]
+    App,
+}
+
+impl AppHostingPrivateAccessTargetKind {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Database => "database",
+            Self::Website => "website",
+            Self::App => "app",
+        }
+    }
+}
+
+/// App hosting private access target list.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AppHostingPrivateAccessTargetList {
+    #[serde(default, deserialize_with = "null_as_empty")]
+    pub targets: Vec<AppHostingPrivateAccessTarget>,
+}
+
+/// App hosting private access target protocol.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum AppHostingPrivateAccessTargetProtocol {
+    #[serde(rename = "tcp")]
+    Tcp,
+    #[serde(rename = "udp")]
+    Udp,
+}
+
+impl AppHostingPrivateAccessTargetProtocol {
+    /// The wire value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Tcp => "tcp",
+            Self::Udp => "udp",
+        }
+    }
+}
+
 /// App hosting removal receipt.
 #[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -1023,6 +1418,265 @@ impl CustdClient {
             path_value(&env.project_environment_uuid)?
         );
         self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Read private access overview.
+    pub fn get_app_hosting_private_access(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingPrivateAccessOverview> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Create a site connector target.
+    pub fn create_app_hosting_private_access_connector_target(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingPrivateAccessCreateConnectorTargetRequest,
+    ) -> Result<AppHostingPrivateAccessConnectorTarget> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/connector-targets",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List site connector targets.
+    pub fn list_app_hosting_private_access_connector_targets(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingPrivateAccessConnectorTargetList> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/connector-targets",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Remove a site connector target.
+    pub fn delete_app_hosting_private_access_connector_target(
+        &self,
+        env: &AppHostingEnvironment,
+        connector_target_uuid: &str,
+    ) -> Result<()> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/connector-targets/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(connector_target_uuid)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
+    }
+
+    /// Enroll a site connector.
+    pub fn create_app_hosting_private_access_connector(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingPrivateAccessCreateConnectorRequest,
+    ) -> Result<AppHostingPrivateAccessConnector> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/connectors",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List private access connectors.
+    pub fn list_app_hosting_private_access_connectors(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingPrivateAccessConnectorList> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/connectors",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Revoke a site connector.
+    pub fn delete_app_hosting_private_access_connector(
+        &self,
+        env: &AppHostingEnvironment,
+        connector_uuid: &str,
+    ) -> Result<()> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/connectors/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(connector_uuid)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
+    }
+
+    /// Enroll a private access device.
+    pub fn enroll_app_hosting_private_access_device(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingPrivateAccessEnrollDeviceRequest,
+    ) -> Result<AppHostingPrivateAccessDevice> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/devices",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List private access devices.
+    pub fn list_app_hosting_private_access_devices(
+        &self,
+        env: &AppHostingEnvironment,
+        external_owner_id: Option<&str>,
+    ) -> Result<AppHostingPrivateAccessDeviceList> {
+        let path = api_path(
+            format!(
+                "/api/v1/app-hosting/companies/{}/environments/{}/private-access/devices",
+                path_value(&env.company_slug)?,
+                path_value(&env.project_environment_uuid)?
+            ),
+            &[("externalOwnerId", external_owner_id.map(str::to_owned))],
+            None,
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Revoke devices by owner.
+    pub fn revoke_app_hosting_private_access_owner_devices(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingPrivateAccessRevokeOwnerRequest,
+    ) -> Result<AppHostingPrivateAccessBulkRevoke> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/devices/revoke-owner",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// Revoke a private access device.
+    pub fn revoke_app_hosting_private_access_device(
+        &self,
+        env: &AppHostingEnvironment,
+        device_uuid: &str,
+    ) -> Result<AppHostingPrivateAccessDevice> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/devices/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(device_uuid)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+    }
+
+    /// Grant private access.
+    pub fn create_app_hosting_private_access_grant(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingPrivateAccessCreateGrantRequest,
+    ) -> Result<AppHostingPrivateAccessGrant> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/grants",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List private access grants.
+    pub fn list_app_hosting_private_access_grants(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingPrivateAccessGrantList> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/grants",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Revoke a private access grant.
+    pub fn delete_app_hosting_private_access_grant(
+        &self,
+        env: &AppHostingEnvironment,
+        grant_uuid: &str,
+    ) -> Result<()> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/grants/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(grant_uuid)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
+    }
+
+    /// Reconcile private access.
+    pub fn reconcile_app_hosting_private_access(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingPrivateAccessOverview> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/reconcile",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Post, &path, NO_BODY)
+    }
+
+    /// Expose a private access target.
+    pub fn create_app_hosting_private_access_target(
+        &self,
+        env: &AppHostingEnvironment,
+        request: &AppHostingPrivateAccessCreateTargetRequest,
+    ) -> Result<AppHostingPrivateAccessTarget> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/targets",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Post, &path, Some(request))
+    }
+
+    /// List private access targets.
+    pub fn list_app_hosting_private_access_targets(
+        &self,
+        env: &AppHostingEnvironment,
+    ) -> Result<AppHostingPrivateAccessTargetList> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/targets",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?
+        );
+        self.call(Method::Get, &path, NO_BODY)
+    }
+
+    /// Remove a private access target.
+    pub fn delete_app_hosting_private_access_target(
+        &self,
+        env: &AppHostingEnvironment,
+        target_uuid: &str,
+    ) -> Result<()> {
+        let path = format!(
+            "/api/v1/app-hosting/companies/{}/environments/{}/private-access/targets/{}",
+            path_value(&env.company_slug)?,
+            path_value(&env.project_environment_uuid)?,
+            path_value(target_uuid)?
+        );
+        self.call(Method::Delete, &path, NO_BODY)
+            .map(|_: IgnoredAny| ())
     }
 
     /// Read the app's database and bucket.

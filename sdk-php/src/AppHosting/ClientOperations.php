@@ -254,6 +254,243 @@ trait ClientOperations
     }
 
     /**
+     * Read private access overview.
+     */
+    public function getAppHostingPrivateAccess(Environment $environment): AppHostingPrivateAccessOverview
+    {
+        return AppHostingPrivateAccessOverview::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access',
+        ));
+    }
+
+    /**
+     * Create a site connector target.
+     */
+    public function createAppHostingPrivateAccessConnectorTarget(
+        Environment $environment,
+        AppHostingPrivateAccessCreateConnectorTargetRequest $request,
+    ): AppHostingPrivateAccessConnectorTarget {
+        return AppHostingPrivateAccessConnectorTarget::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/connector-targets',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List site connector targets.
+     */
+    public function listAppHostingPrivateAccessConnectorTargets(
+        Environment $environment,
+    ): AppHostingPrivateAccessConnectorTargetList {
+        return AppHostingPrivateAccessConnectorTargetList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/connector-targets',
+        ));
+    }
+
+    /**
+     * Remove a site connector target.
+     *
+     * @param string $connectorTargetUuid Connector target UUID.
+     */
+    public function deleteAppHostingPrivateAccessConnectorTarget(
+        Environment $environment,
+        string $connectorTargetUuid,
+    ): void {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/connector-targets/' . Path::segment($connectorTargetUuid),
+        );
+    }
+
+    /**
+     * Enroll a site connector.
+     */
+    public function createAppHostingPrivateAccessConnector(
+        Environment $environment,
+        AppHostingPrivateAccessCreateConnectorRequest $request,
+    ): AppHostingPrivateAccessConnector {
+        return AppHostingPrivateAccessConnector::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/connectors',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List private access connectors.
+     */
+    public function listAppHostingPrivateAccessConnectors(
+        Environment $environment,
+    ): AppHostingPrivateAccessConnectorList {
+        return AppHostingPrivateAccessConnectorList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/connectors',
+        ));
+    }
+
+    /**
+     * Revoke a site connector.
+     *
+     * @param string $connectorUuid Connector UUID.
+     */
+    public function deleteAppHostingPrivateAccessConnector(Environment $environment, string $connectorUuid): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/connectors/' . Path::segment($connectorUuid),
+        );
+    }
+
+    /**
+     * Enroll a private access device.
+     */
+    public function enrollAppHostingPrivateAccessDevice(
+        Environment $environment,
+        AppHostingPrivateAccessEnrollDeviceRequest $request,
+    ): AppHostingPrivateAccessDevice {
+        return AppHostingPrivateAccessDevice::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/devices',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List private access devices.
+     *
+     * @param string|null $externalOwnerId Optional owner filter.
+     */
+    public function listAppHostingPrivateAccessDevices(
+        Environment $environment,
+        ?string $externalOwnerId = null,
+    ): AppHostingPrivateAccessDeviceList {
+        return AppHostingPrivateAccessDeviceList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/devices',
+            ['externalOwnerId' => $externalOwnerId],
+        ));
+    }
+
+    /**
+     * Revoke devices by owner.
+     */
+    public function revokeAppHostingPrivateAccessOwnerDevices(
+        Environment $environment,
+        AppHostingPrivateAccessRevokeOwnerRequest $request,
+    ): AppHostingPrivateAccessBulkRevoke {
+        return AppHostingPrivateAccessBulkRevoke::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/devices/revoke-owner',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * Revoke a private access device.
+     *
+     * @param string $deviceUuid Device UUID.
+     */
+    public function revokeAppHostingPrivateAccessDevice(
+        Environment $environment,
+        string $deviceUuid,
+    ): AppHostingPrivateAccessDevice {
+        return AppHostingPrivateAccessDevice::fromPayload($this->http->object(
+            'DELETE',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/devices/' . Path::segment($deviceUuid),
+        ));
+    }
+
+    /**
+     * Grant private access.
+     */
+    public function createAppHostingPrivateAccessGrant(
+        Environment $environment,
+        AppHostingPrivateAccessCreateGrantRequest $request,
+    ): AppHostingPrivateAccessGrant {
+        return AppHostingPrivateAccessGrant::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/grants',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List private access grants.
+     */
+    public function listAppHostingPrivateAccessGrants(Environment $environment): AppHostingPrivateAccessGrantList
+    {
+        return AppHostingPrivateAccessGrantList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/grants',
+        ));
+    }
+
+    /**
+     * Revoke a private access grant.
+     *
+     * @param string $grantUuid Grant UUID.
+     */
+    public function deleteAppHostingPrivateAccessGrant(Environment $environment, string $grantUuid): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/grants/' . Path::segment($grantUuid),
+        );
+    }
+
+    /**
+     * Reconcile private access.
+     */
+    public function reconcileAppHostingPrivateAccess(Environment $environment): AppHostingPrivateAccessOverview
+    {
+        return AppHostingPrivateAccessOverview::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/reconcile',
+        ));
+    }
+
+    /**
+     * Expose a private access target.
+     */
+    public function createAppHostingPrivateAccessTarget(
+        Environment $environment,
+        AppHostingPrivateAccessCreateTargetRequest $request,
+    ): AppHostingPrivateAccessTarget {
+        return AppHostingPrivateAccessTarget::fromPayload($this->http->object(
+            'POST',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/targets',
+            body: $request->serialise(),
+        ));
+    }
+
+    /**
+     * List private access targets.
+     */
+    public function listAppHostingPrivateAccessTargets(Environment $environment): AppHostingPrivateAccessTargetList
+    {
+        return AppHostingPrivateAccessTargetList::fromPayload($this->http->object(
+            'GET',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/targets',
+        ));
+    }
+
+    /**
+     * Remove a private access target.
+     *
+     * @param string $targetUuid Target UUID.
+     */
+    public function deleteAppHostingPrivateAccessTarget(Environment $environment, string $targetUuid): void
+    {
+        $this->http->none(
+            'DELETE',
+            '/api/v1/app-hosting/companies/' . Path::segment($environment->companySlug) . '/environments/' . Path::segment($environment->projectEnvironmentUuid) . '/private-access/targets/' . Path::segment($targetUuid),
+        );
+    }
+
+    /**
      * Read the app's database and bucket.
      */
     public function resources(Environment $environment): ResourceStatus

@@ -4252,6 +4252,112 @@ ROUTES: dict[str, RouteCase] = {
         f"/api/v1/app-hosting/companies/acme/environments/env-1/org-databases/{U}/retire",
         lambda c: c.app_hosting.retire_org_database(APP_HOSTING_ENV, U, {"confirm": True}),
     ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access",
+        lambda c: c.app_hosting.get_app_hosting_private_access(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/reconcile": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/reconcile",
+        lambda c: c.app_hosting.reconcile_app_hosting_private_access(APP_HOSTING_ENV),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/devices": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/devices",
+        lambda c: c.app_hosting.list_app_hosting_private_access_devices(APP_HOSTING_ENV, external_owner_id="owner-1"),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/devices": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/devices",
+        lambda c: c.app_hosting.enroll_app_hosting_private_access_device(
+            APP_HOSTING_ENV,
+            {"label": "MacBook Pro", "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},
+        ),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}/private-access/devices/{{deviceUuid}}": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/private-access/devices/{U}",
+        lambda c: c.app_hosting.revoke_app_hosting_private_access_device(APP_HOSTING_ENV, U),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/devices/revoke-owner": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/devices/revoke-owner",
+        lambda c: c.app_hosting.revoke_app_hosting_private_access_owner_devices(
+            APP_HOSTING_ENV,
+            {"externalOwnerId": "owner-1"},
+        ),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/targets": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/targets",
+        lambda c: c.app_hosting.list_app_hosting_private_access_targets(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/targets": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/targets",
+        lambda c: c.app_hosting.create_app_hosting_private_access_target(
+            APP_HOSTING_ENV,
+            {
+                "kind": "database",
+                "accessMode": "read-only",
+                "databaseUuid": U,
+                "hostname": "internal.example.com",
+                "port": 5432,
+                "portName": "pg",
+                "protocol": "tcp",
+                "workloadUuid": U,
+            },
+        ),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}/private-access/targets/{{targetUuid}}": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/private-access/targets/{U}",
+        lambda c: c.app_hosting.delete_app_hosting_private_access_target(APP_HOSTING_ENV, U),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/grants": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/grants",
+        lambda c: c.app_hosting.list_app_hosting_private_access_grants(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/grants": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/grants",
+        lambda c: c.app_hosting.create_app_hosting_private_access_grant(
+            APP_HOSTING_ENV,
+            {"deviceUuid": U, "targetUuid": U, "expiresAt": "2026-12-31T23:59:59Z"},
+        ),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}/private-access/grants/{{grantUuid}}": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/private-access/grants/{U}",
+        lambda c: c.app_hosting.delete_app_hosting_private_access_grant(APP_HOSTING_ENV, U),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/connectors": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connectors",
+        lambda c: c.app_hosting.list_app_hosting_private_access_connectors(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/connectors": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connectors",
+        lambda c: c.app_hosting.create_app_hosting_private_access_connector(
+            APP_HOSTING_ENV,
+            {"label": "HQ Connector", "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="},
+        ),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}/private-access/connectors/{{connectorUuid}}": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connectors/{U}",
+        lambda c: c.app_hosting.delete_app_hosting_private_access_connector(APP_HOSTING_ENV, U),
+    ),
+    f"app-delivery GET {APP_HOSTING_ROUTE}/private-access/connector-targets": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connector-targets",
+        lambda c: c.app_hosting.list_app_hosting_private_access_connector_targets(APP_HOSTING_ENV),
+    ),
+    f"app-delivery POST {APP_HOSTING_ROUTE}/private-access/connector-targets": RouteCase(
+        "/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connector-targets",
+        lambda c: c.app_hosting.create_app_hosting_private_access_connector_target(
+            APP_HOSTING_ENV,
+            {
+                "connectorUuid": U,
+                "label": "ERP DB",
+                "protocol": "tcp",
+                "remoteHost": "10.0.1.10",
+                "remotePort": 5432,
+                "workloadUuid": U,
+            },
+        ),
+    ),
+    f"app-delivery DELETE {APP_HOSTING_ROUTE}/private-access/connector-targets/{{connectorTargetUuid}}": RouteCase(
+        f"/api/v1/app-hosting/companies/acme/environments/env-1/private-access/connector-targets/{U}",
+        lambda c: c.app_hosting.delete_app_hosting_private_access_connector_target(APP_HOSTING_ENV, U),
+    ),
     "ingest-api POST /api/v1/errors/mobile/intake": RouteCase(
         "/api/v1/errors/mobile/intake",
         lambda c: _mobile_error_capture().capture(MOBILE_REPORT),

@@ -71,6 +71,21 @@ AppHostingOrgDatabaseState = Literal["provisioning", "migrating", "ready", "fail
 # the default; `2x`: the middle package; `3x`: the largest package.
 AppHostingPackageSize = Literal["1x", "2x", "3x"]
 
+# Transport protocol (tcp).
+AppHostingPrivateAccessCreateConnectorTargetRequestProtocol = Literal["tcp"]
+
+# Target type: database, website, or app.
+AppHostingPrivateAccessCreateTargetRequestKind = Literal["database", "website", "app"]
+
+# Transport protocol.
+AppHostingPrivateAccessCreateTargetRequestProtocol = Literal["tcp", "udp"]
+
+# App hosting private access target kind.
+AppHostingPrivateAccessTargetKind = Literal["database", "website", "app"]
+
+# App hosting private access target protocol.
+AppHostingPrivateAccessTargetProtocol = Literal["tcp", "udp"]
+
 # App hosting server runtime.
 AppHostingServerRuntime = Literal["dotnet", "go", "laravel", "node", "python", "ruby", "rust"]
 
@@ -718,6 +733,246 @@ class AppHostingOrgDatabaseRetireRequest(TypedDict):
     retainDays: NotRequired[int]
 
 
+class AppHostingPrivateAccessBulkRevoke(TypedDict):
+    """App hosting private access bulk revoke."""
+
+    environmentUuid: str
+    externalOwnerId: str
+    revokedDeviceCount: int
+    revokedGrantCount: int
+
+
+class AppHostingPrivateAccessConnector(TypedDict):
+    """App hosting private access connector."""
+
+    uuid: str
+    environmentUuid: str
+    label: str
+    publicKey: str
+    connectorIp: str
+    tunnelPort: int
+    externalOwnerId: str | None
+    externalOwnerLabel: str | None
+    createdAt: str
+    revokedAt: str | None
+
+
+class AppHostingPrivateAccessConnectorList(TypedDict):
+    """App hosting private access connector list."""
+
+    connectors: list[AppHostingPrivateAccessConnector]
+
+
+class AppHostingPrivateAccessConnectorTarget(TypedDict):
+    """App hosting private access connector target."""
+
+    uuid: str
+    environmentUuid: str
+    connectorUuid: str
+    workloadUuid: str
+    label: str
+    targetIp: str
+    listenPort: int
+    remoteHost: str
+    remotePort: int
+    protocol: str
+    createdAt: str
+
+
+class AppHostingPrivateAccessConnectorTargetList(TypedDict):
+    """App hosting private access connector target list."""
+
+    connectorTargets: list[AppHostingPrivateAccessConnectorTarget]
+
+
+class AppHostingPrivateAccessCreateConnectorRequest(TypedDict):
+    """App hosting private access create connector request."""
+
+    # Human-readable site connector name.
+    label: str
+    # Base64-encoded WireGuard Curve25519 public key.
+    publicKey: str
+
+
+class AppHostingPrivateAccessCreateConnectorTargetRequest(TypedDict):
+    """App hosting private access create connector target request."""
+
+    connectorUuid: str
+    # Human-readable target label.
+    label: str
+    # Destination IP or hostname reachable from the site connector.
+    remoteHost: str
+    # Destination port on remoteHost.
+    remotePort: int
+    # Transport protocol (tcp).
+    protocol: NotRequired[AppHostingPrivateAccessCreateConnectorTargetRequestProtocol]
+    # Workload UUID; defaults to the environment's app server.
+    workloadUuid: NotRequired[str]
+
+
+class AppHostingPrivateAccessCreateGrantRequest(TypedDict):
+    """App hosting private access create grant request."""
+
+    deviceUuid: str
+    targetUuid: str
+    # Optional RFC 3339 expiry timestamp.
+    expiresAt: NotRequired[str]
+
+
+class AppHostingPrivateAccessCreateTargetRequest(TypedDict):
+    """App hosting private access create target request."""
+
+    # Target type: database, website, or app.
+    kind: AppHostingPrivateAccessCreateTargetRequestKind
+    # Access mode for the target.
+    accessMode: NotRequired[str]
+    # Database UUID when kind is database.
+    databaseUuid: NotRequired[str]
+    # Hostname when kind is website.
+    hostname: NotRequired[str]
+    # Target TCP or UDP port.
+    port: NotRequired[int]
+    # Named workload port when kind is app.
+    portName: NotRequired[str]
+    # Transport protocol.
+    protocol: NotRequired[AppHostingPrivateAccessCreateTargetRequestProtocol]
+    # Workload UUID when kind is app; defaults to the app server.
+    workloadUuid: NotRequired[str]
+
+
+class AppHostingPrivateAccessDatabaseConnection(TypedDict):
+    """App hosting private access database connection."""
+
+    databaseUuid: str
+    engine: str
+    databaseName: str
+    tunnelIp: str
+    port: int
+    verifyCaMode: str
+    verifyFullHost: str
+    verifyFullMode: str
+    caPem: str | None
+    caFileName: str | None
+
+
+class AppHostingPrivateAccessDatabaseOption(TypedDict):
+    """App hosting private access database option."""
+
+    uuid: str
+    name: str
+    engine: str
+    configurationKey: NotRequired[str]
+
+
+class AppHostingPrivateAccessDevice(TypedDict):
+    """App hosting private access device."""
+
+    uuid: str
+    environmentUuid: str
+    label: str
+    publicKey: str
+    deviceIp: str
+    status: str
+    externalOwnerId: str | None
+    externalOwnerLabel: str | None
+    createdAt: str
+    revokedAt: str | None
+
+
+class AppHostingPrivateAccessDeviceList(TypedDict):
+    """App hosting private access device list."""
+
+    devices: list[AppHostingPrivateAccessDevice]
+
+
+class AppHostingPrivateAccessEnrollDeviceRequest(TypedDict):
+    """App hosting private access enroll device request."""
+
+    # Human-readable device label, such as MacBook Pro.
+    label: str
+    # Base64-encoded WireGuard Curve25519 public key.
+    publicKey: str
+
+
+class AppHostingPrivateAccessGrant(TypedDict):
+    """App hosting private access grant."""
+
+    uuid: str
+    environmentUuid: str
+    deviceUuid: str
+    targetUuid: str
+    targetIp: str
+    targetPort: int
+    targetProtocol: str
+    expiresAt: str | None
+    createdAt: str
+    revokedAt: str | None
+
+
+class AppHostingPrivateAccessGrantList(TypedDict):
+    """App hosting private access grant list."""
+
+    grants: list[AppHostingPrivateAccessGrant]
+
+
+class AppHostingPrivateAccessTarget(TypedDict):
+    """App hosting private access target."""
+
+    uuid: str
+    environmentUuid: str
+    kind: AppHostingPrivateAccessTargetKind
+    targetIp: str
+    protocol: AppHostingPrivateAccessTargetProtocol
+    port: int
+    accessMode: str
+    databaseUuid: str | None
+    workloadUuid: str | None
+    hostname: str | None
+    portName: str | None
+    databaseConnection: AppHostingPrivateAccessDatabaseConnection | None
+    createdAt: str
+
+
+class AppHostingPrivateAccessOverview(TypedDict):
+    """App hosting private access overview."""
+
+    environmentUuid: str
+    environmentName: str
+    endpointHostname: str | None
+    listenPort: int
+    mtu: int
+    gatewayPublicKey: str
+    desiredGeneration: int
+    appliedGeneration: int
+    synced: bool
+    appliedAt: str | None
+    lastError: str | None
+    deviceCount: int
+    targetCount: int
+    grantCount: int
+    connectorCount: int
+    databases: list[AppHostingPrivateAccessDatabaseOption]
+    devices: list[AppHostingPrivateAccessDevice]
+    targets: list[AppHostingPrivateAccessTarget]
+    grants: list[AppHostingPrivateAccessGrant]
+    connectors: list[AppHostingPrivateAccessConnector]
+    connectorTargets: list[AppHostingPrivateAccessConnectorTarget]
+    defaultWorkloadUuid: NotRequired[str]
+
+
+class AppHostingPrivateAccessRevokeOwnerRequest(TypedDict):
+    """App hosting private access revoke owner request."""
+
+    # Custd user UUID or machine client ID whose devices should be revoked.
+    externalOwnerId: str
+
+
+class AppHostingPrivateAccessTargetList(TypedDict):
+    """App hosting private access target list."""
+
+    targets: list[AppHostingPrivateAccessTarget]
+
+
 class AppHostingRemovalReceipt(TypedDict):
     """App hosting removal receipt."""
 
@@ -1100,6 +1355,239 @@ class AppHostingClient:
                 "GET",
                 f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/logs",
             ),
+        )
+
+    def get_app_hosting_private_access(self, env: AppHostingEnvironment) -> AppHostingPrivateAccessOverview:
+        """Read private access overview."""
+        return decode(
+            AppHostingPrivateAccessOverview,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access",
+            ),
+        )
+
+    def create_app_hosting_private_access_connector_target(
+        self, env: AppHostingEnvironment, request: AppHostingPrivateAccessCreateConnectorTargetRequest
+    ) -> AppHostingPrivateAccessConnectorTarget:
+        """Create a site connector target."""
+        return decode(
+            AppHostingPrivateAccessConnectorTarget,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/connector-targets",
+                body=request,
+            ),
+        )
+
+    def list_app_hosting_private_access_connector_targets(
+        self, env: AppHostingEnvironment
+    ) -> AppHostingPrivateAccessConnectorTargetList:
+        """List site connector targets."""
+        return decode(
+            AppHostingPrivateAccessConnectorTargetList,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/connector-targets",
+            ),
+        )
+
+    def delete_app_hosting_private_access_connector_target(
+        self, env: AppHostingEnvironment, connector_target_uuid: str
+    ) -> None:
+        """Remove a site connector target.
+
+        ``connector_target_uuid``: Connector target UUID.
+        """
+        send(
+            self._api,
+            "DELETE",
+            f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/connector-targets/{segment(connector_target_uuid)}",
+        )
+
+    def create_app_hosting_private_access_connector(
+        self, env: AppHostingEnvironment, request: AppHostingPrivateAccessCreateConnectorRequest
+    ) -> AppHostingPrivateAccessConnector:
+        """Enroll a site connector."""
+        return decode(
+            AppHostingPrivateAccessConnector,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/connectors",
+                body=request,
+            ),
+        )
+
+    def list_app_hosting_private_access_connectors(
+        self, env: AppHostingEnvironment
+    ) -> AppHostingPrivateAccessConnectorList:
+        """List private access connectors."""
+        return decode(
+            AppHostingPrivateAccessConnectorList,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/connectors",
+            ),
+        )
+
+    def delete_app_hosting_private_access_connector(self, env: AppHostingEnvironment, connector_uuid: str) -> None:
+        """Revoke a site connector.
+
+        ``connector_uuid``: Connector UUID.
+        """
+        send(
+            self._api,
+            "DELETE",
+            f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/connectors/{segment(connector_uuid)}",
+        )
+
+    def enroll_app_hosting_private_access_device(
+        self, env: AppHostingEnvironment, request: AppHostingPrivateAccessEnrollDeviceRequest
+    ) -> AppHostingPrivateAccessDevice:
+        """Enroll a private access device."""
+        return decode(
+            AppHostingPrivateAccessDevice,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/devices",
+                body=request,
+            ),
+        )
+
+    def list_app_hosting_private_access_devices(
+        self, env: AppHostingEnvironment, *, external_owner_id: str | None = None
+    ) -> AppHostingPrivateAccessDeviceList:
+        """List private access devices.
+
+        ``external_owner_id``: Optional owner filter.
+        """
+        return decode(
+            AppHostingPrivateAccessDeviceList,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/devices",
+                query={"externalOwnerId": external_owner_id},
+            ),
+        )
+
+    def revoke_app_hosting_private_access_owner_devices(
+        self, env: AppHostingEnvironment, request: AppHostingPrivateAccessRevokeOwnerRequest
+    ) -> AppHostingPrivateAccessBulkRevoke:
+        """Revoke devices by owner."""
+        return decode(
+            AppHostingPrivateAccessBulkRevoke,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/devices/revoke-owner",
+                body=request,
+            ),
+        )
+
+    def revoke_app_hosting_private_access_device(
+        self, env: AppHostingEnvironment, device_uuid: str
+    ) -> AppHostingPrivateAccessDevice:
+        """Revoke a private access device.
+
+        ``device_uuid``: Device UUID.
+        """
+        return decode(
+            AppHostingPrivateAccessDevice,
+            send(
+                self._api,
+                "DELETE",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/devices/{segment(device_uuid)}",
+            ),
+        )
+
+    def create_app_hosting_private_access_grant(
+        self, env: AppHostingEnvironment, request: AppHostingPrivateAccessCreateGrantRequest
+    ) -> AppHostingPrivateAccessGrant:
+        """Grant private access."""
+        return decode(
+            AppHostingPrivateAccessGrant,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/grants",
+                body=request,
+            ),
+        )
+
+    def list_app_hosting_private_access_grants(self, env: AppHostingEnvironment) -> AppHostingPrivateAccessGrantList:
+        """List private access grants."""
+        return decode(
+            AppHostingPrivateAccessGrantList,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/grants",
+            ),
+        )
+
+    def delete_app_hosting_private_access_grant(self, env: AppHostingEnvironment, grant_uuid: str) -> None:
+        """Revoke a private access grant.
+
+        ``grant_uuid``: Grant UUID.
+        """
+        send(
+            self._api,
+            "DELETE",
+            f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/grants/{segment(grant_uuid)}",
+        )
+
+    def reconcile_app_hosting_private_access(self, env: AppHostingEnvironment) -> AppHostingPrivateAccessOverview:
+        """Reconcile private access."""
+        return decode(
+            AppHostingPrivateAccessOverview,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/reconcile",
+            ),
+        )
+
+    def create_app_hosting_private_access_target(
+        self, env: AppHostingEnvironment, request: AppHostingPrivateAccessCreateTargetRequest
+    ) -> AppHostingPrivateAccessTarget:
+        """Expose a private access target."""
+        return decode(
+            AppHostingPrivateAccessTarget,
+            send(
+                self._api,
+                "POST",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/targets",
+                body=request,
+            ),
+        )
+
+    def list_app_hosting_private_access_targets(self, env: AppHostingEnvironment) -> AppHostingPrivateAccessTargetList:
+        """List private access targets."""
+        return decode(
+            AppHostingPrivateAccessTargetList,
+            send(
+                self._api,
+                "GET",
+                f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/targets",
+            ),
+        )
+
+    def delete_app_hosting_private_access_target(self, env: AppHostingEnvironment, target_uuid: str) -> None:
+        """Remove a private access target.
+
+        ``target_uuid``: Target UUID.
+        """
+        send(
+            self._api,
+            "DELETE",
+            f"/api/v1/app-hosting/companies/{segment(env['companySlug'])}/environments/{segment(env['projectEnvironmentUuid'])}/private-access/targets/{segment(target_uuid)}",
         )
 
     def resources(self, env: AppHostingEnvironment) -> AppHostingResourceStatus:
