@@ -209,6 +209,7 @@ impl OAuthTokenSource {
                 ("X-Custd-Sdk", SDK_IDENTITY.to_owned()),
             ],
             body: Some(form_body(&borrowed)),
+            timeout: None,
         };
 
         let response = execute(self.transport.as_ref(), &request)?;
@@ -488,7 +489,18 @@ impl CustdClient {
         path: &str,
         body: Option<&impl Serialize>,
     ) -> Result<T> {
-        self.call_with_headers(method, path, &[], body)
+        self.call_with_headers_and_timeout(method, path, &[], body, None)
+    }
+
+    /// [`CustdClient::call`] with a per-request timeout overriding the transport default.
+    pub(crate) fn call_with_timeout<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        body: Option<&impl Serialize>,
+        timeout: Duration,
+    ) -> Result<T> {
+        self.call_with_headers_and_timeout(method, path, &[], body, Some(timeout))
     }
 
     /// [`CustdClient::call`] with extra request headers, such as [`IDEMPOTENCY_KEY`].
@@ -499,13 +511,25 @@ impl CustdClient {
         extra: &[(&'static str, &str)],
         body: Option<&impl Serialize>,
     ) -> Result<T> {
+        self.call_with_headers_and_timeout(method, path, extra, body, None)
+    }
+
+    fn call_with_headers_and_timeout<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        extra: &[(&'static str, &str)],
+        body: Option<&impl Serialize>,
+        timeout: Option<Duration>,
+    ) -> Result<T> {
         let mut headers = vec![("Authorization", self.bearer_header()?)];
         headers.extend(
             extra
                 .iter()
                 .map(|(name, value)| (*name, (*value).to_owned())),
         );
-        let request = json_request(method, format!("{}{path}", self.base_url), headers, body)?;
+        let mut request = json_request(method, format!("{}{path}", self.base_url), headers, body)?;
+        request.timeout = timeout;
         let response = execute(self.transport.as_ref(), &request)?;
         decode(&response.body)
     }
@@ -719,6 +743,7 @@ pub(crate) fn json_request(
         url,
         headers,
         body,
+        timeout: None,
     })
 }
 

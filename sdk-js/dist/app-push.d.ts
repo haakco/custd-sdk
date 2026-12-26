@@ -64,11 +64,15 @@ export declare class AppPushChannel {
     private renewChannel;
     private ensureGrant;
     private scheduleRenew;
+    private scheduleExpiredGrantRetry;
     private scheduleRenewRetry;
     private scheduleGrantRetry;
     private closed;
     private scheduleReconnect;
+    private boundedBackoffDelay;
     private jitteredDelay;
+    private detachSocketHandlers;
+    private invalidateAllGrants;
     private clearRetry;
     private clearRenewTimer;
     private clearGrantRetryTimer;

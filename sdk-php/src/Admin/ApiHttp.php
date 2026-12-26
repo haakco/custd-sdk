@@ -44,9 +44,10 @@ final class ApiHttp
         ?array $body = null,
         ?string $idempotencyKey = null,
         array $headers = [],
+        ?float $timeoutSeconds = null,
     ): \stdClass {
         return Fields::jsonObject(
-            $this->structured($method, $path, $query, $body, $idempotencyKey, $headers),
+            $this->structured($method, $path, $query, $body, $idempotencyKey, $headers, $timeoutSeconds),
             "{$method} {$path} response",
         );
     }
@@ -84,15 +85,16 @@ final class ApiHttp
         ?array $body = null,
         ?string $idempotencyKey = null,
         array $headers = [],
+        ?float $timeoutSeconds = null,
     ): mixed {
         $target = self::withQuery($path, $query);
         $headers = self::given($headers);
         if ($body === []) {
             // A request whose optional fields are all unset is the empty JSON object; an array would encode as [].
-            return Http::requestRaw($this->baseUrl, $this->token, $this->transport, $method, $target, '{}', 'application/json', '', $idempotencyKey, null, $headers);
+            return Http::requestRaw($this->baseUrl, $this->token, $this->transport, $method, $target, '{}', 'application/json', '', $idempotencyKey, null, $headers, $timeoutSeconds);
         }
 
-        return Http::requestStructured($this->baseUrl, $this->token, $this->transport, $method, $target, $body, '', $idempotencyKey, null, $headers);
+        return Http::requestStructured($this->baseUrl, $this->token, $this->transport, $method, $target, $body, '', $idempotencyKey, null, $headers, $timeoutSeconds);
     }
 
     /**
